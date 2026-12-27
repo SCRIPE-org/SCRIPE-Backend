@@ -24,7 +24,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/account")]
-[AdminOnly]
+[OperationalUserOnly]
 [RejectPatAuth]
 [BelongsToModule("Identity")]
 [API.Filters.Resource("account")]
@@ -52,16 +52,16 @@ public sealed partial class AccountController : ControllerBase
         _hostEnvironment = hostEnvironment;
     }
 
-    private bool TryGetAdminId(out Guid adminId)
+    private bool TryGetUserId(out Guid userId)
     {
         if (_currentUser.Id is Guid cid && cid != Guid.Empty)
         {
-            adminId = cid;
+            userId = cid;
             return true;
         }
 
         var raw = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return Guid.TryParse(raw, out adminId);
+        return Guid.TryParse(raw, out userId);
     }
 
     private bool IsPatAuthentication() =>

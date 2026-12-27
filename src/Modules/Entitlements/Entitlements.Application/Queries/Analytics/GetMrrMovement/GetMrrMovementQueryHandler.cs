@@ -41,7 +41,7 @@ public sealed class GetMrrMovementQueryHandler
             return Result.Failure<MrrMovementResponse>(
                 Error.Forbidden(
                     "Analytics.PlatformWideForbidden",
-                    "Platform-wide analytics require platform admin access."
+                    "Platform-wide analytics require platform user access."
                 )
             );
         }

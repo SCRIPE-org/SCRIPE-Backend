@@ -103,7 +103,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
                 new EntityTypeItem(
                     "contacts.person",
                     "Contacts",
-                    "Party Person",
+                    "Contact Person",
                     "الشخص",
                     "person-profiles"
                 )
@@ -2322,7 +2322,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     public async Task Handle_ShouldReturnForbidden_WhenCallerLacksViewSensitivePermissionAndSubmitsSensitiveField()
     {
         _currentUser.HasPermission("custom-fields.view-sensitive").Returns(false);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
 
         var sensitiveField = new Entity
         {
@@ -2351,7 +2351,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     public async Task Handle_ShouldPreserveExistingSensitiveField_WhenCallerLacksViewSensitivePermissionAndSubmitsOtherFields()
     {
         _currentUser.HasPermission("custom-fields.view-sensitive").Returns(false);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
 
         var sensitiveFieldId = Guid.NewGuid();
         var sensitiveDef = new Entity
@@ -2402,7 +2402,7 @@ public sealed class SaveEntityCustomFieldValuesCommandHandlerTests
     public async Task Handle_ShouldAllowSavingSensitiveField_WhenCallerHasViewSensitivePermission()
     {
         _currentUser.HasPermission("custom-fields.view-sensitive").Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
 
         var sensitiveFieldId = Guid.NewGuid();
         var sensitiveDef = new Entity

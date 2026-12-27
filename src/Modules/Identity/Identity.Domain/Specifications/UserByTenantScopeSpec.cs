@@ -5,7 +5,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Specifications;
 
 /// <summary>
-/// Filters <see cref="Admin"/> entities by a set of accessible tenant IDs.
+/// Filters <see cref="User"/> entities by a set of accessible tenant IDs.
 /// </summary>
 public sealed class UserByTenantScopeSpec : Specification<global::Identity.Domain.Entities.User>
 {
@@ -18,9 +18,9 @@ public sealed class UserByTenantScopeSpec : Specification<global::Identity.Domai
     public UserByTenantScopeSpec(IEnumerable<Guid> tenantIds) => _tenantIds = tenantIds.ToHashSet();
 
     /// <summary>
-    /// Builds the predicate expression matching admins assigned to any accessible tenant.
+    /// Builds the predicate expression matching users assigned to any accessible tenant.
     /// </summary>
-    /// <returns>An expression matching <see cref="Admin"/> entities within the tenant scope.</returns>
+    /// <returns>An expression matching <see cref="User"/> entities within the tenant scope.</returns>
     public override Expression<Func<global::Identity.Domain.Entities.User, bool>> ToExpression() =>
         a => a.TenantId.HasValue && _tenantIds.Contains(a.TenantId.Value);
 }

@@ -10,32 +10,32 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="BulkDeleteAdminsCommand"/> command.
+/// Executes the business operations for processing the <see cref="BulkDeleteUsersCommand"/> command.
 /// Coordinates mutations and saves modifications into repository storage.
 /// </summary>
 public sealed class BulkDeleteUsersCommandHandler
     : IRequestHandler<BulkDeleteUsersCommand, Result<int>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IAuditService _auditService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly IDataScopeService _dataScopeService;
     private readonly IIdEncryptionService? _idEncryption;
     private readonly ILocalizer? _l;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="BulkDeleteAdminsCommandHandler"/> class.
+    /// Initializes a new instance of the <see cref="BulkDeleteUsersCommandHandler"/> class.
     /// </summary>
     public BulkDeleteUsersCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IAuditService auditService,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         IDataScopeService dataScopeService,
         IIdEncryptionService? idEncryption = null,
         ILocalizer? localizer = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _auditService = auditService;
         _permissionCache = permissionCache;
         _dataScopeService = dataScopeService;
@@ -44,7 +44,7 @@ public sealed class BulkDeleteUsersCommandHandler
     }
 
     /// <summary>
-    /// Handles the bulk delete admins operation.
+    /// Handles the bulk delete users operation.
     /// </summary>
     public async Task<Result<int>> Handle(BulkDeleteUsersCommand request, CancellationToken ct)
     {
@@ -83,7 +83,7 @@ public sealed class BulkDeleteUsersCommandHandler
             scopedTenantIds = [requestedTenantId.Value];
         }
 
-        var count = await _adminRepository.BulkDeleteAsync(
+        var count = await _userRepository.BulkDeleteAsync(
             request.Ids,
             request.Search,
             request.IsActive,
@@ -98,7 +98,7 @@ public sealed class BulkDeleteUsersCommandHandler
         }
 
         await _auditService.LogSecurityEventAsync(
-            AuditEventTypes.BulkAdminDelete,
+            AuditEventTypes.BulkUserDelete,
             System.Text.Json.JsonSerializer.Serialize(
                 new { DeletedCount = count, HasSpecificIds = request.Ids != null }
             ),

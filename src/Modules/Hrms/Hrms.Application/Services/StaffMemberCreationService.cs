@@ -19,7 +19,7 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
 
     private readonly IStaffMemberRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IUserReader _adminReader;
+    private readonly IUserReader _userReader;
     private readonly ICustomerAccountReader _customerAccountReader;
     private readonly IBranchReader _branchReader;
     private readonly IDepartmentReader _departmentReader;
@@ -33,7 +33,7 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
     public StaffMemberCreationService(
         IStaffMemberRepository repository,
         IIdEncryptionService idEncryption,
-        IUserReader adminReader,
+        IUserReader userReader,
         ICustomerAccountReader customerAccountReader,
         IBranchReader branchReader,
         IDepartmentReader departmentReader,
@@ -47,7 +47,7 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _adminReader = adminReader;
+        _userReader = userReader;
         _customerAccountReader = customerAccountReader;
         _branchReader = branchReader;
         _departmentReader = departmentReader;
@@ -101,7 +101,7 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
 
             if (
                 !await IdentityUserReferenceValidator.ExistsInExactlyOneFamilyAsync(
-                    _adminReader,
+                    _userReader,
                     _customerAccountReader,
                     tenantId,
                     decryptedIdentityUserId.Value,

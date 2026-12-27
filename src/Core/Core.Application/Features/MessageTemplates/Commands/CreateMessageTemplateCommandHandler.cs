@@ -68,7 +68,7 @@ public sealed class CreateMessageTemplateCommandHandler
             }
         }
 
-        // Allow a tenant admin to create a tenant-specific override even when a global
+        // Allow a tenant user to create a tenant-specific override even when a global
         // (TenantId == null) template already exists with the same Key + Language.
         var existing = await _repo.GetByKeyAsync(
             request.Key,

@@ -17,7 +17,7 @@ public class DataSubjectRequest : AuditableEntity<Guid>
     /// reachable as a real record via a genuine platform-level caller (see
     /// SubmitDsrCommandHandler); the actual export/erasure execution (DsrExecutionJob) already
     /// operates purely by SubjectId/SubjectType across all tenants regardless of this field --
-    /// TenantId here is a workflow/ownership attribute (which admin queue/quota this ticket
+    /// TenantId here is a workflow/ownership attribute (which user queue/quota this ticket
     /// belongs to), not a data-scoping parameter for the DSR's own execution.
     /// </summary>
     public Guid? TenantId { get; set; }
@@ -72,7 +72,7 @@ public class DataSubjectRequest : AuditableEntity<Guid>
     /// <summary>UTC time when the DSR was completed (all modules processed).</summary>
     public DateTime? CompletedAt { get; set; }
 
-    /// <summary>Whether the erasure nuclear action gate has been confirmed by the admin.</summary>
+    /// <summary>Whether the erasure nuclear action gate has been confirmed by the user.</summary>
     public bool ErasureConfirmed { get; set; }
 
     /// <summary>

@@ -47,7 +47,7 @@ public class CrmOpportunityConfiguration : IEntityTypeConfiguration<CrmOpportuni
             e.CurrencyCode,
             e.Status,
         });
-        builder.HasIndex(e => new { e.TenantId, e.PartyId });
+        builder.HasIndex(e => new { e.TenantId, e.CanonicalContactId });
         builder.HasIndex(e => new { e.TenantId, e.AccountId });
         builder.HasIndex(e => new { e.TenantId, e.LeadId });
 

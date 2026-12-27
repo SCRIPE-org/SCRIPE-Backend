@@ -14,8 +14,8 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
     private readonly IRefreshTokenRepository _refreshTokens =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-    private readonly IAdminPermissionCache _permissionCache =
-        Substitute.For<IAdminPermissionCache>();
+    private readonly IUserPermissionCache _permissionCache =
+        Substitute.For<IUserPermissionCache>();
     private readonly IAccountRevocationCache _accountRevocationCache =
         Substitute.For<IAccountRevocationCache>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -44,17 +44,17 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_AtomicallyRevokesOnlyThePresentedRefreshTokenOnAdminLogout_PreservingOtherDevices()
+    public async Task Handle_AtomicallyRevokesOnlyThePresentedRefreshTokenOnUserLogout_PreservingOtherDevices()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "presented-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
         };
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _currentUser.GetClaim("jti").Returns("device-a-jti");
         _refreshTokens.GetByTokenAsync(token.Token, Arg.Any<CancellationToken>()).Returns(token);
         _refreshTokens
@@ -70,8 +70,8 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
             .TryRevokeAsync(token.Id, "User logged out", null, Arg.Any<CancellationToken>());
         await _refreshTokens
             .DidNotReceiveWithAnyArgs()
-            .RevokeAllForAdminAsync(default, default, default);
-        _permissionCache.Received(1).InvalidateAdmin(adminId);
+            .RevokeAllForUserAsync(default, default, default);
+        _permissionCache.Received(1).InvalidateUser(userId);
         await _accountRevocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default, default);
         await _accountRevocationCache
             .Received(1)
@@ -123,11 +123,11 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
     [Fact]
     public async Task Handle_WhenAnotherRequestAlreadyRevokedToken_DoesNotRevokeNewerSessions()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "presented-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
         };
@@ -145,19 +145,19 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
             .TryRevokeAsync(token.Id, "User logged out", null, Arg.Any<CancellationToken>());
         await _refreshTokens
             .DidNotReceiveWithAnyArgs()
-            .RevokeAllForAdminAsync(default, default, default);
-        _permissionCache.DidNotReceive().InvalidateAdmin(Arg.Any<Guid>());
+            .RevokeAllForUserAsync(default, default, default);
+        _permissionCache.DidNotReceive().InvalidateUser(Arg.Any<Guid>());
         await _accountRevocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default, default);
     }
 
     [Fact]
     public async Task Handle_WhenTokenWasAlreadyRevoked_IsIdempotentWithoutAccountWideRevocation()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "presented-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
             RevokedAt = DateTime.UtcNow.AddSeconds(-5),
@@ -178,32 +178,32 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
             .MarkRevokedAtAsync(default, default, default);
         await _refreshTokens
             .DidNotReceiveWithAnyArgs()
-            .RevokeAllForAdminAsync(default, default, default);
-        _permissionCache.DidNotReceive().InvalidateAdmin(Arg.Any<Guid>());
+            .RevokeAllForUserAsync(default, default, default);
+        _permissionCache.DidNotReceive().InvalidateUser(Arg.Any<Guid>());
     }
 
     [Fact]
     public async Task Handle_WhenConcurrentRefreshWinsLogoutRevokesOnlyReplacementChain()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "presented-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
         };
         var replacement = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "replacement-token-hash",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
         };
         var rotatedToken = new RefreshToken
         {
             Id = token.Id,
-            UserId = adminId,
+            UserId = userId,
             Token = token.Token,
             ExpiresAt = token.ExpiresAt,
             RevokedAt = DateTime.UtcNow,
@@ -232,23 +232,23 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
             .TryRevokeAsync(replacement.Id, "User logged out", null, Arg.Any<CancellationToken>());
         await _refreshTokens
             .DidNotReceiveWithAnyArgs()
-            .RevokeAllForAdminAsync(default, default, default);
+            .RevokeAllForUserAsync(default, default, default);
         await _accountRevocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default, default);
-        _permissionCache.Received(1).InvalidateAdmin(adminId);
+        _permissionCache.Received(1).InvalidateUser(userId);
     }
 
     [Fact]
     public async Task Handle_WhenDeviceJtiBlacklistWriteFails_DoesNotReportLogoutSuccess()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "presented-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
         };
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _currentUser.GetClaim("jti").Returns("device-a-jti");
         _refreshTokens.GetByTokenAsync(token.Token, Arg.Any<CancellationToken>()).Returns(token);
         _refreshTokens
@@ -270,11 +270,11 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
     [Fact]
     public async Task Handle_WhenExpiredTokenCannotBeRevoked_DoesNotRevokeNewerSessions()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "expired-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddDays(-1),
         };
@@ -292,19 +292,19 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
             .TryRevokeAsync(token.Id, "User logged out", null, Arg.Any<CancellationToken>());
         await _refreshTokens
             .DidNotReceiveWithAnyArgs()
-            .RevokeAllForAdminAsync(default, default, default);
+            .RevokeAllForUserAsync(default, default, default);
         await _accountRevocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default, default);
-        _permissionCache.DidNotReceive().InvalidateAdmin(Arg.Any<Guid>());
+        _permissionCache.DidNotReceive().InvalidateUser(Arg.Any<Guid>());
     }
 
     [Fact]
     public async Task Handle_WhenOldRotatedLogoutTokenIsReplayedAfterFreshLogin_DoesNotRevokeNewerSessions()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "old-logout-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
             RevokedAt = DateTime.UtcNow.AddMinutes(-10),
@@ -312,7 +312,7 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
         };
         _refreshTokens.GetByTokenAsync(token.Token, Arg.Any<CancellationToken>()).Returns(token);
         _accountRevocationCache
-            .IsTokenRevokedAsync(adminId, token.RevokedAt.Value, Arg.Any<CancellationToken>())
+            .IsTokenRevokedAsync(userId, token.RevokedAt.Value, Arg.Any<CancellationToken>())
             .Returns(true);
 
         var result = await CreateHandler()
@@ -324,11 +324,11 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
             .TryRevokeAsync(default, default!, default, default);
         await _refreshTokens
             .DidNotReceiveWithAnyArgs()
-            .RevokeAllForAdminAsync(default, default, default);
+            .RevokeAllForUserAsync(default, default, default);
         await _accountRevocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default, default);
         await _accountRevocationCache
             .DidNotReceiveWithAnyArgs()
             .MarkRevokedAtAsync(default, default, default);
-        _permissionCache.DidNotReceive().InvalidateAdmin(Arg.Any<Guid>());
+        _permissionCache.DidNotReceive().InvalidateUser(Arg.Any<Guid>());
     }
 }

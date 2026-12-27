@@ -14,7 +14,7 @@ namespace API.Controllers;
 /// <summary>
 /// CustomFields one-shot operator/migration endpoints. Deliberately separate
 /// from CustomFieldsController (day-to-day CRUD): these are rare, dangerous,
-/// SuperAdmin-only data operations, not part of the regular admin surface.
+/// SuperUser-only data operations, not part of the regular user surface.
 /// See design spec §8 Wave 1 Step 1.2 and
 /// reports/SCRIPE_CustomFields_Wave1_Step1.2_Backfill_Pre_Plan_Analysis.md.
 /// </summary>
@@ -24,7 +24,7 @@ namespace API.Controllers;
 [BelongsToModule("CustomFields")]
 [API.Filters.Resource("custom-fields")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class CustomFieldsOpsController : ControllerBase
 {
@@ -39,7 +39,7 @@ public class CustomFieldsOpsController : ControllerBase
     /// One-shot, idempotent backfill of FieldDefinition/FieldVersion/FieldOption
     /// from every live CustomField (Wave 1 Step 1.2). EntityFieldValue (values)
     /// is explicitly out of scope -- see the design spec's §4.1 correction note.
-    /// SuperAdmin-only; re-checked in the handler, not just via this permission.
+    /// SuperUser-only; re-checked in the handler, not just via this permission.
     /// Safe to call more than once -- already-backfilled definitions are skipped.
     /// </summary>
     [HttpPost("backfill-definitions")]
@@ -56,7 +56,7 @@ public class CustomFieldsOpsController : ControllerBase
     /// <summary>
     /// One-shot, idempotent historical backfill of EntityFieldValue from
     /// every live CustomFieldValue whose owning definition already has a
-    /// FieldDefinition/FieldVersion twin (Wave 1 Step 1.3). SuperAdmin-only;
+    /// FieldDefinition/FieldVersion twin (Wave 1 Step 1.3). SuperUser-only;
     /// re-checked in the handler, not just this attribute. Safe to call
     /// more than once.
     /// </summary>
@@ -83,11 +83,11 @@ public class CustomFieldsOpsController : ControllerBase
     /// <paramref name="tenantId"/> scope, since the cutover flag itself is
     /// per-tenant -- a global report proves nothing about any one tenant's
     /// readiness. Omitting tenantId preserves the exact prior (global) behavior.
-    /// SuperAdmin-only; re-checked in the handler, not just via this permission
+    /// SuperUser-only; re-checked in the handler, not just via this permission
     /// -- same idiom as every other endpoint on this controller (this handler
     /// was the one gap: it read cross-tenant rows under only a PlatformOnly
-    /// permission check, which admits any TenantId=null platform admin, not
-    /// just the true super admin).
+    /// permission check, which admits any TenantId=null platform user, not
+    /// just the true super user).
     /// </summary>
     [HttpGet("reconcile-values")]
     [PermissionRequired("custom-fields.reconcile-values")]
@@ -110,7 +110,7 @@ public class CustomFieldsOpsController : ControllerBase
     /// <summary>
     /// One-shot, idempotent sweep for FieldDefinition twins whose source
     /// CustomField was soft-deleted before Step 1.4's delete-twin dual-write
-    /// shipped (Wave 1 Step 1.5 Part A, D28). SuperAdmin-only; re-checked in
+    /// shipped (Wave 1 Step 1.5 Part A, D28). SuperUser-only; re-checked in
     /// the handler, not just via this permission. Safe to call more than
     /// once -- already-swept twins are simply not returned by the next run's
     /// lookup.
@@ -133,7 +133,7 @@ public class CustomFieldsOpsController : ControllerBase
     /// FieldDefinition/FieldVersion/FieldOption twin against its live
     /// CustomField source's current state (Wave 1 Step 1.5 Part A, D27(d)),
     /// fixing twins created before the Update dual-write (Task 3) shipped.
-    /// SuperAdmin-only; re-checked in the handler, not just this attribute.
+    /// SuperUser-only; re-checked in the handler, not just this attribute.
     /// Safe to call more than once.
     /// </summary>
     [HttpPost("repair-twins")]
@@ -152,7 +152,7 @@ public class CustomFieldsOpsController : ControllerBase
     /// from a UTC timestamp to a true calendar date (Wave 3.1 Task 6, ruling
     /// R6). Converts existing CustomFieldValue and EntityFieldValue rows'
     /// ValueDate residue into ValueDateOnly; ValueDate itself is left
-    /// untouched (the rollback safety net). SuperAdmin-only; re-checked in
+    /// untouched (the rollback safety net). SuperUser-only; re-checked in
     /// the handler, not just via this permission. Paged and safe to call
     /// more than once or to interrupt -- see
     /// MoveDateValuesToDateOnlyCommandHandler's own doc comment.
@@ -180,7 +180,7 @@ public class CustomFieldsOpsController : ControllerBase
     /// <para>
     /// Safe to call more than once -- rows that already have a key are skipped, and the ordering is
     /// deterministic so an interrupted run resumed later assigns the same keys it would have the first
-    /// time. SuperAdmin-only, re-checked in the handler regardless of this permission.
+    /// time. SuperUser-only, re-checked in the handler regardless of this permission.
     /// </para>
     /// </summary>
     [HttpPost("backfill-field-group-keys")]

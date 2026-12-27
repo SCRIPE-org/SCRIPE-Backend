@@ -18,7 +18,7 @@ public sealed record GetInstalledPluginsQuery(Guid TenantId)
 public sealed record GetPluginCatalogQuery(Guid TenantId)
     : IQuery<Result<List<PluginCatalogItemResponse>>>;
 
-/// <summary>Query to retrieve all plugin definitions for platform admin management.</summary>
+/// <summary>Query to retrieve all plugin definitions for platform user management.</summary>
 /// <summary>
 /// Represents the GetPluginDefinitionsQuery type.
 /// </summary>

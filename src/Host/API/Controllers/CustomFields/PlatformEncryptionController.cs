@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// SuperAdmin endpoints for monitoring and inspecting the global platform encryption keyring.
+/// SuperUser endpoints for monitoring and inspecting the global platform encryption keyring.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -21,7 +21,7 @@ namespace API.Controllers;
 [BelongsToModule("CustomFields")]
 [API.Filters.Resource("system.security")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class PlatformEncryptionController : ControllerBase
 {
@@ -45,7 +45,7 @@ public class PlatformEncryptionController : ControllerBase
     }
 
     /// <summary>
-    /// Platform SuperAdmin endpoint to initiate or resume a cluster-wide rewrap migration.
+    /// Platform SuperUser endpoint to initiate or resume a cluster-wide rewrap migration.
     /// </summary>
     [HttpPost("cluster-rewrap")]
     [PermissionRequired("system.security.manage")]

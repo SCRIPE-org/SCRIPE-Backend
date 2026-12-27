@@ -13,7 +13,7 @@ namespace Contacts.Application.Tests.Commands;
 
 public sealed class UpdatePersonCommandHandlerTests
 {
-    private readonly IContactRepository _parties = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contacts = Substitute.For<IContactRepository>();
     private readonly IPersonProfileRepository _people = Substitute.For<IPersonProfileRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -24,14 +24,14 @@ public sealed class UpdatePersonCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        var party = new Contact
+        var contact = new Contact
         {
             Id = contactId,
             TenantId = tenantId,
             Type = ContactType.Person,
             DisplayName = "Preferred label",
         };
-        var initialVersion = party.RowVersion!.ToArray();
+        var initialVersion = contact.RowVersion!.ToArray();
         var person = new PersonProfile
         {
             Id = Guid.NewGuid(),
@@ -40,7 +40,7 @@ public sealed class UpdatePersonCommandHandlerTests
             FullName = "مريم",
         };
         var handler = CreateHandler(tenantId);
-        _parties.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(party);
+        _contacts.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(contact);
         _people
             .GetByContactIdForUpdateAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(person);
@@ -57,8 +57,8 @@ public sealed class UpdatePersonCommandHandlerTests
         person.FullName.Should().Be("مريم أحمد");
         person.GivenName.Should().Be("مريم");
         person.FamilyName.Should().Be("أحمد");
-        party.DisplayName.Should().Be("Preferred label");
-        party.RowVersion.Should().NotEqual(initialVersion);
+        contact.DisplayName.Should().Be("Preferred label");
+        contact.RowVersion.Should().NotEqual(initialVersion);
         await _unitOfWork.Received(1).SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -71,14 +71,14 @@ public sealed class UpdatePersonCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        var party = new Contact
+        var contact = new Contact
         {
             Id = contactId,
             TenantId = tenantId,
             Type = ContactType.Person,
             DisplayName = "Current",
         };
-        _parties.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(party);
+        _contacts.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(contact);
 
         var command = new UpdatePersonCommand(contactId, "New value", null, null, null, null)
         {
@@ -98,11 +98,11 @@ public sealed class UpdatePersonCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_RejectsStalePartyVersionWithoutMutatingProfile()
+    public async Task Handle_RejectsStaleContactVersionWithoutMutatingProfile()
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        var party = new Contact
+        var contact = new Contact
         {
             Id = contactId,
             TenantId = tenantId,
@@ -116,7 +116,7 @@ public sealed class UpdatePersonCommandHandlerTests
             ContactId = contactId,
             FullName = "Current",
         };
-        _parties.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(party);
+        _contacts.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(contact);
         _people
             .GetByContactIdForUpdateAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(person);
@@ -131,7 +131,7 @@ public sealed class UpdatePersonCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
         person.FullName.Should().Be("Current");
-        party.DisplayName.Should().Be("Current");
+        contact.DisplayName.Should().Be("Current");
         await _unitOfWork
             .DidNotReceive()
             .SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
@@ -142,7 +142,7 @@ public sealed class UpdatePersonCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        var party = new Contact
+        var contact = new Contact
         {
             Id = contactId,
             TenantId = tenantId,
@@ -156,7 +156,7 @@ public sealed class UpdatePersonCommandHandlerTests
             ContactId = contactId,
             FullName = "One name",
         };
-        _parties.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(party);
+        _contacts.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(contact);
         _people
             .GetByContactIdForUpdateAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(person);
@@ -165,22 +165,22 @@ public sealed class UpdatePersonCommandHandlerTests
             .Handle(
                 new UpdatePersonCommand(contactId, "مريم", null, null, null, null)
                 {
-                    RowVersion = party.RowVersion!.ToArray(),
+                    RowVersion = contact.RowVersion!.ToArray(),
                 },
                 CancellationToken.None
             );
 
         result.IsSuccess.Should().BeTrue();
-        party.DisplayName.Should().Be("مريم");
+        contact.DisplayName.Should().Be("مريم");
         person.FullName.Should().Be("مريم");
     }
 
     [Fact]
-    public async Task Handle_ReturnsNotFoundForForeignTenantParty()
+    public async Task Handle_ReturnsNotFoundForForeignTenantContact()
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        _parties
+        _contacts
             .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(
                 new Contact
@@ -209,11 +209,11 @@ public sealed class UpdatePersonCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_RejectsOrganizationPartyWithoutMutation()
+    public async Task Handle_RejectsOrganizationContactWithoutMutation()
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        _parties
+        _contacts
             .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(
                 new Contact
@@ -252,7 +252,7 @@ public sealed class UpdatePersonCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _parties.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _contacts.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -260,7 +260,7 @@ public sealed class UpdatePersonCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        var party = new Contact
+        var contact = new Contact
         {
             Id = contactId,
             TenantId = tenantId,
@@ -276,7 +276,7 @@ public sealed class UpdatePersonCommandHandlerTests
             IsMinor = false,
             DateOfBirth = null,
         };
-        _parties.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(party);
+        _contacts.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(contact);
         _people
             .GetByContactIdForUpdateAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(person);
@@ -295,7 +295,7 @@ public sealed class UpdatePersonCommandHandlerTests
                     true
                 )
                 {
-                    RowVersion = party.RowVersion!.ToArray(),
+                    RowVersion = contact.RowVersion!.ToArray(),
                 },
                 CancellationToken.None
             );
@@ -311,14 +311,14 @@ public sealed class UpdatePersonCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        var party = new Contact
+        var contact = new Contact
         {
             Id = contactId,
             TenantId = tenantId,
             Type = ContactType.Organization,
             DisplayName = "Old Org",
         };
-        var initialVersion = party.RowVersion!.ToArray();
+        var initialVersion = contact.RowVersion!.ToArray();
         var org = new OrganizationProfile
         {
             Id = Guid.NewGuid(),
@@ -328,12 +328,12 @@ public sealed class UpdatePersonCommandHandlerTests
             TaxId = null,
         };
         var orgs = Substitute.For<IOrganizationProfileRepository>();
-        _parties.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(party);
+        _contacts.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(contact);
         orgs.GetByContactIdForUpdateAsync(contactId, Arg.Any<CancellationToken>()).Returns(org);
         _currentUser.TenantId.Returns(tenantId);
 
         var orgHandler = new UpdateOrganizationCommandHandler(
-            _parties,
+            _contacts,
             orgs,
             _unitOfWork,
             _currentUser,
@@ -356,8 +356,8 @@ public sealed class UpdatePersonCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         org.LegalName.Should().Be("New Org Legal LLC");
         org.TaxId.Should().Be("300987654300003");
-        party.DisplayName.Should().Be("New Org Commercial");
-        party.RowVersion.Should().NotEqual(initialVersion);
+        contact.DisplayName.Should().Be("New Org Commercial");
+        contact.RowVersion.Should().NotEqual(initialVersion);
         await _unitOfWork.Received(1).SaveContactUpdateChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -367,7 +367,7 @@ public sealed class UpdatePersonCommandHandlerTests
         _localizer.NotFound(Arg.Any<string>()).Returns("Not found");
         _localizer.Entity(Arg.Any<string>()).Returns("Contact");
         return new UpdatePersonCommandHandler(
-            _parties,
+            _contacts,
             _people,
             _unitOfWork,
             _currentUser,

@@ -8,10 +8,10 @@ using Identity.Application.DTOs.Auth;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Starts a federated (OIDC / OAuth2 / SAML) account-linking flow for the signed-in administrator.
+/// Starts a federated (OIDC / OAuth2 / SAML) account-linking flow for the signed-in operator.
 /// This replaces the removed raw email / ProviderKey linking endpoint: the external subject is only
 /// ever learned from the IdP's own callback, bound to a server-signed <c>purpose = link</c> state
-/// ticket that carries the caller's AdminId and TenantId. Requires an active Sudo elevation.
+/// ticket that carries the caller's UserId and TenantId. Requires an active Sudo elevation.
 /// </summary>
 /// <param name="IdentityProviderId">Encrypted identity provider id taken from <c>AvailableSsoProviders</c>.</param>
 /// <param name="RedirectUri">Optional absolute frontend return/callback URL (validated server-side).</param>
@@ -42,5 +42,5 @@ public sealed record InitiateUserExternalLoginLinkCommand(
     public bool EnforceStrictStepUp => true;
 
     /// <summary>Gets the cache key prefixes invalidated by this command.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "AccountDossier:"];
+    public string[] CachePrefixesToInvalidate => ["Auth:", "User:", "AccountDossier:"];
 }

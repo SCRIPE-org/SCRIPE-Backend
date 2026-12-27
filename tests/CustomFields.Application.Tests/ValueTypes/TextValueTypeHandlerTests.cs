@@ -473,7 +473,7 @@ public sealed class TextValueTypeHandlerTests
     //  WildcardStartsWith compare it (or a list parsed from it) against the
     //  submitted text. Every kind gets an accept case, a reject case, and --
     //  per R7 -- a dedicated test proving a malformed STORED ValidatorParam
-    //  (the kind of state a direct DB edit or an older admin build can leave
+    //  (the kind of state a direct DB edit or an older user build can leave
     //  behind, bypassing ValidatorKindOwnership's definition-time gate) fails
     //  CLOSED at value-validation time without throwing.
     // ──────────────────────────────────────────────
@@ -866,7 +866,7 @@ public sealed class TextValueTypeHandlerTests
     //  unique to this preset) R9's SECOND fail-closed gate at
     //  value-validation time for a country ValidatorKindOwnership's
     //  definition-time gate would have rejected, but a direct DB edit or an
-    //  older admin build can still leave behind (R7's own scenario) -- AE
+    //  older user build can still leave behind (R7's own scenario) -- AE
     //  included, since a row created before this correction shipped could
     //  still have ValidatorParam = "AE" sitting in the database.
     // ──────────────────────────────────────────────
@@ -940,7 +940,7 @@ public sealed class TextValueTypeHandlerTests
     // R9's SECOND, value-time fail-closed gate: "XX" is well-formed (two
     // ASCII letters) -- ValidatorKindOwnership's definition-time gate would
     // reject it -- but this simulates a stored row that gate never saw (a
-    // direct DB edit, or a field created by an older admin build). Must
+    // direct DB edit, or a field created by an older user build). Must
     // reject the VALUE without throwing, never silently treat an unrecognized
     // country as "no validator attached" (that would fail open, violating
     // S-1 exactly like an unhandled RunValidator default would). "AE" is
@@ -952,7 +952,7 @@ public sealed class TextValueTypeHandlerTests
     // Value time does NOT give AE the dedicated explanatory message the
     // definition-time gate does; it fails the same generic closed way as any
     // other unresolvable country, which is the correct, sufficient behaviour
-    // here -- the explanatory UX is a definition-time admin concern.
+    // here -- the explanatory UX is a definition-time user concern.
     [Theory]
     [InlineData("XX")]
     [InlineData("AE")]

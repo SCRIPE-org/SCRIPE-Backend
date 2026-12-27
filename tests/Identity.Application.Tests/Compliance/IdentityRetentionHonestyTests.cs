@@ -23,7 +23,7 @@ namespace Identity.Application.Tests.Compliance;
 ///
 /// Nothing was deleted. That <c>100</c> was returned to <c>RetentionEnforcementJob</c>, written onto
 /// a persisted <c>RetentionExecution</c> row as <c>RecordsProcessed</c> and <c>RecordsDeleted</c>, and
-/// served to administrators through <c>GetRetentionExecutionsQueryHandler</c>.
+/// served to operators through <c>GetRetentionExecutionsQueryHandler</c>.
 ///
 /// <b>That is categorically worse than a missing feature.</b> A gap leaves a question unanswered; a
 /// placeholder count manufactures evidence that a retention obligation was met. If that execution
@@ -68,7 +68,7 @@ public sealed class IdentityRetentionHonestyTests
             .RecordsProcessed.Should()
             .NotBe(
                 100,
-                "100 was the hardcoded placeholder that was persisted as RecordsDeleted and shown to admins"
+                "100 was the hardcoded placeholder that was persisted as RecordsDeleted and shown to users"
             );
     }
 

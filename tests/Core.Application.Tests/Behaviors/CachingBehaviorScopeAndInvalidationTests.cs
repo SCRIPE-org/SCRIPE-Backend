@@ -13,7 +13,7 @@ namespace Core.Application.Tests.Behaviors;
 /// <summary>
 /// Verifies that <see cref="CachingBehavior{TRequest,TResponse}"/> stamps operational-scope
 /// revision tokens into cache keys and invalidates exact cache keys across all tenant users
-/// rather than only the mutating administrator's user scope.
+/// rather than only the mutating operator's user scope.
 /// </summary>
 public sealed class CachingBehaviorScopeAndInvalidationTests
 {
@@ -115,14 +115,14 @@ public sealed class CachingBehaviorScopeAndInvalidationTests
     }
 
     [Fact]
-    public async Task OperationalScopeStampBump_InvalidatesCachedQueryImmediatelyForAffectedAdmin()
+    public async Task OperationalScopeStampBump_InvalidatesCachedQueryImmediatelyForAffectedUser()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var cache = new InMemoryTestCacheService();
         var stampService = new OperationalScopeCacheStampService(cache);
 
-        var user = BuildUser(adminId, tenantId);
+        var user = BuildUser(userId, tenantId);
         var behavior = new CachingBehavior<SampleCachedQuery, Result<string>>(
             cache,
             user,
@@ -144,7 +144,7 @@ public sealed class CachingBehaviorScopeAndInvalidationTests
         first.Value.Should().Be("v1");
         second.Value.Should().Be("v1");
 
-        await stampService.BumpAsync(adminId, tenantId);
+        await stampService.BumpAsync(userId, tenantId);
 
         var afterRevoke = await behavior.Handle(
             new SampleCachedQuery("42"),
@@ -306,7 +306,7 @@ public sealed class CachingBehaviorScopeAndInvalidationTests
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(userId);
         user.EffectiveTenantId.Returns(tenantId);
-        user.IsAdmin.Returns(true);
+        user.IsOperationalUser.Returns(true);
         user.Permissions.Returns(Array.Empty<string>());
         return user;
     }

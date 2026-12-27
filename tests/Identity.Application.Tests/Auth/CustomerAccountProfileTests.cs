@@ -12,7 +12,7 @@ namespace Identity.Application.Tests.Auth;
 public sealed class CustomerAccountProfileTests
 {
     [Theory]
-    [InlineData("admin")]
+    [InlineData("user")]
     [InlineData("user")]
     [InlineData("different-context")]
     [InlineData("different-tenant")]
@@ -23,10 +23,10 @@ public sealed class CustomerAccountProfileTests
         var tenant = Guid.NewGuid();
         var actor = Substitute.For<ICurrentUser>();
         actor.IsAuthenticated.Returns(true);
-        actor.IsAdmin.Returns(scenario == "admin");
+        actor.IsOperationalUser.Returns(scenario == "user");
         actor
             .GetClaim("principal_type")
-            .Returns(scenario is "admin" or "user" ? scenario : "customer_account");
+            .Returns(scenario is "user" or "user" ? scenario : "customer_account");
         actor.Id.Returns(id);
         actor.ClaimTenantId.Returns(tenant);
         actor.TenantId.Returns(scenario == "different-context" ? Guid.NewGuid() : tenant);

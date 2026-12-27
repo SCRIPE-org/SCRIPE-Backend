@@ -18,10 +18,10 @@ public class CrmEntityExistenceCheckerTests
     private readonly ICrmLeadRepository _leadRepository = Substitute.For<ICrmLeadRepository>();
     private readonly ICrmOpportunityRepository _opportunityRepository =
         Substitute.For<ICrmOpportunityRepository>();
-    private readonly ICrmAccountPartyRefRepository _accountRepository =
-        Substitute.For<ICrmAccountPartyRefRepository>();
-    private readonly ICrmContactPartyRefRepository _contactRepository =
-        Substitute.For<ICrmContactPartyRefRepository>();
+    private readonly ICrmAccountContactRefRepository _accountRepository =
+        Substitute.For<ICrmAccountContactRefRepository>();
+    private readonly ICrmPersonContactRefRepository _contactRepository =
+        Substitute.For<ICrmPersonContactRefRepository>();
     private readonly CrmEntityExistenceChecker _checker;
 
     public CrmEntityExistenceCheckerTests()

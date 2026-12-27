@@ -9,7 +9,7 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Revoke a single session by token ID.
 /// </summary>
-public sealed record RevokeSessionCommand(Guid AdminId, string TokenId)
+public sealed record RevokeSessionCommand(Guid UserId, string TokenId)
     : ICommand,
         IInvalidatesCache,
         IIdempotentCommand,
@@ -25,5 +25,5 @@ public sealed record RevokeSessionCommand(Guid AdminId, string TokenId)
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a session is revoked.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:"];
+    public string[] CachePrefixesToInvalidate => ["Auth:", "User:"];
 }

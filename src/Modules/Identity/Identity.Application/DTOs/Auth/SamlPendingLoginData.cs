@@ -40,7 +40,7 @@ public class SamlPendingLoginData
     /// <summary>Gets or sets the UTC access-token expiration timestamp.</summary>
     public DateTime? ExpiresAt { get; set; }
 
-    /// <summary>Gets or sets a value indicating whether the admin must change their password on login.</summary>
+    /// <summary>Gets or sets a value indicating whether the user must change their password on login.</summary>
     public bool MustChangePassword { get; set; }
 
     /// <summary>Gets or sets a value indicating whether extended refresh-token persistence was requested.</summary>

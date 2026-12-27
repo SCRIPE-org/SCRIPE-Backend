@@ -197,8 +197,8 @@ public sealed class BillingAndPlansBatchingTests
         var perm = Substitute.For<IPermissionChecker>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.IsSuperAdmin.Returns(true);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSuperUser.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.TenantId.Returns((Guid?)null);
 
         var handler = new GetBillingDashboardQueryHandler(
@@ -243,7 +243,7 @@ public sealed class BillingAndPlansBatchingTests
     }
 
     [Fact]
-    public async Task UserSubscriptionRepository_CountActiveByPlanIdsAsync_BatchesAndChunksOver500PlansForOracle()
+    public async Task CustomerAccountSubscriptionRepository_CountActiveByPlanIdsAsync_BatchesAndChunksOver500PlansForOracle()
     {
         await using var harness = new QuotaCounterTestHarness();
         var tenantId = Guid.NewGuid();
@@ -263,38 +263,38 @@ public sealed class BillingAndPlansBatchingTests
                 );
             }
 
-            seedCtx.UserSubscriptions.AddRange(
-                new UserSubscription
+            seedCtx.CustomerAccountSubscriptions.AddRange(
+                new CustomerAccountSubscription
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     TenantPlanId = planIds[0],
-                    UserId = Guid.NewGuid(),
-                    Status = UserSubscriptionStatus.Active,
+                    CustomerAccountId = Guid.NewGuid(),
+                    Status = CustomerAccountSubscriptionStatus.Active,
                 },
-                new UserSubscription
+                new CustomerAccountSubscription
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     TenantPlanId = planIds[0],
-                    UserId = Guid.NewGuid(),
-                    Status = UserSubscriptionStatus.Trial,
+                    CustomerAccountId = Guid.NewGuid(),
+                    Status = CustomerAccountSubscriptionStatus.Trial,
                 },
-                new UserSubscription
+                new CustomerAccountSubscription
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     TenantPlanId = planIds[0],
-                    UserId = Guid.NewGuid(),
-                    Status = UserSubscriptionStatus.Cancelled,
+                    CustomerAccountId = Guid.NewGuid(),
+                    Status = CustomerAccountSubscriptionStatus.Cancelled,
                 },
-                new UserSubscription
+                new CustomerAccountSubscription
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     TenantPlanId = planIds[549],
-                    UserId = Guid.NewGuid(),
-                    Status = UserSubscriptionStatus.Free,
+                    CustomerAccountId = Guid.NewGuid(),
+                    Status = CustomerAccountSubscriptionStatus.Free,
                 }
             );
             await seedCtx.SaveChangesAsync();
@@ -302,7 +302,7 @@ public sealed class BillingAndPlansBatchingTests
 
         var sqlCounter = new SqlCounter();
         await using var readCtx = harness.CreateContext(tenantId, sqlCounter);
-        var repo = new UserSubscriptionRepository(readCtx);
+        var repo = new CustomerAccountSubscriptionRepository(readCtx);
 
         var counts = await repo.CountActiveByPlanIdsAsync(planIds, CancellationToken.None);
 
@@ -335,7 +335,7 @@ public sealed class BillingAndPlansBatchingTests
                     2
                 )
             );
-        var subsMock = Substitute.For<IUserSubscriptionRepository>();
+        var subsMock = Substitute.For<ICustomerAccountSubscriptionRepository>();
         subsMock
             .CountActiveByPlanIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),

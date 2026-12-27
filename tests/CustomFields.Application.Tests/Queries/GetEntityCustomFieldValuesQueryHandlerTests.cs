@@ -118,8 +118,8 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         );
     }
 
-    private static EntityTypeItem PartyPersonType() =>
-        new("contacts.person", "Contacts", "Party Person", "الشخص", "person-profiles");
+    private static EntityTypeItem ContactPersonType() =>
+        new("contacts.person", "Contacts", "Contact Person", "الشخص", "person-profiles");
 
     [Fact]
     public async Task Handle_ShouldReturnValidation_WhenEntityTypeNotRegistered()
@@ -138,7 +138,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnForbidden_WhenCallerLacksOwnerResourcePermission()
     {
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(false);
 
         var result = await _handler.Handle(
@@ -153,7 +153,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnDefinitionsOnly_WhenOwnerIdIsNull()
     {
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _definitions
             .GetActiveByEntityTypeAsync("contacts.person", Arg.Any<CancellationToken>())
@@ -190,7 +190,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenOwnerIdIsMalformed()
     {
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _idEncryption.TryDecrypt("not-a-real-id").Returns((Guid?)null);
 
@@ -208,7 +208,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     {
         var ownerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _currentUser.EffectiveTenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
@@ -231,7 +231,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         var ownerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _currentUser.EffectiveTenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
@@ -280,7 +280,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         var ownerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _currentUser.EffectiveTenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
@@ -345,7 +345,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     public async Task Handle_ShouldReturnForbidden_WithoutCheckingExistence_WhenPermissionDeniedEvenWithOwnerId()
     {
         var ownerId = Guid.NewGuid();
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(false);
         _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
 
@@ -379,7 +379,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         var ownerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _currentUser.EffectiveTenantId.Returns(tenantId);
         _currentUser.TenantId.Returns((Guid?)tenantId);
@@ -450,7 +450,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         var ownerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _currentUser.EffectiveTenantId.Returns(tenantId);
         _currentUser.TenantId.Returns((Guid?)tenantId);
@@ -518,7 +518,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         _cutoverOptions.Enabled = true;
         var ownerId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
         _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
@@ -571,7 +571,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         var ownerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _currentUser.EffectiveTenantId.Returns(tenantId);
         _currentUser.TenantId.Returns((Guid?)tenantId);
@@ -630,7 +630,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         var ownerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _currentUser.EffectiveTenantId.Returns(tenantId);
         _currentUser.TenantId.Returns((Guid?)tenantId);
@@ -700,7 +700,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         // Entitlements is unreachable, simulated here by stubbing it to return true
         // unconditionally. Without a code-level allow-list independent of
         // IFeatureChecker, that would cut over every entity type, not just the ones
-        // actually registered in code. No CustomFields.Cutover.party.person entry is
+        // actually registered in code. No CustomFields.Cutover.contact.person entry is
         // registered by any IModuleFeatureProvider this time -- the guard must catch
         // this BEFORE the async feature-checker call is ever made.
         _cutoverOptions.Enabled = true;
@@ -708,7 +708,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         var ownerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _currentUser.EffectiveTenantId.Returns(tenantId);
         _currentUser.TenantId.Returns((Guid?)tenantId);
@@ -786,7 +786,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         var tenantId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
         var optionId = Guid.NewGuid();
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _currentUser.EffectiveTenantId.Returns(tenantId);
         _currentUser.TenantId.Returns((Guid?)tenantId);
@@ -898,7 +898,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
         var ownerId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var fieldId = Guid.NewGuid();
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _currentUser.EffectiveTenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("encrypted-owner-id").Returns(ownerId);
@@ -956,7 +956,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
 
     private void TwoDefinitions()
     {
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _definitions
             .GetActiveByEntityTypeAsync("contacts.person", Arg.Any<CancellationToken>())
@@ -1026,8 +1026,8 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     public async Task Handle_ShouldIgnoreARestrictionBelongingToAnotherResource()
     {
         TwoDefinitions();
-        // Restrictions are keyed by resource. A restriction recorded against `admins`
-        // must not reach party.person -- the read-around this whole slice closes ran the
+        // Restrictions are keyed by resource. A restriction recorded against `users`
+        // must not reach contact.person -- the read-around this whole slice closes ran the
         // other way, and over-applying would be just as wrong.
         _currentUser.RestrictedFields.Returns(
             new Dictionary<string, List<string>> { ["users"] = new() { "salary" } }
@@ -1068,7 +1068,7 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     /// <summary>"status" (operand) and "reason" (rule target), with an owner record that exists.</summary>
     private void StatusAndReason(string? storedStatus, string? storedReason)
     {
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-field-id");
         _idEncryption.TryDecrypt("enc-owner").Returns(RuleOwnerId);
@@ -1296,10 +1296,10 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldOmitSensitiveField_WhenCallerLacksViewSensitivePermission()
     {
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _currentUser.HasPermission("custom-fields.view-sensitive").Returns(false);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
 
         _definitions
             .GetActiveByEntityTypeAsync("contacts.person", Arg.Any<CancellationToken>())
@@ -1336,10 +1336,10 @@ public sealed class GetEntityCustomFieldValuesQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldIncludeSensitiveFieldWithMaskedValue_WhenCallerHasViewSensitivePermission()
     {
-        _entityTypes.Get("contacts.person").Returns(PartyPersonType());
+        _entityTypes.Get("contacts.person").Returns(ContactPersonType());
         _currentUser.HasPermission("person-profiles.view").Returns(true);
         _currentUser.HasPermission("custom-fields.view-sensitive").Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
 
         var ownerId = Guid.NewGuid();
         _idEncryption.TryDecrypt("enc-owner").Returns(ownerId);

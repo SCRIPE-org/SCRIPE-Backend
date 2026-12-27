@@ -25,7 +25,7 @@ using Xunit;
 namespace Entitlements.Application.Tests;
 
 /// <summary>
-/// Verifies RLS elevation security boundaries for Entitlements Platform Admin requests
+/// Verifies RLS elevation security boundaries for Entitlements Platform User requests
 /// (<see cref="PlatformEntitlementsRlsElevationBehavior{TRequest, TResponse}"/>) and anonymous
 /// storefront, webhook, signup, and onboarding handlers.
 /// </summary>
@@ -34,7 +34,7 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1");
     private static readonly Guid TenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2");
 
-    private static ICurrentUser BuildPlatformAdmin(
+    private static ICurrentUser BuildPlatformUser(
         string? permission = null,
         bool isProtected = false,
         bool isMembership = false,
@@ -43,20 +43,20 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
     {
         var user = Substitute.For<ICurrentUser>();
         user.IsAuthenticated.Returns(true);
-        user.IsAdmin.Returns(true);
+        user.IsOperationalUser.Returns(true);
         user.ClaimTenantId.Returns((Guid?)null);
         user.EffectiveTenantId.Returns(effectiveTenantId);
         user.IsMembershipContext.Returns(isMembership);
-        user.IsSystemProtectedAdmin.Returns(isProtected);
+        user.IsSystemProtectedUser.Returns(isProtected);
         if (permission is not null)
             user.HasPermission(permission).Returns(true);
         return user;
     }
 
     [Fact]
-    public async Task Behavior_OpensAndDisposesPlatformCrossTenant_ForAuthorizedPlatformAdmin()
+    public async Task Behavior_OpensAndDisposesPlatformCrossTenant_ForAuthorizedPlatformUser()
     {
-        var currentUser = BuildPlatformAdmin(permission: "subscriptions.view");
+        var currentUser = BuildPlatformUser(permission: "subscriptions.view");
         var handle = Substitute.For<IDisposable>();
         var elevation = Substitute.For<IRlsElevationScope>();
         elevation.Begin(Arg.Any<RlsElevationReason>(), Arg.Any<string>()).Returns(handle);
@@ -85,12 +85,12 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
     }
 
     [Fact]
-    public async Task Behavior_NeverElevates_ForTenantScopedAdmin()
+    public async Task Behavior_NeverElevates_ForTenantScopedUser()
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.IsAdmin.Returns(true);
-        currentUser.IsSuperAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
+        currentUser.IsSuperUser.Returns(true);
         currentUser.ClaimTenantId.Returns(TenantA);
         currentUser.EffectiveTenantId.Returns(TenantA);
         currentUser.HasPermission("subscriptions.assign").Returns(true);
@@ -113,20 +113,20 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
     [Fact]
     public async Task Behavior_NeverElevates_ForStandingMembershipOrMissingPermission()
     {
-        var membershipAdmin = BuildPlatformAdmin(
+        var membershipUser = BuildPlatformUser(
             permission: "subscriptions.assign",
             isMembership: true,
             effectiveTenantId: TenantA
         );
-        var unpermittedAdmin = BuildPlatformAdmin(permission: "invoices.view");
+        var unpermittedUser = BuildPlatformUser(permission: "invoices.view");
         var elevation = Substitute.For<IRlsElevationScope>();
 
         var b1 = new PlatformEntitlementsRlsElevationBehavior<AssignEditionCommand, Result<string>>(
-            membershipAdmin,
+            membershipUser,
             elevation
         );
         var b2 = new PlatformEntitlementsRlsElevationBehavior<AssignEditionCommand, Result<string>>(
-            unpermittedAdmin,
+            unpermittedUser,
             elevation
         );
 
@@ -147,11 +147,11 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
     [Fact]
     public async Task Behavior_RespectsAllowDuringDrillDownFlag()
     {
-        var drilledAdmin = BuildPlatformAdmin(
+        var drilledUser = BuildPlatformUser(
             permission: "subscriptions.view",
             effectiveTenantId: TenantA
         );
-        drilledAdmin.HasPermission("subscriptions.assign").Returns(true);
+        drilledUser.HasPermission("subscriptions.assign").Returns(true);
 
         var elevation = Substitute.For<IRlsElevationScope>();
         var handle = Substitute.For<IDisposable>();
@@ -161,7 +161,7 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
         var listBehavior = new PlatformEntitlementsRlsElevationBehavior<
             GetAllSubscriptionsQuery,
             Result<List<GlobalSubscriptionItem>>
-        >(drilledAdmin, elevation);
+        >(drilledUser, elevation);
         await listBehavior.Handle(
             new GetAllSubscriptionsQuery(),
             () => Task.FromResult(Result.Success(new List<GlobalSubscriptionItem>())),
@@ -169,11 +169,11 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
         );
         elevation.DidNotReceiveWithAnyArgs().Begin(default, default!);
 
-        // Target-tenant command (AllowDuringDrillDown = true) elevates for authorized platform admin.
+        // Target-tenant command (AllowDuringDrillDown = true) elevates for authorized platform user.
         var assignBehavior = new PlatformEntitlementsRlsElevationBehavior<
             AssignEditionCommand,
             Result<string>
-        >(drilledAdmin, elevation);
+        >(drilledUser, elevation);
         await assignBehavior.Handle(
             new AssignEditionCommand("t", "e", null, null),
             () => Task.FromResult(Result.Success("ok")),
@@ -186,12 +186,12 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
     [Fact]
     public async Task Behavior_NeverElevates_ForNonOptedInTenantSelfServiceRequest()
     {
-        var platformAdmin = BuildPlatformAdmin(isProtected: true);
+        var platformUser = BuildPlatformUser(isProtected: true);
         var elevation = Substitute.For<IRlsElevationScope>();
         var behavior = new PlatformEntitlementsRlsElevationBehavior<
             DeleteTenantPlanCommand,
             Result
-        >(platformAdmin, elevation);
+        >(platformUser, elevation);
 
         await behavior.Handle(
             new DeleteTenantPlanCommand("p1", "t1"),
@@ -216,7 +216,7 @@ public sealed class EntitlementsPlatformRlsBehaviorTests
             Substitute.For<ITenantStripeAccountRepository>(),
             Substitute.For<IPlatformCommissionRepository>(),
             Substitute.For<IConnectCommissionRateResolver>(),
-            Substitute.For<IUserSubscriptionRepository>(),
+            Substitute.For<ICustomerAccountSubscriptionRepository>(),
             Substitute.For<IStripeEventLogRepository>(),
             connectService,
             Substitute.For<IIdEncryptionService>(),

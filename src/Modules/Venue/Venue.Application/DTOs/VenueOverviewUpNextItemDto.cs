@@ -8,7 +8,7 @@ public sealed record VenueOverviewUpNextItemDto(
     string ReservationNumber,
     string ResourceId,
     string ResourceName,
-    string? CustomerPartyId,
+    string? CustomerContactId,
     string? CustomerDisplayName,
     string Status,
     DateTime StartUtc,

@@ -63,7 +63,7 @@ public class EntityDeletedEventPublisherTests
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
         };
-        var admin = new Identity.Domain.Entities.User
+        var operationalUser = new Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
@@ -90,7 +90,7 @@ public class EntityDeletedEventPublisherTests
         };
 
         user.RaiseDeletedEvent();
-        admin.RaiseDeletedEvent();
+        operationalUser.RaiseDeletedEvent();
         staff.RaiseDeletedEvent();
         person.RaiseDeletedEvent();
         team.RaiseDeletedEvent();
@@ -99,7 +99,7 @@ public class EntityDeletedEventPublisherTests
         var publishedKeys = new Core.Domain.Primitives.IHasDomainEvents[]
         {
             user,
-            admin,
+            operationalUser,
             staff,
             person,
             team,
@@ -133,7 +133,7 @@ public class EntityDeletedEventPublisherTests
     {
         // The inverse direction of the test above. These six are the entity types a picker can
         // actually create a reference to today (the five IEntityLookupProvider implementations, plus
-        // identity.admin), so each one needs a publisher or its references dangle. Stated as a pinned
+        // identity.user), so each one needs a publisher or its references dangle. Stated as a pinned
         // list rather than derived, so that adding a further lookup provider without a publisher shows
         // up here as a deliberate decision rather than passing unnoticed. organization.team and
         // organization.branch are the pair this fixed: OrganizationTeamLookupProvider and
@@ -218,13 +218,13 @@ public class EntityDeletedEventPublisherTests
     }
 
     [Fact]
-    public void RaiseDeletedEvent_PlatformAdminWithNoTenant_CarriesNullRatherThanSubstitutingAValue()
+    public void RaiseDeletedEvent_PlatformUserWithNoTenant_CarriesNullRatherThanSubstitutingAValue()
     {
-        var admin = new Identity.Domain.Entities.User { Id = Guid.NewGuid(), TenantId = null };
+        var operationalUser = new Identity.Domain.Entities.User { Id = Guid.NewGuid(), TenantId = null };
 
-        admin.RaiseDeletedEvent();
+        operationalUser.RaiseDeletedEvent();
 
-        SoleEventOf(admin).TenantId.Should().BeNull();
+        SoleEventOf(operationalUser).TenantId.Should().BeNull();
     }
 
     [Fact]

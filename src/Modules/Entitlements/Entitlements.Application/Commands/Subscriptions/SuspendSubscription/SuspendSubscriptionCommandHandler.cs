@@ -16,7 +16,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Commands.Subscriptions.SuspendSubscription;
 
-/// <summary>Handler for SuspendSubscriptionCommand - admin suspends a subscription.</summary>
+/// <summary>Handler for SuspendSubscriptionCommand - user suspends a subscription.</summary>
 /// <summary>
 /// Represents the SuspendSubscriptionCommandHandler type.
 /// </summary>
@@ -148,7 +148,7 @@ public sealed class SuspendSubscriptionCommandHandler
             request.Reason
         );
 
-        // Publish event to deactivate all tenant admins
+        // Publish event to deactivate all tenant users
         await _publisher.Publish(
             new DomainEventNotification<SubscriptionSuspendedEvent>(
                 new SubscriptionSuspendedEvent(TenantId: tenantId, Reason: request.Reason)

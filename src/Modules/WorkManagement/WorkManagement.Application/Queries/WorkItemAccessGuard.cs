@@ -9,37 +9,37 @@ namespace WorkManagement.Application.Queries;
 internal static class WorkItemAccessGuard
 {
     /// <summary>
-    /// Verifies that the caller either operates inside an active tenant context or is a Super Admin.
+    /// Verifies that the caller either operates inside an active tenant context or is a Super User.
     /// </summary>
     internal static bool HasTenantListAccess(ICurrentUser currentUser) =>
-        currentUser.TenantId.HasValue || currentUser.IsSuperAdmin;
+        currentUser.TenantId.HasValue || currentUser.IsSuperUser;
 
     /// <summary>
     /// Verifies that the caller can access the target WorkItem's tenant scope.
-    /// Tenant-scoped principals may access only rows matching their tenant; tenantless Super Admins
+    /// Tenant-scoped principals may access only rows matching their tenant; tenantless Super Users
     /// without <c>X-Tenant-Context</c> drill-down may access only platform-level (<c>TenantId == null</c>)
     /// rows and fail closed on tenant-owned rows.
     /// </summary>
     internal static bool CanAccessTenant(ICurrentUser currentUser, WorkItem entity) =>
-        CanAccessTenant(currentUser.TenantId, currentUser.IsSuperAdmin, entity);
+        CanAccessTenant(currentUser.TenantId, currentUser.IsSuperUser, entity);
 
     /// <summary>
-    /// Overload accepting explicit tenant/super-admin values so handlers that keep
-    /// <c>ICurrentUser.IsSuperAdmin</c> visible at the handler boundary share the exact same check.
+    /// Overload accepting explicit tenant/super-user values so handlers that keep
+    /// <c>ICurrentUser.IsSuperUser</c> visible at the handler boundary share the exact same check.
     /// </summary>
-    internal static bool CanAccessTenant(Guid? tenantId, bool isSuperAdmin, WorkItem entity) =>
+    internal static bool CanAccessTenant(Guid? tenantId, bool isSuperUser, WorkItem entity) =>
         tenantId.HasValue
             ? entity.TenantId == tenantId
-            : (isSuperAdmin && !entity.TenantId.HasValue);
+            : (isSuperUser && !entity.TenantId.HasValue);
 
     /// <summary>
     /// Resolves the actor ID filter when <paramref name="permissionCode"/> is scoped to "own".
-    /// Super Admins and the system protected admin bypass "own" narrowing; missing/empty actor
+    /// Super Users and the system protected user bypass "own" narrowing; missing/empty actor
     /// IDs fail closed to <see cref="Guid.Empty"/>.
     /// </summary>
     internal static Guid? ResolveOwnActorFilter(ICurrentUser currentUser, string permissionCode)
     {
-        if (currentUser.IsSuperAdmin || currentUser.IsSystemProtectedAdmin)
+        if (currentUser.IsSuperUser || currentUser.IsSystemProtectedUser)
         {
             return null;
         }

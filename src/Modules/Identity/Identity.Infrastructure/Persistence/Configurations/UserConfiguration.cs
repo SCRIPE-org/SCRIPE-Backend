@@ -5,12 +5,12 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Identity.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for Admin records.
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for User records.
 /// </summary>
 public class UserConfiguration : IEntityTypeConfiguration<global::Identity.Domain.Entities.User>
 {
     /// <summary>
-    /// Configures the <see cref="Admin"/> entity mapping.
+    /// Configures the <see cref="User"/> entity mapping.
     /// </summary>
     public void Configure(EntityTypeBuilder<global::Identity.Domain.Entities.User> builder)
     {

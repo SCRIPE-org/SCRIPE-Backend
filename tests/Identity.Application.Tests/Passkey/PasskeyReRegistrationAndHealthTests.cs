@@ -26,9 +26,9 @@ namespace Identity.Application.Tests.Passkey;
 public sealed class PasskeyReRegistrationAndHealthTests
 {
     [Fact]
-    public async Task VerifyPasskeyAuthentication_ShouldRejectDeletedAdminAndSuspendedTenant_BeforeAssertionOrCounterMutation()
+    public async Task VerifyPasskeyAuthentication_ShouldRejectDeletedUserAndSuspendedTenant_BeforeAssertionOrCounterMutation()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var challenge = new WebAuthnChallenge
         {
@@ -40,14 +40,14 @@ public sealed class PasskeyReRegistrationAndHealthTests
         var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             CredentialId = "Y3JlZC0x",
             PublicKey = "cHViLTE=",
             SignatureCounter = 7,
         };
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "pk.health",
             TenantId = tenantId,
             IsActive = true,
@@ -55,10 +55,10 @@ public sealed class PasskeyReRegistrationAndHealthTests
             IsAccountActivated = true,
         };
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
         var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo
             .GetByCredentialIdAsync("Y3JlZC0x", Arg.Any<CancellationToken>())
@@ -80,7 +80,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
         l[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
 
         var handler = new VerifyPasskeyAuthenticationHandler(
-            adminRepo,
+            userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             passkeyRepo,
             challengeRepo,
@@ -88,7 +88,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
             webAuthn,
             Substitute.For<IJwtService>(),
             Substitute.For<IUserSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<ISubscriptionStatusProvider>(),
             Substitute.For<IAuditService>(),
             Substitute.For<IMapper>(),
@@ -115,10 +115,10 @@ public sealed class PasskeyReRegistrationAndHealthTests
         deletedRes.IsFailure.Should().BeTrue();
         deletedRes.Error.Code.Should().Be(ErrorCodes.InvalidCredentials);
 
-        // Even when inline admin.Tenant is populated and active, GetWithRolesAsync is still invoked
+        // Even when inline user.Tenant is populated and active, GetWithRolesAsync is still invoked
         // and any suspended tenant on the authoritative graph rejects before assertion or counter mutation.
-        admin.IsDeleted = false;
-        admin.Tenant = new Tenant
+        user.IsDeleted = false;
+        user.Tenant = new Tenant
         {
             Id = tenantId,
             Code = "act",
@@ -126,12 +126,12 @@ public sealed class PasskeyReRegistrationAndHealthTests
             IsActive = true,
             IsSuspended = false,
         };
-        adminRepo
-            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
+        userRepo
+            .GetWithRolesAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
                     Tenant = new Tenant
                     {
@@ -148,7 +148,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
         suspendedRes.IsFailure.Should().BeTrue();
         suspendedRes.Error.Code.Should().Be(ErrorCodes.AccountDeactivated);
 
-        await adminRepo.Received(1).GetWithRolesAsync(adminId, Arg.Any<CancellationToken>());
+        await userRepo.Received(1).GetWithRolesAsync(userId, Arg.Any<CancellationToken>());
         passkey.SignatureCounter.Should().Be(7);
         await webAuthn
             .DidNotReceiveWithAnyArgs()
@@ -167,15 +167,15 @@ public sealed class PasskeyReRegistrationAndHealthTests
     [Theory]
     [InlineData(false, false, ErrorCodes.Forbidden)]
     [InlineData(true, true, ErrorCodes.ImpersonationWriteForbidden)]
-    public async Task BiometricSudoVerify_ShouldFailFastBeforeLockoutOrChallengeConsumption_WhenNotAdminOrImpersonating(
-        bool isAdmin,
+    public async Task BiometricSudoVerify_ShouldFailFastBeforeLockoutOrChallengeConsumption_WhenNotUserOrImpersonating(
+        bool isOperationalUser,
         bool isImpersonating,
         string expectedErrorCode
     )
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(Guid.NewGuid());
-        currentUser.IsAdmin.Returns(isAdmin);
+        currentUser.IsOperationalUser.Returns(isOperationalUser);
         currentUser.IsImpersonating.Returns(isImpersonating);
 
         var sudo = Substitute.For<ISudoService>();
@@ -207,9 +207,9 @@ public sealed class PasskeyReRegistrationAndHealthTests
     [Fact]
     public async Task CompletePasskeyRegistration_ShouldLockPriorSudoTickets_AfterPersistingPasskey()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var (handler, challengeB64Url, sudo) = CreateRegistrationHandler(
-            adminId,
+            userId,
             "{\"challenge\":\"CQgiBg\",\"authenticatorSelection\":{\"authenticatorAttachment\":\"platform\"}}",
             "http://localhost:3000",
             new byte[] { 1, 2, 3 }
@@ -226,13 +226,13 @@ public sealed class PasskeyReRegistrationAndHealthTests
         );
 
         res.IsSuccess.Should().BeTrue();
-        await sudo.Received(1).LockAsync(adminId, Arg.Any<CancellationToken>());
+        await sudo.Received(1).LockAsync(userId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task CompletePasskeyRegistration_ShouldAllowReRegisteringSoftDeletedCredential_AndCaptureRpIdAndOrigin()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var credentialBytes = new byte[] { 11, 22, 33, 44 };
         var credentialIdB64Url = WebAuthnChallengeHelper.ToBase64Url(credentialBytes);
         var dbName = $"pk-rereg-{Guid.NewGuid():N}";
@@ -242,7 +242,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
             new UserPasskey
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 CredentialId = credentialIdB64Url,
                 PublicKey = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 7, 8, 9 }),
                 DeviceName = "Old Laptop",
@@ -253,7 +253,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
         await db.SaveChangesAsync();
 
         var (handler, challengeB64Url, _) = CreateRegistrationHandler(
-            adminId,
+            userId,
             "{\"challenge\":\"CQgiBg\",\"rp\":{\"id\":\"admin.scripe.org\"},\"authenticatorSelection\":{\"authenticatorAttachment\":\"platform\"}}",
             "https://admin.scripe.org",
             credentialBytes,
@@ -298,7 +298,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
         string ChallengeB64Url,
         ISudoService Sudo
     ) CreateRegistrationHandler(
-        Guid adminId,
+        Guid userId,
         string optionsJson,
         string origin,
         byte[] credentialBytes,
@@ -308,7 +308,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
     )
     {
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
 
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 9, 8, 7, 6 });
         var challengeRepo = Substitute.For<IWebAuthnChallengeRepository>();
@@ -316,7 +316,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
             .ConsumeAtomicallyAsync(
                 challengeB64Url,
                 "registration",
-                adminId,
+                userId,
                 origin,
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
@@ -326,7 +326,7 @@ public sealed class PasskeyReRegistrationAndHealthTests
                 {
                     Id = Guid.NewGuid(),
                     Challenge = challengeB64Url,
-                    UserId = adminId,
+                    UserId = userId,
                     CeremonyType = "registration",
                     OptionsJson = optionsJson,
                     Origin = origin,

@@ -309,8 +309,8 @@ public sealed class ComplianceBackgroundJobRlsElevationTests
         tenantUser.TenantId.Returns(tenantA);
         tenantUser.EffectiveTenantId.Returns(tenantA);
         tenantUser.ClaimTenantId.Returns(tenantA);
-        tenantUser.IsSuperAdmin.Returns(false);
-        tenantUser.IsSystemProtectedAdmin.Returns(false);
+        tenantUser.IsSuperUser.Returns(false);
+        tenantUser.IsSystemProtectedUser.Returns(false);
 
         var tenantHandler = new CancelDsrCommandHandler(
             dsrRepo,
@@ -326,7 +326,7 @@ public sealed class ComplianceBackgroundJobRlsElevationTests
         observedReason.Should().Be(RlsElevationReason.None);
 
         var platformUser = Substitute.For<ICurrentUser>();
-        platformUser.IsSuperAdmin.Returns(true);
+        platformUser.IsSuperUser.Returns(true);
         platformUser.TenantId.Returns((Guid?)null);
 
         var platformHandler = new CancelDsrCommandHandler(

@@ -53,7 +53,7 @@ public sealed class GetCurrentCustomerAccountQueryHandler
     {
         if (
             !_currentUser.IsAuthenticated
-            || _currentUser.IsAdmin
+            || _currentUser.IsOperationalUser
             || _currentUser.GetClaim(AccountPrincipalTypes.ClaimName)
                 != AccountPrincipalTypes.CustomerAccount
             || _currentUser.Id is not Guid accountId
@@ -66,12 +66,12 @@ public sealed class GetCurrentCustomerAccountQueryHandler
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
         }
 
-        var user = await _customerAccountRepository.GetByIdAsync(accountId, ct);
-        if (user == null || user.IsDeleted || !user.IsActive || user.TenantId != tenantId)
+        var customerAccount = await _customerAccountRepository.GetByIdAsync(accountId, ct);
+        if (customerAccount == null || customerAccount.IsDeleted || !customerAccount.IsActive || customerAccount.TenantId != tenantId)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
         }
 
-        return _mapper.Map<CustomerAccountResponse>(user);
+        return _mapper.Map<CustomerAccountResponse>(customerAccount);
     }
 }

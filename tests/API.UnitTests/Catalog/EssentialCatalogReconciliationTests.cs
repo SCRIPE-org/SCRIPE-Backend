@@ -88,8 +88,8 @@ public sealed class EssentialCatalogReconciliationTests
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["Bootstrap:SuperAdminPassword"] = "BootSuperPass!123",
-                    ["Bootstrap:ScripeAdminPassword"] = "BootScripePass!123",
+                    ["Bootstrap:SuperUserPassword"] = "BootSuperPass!123",
+                    ["Bootstrap:ScripeUserPassword"] = "BootScripePass!123",
                 }
             )
             .Build();
@@ -461,7 +461,7 @@ public sealed class EssentialCatalogReconciliationTests
         firstSync.After.HasDrift.Should().BeFalse();
         firstSync.After.ScripeInternalHealth.TenantExists.Should().BeTrue();
         firstSync.After.ScripeInternalHealth.InternalRolePermissionCount.Should().Be(1);
-        firstSync.After.ScripeInternalHealth.SystemSuperAdminPermissionCount.Should().Be(2);
+        firstSync.After.ScripeInternalHealth.SystemSuperUserPermissionCount.Should().Be(2);
         firstSync
             .After.ScripeInternalHealth.HasActiveLifetimeInternalSubscription.Should()
             .BeTrue();

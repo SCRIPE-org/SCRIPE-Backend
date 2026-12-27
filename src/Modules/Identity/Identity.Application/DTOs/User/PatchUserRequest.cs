@@ -1,7 +1,7 @@
 namespace Identity.Application.DTOs.User;
 
 /// <summary>
-/// Request DTO for partial admin update (PATCH)
+/// Request DTO for partial user update (PATCH)
 /// </summary>
 public sealed record PatchUserRequest(
     string? FirstName = null,

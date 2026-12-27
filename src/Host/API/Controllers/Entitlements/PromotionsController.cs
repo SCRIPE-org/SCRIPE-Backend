@@ -26,7 +26,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [API.Filters.Resource("editions")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class PromotionsController : ControllerBase
 {

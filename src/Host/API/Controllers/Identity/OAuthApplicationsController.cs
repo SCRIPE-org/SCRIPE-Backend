@@ -19,7 +19,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/oauth-applications")]
-[AdminOnly]
+[OperationalUserOnly]
 [BelongsToModule("Identity")]
 [API.Filters.Resource("oauth_apps")]
 [EnableRateLimiting("per-user")]

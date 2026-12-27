@@ -18,7 +18,7 @@ public sealed class ContactEntityLookupReader(ContactsDbContext context)
     private const int MaximumFuzzyCandidateCount = 500;
 
     public Task<int> BackfillAsync(int batchSize, CancellationToken ct = default) =>
-        context.BackfillPartyLookupSearchTermsAsync(batchSize, ct);
+        context.BackfillContactLookupSearchTermsAsync(batchSize, ct);
 
     public async Task<PagedResult<EntityLookupRow>> SearchAsync(
         ContactType type,
@@ -997,13 +997,13 @@ public sealed class ContactEntityLookupReader(ContactsDbContext context)
             );
 
         var cpMatches = await cpQuery.Select(cp => new { cp.ContactId, cp.Value }).ToListAsync(ct);
-        var cpPartyIds = cpMatches.Select(c => c.ContactId).Distinct().ToArray();
+        var cpContactIds = cpMatches.Select(c => c.ContactId).Distinct().ToArray();
 
         if (type == ContactType.Person)
         {
             var people = await CoherentPeople(scope)
                 .Where(person =>
-                    cpPartyIds.Contains(person.ContactId)
+                    cpContactIds.Contains(person.ContactId)
                     || (
                         visibility.FullName
                         && person.FullName != null
@@ -1035,13 +1035,13 @@ public sealed class ContactEntityLookupReader(ContactsDbContext context)
 
             foreach (var key in cleanKeys)
             {
-                var matchedPartyIds = cpMatches
+                var matchedContactIds = cpMatches
                     .Where(cp => string.Equals(cp.Value, key, StringComparison.OrdinalIgnoreCase))
                     .Select(cp => cp.ContactId)
                     .ToHashSet();
 
                 var found = people.FirstOrDefault(p =>
-                    matchedPartyIds.Contains(p.ContactId)
+                    matchedContactIds.Contains(p.ContactId)
                     || (
                         p.Projection.FullName is not null
                         && string.Equals(
@@ -1081,7 +1081,7 @@ public sealed class ContactEntityLookupReader(ContactsDbContext context)
         {
             var orgs = await CoherentOrganizations(scope)
                 .Where(organization =>
-                    cpPartyIds.Contains(organization.ContactId)
+                    cpContactIds.Contains(organization.ContactId)
                     || (visibility.LegalName && lowered.Contains(organization.LegalName.ToLower()))
                     || (
                         visibility.DisplayName
@@ -1104,13 +1104,13 @@ public sealed class ContactEntityLookupReader(ContactsDbContext context)
 
             foreach (var key in cleanKeys)
             {
-                var matchedPartyIds = cpMatches
+                var matchedContactIds = cpMatches
                     .Where(cp => string.Equals(cp.Value, key, StringComparison.OrdinalIgnoreCase))
                     .Select(cp => cp.ContactId)
                     .ToHashSet();
 
                 var found = orgs.FirstOrDefault(o =>
-                    matchedPartyIds.Contains(o.ContactId)
+                    matchedContactIds.Contains(o.ContactId)
                     || (
                         o.Projection.LegalName is not null
                         && string.Equals(

@@ -36,7 +36,7 @@ public sealed partial class HrmsAttendanceDataExchangeProvider
             query.RestrictedFields,
             StringComparer.OrdinalIgnoreCase
         );
-        if (restrictedFieldsResolver is not null && !currentUser.IsSystemProtectedAdmin)
+        if (restrictedFieldsResolver is not null && !currentUser.IsSystemProtectedUser)
         {
             foreach (
                 var f in await restrictedFieldsResolver.GetRestrictedFieldsAsync(

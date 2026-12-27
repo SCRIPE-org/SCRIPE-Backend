@@ -59,7 +59,7 @@ public static class TenantHierarchyQueryExtensions
             return query;
         }
 
-        // If null = super admin without drill-down, filter to platform-only data
+        // If null = super user without drill-down, filter to platform-only data
         if (accessibleTenantIds == null)
         {
             return query.Where(e => e.TenantId == null);

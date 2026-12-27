@@ -6,7 +6,7 @@ namespace Identity.Application.Abstractions;
 /// </summary>
 public enum PasswordMutationKind
 {
-    /// <summary>Authenticated administrator or user rotating their own password.</summary>
+    /// <summary>Authenticated operator or user rotating their own password.</summary>
     SelfChange = 0,
 
     /// <summary>Authenticated principal completing a mandatory post-login <c>MustChangePassword</c> rotation.</summary>
@@ -18,11 +18,11 @@ public enum PasswordMutationKind
     /// <summary>Unauthenticated recovery completed with a verified magic-link recovery token.</summary>
     PasswordResetMagicLink = 3,
 
-    /// <summary>Invited administrator or user activating their account via a setup token.</summary>
+    /// <summary>Invited operator or user activating their account via a setup token.</summary>
     AccountActivation = 4,
 
-    /// <summary>Privileged administrator initiating a password reset for another administrator.</summary>
-    AdminReset = 5,
+    /// <summary>Privileged operator initiating a password reset for another operator.</summary>
+    UserReset = 5,
 
     /// <summary>Initial account registration / tenant provisioning recording baseline password history.</summary>
     AccountCreation = 7,

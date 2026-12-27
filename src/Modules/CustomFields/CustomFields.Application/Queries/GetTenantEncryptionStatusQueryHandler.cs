@@ -61,7 +61,7 @@ public sealed class GetTenantEncryptionStatusQueryHandler
 
         if (tenant is null)
         {
-            if (_currentUser.IsSuperAdmin)
+            if (_currentUser.IsSuperUser)
             {
                 var activeKeyId = (uint)_keyProvider.GetActiveKeyId();
                 var minDec = (uint)_keyProvider.GetMinDecryptionVersion();

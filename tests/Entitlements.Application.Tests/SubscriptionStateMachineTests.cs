@@ -59,7 +59,7 @@ public class SubscriptionStateMachineTests
         _localizer[Arg.Any<string>()].Returns(x => x.Arg<string>());
         _localizer.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        // Default current user: super admin (no tenant restriction)
+        // Default current user: super user (no tenant restriction)
         _currentUser.TenantId.Returns(Guid.Empty);
 
         // Default pricing: free plan ($0) so ConvertTrial completes
@@ -285,7 +285,7 @@ public class SubscriptionStateMachineTests
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  Revoke: Any → Canceled (admin force-cancel by subscription ID)
+    //  Revoke: Any → Canceled (user force-cancel by subscription ID)
     // ═══════════════════════════════════════════════════════════════
 
     [Fact]

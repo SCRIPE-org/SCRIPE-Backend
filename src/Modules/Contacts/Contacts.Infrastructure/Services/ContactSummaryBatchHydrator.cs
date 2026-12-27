@@ -18,18 +18,18 @@ internal static class ContactSummaryBatchHydrator
         CancellationToken cancellationToken
     )
     {
-        var party = await dbContext
+        var contact = await dbContext
             .Contacts.AsNoTracking()
             .FirstOrDefaultAsync(
                 p => p.Id == contactId && p.TenantId == tenantId && !p.IsDeleted,
                 cancellationToken
             );
 
-        if (party is null)
+        if (contact is null)
             return null;
 
-        var legalNameEn = party.DisplayName;
-        if (party.Type == ContactType.Organization)
+        var legalNameEn = contact.DisplayName;
+        if (contact.Type == ContactType.Organization)
         {
             var org = await dbContext
                 .OrganizationProfiles.AsNoTracking()
@@ -49,15 +49,15 @@ internal static class ContactSummaryBatchHydrator
                     cancellationToken
                 );
             if (person is not null)
-                legalNameEn = person.FullName ?? person.GivenName ?? party.DisplayName;
+                legalNameEn = person.FullName ?? person.GivenName ?? contact.DisplayName;
         }
 
         return new CrmContactMaskedSummaryDto(
-            party.Id,
+            contact.Id,
             legalNameEn,
             null,
-            party.Type.ToString(),
-            !party.IsDeleted
+            contact.Type.ToString(),
+            !contact.IsDeleted
         );
     }
 
@@ -77,19 +77,19 @@ internal static class ContactSummaryBatchHydrator
         if (distinctIds.Count == 0)
             return new Dictionary<Guid, CrmContactMaskedSummaryDto>();
 
-        var parties = new List<Contact>(distinctIds.Count);
+        var contacts = new List<Contact>(distinctIds.Count);
         foreach (var chunk in distinctIds.Chunk(200))
         {
             var found = await dbContext
                 .Contacts.AsNoTracking()
                 .Where(p => p.TenantId == tenantId.Value && !p.IsDeleted && chunk.Contains(p.Id))
                 .ToListAsync(cancellationToken);
-            parties.AddRange(found);
+            contacts.AddRange(found);
         }
 
         var summaries = await HydrateSummariesAsync(
             dbContext,
-            parties,
+            contacts,
             tenantId.Value,
             cancellationToken
         );
@@ -150,19 +150,19 @@ internal static class ContactSummaryBatchHydrator
 
     public static async Task<List<CrmContactMaskedSummaryDto>> HydrateSummariesAsync(
         ContactsDbContext dbContext,
-        IReadOnlyList<Contact> parties,
+        IReadOnlyList<Contact> contacts,
         Guid tenantId,
         CancellationToken ct
     )
     {
-        if (parties.Count == 0)
+        if (contacts.Count == 0)
             return [];
 
-        var orgIds = parties
+        var orgIds = contacts
             .Where(p => p.Type == ContactType.Organization)
             .Select(p => p.Id)
             .ToList();
-        var personIds = parties
+        var personIds = contacts
             .Where(p => p.Type != ContactType.Organization)
             .Select(p => p.Id)
             .ToList();
@@ -194,37 +194,37 @@ internal static class ContactSummaryBatchHydrator
 
         var contactMap = await LoadPrimaryContactsMapAsync(
             dbContext,
-            parties.Select(p => p.Id).ToList(),
+            contacts.Select(p => p.Id).ToList(),
             tenantId,
             ct
         );
-        var results = new List<CrmContactMaskedSummaryDto>(parties.Count);
-        foreach (var party in parties)
+        var results = new List<CrmContactMaskedSummaryDto>(contacts.Count);
+        foreach (var contact in contacts)
         {
-            var legalNameEn = party.DisplayName;
+            var legalNameEn = contact.DisplayName;
             if (
-                party.Type == ContactType.Organization
-                && orgNames.TryGetValue(party.Id, out var orgName)
+                contact.Type == ContactType.Organization
+                && orgNames.TryGetValue(contact.Id, out var orgName)
                 && !string.IsNullOrWhiteSpace(orgName)
             )
                 legalNameEn = orgName;
             else if (
-                party.Type != ContactType.Organization
-                && personNames.TryGetValue(party.Id, out var personName)
+                contact.Type != ContactType.Organization
+                && personNames.TryGetValue(contact.Id, out var personName)
                 && !string.IsNullOrWhiteSpace(personName)
             )
                 legalNameEn = personName;
 
-            contactMap.TryGetValue(party.Id, out var contacts);
+            contactMap.TryGetValue(contact.Id, out var primaryChannels);
             results.Add(
                 new CrmContactMaskedSummaryDto(
-                    party.Id,
+                    contact.Id,
                     legalNameEn,
                     null,
-                    party.Type.ToString(),
-                    !party.IsDeleted && party.IsActive,
-                    contacts.Email,
-                    contacts.Phone
+                    contact.Type.ToString(),
+                    !contact.IsDeleted && contact.IsActive,
+                    primaryChannels.Email,
+                    primaryChannels.Phone
                 )
             );
         }

@@ -46,7 +46,7 @@ public class CrmRecordManagerGrant : AuditableEntity<Guid>, ITenantAwareEntity
     public Guid? TargetEntityId { get; set; }
 
     /// <summary>
-    /// User identifier of the administrator who created this grant.
+    /// User identifier of the operator who created this grant.
     /// </summary>
     public Guid GrantedByUserId { get; set; }
 

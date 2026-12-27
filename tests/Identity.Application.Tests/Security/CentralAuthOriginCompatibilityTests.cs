@@ -38,11 +38,11 @@ public sealed class CentralAuthOriginCompatibilityTests
 {
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid TenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
-    private static readonly Guid AdminAId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-    private static readonly Guid PlatformAdminId = Guid.Parse(
+    private static readonly Guid UserAId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid PlatformUserId = Guid.Parse(
         "22222222-2222-2222-2222-222222222222"
     );
-    private static readonly Guid UserAId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+    private static readonly Guid CustomerAccountAId = Guid.Parse("33333333-3333-3333-3333-333333333333");
 
     private static IHostEnvironment CreateEnvironment(string environmentName)
     {
@@ -117,12 +117,12 @@ public sealed class CentralAuthOriginCompatibilityTests
             hostEnvironment: CreateEnvironment(Environments.Production)
         );
 
-        // Production login and refresh from https://auth.scripe.org succeed for platform & tenant admins
-        (await prodEvaluator.ValidateAdminLoginOriginAsync("https://auth.scripe.org", null, null))
+        // Production login and refresh from https://auth.scripe.org succeed for platform & tenant users
+        (await prodEvaluator.ValidateUserLoginOriginAsync("https://auth.scripe.org", null, null))
             .Should()
             .BeNull();
         (
-            await prodEvaluator.ValidateAdminLoginOriginAsync(
+            await prodEvaluator.ValidateUserLoginOriginAsync(
                 "https://auth.scripe.org",
                 TenantA,
                 "ahly"
@@ -135,7 +135,7 @@ public sealed class CentralAuthOriginCompatibilityTests
                 "https://auth.scripe.org",
                 TenantA,
                 "ahly",
-                isAdmin: true
+                isOperationalUser: true
             )
         )
             .Should()
@@ -145,18 +145,18 @@ public sealed class CentralAuthOriginCompatibilityTests
                 "https://auth.scripe.org",
                 TenantA,
                 "ahly",
-                isAdmin: false
+                isOperationalUser: false
             )
         )
             .Should()
             .BeNull();
 
-        // Explicit https://admin.scripe.org and https://scripe.admin.scripe.org remain allowed for Admins
-        (await prodEvaluator.ValidateAdminLoginOriginAsync("https://admin.scripe.org", null, null))
+        // Explicit https://admin.scripe.org and https://scripe.admin.scripe.org remain allowed for Users
+        (await prodEvaluator.ValidateUserLoginOriginAsync("https://admin.scripe.org", null, null))
             .Should()
             .BeNull();
         (
-            await prodEvaluator.ValidateAdminLoginOriginAsync(
+            await prodEvaluator.ValidateUserLoginOriginAsync(
                 "https://scripe.admin.scripe.org",
                 null,
                 null
@@ -177,7 +177,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             hostEnvironment: CreateEnvironment(Environments.Production)
         );
         (
-            await fallbackEvaluator.ValidateAdminLoginOriginAsync(
+            await fallbackEvaluator.ValidateUserLoginOriginAsync(
                 "https://login-portal.scripe.org",
                 null,
                 null
@@ -186,7 +186,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             .Should()
             .BeNull();
         (
-            await fallbackEvaluator.ValidateAdminLoginOriginAsync(
+            await fallbackEvaluator.ValidateUserLoginOriginAsync(
                 "https://auth.scripe.org",
                 null,
                 null
@@ -236,7 +236,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             hostEnvironment: CreateEnvironment(Environments.Production)
         );
 
-        var err = await evaluator.ValidateAdminLoginOriginAsync(hostileOrigin, TenantA, "ahly");
+        var err = await evaluator.ValidateUserLoginOriginAsync(hostileOrigin, TenantA, "ahly");
         err.Should().NotBeNull();
         err!.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
     }
@@ -252,7 +252,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             tenancy,
             hostEnvironment: CreateEnvironment(Environments.Production)
         );
-        (await prodEvaluator.ValidateAdminLoginOriginAsync("http://localhost:3000", null, null))
+        (await prodEvaluator.ValidateUserLoginOriginAsync("http://localhost:3000", null, null))
             .Should()
             .NotBeNull();
 
@@ -262,7 +262,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             hostEnvironment: null
         );
         (
-            await missingEnvEvaluator.ValidateAdminLoginOriginAsync(
+            await missingEnvEvaluator.ValidateUserLoginOriginAsync(
                 "http://localhost:3000",
                 null,
                 null
@@ -276,14 +276,14 @@ public sealed class CentralAuthOriginCompatibilityTests
             tenancy,
             hostEnvironment: CreateEnvironment(Environments.Development)
         );
-        (await devEvaluator.ValidateAdminLoginOriginAsync("http://localhost:3000", TenantA, "ahly"))
+        (await devEvaluator.ValidateUserLoginOriginAsync("http://localhost:3000", TenantA, "ahly"))
             .Should()
             .BeNull();
-        (await devEvaluator.ValidateAdminLoginOriginAsync("http://localhost:4000", TenantA, "ahly"))
+        (await devEvaluator.ValidateUserLoginOriginAsync("http://localhost:4000", TenantA, "ahly"))
             .Should()
             .NotBeNull();
         (
-            await devEvaluator.ValidateAdminLoginOriginAsync(
+            await devEvaluator.ValidateUserLoginOriginAsync(
                 "https://localhost:3000",
                 TenantA,
                 "ahly"
@@ -307,7 +307,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             hostEnvironment: CreateEnvironment(Environments.Development)
         );
         (
-            await misconfiguredEvaluator.ValidateAdminLoginOriginAsync(
+            await misconfiguredEvaluator.ValidateUserLoginOriginAsync(
                 "http://auth.scripe.org",
                 null,
                 null
@@ -316,7 +316,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             .Should()
             .NotBeNull();
         (
-            await misconfiguredEvaluator.ValidateAdminLoginOriginAsync(
+            await misconfiguredEvaluator.ValidateUserLoginOriginAsync(
                 "http://not-loopback.local:3000",
                 null,
                 null
@@ -341,13 +341,13 @@ public sealed class CentralAuthOriginCompatibilityTests
             hostEnvironment: CreateEnvironment(Environments.Production)
         );
 
-        (await evaluator.ValidateAdminLoginOriginAsync(missingOrigin, TenantA, "ahly"))
+        (await evaluator.ValidateUserLoginOriginAsync(missingOrigin, TenantA, "ahly"))
             .Should()
             .BeNull();
         (await evaluator.ValidateCustomerAccountLoginOriginAsync(missingOrigin, TenantA, "ahly"))
             .Should()
             .BeNull();
-        (await evaluator.ValidateRefreshOriginAsync(missingOrigin, TenantA, "ahly", isAdmin: false))
+        (await evaluator.ValidateRefreshOriginAsync(missingOrigin, TenantA, "ahly", isOperationalUser: false))
             .Should()
             .BeNull();
     }
@@ -375,7 +375,7 @@ public sealed class CentralAuthOriginCompatibilityTests
         );
 
         (
-            await misconfigured.ValidateAdminLoginOriginAsync(
+            await misconfigured.ValidateUserLoginOriginAsync(
                 "https://bravo.admin.scripe.org",
                 TenantA,
                 "ahly"
@@ -384,7 +384,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             .Should()
             .NotBeNull();
         (
-            await misconfigured.ValidateAdminLoginOriginAsync(
+            await misconfigured.ValidateUserLoginOriginAsync(
                 "https://portal.bravo.com",
                 TenantA,
                 "ahly"
@@ -392,7 +392,7 @@ public sealed class CentralAuthOriginCompatibilityTests
         )
             .Should()
             .NotBeNull();
-        (await misconfigured.ValidateAdminLoginOriginAsync("https://portal.bravo.com", null, null))
+        (await misconfigured.ValidateUserLoginOriginAsync("https://portal.bravo.com", null, null))
             .Should()
             .NotBeNull();
     }
@@ -406,7 +406,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             MsOptions.Create(
                 ProductionTenancy(
                     authBaseUrl: "https://auth.custom-cloud.example",
-                    frontendBaseUrl: "https://admin.custom-cloud.example",
+                    frontendBaseUrl: "https://user.custom-cloud.example",
                     platformDomain: "custom-cloud.example"
                 )
             ),
@@ -414,7 +414,7 @@ public sealed class CentralAuthOriginCompatibilityTests
         );
 
         (
-            await customPlatformEvaluator.ValidateAdminLoginOriginAsync(
+            await customPlatformEvaluator.ValidateUserLoginOriginAsync(
                 "https://ahly.admin.custom-cloud.example",
                 TenantA,
                 "ahly"
@@ -423,7 +423,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             .Should()
             .BeNull();
         (
-            await customPlatformEvaluator.ValidateAdminLoginOriginAsync(
+            await customPlatformEvaluator.ValidateUserLoginOriginAsync(
                 "https://scripe.admin.custom-cloud.example",
                 null,
                 null
@@ -432,7 +432,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             .Should()
             .BeNull();
         (
-            await customPlatformEvaluator.ValidateAdminLoginOriginAsync(
+            await customPlatformEvaluator.ValidateUserLoginOriginAsync(
                 "https://ahly.admin.scripe.org",
                 TenantA,
                 "ahly"
@@ -441,7 +441,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             .Should()
             .NotBeNull();
         (
-            await customPlatformEvaluator.ValidateAdminLoginOriginAsync(
+            await customPlatformEvaluator.ValidateUserLoginOriginAsync(
                 "https://admin.scripe.org",
                 null,
                 null
@@ -450,7 +450,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             .Should()
             .NotBeNull();
         (
-            await customPlatformEvaluator.ValidateAdminLoginOriginAsync(
+            await customPlatformEvaluator.ValidateUserLoginOriginAsync(
                 "https://scripe.admin.scripe.org",
                 null,
                 null
@@ -461,7 +461,7 @@ public sealed class CentralAuthOriginCompatibilityTests
     }
 
     [Fact]
-    public async Task WorkforceConsumerIsolation_RejectsConsumerOnAdminPortals_AndCrossPortalRefresh()
+    public async Task WorkforceConsumerIsolation_RejectsConsumerOnUserPortals_AndCrossPortalRefresh()
     {
         var repo = Substitute.For<ITenantDomainRepository>();
         repo.GetActiveVerifiedByDomainAsync("portal.ahly.com", Arg.Any<CancellationToken>())
@@ -473,7 +473,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             hostEnvironment: CreateEnvironment(Environments.Production)
         );
 
-        // Consumers (Users) cannot authenticate or refresh from Workforce/Platform Admin origins
+        // Consumers (Users) cannot authenticate or refresh from Workforce/Platform User origins
         (
             await evaluator.ValidateCustomerAccountLoginOriginAsync(
                 "https://admin.scripe.org",
@@ -499,7 +499,7 @@ public sealed class CentralAuthOriginCompatibilityTests
                 "https://admin.scripe.org",
                 TenantA,
                 "ahly",
-                isAdmin: false
+                isOperationalUser: false
             )
         )
             .ErrorCodeOrNull()
@@ -510,7 +510,7 @@ public sealed class CentralAuthOriginCompatibilityTests
                 "https://auth.scripe.org",
                 null,
                 null,
-                isAdmin: false
+                isOperationalUser: false
             )
         )
             .ErrorCodeOrNull()
@@ -548,7 +548,7 @@ public sealed class CentralAuthOriginCompatibilityTests
     }
 
     [Fact]
-    public async Task AdminLoginAndRefresh_ViaAuthBaseUrl_EnforcesSsoOnlyMembershipAndPortalIsolation()
+    public async Task UserLoginAndRefresh_ViaAuthBaseUrl_EnforcesSsoOnlyMembershipAndPortalIsolation()
     {
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify("Pass#1234", "hash").Returns(true);
@@ -566,42 +566,42 @@ public sealed class CentralAuthOriginCompatibilityTests
         var ssoTenant = MakeTenant(TenantA, "ahly", TenantAuthenticationMode.SsoOnly);
         var hybridTenant = MakeTenant(TenantB, "bravo", TenantAuthenticationMode.Hybrid);
 
-        var ssoAdmin = new User
+        var ssoUser = new User
         {
-            Id = AdminAId,
+            Id = UserAId,
             TenantId = TenantA,
             Tenant = ssoTenant,
-            Username = "ahly.admin",
+            Username = "ahly.user",
             Email = "ahly.admin@ahly.test",
             PasswordHash = "hash",
             IsActive = true,
             IsAccountActivated = true,
         };
-        var hybridAdmin = new User
+        var hybridUser = new User
         {
-            Id = PlatformAdminId,
+            Id = PlatformUserId,
             TenantId = TenantB,
             Tenant = hybridTenant,
-            Username = "bravo.admin",
+            Username = "bravo.user",
             Email = "bravo.admin@bravo.test",
             PasswordHash = "hash",
             IsActive = true,
             IsAccountActivated = true,
         };
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetByIdentifierForLoginAsync("ahly.admin", TenantA, Arg.Any<CancellationToken>())
-            .Returns(ssoAdmin);
-        adminRepo
-            .GetByIdentifierForLoginAsync("ahly.admin", TenantB, Arg.Any<CancellationToken>())
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdentifierForLoginAsync("ahly.user", TenantA, Arg.Any<CancellationToken>())
+            .Returns(ssoUser);
+        userRepo
+            .GetByIdentifierForLoginAsync("ahly.user", TenantB, Arg.Any<CancellationToken>())
             .Returns((User?)null);
-        adminRepo
-            .GetByIdentifierForLoginAsync("bravo.admin", TenantB, Arg.Any<CancellationToken>())
-            .Returns(hybridAdmin);
-        adminRepo
-            .GetWithRolesAsync(hybridAdmin.Id, Arg.Any<CancellationToken>())
-            .Returns(hybridAdmin);
+        userRepo
+            .GetByIdentifierForLoginAsync("bravo.user", TenantB, Arg.Any<CancellationToken>())
+            .Returns(hybridUser);
+        userRepo
+            .GetWithRolesAsync(hybridUser.Id, Arg.Any<CancellationToken>())
+            .Returns(hybridUser);
 
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-tenant-a").Returns(TenantA);
@@ -616,7 +616,7 @@ public sealed class CentralAuthOriginCompatibilityTests
             .Returns(hybridTenant.Settings);
 
         var jwt = Substitute.For<IJwtService>();
-        jwt.GenerateAdminToken(
+        jwt.GenerateUserToken(
                 Arg.Any<Guid>(),
                 Arg.Any<string>(),
                 Arg.Any<Guid?>(),
@@ -630,8 +630,8 @@ public sealed class CentralAuthOriginCompatibilityTests
             .Returns("jwt-ok");
         jwt.GenerateRefreshToken().Returns("rt-new");
 
-        var adminSec = Substitute.For<IUserSecurityService>();
-        adminSec
+        var userSec = Substitute.For<IUserSecurityService>();
+        userSec
             .ExtractTokenData(Arg.Any<User>())
             .Returns(new TokenGenerationModel([], [], TenantB, null, [], [], false));
 
@@ -645,12 +645,12 @@ public sealed class CentralAuthOriginCompatibilityTests
             .Map<Identity.Application.DTOs.User.UserResponse>(Arg.Any<User>())
             .Returns(
                 new Identity.Application.DTOs.User.UserResponse(
-                    hybridAdmin.Id.ToString(),
-                    hybridAdmin.Username,
+                    hybridUser.Id.ToString(),
+                    hybridUser.Username,
                     null,
                     null,
                     null,
-                    hybridAdmin.Email,
+                    hybridUser.Email,
                     null,
                     true,
                     null,
@@ -683,13 +683,13 @@ public sealed class CentralAuthOriginCompatibilityTests
             );
 
         var handler = new UserLoginCommandHandler(
-            adminRepo,
+            userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             jwt,
             hasher,
             Substitute.For<IIdentityUnitOfWork>(),
-            adminSec,
-            Substitute.For<IAdminPermissionCache>(),
+            userSec,
+            Substitute.For<IUserPermissionCache>(),
             enc,
             MsOptions.Create(new SecurityOptions()),
             Substitute.For<IAuditService>(),
@@ -710,7 +710,7 @@ public sealed class CentralAuthOriginCompatibilityTests
         // 1. AuthBaseUrl does NOT bypass SsoOnly policy
         var ssoRes = await handler.Handle(
             new UserLoginCommand(
-                "ahly.admin",
+                "ahly.user",
                 "Pass#1234",
                 TenantId: "enc-tenant-a",
                 DeviceInfo: "Web",
@@ -722,10 +722,10 @@ public sealed class CentralAuthOriginCompatibilityTests
         ssoRes.IsFailure.Should().BeTrue();
         ssoRes.Error.Code.Should().Be(TenantSsoPolicyHelper.SsoRequiredErrorCode);
 
-        // 2. AuthBaseUrl does NOT allow cross-tenant login when admin is not a member of Tenant B
+        // 2. AuthBaseUrl does NOT allow cross-tenant login when user is not a member of Tenant B
         var crossTenantRes = await handler.Handle(
             new UserLoginCommand(
-                "ahly.admin",
+                "ahly.user",
                 "Pass#1234",
                 TenantId: "enc-tenant-b",
                 DeviceInfo: "Web",
@@ -737,10 +737,10 @@ public sealed class CentralAuthOriginCompatibilityTests
         crossTenantRes.IsFailure.Should().BeTrue();
         crossTenantRes.Error.Code.Should().Be(ErrorCodes.InvalidCredentials);
 
-        // 3. Valid Hybrid tenant admin logging in from https://auth.scripe.org succeeds
+        // 3. Valid Hybrid tenant user logging in from https://auth.scripe.org succeeds
         var okRes = await handler.Handle(
             new UserLoginCommand(
-                "bravo.admin",
+                "bravo.user",
                 "Pass#1234",
                 TenantId: "enc-tenant-b",
                 DeviceInfo: "Web",
@@ -751,7 +751,7 @@ public sealed class CentralAuthOriginCompatibilityTests
         );
         okRes.IsSuccess.Should().BeTrue();
 
-        // 4. RefreshTokenHandler rejects User refresh token presented to admin portal endpoint
+        // 4. RefreshTokenHandler rejects User refresh token presented to user portal endpoint
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         refreshRepo
             .GetByTokenAsync("rt-user", Arg.Any<CancellationToken>())
@@ -759,7 +759,7 @@ public sealed class CentralAuthOriginCompatibilityTests
                 new RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    CustomerAccountId = UserAId,
+                    CustomerAccountId = CustomerAccountAId,
                     TenantId = TenantA,
                     Token = "rt-user",
                     CreatedAt = DateTime.UtcNow.AddMinutes(-5),
@@ -783,12 +783,12 @@ public sealed class CentralAuthOriginCompatibilityTests
 
         var refreshHandler = new RefreshTokenCommandHandler(
             refreshRepo,
-            adminRepo,
+            userRepo,
             Substitute.For<ICustomerAccountRepository>(),
             jwt,
             unitOfWork,
-            adminSec,
-            Substitute.For<IAdminPermissionCache>(),
+            userSec,
+            Substitute.For<IUserPermissionCache>(),
             revCache,
             subProvider,
             CreateLocalizer(),
@@ -809,16 +809,16 @@ public sealed class CentralAuthOriginCompatibilityTests
         crossPortalRefresh.IsFailure.Should().BeTrue();
         crossPortalRefresh.Error.Code.Should().Be("CROSS_PORTAL_PRINCIPAL_MISMATCH");
 
-        // Valid admin refresh token on https://auth.scripe.org succeeds
+        // Valid user refresh token on https://auth.scripe.org succeeds
         refreshRepo
-            .GetByTokenAsync("rt-admin", Arg.Any<CancellationToken>())
+            .GetByTokenAsync("rt-user", Arg.Any<CancellationToken>())
             .Returns(
                 new RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    UserId = hybridAdmin.Id,
+                    UserId = hybridUser.Id,
                     TenantId = TenantB,
-                    Token = "rt-admin",
+                    Token = "rt-user",
                     CreatedAt = DateTime.UtcNow.AddMinutes(-5),
                     ExpiresAt = DateTime.UtcNow.AddHours(1),
                 }
@@ -834,7 +834,7 @@ public sealed class CentralAuthOriginCompatibilityTests
 
         var okRefresh = await refreshHandler.Handle(
             new RefreshTokenCommand(
-                "rt-admin",
+                "rt-user",
                 "Browser",
                 "127.0.0.1",
                 RequestOrigin: "https://auth.scripe.org",

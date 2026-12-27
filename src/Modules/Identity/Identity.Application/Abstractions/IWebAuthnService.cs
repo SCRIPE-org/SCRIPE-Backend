@@ -15,13 +15,13 @@ public interface IWebAuthnService
     /// <summary>
     /// Begin a registration ceremony using default attachment policy.
     /// </summary>
-    /// <param name="adminId">Unique identifier of the admin registering a credential.</param>
+    /// <param name="userId">Unique identifier of the user registering a credential.</param>
     /// <param name="userName">Account username or email passed as the WebAuthn user name.</param>
     /// <param name="displayName">Human-readable WebAuthn display name.</param>
     /// <param name="existingCredentialIds">Credential identifiers already registered to exclude from re-registration.</param>
     /// <returns>The client registration options DTO and the generated challenge bytes.</returns>
     Task<(RegistrationOptionsDto Options, byte[] Challenge)> BeginRegistrationAsync(
-        Guid adminId,
+        Guid userId,
         string userName,
         string displayName,
         IReadOnlyList<byte[]> existingCredentialIds
@@ -32,7 +32,7 @@ public interface IWebAuthnService
     /// (<c>platform</c>, <c>hybrid</c>, or <c>cross-platform</c>) and origin binding,
     /// returning serialized <c>CredentialCreateOptions</c> JSON for atomic replay-safe verification.
     /// </summary>
-    /// <param name="adminId">Unique identifier of the admin registering a credential.</param>
+    /// <param name="userId">Unique identifier of the user registering a credential.</param>
     /// <param name="userName">Account username or email passed as the WebAuthn user name.</param>
     /// <param name="displayName">Human-readable WebAuthn display name.</param>
     /// <param name="existingCredentialIds">Credential identifiers already registered to exclude from re-registration.</param>
@@ -41,7 +41,7 @@ public interface IWebAuthnService
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Structured begin result with client options, raw challenge, serialized options JSON, canonical mode, and resolved origin.</returns>
     Task<PasskeyRegistrationBeginResult> BeginRegistrationWithModeAsync(
-        Guid adminId,
+        Guid userId,
         string userName,
         string displayName,
         IReadOnlyList<byte[]> existingCredentialIds,

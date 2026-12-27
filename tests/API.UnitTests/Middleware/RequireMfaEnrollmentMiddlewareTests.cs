@@ -4,6 +4,7 @@ using API.Middleware;
 using AstraFlow.Assertions;
 using Microsoft.AspNetCore.Http;
 using Xunit;
+using TestCommon.Authorization;
 
 namespace API.UnitTests.Middleware;
 
@@ -79,14 +80,22 @@ public sealed class RequireMfaEnrollmentMiddlewareTests
     [InlineData("POST", "/api/v1/auth/customer-account/revoke")]
     [InlineData("GET", "/api/v1/auth/customer-account/principal")]
     [InlineData("GET", "/api/v1/auth/customer-account/2fa/status")]
-    [InlineData("POST", "/api/v1/auth/admin/refresh")]
-    [InlineData("POST", "/api/v1/auth/admin/logout")]
-    [InlineData("POST", "/api/v1/auth/admin/revoke")]
-    [InlineData("POST", "/api/v1/auth/admin/2fa/enable")]
-    [InlineData("POST", "/api/v1/auth/admin/2fa/confirm")]
-    [InlineData("GET", "/api/v1/auth/admin/principal")]
-    [InlineData("GET", "/api/v1/auth/admin/2fa/status")]
-    [InlineData("GET", "/api/v1/auth/admin/password-policy")]
+    [InlineData("POST", RetiredIdentityContract.AuthPath + "/refresh")]
+    [InlineData("POST", RetiredIdentityContract.AuthPath + "/logout")]
+    [InlineData("POST", RetiredIdentityContract.AuthPath + "/revoke")]
+    [InlineData("POST", RetiredIdentityContract.AuthPath + "/2fa/enable")]
+    [InlineData("POST", RetiredIdentityContract.AuthPath + "/2fa/confirm")]
+    [InlineData("GET", RetiredIdentityContract.AuthPath + "/principal")]
+    [InlineData("GET", RetiredIdentityContract.AuthPath + "/2fa/status")]
+    [InlineData("GET", RetiredIdentityContract.AuthPath + "/password-policy")]
+    [InlineData("POST", "/api/v1/auth/user-retired/refresh")]
+    [InlineData("POST", "/api/v1/auth/user-retired/logout")]
+    [InlineData("POST", "/api/v1/auth/user-retired/revoke")]
+    [InlineData("POST", "/api/v1/auth/user-retired/2fa/enable")]
+    [InlineData("POST", "/api/v1/auth/user-retired/2fa/confirm")]
+    [InlineData("GET", "/api/v1/auth/user-retired/principal")]
+    [InlineData("GET", "/api/v1/auth/user-retired/2fa/status")]
+    [InlineData("GET", "/api/v1/auth/user-retired/password-policy")]
     public async Task InvokeAsync_WithMfaEnrollmentRequired_BlocksMutationsAndNonBootstrapRoutes(
         string method,
         string path

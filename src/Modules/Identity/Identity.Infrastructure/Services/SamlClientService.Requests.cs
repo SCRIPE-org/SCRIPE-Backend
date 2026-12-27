@@ -20,7 +20,7 @@ public sealed partial class SamlClientService
         CreateRequestUrlAsync(
             providerId,
             ExternalAuthPurposes.Login,
-            linkAdminId: null,
+            linkUserId: null,
             linkTenantId: null,
             redirectUri,
             context,
@@ -30,20 +30,20 @@ public sealed partial class SamlClientService
     /// <inheritdoc />
     public Task<Result<string>> CreateLinkRequestUrlWithContextAsync(
         Guid providerId,
-        Guid linkAdminId,
+        Guid linkUserId,
         Guid? linkTenantId,
         string? redirectUri = null,
         ExternalLoginInitiationContext? context = null,
         CancellationToken ct = default
     )
     {
-        if (linkAdminId == Guid.Empty)
+        if (linkUserId == Guid.Empty)
         {
             return Task.FromResult(
                 Result.Failure<string>(
                     Error.Validation(
                         "SAML_LINK_TARGET_REQUIRED",
-                        "A link target admin is required."
+                        "A link target user is required."
                     )
                 )
             );
@@ -52,7 +52,7 @@ public sealed partial class SamlClientService
         return CreateRequestUrlAsync(
             providerId,
             ExternalAuthPurposes.Link,
-            linkAdminId,
+            linkUserId,
             linkTenantId,
             redirectUri,
             context,
@@ -63,7 +63,7 @@ public sealed partial class SamlClientService
     private async Task<Result<string>> CreateRequestUrlAsync(
         Guid providerId,
         string purpose,
-        Guid? linkAdminId,
+        Guid? linkUserId,
         Guid? linkTenantId,
         string? redirectUri,
         ExternalLoginInitiationContext? context,
@@ -170,7 +170,7 @@ public sealed partial class SamlClientService
             // The AuthnRequest id: the IdP response must echo it in InResponseTo.
             Nonce = saml2AuthnRequest.IdAsString,
             RedirectUri = spUrls.AcsUrl,
-            LinkAdminId = linkAdminId,
+            LinkUserId = linkUserId,
             LinkTenantId = linkTenantId,
             ReturnOrigin = returnOrigin,
             ReturnPath = returnPath,

@@ -60,7 +60,7 @@ public sealed partial class AccountController
     }
 
     /// <summary>
-    /// Lists active sessions and connected workstation nodes for the current administrator.
+    /// Lists active sessions and connected workstation nodes for the current operator.
     /// </summary>
     [HttpGet("sessions")]
     [ProducesResponseType(typeof(AccountSessionsDto), StatusCodes.Status200OK)]
@@ -68,14 +68,14 @@ public sealed partial class AccountController
         SendResult(new GetAccountSessionsQuery(), ct);
 
     /// <summary>
-    /// Revokes a specific active administrator session by encrypted identifier.
+    /// Revokes a specific active operator session by encrypted identifier.
     /// </summary>
     [HttpDelete("sessions/{sessionId}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RevokeSession(string sessionId, CancellationToken ct)
     {
-        if (!TryGetAdminId(out var userId))
+        if (!TryGetUserId(out var userId))
             return Unauthorized();
 
         var result = await _sender.Send(new RevokeSessionCommand(userId, sessionId), ct);
@@ -83,13 +83,13 @@ public sealed partial class AccountController
     }
 
     /// <summary>
-    /// Revokes all active sessions for the current administrator and evicts browser session cookies.
+    /// Revokes all active sessions for the current operator and evicts browser session cookies.
     /// </summary>
     [HttpPost("sessions/revoke-all")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> RevokeAllSessions(CancellationToken ct)
     {
-        if (!TryGetAdminId(out var userId))
+        if (!TryGetUserId(out var userId))
             return Unauthorized();
 
         var result = await _sender.Send(new RevokeAllSessionsCommand(userId, null), ct);

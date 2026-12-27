@@ -75,8 +75,8 @@ public sealed class EssentialCatalogDiscoveryService
             InternalTenantConstants.ScripeTenantCode,
             InternalTenantConstants.ScripeTenantName,
             InternalTenantConstants.ScripeInternalEditionName,
-            InternalTenantConstants.ScripeTenantSuperAdminRoleCode,
-            InternalTenantConstants.ScripeTenantAdminUsername,
+            InternalTenantConstants.ScripeTenantSuperUserRoleCode,
+            InternalTenantConstants.ScripeTenantUsername,
             scripeEligibleCount
         );
 
@@ -192,8 +192,8 @@ public sealed class EssentialCatalogDiscoveryService
                 var dot = f.Key.IndexOf('.');
                 var mod = dot > 0 ? f.Key[..dot] : f.Key;
                 var hidden =
-                    f.Key == "Identity.AdminPoolMode"
-                    || f.Key == "Identity.TotalAdminPool"
+                    f.Key == "Identity.UserPoolMode"
+                    || f.Key == "Identity.TotalUserPool"
                     || f.Key == "Identity.TotalTenantPool"
                     || f.Key.StartsWith("Entitlements.", StringComparison.OrdinalIgnoreCase);
 

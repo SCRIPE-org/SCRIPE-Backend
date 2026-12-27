@@ -73,10 +73,10 @@ public sealed partial class SelfServiceSignupController
     /// <summary>
     /// Register a new tenant via self-service signup.
     ///
-    /// Free editions:  Creates tenant, admin, subscription, issues JWT immediately.
+    /// Free editions:  Creates tenant, user, subscription, issues JWT immediately.
     ///                 Returns { mode: "active", accessToken, ... }
     ///
-    /// Trial/Paid:     Creates tenant + admin (Identity tx), then creates PendingPayment
+    /// Trial/Paid:     Creates tenant + user (Identity tx), then creates PendingPayment
     ///                 subscription + Stripe Checkout Session (Entitlements tx).
     ///                 Returns { mode: "checkout", checkoutUrl, signupRef }
     ///                 On Phase-2 failure the Phase-1 tenant is compensated (soft-deleted).

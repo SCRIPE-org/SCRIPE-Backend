@@ -11,10 +11,10 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Completes a user password reset using an email OTP code within the resolved active tenant scope.
+/// Completes a customer account password reset using an email OTP code within the resolved active tenant scope.
 /// Validates complexity, history, and breached-password policy BEFORE consuming the OTP so
 /// HTTP 422 failures never burn a valid OTP, then atomically consumes the OTP and mutates the
-/// user password inside a single transaction, revokes active sessions, and notifies.
+/// customer account password inside a single transaction, revokes active sessions, and notifies.
 /// </summary>
 public sealed class ResetPasswordWithOtpCommandHandler
     : IRequestHandler<ResetPasswordWithOtpCommand, Result>
@@ -88,16 +88,16 @@ public sealed class ResetPasswordWithOtpCommandHandler
             return Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"]);
         }
 
-        var user = await _customerAccountRepository.GetByEmailForPasswordResetAsync(
+        var customerAccount = await _customerAccountRepository.GetByEmailForPasswordResetAsync(
             normalizedEmail,
             activeTenantId,
             ct
         );
         if (
-            user is null
-            || !PasswordRecoveryHelpers.IsEligibleCustomerAccount(user)
+            customerAccount is null
+            || !PasswordRecoveryHelpers.IsEligibleCustomerAccount(customerAccount)
             || !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
-                user,
+                customerAccount,
                 _tenantRepository,
                 ct
             )
@@ -108,8 +108,8 @@ public sealed class ResetPasswordWithOtpCommandHandler
 
         if (
             await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
-                user.Tenant,
-                user.TenantId,
+                customerAccount.Tenant,
+                customerAccount.TenantId,
                 _securityPolicyService,
                 _tenantRepository,
                 ct
@@ -123,21 +123,21 @@ public sealed class ResetPasswordWithOtpCommandHandler
         }
 
         var context = new PasswordValidationContext(
-            TenantId: user.TenantId,
+            TenantId: customerAccount.TenantId,
             Email: normalizedEmail,
-            Username: user.Username,
-            FirstName: user.FirstName,
-            LastName: user.LastName,
-            TenantName: user.Tenant?.Name,
-            TenantCode: user.Tenant?.Code
+            Username: customerAccount.Username,
+            FirstName: customerAccount.FirstName,
+            LastName: customerAccount.LastName,
+            TenantName: customerAccount.Tenant?.Name,
+            TenantCode: customerAccount.Tenant?.Code
         );
 
         var candidateCheck = await _passwordMutationService.ValidatePasswordCandidateAsync(
             PasswordPrincipalType.CustomerAccount,
-            user.Id,
-            user.PasswordHash,
+            customerAccount.Id,
+            customerAccount.PasswordHash,
             request.NewPassword,
-            user.TenantId,
+            customerAccount.TenantId,
             context,
             checkCurrentAndHistory: true,
             ct
@@ -151,13 +151,13 @@ public sealed class ResetPasswordWithOtpCommandHandler
         var auditDetail = JsonSerializer.Serialize(
             new
             {
-                UserId = user.Id,
-                TenantId = user.TenantId,
+                CustomerAccountId = customerAccount.Id,
+                TenantId = customerAccount.TenantId,
                 Method = "otp",
             }
         );
-        var displayName = user.FirstName ?? user.Username;
-        var username = user.Username;
+        var displayName = customerAccount.FirstName ?? customerAccount.Username;
+        var username = customerAccount.Username;
 
         var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(
             async txCt =>
@@ -180,7 +180,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
 
                 var mutationResult =
                     await _passwordMutationService.MutateCustomerAccountPasswordAsync(
-                        user,
+                        customerAccount,
                         request.NewPassword,
                         new PasswordMutationOptions(
                             Kind: PasswordMutationKind.PasswordResetOtp,
@@ -213,7 +213,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
 
         await _passwordMutationService.PublishPasswordChangedSideEffectsAsync(
             PasswordPrincipalType.CustomerAccount,
-            user.Id,
+            customerAccount.Id,
             normalizedEmail,
             displayName,
             username,

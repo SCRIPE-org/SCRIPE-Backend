@@ -11,7 +11,7 @@ namespace Entitlements.Domain.Entities;
 /// When billing, the amount is converted to the tenant's subscription currency.
 ///
 /// Examples:
-///   +200.00 USD → "500 admins upgrade (deal #1234)"
+///   +200.00 USD → "500 users upgrade (deal #1234)"
 ///   -100.00 USD → "Volume discount for loyal customer"
 ///    +50.00 USD → "Extra 10GB storage"
 ///

@@ -3,13 +3,13 @@ using FluentValidation;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Validator for AdminRequestPasswordResetCommand.
+/// Validator for UserRequestPasswordResetCommand.
 /// </summary>
 public sealed class UserRequestPasswordResetCommandValidator
     : AbstractValidator<UserRequestPasswordResetCommand>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="AdminRequestPasswordResetCommandValidator"/> class.
+    /// Initializes a new instance of the <see cref="UserRequestPasswordResetCommandValidator"/> class.
     /// </summary>
     public UserRequestPasswordResetCommandValidator()
     {

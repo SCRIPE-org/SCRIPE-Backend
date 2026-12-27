@@ -4,12 +4,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Single-query projected role, group, and restriction graph loading for <see cref="AdminRepository"/>.
+/// Single-query projected role, group, and restriction graph loading for <see cref="UserRepository"/>.
 /// </summary>
 public partial class UserRepository
 {
     /// <summary>
-    /// Loads an administrator with tenant entitlements, direct active roles, group-inherited roles, and field restrictions in a single projected query.
+    /// Loads an operator with tenant entitlements, direct active roles, group-inherited roles, and field restrictions in a single projected query.
     /// </summary>
     public async Task<global::Identity.Domain.Entities.User?> GetWithRolesAsync(Guid id, CancellationToken ct = default)
     {
@@ -19,13 +19,13 @@ public partial class UserRepository
         // Execute flat AsNoTracking queries sequentially rather than multiple nested collection
         // projections in one Select(...) so EF Core never emits SQL APPLY (unsupported on SQLite).
         // Scalar EXISTS checks collapse unused group/grant/delegation lookups to zero extra queries.
-        var adminRow = await DbSet
+        var userRow = await DbSet
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => a.Id == id && !a.IsDeleted)
             .Select(a => new
             {
-                Admin = a,
+                User = a,
                 Tenant = a.Tenant,
                 HasActiveUserGroups = context.UserGroupMemberships.Any(aug =>
                     aug.UserId == id
@@ -66,11 +66,11 @@ public partial class UserRepository
             })
             .FirstOrDefaultAsync(ct);
 
-        if (adminRow == null)
+        if (userRow == null)
             return null;
 
-        var admin = adminRow.Admin;
-        var homeTenantId = admin.TenantId;
+        var user = userRow.User;
+        var homeTenantId = user.TenantId;
 
         var tenantPermissions = homeTenantId.HasValue
             ? await LoadTenantPermissionsAsync(context, homeTenantId.Value, ct)
@@ -90,13 +90,13 @@ public partial class UserRepository
             )
             .Select(ar => new
             {
-                AdminRole = ar,
+                UserRole = ar,
                 Role = ar.Role,
                 Tenant = ar.Tenant,
             })
             .ToListAsync(ct);
 
-        var groupRoles = adminRow.HasActiveUserGroups
+        var groupRoles = userRow.HasActiveUserGroups
             ? await context
                 .UserGroupMemberships.IgnoreQueryFilters()
                 .AsNoTracking()
@@ -148,7 +148,7 @@ public partial class UserRepository
                 ).ToLookup(x => x.RoleId, x => (x.RolePermission, x.Permission))
                 : null;
 
-        var groupRestrictions = adminRow.HasActiveUserGroups
+        var groupRestrictions = userRow.HasActiveUserGroups
             ? (
                 await context
                     .UserGroupMemberships.IgnoreQueryFilters()
@@ -174,25 +174,25 @@ public partial class UserRepository
         var rolesById = new Dictionary<Guid, Role>();
         var permissionsById = new Dictionary<Guid, Permission>();
 
-        admin.Tenant = adminRow.Tenant;
-        if (admin.Tenant != null)
+        user.Tenant = userRow.Tenant;
+        if (user.Tenant != null)
         {
-            tenantsById[admin.Tenant.Id] = admin.Tenant;
+            tenantsById[user.Tenant.Id] = user.Tenant;
         }
 
-        var adminRoles = new List<UserRole>();
+        var userRoles = new List<UserRole>();
 
         foreach (var roleData in activeRoles)
         {
-            var ar = roleData.AdminRole;
+            var ar = roleData.UserRole;
             var rolePerms = rolePermsByRoleId?[roleData.Role!.Id]
                 ?? Enumerable.Empty<(RolePermission, Permission)>();
             ar.Role = ResolveRole(rolesById, roleData.Role!, rolePerms, permissionsById);
             ar.Tenant = ResolveTenant(tenantsById, roleData.Tenant);
-            adminRoles.Add(ar);
+            userRoles.Add(ar);
         }
 
-        var directRoleIds = adminRoles.Select(ar => ar.RoleId).ToHashSet();
+        var directRoleIds = userRoles.Select(ar => ar.RoleId).ToHashSet();
         foreach (var groupRole in groupRoles)
         {
             if (directRoleIds.Contains(groupRole.Id))
@@ -205,43 +205,43 @@ public partial class UserRepository
             var syntheticAr = new UserRole
             {
                 Id = Guid.Empty,
-                UserId = admin.Id,
+                UserId = user.Id,
                 RoleId = groupRole.Id,
-                TenantId = admin.TenantId,
+                TenantId = user.TenantId,
                 IsActive = true,
                 InheritToChildren = false,
                 Role = ResolveRole(rolesById, groupRole, rolePerms, permissionsById),
             };
-            adminRoles.Add(syntheticAr);
+            userRoles.Add(syntheticAr);
         }
 
-        if (admin.Tenant != null)
+        if (user.Tenant != null)
         {
-            admin.Tenant.TenantPermissions = HydrateTenantPermissions(
+            user.Tenant.TenantPermissions = HydrateTenantPermissions(
                 tenantPermissions,
                 permissionsById
             );
         }
 
-        admin.UserRoles = adminRoles;
-        admin.GroupRestrictions = groupRestrictions;
+        user.UserRoles = userRoles;
+        user.GroupRestrictions = groupRestrictions;
 
-        if (adminRow.HasActiveScopeGrants || adminRow.HasActiveOperationalScopeGrants)
+        if (userRow.HasActiveScopeGrants || userRow.HasActiveOperationalScopeGrants)
         {
             await PopulateActiveScopeGrantsAsync(
-                admin,
+                user,
                 id,
                 now,
-                adminRow.HasActiveScopeGrants,
-                adminRow.HasActiveOperationalScopeGrants,
+                userRow.HasActiveScopeGrants,
+                userRow.HasActiveOperationalScopeGrants,
                 ct
             );
         }
 
-        if (adminRow.HasActiveDelegations)
+        if (userRow.HasActiveDelegations)
         {
             await PopulateActiveDelegationsAsync(
-                admin,
+                user,
                 id,
                 now,
                 tenantPermissions?.Select(tp => (tp.Resource, tp.Action, tp.PlatformOnly)),
@@ -249,6 +249,6 @@ public partial class UserRepository
             );
         }
 
-        return admin;
+        return user;
     }
 }

@@ -82,7 +82,7 @@ public sealed class GetAuditLogDetailQueryHandler
             entry.ChangedProperties,
             entry.Username,
             entry.UserId.HasValue ? _idEncryption.Encrypt(entry.UserId.Value) : null,
-            entry.IsAdmin,
+            entry.IsOperationalUser,
             entry.IpAddress,
             entry.UserAgent,
             entry.CorrelationId,

@@ -24,7 +24,7 @@ public sealed class NeutralIdentityAliasesControllerTests
     [Fact]
     public async Task NeutralAliases_InAccountAndTenantRequests_ForwardToHandlersCleanly()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var mediator = Substitute.For<ISender>();
         mediator
             .Send(Arg.Any<UpdateTenantSettingsCommand>(), Arg.Any<CancellationToken>())
@@ -77,7 +77,7 @@ public sealed class NeutralIdentityAliasesControllerTests
             .Send(Arg.Any<UpdateCurrentTenantSettingsCommand>(), Arg.Any<CancellationToken>());
 
         var acctCurrentUser = Substitute.For<ICurrentUser>();
-        acctCurrentUser.Id.Returns(adminId);
+        acctCurrentUser.Id.Returns(userId);
         var acctMediator = Substitute.For<ISender>();
         UpdateAccountDossierCommand? sentDossierCmd = null;
         acctMediator

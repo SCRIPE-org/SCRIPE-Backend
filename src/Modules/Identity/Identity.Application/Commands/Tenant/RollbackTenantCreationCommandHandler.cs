@@ -22,12 +22,12 @@ public sealed class RollbackTenantCreationCommandHandler
     : IRequestHandler<RollbackTenantCreationCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ITenantQuotaService _quotaService;
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly ITenantDomainRepository _tenantDomainRepository;
@@ -39,12 +39,12 @@ public sealed class RollbackTenantCreationCommandHandler
     /// </summary>
     public RollbackTenantCreationCommandHandler(
         ITenantRepository tenantRepository,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         ITenantQuotaService quotaService,
         ITenantPermissionRepository tenantPermissionRepository,
         ITenantDomainRepository tenantDomainRepository,
@@ -53,7 +53,7 @@ public sealed class RollbackTenantCreationCommandHandler
     )
     {
         _tenantRepository = tenantRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
@@ -93,7 +93,7 @@ public sealed class RollbackTenantCreationCommandHandler
 
         var parentTenantId = tenant.ParentTenantId;
 
-        var adminsDeleted = await _adminRepository.BulkSoftDeleteByTenantIdsAsync([id], null, ct);
+        var usersDeleted = await _userRepository.BulkSoftDeleteByTenantIdsAsync([id], null, ct);
         var rolesDeleted = await _roleRepository.BulkSoftDeleteByTenantIdsAsync([id], null, ct);
 
         await _tenantPermissionRepository.RemoveAllDirectAsync(id, ct);
@@ -108,7 +108,7 @@ public sealed class RollbackTenantCreationCommandHandler
         // Reverse the quota counters CreateTenantCommandHandler incremented for this tenant.
         await _quotaService.OnResourceDeletedAsync(id, "user", ct);
         await _quotaService.OnResourceDeletedAsync(id, "role", ct);
-        await _quotaService.OnResourceDeletedAsync(id, "role", ct); // x2: super admin + default
+        await _quotaService.OnResourceDeletedAsync(id, "role", ct); // x2: super user + default
         if (parentTenantId.HasValue)
             await _quotaService.OnResourceDeletedAsync(parentTenantId.Value, "subtenant", ct);
 
@@ -117,7 +117,7 @@ public sealed class RollbackTenantCreationCommandHandler
             await _auditService.LogSecurityEventAsync(
                 "tenant.creation_rolled_back",
                 $"Tenant '{tenant.Name}' ({tenant.Code}) auto-rolled-back after edition assignment "
-                    + $"failed during creation ({adminsDeleted} admin(s), {rolesDeleted} role(s) removed). "
+                    + $"failed during creation ({usersDeleted} user(s), {rolesDeleted} role(s) removed). "
                     + "No subscription-less tenant was left behind.",
                 ct
             );

@@ -38,12 +38,12 @@ public interface IQrLoginSessionRepository : IRepository<QrLoginSession, Guid>
 
     /// <summary>
     /// Atomically approves a live (<c>Pending</c>/<c>Scanned</c>, unexpired) session on behalf of
-    /// <paramref name="approvedByAdminId"/>. Returns false when another request already decided the
+    /// <paramref name="approvedByUserId"/>. Returns false when another request already decided the
     /// session or it expired in the meantime.
     /// </summary>
     Task<bool> TryApproveAsync(
         Guid sessionId,
-        Guid approvedByAdminId,
+        Guid approvedByUserId,
         CancellationToken ct = default
     );
 

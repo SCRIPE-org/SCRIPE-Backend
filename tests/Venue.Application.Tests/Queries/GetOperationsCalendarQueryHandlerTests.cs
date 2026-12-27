@@ -114,9 +114,9 @@ public sealed class GetOperationsCalendarQueryHandlerTests
             RequestedStartUtc = new DateTime(2026, 3, 8, 6, 0, 0, DateTimeKind.Utc),
             RequestedEndUtc = new DateTime(2026, 3, 8, 7, 0, 0, DateTimeKind.Utc),
             Quantity = 1,
-            CustomerPartyId = customerId,
-            BookerPartyId = customerId,
-            PayerPartyId = customerId,
+            CustomerContactId = customerId,
+            BookerContactId = customerId,
+            PayerContactId = customerId,
         };
         reservation.TransitionTo(ReservationStatus.Held);
 
@@ -165,7 +165,7 @@ public sealed class GetOperationsCalendarQueryHandlerTests
             .ContainSingle(block =>
                 block.ReservationId == "reservation-1"
                 && block.ResourceId == "resource-1"
-                && block.CustomerPartyId == "customer-1"
+                && block.CustomerContactId == "customer-1"
                 && block.Status == ReservationStatus.Held
                 && block.HoldExpiresAtUtc.HasValue
             );

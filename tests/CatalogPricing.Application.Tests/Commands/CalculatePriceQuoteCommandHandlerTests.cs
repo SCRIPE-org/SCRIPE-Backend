@@ -19,7 +19,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
     private readonly Guid _offeringId = Guid.NewGuid();
     private readonly Guid _resourceId = Guid.NewGuid();
     private readonly Guid _profileId = Guid.NewGuid();
-    private readonly Guid _partyId = Guid.NewGuid();
+    private readonly Guid _contactId = Guid.NewGuid();
     private readonly IOfferingRepository _offerings = Substitute.For<IOfferingRepository>();
     private readonly IResourceRentalOfferingRepository _rentals =
         Substitute.For<IResourceRentalOfferingRepository>();
@@ -36,7 +36,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
         Substitute.For<ICatalogPricingUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
-    private readonly IContactReader _parties = Substitute.For<IContactReader>();
+    private readonly IContactReader _contacts = Substitute.For<IContactReader>();
     private readonly ISchedulableResourceReader _resources =
         Substitute.For<ISchedulableResourceReader>();
     private readonly IFacilityResourceProfileReader _profiles =
@@ -56,7 +56,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
         _clock.UtcNow.Returns(NowUtc);
         _ids.TryDecrypt("offering").Returns(_offeringId);
         _ids.TryDecrypt("resource").Returns(_resourceId);
-        _ids.TryDecrypt("party").Returns(_partyId);
+        _ids.TryDecrypt("contact").Returns(_contactId);
         _ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString("N"));
         _localizer[Arg.Any<string>()].Returns("localized");
         _localizer[Arg.Any<string>(), Arg.Any<object>()].Returns("localized");
@@ -116,11 +116,11 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
-        _parties
-            .GetByIdAsync(_tenantId, _partyId, Arg.Any<CancellationToken>())
-            .Returns(new ContactSummary(_partyId, _tenantId, "Customer"));
+        _contacts
+            .GetByIdAsync(_tenantId, _contactId, Arg.Any<CancellationToken>())
+            .Returns(new ContactSummary(_contactId, _tenantId, "Customer"));
         _agreements
-            .GetByPartyAndOfferingAsync(_partyId, _offeringId, Arg.Any<CancellationToken>())
+            .GetByContactAndOfferingAsync(_contactId, _offeringId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<CustomerAgreementRate>());
         _rules
             .GetByOfferingIdAsync(_offeringId, Arg.Any<CancellationToken>())
@@ -163,7 +163,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
             _unitOfWork,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             _resources,
             new CatalogPricingOperationalScopeGuard(_currentUser, _profiles, _scopeResolver),
             _clock,
@@ -190,7 +190,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
             .Received(1)
             .AddAsync(
                 Arg.Is<PriceQuote>(quote =>
-                    quote.PartyId == _partyId
+                    quote.ContactId == _contactId
                     && quote.OfferingId == _offeringId
                     && quote.GrandTotal == 50m
                     && quote.SchedulableResourceId == _resourceId
@@ -254,7 +254,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
                     CalculationIdempotencyKey = "quote-key",
                     OfferingId = _offeringId,
                     SchedulableResourceId = _resourceId,
-                    PartyId = _partyId,
+                    ContactId = _contactId,
                     Quantity = 1,
                     RequestedStartUtc = NowUtc.AddDays(1),
                     RequestedEndUtc = NowUtc.AddDays(1).AddHours(1),
@@ -365,7 +365,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
             CalculationIdempotencyKey = "quote-key",
             OfferingId = _offeringId,
             SchedulableResourceId = _resourceId,
-            PartyId = _partyId,
+            ContactId = _contactId,
             Quantity = 2,
             RequestedStartUtc = NowUtc.AddDays(1),
             RequestedEndUtc = NowUtc.AddDays(1).AddHours(1),
@@ -378,7 +378,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
         new(
             "offering",
             "resource",
-            "party",
+            "contact",
             2,
             NowUtc.AddDays(1),
             NowUtc.AddDays(1).AddHours(1),
@@ -430,7 +430,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
                 ),
             ]);
         _agreements
-            .GetByPartyAndOfferingAsync(_partyId, branchOfferingId, Arg.Any<CancellationToken>())
+            .GetByContactAndOfferingAsync(_contactId, branchOfferingId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<CustomerAgreementRate>());
         _rules
             .GetByOfferingIdAsync(branchOfferingId, Arg.Any<CancellationToken>())
@@ -455,7 +455,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
             _unitOfWork,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             new CatalogPricingOperationalScopeGuard(_currentUser, _scopeResolver),
             _clock,
             _localizer,
@@ -468,7 +468,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
             new CalculatePriceQuoteCommand(
                 "branch-offering",
                 SchedulableResourceId: null,
-                "party",
+                "contact",
                 2,
                 NowUtc.AddDays(1),
                 NowUtc.AddDays(1).AddHours(1),
@@ -496,7 +496,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
             new CalculatePriceQuoteCommand(
                 "offering",
                 SchedulableResourceId: null,
-                "party",
+                "contact",
                 1,
                 NowUtc.AddDays(1),
                 NowUtc.AddDays(1).AddHours(1),
@@ -528,7 +528,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
             _unitOfWork,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             new CatalogPricingOperationalScopeGuard(_currentUser, _scopeResolver, _profiles),
             _clock,
             _localizer,
@@ -638,7 +638,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
             _unitOfWork,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             new CatalogPricingOperationalScopeGuard(_currentUser, _scopeResolver, _profiles),
             _clock,
             _localizer,
@@ -687,7 +687,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
             _unitOfWork,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             new CatalogPricingOperationalScopeGuard(_currentUser, _scopeResolver, _profiles),
             _clock,
             _localizer,
@@ -700,7 +700,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
             new CalculatePriceQuoteCommand(
                 "offering",
                 "resource",
-                "party",
+                "contact",
                 1,
                 NowUtc.AddDays(1),
                 NowUtc.AddDays(1).AddHours(1),
@@ -737,7 +737,7 @@ public sealed class CalculatePriceQuoteCommandHandlerTests
             new CalculatePriceQuoteCommand(
                 "offering",
                 "resource",
-                "party",
+                "contact",
                 2,
                 NowUtc.AddDays(1),
                 NowUtc.AddDays(1).AddHours(1),

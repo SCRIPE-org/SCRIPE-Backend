@@ -104,7 +104,7 @@ public class DirectSignupCheckoutRecoveryServiceTests
                 new TenantProvisionResult(
                     encryptedTenantId,
                     "enc_admin",
-                    "admin",
+                    "user",
                     "buyer@example.com",
                     "https://setup",
                     encryptedSubscriptionId
@@ -210,7 +210,7 @@ public class DirectSignupCheckoutRecoveryServiceTests
                 new TenantProvisionResult(
                     encryptedTenantId,
                     "enc_admin",
-                    "admin",
+                    "user",
                     "buyer@example.com",
                     "https://setup",
                     encryptedSubscriptionId

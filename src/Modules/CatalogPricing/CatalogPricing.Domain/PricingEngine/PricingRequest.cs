@@ -15,9 +15,9 @@ public sealed record PricingRequest
     /// <c>ResourceRentalOffering</c>).</summary>
     public Guid OfferingId { get; }
 
-    /// <summary>The customer/party the price is being calculated for (PartyKernel
-    /// <c>PartyId</c> — referenced by id only, per Architecture Map §5).</summary>
-    public Guid PartyId { get; }
+    /// <summary>The customer/contact the price is being calculated for (Contacts
+    /// <c>ContactId</c> — referenced by id only, per Architecture Map §5).</summary>
+    public Guid ContactId { get; }
 
     /// <summary>The billable unit count the caller has already resolved (participants,
     /// sessions, or whatever the offering's own unit convention is). <see cref="PricingEvaluator"/>
@@ -45,7 +45,7 @@ public sealed record PricingRequest
 
     public PricingRequest(
         Guid offeringId,
-        Guid partyId,
+        Guid contactId,
         int quantity,
         TimeInterval interval,
         string currencyCode,
@@ -58,7 +58,7 @@ public sealed record PricingRequest
             throw new ArgumentException("AsOfUtc must be DateTimeKind.Utc.", nameof(asOfUtc));
 
         OfferingId = offeringId;
-        PartyId = partyId;
+        ContactId = contactId;
         Quantity = quantity;
         Interval = interval;
         CurrencyCode = CurrencyPrecision.ValidateCurrencyCode(currencyCode, nameof(currencyCode));

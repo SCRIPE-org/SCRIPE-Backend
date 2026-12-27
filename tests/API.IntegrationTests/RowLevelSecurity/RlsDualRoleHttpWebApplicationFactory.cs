@@ -27,8 +27,8 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
     private readonly Dictionary<string, string?> _originalEnv = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _authLock = new(1, 1);
 
-    private string _superAdminPassword = "IntegrationTest!2026";
-    private TokenResponse? _cachedSuperAdminSession;
+    private string _superUserPassword = "IntegrationTest!2026";
+    private TokenResponse? _cachedSuperUserSession;
 
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(_appConn) && !string.IsNullOrWhiteSpace(_migratorConn);
@@ -80,7 +80,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
         SeederExecuted = true;
     }
 
-    public async Task<TokenResponse> EnsureAuthenticatedSuperAdminAsync(
+    public async Task<TokenResponse> EnsureAuthenticatedSuperUserAsync(
         CancellationToken ct = default
     )
     {
@@ -94,25 +94,25 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
         await _authLock.WaitAsync(ct);
         try
         {
-            if (_cachedSuperAdminSession is not null)
+            if (_cachedSuperUserSession is not null)
             {
-                return _cachedSuperAdminSession;
+                return _cachedSuperUserSession;
             }
 
             const string rotatedPassword = "RlsE2e!StrongPass#2026";
-            var loginResp = await SendSuperAdminLoginAsync(ApiClient, _superAdminPassword, ct);
+            var loginResp = await SendSuperUserLoginAsync(ApiClient, _superUserPassword, ct);
             if (
                 loginResp.StatusCode == System.Net.HttpStatusCode.Unauthorized
-                && !string.Equals(_superAdminPassword, rotatedPassword, StringComparison.Ordinal)
+                && !string.Equals(_superUserPassword, rotatedPassword, StringComparison.Ordinal)
             )
             {
                 // Another IClassFixture<RlsDualRoleHttpWebApplicationFactory> class in the same
                 // database collection may already have rotated the seeded superadmin password.
                 loginResp.Dispose();
-                loginResp = await SendSuperAdminLoginAsync(ApiClient, rotatedPassword, ct);
+                loginResp = await SendSuperUserLoginAsync(ApiClient, rotatedPassword, ct);
                 if (loginResp.IsSuccessStatusCode)
                 {
-                    _superAdminPassword = rotatedPassword;
+                    _superUserPassword = rotatedPassword;
                 }
             }
 
@@ -124,7 +124,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
                 cancellationToken: ct
             )
                 ?? throw new InvalidOperationException(
-                    "SuperAdmin login returned empty TokenResponse."
+                    "SuperUser login returned empty TokenResponse."
                 );
             if (loginCookie is not null)
                 token = token with { RefreshToken = loginCookie.Value.Value };
@@ -171,10 +171,10 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
                     RefreshCookieName = rotatedCookie.Value.Name;
                     token = token with { RefreshToken = rotatedCookie.Value.Value };
                 }
-                _superAdminPassword = rotatedPassword;
+                _superUserPassword = rotatedPassword;
             }
 
-            _cachedSuperAdminSession = token;
+            _cachedSuperUserSession = token;
             return token;
         }
         finally
@@ -183,7 +183,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
         }
     }
 
-    private static async Task<HttpResponseMessage> SendSuperAdminLoginAsync(
+    private static async Task<HttpResponseMessage> SendSuperUserLoginAsync(
         HttpClient client,
         string password,
         CancellationToken ct
@@ -197,7 +197,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
                 Password: password,
                 TenantId: null,
                 DeviceInfo: "rls-e2e-suite",
-                IsPlatformAdmin: true
+                IsPlatformUser: true
             )
         );
         return await client.SendAsync(loginReq, ct);
@@ -227,13 +227,13 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
         return null;
     }
 
-    public async Task EnsureSuperAdminTenantContextGrantAsync(
+    public async Task EnsureSuperUserTenantContextGrantAsync(
         RlsPostgreSqlFixture dbFixture,
         Guid tenantId
     )
     {
         await using var idMig = dbFixture.CreateMigratorContext<PostgreSqlIdentityDbContext>();
-        var superAdminId = await idMig
+        var superUserId = await idMig
             .Users.IgnoreQueryFilters()
             .Where(a => !a.IsDeleted && !a.TenantId.HasValue && a.Username == "superadmin")
             .Select(a => a.Id)
@@ -242,7 +242,7 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
             await idMig
                 .OperationalScopeGrants.IgnoreQueryFilters()
                 .AnyAsync(g =>
-                    g.UserId == superAdminId
+                    g.UserId == superUserId
                     && g.TenantId == tenantId
                     && !g.IsRevoked
                     && !g.IsDeleted
@@ -255,12 +255,12 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
             .Where(a => !a.IsDeleted && a.TenantId == tenantId)
             .Select(a => (Guid?)a.Id)
             .FirstOrDefaultAsync()
-            ?? superAdminId;
+            ?? superUserId;
         idMig.OperationalScopeGrants.Add(
             new OperationalScopeGrant
             {
                 Id = Guid.NewGuid(),
-                UserId = superAdminId,
+                UserId = superUserId,
                 TenantId = tenantId,
                 TargetKind = OperationalScopeTargetKind.TenantContext,
                 TargetId = tenantId,
@@ -344,8 +344,8 @@ public sealed class RlsDualRoleHttpWebApplicationFactory : TestWebApplicationFac
         SetEnv("SCRIPE_BackgroundJobs__Provider", "Hangfire");
         SetEnv("SCRIPE_BackgroundJobs__Hangfire__UseInMemoryStorage", "false");
         SetEnv("SCRIPE_SeedDatabase__Enabled", "true");
-        SetEnv("SCRIPE_SeedDatabase__SuperAdminInitialPassword", _superAdminPassword);
-        SetEnv("SCRIPE_SeedDatabase__ScripeTenantAdminInitialPassword", "IntegrationTest!2026");
+        SetEnv("SCRIPE_SeedDatabase__SuperUserInitialPassword", _superUserPassword);
+        SetEnv("SCRIPE_SeedDatabase__ScripeTenantUserInitialPassword", "IntegrationTest!2026");
         SetEnv("SCRIPE_Email__Mode", "Dev");
         SetEnv("SCRIPE_Email__Provider", "Dev");
         SetEnv("SCRIPE_Sms__Mode", "Dev");

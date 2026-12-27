@@ -6,24 +6,24 @@ using DomainUser = Identity.Domain.Entities.User;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Workspace-picker response builder for <see cref="AdminLoginCommandHandler"/>.
+/// Workspace-picker response builder for <see cref="UserLoginCommandHandler"/>.
 /// </summary>
 public sealed partial class UserLoginCommandHandler
 {
     private async Task<Result<TokenResponse>> BuildWorkspacePickerResponseAsync(
         UserLoginCommand request,
         List<(
-            DomainUser Admin,
+            DomainUser User,
             bool PwdVerified,
             bool IsLocked,
             DateTime? LockedUntil
         )> workspaceResults,
-        List<DomainUser> passwordVerifiedAdmins,
+        List<DomainUser> passwordVerifiedUsers,
         CancellationToken ct
     )
     {
         var workspaces = workspaceResults
-            .Select(r => ToWorkspaceChoiceDto(r.Admin, r.PwdVerified, r.IsLocked, r.LockedUntil))
+            .Select(r => ToWorkspaceChoiceDto(r.User, r.PwdVerified, r.IsLocked, r.LockedUntil))
             .ToList();
 
         try
@@ -32,7 +32,7 @@ public sealed partial class UserLoginCommandHandler
                 request.Identifier,
                 false,
                 false,
-                $"Hybrid workspace picker — {workspaceResults.Count} total, {passwordVerifiedAdmins.Count} password-verified",
+                $"Hybrid workspace picker — {workspaceResults.Count} total, {passwordVerifiedUsers.Count} password-verified",
                 ct
             );
         }

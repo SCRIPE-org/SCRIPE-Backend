@@ -11,7 +11,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class Verify2FACommandHandler
 {
     private async Task RecordFailed2FAAttemptAsync(
-        DomainUser admin,
+        DomainUser user,
         string failureReason,
         CancellationToken ct
     )
@@ -20,29 +20,29 @@ public sealed partial class Verify2FACommandHandler
         var lockoutMinutes = Math.Max(1, _securityOptions.LockoutMinutes);
         if (_securityPolicyService is not null)
         {
-            var policy = await _securityPolicyService.GetEffectivePolicyAsync(admin.TenantId, ct);
+            var policy = await _securityPolicyService.GetEffectivePolicyAsync(user.TenantId, ct);
             if (policy.Lockout.MaxAttempts > 0)
                 maxAttempts = policy.Lockout.MaxAttempts;
             if (policy.Lockout.LockoutMinutes > 0)
                 lockoutMinutes = policy.Lockout.LockoutMinutes;
         }
 
-        var wasLockedBefore = admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow;
-        admin.RecordFailedAttempt(maxAttempts, lockoutMinutes);
-        var isLockedNow = admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow;
+        var wasLockedBefore = user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow;
+        user.RecordFailedAttempt(maxAttempts, lockoutMinutes);
+        var isLockedNow = user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow;
 
         if (isLockedNow)
         {
             await _auditService.LogSecurityEventAsync(
                 AuditEventTypes.AccountLocked,
-                $"Admin '{admin.Username}' locked during 2FA after {admin.FailedLoginAttempts} failed attempts",
+                $"User '{user.Username}' locked during 2FA after {user.FailedLoginAttempts} failed attempts",
                 ct
             );
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
         await _auditService.LogLoginAttemptAsync(
-            admin.Username,
+            user.Username,
             false,
             true,
             isLockedNow ? "Account locked during 2FA" : failureReason,
@@ -56,15 +56,15 @@ public sealed partial class Verify2FACommandHandler
                 await _emailSender
                     .ForRole(EmailSenderRole.Auth)
                     .SendTemplatedEmailAsync(
-                        admin.Email,
+                        user.Email,
                         "SecurityAlert",
                         new Dictionary<string, string>
                         {
-                            { "UserName", admin.FirstName ?? admin.Username },
+                            { "UserName", user.FirstName ?? user.Username },
                             {
                                 "AlertReason",
                                 $"Your account was temporarily locked after several failed two-factor verification attempts. "
-                                    + $"It will unlock automatically in {lockoutMinutes} minutes, at {admin.LockoutEnd:f} UTC."
+                                    + $"It will unlock automatically in {lockoutMinutes} minutes, at {user.LockoutEnd:f} UTC."
                             },
                         },
                         ct

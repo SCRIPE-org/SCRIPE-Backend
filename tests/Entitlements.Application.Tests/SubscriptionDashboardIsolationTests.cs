@@ -28,7 +28,7 @@ public sealed class SubscriptionDashboardIsolationTests
     public async Task GetKpisAsync_WithEmptyTenantIds_ReturnsZerosWithoutQueryingRepo()
     {
         var repo = Substitute.For<ISubscriptionRepository>();
-        var caller = FakeCurrentUser.SystemProtectedAdmin().WithId(CallerId);
+        var caller = FakeCurrentUser.SystemProtectedUser().WithId(CallerId);
         var provider = new SubscriptionDashboardProviderImpl(repo, caller);
 
         var kpis = await provider.GetKpisAsync(Array.Empty<Guid>(), CancellationToken.None);
@@ -99,7 +99,7 @@ public sealed class SubscriptionDashboardIsolationTests
     }
 
     [Fact]
-    public async Task GetKpisAsync_WithNullTenantIds_ForDrilledInProtectedAdmin_ScopesToContextTenant()
+    public async Task GetKpisAsync_WithNullTenantIds_ForDrilledInProtectedUser_ScopesToContextTenant()
     {
         var repo = Substitute.For<ISubscriptionRepository>();
         repo.GetActiveByTenantIdsAsync(
@@ -109,7 +109,7 @@ public sealed class SubscriptionDashboardIsolationTests
             .Returns(Array.Empty<TenantSubscription>());
 
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithId(CallerId)
             .WithPermissions(FakeCurrentUser.DrillDownPermission)
             .WithTenantContext(TenantB);

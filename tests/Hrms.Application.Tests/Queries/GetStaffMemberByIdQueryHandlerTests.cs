@@ -29,8 +29,8 @@ public sealed class GetStaffMemberByIdQueryHandlerTests
 
     public GetStaffMemberByIdQueryHandlerTests()
     {
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _handler = new GetStaffMemberByIdQueryHandler(
             _repository,
             _idEncryption,

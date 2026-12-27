@@ -164,7 +164,7 @@ public sealed class CreateSiteCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnUnauthorized_WhenNoTenantContext()
     {
-        // P0: a platform Super Admin with no tenant context previously fell through
+        // P0: a platform Super User with no tenant context previously fell through
         // to TenantId = null on the created entity, which BaseDbContext's global
         // tenant filter (TenantId == null OR TenantId == CurrentTenantId) then
         // exposed to -- and made mutable by -- every tenant in the system.

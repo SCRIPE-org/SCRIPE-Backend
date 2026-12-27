@@ -52,7 +52,7 @@ public sealed partial class CustomizationController
     }
 
     /// <summary>
-    /// Toggles customization safe mode for a tenant (system admin only).
+    /// Toggles customization safe mode for a tenant (system user only).
     /// </summary>
     /// <param name="id">The encrypted tenant identifier.</param>
     /// <param name="request">The safe-mode toggle payload.</param>
@@ -135,7 +135,7 @@ public sealed partial class CustomizationController
     // ═══════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Gets platform-wide system settings including defaults, layout catalog, and slot registry (system admin only).
+    /// Gets platform-wide system settings including defaults, layout catalog, and slot registry (system user only).
     /// </summary>
     /// <returns>The platform system settings response.</returns>
     [HttpGet("system/settings")]
@@ -148,7 +148,7 @@ public sealed partial class CustomizationController
     }
 
     /// <summary>
-    /// Updates platform-wide system settings (system admin only).
+    /// Updates platform-wide system settings (system user only).
     /// </summary>
     /// <param name="request">The system settings update command payload.</param>
     /// <returns>No content when system settings are updated.</returns>
@@ -187,7 +187,7 @@ public sealed partial class CustomizationController
     [HttpPut("users/settings")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> UpdateCurrentUserSettings(
-        [FromBody] UpdateCurrentAdminSettingsCommand request
+        [FromBody] UpdateCurrentUserSettingsCommand request
     )
     {
         var result = await _mediator.Send(request);

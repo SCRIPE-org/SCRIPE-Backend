@@ -111,7 +111,7 @@ public sealed partial class MaterializeReservationReceivableHandler
         {
             if (
                 existing.PriceSnapshotId != @event.PriceSnapshotId
-                || existing.PayerPartyId != @event.PayerPartyId
+                || existing.PayerContactId != @event.PayerContactId
                 || existing.SchedulableResourceId != @event.SchedulableResourceId
                 || existing.FacilityResourceProfileId != @event.FacilityResourceProfileId
             )
@@ -149,7 +149,7 @@ public sealed partial class MaterializeReservationReceivableHandler
         if (
             snapshot.Summary.ReservationId != @event.ReservationId
             || snapshot.Summary.ResourceId != @event.SchedulableResourceId
-            || snapshot.Summary.PayerPartyId != @event.PayerPartyId
+            || snapshot.Summary.PayerContactId != @event.PayerContactId
             || !snapshot.Summary.IsBound
             || snapshot.Lines.Count == 0
             || snapshot.Lines.Sum(line => line.Amount) != snapshot.Summary.GrandTotal
@@ -183,8 +183,8 @@ public sealed partial class MaterializeReservationReceivableHandler
             TenantId = @event.TenantId,
             InvoiceNumber = await FinanceHandlerSupport.GenerateInvoiceNumberAsync(_invoices, ct),
             Status = InvoiceStatus.Issued,
-            CustomerPartyId = @event.CustomerPartyId,
-            PayerPartyId = @event.PayerPartyId,
+            CustomerContactId = @event.CustomerContactId,
+            PayerContactId = @event.PayerContactId,
             ReservationId = @event.ReservationId,
             PriceSnapshotId = @event.PriceSnapshotId,
             SchedulableResourceId = @event.SchedulableResourceId,

@@ -197,17 +197,17 @@ public sealed class GetReservationsQueryHandlerTests
             );
     }
 
-    /// <summary>Verifies an encrypted customer party filter is decrypted and forwarded to the repository.</summary>
+    /// <summary>Verifies an encrypted customer contact filter is decrypted and forwarded to the repository.</summary>
     [Fact]
-    public async Task Handle_ShouldDecryptAndForwardCustomerPartyIdFilter_ToRepository()
+    public async Task Handle_ShouldDecryptAndForwardCustomerContactIdFilter_ToRepository()
     {
         var customerGuid = Guid.NewGuid();
         var query = new GetReservationsQuery(
             Page: 1,
             PageSize: 20,
-            CustomerPartyId: "enc-customer-party-id"
+            CustomerContactId: "enc-customer-contact-id"
         );
-        _idEncryption.TryDecrypt("enc-customer-party-id").Returns(customerGuid);
+        _idEncryption.TryDecrypt("enc-customer-contact-id").Returns(customerGuid);
         _repository
             .GetPagedAsync(
                 1,
@@ -234,15 +234,15 @@ public sealed class GetReservationsQueryHandlerTests
             );
     }
 
-    /// <summary>Verifies a raw GUID customer party filter fails closed when decryption returns null.</summary>
+    /// <summary>Verifies a raw GUID customer contact filter fails closed when decryption returns null.</summary>
     [Fact]
-    public async Task Handle_ShouldRejectRawGuidCustomerPartyId_WhenDecryptionFails()
+    public async Task Handle_ShouldRejectRawGuidCustomerContactId_WhenDecryptionFails()
     {
         var rawGuid = Guid.NewGuid();
         var query = new GetReservationsQuery(
             Page: 1,
             PageSize: 20,
-            CustomerPartyId: rawGuid.ToString()
+            CustomerContactId: rawGuid.ToString()
         );
         _idEncryption.TryDecrypt(rawGuid.ToString()).Returns((Guid?)null);
 
@@ -262,12 +262,12 @@ public sealed class GetReservationsQueryHandlerTests
             );
     }
 
-    /// <summary>Verifies malformed customer party filter identifiers fail with InvalidFormat.</summary>
+    /// <summary>Verifies malformed customer contact filter identifiers fail with InvalidFormat.</summary>
     [Fact]
-    public async Task Handle_ShouldReturnValidationError_WhenCustomerPartyIdFilterIsMalformed()
+    public async Task Handle_ShouldReturnValidationError_WhenCustomerContactIdFilterIsMalformed()
     {
-        var query = new GetReservationsQuery(CustomerPartyId: "invalid-party-uuid");
-        _idEncryption.TryDecrypt("invalid-party-uuid").Returns((Guid?)null);
+        var query = new GetReservationsQuery(CustomerContactId: "invalid-contact-uuid");
+        _idEncryption.TryDecrypt("invalid-contact-uuid").Returns((Guid?)null);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 

@@ -13,7 +13,7 @@ public sealed record MoveOpportunityStageCommand(
     string? Reason = null,
     string ExpectedRowVersion = "",
     string IdempotencyKey = "",
-    string? PartyId = null,
+    string? CanonicalContactId = null,
     string? AccountId = null,
     decimal? EstimatedAmount = null,
     [property: RestrictableFieldAlias("ExpectedCloseDate")] DateTime? TargetCloseDate = null,

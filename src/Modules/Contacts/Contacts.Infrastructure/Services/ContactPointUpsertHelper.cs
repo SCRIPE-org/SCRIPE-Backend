@@ -28,13 +28,13 @@ internal static partial class ContactPointUpsertHelper
         if (normalizedValue is null)
             return;
 
-        var ownsParty = await dbContext
+        var ownsContact = await dbContext
             .Contacts.AsNoTracking()
             .AnyAsync(
                 p => p.Id == contactId && p.TenantId == tenantId && !p.IsDeleted,
                 cancellationToken
             );
-        if (!ownsParty)
+        if (!ownsContact)
             return;
 
         var candidates = await dbContext
@@ -129,25 +129,25 @@ internal static partial class ContactPointUpsertHelper
         if (normalized.Count == 0)
             return;
 
-        var ownedPartyIds = await LoadOwnedPartyIdsAsync(
+        var ownedContactIds = await LoadOwnedContactIdsAsync(
             dbContext,
             tenantId,
             normalized.Select(n => n.ContactId).Distinct().ToList(),
             cancellationToken
         );
-        if (ownedPartyIds.Count == 0)
+        if (ownedContactIds.Count == 0)
             return;
 
-        var trackedContactsByParty = await LoadTrackedContactsByPartyAsync(
+        var trackedContactsByContact = await LoadTrackedContactsByContactAsync(
             dbContext,
             tenantId,
-            ownedPartyIds,
+            ownedContactIds,
             cancellationToken
         );
         var utcNow = DateTime.UtcNow;
         foreach (var entry in normalized)
         {
-            if (!ownedPartyIds.Contains(entry.ContactId))
+            if (!ownedContactIds.Contains(entry.ContactId))
                 continue;
 
             UpsertBatchContactPoint(
@@ -159,7 +159,7 @@ internal static partial class ContactPointUpsertHelper
                 entry.IsPrimary,
                 actorId,
                 utcNow,
-                trackedContactsByParty
+                trackedContactsByContact
             );
         }
 

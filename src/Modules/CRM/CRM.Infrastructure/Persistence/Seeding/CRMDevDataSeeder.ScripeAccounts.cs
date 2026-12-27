@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CRM.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// B2B account and contact party-reference seed helpers for the sovereign <c>SCRIPE</c>
+/// B2B account and contact contact-reference seed helpers for the sovereign <c>SCRIPE</c>
 /// internal tenant under <see cref="CRMDevDataSeeder"/>.
 /// </summary>
 public partial class CRMDevDataSeeder
@@ -23,7 +23,7 @@ public partial class CRMDevDataSeeder
     private static async Task<ScripeSeededAccountIds> SeedScripeAccountsAsync(
         CRMDbContext context,
         Guid tenantId,
-        Guid adminUserId,
+        Guid userId,
         string currency,
         DateTime utcNow,
         CancellationToken ct
@@ -31,32 +31,32 @@ public partial class CRMDevDataSeeder
     {
         var clubAccountId = DevSeedConstants.CreateDeterministicGuid(
             tenantId,
-            "CrmAccountPartyRef",
+            "CrmAccountContactRef",
             1
         );
         var fedAccountId = DevSeedConstants.CreateDeterministicGuid(
             tenantId,
-            "CrmAccountPartyRef",
+            "CrmAccountContactRef",
             2
         );
         var academyAccountId = DevSeedConstants.CreateDeterministicGuid(
             tenantId,
-            "CrmAccountPartyRef",
+            "CrmAccountContactRef",
             3
         );
         var resortAccountId = DevSeedConstants.CreateDeterministicGuid(
             tenantId,
-            "CrmAccountPartyRef",
+            "CrmAccountContactRef",
             4
         );
         var heritageClubAccountId = DevSeedConstants.CreateDeterministicGuid(
             tenantId,
-            "CrmAccountPartyRef",
+            "CrmAccountContactRef",
             5
         );
         var deltaGymAccountId = DevSeedConstants.CreateDeterministicGuid(
             tenantId,
-            "CrmAccountPartyRef",
+            "CrmAccountContactRef",
             6
         );
 
@@ -64,44 +64,44 @@ public partial class CRMDevDataSeeder
         {
             (
                 Id: clubAccountId,
-                PartyId: DevSeedConstants.GetScripeDemoClubOrgContactId(tenantId),
+                CanonicalContactId: DevSeedConstants.GetScripeDemoClubOrgContactId(tenantId),
                 Tier: "Enterprise",
-                OwnerId: adminUserId,
+                OwnerId: userId,
                 Notes: "Flagship Cairo multi-sport club evaluating SCRIPE Venue, CRM, and Member Portal."
             ),
             (
                 Id: fedAccountId,
-                PartyId: DevSeedConstants.GetScripeDemoFederationOrgContactId(tenantId),
+                CanonicalContactId: DevSeedConstants.GetScripeDemoFederationOrgContactId(tenantId),
                 Tier: "Ultra",
-                OwnerId: DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
+                OwnerId: DevSeedConstants.GetScripeCrmManagerUserId(tenantId),
                 Notes: "National padel & academy federation governing 18 regional partner venues in Egypt."
             ),
             (
                 Id: academyAccountId,
-                PartyId: DevSeedConstants.GetScripeDemoAcademyOrgPartyId(tenantId),
+                CanonicalContactId: DevSeedConstants.GetScripeDemoAcademyOrgContactId(tenantId),
                 Tier: "Enterprise",
-                OwnerId: DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
+                OwnerId: DevSeedConstants.GetScripeCrmManagerUserId(tenantId),
                 Notes: "Multi-branch youth football and coaching academy deploying full-stack SCRIPE Academy & Venue OS."
             ),
             (
                 Id: resortAccountId,
-                PartyId: DevSeedConstants.GetScripeDemoResortOrgPartyId(tenantId),
+                CanonicalContactId: DevSeedConstants.GetScripeDemoResortOrgContactId(tenantId),
                 Tier: "Enterprise",
-                OwnerId: adminUserId,
+                OwnerId: userId,
                 Notes: "Red Sea luxury hospitality group operating racquet courts, aquatics centers, and member clubs."
             ),
             (
                 Id: heritageClubAccountId,
-                PartyId: DevSeedConstants.GetScripeDemoHeritageClubOrgPartyId(tenantId),
+                CanonicalContactId: DevSeedConstants.GetScripeDemoHeritageClubOrgContactId(tenantId),
                 Tier: "Enterprise",
-                OwnerId: adminUserId,
+                OwnerId: userId,
                 Notes: "Historic Cairo sporting club operating SCRIPE Venue scheduling and bilingual member portal."
             ),
             (
                 Id: deltaGymAccountId,
-                PartyId: DevSeedConstants.GetScripeDemoDeltaGymOrgPartyId(tenantId),
+                CanonicalContactId: DevSeedConstants.GetScripeDemoDeltaGymOrgContactId(tenantId),
                 Tier: "MidMarket",
-                OwnerId: DevSeedConstants.GetScripeCrmManagerAdminId(tenantId),
+                OwnerId: DevSeedConstants.GetScripeCrmManagerUserId(tenantId),
                 Notes: "Regional multi-city fitness franchise evaluating migration off legacy ERP infrastructure."
             ),
         };
@@ -110,20 +110,20 @@ public partial class CRMDevDataSeeder
         {
             if (
                 await context
-                    .AccountPartyRefs.IgnoreQueryFilters()
+                    .AccountContactRefs.IgnoreQueryFilters()
                     .AnyAsync(a => a.Id == spec.Id, ct)
             )
             {
                 continue;
             }
 
-            await context.AccountPartyRefs.AddAsync(
-                new CrmAccountPartyRef
+            await context.AccountContactRefs.AddAsync(
+                new CrmAccountContactRef
                 {
                     Id = spec.Id,
                     TenantId = tenantId,
-                    PartyId = spec.PartyId,
-                    PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                    CanonicalContactId = spec.CanonicalContactId,
+                    ContactTypeSnapshot = ContactTypeSnapshot.Organization,
                     CommercialTierCode = spec.Tier,
                     PreferredCurrencyCode = currency,
                     OwnerUserId = spec.OwnerId,
@@ -134,14 +134,14 @@ public partial class CRMDevDataSeeder
                 ct
             );
 
-            await context.PartyCorrelations.AddAsync(
-                new CrmPartyOperationCorrelation
+            await context.ContactCorrelations.AddAsync(
+                new CrmContactOperationCorrelation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    CrmEntityType = "AccountPartyRef",
+                    CrmEntityType = "AccountContactRef",
                     CrmEntityId = spec.Id,
-                    PartyId = spec.PartyId,
+                    CanonicalContactId = spec.CanonicalContactId,
                     CorrelationKind = "DirectLink",
                     CorrelatedAtUtc = utcNow.AddMonths(-2),
                     CreatedAt = utcNow.AddMonths(-2),
@@ -167,7 +167,7 @@ public partial class CRMDevDataSeeder
     )> SeedScripeContactsAsync(
         CRMDbContext context,
         Guid tenantId,
-        Guid adminUserId,
+        Guid userId,
         Guid clubAccountId,
         Guid fedAccountId,
         DateTime utcNow,
@@ -176,12 +176,12 @@ public partial class CRMDevDataSeeder
     {
         var directorContactId = DevSeedConstants.CreateDeterministicGuid(
             tenantId,
-            "CrmContactPartyRef",
+            "CrmPersonContactRef",
             1
         );
         var opsLeadContactId = DevSeedConstants.CreateDeterministicGuid(
             tenantId,
-            "CrmContactPartyRef",
+            "CrmPersonContactRef",
             2
         );
 
@@ -189,20 +189,20 @@ public partial class CRMDevDataSeeder
         {
             (
                 Id: directorContactId,
-                PersonPartyId: DevSeedConstants.GetScripeDemoDirectorPartyId(tenantId),
+                PersonContactId: DevSeedConstants.GetScripeDemoDirectorContactId(tenantId),
                 AccountId: clubAccountId,
                 Title: "Chief Commercial Officer",
                 Department: "Executive Management",
-                OwnerId: adminUserId,
+                OwnerId: userId,
                 Notes: "Executive sponsor for multi-branch SCRIPE platform adoption."
             ),
             (
                 Id: opsLeadContactId,
-                PersonPartyId: DevSeedConstants.GetScripeDemoOpsLeadPartyId(tenantId),
+                PersonContactId: DevSeedConstants.GetScripeDemoOpsLeadContactId(tenantId),
                 AccountId: fedAccountId,
                 Title: "Director of Federation Operations",
                 Department: "Tournament & Venue Network",
-                OwnerId: DevSeedConstants.GetScripeCrmSalesRepAdminId(tenantId),
+                OwnerId: DevSeedConstants.GetScripeCrmSalesRepUserId(tenantId),
                 Notes: "Primary operational evaluator for nationwide court scheduling rollout."
             ),
         };
@@ -211,19 +211,19 @@ public partial class CRMDevDataSeeder
         {
             if (
                 await context
-                    .ContactPartyRefs.IgnoreQueryFilters()
+                    .PersonContactRefs.IgnoreQueryFilters()
                     .AnyAsync(c => c.Id == spec.Id, ct)
             )
             {
                 continue;
             }
 
-            await context.ContactPartyRefs.AddAsync(
-                new CrmContactPartyRef
+            await context.PersonContactRefs.AddAsync(
+                new CrmPersonContactRef
                 {
                     Id = spec.Id,
                     TenantId = tenantId,
-                    PersonPartyId = spec.PersonPartyId,
+                    PersonContactId = spec.PersonContactId,
                     PrimaryAccountId = spec.AccountId,
                     JobTitleSnapshot = spec.Title,
                     DepartmentName = spec.Department,
@@ -235,14 +235,14 @@ public partial class CRMDevDataSeeder
                 ct
             );
 
-            await context.PartyCorrelations.AddAsync(
-                new CrmPartyOperationCorrelation
+            await context.ContactCorrelations.AddAsync(
+                new CrmContactOperationCorrelation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    CrmEntityType = "ContactPartyRef",
+                    CrmEntityType = "PersonContactRef",
                     CrmEntityId = spec.Id,
-                    PartyId = spec.PersonPartyId,
+                    CanonicalContactId = spec.PersonContactId,
                     CorrelationKind = "DirectLink",
                     CorrelatedAtUtc = utcNow.AddMonths(-2),
                     CreatedAt = utcNow.AddMonths(-2),

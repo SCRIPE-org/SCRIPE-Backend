@@ -4,14 +4,14 @@ using CRM.Domain.Enums;
 namespace CRM.Application.DTOs.Accounts;
 
 /// <summary>
-/// Projection DTO for a commercial CRM Account party reference.
+/// Projection DTO for a commercial CRM Account contact reference.
 /// </summary>
 public sealed record CrmAccountDto(
     string Id,
-    string PartyId,
-    PartyTypeSnapshot PartyTypeSnapshot,
-    string PartyLegalNameEn,
-    string? PartyLegalNameAr,
+    string CanonicalContactId,
+    ContactTypeSnapshot ContactTypeSnapshot,
+    string ContactLegalNameEn,
+    string? ContactLegalNameAr,
     string? CommercialTierCode,
     string? PreferredCurrencyCode,
     string? OwnerUserId,

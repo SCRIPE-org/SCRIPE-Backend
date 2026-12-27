@@ -331,7 +331,7 @@ public class InputSanitizationMiddlewareBodyShapeTests
     // The bare-name entry that bargain used is NOT safe here, and that is what these tests exist to
     // hold. This route's body is {"values": {"<fieldKey>": ...}}, field keys are validated only
     // ^[a-z][a-z0-9_]*$, and a bare name matches a property at any depth -- so a bare ["html"] would
-    // be exempting a name any tenant admin can claim. A plain Text field keyed "html" would arrive as
+    // be exempting a name any tenant user can claim. A plain Text field keyed "html" would arrive as
     // a property literally named "html", skip stripping here, and land in a handler that sanitizes
     // nothing. Hence "values.*.html": the html MEMBER OF a field value, not a field named html.
 
@@ -360,7 +360,7 @@ public class InputSanitizationMiddlewareBodyShapeTests
     [Fact]
     public async Task A_custom_field_KEYED_html_is_still_stripped()
     {
-        // THE COLLISION. "html" is a legal custom field key, so this body is what a tenant admin gets
+        // THE COLLISION. "html" is a legal custom field key, so this body is what a tenant user gets
         // by creating a plain Text field named "html" and typing into it. Under a bare ["html"]
         // carve-out its property name is also "html" and it would skip stripping entirely, with no
         // downstream sanitizer anywhere near it -- a stored-XSS sink handed out by naming convention.
@@ -725,7 +725,7 @@ public class InputSanitizationMiddlewareBodyShapeTests
         // NOT AN ENDORSEMENT. This is the same collision the carve-out above closed for the field key
         // "html", still open three screens away in IsCredentialField: that rule matches the LEAF
         // property name at any depth on every route, and custom field keys are validated only
-        // ^[a-z][a-z0-9_]*$, so all six names below are keys a tenant admin can create. A plain Text
+        // ^[a-z][a-z0-9_]*$, so all six names below are keys a tenant user can create. A plain Text
         // field so keyed skips tag-stripping here and reaches a handler that sanitizes nothing.
         //
         // Deliberately not fixed in the same change as the HTML carve-out. Narrowing the credential

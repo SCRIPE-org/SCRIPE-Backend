@@ -21,7 +21,7 @@ namespace CustomFields.Application.Tests.Queries;
 /// none;
 /// </item>
 /// <item>
-/// a tenant admin handed platform-wide numbers, or handed caller-scoped numbers labelled as totals,
+/// a tenant user handed platform-wide numbers, or handed caller-scoped numbers labelled as totals,
 /// cannot tell from the figure itself which they got.
 /// </item>
 /// </list>
@@ -44,7 +44,7 @@ public sealed class GetFieldUsageQueryHandlerTests
     public GetFieldUsageQueryHandlerTests()
     {
         _ids.TryDecrypt("enc").Returns(FieldId);
-        _user.IsSuperAdmin.Returns(false);
+        _user.IsSuperUser.Returns(false);
         _fields
             .GetActiveByEntityTypeAsync("staff", Arg.Any<CancellationToken>())
             .Returns(Array.Empty<CustomField>());
@@ -162,10 +162,10 @@ public sealed class GetFieldUsageQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldUsePlatformWideScope_ForAPlatformFieldReadByASuperAdmin()
+    public async Task Handle_ShouldUsePlatformWideScope_ForAPlatformFieldReadByASuperUser()
     {
         FieldExists(tenantId: null);
-        _user.IsSuperAdmin.Returns(true);
+        _user.IsSuperUser.Returns(true);
 
         var result = await _sut.Handle(new GetFieldUsageQuery("enc"), default);
 
@@ -175,9 +175,9 @@ public sealed class GetFieldUsageQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldKeepATenantAdminOnCallerScope_ForAPlatformOwnedField()
+    public async Task Handle_ShouldKeepATenantUserOnCallerScope_ForAPlatformOwnedField()
     {
-        // The tenant admin gets a real and useful answer -- how many of THEIR records use the field --
+        // The tenant user gets a real and useful answer -- how many of THEIR records use the field --
         // but never the cross-organisation totals, and never a tenant count that would disclose how
         // many other organisations use it.
         FieldExists(tenantId: null);
@@ -195,7 +195,7 @@ public sealed class GetFieldUsageQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldStillFlagPlatformOwnership_EvenOnCallerScope()
     {
-        // Otherwise a tenant admin has no way to know the field is inherited rather than theirs, and
+        // Otherwise a tenant user has no way to know the field is inherited rather than theirs, and
         // would read a caller-scoped count as the whole picture.
         FieldExists(tenantId: null);
         _usage
@@ -223,7 +223,7 @@ public sealed class GetFieldUsageQueryHandlerTests
     public async Task Handle_ShouldFlagDataDestruction_WhenOnlyTheLegacyTableHoldsRows()
     {
         // A definition created before Wave 1's twin backfill can have rows only in the legacy table.
-        // A flag reading the new table alone would tell an admin the delete is free.
+        // A flag reading the new table alone would tell a user the delete is free.
         FieldExists(TenantId);
         _usage
             .ProbeCallerScopedAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>())
@@ -284,7 +284,7 @@ public sealed class GetFieldUsageQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldCountOtherFieldsWhoseVisibilityDependsOnThisOne()
     {
-        // The impact an admin does not anticipate: deactivating this field makes its value
+        // The impact a user does not anticipate: deactivating this field makes its value
         // unresolvable, and an unresolvable condition hides every field depending on it.
         FieldExists(TenantId);
         RulesAre(
@@ -301,7 +301,7 @@ public sealed class GetFieldUsageQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldCountDependentFieldsOnce_WhenTwoRulesHideTheSameField()
     {
-        // An admin is deciding about FIELDS that would disappear, not about rule rows. Counting rules
+        // A user is deciding about FIELDS that would disappear, not about rule rows. Counting rules
         // would overstate the blast radius of the same single consequence.
         FieldExists(TenantId);
         RulesAre(

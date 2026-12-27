@@ -44,7 +44,7 @@ public sealed class GetPayrollRunsQueryHandler
         CancellationToken ct
     )
     {
-        if (!_currentUser.TenantId.HasValue && !_currentUser.IsSuperAdmin)
+        if (!_currentUser.TenantId.HasValue && !_currentUser.IsSuperUser)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Tenant context is required.");
         }

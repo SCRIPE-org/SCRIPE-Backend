@@ -80,7 +80,7 @@ namespace API.IntegrationTests.CustomFields;
 /// asserts against the same in-memory change tracker it wrote through, and the
 /// <c>RealHandlerSender</c> idiom ValidatorKindIntegrationTests.cs established (reused again by
 /// NewValueTypesIntegrationTests.cs) for every 422-through-the-real-pipeline proof:
-/// <see cref="CustomFieldValuesController"/> is <c>[Authorize][AdminOnly]</c>-gated and
+/// <see cref="CustomFieldValuesController"/> is <c>[Authorize][OperationalUserOnly]</c>-gated and
 /// <c>TestWebApplicationFactory</c> does not offer an authenticated-HttpClient bypass for it, so
 /// invoking the controller action directly through a hand-written <see cref="ISender"/> that
 /// forwards into the real, Postgres-backed handler is what exercises the real production
@@ -993,10 +993,10 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
     /// directory's other files' own fixture.</summary>
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem PartyPerson = new(
+        private static readonly EntityTypeItem ContactPerson = new(
             EntityTypeKey,
             "Contacts",
-            "Party Person",
+            "Contact Person",
             "الشخص",
             "person-profiles"
         );
@@ -1013,11 +1013,11 @@ public sealed class EmailUrlPhonePercentRatingIntegrationTests : BaseIntegration
             // No-op: this fake's one entry is fixed at construction; nothing under test calls Register.
         }
 
-        public bool IsRegistered(string key) => key == PartyPerson.Key;
+        public bool IsRegistered(string key) => key == ContactPerson.Key;
 
-        public EntityTypeItem? Get(string key) => key == PartyPerson.Key ? PartyPerson : null;
+        public EntityTypeItem? Get(string key) => key == ContactPerson.Key ? ContactPerson : null;
 
-        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { PartyPerson };
+        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { ContactPerson };
     }
 
     private sealed class FakeFieldRestrictionQuery : IFieldRestrictionQuery

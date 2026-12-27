@@ -18,46 +18,46 @@ namespace Identity.Application.Queries.User;
 public sealed partial class GetCurrentPrincipalQueryHandler
     : IRequestHandler<GetCurrentPrincipalQuery, Result<UserResponse>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
     private readonly IMemoryCache _cache;
-    private readonly IUserSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserSecurityService _userSecurityService;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly IFeatureChecker? _featureChecker;
     private readonly IPermissionCatalogCache? _permissionCatalog;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetCurrentPrincipalQueryHandler"/>.
     /// </summary>
-    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="userRepository">Repository for querying operator entities.</param>
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     /// <param name="cache">In-memory cache for storing frequently accessed lookup results.</param>
-    /// <param name="adminSecurityService">Service for computing administrator security posture and credentials.</param>
-    /// <param name="permissionCache">Cache service for resolving effective administrator permissions.</param>
+    /// <param name="userSecurityService">Service for computing operator security posture and credentials.</param>
+    /// <param name="permissionCache">Cache service for resolving effective operator permissions.</param>
     /// <param name="featureChecker">Optional live tenant feature checker used to strip disabled module permissions.</param>
     /// <param name="permissionCatalog">Optional in-memory permission catalog for resolving required feature keys.</param>
     public GetCurrentPrincipalQueryHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ICurrentUser currentUser,
         IMapper mapper,
         ILocalizer localizer,
         IMemoryCache cache,
-        IUserSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
+        IUserSecurityService userSecurityService,
+        IUserPermissionCache permissionCache,
         IFeatureChecker? featureChecker = null,
         IPermissionCatalogCache? permissionCatalog = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _currentUser = currentUser;
         _mapper = mapper;
         _l = localizer;
         _cache = cache;
-        _adminSecurityService = adminSecurityService;
+        _userSecurityService = userSecurityService;
         _permissionCache = permissionCache;
         _featureChecker = featureChecker;
         _permissionCatalog = permissionCatalog;
@@ -92,34 +92,34 @@ public sealed partial class GetCurrentPrincipalQueryHandler
             : "imp=0";
         var contextModeSuffix = _currentUser.IsMembershipContext ? ":membership" : string.Empty;
         var securityContextSuffix = ComputePrincipalContextFingerprint();
-        var (globalVer, adminVer) = PrincipalResponseCacheHelper.GetStamp(
+        var (globalVer, userVer) = PrincipalResponseCacheHelper.GetStamp(
             _cache,
             _currentUser.Id.Value
         );
         var cacheKey =
-            $"admin:principal:{_currentUser.Id}:{effectiveTenantScope}:{claimTenantScope}:{hierarchyScope}:{impersonatorScope}{contextModeSuffix}{securityContextSuffix}:v{globalVer}:{adminVer}";
+            $"user:principal:{_currentUser.Id}:{effectiveTenantScope}:{claimTenantScope}:{hierarchyScope}:{impersonatorScope}{contextModeSuffix}{securityContextSuffix}:v{globalVer}:{userVer}";
 
         if (_cache.TryGetValue(cacheKey, out UserResponse? cached) && cached != null)
         {
             return cached;
         }
 
-        var admin = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
-        if (admin == null)
+        var user = await _userRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
+        if (user == null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
-        // Block deactivated, soft-deleted, or non-activated admins from fetching active profile
-        if (!admin.IsActive || admin.IsDeleted || !admin.IsAccountActivated)
+        // Block deactivated, soft-deleted, or non-activated users from fetching active profile
+        if (!user.IsActive || user.IsDeleted || !user.IsAccountActivated)
         {
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
-        // Block admins whose tenant has been suspended/canceled/deactivated
-        if (admin.TenantId.HasValue && admin.Tenant != null)
+        // Block users whose tenant has been suspended/canceled/deactivated
+        if (user.TenantId.HasValue && user.Tenant != null)
         {
-            if (!admin.Tenant.IsActive)
+            if (!user.Tenant.IsActive)
             {
                 return Error.Unauthorized(
                     ErrorCodes.AccountDeactivated,
@@ -127,41 +127,41 @@ public sealed partial class GetCurrentPrincipalQueryHandler
                 );
             }
 
-            if (admin.Tenant.IsSuspended)
+            if (user.Tenant.IsSuspended)
             {
-                var isCanceled = admin.Tenant.SuspensionType == "Canceled";
+                var isCanceled = user.Tenant.SuspensionType == "Canceled";
                 var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
                 return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
             }
         }
 
         // Strict cross-tenant check: the JWT's immutable home tenant (ClaimTenantId) must match
-        // the admin's home TenantId. During authorized child-tenant drill-down or standing
+        // the user's home TenantId. During authorized child-tenant drill-down or standing
         // TenantMembership context (validated upstream by TenantContextMiddleware),
         // CurrentUser.TenantId returns ContextTenantId while ClaimTenantId stays on the home tenant.
         var homeTenantId =
             _currentUser.ClaimTenantId
             ?? (_currentUser.ContextTenantId.HasValue ? null : _currentUser.TenantId);
-        if (homeTenantId.HasValue && homeTenantId.Value != admin.TenantId)
+        if (homeTenantId.HasValue && homeTenantId.Value != user.TenantId)
         {
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
         }
 
         // Extract fresh security data and re-prime permission cache (skip priming home cache on PAT/scoped tokens).
-        var tokenData = _adminSecurityService.ExtractTokenData(admin);
+        var tokenData = _userSecurityService.ExtractTokenData(user);
         if (!_currentUser.IsPersonalAccessToken)
         {
             _permissionCache.PrimeCache(
-                admin.Id,
+                user.Id,
                 tokenData.Roles,
                 tokenData.Permissions,
                 tokenData.RestrictedFields,
                 tokenData.PermissionScopes,
-                tokenData.IsSystemProtectedAdmin
+                tokenData.IsSystemProtectedUser
             );
         }
 
-        var response = _mapper.Map<UserResponse>(admin);
+        var response = _mapper.Map<UserResponse>(user);
 
         // Guarantee parity with effective security context:
         // - PAT callers receive only the token's intersected scopes (_currentUser.Permissions).
@@ -174,7 +174,7 @@ public sealed partial class GetCurrentPrincipalQueryHandler
                 ? _currentUser.Permissions.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
                 : tokenData.Permissions;
 
-        var effectiveTenantId = _currentUser.EffectiveTenantId ?? admin.TenantId;
+        var effectiveTenantId = _currentUser.EffectiveTenantId ?? user.TenantId;
         if (
             _featureChecker is not null
             && _permissionCatalog is not null
@@ -223,7 +223,7 @@ public sealed partial class GetCurrentPrincipalQueryHandler
                     TenantName: null,
                     InheritToChildren: false,
                     ExpiresAt: null,
-                    IsTenantSuperAdmin: false,
+                    IsTenantSuperUser: false,
                     Priority: 999,
                     IsPermissionLocked: false
                 ))
@@ -232,8 +232,9 @@ public sealed partial class GetCurrentPrincipalQueryHandler
 
         response = response with
         {
-            IsSuperAdmin = !isMembershipContext && !isPatCaller && response.IsSuperAdmin,
-            Roles = effectiveRoles,
+            IsSuperUser = !isMembershipContext && !isPatCaller && response.IsSuperUser,
+            // Personal access tokens carry intersected scopes only, never account or membership roles.
+            Roles = isPatCaller ? [] : effectiveRoles,
             Permissions = effectivePermissions,
             RestrictedFields = effectiveRestrictedFields,
         };

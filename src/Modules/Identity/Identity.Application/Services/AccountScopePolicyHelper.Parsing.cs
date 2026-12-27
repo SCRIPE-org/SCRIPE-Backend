@@ -171,11 +171,11 @@ internal static partial class AccountScopePolicyHelper
                 return false;
             }
 
-            if (!capability.IsPlatformAdmin && capability.PlatformOnlyCodes.Contains(code))
+            if (!capability.IsPlatformUser && capability.PlatformOnlyCodes.Contains(code))
             {
                 error = Error.Forbidden(
                     "Identity.PlatformScopeDenied",
-                    $"Scope '{code}' belongs to the Platform Control Plane and cannot be requested by a Tenant administrator."
+                    $"Scope '{code}' belongs to the Platform Control Plane and cannot be requested by a Tenant operator."
                 );
                 return false;
             }

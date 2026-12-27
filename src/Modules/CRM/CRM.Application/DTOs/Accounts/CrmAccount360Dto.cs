@@ -7,10 +7,10 @@ namespace CRM.Application.DTOs.Accounts;
 /// </summary>
 public sealed record CrmAccount360Dto(
     string Id,
-    string PartyId,
-    PartyTypeSnapshot PartyTypeSnapshot,
-    string PartyLegalNameEn,
-    string? PartyLegalNameAr,
+    string CanonicalContactId,
+    ContactTypeSnapshot ContactTypeSnapshot,
+    string ContactLegalNameEn,
+    string? ContactLegalNameAr,
     string? CommercialTierCode,
     string? PreferredCurrencyCode,
     string? OwnerUserId,

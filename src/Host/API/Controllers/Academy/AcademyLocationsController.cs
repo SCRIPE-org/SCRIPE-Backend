@@ -19,7 +19,7 @@ namespace API.Controllers;
 [BelongsToModule("Academy")]
 [Resource("academy-locations")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademyLocationsController : ControllerBase
 {

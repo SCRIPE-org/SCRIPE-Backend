@@ -73,7 +73,7 @@ public sealed record NotificationPreferenceResponse(
 // ─── Requests ────────────────────────────────────────────────
 
 /// <summary>
-/// Request to send a notification (admin/system use).
+/// Request to send a notification (user/system use).
 /// </summary>
 public sealed record SendNotificationRequest(
     string Title,

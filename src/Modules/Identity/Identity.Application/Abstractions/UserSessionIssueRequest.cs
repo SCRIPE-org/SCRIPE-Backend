@@ -3,11 +3,11 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Abstractions;
 
 /// <summary>
-/// Parameters controlling administrator session and token issuance across all authentication channels.
+/// Parameters controlling operator session and token issuance across all authentication channels.
 /// </summary>
 public sealed record UserSessionIssueRequest(
-    global::Identity.Domain.Entities.User Admin,
-    global::Identity.Domain.Entities.User? PreloadedAdminWithRoles = null,
+    global::Identity.Domain.Entities.User User,
+    global::Identity.Domain.Entities.User? PreloadedUserWithRoles = null,
     bool StaySignedIn = false,
     string? DeviceInfo = null,
     string? IpAddress = null,

@@ -76,7 +76,7 @@ public sealed class GetStaffDocumentsByStaffMemberQueryHandler
                     "Cross-tenant access forbidden."
                 );
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }
@@ -128,7 +128,7 @@ public sealed class GetStaffDocumentsByStaffMemberQueryHandler
         };
 
         var canViewConfidential =
-            _currentUser.IsSuperAdmin
+            _currentUser.IsSuperUser
             || _currentUser.HasPermission("employee-documents.view-confidential")
             || _currentUser.HasPermission("personal-records.view-sensitive");
 

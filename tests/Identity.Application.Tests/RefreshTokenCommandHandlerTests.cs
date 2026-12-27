@@ -17,15 +17,15 @@ public sealed class RefreshTokenCommandHandlerTests
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly ICustomerAccountRepository _customerAccountRepository =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-    private readonly IUserSecurityService _adminSecurityService =
+    private readonly IUserSecurityService _userSecurityService =
         Substitute.For<IUserSecurityService>();
-    private readonly IAdminPermissionCache _permissionCache =
-        Substitute.For<IAdminPermissionCache>();
+    private readonly IUserPermissionCache _permissionCache =
+        Substitute.For<IUserPermissionCache>();
     private readonly IAccountRevocationCache _accountRevocationCache =
         Substitute.For<IAccountRevocationCache>();
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider =
@@ -62,37 +62,37 @@ public sealed class RefreshTokenCommandHandlerTests
             .Map<UserResponse>(Arg.Any<global::Identity.Domain.Entities.User>())
             .Returns(call =>
             {
-                var admin = call.Arg<global::Identity.Domain.Entities.User>();
+                var operationalUser = call.Arg<global::Identity.Domain.Entities.User>();
                 return new UserResponse(
-                    admin.Id.ToString(),
-                    admin.Username,
-                    admin.FirstName,
-                    admin.LastName,
-                    admin.PhoneNumber,
-                    admin.Email,
-                    admin.ProfileImageUrl,
-                    admin.IsActive,
-                    admin.LastLoginAt,
-                    admin.CreatedAt,
-                    admin.ModifiedAt,
-                    admin.Notes,
+                    operationalUser.Id.ToString(),
+                    operationalUser.Username,
+                    operationalUser.FirstName,
+                    operationalUser.LastName,
+                    operationalUser.PhoneNumber,
+                    operationalUser.Email,
+                    operationalUser.ProfileImageUrl,
+                    operationalUser.IsActive,
+                    operationalUser.LastLoginAt,
+                    operationalUser.CreatedAt,
+                    operationalUser.ModifiedAt,
+                    operationalUser.Notes,
                     Array.Empty<UserRoleResponse>(),
                     Array.Empty<string>(),
-                    admin.TenantId?.ToString(),
+                    operationalUser.TenantId?.ToString(),
                     null,
-                    admin.IsSuperAdmin,
-                    admin.IsProtected,
-                    admin.IsAccountActivated,
-                    admin.MustChangePassword
+                    operationalUser.IsSuperUser,
+                    operationalUser.IsProtected,
+                    operationalUser.IsAccountActivated,
+                    operationalUser.MustChangePassword
                 );
             });
         _handler = new RefreshTokenCommandHandler(
             _refreshTokenRepository,
-            _adminRepository,
+            _userRepository,
             _customerAccountRepository,
             _jwtService,
             _unitOfWork,
-            _adminSecurityService,
+            _userSecurityService,
             _permissionCache,
             _accountRevocationCache,
             _subscriptionStatusProvider,
@@ -116,7 +116,7 @@ public sealed class RefreshTokenCommandHandlerTests
 
     /// <summary>
     /// Regression test for SF-5: a deactivated user must not be able to keep refreshing their
-    /// session — the User branch must re-check IsActive the same way the Admin branch already
+    /// session — the User branch must re-check IsActive the same way the User branch already
     /// does, instead of unconditionally minting a new access token from a stale DB row.
     /// </summary>
     [Fact]

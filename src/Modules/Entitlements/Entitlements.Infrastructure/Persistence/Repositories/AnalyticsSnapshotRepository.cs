@@ -109,8 +109,8 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
             existing.TotalRevenue = snapshot.TotalRevenue;
             existing.Arpu = snapshot.Arpu;
             existing.Currency = snapshot.Currency;
-            existing.AdminLoginCount = snapshot.AdminLoginCount;
             existing.UserLoginCount = snapshot.UserLoginCount;
+            existing.CustomerAccountLoginCount = snapshot.CustomerAccountLoginCount;
             existing.ActiveUserCount = snapshot.ActiveUserCount;
             existing.TotalUserCount = snapshot.TotalUserCount;
             existing.ApiCallCount = snapshot.ApiCallCount;
@@ -167,8 +167,8 @@ public class AnalyticsSnapshotRepository : IAnalyticsSnapshotRepository
                 existing.TotalRevenue = snapshot.TotalRevenue;
                 existing.Arpu = snapshot.Arpu;
                 existing.Currency = snapshot.Currency;
-                existing.AdminLoginCount = snapshot.AdminLoginCount;
                 existing.UserLoginCount = snapshot.UserLoginCount;
+                existing.CustomerAccountLoginCount = snapshot.CustomerAccountLoginCount;
                 existing.ActiveUserCount = snapshot.ActiveUserCount;
                 existing.TotalUserCount = snapshot.TotalUserCount;
                 existing.ApiCallCount = snapshot.ApiCallCount;

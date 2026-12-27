@@ -18,7 +18,7 @@ public static class ComplianceReportExportRedactionHelper
 
     /// <summary>
     /// Resolves and unions restricted field identifiers for compliance report resources.
-    /// Returns an empty set when no resolver is supplied or the caller is the protected system admin.
+    /// Returns an empty set when no resolver is supplied or the caller is the protected system user.
     /// </summary>
     public static async Task<IReadOnlySet<string>> ResolveRestrictedFieldsAsync(
         IRestrictedFieldsResolver? resolver,
@@ -26,7 +26,7 @@ public static class ComplianceReportExportRedactionHelper
         CancellationToken ct = default
     )
     {
-        if (resolver is null || currentUser?.IsSystemProtectedAdmin == true)
+        if (resolver is null || currentUser?.IsSystemProtectedUser == true)
         {
             return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }

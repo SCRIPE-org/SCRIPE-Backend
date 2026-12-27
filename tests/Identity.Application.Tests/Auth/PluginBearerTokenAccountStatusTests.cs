@@ -122,7 +122,7 @@ public sealed class PluginBearerTokenAccountStatusTests
             new ClaimsIdentity(
                 [
                     new Claim(ClaimTypes.NameIdentifier, mismatchInstallationId.ToString()),
-                    new Claim("admin", "false"),
+                    new Claim("operational_user", "false"),
                     new Claim("plugin_token", "true"),
                     new Claim("scope", "plugin-api"),
                     new Claim("tenantId", tenantId.ToString()),
@@ -145,7 +145,7 @@ public sealed class PluginBearerTokenAccountStatusTests
         var nonPluginPathCtx = CreateValidationContext(
             db,
             CreatePluginPrincipal(Guid.NewGuid(), tenantId, Guid.NewGuid()),
-            "/api/v1/identity/admins"
+            "/api/v1/identity/users"
         );
         await Identity.Infrastructure.DependencyInjection.ValidateAccountStatusAsync(
             nonPluginPathCtx
@@ -190,7 +190,7 @@ public sealed class PluginBearerTokenAccountStatusTests
         {
             new(ClaimTypes.NameIdentifier, accountId.ToString()),
             new("principal_type", "customer_account"),
-            new("admin", "false"),
+            new("operational_user", "false"),
         };
         var claimed = scenario switch
         {
@@ -230,7 +230,7 @@ public sealed class PluginBearerTokenAccountStatusTests
             new ClaimsIdentity(
                 [
                     new Claim(ClaimTypes.NameIdentifier, installationId.ToString()),
-                    new Claim("admin", "false"),
+                    new Claim("operational_user", "false"),
                     new Claim("plugin_token", "true"),
                     new Claim("scope", "plugin-api"),
                     new Claim("tenantId", tenantId.ToString()),

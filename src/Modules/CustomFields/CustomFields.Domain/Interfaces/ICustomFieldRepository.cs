@@ -29,7 +29,7 @@ public interface ICustomFieldRepository : IRepository<Entity, Guid>
     /// </summary>
     /// <summary>
     /// True when any tenant-owned definition already uses this entity-type/key
-    /// pair. Used only before a platform admin creates a globally inherited
+    /// pair. Used only before a platform user creates a globally inherited
     /// definition, because global and tenant definitions are visible together.
     /// </summary>
     Task<bool> TenantKeyExistsAsync(

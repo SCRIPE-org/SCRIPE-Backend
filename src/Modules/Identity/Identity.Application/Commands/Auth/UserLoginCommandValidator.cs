@@ -4,12 +4,12 @@ using FluentValidation;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Validator for AdminLoginCommand.
+/// Validator for UserLoginCommand.
 /// </summary>
 public sealed class UserLoginCommandValidator : AbstractValidator<UserLoginCommand>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="AdminLoginCommandValidator"/> class.
+    /// Initializes a new instance of the <see cref="UserLoginCommandValidator"/> class.
     /// </summary>
     public UserLoginCommandValidator()
     {

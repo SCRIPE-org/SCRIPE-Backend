@@ -8,7 +8,7 @@ namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// Implements <see cref="ITenantProvisioner"/> by dispatching <see cref="CreateTenantCommand"/>
-/// for tenant and initial admin creation, followed by <see cref="ITenantSubscriptionManager.AssignEditionAsync"/>
+/// for tenant and initial user creation, followed by <see cref="ITenantSubscriptionManager.AssignEditionAsync"/>
 /// for edition and subscription assignment.
 /// </summary>
 public sealed class TenantProvisioner : ITenantProvisioner
@@ -41,7 +41,7 @@ public sealed class TenantProvisioner : ITenantProvisioner
     public async Task<TenantProvisionResult> ProvisionAsync(
         string name,
         string? code,
-        string adminEmail,
+        string userEmail,
         string encryptedEditionId,
         string? subscriptionType = null,
         string? currency = null,
@@ -59,8 +59,8 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 ParentTenantId: null,
                 Description: description,
                 Address: null,
-                AdminEmail: adminEmail,
-                AdminUsername: null,
+                UserEmail: userEmail,
+                OperationalUsername: null,
                 EditionId: encryptedEditionId,
                 SubscriptionType: subscriptionType,
                 Currency: currency ?? "USD",
@@ -77,7 +77,7 @@ public sealed class TenantProvisioner : ITenantProvisioner
         {
             var recovered = await TryRecoverDirectSignupTenantAsync(
                 code,
-                adminEmail,
+                userEmail,
                 encryptedEditionId,
                 subscriptionType,
                 currency,
@@ -110,9 +110,9 @@ public sealed class TenantProvisioner : ITenantProvisioner
 
         return new TenantProvisionResult(
             TenantId: r.TenantId,
-            AdminId: r.UserId,
-            AdminUsername: r.AdminUsername,
-            AdminEmail: r.AdminEmail,
+            UserId: r.UserId,
+            OperationalUsername: r.OperationalUsername,
+            UserEmail: r.UserEmail,
             AccountSetupUrl: r.AccountSetupUrl,
             SubscriptionId: subscriptionId,
             EditionAssignmentError: editionAssignmentError
@@ -121,7 +121,7 @@ public sealed class TenantProvisioner : ITenantProvisioner
 
     private async Task<TenantProvisionResult?> TryRecoverDirectSignupTenantAsync(
         string? code,
-        string adminEmail,
+        string userEmail,
         string encryptedEditionId,
         string? subscriptionType,
         string? currency,
@@ -163,9 +163,9 @@ public sealed class TenantProvisioner : ITenantProvisioner
 
         return new TenantProvisionResult(
             TenantId: encryptedTenantId,
-            AdminId: string.Empty,
-            AdminUsername: $"{code}_admin",
-            AdminEmail: adminEmail.Trim().ToLowerInvariant(),
+            UserId: string.Empty,
+            OperationalUsername: $"{code}_admin",
+            UserEmail: userEmail.Trim().ToLowerInvariant(),
             AccountSetupUrl: string.Empty,
             SubscriptionId: subscriptionId,
             EditionAssignmentError: editionAssignmentError

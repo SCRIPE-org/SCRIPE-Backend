@@ -55,7 +55,7 @@ public sealed class GetContactLookupQueryHandler(
         // name after querying is insufficient: the result count and matching Contact IDs would
         // still reveal whether a restricted name exists. Fail closed when a queried or returned
         // name field is restricted for either the Contact root or its typed profile.
-        var partyFields = await restrictedFieldsResolver.GetRestrictedFieldsAsync("contacts", ct);
+        var contactFields = await restrictedFieldsResolver.GetRestrictedFieldsAsync("contacts", ct);
         var profileResource =
             request.Type == ContactType.Person ? "person-profiles" : "organization-profiles";
         var profileFields = await restrictedFieldsResolver.GetRestrictedFieldsAsync(
@@ -76,7 +76,7 @@ public sealed class GetContactLookupQueryHandler(
                 }
                 : new[] { "DisplayName", "LegalName" };
         if (
-            restrictedNames.Any(partyFields.Contains) || restrictedNames.Any(profileFields.Contains)
+            restrictedNames.Any(contactFields.Contains) || restrictedNames.Any(profileFields.Contains)
         )
         {
             return Error.Forbidden(

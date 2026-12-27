@@ -24,7 +24,7 @@ public class BookingStatusHistory : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>The Decision Register D-01 transition code, e.g. "T01", "T03" — kept as a stable, human-traceable label independent of the enum's own naming.</summary>
     public string TransitionCode { get; set; } = string.Empty;
 
-    /// <summary>The acting admin/operator, from <c>ICurrentUser.Id</c> at the time of the transition. Null for system-driven and guest transitions.</summary>
+    /// <summary>The acting user/operator, from <c>ICurrentUser.Id</c> at the time of the transition. Null for system-driven and guest transitions.</summary>
     public Guid? ActorId { get; set; }
 
     /// <summary>Classification of the transitioning actor: "Staff" (Identity user), "System" (background worker), or "Guest" (unauthenticated portal).</summary>

@@ -87,7 +87,7 @@ internal static partial class ContactCandidateSearchEngine
             return;
 
         var likePattern = $"%{term}%";
-        var partyQuery = dbContext
+        var contactQuery = dbContext
             .Contacts.AsNoTracking()
             .Where(p =>
                 p.TenantId == tenantId
@@ -96,10 +96,10 @@ internal static partial class ContactCandidateSearchEngine
                 && EF.Functions.Like(p.DisplayName, likePattern)
             );
         if (kindFilter.HasValue)
-            partyQuery = partyQuery.Where(p => p.Type == kindFilter.Value);
+            contactQuery = contactQuery.Where(p => p.Type == kindFilter.Value);
 
         foreach (
-            var pid in await partyQuery.Select(p => p.Id).Take(take).ToListAsync(cancellationToken)
+            var pid in await contactQuery.Select(p => p.Id).Take(take).ToListAsync(cancellationToken)
         )
             candidateIds.Add(pid);
     }

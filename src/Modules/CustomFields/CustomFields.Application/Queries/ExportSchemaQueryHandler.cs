@@ -170,7 +170,7 @@ public sealed class ExportSchemaQueryHandler
             .ToList();
 
         // Every group in scope, not only the referenced ones. An empty group is part of the schema --
-        // an admin arranged a form that way -- and dropping it would make a round trip lossy.
+        // a user arranged a form that way -- and dropping it would make a round trip lossy.
         var exportedGroups = groupsByEntityType
             .Values.SelectMany(g => g)
             .Select(g => new SchemaGroup(

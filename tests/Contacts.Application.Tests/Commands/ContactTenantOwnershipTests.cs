@@ -7,7 +7,7 @@ namespace Contacts.Application.Tests.Commands;
 public sealed class ContactTenantOwnershipTests
 {
     [Fact]
-    public void Party_TenantStampingCanInitializeOwnershipButCannotTransferIt()
+    public void Contact_TenantStampingCanInitializeOwnershipButCannotTransferIt()
     {
         var originalTenantId = Guid.NewGuid();
         var attemptedTenantId = Guid.NewGuid();

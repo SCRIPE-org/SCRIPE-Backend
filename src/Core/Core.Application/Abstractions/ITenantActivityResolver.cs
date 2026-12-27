@@ -7,7 +7,7 @@ namespace Core.Application.Abstractions;
 /// Used by Entitlements analytics (AnalyticsSnapshotJob, TenantHealthScoreJob)
 /// to compute activity metrics for tenant health scoring.
 ///
-/// Implementation lives in Identity.Infrastructure where AuditLog and User tables are accessible.
+/// Implementation lives in Identity.Infrastructure where audit logs and customer accounts are accessible.
 /// Same pattern as ITenantInfoResolver.
 /// </summary>
 public interface ITenantActivityResolver
@@ -34,13 +34,13 @@ public interface ITenantActivityResolver
 /// Contains only aggregate counts — no PII or raw log data.
 /// </summary>
 public record TenantActivityInfo(
-    /// <summary>Number of admin logins during the period.</summary>
-    int AdminLoginCount,
-    /// <summary>Number of end-user logins during the period.</summary>
+    /// <summary>Number of operational user logins during the period.</summary>
     int UserLoginCount,
-    /// <summary>Distinct users who logged in at least once during the period.</summary>
+    /// <summary>Number of customer account logins during the period.</summary>
+    int CustomerAccountLoginCount,
+    /// <summary>Distinct login IDs across both account families during the period.</summary>
     int ActiveUserCount,
-    /// <summary>Total registered users at time of query.</summary>
+    /// <summary>Registered customer accounts at time of query, excluding deleted accounts.</summary>
     int TotalUserCount,
     /// <summary>Audit log entries (API calls) during the period.</summary>
     int ApiCallCount

@@ -36,7 +36,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         var canBypass =
             isAdvisory
             && (
-                _currentUser.IsSystemProtectedAdmin
+                _currentUser.IsSystemProtectedUser
                 || _currentUser.HasPermission("crm.opportunities.stage.override")
             );
         return ValidateStageExitGates(
@@ -46,7 +46,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
             targetStage,
             hasConfiguredTransitions,
             hasDealContactRole: dealContactRoles.Count > 0,
-            requireVerifiedPartyOnProposal: tenantSettings?.RequireVerifiedPartyOnProposal ?? true,
+            requireVerifiedContactOnProposal: tenantSettings?.RequireVerifiedContactOnProposal ?? true,
             allowAdvisoryGateBypass: canBypass
         );
     }
@@ -69,7 +69,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         CrmPipelineStage targetStage,
         bool hasConfiguredTransitions = false,
         bool hasDealContactRole = false,
-        bool requireVerifiedPartyOnProposal = true,
+        bool requireVerifiedContactOnProposal = true,
         bool allowAdvisoryGateBypass = false
     )
     {
@@ -80,7 +80,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         );
         if (isTargetLost)
         {
-            // Moving to lost / disqualified stage does not require verified party or forward traversed stage exit gates
+            // Moving to lost / disqualified stage does not require verified contact or forward traversed stage exit gates
             return null;
         }
 
@@ -90,23 +90,23 @@ public sealed partial class MoveOpportunityStageCommandHandler
             StringComparison.OrdinalIgnoreCase
         );
 
-        var requiresVerifiedParty = hasConfiguredTransitions
-            ? targetStage.RequiresVerifiedParty()
-            : targetStage.RequiresVerifiedParty(
+        var requiresVerifiedContact = hasConfiguredTransitions
+            ? targetStage.RequiresVerifiedContact()
+            : targetStage.RequiresVerifiedContact(
                 stages
                     .OrderBy(s => s.SortOrder)
-                    .FirstOrDefault(s => s.RequiresVerifiedParty())
+                    .FirstOrDefault(s => s.RequiresVerifiedContact())
                     ?.SortOrder
             );
 
         if (
-            requiresVerifiedParty
-            && (isTargetDone || requireVerifiedPartyOnProposal)
-            && !opportunity.PartyId.HasValue
+            requiresVerifiedContact
+            && (isTargetDone || requireVerifiedContactOnProposal)
+            && !opportunity.CanonicalContactId.HasValue
         )
         {
             return Error.Validation(
-                "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                "CRM_OPPORTUNITY_CONTACT_REQUIRED",
                 "A verified Customer Account or Contact must be linked before advancing to Proposal, closing Won, or requesting fulfillment."
             );
         }
@@ -157,10 +157,10 @@ public sealed partial class MoveOpportunityStageCommandHandler
                     {
                         foreach (var field in exitFields)
                         {
-                            if (MatchesExitField(field, "partyId") && !opportunity.PartyId.HasValue)
+                            if (MatchesExitField(field, "canonicalContactId") && !opportunity.CanonicalContactId.HasValue)
                             {
                                 return Error.Validation(
-                                    "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                                    "CRM_OPPORTUNITY_CONTACT_REQUIRED",
                                     $"A verified Account or Contact must be linked before exiting stage '{traversedStage.LabelEn}'."
                                 );
                             }

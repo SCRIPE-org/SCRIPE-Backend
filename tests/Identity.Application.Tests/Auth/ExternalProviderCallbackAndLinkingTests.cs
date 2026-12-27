@@ -71,7 +71,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
             Settings = new TenantSettings { IdentityProviderMode = "inherit" },
         };
 
-        var falconAdmin = new global::Identity.Domain.Entities.User
+        var falconUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = falcon.Id,
@@ -80,7 +80,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
             IsActive = true,
             IsAccountActivated = true,
         };
-        var ahlyAdmin = new global::Identity.Domain.Entities.User
+        var ahlyUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = ahly.Id,
@@ -89,7 +89,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
             IsActive = true,
             IsAccountActivated = true,
         };
-        var falconUser = new CustomerAccount
+        var falconCustomerAccount = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = falcon.Id,
@@ -103,8 +103,8 @@ public sealed class ExternalProviderCallbackAndLinkingTests
 
         var oidcClient = Substitute.For<IOidcClientService>();
         var extRepo = Substitute.For<IExternalLoginRepository>();
-        var adminRepo = Substitute.For<IUserRepository>();
-        var userRepo = Substitute.For<ICustomerAccountRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
+        var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
         var domainRepo = Substitute.For<ITenantDomainRepository>();
 
         extRepo
@@ -117,14 +117,14 @@ public sealed class ExternalProviderCallbackAndLinkingTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    UserId = falconAdmin.Id,
+                    UserId = falconUser.Id,
                     IdentityProviderId = globalIdpId,
                     ProviderKey = "sub-falcon",
                 },
             ]);
-        adminRepo
+        userRepo
             .GetByIdsWithTenantAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns([falconAdmin]);
+            .Returns([falconUser]);
         oidcClient
             .HandleCallbackAsync(
                 globalIdpId,
@@ -142,7 +142,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
                     IdentityProviderId = globalIdpId,
                     ProviderName = "google",
                     TenantId = null,
-                    EnabledForAdmins = true,
+                    EnabledForOperationalUsers = true,
                 }
             );
 
@@ -151,8 +151,8 @@ public sealed class ExternalProviderCallbackAndLinkingTests
         var handler = new ProcessOidcCallbackCommandHandler(
             oidcClient,
             extRepo,
-            adminRepo,
             userRepo,
+            customerAccountRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IExternalUserSessionService>(),
@@ -170,7 +170,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
         blockedLinked.IsFailure.Should().BeTrue();
         blockedLinked.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        // Unlinked Global OIDC admin discovery skips unverified domain & custom tenant (#270 #2)
+        // Unlinked Global OIDC user discovery skips unverified domain & custom tenant (#270 #2)
         extRepo
             .ListByIdentityProviderAndKeyAsync(
                 globalIdpId,
@@ -178,13 +178,13 @@ public sealed class ExternalProviderCallbackAndLinkingTests
                 Arg.Any<CancellationToken>()
             )
             .Returns([]);
-        adminRepo
+        userRepo
             .FindByEmailAcrossTenantsAsync("alice@club.org", Arg.Any<CancellationToken>())
-            .Returns([falconAdmin, ahlyAdmin]);
+            .Returns([falconUser, ahlyUser]);
         domainRepo
             .GetActiveVerifiedByDomainAsync("club.org", Arg.Any<CancellationToken>())
             .Returns((TenantDomain?)null);
-        userRepo
+        customerAccountRepo
             .FindByEmailAcrossTenantsAsync("alice@club.org", Arg.Any<CancellationToken>())
             .Returns([]);
         oidcClient
@@ -204,7 +204,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
                     IdentityProviderId = globalIdpId,
                     ProviderName = "google",
                     TenantId = null,
-                    EnabledForAdmins = true,
+                    EnabledForOperationalUsers = true,
                     EnabledForCustomerAccounts = true,
                 }
             );
@@ -217,9 +217,9 @@ public sealed class ExternalProviderCallbackAndLinkingTests
         unverifiedDomainRes.Value.NoLinkedAccount.Should().BeTrue();
 
         // Global User auto-link with TargetTenantId=falcon (custom mode) -> Forbidden
-        userRepo
+        customerAccountRepo
             .GetByEmailAsync("u@club.org", falcon.Id, Arg.Any<CancellationToken>())
-            .Returns(falconUser);
+            .Returns(falconCustomerAccount);
         oidcClient
             .HandleCallbackAsync(
                 globalIdpId,
@@ -256,7 +256,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
             TenantId = ahly.Id,
             Name = "Okta B",
             Slug = "okta",
-            EnabledForAdmins = true,
+            EnabledForOperationalUsers = true,
         };
         var idpRepo = Substitute.For<IIdentityProviderRepository>();
         idpRepo.GetByIdAsync(oktaBId, Arg.Any<CancellationToken>()).Returns(oktaB);
@@ -275,32 +275,32 @@ public sealed class ExternalProviderCallbackAndLinkingTests
                     ProviderKey = "shared-sub",
                 }
             );
-        var adminLinkRepo = Substitute.For<IUserRepository>();
-        adminLinkRepo.GetByIdAsync(ahlyAdmin.Id, Arg.Any<CancellationToken>()).Returns(ahlyAdmin);
+        var userLinkRepo = Substitute.For<IUserRepository>();
+        userLinkRepo.GetByIdAsync(ahlyUser.Id, Arg.Any<CancellationToken>()).Returns(ahlyUser);
 
         var linkHandler = new LinkUserExternalAccountCommandHandler(
             linkExt,
             idpRepo,
             Substitute.For<IIdentityUnitOfWork>(),
-            adminLinkRepo
+            userLinkRepo
         );
         var linkResult = await linkHandler.Handle(
             new LinkUserExternalAccountCommand(
-                ahlyAdmin.Id,
+                ahlyUser.Id,
                 oktaBId,
                 "okta",
                 "shared-sub",
-                ahlyAdmin.Email,
+                ahlyUser.Email,
                 "Alice"
             ),
             CancellationToken.None
         );
         linkResult.IsSuccess.Should().BeTrue();
 
-        // Global OIDC purpose=link rejects custom-mode tenant admin (#307 #2)
-        adminRepo
-            .GetByIdIgnoreFiltersAsync(falconAdmin.Id, Arg.Any<CancellationToken>())
-            .Returns(falconAdmin);
+        // Global OIDC purpose=link rejects custom-mode tenant user (#307 #2)
+        userRepo
+            .GetByIdIgnoreFiltersAsync(falconUser.Id, Arg.Any<CancellationToken>())
+            .Returns(falconUser);
         oidcClient
             .HandleCallbackAsync(
                 globalIdpId,
@@ -313,14 +313,14 @@ public sealed class ExternalProviderCallbackAndLinkingTests
                 new OidcUserInfo
                 {
                     Subject = "sub-link-blocked",
-                    Email = falconAdmin.Email,
+                    Email = falconUser.Email,
                     EmailVerified = true,
                     IdentityProviderId = globalIdpId,
                     ProviderName = "google",
                     TenantId = null,
-                    EnabledForAdmins = true,
+                    EnabledForOperationalUsers = true,
                     Purpose = ExternalAuthPurposes.Link,
-                    LinkAdminId = falconAdmin.Id,
+                    LinkUserId = falconUser.Id,
                     LinkTenantId = falcon.Id,
                 }
             );
@@ -333,7 +333,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
     }
 
     [Fact]
-    public async Task SamlAdminAndOidcLink_ResolvePrincipalTenantCode_WhenAdminNavPropertyOmitted()
+    public async Task SamlUserAndOidcLink_ResolvePrincipalTenantCode_WhenUserNavPropertyOmitted()
     {
         var club = new Tenant
         {
@@ -342,7 +342,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
             Name = "Club A",
             IsActive = true,
         };
-        var adminNoNav = new global::Identity.Domain.Entities.User
+        var userNoNav = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = club.Id,
@@ -359,7 +359,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
             Slug = "okta-cluba",
             Protocol = "saml",
             IsActive = true,
-            EnabledForAdmins = true,
+            EnabledForOperationalUsers = true,
         };
 
         var idpRepo = Substitute.For<IIdentityProviderRepository>();
@@ -375,22 +375,22 @@ public sealed class ExternalProviderCallbackAndLinkingTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminNoNav.Id,
+                    UserId = userNoNav.Id,
                     IdentityProviderId = samlProvider.Id,
                     ProviderKey = "saml-sub-1",
                 },
             ]);
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetByIdIgnoreFiltersAsync(adminNoNav.Id, Arg.Any<CancellationToken>())
-            .Returns(adminNoNav);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdIgnoreFiltersAsync(userNoNav.Id, Arg.Any<CancellationToken>())
+            .Returns(userNoNav);
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo.GetByIdWithSettingsAsync(club.Id, Arg.Any<CancellationToken>()).Returns(club);
 
         var sessionSvc = Substitute.For<IExternalUserSessionService>();
         sessionSvc
             .CompleteLoginAsync(
-                adminNoNav.Id,
+                userNoNav.Id,
                 Arg.Any<string>(),
                 Arg.Any<bool>(),
                 Arg.Any<bool>(),
@@ -417,7 +417,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
 
         var samlHandler = new AuthenticateExternalSamlUserCommandHandler(
             extRepo,
-            adminRepo,
+            userRepo,
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
@@ -464,14 +464,14 @@ public sealed class ExternalProviderCallbackAndLinkingTests
                 new OidcUserInfo
                 {
                     Subject = "sub-oidc-link",
-                    Email = adminNoNav.Email,
+                    Email = userNoNav.Email,
                     EmailVerified = true,
                     IdentityProviderId = oidcIdpId,
                     ProviderName = "okta-cluba",
                     TenantId = club.Id,
-                    EnabledForAdmins = true,
+                    EnabledForOperationalUsers = true,
                     Purpose = ExternalAuthPurposes.Link,
-                    LinkAdminId = adminNoNav.Id,
+                    LinkUserId = userNoNav.Id,
                     LinkTenantId = club.Id,
                 }
             );
@@ -493,7 +493,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
         var oidcHandler = new ProcessOidcCallbackCommandHandler(
             oidcClient,
             linkExtRepo,
-            adminRepo,
+            userRepo,
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
@@ -532,7 +532,7 @@ public sealed class ExternalProviderCallbackAndLinkingTests
                 "https://cb",
                 null,
                 RequireAuthenticatedLinkCaller: true,
-                AuthenticatedCallerId: adminNoNav.Id
+                AuthenticatedCallerId: userNoNav.Id
             ),
             CancellationToken.None
         );

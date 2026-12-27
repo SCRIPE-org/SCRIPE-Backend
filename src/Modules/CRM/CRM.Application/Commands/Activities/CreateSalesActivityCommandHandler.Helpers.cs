@@ -12,7 +12,7 @@ namespace CRM.Application.Commands.Activities;
 public sealed partial class CreateSalesActivityCommandHandler
 {
     private async Task<
-        Result<(Guid? ParentLeadId, Guid? ParentAccountId, Guid? ParentOppId, Guid? LinkedPartyId)>
+        Result<(Guid? ParentLeadId, Guid? ParentAccountId, Guid? ParentOppId, Guid? LinkedContactId)>
     > ResolveAndValidateParentsAsync(
         CreateSalesActivityCommand request,
         Guid tenantId,
@@ -23,7 +23,7 @@ public sealed partial class CreateSalesActivityCommandHandler
         Guid? parentLeadId = null;
         Guid? parentAccountId = null;
         Guid? parentOppId = null;
-        Guid? linkedPartyId = null;
+        Guid? linkedContactId = null;
         var utcNow = DateTime.UtcNow;
 
         if (!string.IsNullOrWhiteSpace(request.LeadId))
@@ -58,7 +58,7 @@ public sealed partial class CreateSalesActivityCommandHandler
             }
 
             parentLeadId = lead.Id;
-            linkedPartyId = lead.OrganizationPartyId ?? lead.PersonPartyId;
+            linkedContactId = lead.OrganizationContactId ?? lead.PersonContactId;
         }
 
         if (!string.IsNullOrWhiteSpace(request.AccountId))
@@ -99,7 +99,7 @@ public sealed partial class CreateSalesActivityCommandHandler
             }
 
             parentAccountId = account.Id;
-            linkedPartyId ??= account.PartyId;
+            linkedContactId ??= account.CanonicalContactId;
         }
 
         if (!string.IsNullOrWhiteSpace(request.OpportunityId))
@@ -140,9 +140,9 @@ public sealed partial class CreateSalesActivityCommandHandler
             }
 
             parentOppId = opp.Id;
-            linkedPartyId ??= opp.PartyId;
+            linkedContactId ??= opp.CanonicalContactId;
         }
 
-        return (parentLeadId, parentAccountId, parentOppId, linkedPartyId);
+        return (parentLeadId, parentAccountId, parentOppId, linkedContactId);
     }
 }

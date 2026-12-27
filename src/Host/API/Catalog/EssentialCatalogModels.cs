@@ -116,8 +116,8 @@ public sealed record CatalogScripeInternalSpec(
     string TenantCode,
     string TenantName,
     string EditionName,
-    string SuperAdminRoleCode,
-    string BootstrapAdminUsername,
+    string SuperUserRoleCode,
+    string BootstrapOperationalUsername,
     int ExpectedEligiblePermissionCount
 );
 
@@ -148,19 +148,19 @@ public sealed record CatalogDomainDiff(
     public int TotalChanges => MissingCount + ModifiedCount + RenamedCount + OrphanedCount;
 }
 
-/// <summary>Health evaluation of the SCRIPE internal tenant and system admin roles.</summary>
+/// <summary>Health evaluation of the SCRIPE internal tenant and system user roles.</summary>
 public sealed record CatalogScripeInternalHealth(
     bool TenantExists,
     bool IsInternalKind,
     bool HasInternalEditionName,
     bool HasUnlimitedSettings,
-    bool HasSuperAdminRole,
+    bool HasSuperUserRole,
     int InternalRolePermissionCount,
     int InternalTenantPermissionCount,
     int ExpectedEligiblePermissionCount,
     bool HasActiveLifetimeInternalSubscription,
-    int SystemSuperAdminPermissionCount,
-    int ExpectedSystemSuperAdminPermissionCount,
+    int SystemSuperUserPermissionCount,
+    int ExpectedSystemSuperUserPermissionCount,
     IReadOnlyList<string> Issues
 );
 

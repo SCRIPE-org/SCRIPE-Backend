@@ -53,7 +53,7 @@ public sealed class AnalyticsRecorder : IAnalyticsRecorder
     )
     {
         // Fail closed (D-25/R-07): every analytics event is tenant-owned under the
-        // caller's effective tenant (ContextTenantId when a system admin is acting
+        // caller's effective tenant (ContextTenantId when a system user is acting
         // under a drill-down, otherwise their home TenantId). The current contract
         // gives callers no way to request a deliberately system-owned (null-tenant)
         // event, so a missing effective tenant is always rejected rather than

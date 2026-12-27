@@ -4,15 +4,15 @@ using Core.Domain.Abstractions;
 namespace Identity.Domain.Entities;
 
 /// <summary>
-/// Persisted workstation and regional formatting preferences per Administrator.
+/// Persisted workstation and regional formatting preferences per Operator.
 /// Synced between client local state and server database across devices.
 /// </summary>
 public class UserPreference : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
-    /// <summary>The administrator who owns these workstation preferences.</summary>
+    /// <summary>The operator who owns these workstation preferences.</summary>
     public Guid UserId { get; set; }
 
-    /// <summary>Navigation property to the owning administrator.</summary>
+    /// <summary>Navigation property to the owning operator.</summary>
     public virtual global::Identity.Domain.Entities.User User { get; set; } = null!;
 
     /// <summary>Optional tenant scope for tenant-specific preference overrides.</summary>
@@ -39,7 +39,7 @@ public class UserPreference : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// <summary>Whether reduced motion / zero spring physics is enforced.</summary>
     public bool ReducedMotionEnabled { get; set; }
 
-    /// <summary>Whether WCAG high-contrast mode is enabled for this administrator.</summary>
+    /// <summary>Whether WCAG high-contrast mode is enabled for this operator.</summary>
     public bool HighContrastEnabled { get; set; }
 
     /// <summary>Governed root font-size scale: "xs", "small", "medium", "large", or "xl".</summary>

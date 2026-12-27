@@ -171,7 +171,7 @@ public sealed partial class CrmCommercialReportDatasetProvider
                             "F1",
                             CultureInfo.InvariantCulture
                         ),
-                        ["verifiedGate"] = st.RequiresVerifiedParty
+                        ["verifiedGate"] = st.RequiresVerifiedContact
                             ? (isAr ? "نعم" : "Required")
                             : (isAr ? "لا" : "Optional"),
                         ["deals"] = st.DealCount.ToString(CultureInfo.InvariantCulture),

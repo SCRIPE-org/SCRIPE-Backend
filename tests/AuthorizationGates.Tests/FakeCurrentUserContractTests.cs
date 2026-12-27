@@ -22,8 +22,8 @@ public sealed class FakeCurrentUserContractTests
 
         user.HasPermission("anything.view").Should().BeFalse();
         user.HasRole("ANY_ROLE").Should().BeFalse();
-        user.IsSuperAdmin.Should().BeFalse();
-        user.IsSystemProtectedAdmin.Should().BeFalse();
+        user.IsSuperUser.Should().BeFalse();
+        user.IsSystemProtectedUser.Should().BeFalse();
         user.Permissions.Should().BeEmpty();
         user.Roles.Should().BeEmpty();
         user.RestrictedFields.Should().BeEmpty();
@@ -44,28 +44,28 @@ public sealed class FakeCurrentUserContractTests
     }
 
     [Fact]
-    public void SuperAdmin_ShouldNotImplyAnyPermission()
+    public void SuperUser_ShouldNotImplyAnyPermission()
     {
         // The single most important fidelity property. Production's HasPermission is a lookup in
-        // the cached permission set and consults nothing else, so a Super Admin who was never
+        // the cached permission set and consults nothing else, so a Super User who was never
         // granted a permission genuinely does not hold it. A fake that short-circuited this would
-        // hide every handler gate a Super Admin is legitimately subject to.
-        var user = FakeCurrentUser.SuperAdmin();
+        // hide every handler gate a Super User is legitimately subject to.
+        var user = FakeCurrentUser.SuperUser();
 
-        user.IsSuperAdmin.Should().BeTrue();
+        user.IsSuperUser.Should().BeTrue();
         user.HasPermission("staff-members.view").Should().BeFalse();
     }
 
     [Fact]
-    public void IsSuperAdmin_ShouldBeDerivedFromRolesRatherThanSetIndependently()
+    public void IsSuperUser_ShouldBeDerivedFromRolesRatherThanSetIndependently()
     {
-        FakeCurrentUser.Authenticated().WithRoles("SUPER_ADMIN").IsSuperAdmin.Should().BeTrue();
+        FakeCurrentUser.Authenticated().WithRoles("SUPER_USER").IsSuperUser.Should().BeTrue();
         FakeCurrentUser
             .Authenticated()
-            .WithRoles("SYSTEM_SUPER_ADMIN")
-            .IsSuperAdmin.Should()
+            .WithRoles("SYSTEM_SUPER_USER")
+            .IsSuperUser.Should()
             .BeTrue();
-        FakeCurrentUser.Authenticated().WithRoles("TENANT_ADMIN").IsSuperAdmin.Should().BeFalse();
+        FakeCurrentUser.Authenticated().WithRoles("TENANT_USER").IsSuperUser.Should().BeFalse();
     }
 
     [Fact]
@@ -99,11 +99,11 @@ public sealed class FakeCurrentUserContractTests
         user.CanAccessTenant(TenantA).Should().BeTrue();
         user.CanAccessTenant(TenantB).Should().BeFalse();
 
-        // Null target means a system-level row, reachable only by the system protected admin.
+        // Null target means a system-level row, reachable only by the system protected user.
         user.CanAccessTenant(null).Should().BeFalse();
-        FakeCurrentUser.SuperAdmin().ForTenant(TenantA).CanAccessTenant(null).Should().BeFalse();
-        FakeCurrentUser.SystemProtectedAdmin().CanAccessTenant(null).Should().BeTrue();
-        FakeCurrentUser.SystemProtectedAdmin().CanAccessTenant(TenantA).Should().BeTrue();
+        FakeCurrentUser.SuperUser().ForTenant(TenantA).CanAccessTenant(null).Should().BeFalse();
+        FakeCurrentUser.SystemProtectedUser().CanAccessTenant(null).Should().BeTrue();
+        FakeCurrentUser.SystemProtectedUser().CanAccessTenant(TenantA).Should().BeTrue();
     }
 
     [Fact]
@@ -150,11 +150,11 @@ public sealed class FakeCurrentUserContractTests
         var user = FakeCurrentUser
             .Anonymous()
             .WithPermissions("staff-members.view")
-            .WithRoles("SUPER_ADMIN");
+            .WithRoles("SUPER_USER");
 
         user.IsAuthenticated.Should().BeFalse();
         user.HasPermission("staff-members.view").Should().BeFalse();
-        user.IsSuperAdmin.Should().BeFalse();
+        user.IsSuperUser.Should().BeFalse();
         user.Permissions.Should().BeEmpty();
     }
 

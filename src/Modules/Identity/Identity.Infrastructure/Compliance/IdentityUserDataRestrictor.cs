@@ -26,7 +26,7 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
         {
             if (subjectType == SubjectType.User)
             {
-                var targetAdmin = await context
+                var targetUser = await context
                     .Users.AsNoTracking()
                     .IgnoreQueryFilters()
                     .Where(a =>
@@ -35,14 +35,14 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
                     .Select(a => new { a.IsProtected })
                     .FirstOrDefaultAsync(ct);
 
-                if (targetAdmin is null)
+                if (targetUser is null)
                     return new RestrictionResult(ModuleName, Success: true);
 
-                if (targetAdmin.IsProtected)
+                if (targetUser.IsProtected)
                     return new RestrictionResult(
                         ModuleName,
                         Success: false,
-                        Error: "Protected administrators cannot be restricted."
+                        Error: "Protected operators cannot be restricted."
                     );
 
                 await context

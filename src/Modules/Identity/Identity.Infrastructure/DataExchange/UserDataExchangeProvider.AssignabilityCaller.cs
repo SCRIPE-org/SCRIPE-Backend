@@ -137,11 +137,11 @@ public sealed partial class UserDataExchangeProvider
         }
         else
         {
-            var callerAdmin = await adminRepository.GetWithRolesAsync(
+            var callerUser = await userRepository.GetWithRolesAsync(
                 actorId,
                 context.CancellationToken
             );
-            callerAdmin ??= await db
+            callerUser ??= await db
                 .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Include(a => a.UserRoles)
@@ -154,7 +154,7 @@ public sealed partial class UserDataExchangeProvider
                 );
 
             var activeAssignments =
-                callerAdmin
+                callerUser
                     ?.UserRoles.Where(ar =>
                         ar.IsActive
                         && !ar.IsDeleted

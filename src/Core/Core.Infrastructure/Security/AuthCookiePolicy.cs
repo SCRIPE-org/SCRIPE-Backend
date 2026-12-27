@@ -192,6 +192,9 @@ public static class AuthCookiePolicy
             {
                 refreshCookieName,
                 "scr_refresh_token",
+                "scr.user.access",
+                "scr.user.refresh",
+                // Expire pre-cutover cookies too. Their values are never accepted for sign-in.
                 "scr.admin.access",
                 "scr.admin.refresh",
             }

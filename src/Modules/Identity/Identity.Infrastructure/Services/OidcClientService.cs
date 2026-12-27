@@ -72,7 +72,7 @@ public sealed partial class OidcClientService : IOidcClientService
         Guid identityProviderId,
         string callbackUrl,
         string purpose = ExternalAuthPurposes.Login,
-        Guid? linkAdminId = null,
+        Guid? linkUserId = null,
         Guid? linkTenantId = null,
         CancellationToken ct = default
     ) =>
@@ -81,7 +81,7 @@ public sealed partial class OidcClientService : IOidcClientService
             callbackUrl,
             context: null,
             purpose: purpose,
-            linkAdminId: linkAdminId,
+            linkUserId: linkUserId,
             linkTenantId: linkTenantId,
             ct: ct
         );

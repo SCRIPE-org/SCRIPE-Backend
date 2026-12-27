@@ -18,7 +18,7 @@ public partial class IdentityDevDataSeeder
     )
     {
         var tenantDefinitions = GetTenantDefinitions();
-        var platformSuperAdminId = await ResolvePlatformSuperAdminIdAsync(context, ct);
+        var platformSuperUserId = await ResolvePlatformSuperUserIdAsync(context, ct);
 
         foreach (var def in tenantDefinitions)
         {
@@ -73,7 +73,7 @@ public partial class IdentityDevDataSeeder
                     TermsOfServiceUrl = def.TermsOfServiceUrl,
                     PrivacyPolicyUrl = def.PrivacyPolicyUrl,
                     IdentityProviderMode = def.IdentityProviderMode,
-                    MaxAdmins = string.Equals(
+                    MaxUsers = string.Equals(
                         def.EditionName,
                         "Enterprise",
                         StringComparison.OrdinalIgnoreCase
@@ -102,10 +102,10 @@ public partial class IdentityDevDataSeeder
                 settings.IdentityProviderMode = def.IdentityProviderMode;
                 if (
                     string.Equals(def.EditionName, "Enterprise", StringComparison.OrdinalIgnoreCase)
-                    && settings.MaxAdmins == 50
+                    && settings.MaxUsers == 50
                 )
                 {
-                    settings.MaxAdmins = -1;
+                    settings.MaxUsers = -1;
                 }
             }
 
@@ -145,7 +145,7 @@ public partial class IdentityDevDataSeeder
                     IsVerified = true,
                     VerificationToken = $"nxr_{Guid.NewGuid():N}",
                     VerifiedAt = DateTime.UtcNow.AddMonths(-9),
-                    CreatedBy = platformSuperAdminId == Guid.Empty ? null : platformSuperAdminId,
+                    CreatedBy = platformSuperUserId == Guid.Empty ? null : platformSuperUserId,
                     CreatedAt = DateTime.UtcNow.AddMonths(-10),
                 };
                 await context.TenantDomains.AddAsync(tenantDomain, ct);

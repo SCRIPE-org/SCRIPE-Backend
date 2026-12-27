@@ -18,19 +18,19 @@ namespace API.Controllers.Marketplace;
 /// Manages financial operations for the Marketplace module.
 ///
 /// Endpoints:
-///   GET  /marketplace/financials/purchases               — paginated purchase history (admin)
+///   GET  /marketplace/financials/purchases               — paginated purchase history (user)
 ///   POST /marketplace/financials/purchases               — record a new app purchase
 ///   GET  /marketplace/financials/payouts                 — paginated payout history for a developer
-///   POST /marketplace/financials/payouts/{id}/process    — trigger payout transfer (platform admin)
-///   POST /marketplace/financials/payouts/{id}/retry       — retry a Failed payout transfer (platform admin)
+///   POST /marketplace/financials/payouts/{id}/process    — trigger payout transfer (platform user)
+///   POST /marketplace/financials/payouts/{id}/retry       — retry a Failed payout transfer (platform user)
 ///   GET  /marketplace/financials/commission-settings      — current platform commission rate
-///   PUT  /marketplace/financials/commission-settings      — update the platform commission rate (platform admin)
+///   PUT  /marketplace/financials/commission-settings      — update the platform commission rate (platform user)
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/marketplace/financials")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [BelongsToModule("Marketplace")]
 [EnableRateLimiting("per-user")]
 public class AppFinancialsController(ISender mediator, IIdEncryptionService idEncryption)
@@ -38,7 +38,7 @@ public class AppFinancialsController(ISender mediator, IIdEncryptionService idEn
 {
     /// <summary>
     /// Returns a paginated list of all app purchases, optionally filtered by tenant.
-    /// Platform admin only — requires "apppurchases.view".
+    /// Platform user only — requires "apppurchases.view".
     /// </summary>
     [HttpGet("purchases")]
     [PermissionRequired("apppurchases.view")]
@@ -135,7 +135,7 @@ public class AppFinancialsController(ISender mediator, IIdEncryptionService idEn
     /// <summary>
     /// Processes a pending payout transfer to a developer.
     /// Transitions: Pending â†’ Processing â†’ Paid.
-    /// Requires "developerpayouts.process" permission (platform admin only).
+    /// Requires "developerpayouts.process" permission (platform user only).
     /// </summary>
     [HttpPost("payouts/{id}/process")]
     [PermissionRequired("developerpayouts.process")]
@@ -162,7 +162,7 @@ public class AppFinancialsController(ISender mediator, IIdEncryptionService idEn
     /// <summary>
     /// Retries settlement for a payout that previously failed.
     /// Transitions: Failed â†’ Processing â†’ Paid (or back to Failed on another error).
-    /// Requires "developerpayouts.process" permission (platform admin only) — the same
+    /// Requires "developerpayouts.process" permission (platform user only) — the same
     /// permission as the initial process action, since this re-enters the identical
     /// concurrency-safe settlement path, just starting from Failed instead of Pending.
     /// </summary>
@@ -190,7 +190,7 @@ public class AppFinancialsController(ISender mediator, IIdEncryptionService idEn
 
     /// <summary>
     /// Returns the current platform-wide marketplace commission settings.
-    /// Requires "marketplacesettings.manage" permission (platform admin only).
+    /// Requires "marketplacesettings.manage" permission (platform user only).
     /// </summary>
     [HttpGet("commission-settings")]
     [PermissionRequired("marketplacesettings.manage")]
@@ -204,7 +204,7 @@ public class AppFinancialsController(ISender mediator, IIdEncryptionService idEn
     /// <summary>
     /// Updates the platform-wide default marketplace commission rate.
     /// Per-edition and per-developer overrides still take priority over this value.
-    /// Requires "marketplacesettings.manage" permission (platform admin only).
+    /// Requires "marketplacesettings.manage" permission (platform user only).
     /// </summary>
     [HttpPut("commission-settings")]
     [PermissionRequired("marketplacesettings.manage")]

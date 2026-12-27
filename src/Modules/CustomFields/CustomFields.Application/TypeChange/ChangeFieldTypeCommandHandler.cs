@@ -101,11 +101,11 @@ public sealed partial class ChangeFieldTypeCommandHandler
         // Defence in depth. The endpoint is permission-gated, but a one-shot operation that rewrites
         // stored data across every tenant re-checks authority server-side, the same idiom the two
         // backfill handlers use.
-        if (!_currentUser.IsSuperAdmin)
+        if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Changing a field type requires a Super Admin."
+                "Changing a field type requires a Super User."
             );
         }
 
@@ -135,7 +135,7 @@ public sealed partial class ChangeFieldTypeCommandHandler
         if (kind == ConversionKind.Impossible)
         {
             // No force flag exists for this branch, deliberately. There is no defensible mapping, so
-            // "are you sure" would only be asking whether the admin would like nonsense written.
+            // "are you sure" would only be asking whether the user would like nonsense written.
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
                 $"A {sourceType} field cannot be changed to {request.TargetType}. "
@@ -156,8 +156,8 @@ public sealed partial class ChangeFieldTypeCommandHandler
             field.TenantId is null
             && !_currentUser.TenantId.HasValue
             && (
-                _currentUser.IsSystemProtectedAdmin
-                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                _currentUser.IsSystemProtectedUser
+                || (_currentUser.IsSuperUser && _currentUser.ClaimTenantId is null)
             )
                 ? _rlsElevation?.Begin(
                     RlsElevationReason.PlatformCrossTenant,

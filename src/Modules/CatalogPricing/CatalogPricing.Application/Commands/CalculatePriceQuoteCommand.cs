@@ -14,7 +14,7 @@ namespace CatalogPricing.Application.Commands;
 public sealed record CalculatePriceQuoteCommand(
     string OfferingId,
     string? SchedulableResourceId,
-    string PartyId,
+    string ContactId,
     int Quantity,
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,

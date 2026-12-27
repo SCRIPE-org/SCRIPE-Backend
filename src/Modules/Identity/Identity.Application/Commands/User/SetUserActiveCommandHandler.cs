@@ -10,32 +10,32 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Handler for SetAdminActiveCommand
+/// Handler for SetUserActiveCommand
 /// </summary>
 public sealed class SetUserActiveCommandHandler : IRequestHandler<SetUserActiveCommand, Result>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ILocalizer _l;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="SetAdminActiveCommandHandler"/>.
+    /// Initializes a new instance of <see cref="SetUserActiveCommandHandler"/>.
     /// </summary>
     public SetUserActiveCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         IAuditService auditService,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         ILocalizer localizer
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
@@ -45,7 +45,7 @@ public sealed class SetUserActiveCommandHandler : IRequestHandler<SetUserActiveC
     }
 
     /// <summary>
-    /// Activates or deactivates an administrator account after validating scope and guardian rules.
+    /// Activates or deactivates an operator account after validating scope and guardian rules.
     /// </summary>
     public async Task<Result> Handle(
         SetUserActiveCommand request,
@@ -57,15 +57,15 @@ public sealed class SetUserActiveCommandHandler : IRequestHandler<SetUserActiveC
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+                _l["entity.invalidId", new { entity = _l.Entity("user") }]
             );
         }
         var id = idDecrypted.Value;
 
-        var admin = await _adminRepository.GetWithRolesAsync(id, cancellationToken);
-        if (admin == null)
+        var user = await _userRepository.GetWithRolesAsync(id, cancellationToken);
+        if (user == null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
         // Validate Data Scope BEFORE RowVersion to prevent cross-tenant 409 existence oracles.
@@ -73,15 +73,15 @@ public sealed class SetUserActiveCommandHandler : IRequestHandler<SetUserActiveC
             "users.update",
             cancellationToken
         );
-        if (!UserMutationScopeGuard.CanMutateAccount(admin, accessibleTenantIds))
+        if (!UserMutationScopeGuard.CanMutateAccount(user, accessibleTenantIds))
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
         if (
             request.RowVersion is { Length: > 0 }
-            && admin.RowVersion is { Length: > 0 }
-            && !admin.RowVersion.SequenceEqual(request.RowVersion)
+            && user.RowVersion is { Length: > 0 }
+            && !user.RowVersion.SequenceEqual(request.RowVersion)
         )
         {
             var conflictMsg = _l["entity.concurrencyConflict"];
@@ -89,39 +89,39 @@ public sealed class SetUserActiveCommandHandler : IRequestHandler<SetUserActiveC
                 ErrorCodes.ConcurrencyConflict,
                 string.IsNullOrWhiteSpace(conflictMsg)
                 || conflictMsg == "entity.concurrencyConflict"
-                    ? "The administrator record was modified by another operation. Please refresh and retry."
+                    ? "The operator record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
         }
 
-        // Guardian: Prevent deactivation of protected admins
-        if (!request.IsActive && (admin.IsProtected || admin.IsLastSuperAdminInTenant))
+        // Guardian: Prevent deactivation of protected users
+        if (!request.IsActive && (user.IsProtected || user.IsLastSuperUserInTenant))
         {
             await _auditService.LogSecurityEventAsync(
-                AuditEventTypes.GuardianAdminDeactivateBlocked,
+                AuditEventTypes.GuardianUserDeactivateBlocked,
                 System.Text.Json.JsonSerializer.Serialize(
-                    new { AdminId = id, Username = admin.Username }
+                    new { UserId = id, Username = user.Username }
                 ),
                 cancellationToken
             );
             return Error.Forbidden(
-                ErrorCodes.AdminProtected,
-                _l["admin.cannotDeactivateProtected"]
+                ErrorCodes.UserProtected,
+                _l["user.cannotDeactivateProtected"]
             );
         }
 
-        admin.IsActive = request.IsActive;
+        user.IsActive = request.IsActive;
         // GetWithRolesAsync's projection is .AsNoTracking() — the mutation above is on a
         // detached instance EF isn't watching. Without this, SaveChangesAsync silently no-ops.
         //
-        // Tenant/AdminRoles were only needed for the scope/policy checks above — DbSet.Update()
+        // Tenant/UserRoles were only needed for the scope/policy checks above — DbSet.Update()
         // walks the full entity graph and tries to re-attach them, but they're already tracked
         // elsewhere in this DbContext scope (confirmed live: caused ENTITY_OPERATION_CONFLICT
-        // on Tenant). Clear them first so only the Admin row itself gets attached.
-        admin.Tenant = null;
-        admin.UserRoles = [];
-        _adminRepository.Update(admin);
-        admin.AdvanceRowVersion();
+        // on Tenant). Clear them first so only the User row itself gets attached.
+        user.Tenant = null;
+        user.UserRoles = [];
+        _userRepository.Update(user);
+        user.AdvanceRowVersion();
         try
         {
             await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -133,7 +133,7 @@ public sealed class SetUserActiveCommandHandler : IRequestHandler<SetUserActiveC
                 ErrorCodes.ConcurrencyConflict,
                 string.IsNullOrWhiteSpace(conflictMsg)
                 || conflictMsg == "entity.concurrencyConflict"
-                    ? "The administrator record was modified by another operation. Please refresh and retry."
+                    ? "The operator record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
         }
@@ -141,16 +141,16 @@ public sealed class SetUserActiveCommandHandler : IRequestHandler<SetUserActiveC
         // Invalidate cache on deactivation so permissions are immediately revoked
         if (!request.IsActive)
         {
-            _permissionCache.InvalidateAdmin(id);
+            _permissionCache.InvalidateUser(id);
         }
 
         await _auditService.LogSecurityEventAsync(
-            AuditEventTypes.AdminStatusChanged,
+            AuditEventTypes.UserStatusChanged,
             System.Text.Json.JsonSerializer.Serialize(
                 new
                 {
-                    AdminId = id,
-                    Username = admin.Username,
+                    UserId = id,
+                    Username = user.Username,
                     IsActive = request.IsActive,
                 }
             ),

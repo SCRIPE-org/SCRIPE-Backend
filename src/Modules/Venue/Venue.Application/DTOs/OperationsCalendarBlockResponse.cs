@@ -11,6 +11,6 @@ public sealed record OperationsCalendarBlockResponse(
     DateTime StartUtc,
     DateTime EndUtc,
     int Quantity,
-    string CustomerPartyId,
+    string CustomerContactId,
     DateTime? HoldExpiresAtUtc
 );

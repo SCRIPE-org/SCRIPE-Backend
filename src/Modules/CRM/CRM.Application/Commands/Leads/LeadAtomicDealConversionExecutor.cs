@@ -9,7 +9,7 @@ using CRM.Domain.Interfaces;
 namespace CRM.Application.Commands.Leads;
 
 /// <summary>
-/// Atomic deal conversion, party provisioning, and Account/Contact reference hydration helper for <see cref="MoveLeadStageCommandHandler"/>.
+/// Atomic deal conversion, contact provisioning, and Account/Contact reference hydration helper for <see cref="MoveLeadStageCommandHandler"/>.
 /// </summary>
 internal static class LeadAtomicDealConversionExecutor
 {
@@ -21,9 +21,9 @@ internal static class LeadAtomicDealConversionExecutor
         IIdEncryptionService idEncryption,
         ICrmOpportunityRepository? opportunityRepository,
         ICrmPipelineRepository pipelineRepository,
-        ICrmContactDirectoryWriteFacade? partyWriteFacade,
-        ICrmAccountPartyRefRepository? accountPartyRefRepository,
-        ICrmContactPartyRefRepository? contactPartyRefRepository,
+        ICrmContactDirectoryWriteFacade? contactWriteFacade,
+        ICrmAccountContactRefRepository? accountContactRefRepository,
+        ICrmPersonContactRefRepository? personContactRefRepository,
         CancellationToken ct
     )
     {
@@ -52,13 +52,13 @@ internal static class LeadAtomicDealConversionExecutor
             }
         }
 
-        await ProvisionMissingPartiesAsync(lead, partyWriteFacade, ct);
+        await ProvisionMissingContactsAsync(lead, contactWriteFacade, ct);
         await EnsureConvertedAccountAndContactRefsAsync(
             lead,
             tenantId,
             callerUserId,
-            accountPartyRefRepository,
-            contactPartyRefRepository,
+            accountContactRefRepository,
+            personContactRefRepository,
             ct
         );
 
@@ -76,8 +76,8 @@ internal static class LeadAtomicDealConversionExecutor
                     )
             );
 
-        var hasPrimaryContactParty =
-            lead.PersonPartyId.HasValue && lead.PersonPartyId.Value != Guid.Empty;
+        var hasPrimaryContactContact =
+            lead.PersonContactId.HasValue && lead.PersonContactId.Value != Guid.Empty;
         var opp = new CrmOpportunity
         {
             Id = Guid.NewGuid(),
@@ -95,9 +95,9 @@ internal static class LeadAtomicDealConversionExecutor
             CurrencyCode = !string.IsNullOrWhiteSpace(request.Currency)
                 ? request.Currency.Trim()
                 : (lead.Currency ?? "SAR"),
-            PartyId = lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId,
+            CanonicalContactId = lead.VerifiedContactId ?? lead.OrganizationContactId ?? lead.PersonContactId,
             AccountId = lead.AccountId,
-            PrimaryContactRole = hasPrimaryContactParty ? "DecisionMaker" : null,
+            PrimaryContactRole = hasPrimaryContactContact ? "DecisionMaker" : null,
             OwnerUserId = lead.OwnerUserId ?? callerUserId,
             OwnerTeamId = lead.OwnerTeamId,
             CreatedBy = callerUserId,
@@ -108,7 +108,7 @@ internal static class LeadAtomicDealConversionExecutor
 
         await opportunityRepository.AddAsync(opp, ct);
 
-        if (hasPrimaryContactParty)
+        if (hasPrimaryContactContact)
         {
             await opportunityRepository.AddContactRoleAsync(
                 new CrmDealContactRole
@@ -116,7 +116,7 @@ internal static class LeadAtomicDealConversionExecutor
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     OpportunityId = opp.Id,
-                    ContactPartyId = lead.PersonPartyId!.Value,
+                    CanonicalContactId = lead.PersonContactId!.Value,
                     StakeholderRole = "DecisionMaker",
                     IsPrimary = true,
                     Notes = "Auto-linked from lead conversion.",
@@ -161,17 +161,17 @@ internal static class LeadAtomicDealConversionExecutor
         return null;
     }
 
-    private static async Task ProvisionMissingPartiesAsync(
+    private static async Task ProvisionMissingContactsAsync(
         CrmLead lead,
-        ICrmContactDirectoryWriteFacade? partyWriteFacade,
+        ICrmContactDirectoryWriteFacade? contactWriteFacade,
         CancellationToken ct
     )
     {
         if (
-            partyWriteFacade == null
-            || lead.VerifiedPartyId.HasValue
-            || lead.OrganizationPartyId.HasValue
-            || lead.PersonPartyId.HasValue
+            contactWriteFacade == null
+            || lead.VerifiedContactId.HasValue
+            || lead.OrganizationContactId.HasValue
+            || lead.PersonContactId.HasValue
         )
             return;
 
@@ -183,26 +183,26 @@ internal static class LeadAtomicDealConversionExecutor
             : lead.SubmissionContactName?.Trim();
 
         Guid? provisionedOrg = !string.IsNullOrWhiteSpace(orgName)
-            ? await partyWriteFacade.EnsureOrganizationContactAsync(orgName, null, ct)
+            ? await contactWriteFacade.EnsureOrganizationContactAsync(orgName, null, ct)
             : null;
         Guid? provisionedPerson = !string.IsNullOrWhiteSpace(personName)
-            ? await partyWriteFacade.EnsurePersonContactAsync(personName, null, ct)
+            ? await contactWriteFacade.EnsurePersonContactAsync(personName, null, ct)
             : null;
 
-        var targetPartyForContacts = provisionedOrg ?? provisionedPerson;
-        if (targetPartyForContacts.HasValue && targetPartyForContacts.Value != Guid.Empty)
+        var targetContactForContacts = provisionedOrg ?? provisionedPerson;
+        if (targetContactForContacts.HasValue && targetContactForContacts.Value != Guid.Empty)
         {
             if (!string.IsNullOrWhiteSpace(lead.Email))
-                await partyWriteFacade.EnsureContactPointAsync(
-                    targetPartyForContacts.Value,
+                await contactWriteFacade.EnsureContactPointAsync(
+                    targetContactForContacts.Value,
                     "Email",
                     lead.Email,
                     true,
                     ct
                 );
             if (!string.IsNullOrWhiteSpace(lead.Phone))
-                await partyWriteFacade.EnsureContactPointAsync(
-                    targetPartyForContacts.Value,
+                await contactWriteFacade.EnsureContactPointAsync(
+                    targetContactForContacts.Value,
                     "Phone",
                     lead.Phone,
                     false,
@@ -212,7 +212,7 @@ internal static class LeadAtomicDealConversionExecutor
 
         if (provisionedOrg.HasValue && provisionedPerson.HasValue)
         {
-            await partyWriteFacade.EnsureRelationshipAsync(
+            await contactWriteFacade.EnsureRelationshipAsync(
                 provisionedPerson.Value,
                 provisionedOrg.Value,
                 "PrimaryContact",
@@ -221,26 +221,26 @@ internal static class LeadAtomicDealConversionExecutor
         }
 
         if (provisionedOrg.HasValue || provisionedPerson.HasValue)
-            lead.LinkParty(provisionedOrg, provisionedPerson, lead.AccountId);
+            lead.LinkContact(provisionedOrg, provisionedPerson, lead.AccountId);
     }
 
     private static async Task EnsureConvertedAccountAndContactRefsAsync(
         CrmLead lead,
         Guid tenantId,
         Guid callerUserId,
-        ICrmAccountPartyRefRepository? accountPartyRefRepository,
-        ICrmContactPartyRefRepository? contactPartyRefRepository,
+        ICrmAccountContactRefRepository? accountContactRefRepository,
+        ICrmPersonContactRefRepository? personContactRefRepository,
         CancellationToken ct
     )
     {
         if (
             !lead.AccountId.HasValue
-            && lead.OrganizationPartyId.HasValue
-            && accountPartyRefRepository != null
+            && lead.OrganizationContactId.HasValue
+            && accountContactRefRepository != null
         )
         {
-            var existingAccount = await accountPartyRefRepository.GetByPartyIdAsync(
-                lead.OrganizationPartyId.Value,
+            var existingAccount = await accountContactRefRepository.GetByContactIdAsync(
+                lead.OrganizationContactId.Value,
                 ct
             );
             if (
@@ -253,28 +253,28 @@ internal static class LeadAtomicDealConversionExecutor
             }
             else
             {
-                var newAccount = new CrmAccountPartyRef
+                var newAccount = new CrmAccountContactRef
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PartyId = lead.OrganizationPartyId.Value,
-                    PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                    CanonicalContactId = lead.OrganizationContactId.Value,
+                    ContactTypeSnapshot = ContactTypeSnapshot.Organization,
                     OwnerUserId = lead.OwnerUserId ?? callerUserId,
                     OwnerTeamId = lead.OwnerTeamId,
                 };
-                await accountPartyRefRepository.AddAsync(newAccount, ct);
+                await accountContactRefRepository.AddAsync(newAccount, ct);
                 lead.AccountId = newAccount.Id;
             }
         }
 
         if (
             !lead.ConvertedContactId.HasValue
-            && lead.PersonPartyId.HasValue
-            && contactPartyRefRepository != null
+            && lead.PersonContactId.HasValue
+            && personContactRefRepository != null
         )
         {
-            var existingContact = await contactPartyRefRepository.GetByPersonPartyIdAsync(
-                lead.PersonPartyId.Value,
+            var existingContact = await personContactRefRepository.GetByPersonContactIdAsync(
+                lead.PersonContactId.Value,
                 ct
             );
             if (
@@ -287,17 +287,17 @@ internal static class LeadAtomicDealConversionExecutor
             }
             else
             {
-                var newContact = new CrmContactPartyRef
+                var newContact = new CrmPersonContactRef
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PersonPartyId = lead.PersonPartyId.Value,
+                    PersonContactId = lead.PersonContactId.Value,
                     PrimaryAccountId = lead.AccountId,
                     JobTitleSnapshot = null,
                     OwnerUserId = lead.OwnerUserId ?? callerUserId,
                     OwnerTeamId = lead.OwnerTeamId,
                 };
-                await contactPartyRefRepository.AddAsync(newContact, ct);
+                await personContactRefRepository.AddAsync(newContact, ct);
                 lead.ConvertedContactId = newContact.Id;
             }
         }

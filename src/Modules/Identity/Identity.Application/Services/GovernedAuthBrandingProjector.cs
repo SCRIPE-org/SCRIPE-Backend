@@ -61,8 +61,8 @@ internal static partial class GovernedAuthBrandingProjector
                 10000
             ),
             DashboardThemeJson: dashboardThemeJson,
-            AllowAdminThemeOverride: true,
-            AllowedAdminSettingsJson: null,
+            AllowUserThemeOverride: true,
+            AllowedUserSettingsJson: null,
             AuthPagesBrandingJson: null,
             TermsOfServiceUrl: SanitizePublicUrl(sys?.DefaultTermsOfServiceUrl),
             PrivacyPolicyUrl: SanitizePublicUrl(sys?.DefaultPrivacyPolicyUrl),
@@ -106,7 +106,7 @@ internal static partial class GovernedAuthBrandingProjector
         string? status = null,
         string? statusReason = null,
         string? page = null,
-        bool includeAdminOverrideMetadata = false
+        bool includeUserOverrideMetadata = false
     )
     {
         var isSafeMode = settings?.IsSafeMode == true;
@@ -182,18 +182,18 @@ internal static partial class GovernedAuthBrandingProjector
                 dashboardThemeJson
             );
         var effectiveAllowOverride =
-            !includeAdminOverrideMetadata
+            !includeUserOverrideMetadata
             || (
                 settings is null
                 || TenantDisplayDefaultsHelper.ResolveAllowUserPreferenceOverride(
                     settings.AllowUserPreferenceOverride,
-                    settings.AllowAdminThemeOverride
+                    settings.AllowUserThemeOverride
                 )
             );
-        var effectiveAllowedPaths = includeAdminOverrideMetadata
+        var effectiveAllowedPaths = includeUserOverrideMetadata
             ? TenantDisplayDefaultsHelper.ResolveAllowedUserPreferencePathsJson(
                 settings?.AllowedUserPreferencePathsJson,
-                settings?.AllowedAdminSettingsJson
+                settings?.AllowedUserSettingsJson
             )
             : null;
 
@@ -247,8 +247,8 @@ internal static partial class GovernedAuthBrandingProjector
                 ),
             SlotConfigJson: slotConfigJson,
             DashboardThemeJson: dashboardThemeJson,
-            AllowAdminThemeOverride: effectiveAllowOverride,
-            AllowedAdminSettingsJson: effectiveAllowedPaths,
+            AllowUserThemeOverride: effectiveAllowOverride,
+            AllowedUserSettingsJson: effectiveAllowedPaths,
             AuthPagesBrandingJson: authPagesBrandingJson,
             TermsOfServiceUrl: SanitizePublicUrl(
                 isSafeMode

@@ -16,7 +16,7 @@ internal static partial class FinanceHandlerSupport
 
     public static bool PaymentIntentMatches(
         RecordedPayment payment,
-        Guid payerPartyId,
+        Guid payerContactId,
         Guid? reservationId,
         Guid? schedulableResourceId,
         Guid? facilityResourceProfileId,
@@ -27,7 +27,7 @@ internal static partial class FinanceHandlerSupport
         string? reason,
         ResolvedScopeMetadata scope
     ) =>
-        payment.PayerPartyId == payerPartyId
+        payment.PayerContactId == payerContactId
         && payment.ReservationId == reservationId
         && payment.SchedulableResourceId == schedulableResourceId
         && payment.FacilityResourceProfileId == facilityResourceProfileId
@@ -61,11 +61,11 @@ internal static partial class FinanceHandlerSupport
         return tenantId.Value;
     }
 
-    public static async Task<Result<Guid>> ResolvePartyAsync(
+    public static async Task<Result<Guid>> ResolveContactAsync(
         Guid tenantId,
         string encryptedId,
         IIdEncryptionService ids,
-        IContactReader parties,
+        IContactReader contacts,
         ILocalizer l,
         CancellationToken ct
     )
@@ -74,10 +74,10 @@ internal static partial class FinanceHandlerSupport
         if (!id.IsSuccess)
             return id.Error;
 
-        var party = await parties.GetByIdAsync(tenantId, id.Value, ct);
-        return party.IsSuccess
-            ? party.Value.ContactId
-            : Error.NotFound(ErrorCodes.NotFound, l["finance.partyNotFound"]);
+        var contact = await contacts.GetByIdAsync(tenantId, id.Value, ct);
+        return contact.IsSuccess
+            ? contact.Value.ContactId
+            : Error.NotFound(ErrorCodes.NotFound, l["finance.contactNotFound"]);
     }
 
     public static Result<Guid> ResolveRequiredId(

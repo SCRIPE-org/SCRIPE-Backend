@@ -7,7 +7,7 @@ namespace CustomFields.Application.Commands;
 
 /// <summary>
 /// Wave 1 Step 1.2 (Backfill, definitions-only). One-shot, idempotent,
-/// SuperAdmin-only. See BackfillFieldDefinitionsCommandHandler's doc comment
+/// SuperUser-only. See BackfillFieldDefinitionsCommandHandler's doc comment
 /// and reports/SCRIPE_CustomFields_Wave1_Step1.2_Backfill_Pre_Plan_Analysis.md
 /// §7 for the full ruling this command implements (D1-D2, D4, D6-D8).
 /// No parameters -- this reads every live CustomField row and derives

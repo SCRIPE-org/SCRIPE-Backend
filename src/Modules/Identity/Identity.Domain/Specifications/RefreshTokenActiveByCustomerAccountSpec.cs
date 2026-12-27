@@ -9,13 +9,13 @@ namespace Identity.Domain.Specifications;
 /// </summary>
 public sealed class RefreshTokenActiveByCustomerAccountSpec : Specification<RefreshToken>
 {
-    private readonly Guid _userId;
+    private readonly Guid _customerAccountId;
 
     /// <summary>
     /// Initializes a new instance of <see cref="RefreshTokenActiveByCustomerAccountSpec"/>.
     /// </summary>
-    /// <param name="userId">The user identifier to match.</param>
-    public RefreshTokenActiveByCustomerAccountSpec(Guid userId) => _userId = userId;
+    /// <param name="customerAccountId">The user identifier to match.</param>
+    public RefreshTokenActiveByCustomerAccountSpec(Guid customerAccountId) => _customerAccountId = customerAccountId;
 
     /// <summary>
     /// Builds the predicate expression matching active, non-expired refresh tokens for the user.
@@ -23,7 +23,7 @@ public sealed class RefreshTokenActiveByCustomerAccountSpec : Specification<Refr
     /// <returns>An expression matching active <see cref="RefreshToken"/> entities by user ID.</returns>
     public override Expression<Func<RefreshToken, bool>> ToExpression() =>
         rt =>
-            rt.CustomerAccountId == _userId
+            rt.CustomerAccountId == _customerAccountId
             && rt.RevokedAt == null
             && rt.ExpiresAt > DateTime.UtcNow
             && (!rt.AbsoluteExpiresAt.HasValue || rt.AbsoluteExpiresAt.Value > DateTime.UtcNow);

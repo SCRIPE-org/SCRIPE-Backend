@@ -27,8 +27,8 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
     private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
-    private readonly IAdminPermissionCache _permissionCache =
-        Substitute.For<IAdminPermissionCache>();
+    private readonly IUserPermissionCache _permissionCache =
+        Substitute.For<IUserPermissionCache>();
     private readonly FakePublisher _publisher = new();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
@@ -58,7 +58,7 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
         var tenantId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var requestedPermissionId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         var removedPermissionId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
-        var currentAdminId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+        var currentUserId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
         var getByIdsBatches = new List<IReadOnlyList<Guid>>();
         IReadOnlyList<TenantPermission>? insertedPermissions = null;
 
@@ -77,7 +77,7 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
 
         _idEncryption.TryDecrypt("tenant-token").Returns(tenantId);
         _idEncryption.TryDecrypt("permission-token").Returns(requestedPermissionId);
-        _currentUser.Id.Returns(currentAdminId);
+        _currentUser.Id.Returns(currentUserId);
         _currentUser.HasPermission("tenants.update").Returns(true);
         _currentUser.CanAccessTenant(tenantId).Returns(true);
         _tenantRepository
@@ -193,7 +193,7 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
             (DomainEventNotification<TenantPermissionsChangedEvent>)recorded.Notification;
         notification.Event.AddedPermissions.Should().BeEquivalentTo(["tenants.update"]);
         notification.Event.RemovedPermissions.Should().BeEquivalentTo(["roles.view"]);
-        notification.Event.ChangedByUserId.Should().Be(currentAdminId);
+        notification.Event.ChangedByUserId.Should().Be(currentUserId);
     }
 
     private UpdateTenantPermissionsCommandHandler CreateHandler()

@@ -25,7 +25,7 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
     private readonly IStaffMemberRepository _repository = Substitute.For<IStaffMemberRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
-    private readonly IUserReader _adminReader = Substitute.For<IUserReader>();
+    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly ICustomerAccountReader _customerAccountReader =
         Substitute.For<ICustomerAccountReader>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
@@ -56,7 +56,7 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
     public UpdateStaffMemberFieldRestrictionTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _scopeResolver
             .HasTenantWideScopeAsync(
                 _tenantId,
@@ -94,7 +94,7 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
             _repository,
             _idEncryption,
             _unitOfWork,
-            _adminReader,
+            _userReader,
             _customerAccountReader,
             _branchReader,
             _departmentReader,

@@ -26,14 +26,14 @@ namespace DataTransfer.Application.Tests;
 public sealed class AcademyDataTransferAndExportOnlyTests
 {
     [Fact]
-    public async Task Orchestrator_WhenEntityIsExportOnly_ReportsCanImportFalseAndBlocksImportEvenForSystemAdmin()
+    public async Task Orchestrator_WhenEntityIsExportOnly_ReportsCanImportFalseAndBlocksImportEvenForSystemUser()
     {
         var tenantId = Guid.NewGuid();
         var provider = CreateFeesProvider(tenantId, out _, out _, out _, out _);
         var (orchestrator, _, _) = BuildOrchestrator(
             tenantId,
             [provider],
-            isSystemProtectedAdmin: true
+            isSystemProtectedUser: true
         );
 
         var catalog = await orchestrator.ListEntitiesAsync(CancellationToken.None);
@@ -165,7 +165,7 @@ public sealed class AcademyDataTransferAndExportOnlyTests
         var repo = CreateRepoStub([athlete]);
         var uow = Substitute.For<IAcademyUnitOfWork>();
         var numGen = Substitute.For<IAthleteNumberGenerator>();
-        var party = Substitute.For<IContactsContract>();
+        var contact = Substitute.For<IContactsContract>();
         var sports = Substitute.For<ISportsCoreContract>();
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
@@ -180,7 +180,7 @@ public sealed class AcademyDataTransferAndExportOnlyTests
             repo,
             uow,
             numGen,
-            party,
+            contact,
             sports,
             featureChecker,
             user,
@@ -530,7 +530,7 @@ public sealed class AcademyDataTransferAndExportOnlyTests
     ) BuildOrchestrator(
         Guid tenantId,
         IEnumerable<IEntityDataExchangeProvider> providers,
-        bool isSystemProtectedAdmin = false
+        bool isSystemProtectedUser = false
     )
     {
         var dbOpts = new DbContextOptionsBuilder<PostgreSqlDataTransferDbContext>()
@@ -544,7 +544,7 @@ public sealed class AcademyDataTransferAndExportOnlyTests
                 "datatransfer.jobs.manage",
                 "academy-enrollments.view",
             ],
-            isSystemProtectedAdmin: isSystemProtectedAdmin
+            isSystemProtectedUser: isSystemProtectedUser
         );
         var db = new PostgreSqlDataTransferDbContext(
             dbOpts,
@@ -658,23 +658,23 @@ public sealed class AcademyDataTransferAndExportOnlyTests
     private static ICurrentUser CreateBasicUser(
         Guid tenantId,
         IReadOnlyCollection<string> permissions,
-        bool isSystemProtectedAdmin = false
+        bool isSystemProtectedUser = false
     )
     {
         var permSet = permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(Guid.NewGuid());
         user.IsAuthenticated.Returns(true);
-        user.IsAdmin.Returns(true);
-        user.IsSystemProtectedAdmin.Returns(isSystemProtectedAdmin);
+        user.IsOperationalUser.Returns(true);
+        user.IsSystemProtectedUser.Returns(isSystemProtectedUser);
         user.TenantId.Returns(tenantId);
         user.ClaimTenantId.Returns(tenantId);
         user.EffectiveTenantId.Returns(tenantId);
         user.Permissions.Returns(permSet);
         user.HasPermission(Arg.Any<string>())
-            .Returns(ci => isSystemProtectedAdmin || permSet.Contains(ci.ArgAt<string>(0)));
+            .Returns(ci => isSystemProtectedUser || permSet.Contains(ci.ArgAt<string>(0)));
         user.CanAccessTenant(Arg.Any<Guid?>())
-            .Returns(ci => isSystemProtectedAdmin || ci.ArgAt<Guid?>(0) == tenantId);
+            .Returns(ci => isSystemProtectedUser || ci.ArgAt<Guid?>(0) == tenantId);
         return user;
     }
 

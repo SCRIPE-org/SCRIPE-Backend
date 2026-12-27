@@ -4,7 +4,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Interfaces;
 
 /// <summary>
-/// Interface detailing the abstract methods and method signatures for handling admin passkey repository actions.
+/// Interface detailing the abstract methods and method signatures for handling user passkey repository actions.
 /// </summary>
 public interface IUserPasskeyRepository : IRepository<UserPasskey, Guid>
 {
@@ -15,9 +15,9 @@ public interface IUserPasskeyRepository : IRepository<UserPasskey, Guid>
     Task<UserPasskey?> GetByCredentialIdAsync(string credentialId, CancellationToken ct = default);
 
     /// <summary>
-    /// Get all passkeys for an admin (for management UI and excludeCredentials during registration).
+    /// Get all passkeys for a user (for management UI and excludeCredentials during registration).
     /// </summary>
-    Task<List<UserPasskey>> GetByAdminIdAsync(Guid adminId, CancellationToken ct = default);
+    Task<List<UserPasskey>> GetByUserIdAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>
     /// Check if a credential ID already exists (prevent duplicate registration).
@@ -25,11 +25,11 @@ public interface IUserPasskeyRepository : IRepository<UserPasskey, Guid>
     Task<bool> CredentialExistsAsync(string credentialId, CancellationToken ct = default);
 
     /// <summary>
-    /// Get passkeys by admin user handle (base64url of admin ID).
+    /// Get passkeys by operational user handle (base64url of user ID).
     /// Used during discoverable credential authentication.
     /// </summary>
-    Task<List<UserPasskey>> GetByAdminUserHandleAsync(Guid adminId, CancellationToken ct = default);
+    Task<List<UserPasskey>> GetByOperationalUserHandleAsync(Guid userId, CancellationToken ct = default);
 
-    /// <summary>Counts registered passkeys for an administrator.</summary>
-    Task<int> CountByAdminIdAsync(Guid adminId, CancellationToken ct = default);
+    /// <summary>Counts registered passkeys for an operator.</summary>
+    Task<int> CountByUserIdAsync(Guid userId, CancellationToken ct = default);
 }

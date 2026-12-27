@@ -18,7 +18,7 @@ namespace Contacts.Application.Tests.DataExchange;
 
 public sealed class ContactsProviderAndFacadeHardeningTests
 {
-    private static PostgreSqlContactsDbContext CreatePartyDb(
+    private static PostgreSqlContactsDbContext CreateContactDb(
         Guid tenantId,
         ICurrentUser? currentUser = null
     )
@@ -62,29 +62,29 @@ public sealed class ContactsProviderAndFacadeHardeningTests
         );
 
     [Fact]
-    public async Task PartyContactPointDescriptor_DeclaresPolymorphicParentsAndCompositeNaturalKeys()
+    public async Task ContactContactPointDescriptor_DeclaresPolymorphicParentsAndCompositeNaturalKeys()
     {
         var tenantId = Guid.NewGuid();
-        await using var db = CreatePartyDb(tenantId);
+        await using var db = CreateContactDb(tenantId);
         var provider = new ContactPointDataExchangeProvider(db);
 
         var descriptor = await provider.GetDescriptorAsync(tenantId);
 
-        var partyRefCol = descriptor.Columns.Single(c => c.Key == "ContactRef");
-        partyRefCol.LookupEntityKey.Should().Be("contacts.person,contacts.organization");
-        partyRefCol.IsNaturalKey.Should().BeTrue();
+        var contactRefCol = descriptor.Columns.Single(c => c.Key == "ContactRef");
+        contactRefCol.LookupEntityKey.Should().Be("contacts.person,contacts.organization");
+        contactRefCol.IsNaturalKey.Should().BeTrue();
 
         descriptor.Columns.Single(c => c.Key == "Type").IsNaturalKey.Should().BeTrue();
         descriptor.Columns.Single(c => c.Key == "Value").IsNaturalKey.Should().BeTrue();
     }
 
     [Fact]
-    public async Task PartyContactPointProvider_ResolvesPersonFullName_SupportsExternalKeyUpdate_AndExcludesRestrictedSearch()
+    public async Task ContactContactPointProvider_ResolvesPersonFullName_SupportsExternalKeyUpdate_AndExcludesRestrictedSearch()
     {
         var tenantId = Guid.NewGuid();
-        await using var db = CreatePartyDb(tenantId);
+        await using var db = CreateContactDb(tenantId);
 
-        var personParty = new Contact
+        var personContact = new Contact
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -95,10 +95,10 @@ public sealed class ContactsProviderAndFacadeHardeningTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            ContactId = personParty.Id,
+            ContactId = personContact.Id,
             FullName = "Mahmoud El-Khatib",
         };
-        db.Contacts.Add(personParty);
+        db.Contacts.Add(personContact);
         db.PersonProfiles.Add(personProfile);
         await db.SaveChangesAsync();
 
@@ -156,13 +156,13 @@ public sealed class ContactsProviderAndFacadeHardeningTests
         updatedCp.IsPrimary.Should().BeTrue();
 
         // Usage count ignores ambient tenant filter mismatch
-        await using var otherUserDb = CreatePartyDb(Guid.NewGuid());
+        await using var otherUserDb = CreateContactDb(Guid.NewGuid());
         otherUserDb.ContactPoints.Add(
             new ContactPoint
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                ContactId = personParty.Id,
+                ContactId = personContact.Id,
                 Type = ContactPointType.Phone,
                 Value = "+201001112233",
             }
@@ -194,12 +194,12 @@ public sealed class ContactsProviderAndFacadeHardeningTests
     }
 
     [Fact]
-    public async Task PartyOrganizationProvider_SupportsExternalKeyAndDisplayNameUpdates_AndRestrictedSearch()
+    public async Task ContactOrganizationProvider_SupportsExternalKeyAndDisplayNameUpdates_AndRestrictedSearch()
     {
         var tenantId = Guid.NewGuid();
-        await using var db = CreatePartyDb(tenantId);
+        await using var db = CreateContactDb(tenantId);
 
-        var orgParty = new Contact
+        var orgContact = new Contact
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -210,10 +210,10 @@ public sealed class ContactsProviderAndFacadeHardeningTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            ContactId = orgParty.Id,
+            ContactId = orgContact.Id,
             LegalName = "Zamalek Sporting Club Legal",
         };
-        db.Contacts.Add(orgParty);
+        db.Contacts.Add(orgContact);
         db.OrganizationProfiles.Add(orgProfile);
         await db.SaveChangesAsync();
 
@@ -238,7 +238,7 @@ public sealed class ContactsProviderAndFacadeHardeningTests
         );
         var res1 = await orgProvider.ExecuteChunkAsync([rowByDisplay], updateByDisplayCtx);
         res1.Outcomes[0].Success.Should().BeTrue();
-        (await db.OrganizationProfiles.SingleAsync(o => o.ContactId == orgParty.Id))
+        (await db.OrganizationProfiles.SingleAsync(o => o.ContactId == orgContact.Id))
             .TaxId.Should()
             .Be("EG-TAX-900");
 
@@ -259,7 +259,7 @@ public sealed class ContactsProviderAndFacadeHardeningTests
             },
             new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
             {
-                ["ExternalKey"] = orgParty.Id,
+                ["ExternalKey"] = orgContact.Id,
             }
         );
         (await orgProvider.ValidateRowAsync(rowByExt, updateByExtCtx)).Should().BeEmpty();
@@ -267,7 +267,7 @@ public sealed class ContactsProviderAndFacadeHardeningTests
         res2.Outcomes[0].Success.Should().BeTrue();
         (
             await db.ContactPoints.CountAsync(c =>
-                c.ContactId == orgParty.Id && c.Value == "info@zamalek.sc"
+                c.ContactId == orgContact.Id && c.Value == "info@zamalek.sc"
             )
         )
             .Should()
@@ -302,7 +302,7 @@ public sealed class ContactsProviderAndFacadeHardeningTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
 
-        var parties = Substitute.For<IContactRepository>();
+        var contacts = Substitute.For<IContactRepository>();
         var orgs = Substitute.For<IOrganizationProfileRepository>();
         var receipts = Substitute.For<IOrganizationProfileCreateReceiptRepository>();
         var usage = Substitute.For<IContactTenantUsageStore>();
@@ -315,7 +315,7 @@ public sealed class ContactsProviderAndFacadeHardeningTests
         var quotaCounter = Substitute.For<IQuotaCounterService>();
 
         var handler = new CreateOrganizationCommandHandler(
-            parties,
+            contacts,
             orgs,
             receipts,
             usage,
@@ -336,7 +336,7 @@ public sealed class ContactsProviderAndFacadeHardeningTests
     }
 
     [Fact]
-    public async Task CrmPartyWriteFacade_EnforcesPermissionAndQuota_BeforeCreatingParties()
+    public async Task CrmContactWriteFacade_EnforcesPermissionAndQuota_BeforeCreatingContacts()
     {
         var tenantId = Guid.NewGuid();
         var unauthorizedUser = Substitute.For<ICurrentUser>();
@@ -344,10 +344,10 @@ public sealed class ContactsProviderAndFacadeHardeningTests
         unauthorizedUser.ContextTenantId.Returns(tenantId);
         unauthorizedUser.EffectiveTenantId.Returns(tenantId);
         unauthorizedUser.IsAuthenticated.Returns(true);
-        unauthorizedUser.IsSuperAdmin.Returns(false);
+        unauthorizedUser.IsSuperUser.Returns(false);
         unauthorizedUser.HasPermission(Arg.Any<string>()).Returns(false);
 
-        await using var db = CreatePartyDb(tenantId, unauthorizedUser);
+        await using var db = CreateContactDb(tenantId, unauthorizedUser);
         var features = Substitute.For<IFeatureChecker>();
         features
             .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
@@ -368,7 +368,7 @@ public sealed class ContactsProviderAndFacadeHardeningTests
         ]);
 
         denied[2].ContactId.Should().Be(Guid.Empty);
-        denied[2].ErrorCode.Should().Be("PARTY_FORBIDDEN");
+        denied[2].ErrorCode.Should().Be("CONTACT_FORBIDDEN");
         (await db.Contacts.CountAsync()).Should().Be(0);
 
         // Authorized CRM user hits Contact quota ceiling after 1 creation
@@ -379,7 +379,7 @@ public sealed class ContactsProviderAndFacadeHardeningTests
         crmUser.IsAuthenticated.Returns(true);
         crmUser.HasPermission("crm.accounts.create").Returns(true);
 
-        await using var quotaDb = CreatePartyDb(tenantId, crmUser);
+        await using var quotaDb = CreateContactDb(tenantId, crmUser);
         var quotaFacade = new CrmContactDirectoryWriteFacade(quotaDb, crmUser, features);
         var quotaRes = await quotaFacade.EnsureContactsBatchAsync([
             new BatchContactEnsureRequestItem(
@@ -407,7 +407,7 @@ public sealed class ContactsProviderAndFacadeHardeningTests
         quotaRes[2].ContactId.Should().NotBe(Guid.Empty);
         quotaRes[2].WasCreated.Should().BeTrue();
         quotaRes[3].ContactId.Should().Be(Guid.Empty);
-        quotaRes[3].ErrorCode.Should().Be("PARTY_QUOTA_EXCEEDED");
+        quotaRes[3].ErrorCode.Should().Be("CONTACT_QUOTA_EXCEEDED");
         (await quotaDb.Contacts.CountAsync()).Should().Be(1);
     }
 }

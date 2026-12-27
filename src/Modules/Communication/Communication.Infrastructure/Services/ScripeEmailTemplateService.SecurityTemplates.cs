@@ -250,7 +250,7 @@ public sealed partial class ScripeEmailTemplateService
     )
     {
         var tenantName = GetOrDefault(data, "TenantName", "Your Organization");
-        var username = GetOrDefault(data, "Username", "admin", "UserName");
+        var username = GetOrDefault(data, "Username", "user", "UserName");
         var safeSetupUrl = SafeUrl(data, "SetupUrl");
         var expiryHours = GetOrDefault(data, "ExpiryHours", "24");
 
@@ -258,19 +258,19 @@ public sealed partial class ScripeEmailTemplateService
             $"Set up your account — {tenantName}",
             Page(
                 $"Welcome to {H(tenantName)} 🚀",
-                "Your administrator account is ready to be activated",
+                "Your operator account is ready to be activated",
                 P($"Hi {Strong(H(username))},")
                     + P(
-                        "An administrator account has been created for you. Click the button below to set your password and activate your account:"
+                        "An operator account has been created for you. Click the button below to set your password and activate your account:"
                     )
                     + Button(safeSetupUrl, "Activate My Account →")
                     + LinkFallback(safeSetupUrl)
                     + Callout(
-                        $"⏳ This link expires in <strong>{H(expiryHours)} hours</strong>. If it expires, your administrator can resend the invitation."
+                        $"⏳ This link expires in <strong>{H(expiryHours)} hours</strong>. If it expires, your operator can resend the invitation."
                     )
                     + Muted("If you didn't expect this email, you can safely ignore it."),
                 logoUrl,
-                preheader: $"Activate your {H(tenantName)} administrator account."
+                preheader: $"Activate your {H(tenantName)} operator account."
             )
         );
     }

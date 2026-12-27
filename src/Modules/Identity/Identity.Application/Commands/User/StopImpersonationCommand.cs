@@ -7,8 +7,8 @@ using Identity.Application.DTOs.Auth;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Stop impersonating and return to the original admin session.
-/// Reads the ImpersonatorUserId from the current refresh token to restore the original admin.
+/// Stop impersonating and return to the original user session.
+/// Reads the ImpersonatorUserId from the current refresh token to restore the original user.
 /// Client IP and DeviceInfo are auto-populated from ICurrentUser (HttpContext).
 /// </summary>
 public sealed record StopImpersonationCommand(string RefreshToken)
@@ -20,7 +20,7 @@ public sealed record StopImpersonationCommand(string RefreshToken)
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when administrator impersonation ends.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when operator impersonation ends.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Auth:", "Admin:", "AccountDossier:", "AuthorizedNavigation:"];
+        ["Auth:", "User:", "AccountDossier:", "AuthorizedNavigation:"];
 }

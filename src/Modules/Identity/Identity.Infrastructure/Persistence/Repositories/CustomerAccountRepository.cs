@@ -236,27 +236,27 @@ public partial class CustomerAccountRepository
     }
 
     /// <inheritdoc />
-    public void MarkPasswordCredentialsUpdated(CustomerAccount user)
+    public void MarkPasswordCredentialsUpdated(CustomerAccount customerAccount)
     {
         var trackedLocal = Context
             .Set<CustomerAccount>()
-            .Local.FirstOrDefault(u => u.Id == user.Id);
-        if (trackedLocal is not null && !ReferenceEquals(trackedLocal, user))
+            .Local.FirstOrDefault(u => u.Id == customerAccount.Id);
+        if (trackedLocal is not null && !ReferenceEquals(trackedLocal, customerAccount))
         {
-            trackedLocal.PasswordHash = user.PasswordHash;
-            trackedLocal.PasswordLastChanged = user.PasswordLastChanged;
-            trackedLocal.MustChangePassword = user.MustChangePassword;
-            trackedLocal.FailedLoginAttempts = user.FailedLoginAttempts;
-            trackedLocal.LockoutEnd = user.LockoutEnd;
+            trackedLocal.PasswordHash = customerAccount.PasswordHash;
+            trackedLocal.PasswordLastChanged = customerAccount.PasswordLastChanged;
+            trackedLocal.MustChangePassword = customerAccount.MustChangePassword;
+            trackedLocal.FailedLoginAttempts = customerAccount.FailedLoginAttempts;
+            trackedLocal.LockoutEnd = customerAccount.LockoutEnd;
             return;
         }
 
-        var entry = Context.Entry(user);
+        var entry = Context.Entry(customerAccount);
         if (entry.State == EntityState.Detached)
         {
-            user.Tenant = null!;
-            Context.Attach(user);
-            entry = Context.Entry(user);
+            customerAccount.Tenant = null!;
+            Context.Attach(customerAccount);
+            entry = Context.Entry(customerAccount);
             entry.Property(u => u.PasswordHash).IsModified = true;
             entry.Property(u => u.PasswordLastChanged).IsModified = true;
             entry.Property(u => u.MustChangePassword).IsModified = true;

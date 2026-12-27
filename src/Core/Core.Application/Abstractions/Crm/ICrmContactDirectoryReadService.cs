@@ -24,7 +24,7 @@ public interface ICrmContactDirectoryReadService
     );
 
     /// <summary>
-    /// Searches active tenant-owned candidate parties pre-filtered by PartyKind and FLS search permissions before pagination limits apply.
+    /// Searches active tenant-owned candidate contacts pre-filtered by CanonicalContactKind and FLS search permissions before pagination limits apply.
     /// </summary>
     async Task<IReadOnlyList<CrmContactMaskedSummaryDto>> FindCandidateContactsAsync(
         string searchTerm,
@@ -46,7 +46,7 @@ public interface ICrmContactDirectoryReadService
     }
 
     /// <summary>
-    /// Batch-resolves tenant-isolated party summaries for multiple Party IDs.
+    /// Batch-resolves tenant-isolated contact summaries for multiple Contact IDs.
     /// </summary>
     Task<IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto>> GetContactSummariesAsync(
         IReadOnlyCollection<Guid> contactIds,
@@ -54,7 +54,7 @@ public interface ICrmContactDirectoryReadService
     ) => GetContactSummariesBatchAsync(contactIds, cancellationToken);
 
     /// <summary>
-    /// Batch-resolves tenant-isolated party summaries for multiple Party IDs.
+    /// Batch-resolves tenant-isolated contact summaries for multiple Contact IDs.
     /// Default implementation calls <see cref="GetContactSummaryAsync"/> per ID.
     /// </summary>
     async Task<IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto>> GetContactSummariesBatchAsync(
@@ -73,7 +73,7 @@ public interface ICrmContactDirectoryReadService
     }
 
     /// <summary>
-    /// Batch-resolves active contact points for multiple Party IDs.
+    /// Batch-resolves active contact points for multiple Contact IDs.
     /// Default implementation calls <see cref="GetContactPointsAsync"/> per ID.
     /// </summary>
     async Task<
@@ -92,7 +92,7 @@ public interface ICrmContactDirectoryReadService
     }
 
     /// <summary>
-    /// Searches tenant-owned Party IDs matching <paramref name="searchTerm"/> across allowed searchable surfaces.
+    /// Searches tenant-owned Contact IDs matching <paramref name="searchTerm"/> across allowed searchable surfaces.
     /// Flags prevent caller-restricted fields (such as Email or Phone) from acting as a search side-channel oracle.
     /// </summary>
     async Task<IReadOnlyList<Guid>> SearchContactIdsAsync(
@@ -123,7 +123,7 @@ public interface ICrmContactDirectoryReadService
     }
 
     /// <summary>
-    /// Batch-resolves tenant-owned Party IDs by exact case-insensitive legal/full names or emails
+    /// Batch-resolves tenant-owned Contact IDs by exact case-insensitive legal/full names or emails
     /// without writing to Contacts.
     /// </summary>
     async Task<CrmContactBatchMatchResult?> ResolveContactIdsBatchAsync(

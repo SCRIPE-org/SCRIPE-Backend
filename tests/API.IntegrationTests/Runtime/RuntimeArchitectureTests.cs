@@ -417,7 +417,7 @@ public sealed partial class RuntimeArchitectureTests
                 "Entitlements",
                 "Entitlements.Domain",
                 "Entities",
-                "UserSubscription.cs"
+                "CustomerAccountSubscription.cs"
             ),
         };
 

@@ -38,8 +38,8 @@ public partial class FieldProjectionMiddleware
     /// </summary>
     public async Task InvokeAsync(HttpContext context, ICurrentUser currentUser)
     {
-        // Skip if system protected admin (the only admin that is never restricted)
-        if (currentUser.IsSystemProtectedAdmin)
+        // Skip if system protected user (the only user that is never restricted)
+        if (currentUser.IsSystemProtectedUser)
         {
             await _next(context);
             return;

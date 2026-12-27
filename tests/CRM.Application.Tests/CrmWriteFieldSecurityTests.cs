@@ -38,7 +38,7 @@ public sealed class CrmWriteFieldSecurityTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICRMUnitOfWork _unitOfWork = Substitute.For<ICRMUnitOfWork>();
-    private readonly ICrmContactDirectoryReadService _partyReadService =
+    private readonly ICrmContactDirectoryReadService _contactReadService =
         Substitute.For<ICrmContactDirectoryReadService>();
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy =
         Substitute.For<ICrmRecordVisibilityPolicy>();
@@ -52,7 +52,7 @@ public sealed class CrmWriteFieldSecurityTests
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.Id.Returns(_userId);
         _currentUser.IsAuthenticated.Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
 
         _idEncryption
@@ -78,7 +78,7 @@ public sealed class CrmWriteFieldSecurityTests
 
         _visibilityPolicy
             .IsVisible(
-                Arg.Any<CrmAccountPartyRef>(),
+                Arg.Any<CrmAccountContactRef>(),
                 Arg.Any<Guid>(),
                 Arg.Any<Guid>(),
                 Arg.Any<IReadOnlyList<Guid>>(),
@@ -88,7 +88,7 @@ public sealed class CrmWriteFieldSecurityTests
 
         _visibilityPolicy
             .IsVisible(
-                Arg.Any<CrmContactPartyRef>(),
+                Arg.Any<CrmPersonContactRef>(),
                 Arg.Any<Guid>(),
                 Arg.Any<Guid>(),
                 Arg.Any<IReadOnlyList<Guid>>(),
@@ -124,12 +124,12 @@ public sealed class CrmWriteFieldSecurityTests
     {
         RestrictFields("crm.accounts", "commercialTierCode", "preferredCurrencyCode");
 
-        var partyId = Guid.NewGuid();
-        _partyReadService
-            .GetContactSummaryAsync(partyId, Arg.Any<CancellationToken>())
-            .Returns(new CrmContactMaskedSummaryDto(partyId, "Acme", "أكمي", "Organization", true));
+        var canonicalContactId = Guid.NewGuid();
+        _contactReadService
+            .GetContactSummaryAsync(canonicalContactId, Arg.Any<CancellationToken>())
+            .Returns(new CrmContactMaskedSummaryDto(canonicalContactId, "Acme", "أكمي", "Organization", true));
 
-        var command = new CreateAccountCommand(PartyId: partyId.ToString("D"));
+        var command = new CreateAccountCommand(CanonicalContactId: canonicalContactId.ToString("D"));
         var nextCalled = false;
         var behaviorResult = await BehaviorFor<CreateAccountCommand, CrmAccountDto>()
             .Handle(
@@ -145,13 +145,13 @@ public sealed class CrmWriteFieldSecurityTests
         behaviorResult.IsSuccess.Should().BeTrue();
         nextCalled.Should().BeTrue();
 
-        var accountRepo = Substitute.For<ICrmAccountPartyRefRepository>();
+        var accountRepo = Substitute.For<ICrmAccountContactRefRepository>();
         var handler = new CreateAccountCommandHandler(
             accountRepo,
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            _partyReadService,
+            _contactReadService,
             restrictedFieldsResolver: _restrictedFields
         );
 
@@ -159,7 +159,7 @@ public sealed class CrmWriteFieldSecurityTests
         handlerResult.IsSuccess.Should().BeTrue();
         await accountRepo
             .Received(1)
-            .AddAsync(Arg.Any<CrmAccountPartyRef>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<CrmAccountContactRef>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -167,9 +167,9 @@ public sealed class CrmWriteFieldSecurityTests
     {
         RestrictFields("crm.accounts", "commercialTierCode");
 
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var command = new CreateAccountCommand(
-            PartyId: partyId.ToString("D"),
+            CanonicalContactId: canonicalContactId.ToString("D"),
             CommercialTierCode: "Enterprise"
         );
 
@@ -181,13 +181,13 @@ public sealed class CrmWriteFieldSecurityTests
         behaviorResult.Error.Code.Should().Be(ErrorCodes.FieldRestricted);
         await next.DidNotReceive()();
 
-        var accountRepo = Substitute.For<ICrmAccountPartyRefRepository>();
+        var accountRepo = Substitute.For<ICrmAccountContactRefRepository>();
         var handler = new CreateAccountCommandHandler(
             accountRepo,
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            _partyReadService,
+            _contactReadService,
             restrictedFieldsResolver: _restrictedFields
         );
 
@@ -205,15 +205,15 @@ public sealed class CrmWriteFieldSecurityTests
         RestrictFields("crm.accounts", "commercialNotes");
 
         var accountId = Guid.NewGuid();
-        var accountRepo = Substitute.For<ICrmAccountPartyRefRepository>();
+        var accountRepo = Substitute.For<ICrmAccountContactRefRepository>();
         accountRepo
             .GetByIdWithTrackingAsync(accountId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmAccountPartyRef
+                new CrmAccountContactRef
                 {
                     Id = accountId,
                     TenantId = _tenantId,
-                    PartyId = Guid.NewGuid(),
+                    CanonicalContactId = Guid.NewGuid(),
                 }
             );
 
@@ -234,7 +234,7 @@ public sealed class CrmWriteFieldSecurityTests
             _visibilityPolicy,
             _currentUser,
             _idEncryption,
-            _partyReadService,
+            _contactReadService,
             restrictedFieldsResolver: _restrictedFields
         );
 
@@ -249,8 +249,8 @@ public sealed class CrmWriteFieldSecurityTests
         RestrictFields("crm.contacts", "jobTitleSnapshot", "departmentName");
 
         var personId = Guid.NewGuid();
-        var contactRepo = Substitute.For<ICrmContactPartyRefRepository>();
-        var accountRepo = Substitute.For<ICrmAccountPartyRefRepository>();
+        var contactRepo = Substitute.For<ICrmPersonContactRefRepository>();
+        var accountRepo = Substitute.For<ICrmAccountContactRefRepository>();
 
         var createHandler = new CreateContactCommandHandler(
             contactRepo,
@@ -258,12 +258,12 @@ public sealed class CrmWriteFieldSecurityTests
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            _partyReadService,
+            _contactReadService,
             restrictedFieldsResolver: _restrictedFields
         );
         var createResult = await createHandler.Handle(
             new CreateContactCommand(
-                PersonPartyId: personId.ToString("D"),
+                PersonContactId: personId.ToString("D"),
                 JobTitleSnapshot: "VP Engineering"
             ),
             CancellationToken.None
@@ -276,11 +276,11 @@ public sealed class CrmWriteFieldSecurityTests
         contactRepo
             .GetByIdWithTrackingAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmContactPartyRef
+                new CrmPersonContactRef
                 {
                     Id = contactId,
                     TenantId = _tenantId,
-                    PersonPartyId = personId,
+                    PersonContactId = personId,
                 }
             );
 
@@ -291,7 +291,7 @@ public sealed class CrmWriteFieldSecurityTests
             _visibilityPolicy,
             _currentUser,
             _idEncryption,
-            _partyReadService,
+            _contactReadService,
             restrictedFieldsResolver: _restrictedFields
         );
         var updateResult = await updateHandler.Handle(
@@ -309,12 +309,12 @@ public sealed class CrmWriteFieldSecurityTests
         RestrictFields("crm.activities", "bodyText", "description");
 
         var accountId = Guid.NewGuid();
-        var accountRepo = Substitute.For<ICrmAccountPartyRefRepository>();
-        var account = new CrmAccountPartyRef
+        var accountRepo = Substitute.For<ICrmAccountContactRefRepository>();
+        var account = new CrmAccountContactRef
         {
             Id = accountId,
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
         };
         accountRepo.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(account);
 
@@ -618,13 +618,13 @@ public sealed class CrmWriteFieldSecurityTests
 
         var leadId = Guid.NewGuid();
         var pipelineId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var lead = new CrmLead
         {
             Id = leadId,
             TenantId = _tenantId,
             Status = LeadStatus.Working,
-            VerifiedPartyId = partyId,
+            VerifiedContactId = canonicalContactId,
             PipelineId = pipelineId,
         };
 
@@ -662,9 +662,9 @@ public sealed class CrmWriteFieldSecurityTests
             leadRepo,
             oppRepo,
             pipelineRepo,
-            Substitute.For<ICrmAccountPartyRefRepository>(),
-            Substitute.For<ICrmContactPartyRefRepository>(),
-            Substitute.For<ICrmPartyOperationCorrelationRepository>(),
+            Substitute.For<ICrmAccountContactRefRepository>(),
+            Substitute.For<ICrmPersonContactRefRepository>(),
+            Substitute.For<ICrmContactOperationCorrelationRepository>(),
             _unitOfWork,
             idempotencyStore,
             _currentUser,
@@ -769,8 +769,8 @@ public sealed class CrmWriteFieldSecurityTests
         var createHandler = new CreateOpportunityCommandHandler(
             oppRepo,
             pipelineRepo,
-            Substitute.For<ICrmAccountPartyRefRepository>(),
-            Substitute.For<ICrmPartyOperationCorrelationRepository>(),
+            Substitute.For<ICrmAccountContactRefRepository>(),
+            Substitute.For<ICrmContactOperationCorrelationRepository>(),
             _unitOfWork,
             Substitute.For<ICrmIdempotencyStore>(),
             _currentUser,

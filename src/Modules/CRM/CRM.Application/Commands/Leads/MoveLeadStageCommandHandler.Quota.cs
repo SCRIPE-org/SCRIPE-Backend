@@ -153,7 +153,7 @@ public sealed partial class MoveLeadStageCommandHandler
             return null;
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.opportunities.create")
             && !_currentUser.HasPermission("crm.leads.qualify")
         )

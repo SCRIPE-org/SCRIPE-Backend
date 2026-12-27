@@ -32,7 +32,7 @@ public sealed class UpdateContactRelationshipFieldRestrictionTests
 {
     private readonly IContactRelationshipRepository _repository =
         Substitute.For<IContactRelationshipRepository>();
-    private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contactRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -47,8 +47,8 @@ public sealed class UpdateContactRelationshipFieldRestrictionTests
     private readonly Entity _entity;
 
     private readonly Guid _entityId = Guid.NewGuid();
-    private readonly Guid _sourcePartyId = Guid.NewGuid();
-    private readonly Guid _targetPartyId = Guid.NewGuid();
+    private readonly Guid _sourceContactId = Guid.NewGuid();
+    private readonly Guid _targetContactId = Guid.NewGuid();
     private readonly Guid _tenantId = Guid.NewGuid();
 
     public UpdateContactRelationshipFieldRestrictionTests()
@@ -62,23 +62,23 @@ public sealed class UpdateContactRelationshipFieldRestrictionTests
         {
             Id = _entityId,
             TenantId = _tenantId,
-            SourceContactId = _sourcePartyId,
-            TargetContactId = _targetPartyId,
+            SourceContactId = _sourceContactId,
+            TargetContactId = _targetContactId,
             RelationshipType = ContactRelationshipType.Guardian,
             ValidFrom = DateTime.UtcNow.AddMonths(-6),
             ValidTo = null,
         };
         _repository.GetByIdAsync(_entityId, Arg.Any<CancellationToken>()).Returns(_entity);
-        _partyRepository
-            .GetByIdAsync(_sourcePartyId, Arg.Any<CancellationToken>())
-            .Returns(new Contact { Id = _sourcePartyId, TenantId = _tenantId });
-        _partyRepository
-            .GetByIdAsync(_targetPartyId, Arg.Any<CancellationToken>())
-            .Returns(new Contact { Id = _targetPartyId, TenantId = _tenantId });
+        _contactRepository
+            .GetByIdAsync(_sourceContactId, Arg.Any<CancellationToken>())
+            .Returns(new Contact { Id = _sourceContactId, TenantId = _tenantId });
+        _contactRepository
+            .GetByIdAsync(_targetContactId, Arg.Any<CancellationToken>())
+            .Returns(new Contact { Id = _targetContactId, TenantId = _tenantId });
 
         _handler = new UpdateContactRelationshipCommandHandler(
             _repository,
-            _partyRepository,
+            _contactRepository,
             _unitOfWork,
             _l,
             _currentUser
@@ -100,7 +100,7 @@ public sealed class UpdateContactRelationshipFieldRestrictionTests
 
     private UpdateContactRelationshipCommand BuildCommand(
         ContactRelationshipType relationshipType
-    ) => new(_entityId, _sourcePartyId, _targetPartyId, relationshipType, DateTime.UtcNow, null);
+    ) => new(_entityId, _sourceContactId, _targetContactId, relationshipType, DateTime.UtcNow, null);
 
     private Task<Result> RunThroughBehavior(UpdateContactRelationshipCommand command) =>
         _behavior.Handle(

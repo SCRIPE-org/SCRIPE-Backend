@@ -23,7 +23,7 @@ public readonly record struct FeatureCacheVersion(long GlobalVersion, long Tenan
 ///   - AUTO-EXPIRES after 10 minutes (sliding) / 30 minutes (absolute)
 ///   - CACHE MISS resolves from DB via FeatureChecker
 ///
-/// Follows the same pattern as AdminPermissionCache.
+/// Follows the same pattern as UserPermissionCache.
 /// </summary>
 public sealed class FeatureCache : IFeatureCache
 {

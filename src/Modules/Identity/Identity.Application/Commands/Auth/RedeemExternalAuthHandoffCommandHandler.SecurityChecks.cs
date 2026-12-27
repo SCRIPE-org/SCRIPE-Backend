@@ -25,8 +25,8 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         if (
             !_currentUser.IsAuthenticated
             || _currentUser.Id is not { } callerId
-            || ticket.ExpectedLinkAdminId is not { } expectedLinkAdminId
-            || callerId != expectedLinkAdminId
+            || ticket.ExpectedLinkUserId is not { } expectedLinkUserId
+            || callerId != expectedLinkUserId
         )
         {
             return Result.Failure<ExternalAuthHandoffResultDto>(
@@ -34,23 +34,23 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             );
         }
 
-        if (_adminRepository is not null)
+        if (_userRepository is not null)
         {
-            var admin =
-                await _adminRepository.GetWithRolesAsync(callerId, ct)
-                ?? await _adminRepository.GetByIdIgnoreFiltersAsync(callerId, ct);
-            if (admin is null)
+            var operationalUser =
+                await _userRepository.GetWithRolesAsync(callerId, ct)
+                ?? await _userRepository.GetByIdIgnoreFiltersAsync(callerId, ct);
+            if (operationalUser is null)
                 return Result.Failure<ExternalAuthHandoffResultDto>(
                     Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
                 );
 
-            var adminError = ValidateAdminState(admin);
-            if (adminError is not null)
-                return Result.Failure<ExternalAuthHandoffResultDto>(adminError);
+            var userError = ValidateUserState(operationalUser);
+            if (userError is not null)
+                return Result.Failure<ExternalAuthHandoffResultDto>(userError);
 
             var tenantError = await ValidateTenantHealthAsync(
-                admin.Tenant,
-                admin.TenantId ?? ticket.TargetTenantId,
+                operationalUser.Tenant,
+                operationalUser.TenantId ?? ticket.TargetTenantId,
                 ct
             );
             if (tenantError is not null)
@@ -59,7 +59,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
 
         if (ticket.PendingExternalLink is { } pendingLink)
         {
-            if (pendingLink.AdminId != callerId)
+            if (pendingLink.UserId != callerId)
                 return Result.Failure<ExternalAuthHandoffResultDto>(
                     Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
                 );
@@ -102,7 +102,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             pendingLink.ProviderKey,
             ct
         );
-        if (bySubject.Any(l => l.UserId != pendingLink.AdminId))
+        if (bySubject.Any(l => l.UserId != pendingLink.UserId))
             return Error.Conflict(
                 "SSO_IDENTITY_LINKED_ELSEWHERE",
                 _l["sso.identityLinkedElsewhere"]
@@ -113,22 +113,22 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             pendingLink.ProviderKey,
             ct
         );
-        if (legacySubject.Any(l => l.UserId != pendingLink.AdminId))
+        if (legacySubject.Any(l => l.UserId != pendingLink.UserId))
             return Error.Conflict(
                 "SSO_IDENTITY_LINKED_ELSEWHERE",
                 _l["sso.identityLinkedElsewhere"]
             );
 
-        var existingForAdmin = await _externalLoginRepository.GetByAdminAndIdentityProviderAsync(
-            pendingLink.AdminId,
+        var existingForUser = await _externalLoginRepository.GetByUserAndIdentityProviderAsync(
+            pendingLink.UserId,
             pendingLink.IdentityProviderId,
             pendingLink.ProviderName,
             ct
         );
-        if (existingForAdmin is not null)
+        if (existingForUser is not null)
         {
             return string.Equals(
-                existingForAdmin.ProviderKey,
+                existingForUser.ProviderKey,
                 pendingLink.ProviderKey,
                 StringComparison.Ordinal
             )
@@ -140,7 +140,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             new ExternalLogin
             {
                 Id = Guid.NewGuid(),
-                UserId = pendingLink.AdminId,
+                UserId = pendingLink.UserId,
                 ProviderName = pendingLink.ProviderName,
                 IdentityProviderId = pendingLink.IdentityProviderId,
                 ProviderKey = pendingLink.ProviderKey,
@@ -183,56 +183,56 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         }
 
         var isCustomerAccount = ticket.PrincipalType == AccountPrincipalTypes.CustomerAccount;
-        if (!isCustomerAccount && _adminRepository is not null)
+        if (!isCustomerAccount && _userRepository is not null)
         {
-            var admin =
-                await _adminRepository.GetWithRolesAsync(principalId.Value, ct)
-                ?? await _adminRepository.GetByIdIgnoreFiltersAsync(principalId.Value, ct);
-            if (admin is null)
+            var operationalUser =
+                await _userRepository.GetWithRolesAsync(principalId.Value, ct)
+                ?? await _userRepository.GetByIdIgnoreFiltersAsync(principalId.Value, ct);
+            if (operationalUser is null)
                 return Error.Unauthorized(
                     ErrorCodes.AccountDeactivated,
                     _l["auth.accountDeactivated"]
                 );
 
-            var adminError = ValidateAdminState(admin);
-            if (adminError is not null)
-                return adminError;
+            var userError = ValidateUserState(operationalUser);
+            if (userError is not null)
+                return userError;
 
             return await ValidateTenantHealthAsync(
-                admin.Tenant,
-                admin.TenantId ?? ticket.TargetTenantId,
+                operationalUser.Tenant,
+                operationalUser.TenantId ?? ticket.TargetTenantId,
                 ct
             );
         }
         if (isCustomerAccount && _customerAccountRepository is not null)
         {
-            var user =
+            var customerAccount =
                 await _customerAccountRepository.GetByIdTrackedWithTenantAsync(
                     principalId.Value,
                     ct
                 )
                 ?? await _customerAccountRepository.GetByIdIgnoreFiltersAsync(principalId.Value, ct)
                 ?? await _customerAccountRepository.GetByIdAsync(principalId.Value, ct);
-            if (user is null)
+            if (customerAccount is null)
                 return Error.Unauthorized(
                     ErrorCodes.AccountDeactivated,
                     _l["auth.accountDeactivated"]
                 );
 
-            if (!user.IsActive || user.IsDeleted || !user.IsAccountActivated)
+            if (!customerAccount.IsActive || customerAccount.IsDeleted || !customerAccount.IsAccountActivated)
                 return Error.Unauthorized(
                     ErrorCodes.AccountDeactivated,
                     _l["auth.accountDeactivated"]
                 );
-            if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+            if (customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow)
             {
                 return Error.Unauthorized(
                     ErrorCodes.AccountLocked,
-                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, customerAccount.LockoutEnd)
                 );
             }
 
-            return await ValidateTenantHealthAsync(user.Tenant, user.TenantId, ct);
+            return await ValidateTenantHealthAsync(customerAccount.Tenant, customerAccount.TenantId, ct);
         }
 
         return ticket.TargetTenantId.HasValue
@@ -240,16 +240,16 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             : null;
     }
 
-    private Error? ValidateAdminState(DomainUser admin)
+    private Error? ValidateUserState(DomainUser operationalUser)
     {
-        if (!admin.IsActive || admin.IsDeleted || !admin.IsAccountActivated)
+        if (!operationalUser.IsActive || operationalUser.IsDeleted || !operationalUser.IsAccountActivated)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
 
-        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        if (operationalUser.LockoutEnd.HasValue && operationalUser.LockoutEnd > DateTime.UtcNow)
         {
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, operationalUser.LockoutEnd)
             );
         }
 

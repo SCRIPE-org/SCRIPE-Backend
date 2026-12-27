@@ -66,5 +66,5 @@ public enum RecurringBillingAttemptStatus
 public enum RecurringBillingSubjectType
 {
     TenantSubscription = 1,
-    UserSubscription = 2,
+    CustomerAccountSubscription = 2,
 }

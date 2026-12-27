@@ -4,15 +4,15 @@ using Core.Domain.Abstractions;
 namespace Identity.Domain.Entities;
 
 /// <summary>
-/// Enterprise B2B security profile per Administrator.
+/// Enterprise B2B security profile per Operator.
 /// Stores CIDR allowlist policy, 15-minute Biometric Sudo elevation context, and rotating Support Verification PIN.
 /// </summary>
 public class UserSecurityProfile : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
-    /// <summary>The administrator associated with this security profile.</summary>
+    /// <summary>The operator associated with this security profile.</summary>
     public Guid UserId { get; set; }
 
-    /// <summary>Navigation property to the owning administrator.</summary>
+    /// <summary>Navigation property to the owning operator.</summary>
     public virtual global::Identity.Domain.Entities.User User { get; set; } = null!;
 
     /// <summary>Optional tenant scope for tenant-level security overrides.</summary>
@@ -30,7 +30,7 @@ public class UserSecurityProfile : AuditableEntity<Guid>, IConcurrencyAwareEntit
     /// <summary>Expiry UTC timestamp for the current Support Verification PIN.</summary>
     public DateTime? SupportPinExpiresAtUtc { get; set; }
 
-    /// <summary>Designated succession custodian admin ID when this account is deactivated.</summary>
+    /// <summary>Designated succession custodia user ID when this account is deactivated.</summary>
     public Guid? SuccessionCustodianUserId { get; set; }
 
     /// <summary>

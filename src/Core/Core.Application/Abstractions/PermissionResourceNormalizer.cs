@@ -139,7 +139,7 @@ public static class PermissionResourceNormalizer
         "view-history",
         "view-sensitive",
         "view-usage",
-        "view_admins",
+        "view_users",
         "view_analytics",
         "view_children",
         "view_details",

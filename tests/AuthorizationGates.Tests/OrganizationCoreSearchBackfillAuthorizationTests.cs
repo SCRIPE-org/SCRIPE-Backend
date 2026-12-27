@@ -19,7 +19,7 @@ public sealed class OrganizationCoreSearchBackfillAuthorizationTests
     {
         var repository = Substitute.For<IBranchRepository>();
         var caller = Substitute.For<ICurrentUser>();
-        caller.IsSuperAdmin.Returns(false);
+        caller.IsSuperUser.Returns(false);
 
         var result = await new BackfillBranchSearchNamesCommandHandler(repository, caller).Handle(
             new BackfillBranchSearchNamesCommand(100),
@@ -38,7 +38,7 @@ public sealed class OrganizationCoreSearchBackfillAuthorizationTests
     {
         var repository = Substitute.For<IBranchRepository>();
         var caller = Substitute.For<ICurrentUser>();
-        caller.IsSuperAdmin.Returns(true);
+        caller.IsSuperUser.Returns(true);
         repository.BackfillNormalizedSearchNamesAsync(200, Arg.Any<CancellationToken>()).Returns(3);
 
         var result = await new BackfillBranchSearchNamesCommandHandler(repository, caller).Handle(

@@ -5,38 +5,38 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// Atomic setup-token attempt throttling, consumption, and safe scalar credential updates
-/// for <see cref="AdminRepository"/>.
+/// for <see cref="UserRepository"/>.
 /// </summary>
 public partial class UserRepository
 {
     /// <inheritdoc />
     public async Task<bool> TryIncrementSetupTokenFailedAttemptsAsync(
-        Guid adminId,
+        Guid userId,
         int maxAttempts = 5,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.TryIncrementSetupTokenFailedAttempts");
+        using var _ = BeginPreAuthLookup("UserRepository.TryIncrementSetupTokenFailedAttempts");
         var now = DateTime.UtcNow;
         if (IsInMemoryProvider())
         {
-            var admin = await Context
+            var user = await Context
                 .Set<global::Identity.Domain.Entities.User>()
                 .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(
                     a =>
-                        a.Id == adminId
+                        a.Id == userId
                         && !a.IsDeleted
                         && !a.IsAccountActivated
                         && a.AccountSetupTokenHash != null
                         && a.AccountSetupTokenFailedAttempts < maxAttempts,
                     ct
                 );
-            if (admin is null)
+            if (user is null)
                 return false;
 
-            admin.AccountSetupTokenFailedAttempts += 1;
-            admin.ModifiedAt = now;
+            user.AccountSetupTokenFailedAttempts += 1;
+            user.ModifiedAt = now;
             await Context.SaveChangesAsync(ct);
             return true;
         }
@@ -45,7 +45,7 @@ public partial class UserRepository
             .Set<global::Identity.Domain.Entities.User>()
             .IgnoreQueryFilters()
             .Where(a =>
-                a.Id == adminId
+                a.Id == userId
                 && !a.IsDeleted
                 && !a.IsAccountActivated
                 && a.AccountSetupTokenHash != null
@@ -67,21 +67,21 @@ public partial class UserRepository
 
     /// <inheritdoc />
     public async Task<bool> TryConsumeSetupTokenAsync(
-        Guid adminId,
+        Guid userId,
         string expectedTokenHash,
         DateTime utcNow,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.TryConsumeSetupToken");
+        using var _ = BeginPreAuthLookup("UserRepository.TryConsumeSetupToken");
         if (IsInMemoryProvider())
         {
-            var admin = await Context
+            var user = await Context
                 .Set<global::Identity.Domain.Entities.User>()
                 .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(
                     a =>
-                        a.Id == adminId
+                        a.Id == userId
                         && !a.IsDeleted
                         && !a.IsAccountActivated
                         && a.AccountSetupTokenHash == expectedTokenHash
@@ -90,13 +90,13 @@ public partial class UserRepository
                         && a.AccountSetupTokenFailedAttempts < 5,
                     ct
                 );
-            if (admin is null)
+            if (user is null)
                 return false;
 
-            admin.AccountSetupTokenHash = null;
-            admin.AccountSetupTokenExpiry = null;
-            admin.AccountSetupTokenFailedAttempts = 0;
-            admin.ModifiedAt = utcNow;
+            user.AccountSetupTokenHash = null;
+            user.AccountSetupTokenExpiry = null;
+            user.AccountSetupTokenFailedAttempts = 0;
+            user.ModifiedAt = utcNow;
             await Context.SaveChangesAsync(ct);
             return true;
         }
@@ -105,7 +105,7 @@ public partial class UserRepository
             .Set<global::Identity.Domain.Entities.User>()
             .IgnoreQueryFilters()
             .Where(a =>
-                a.Id == adminId
+                a.Id == userId
                 && !a.IsDeleted
                 && !a.IsAccountActivated
                 && a.AccountSetupTokenHash == expectedTokenHash
@@ -127,26 +127,26 @@ public partial class UserRepository
     }
 
     /// <inheritdoc />
-    public void MarkPasswordCredentialsUpdated(global::Identity.Domain.Entities.User admin)
+    public void MarkPasswordCredentialsUpdated(global::Identity.Domain.Entities.User user)
     {
-        var trackedLocal = Context.Set<global::Identity.Domain.Entities.User>().Local.FirstOrDefault(a => a.Id == admin.Id);
-        if (trackedLocal is not null && !ReferenceEquals(trackedLocal, admin))
+        var trackedLocal = Context.Set<global::Identity.Domain.Entities.User>().Local.FirstOrDefault(a => a.Id == user.Id);
+        if (trackedLocal is not null && !ReferenceEquals(trackedLocal, user))
         {
-            trackedLocal.PasswordHash = admin.PasswordHash;
-            trackedLocal.PasswordLastChanged = admin.PasswordLastChanged;
-            trackedLocal.MustChangePassword = admin.MustChangePassword;
-            trackedLocal.FailedLoginAttempts = admin.FailedLoginAttempts;
-            trackedLocal.LockoutEnd = admin.LockoutEnd;
+            trackedLocal.PasswordHash = user.PasswordHash;
+            trackedLocal.PasswordLastChanged = user.PasswordLastChanged;
+            trackedLocal.MustChangePassword = user.MustChangePassword;
+            trackedLocal.FailedLoginAttempts = user.FailedLoginAttempts;
+            trackedLocal.LockoutEnd = user.LockoutEnd;
             return;
         }
 
-        var entry = Context.Entry(admin);
+        var entry = Context.Entry(user);
         if (entry.State == EntityState.Detached)
         {
-            admin.Tenant = null;
-            admin.UserRoles = [];
-            Context.Attach(admin);
-            entry = Context.Entry(admin);
+            user.Tenant = null;
+            user.UserRoles = [];
+            Context.Attach(user);
+            entry = Context.Entry(user);
             entry.Property(a => a.PasswordHash).IsModified = true;
             entry.Property(a => a.PasswordLastChanged).IsModified = true;
             entry.Property(a => a.MustChangePassword).IsModified = true;

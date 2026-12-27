@@ -90,7 +90,7 @@ public sealed partial class UpdateLeadCommandHandler
             );
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.leads.update"))
+        if (!_currentUser.IsSystemProtectedUser && !_currentUser.HasPermission("crm.leads.update"))
         {
             return Error.Forbidden(
                 "CRM_FORBIDDEN",
@@ -217,7 +217,7 @@ public sealed partial class UpdateLeadCommandHandler
 
         if (
             isRevertingConverted
-            && !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.IsSystemProtectedUser
             && !(
                 _currentUser.HasPermission("crm.opportunities.reopen")
                 && _currentUser.HasPermission("crm.leads.qualify")
@@ -240,7 +240,7 @@ public sealed partial class UpdateLeadCommandHandler
 
         if (
             isReopeningDisqualified
-            && !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.leads.qualify")
         )
         {

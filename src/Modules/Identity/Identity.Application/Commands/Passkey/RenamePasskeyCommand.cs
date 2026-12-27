@@ -25,5 +25,5 @@ public sealed record RenamePasskeyCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a passkey is renamed.</summary>
-    public string[] CachePrefixesToInvalidate => ["Passkeys:", "Admin:"];
+    public string[] CachePrefixesToInvalidate => ["Passkeys:", "User:"];
 }

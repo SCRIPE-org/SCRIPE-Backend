@@ -13,7 +13,7 @@ public sealed class RevokeSessionCommandValidator : AbstractValidator<RevokeSess
     /// </summary>
     public RevokeSessionCommandValidator()
     {
-        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
         RuleFor(v => v.TokenId).NotEmpty();
         RuleFor(v => v.IdempotencyKey).MaximumLength(IdempotencyConstants.MaxKeyLength);
     }

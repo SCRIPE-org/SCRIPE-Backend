@@ -22,7 +22,7 @@ public sealed class RevokeRefreshTokenCommandHandler
 
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly IAccountRevocationCache _accountRevocationCache;
     private readonly ICurrentUser? _currentUser;
     private readonly IJwtService? _jwtService;
@@ -35,7 +35,7 @@ public sealed class RevokeRefreshTokenCommandHandler
     public RevokeRefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
         IIdentityUnitOfWork unitOfWork,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         IAccountRevocationCache accountRevocationCache,
         ICurrentUser? currentUser = null,
         IJwtService? jwtService = null,
@@ -136,7 +136,7 @@ public sealed class RevokeRefreshTokenCommandHandler
 
         if (token.UserId.HasValue)
         {
-            _permissionCache.InvalidateAdmin(token.UserId.Value);
+            _permissionCache.InvalidateUser(token.UserId.Value);
             if (
                 _sudoService is not null
                 && (_currentUser?.Id == token.UserId.Value || revokedJtis.Count == 0)
@@ -208,7 +208,7 @@ public sealed class RevokeRefreshTokenCommandHandler
 
     private async Task RevokeBoundSessionJtiAsync(
         Guid refreshTokenId,
-        Guid? adminId,
+        Guid? userId,
         HashSet<string> revokedJtis,
         CancellationToken ct
     )
@@ -223,8 +223,8 @@ public sealed class RevokeRefreshTokenCommandHandler
             TimeSpan.FromMinutes(expiryMinutes),
             ct
         );
-        if (adminId.HasValue && _sudoService is not null)
-            await _sudoService.LockSessionAsync(adminId.Value, boundJti, ct);
+        if (userId.HasValue && _sudoService is not null)
+            await _sudoService.LockSessionAsync(userId.Value, boundJti, ct);
     }
 
     private async Task RevokeCurrentDeviceJtiAsync(

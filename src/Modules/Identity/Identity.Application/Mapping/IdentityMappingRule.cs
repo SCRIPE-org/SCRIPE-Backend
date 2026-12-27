@@ -69,15 +69,15 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
     {
         return source switch
         {
-            UserRole adminRole when destinationType == typeof(UserRoleResponse) =>
-                adminRole.ToResponse(_ids),
-            UserPasskey adminPasskey when destinationType == typeof(PasskeyListResponse) =>
-                adminPasskey.ToResponse(_ids),
-            global::Identity.Domain.Entities.User admin when destinationType == typeof(UserResponse) => admin.ToResponse(
+            UserRole userRole when destinationType == typeof(UserRoleResponse) =>
+                userRole.ToResponse(_ids),
+            UserPasskey userPasskey when destinationType == typeof(PasskeyListResponse) =>
+                userPasskey.ToResponse(_ids),
+            global::Identity.Domain.Entities.User user when destinationType == typeof(UserResponse) => user.ToResponse(
                 _ids,
                 mapper
             ),
-            global::Identity.Domain.Entities.User admin when destinationType == typeof(UserListResponse) => admin.ToListResponse(
+            global::Identity.Domain.Entities.User user when destinationType == typeof(UserListResponse) => user.ToListResponse(
                 _ids
             ),
             Permission permission when destinationType == typeof(PermissionResponse) =>

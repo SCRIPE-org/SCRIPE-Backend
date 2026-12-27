@@ -63,14 +63,14 @@ public sealed class GetEnrollmentsQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<IReadOnlyList<EnrollmentDto>>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
         }
 
-        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedAdmin)
+        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(
@@ -126,7 +126,7 @@ public sealed class GetEnrollmentsQueryHandler
         ).ToDictionary(o => o.Id);
 
         HashSet<Guid>? accessibleBranches = null;
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver != null)
         {
             var distinctBranches = offerings.Values.Select(o => o.BranchId).Distinct().ToList();
             accessibleBranches =
@@ -236,7 +236,7 @@ public sealed class GetEnrollmentByIdQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<EnrollmentDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
@@ -255,7 +255,7 @@ public sealed class GetEnrollmentByIdQueryHandler
             return Result.Failure<EnrollmentDto>(Error.NotFound("Offering not found."));
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(

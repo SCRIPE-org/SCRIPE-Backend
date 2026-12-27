@@ -42,46 +42,46 @@ public partial class ExternalLoginRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ExternalLogin>> GetByAdminIdAsync(
-        Guid adminId,
+    public async Task<IReadOnlyList<ExternalLogin>> GetByUserIdAsync(
+        Guid userId,
         CancellationToken ct = default
     )
     {
         return await AsNoTracking()
             .Include(e => e.IdentityProvider)
-            .Where(new ExternalLoginByUserSpec(adminId))
+            .Where(new ExternalLoginByUserSpec(userId))
             .OrderByDescending(e => e.LinkedAt)
             .ToListAsync(ct);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ExternalLogin>> GetByCustomerAccountIdAsync(
-        Guid userId,
+        Guid customerAccountId,
         CancellationToken ct = default
     )
     {
         return await AsNoTracking()
             .Include(e => e.IdentityProvider)
-            .Where(new ExternalLoginByCustomerAccountSpec(userId))
+            .Where(new ExternalLoginByCustomerAccountSpec(customerAccountId))
             .OrderByDescending(e => e.LinkedAt)
             .ToListAsync(ct);
     }
 
     /// <inheritdoc />
-    public async Task<ExternalLogin?> GetByAdminAndProviderAsync(
-        Guid adminId,
+    public async Task<ExternalLogin?> GetByUserAndProviderAsync(
+        Guid userId,
         string providerName,
         CancellationToken ct = default
     )
     {
         return await AsNoTracking()
-            .Where(new ExternalLoginByUserAndProviderSpec(adminId, providerName))
+            .Where(new ExternalLoginByUserAndProviderSpec(userId, providerName))
             .FirstOrDefaultAsync(ct);
     }
 
     /// <inheritdoc />
     public async Task<ExternalLogin?> GetByCustomerAccountAndProviderAsync(
-        Guid userId,
+        Guid customerAccountId,
         string providerName,
         CancellationToken ct = default
     )
@@ -89,25 +89,25 @@ public partial class ExternalLoginRepository
         // No dedicated spec for user+provider combo (rare query) — inline is acceptable
         return await AsNoTracking()
             .FirstOrDefaultAsync(
-                e => e.CustomerAccountId == userId && e.ProviderName == providerName,
+                e => e.CustomerAccountId == customerAccountId && e.ProviderName == providerName,
                 ct
             );
     }
 
     /// <inheritdoc />
-    public async Task<int> CountByAdminIdAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<int> CountByUserIdAsync(Guid userId, CancellationToken ct = default)
     {
-        return await AsNoTracking().Where(new ExternalLoginByUserSpec(adminId)).CountAsync(ct);
+        return await AsNoTracking().Where(new ExternalLoginByUserSpec(userId)).CountAsync(ct);
     }
 
     /// <inheritdoc />
     public async Task<int> CountByCustomerAccountIdAsync(
-        Guid userId,
+        Guid customerAccountId,
         CancellationToken ct = default
     )
     {
         return await AsNoTracking()
-            .Where(new ExternalLoginByCustomerAccountSpec(userId))
+            .Where(new ExternalLoginByCustomerAccountSpec(customerAccountId))
             .CountAsync(ct);
     }
 

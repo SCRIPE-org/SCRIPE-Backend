@@ -153,7 +153,7 @@ public sealed class GetPipelineAccessQueryHandler
     )
     {
         if (
-            _currentUser.IsSystemProtectedAdmin
+            _currentUser.IsSystemProtectedUser
             || _currentUser.HasPermission("crm.pipelines.manage")
             || _currentUser.HasPermission("crm.pipelines.restricted.override")
         )

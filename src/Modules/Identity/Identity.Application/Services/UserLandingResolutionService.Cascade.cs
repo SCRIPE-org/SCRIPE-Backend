@@ -13,19 +13,19 @@ public sealed partial class UserLandingResolutionService
         MenuAccessEvaluationResult evaluation,
         IReadOnlyList<Role> scopedRoles,
         Guid? effectiveTenantId,
-        bool isPlatformSuperAdmin,
-        bool isTenantSuperAdminInContext,
+        bool isPlatformSuperUser,
+        bool isTenantSuperUserInContext,
         string? activePreferenceTarget,
         string? redirectPath,
         bool mustChangePassword,
         string? subscriptionStatus,
         List<LandingResolutionCandidateTraceDto>? traces,
-        Guid? adminId = null,
+        Guid? userId = null,
         bool isImpersonating = false
     )
     {
         var isTenantContext = effectiveTenantId.HasValue;
-        var isSuperAdminImmune = isPlatformSuperAdmin || isTenantSuperAdminInContext;
+        var isSuperUserImmune = isPlatformSuperUser || isTenantSuperUserInContext;
 
         // Tier 0: Mandatory Auth & Billing Gates
         if (mustChangePassword)
@@ -72,16 +72,16 @@ public sealed partial class UserLandingResolutionService
             );
         }
 
-        // Tier 2: Enforced Role Landing (Platform & Tenant Super Admins are immune)
+        // Tier 2: Enforced Role Landing (Platform & Tenant Super Users are immune)
         var (enforcedWinner, skippedRoleFallback, skippedRoleReason) = SelectBestRoleCandidate(
             scopedRoles,
             evaluation,
             isTenantContext,
             enforcedOnly: true,
-            isSuperAdminImmune: isSuperAdminImmune,
+            isSuperUserImmune: isSuperUserImmune,
             traces,
             effectiveTenantId,
-            adminId,
+            userId,
             isImpersonating,
             this
         );
@@ -100,7 +100,7 @@ public sealed partial class UserLandingResolutionService
             );
         }
 
-        // Tier 3: Admin Personal Startup Preference
+        // Tier 3: User Personal Startup Preference
         var prefFallbackActive = false;
         string? prefFallbackReason = null;
         if (
@@ -116,9 +116,9 @@ public sealed partial class UserLandingResolutionService
                     true,
                     out var prefResolved,
                     out prefFallbackReason,
-                    isSuperAdminImmune,
+                    isSuperUserImmune,
                     effectiveTenantId,
-                    adminId,
+                    userId,
                     isImpersonating,
                     this
                 )
@@ -128,7 +128,7 @@ public sealed partial class UserLandingResolutionService
                     prefResolved.TargetKind,
                     prefResolved.Route,
                     prefResolved.WorkspaceKey,
-                    "AdminPreference",
+                    "UserPreference",
                     false,
                     null,
                     skippedRoleFallback || prefResolved.WasFallbackApplied,
@@ -139,20 +139,20 @@ public sealed partial class UserLandingResolutionService
             prefFallbackActive = true;
         }
 
-        // Tier 4: Deterministic Winning Role Default (Platform & Tenant Super Admins are immune
+        // Tier 4: Deterministic Winning Role Default (Platform & Tenant Super Users are immune
         // and fall through to Tier 5 cardinality resolution — /hub when multi-workspace — unless
         // they explicitly configure a Tier 3 personal startup preference such as "overview").
-        if (!isSuperAdminImmune)
+        if (!isSuperUserImmune)
         {
             var (defaultWinner, defaultRoleFallback, defaultRoleReason) = SelectBestRoleCandidate(
                 scopedRoles,
                 evaluation,
                 isTenantContext,
                 enforcedOnly: false,
-                isSuperAdminImmune: false,
+                isSuperUserImmune: false,
                 traces,
                 effectiveTenantId,
-                adminId,
+                userId,
                 isImpersonating,
                 this
             );
@@ -194,8 +194,8 @@ public sealed partial class UserLandingResolutionService
             isTenantContext,
             prefFallbackActive || skippedRoleFallback,
             prefFallbackReason ?? skippedRoleReason,
-            isSuperAdminImmune,
-            adminId,
+            isSuperUserImmune,
+            userId,
             effectiveTenantId,
             isImpersonating
         );

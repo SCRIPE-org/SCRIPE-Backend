@@ -17,14 +17,14 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         IdentityProviderEntity provider,
         AuthenticateExternalSamlUserCommand request,
         string? email,
-        Guid userId,
+        Guid customerAccountId,
         ExternalLogin? matchedLogin,
         bool needsLink,
         CancellationToken ct
     )
     {
-        var user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(userId, ct);
-        if (user is null || user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
+        var customerAccount = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(customerAccountId, ct);
+        if (customerAccount is null || customerAccount.IsDeleted || !customerAccount.IsActive || !customerAccount.IsAccountActivated)
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
@@ -32,8 +32,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         }
 
         if (
-            (provider.TenantId.HasValue && user.TenantId != provider.TenantId.Value)
-            || (request.TargetTenantId.HasValue && user.TenantId != request.TargetTenantId.Value)
+            (provider.TenantId.HasValue && customerAccount.TenantId != provider.TenantId.Value)
+            || (request.TargetTenantId.HasValue && customerAccount.TenantId != request.TargetTenantId.Value)
         )
         {
             return Result.Failure<SamlAuthResult>(
@@ -41,17 +41,17 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        if (user.Tenant is null || !user.Tenant.IsActive || user.Tenant.IsDeleted)
+        if (customerAccount.Tenant is null || !customerAccount.Tenant.IsActive || customerAccount.Tenant.IsDeleted)
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"])
             );
         }
 
-        if (user.Tenant is { IsSuspended: true })
+        if (customerAccount.Tenant is { IsSuspended: true })
         {
             var locKey =
-                user.Tenant.SuspensionType == "Canceled"
+                customerAccount.Tenant.SuspensionType == "Canceled"
                     ? "auth.tenantCanceled"
                     : "auth.tenantSuspended";
             return Result.Failure<SamlAuthResult>(
@@ -62,8 +62,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         if (
             !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
                 provider.TenantId,
-                user.TenantId,
-                user.Tenant,
+                customerAccount.TenantId,
+                customerAccount.Tenant,
                 _tenantRepository,
                 ct,
                 provider.Slug,
@@ -76,12 +76,12 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTime.UtcNow)
+        if (customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd.Value > DateTime.UtcNow)
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Unauthorized(
                     ErrorCodes.AccountLocked,
-                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, customerAccount.LockoutEnd)
                 )
             );
         }
@@ -90,7 +90,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         if (needsLink)
         {
             await _externalLoginRepository.AddAsync(
-                NewExternalLogin(provider, request, email, adminId: null, userId: user.Id),
+                NewExternalLogin(provider, request, email, userId: null, customerAccountId: customerAccount.Id),
                 ct
             );
         }
@@ -99,7 +99,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         {
             var issued = await _sessionIssuerService.IssueCustomerAccountSessionAsync(
                 new CustomerAccountSessionIssueRequest(
-                    CustomerAccount: user,
+                    CustomerAccount: customerAccount,
                     StaySignedIn: request.StaySignedIn,
                     IpAddress: request.IpAddress,
                     EnforceMfaChallenge: true,
@@ -147,8 +147,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                     IdentityProviderId: provider.Id.ToString("D"),
                     ReturnOrigin: request.ReturnOrigin,
                     ReturnPath: request.ReturnPath,
-                    TargetTenantId: user.TenantId,
-                    TargetTenantCode: user.Tenant?.Code ?? request.TargetTenantCode
+                    TargetTenantId: customerAccount.TenantId,
+                    TargetTenantCode: customerAccount.Tenant?.Code ?? request.TargetTenantCode
                 );
             }
 
@@ -156,7 +156,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 await _externalLoginRepository.MarkUsedAsync(matchedLogin.Id, provider.Id, now, ct);
 
             await TryLogSamlCustomerAccountAttemptAsync(
-                user.Username,
+                customerAccount.Username,
                 true,
                 $"SAML ({provider.Name})"
             );
@@ -178,15 +178,15 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 IdentityProviderId: provider.Id.ToString("D"),
                 ReturnOrigin: request.ReturnOrigin,
                 ReturnPath: request.ReturnPath,
-                TargetTenantId: user.TenantId,
-                TargetTenantCode: user.Tenant?.Code ?? request.TargetTenantCode
+                TargetTenantId: customerAccount.TenantId,
+                TargetTenantCode: customerAccount.Tenant?.Code ?? request.TargetTenantCode
             );
         }
 
         return await CompleteLegacySamlCustomerAccountSessionAsync(
             provider,
             request,
-            user,
+            customerAccount,
             matchedLogin,
             needsLink,
             now,

@@ -17,7 +17,7 @@ namespace CatalogPricing.Domain.PricingEngine;
 public enum PricingTier
 {
     /// <summary>Tier 1 (highest): an explicit, active <see cref="CandidateAgreementRate"/> for
-    /// this party and offering. Wins over everything else, including discounts — a negotiated
+    /// this contact and offering. Wins over everything else, including discounts — a negotiated
     /// agreement rate is a final rate, not a base a promotion further reduces.</summary>
     AgreementRate = 0,
 

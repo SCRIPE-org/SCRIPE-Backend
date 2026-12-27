@@ -32,9 +32,9 @@ namespace CustomFields.Application.ValueTypes;
 /// <see cref="IEntityReadAuthorizer.CanReadAsync"/> resolves its target through
 /// <see cref="IEntityExistenceRegistry"/> with <c>tenantId: null</c> and leans on that same ambient
 /// filter, so the inherited read gate does NOT fence a media value to the caller's tenant. This is
-/// the identical hazard that keeps <c>identity.admin</c> off
+/// the identical hazard that keeps <c>identity.user</c> off
 /// <see cref="UserReferenceValueTypeHandler"/>'s allowlist — read that comment; it names
-/// <c>Admin.TenantId</c>'s nullability as the disqualifying property, and
+/// <c>User.TenantId</c>'s nullability as the disqualifying property, and
 /// <c>MediaFile.TenantId</c> has it too.
 /// </para>
 ///
@@ -117,7 +117,7 @@ public sealed class FileValueTypeHandler : EntityReferenceValueTypeHandler
     /// is a search box, and a search box has a placeholder. A media reference has no free text to
     /// prompt for: whichever shape its control settles into — a picker over the record's own media,
     /// or an uploader that creates the file with the owner pair already set — nothing in it is a text
-    /// input a placeholder could fill, so declaring true would put a field in the admin catalog that
+    /// input a placeholder could fill, so declaring true would put a field in the user catalog that
     /// nothing consumes.
     /// </para>
     ///

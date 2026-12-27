@@ -75,7 +75,7 @@
 /// common case and because it explains an otherwise surprising consequence: every
 /// <c>IEntityLookupProvider</c> reads through its module's soft-delete-filtered repository, so a
 /// soft-deleted row is already unreachable to a reference and is therefore correctly treated as gone.
-/// Subscribers should NOT branch on this to keep a reference alive — a row an admin cannot see is not
+/// Subscribers should NOT branch on this to keep a reference alive — a row a user cannot see is not
 /// a row a reference may resolve to.
 /// </param>
 /// <summary>

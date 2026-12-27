@@ -30,7 +30,7 @@ public sealed class GetComplianceReportByIdQueryHandler(
             );
 
         if (
-            !currentUser.IsSystemProtectedAdmin
+            !currentUser.IsSystemProtectedUser
             && !currentUser.HasPermission("compliance_reports.view")
         )
         {
@@ -50,7 +50,7 @@ public sealed class GetComplianceReportByIdQueryHandler(
             !currentUser.ClaimTenantId.HasValue
             && !currentUser.EffectiveTenantId.HasValue
             && !currentUser.IsMembershipContext
-            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+            && (currentUser.IsSystemProtectedUser || currentUser.IsSuperUser);
 
         if (report.TenantId is null)
         {
@@ -59,7 +59,7 @@ public sealed class GetComplianceReportByIdQueryHandler(
                 return Result.Failure<ComplianceReportResponse>(
                     Error.Forbidden(
                         ErrorCodes.Forbidden,
-                        "Platform-wide compliance reports are restricted to platform administrators."
+                        "Platform-wide compliance reports are restricted to platform operators."
                     )
                 );
             }

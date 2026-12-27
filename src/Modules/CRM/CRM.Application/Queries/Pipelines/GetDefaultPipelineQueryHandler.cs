@@ -45,7 +45,7 @@ public sealed class GetDefaultPipelineQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.pipelines.read")
         )
         {
@@ -66,7 +66,7 @@ public sealed class GetDefaultPipelineQueryHandler
             ?? stages.FirstOrDefault(s =>
                 !string.IsNullOrWhiteSpace(s.RequiredExitFieldsJson)
                 && s.RequiredExitFieldsJson.Contains(
-                    "\"partyId\"",
+                    "\"canonicalContactId\"",
                     StringComparison.OrdinalIgnoreCase
                 )
             );
@@ -100,7 +100,7 @@ public sealed class GetDefaultPipelineQueryHandler
                     LabelAr: s.LabelAr,
                     ProbabilityPercent: s.ProbabilityPercent,
                     RequiredExitFields: requiredExitFields,
-                    RequiresVerifiedParty: s.RequiresVerifiedParty(proposalSortOrder),
+                    RequiresVerifiedContact: s.RequiresVerifiedContact(proposalSortOrder),
                     RowVersion: stageRowVersion,
                     StatusCategory: s.StatusCategory,
                     SlaTargetDays: s.SlaTargetDays,
@@ -200,7 +200,7 @@ public sealed class GetDefaultPipelineQueryHandler
                     ProbabilityPercent = 75,
                     StatusCategory = "in_progress",
                     SlaTargetDays = 14,
-                    RequiredExitFieldsJson = "[\"partyId\",\"estimatedAmount\"]",
+                    RequiredExitFieldsJson = "[\"canonicalContactId\",\"estimatedAmount\"]",
                 },
                 new()
                 {
@@ -214,7 +214,7 @@ public sealed class GetDefaultPipelineQueryHandler
                     ProbabilityPercent = 90,
                     StatusCategory = "in_progress",
                     SlaTargetDays = 21,
-                    RequiredExitFieldsJson = "[\"partyId\",\"targetCloseDate\"]",
+                    RequiredExitFieldsJson = "[\"canonicalContactId\",\"targetCloseDate\"]",
                 },
             },
         };

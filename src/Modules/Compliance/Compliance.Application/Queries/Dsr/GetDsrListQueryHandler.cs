@@ -34,7 +34,7 @@ public sealed class GetDsrListQueryHandler(
         }
 
         if (
-            !currentUser.IsSystemProtectedAdmin && !currentUser.HasPermission("compliance_dsr.view")
+            !currentUser.IsSystemProtectedUser && !currentUser.HasPermission("compliance_dsr.view")
         )
         {
             return Result.Failure<PagedResult<DsrListResponse>>(
@@ -49,7 +49,7 @@ public sealed class GetDsrListQueryHandler(
             !currentUser.ClaimTenantId.HasValue
             && !currentUser.EffectiveTenantId.HasValue
             && !currentUser.IsMembershipContext
-            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+            && (currentUser.IsSystemProtectedUser || currentUser.IsSuperUser);
 
         var callerTenantId = currentUser.EffectiveTenantId
             ?? currentUser.ClaimTenantId
@@ -64,7 +64,7 @@ public sealed class GetDsrListQueryHandler(
             return Result.Failure<PagedResult<DsrListResponse>>(
                 Error.Forbidden(
                     ErrorCodes.Forbidden,
-                    "Cross-tenant DSR listing requires platform administrator access."
+                    "Cross-tenant DSR listing requires platform operator access."
                 )
             );
         }

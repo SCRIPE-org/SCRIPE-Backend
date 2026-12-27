@@ -65,7 +65,7 @@ public sealed class GetTenantHierarchyQueryHandler
     {
         if (
             !_currentUser.HasPermission("tenants.view")
-            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue)
+            || (!_currentUser.IsSystemProtectedUser && !_currentUser.ClaimTenantId.HasValue)
         )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
@@ -117,9 +117,9 @@ public sealed class GetTenantHierarchyQueryHandler
                 return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
             }
         }
-        else if (_currentUser.TenantId.HasValue && !_currentUser.IsSystemProtectedAdmin)
+        else if (_currentUser.TenantId.HasValue && !_currentUser.IsSystemProtectedUser)
         {
-            // Non-super admin without explicit root should see their own tenant as root
+            // Non-super user without explicit root should see their own tenant as root
             rootId = _currentUser.TenantId.Value;
         }
 

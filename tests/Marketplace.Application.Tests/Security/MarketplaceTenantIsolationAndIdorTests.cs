@@ -15,7 +15,7 @@ namespace Marketplace.Application.Tests.Security;
 /// <summary>
 /// Regression tests verifying tenant/developer ownership checks (D4 <see cref="ErrorType.NotFound"/>
 /// on cross-tenant lookups and mutations), <c>developerprofile.StripeConnectAccountId</c> FLS and
-/// permission gating, and platform-admin review/payout scoping across Marketplace handlers.
+/// permission gating, and platform-user review/payout scoping across Marketplace handlers.
 /// </summary>
 public sealed class MarketplaceTenantIsolationAndIdorTests
 {
@@ -24,7 +24,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
 
     private static ICurrentUser CreateUser(
         Guid? tenantId,
-        bool isSystemProtectedAdmin = false,
+        bool isSystemProtectedUser = false,
         bool canViewPayouts = false,
         bool restrictStripeConnect = false
     )
@@ -33,7 +33,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
         user.TenantId.Returns(tenantId);
         user.EffectiveTenantId.Returns(tenantId);
         user.ContextTenantId.Returns((Guid?)null);
-        user.IsSystemProtectedAdmin.Returns(isSystemProtectedAdmin);
+        user.IsSystemProtectedUser.Returns(isSystemProtectedUser);
         user.HasPermission("developerpayouts.view").Returns(canViewPayouts);
         user.RestrictedFields.Returns(
             restrictStripeConnect
@@ -88,7 +88,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
             {
                 CreateUser(TenantB),
                 CreateUser(null),
-                CreateUser(null, isSystemProtectedAdmin: true),
+                CreateUser(null, isSystemProtectedUser: true),
             }
         )
         {
@@ -148,13 +148,13 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
         ownerOk.IsSuccess.Should().BeTrue();
         ownerOk.Value.StripeConnectAccountId.Should().Be("acct_live_secret");
 
-        var platformAdmin = await new GetDeveloperProfileByIdQueryHandler(
+        var platformUser = await new GetDeveloperProfileByIdQueryHandler(
             repo,
             enc,
-            CreateUser(null, isSystemProtectedAdmin: true)
+            CreateUser(null, isSystemProtectedUser: true)
         ).Handle(new GetDeveloperProfileByIdQuery(profile.Id), CancellationToken.None);
-        platformAdmin.IsSuccess.Should().BeTrue();
-        platformAdmin.Value.StripeConnectAccountId.Should().Be("acct_live_secret");
+        platformUser.IsSuccess.Should().BeTrue();
+        platformUser.Value.StripeConnectAccountId.Should().Be("acct_live_secret");
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
     }
 
     [Fact]
-    public async Task GetDeveloperProfiles_ScopesToCallerTenant_AndRejectsTenantlessNonAdmin()
+    public async Task GetDeveloperProfiles_ScopesToCallerTenant_AndRejectsTenantlessNonUser()
     {
         var repo = Substitute.For<IDeveloperProfileRepository>();
         repo.GetPagedAsync(1, 20, null, Arg.Any<CancellationToken>(), Arg.Any<Guid?>())
@@ -218,7 +218,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
         var platformRes = await new GetDeveloperProfilesQueryHandler(
             repo,
             enc,
-            CreateUser(null, isSystemProtectedAdmin: true)
+            CreateUser(null, isSystemProtectedUser: true)
         ).Handle(new GetDeveloperProfilesQuery(1, 20, null), CancellationToken.None);
         platformRes.IsSuccess.Should().BeTrue();
         await repo.Received(1).GetPagedAsync(1, 20, null, Arg.Any<CancellationToken>(), null);
@@ -364,7 +364,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
             subRepo,
             devRepo,
             enc,
-            CreateUser(null, isSystemProtectedAdmin: true)
+            CreateUser(null, isSystemProtectedUser: true)
         ).Handle(new GetAppSubmissionByIdQuery(submissionA.Id), CancellationToken.None);
         platformDetail.IsSuccess.Should().BeTrue();
         await devRepo.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
@@ -426,7 +426,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
     }
 
     [Fact]
-    public async Task PlatformOnlyVerificationAndSubmissionReview_RejectTenantAdmins_AndAllowPlatformAdmin()
+    public async Task PlatformOnlyVerificationAndSubmissionReview_RejectTenantUsers_AndAllowPlatformUser()
     {
         var profile = CreateProfile(TenantA);
         var submission = new AppSubmission
@@ -449,11 +449,11 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
         listingRepo
             .GetByIdAsync(submission.AppListingId, Arg.Any<CancellationToken>())
             .Returns(new AppListing { Id = submission.AppListingId });
-        var tenantAdmin = CreateUser(TenantA, isSystemProtectedAdmin: false);
-        var platformAdmin = CreateUser(null, isSystemProtectedAdmin: true);
+        var tenantUser = CreateUser(TenantA, isSystemProtectedUser: false);
+        var platformUser = CreateUser(null, isSystemProtectedUser: true);
 
         (
-            await new VerifyDeveloperCommandHandler(devRepo, tenantAdmin, uow).Handle(
+            await new VerifyDeveloperCommandHandler(devRepo, tenantUser, uow).Handle(
                 new VerifyDeveloperCommand(profile.Id),
                 CancellationToken.None
             )
@@ -465,7 +465,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
                 subRepo,
                 taskRepo,
                 listingRepo,
-                tenantAdmin,
+                tenantUser,
                 uow,
                 events
             ).Handle(new ApproveSubmissionCommand(submission.Id, "ok"), CancellationToken.None)
@@ -476,7 +476,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
             await new RejectSubmissionCommandHandler(
                 subRepo,
                 taskRepo,
-                tenantAdmin,
+                tenantUser,
                 uow,
                 events
             ).Handle(new RejectSubmissionCommand(submission.Id, "no"), CancellationToken.None)
@@ -484,7 +484,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
             .Error.Type.Should()
             .Be(ErrorType.Forbidden);
         (
-            await new RequestRevisionsCommandHandler(subRepo, taskRepo, tenantAdmin, uow).Handle(
+            await new RequestRevisionsCommandHandler(subRepo, taskRepo, tenantUser, uow).Handle(
                 new RequestRevisionsCommand(submission.Id, "fix"),
                 CancellationToken.None
             )
@@ -494,7 +494,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
         await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
 
         (
-            await new VerifyDeveloperCommandHandler(devRepo, platformAdmin, uow).Handle(
+            await new VerifyDeveloperCommandHandler(devRepo, platformUser, uow).Handle(
                 new VerifyDeveloperCommand(profile.Id),
                 CancellationToken.None
             )
@@ -506,7 +506,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
                 subRepo,
                 taskRepo,
                 listingRepo,
-                platformAdmin,
+                platformUser,
                 uow,
                 events
             ).Handle(new ApproveSubmissionCommand(submission.Id, "ok"), CancellationToken.None)
@@ -516,7 +516,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
     }
 
     [Fact]
-    public async Task GlobalCategoryMutations_RejectTenantAdmins_AndAllowPlatformAdmin()
+    public async Task GlobalCategoryMutations_RejectTenantUsers_AndAllowPlatformUser()
     {
         var category = new AppCategory
         {
@@ -528,11 +528,11 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
         var repo = Substitute.For<IAppCategoryRepository>();
         var uow = Substitute.For<IMarketplaceUnitOfWork>();
         repo.GetByIdAsync(category.Id, Arg.Any<CancellationToken>()).Returns(category);
-        var tenantAdmin = CreateUser(TenantA, isSystemProtectedAdmin: false);
-        var platformAdmin = CreateUser(null, isSystemProtectedAdmin: true);
+        var tenantUser = CreateUser(TenantA, isSystemProtectedUser: false);
+        var platformUser = CreateUser(null, isSystemProtectedUser: true);
 
         (
-            await new CreateAppCategoryCommandHandler(repo, tenantAdmin, uow).Handle(
+            await new CreateAppCategoryCommandHandler(repo, tenantUser, uow).Handle(
                 new CreateAppCategoryCommand("New", "جديد", "new-slug", "tag", "desc", 1),
                 CancellationToken.None
             )
@@ -540,7 +540,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
             .Error.Type.Should()
             .Be(ErrorType.Forbidden);
         (
-            await new UpdateAppCategoryCommandHandler(repo, tenantAdmin, uow).Handle(
+            await new UpdateAppCategoryCommandHandler(repo, tenantUser, uow).Handle(
                 new UpdateAppCategoryCommand(
                     category.Id,
                     "New",
@@ -556,7 +556,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
             .Error.Type.Should()
             .Be(ErrorType.Forbidden);
         (
-            await new DeleteAppCategoryCommandHandler(repo, tenantAdmin, uow).Handle(
+            await new DeleteAppCategoryCommandHandler(repo, tenantUser, uow).Handle(
                 new DeleteAppCategoryCommand(category.Id),
                 CancellationToken.None
             )
@@ -566,7 +566,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
         await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
 
         (
-            await new CreateAppCategoryCommandHandler(repo, platformAdmin, uow).Handle(
+            await new CreateAppCategoryCommandHandler(repo, platformUser, uow).Handle(
                 new CreateAppCategoryCommand("New", "جديد", "new-slug", "tag", "desc", 1),
                 CancellationToken.None
             )
@@ -574,7 +574,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
             .IsSuccess.Should()
             .BeTrue();
         (
-            await new UpdateAppCategoryCommandHandler(repo, platformAdmin, uow).Handle(
+            await new UpdateAppCategoryCommandHandler(repo, platformUser, uow).Handle(
                 new UpdateAppCategoryCommand(
                     category.Id,
                     "New",
@@ -590,7 +590,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
             .IsSuccess.Should()
             .BeTrue();
         (
-            await new DeleteAppCategoryCommandHandler(repo, platformAdmin, uow).Handle(
+            await new DeleteAppCategoryCommandHandler(repo, platformUser, uow).Handle(
                 new DeleteAppCategoryCommand(category.Id),
                 CancellationToken.None
             )
@@ -649,7 +649,7 @@ public sealed class MarketplaceTenantIsolationAndIdorTests
             await new DeleteAppReviewCommandHandler(
                 reviewRepo,
                 listingRepo,
-                CreateUser(null, isSystemProtectedAdmin: true),
+                CreateUser(null, isSystemProtectedUser: true),
                 uow
             ).Handle(new DeleteAppReviewCommand(review.Id), CancellationToken.None)
         )

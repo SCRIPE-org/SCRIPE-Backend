@@ -19,24 +19,24 @@ public static class AccountPrincipalTypes
 
     /// <summary>
     /// Validates that <paramref name="principal"/> carries exactly one <see cref="ClaimName"/>
-    /// claim paired consistently with exactly one <c>admin</c> flag, rejecting legacy
-    /// <c>admin</c> family strings, pre-cutover <c>user</c> customer tokens, and customer
+    /// claim paired consistently with exactly one <c>operational_user</c> flag, rejecting obsolete
+    /// principal family strings, pre-cutover <c>user</c> customer tokens, and customer
     /// impersonation claims.
     /// </summary>
-    public static bool TryReadSessionPrincipal(ClaimsPrincipal? principal, out bool isAdmin)
+    public static bool TryReadSessionPrincipal(ClaimsPrincipal? principal, out bool isOperationalUser)
     {
-        isAdmin = false;
+        isOperationalUser = false;
         if (
             principal is null
             || principal.FindAll(ClaimName).ToArray() is not [var family]
-            || principal.FindAll("admin").ToArray() is not [var flag]
+            || principal.FindAll("operational_user").ToArray() is not [var flag]
         )
         {
             return false;
         }
 
-        isAdmin = family.Value == User;
-        return isAdmin
+        isOperationalUser = family.Value == User;
+        return isOperationalUser
             ? flag.Value == "true"
             : family.Value == CustomerAccount
                 && flag.Value == "false"
@@ -45,8 +45,8 @@ public static class AccountPrincipalTypes
 
     /// <summary>
     /// Defense-in-depth gate for operational authorization policies: requires either an
-    /// unambiguous operational user principal (<c>principal_type="user"</c> + <c>admin="true"</c>)
-    /// or a machine API-key principal (<c>auth_method="api_key"</c> + <c>admin="true"</c> with no
+    /// unambiguous operational user principal (<c>principal_type="user"</c> + <c>operational_user="true"</c>)
+    /// or a machine API-key principal (<c>auth_method="api_key"</c> + <c>operational_user="true"</c> with no
     /// <c>principal_type</c> claim).
     /// </summary>
     public static bool HasOperationalUserOrApiKeyClaim(ClaimsPrincipal? principal)
@@ -54,7 +54,7 @@ public static class AccountPrincipalTypes
         if (principal is null)
             return false;
 
-        if (principal.FindAll("admin").ToArray() is not [{ Value: "true" }])
+        if (principal.FindAll("operational_user").ToArray() is not [{ Value: "true" }])
             return false;
 
         var familyClaims = principal.FindAll(ClaimName).ToArray();

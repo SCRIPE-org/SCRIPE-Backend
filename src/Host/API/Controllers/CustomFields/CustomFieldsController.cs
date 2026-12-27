@@ -24,7 +24,7 @@ namespace API.Controllers;
 [BelongsToModule("CustomFields")]
 [API.Filters.Resource("custom-fields")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class CustomFieldsController : ControllerBase
 {
@@ -252,7 +252,7 @@ public class CustomFieldsController : ControllerBase
     /// <para>
     /// Two-phase and refuses rather than partially converting. The handler first walks every value
     /// writing nothing; if one row cannot convert, the whole change is refused and the offending rows
-    /// are returned identified by their OWNER record, which is the only thing an admin can open. Only a
+    /// are returned identified by their OWNER record, which is the only thing a user can open. Only a
     /// completely clean check proceeds to write.
     /// </para>
     ///
@@ -264,7 +264,7 @@ public class CustomFieldsController : ControllerBase
     /// </para>
     ///
     /// <para>
-    /// SuperAdmin only, re-checked in the handler. The response carries a <c>jobRunId</c> which is the
+    /// SuperUser only, re-checked in the handler. The response carries a <c>jobRunId</c> which is the
     /// ONLY way to roll the change back — there is no way to list or discover runs, so a caller either
     /// keeps the handle from the operation they performed or cannot undo it.
     /// </para>
@@ -416,7 +416,7 @@ public class CustomFieldsController : ControllerBase
     /// </para>
     ///
     /// <para>
-    /// Returns 403 for a platform-owned field unless the caller is a platform Super Admin, and 500
+    /// Returns 403 for a platform-owned field unless the caller is a platform Super User, and 500
     /// with <c>SYSTEM_MODULE_DEPENDENCY_UNAVAILABLE</c> when this service is deployed without the
     /// module that hosts the audit store — in which case no history was captured either.
     /// </para>

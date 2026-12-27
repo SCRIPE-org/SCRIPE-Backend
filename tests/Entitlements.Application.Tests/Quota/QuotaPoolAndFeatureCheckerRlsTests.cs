@@ -226,7 +226,7 @@ public sealed class QuotaPoolAndFeatureCheckerRlsTests
     }
 
     [Fact]
-    public async Task SubscriptionDashboardProvider_ElevatesPlatformCrossTenantOnlyForPlatformAdmin()
+    public async Task SubscriptionDashboardProvider_ElevatesPlatformCrossTenantOnlyForPlatformUser()
     {
         var repo = Substitute.For<ISubscriptionRepository>();
         repo.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([]);
@@ -235,7 +235,7 @@ public sealed class QuotaPoolAndFeatureCheckerRlsTests
         var handle = Substitute.For<IDisposable>();
         elevation.Begin(Arg.Any<RlsElevationReason>(), Arg.Any<string>()).Returns(handle);
 
-        var caller = FakeCurrentUser.SystemProtectedAdmin().WithId(Guid.NewGuid());
+        var caller = FakeCurrentUser.SystemProtectedUser().WithId(Guid.NewGuid());
         var sut = new SubscriptionDashboardProviderImpl(repo, caller, null, elevation);
 
         await sut.GetKpisAsync(null, CancellationToken.None);

@@ -28,8 +28,8 @@ public sealed class ContactLookupReader(
     {
         var entityTypeKey = type switch
         {
-            ContactType.Person => PersonProfileLookupProvider.PartyPersonKey,
-            ContactType.Organization => OrganizationProfileLookupProvider.PartyOrganizationKey,
+            ContactType.Person => PersonProfileLookupProvider.ContactPersonKey,
+            ContactType.Organization => OrganizationProfileLookupProvider.ContactOrganizationKey,
             _ => null,
         };
         if (entityTypeKey is null)
@@ -107,24 +107,24 @@ public sealed class ContactLookupReader(
                 context
                     .Contacts.IgnoreQueryFilters()
                     .AsNoTracking()
-                    .Where(party =>
-                        party.TenantId == tenantId
-                        && !party.IsDeleted
-                        && party.IsActive
-                        && party.Type == ContactType.Person
+                    .Where(contact =>
+                        contact.TenantId == tenantId
+                        && !contact.IsDeleted
+                        && contact.IsActive
+                        && contact.Type == ContactType.Person
                     ),
                 person => person.ContactId,
-                party => party.Id,
-                (person, party) =>
+                contact => contact.Id,
+                (person, contact) =>
                     new ContactMatch(
                         person.Id,
                         new ContactLookupRecord(
-                            party.Id,
-                            party.Type,
-                            party.DisplayName,
+                            contact.Id,
+                            contact.Type,
+                            contact.DisplayName,
                             person.FullName,
                             null,
-                            party.CreatedAt
+                            contact.CreatedAt
                         )
                     )
             )
@@ -148,24 +148,24 @@ public sealed class ContactLookupReader(
                 context
                     .Contacts.IgnoreQueryFilters()
                     .AsNoTracking()
-                    .Where(party =>
-                        party.TenantId == tenantId
-                        && !party.IsDeleted
-                        && party.IsActive
-                        && party.Type == ContactType.Organization
+                    .Where(contact =>
+                        contact.TenantId == tenantId
+                        && !contact.IsDeleted
+                        && contact.IsActive
+                        && contact.Type == ContactType.Organization
                     ),
                 organization => organization.ContactId,
-                party => party.Id,
-                (organization, party) =>
+                contact => contact.Id,
+                (organization, contact) =>
                     new ContactMatch(
                         organization.Id,
                         new ContactLookupRecord(
-                            party.Id,
-                            party.Type,
-                            party.DisplayName,
+                            contact.Id,
+                            contact.Type,
+                            contact.DisplayName,
                             null,
                             organization.LegalName,
-                            party.CreatedAt
+                            contact.CreatedAt
                         )
                     )
             )

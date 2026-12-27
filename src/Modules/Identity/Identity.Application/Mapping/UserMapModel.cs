@@ -3,34 +3,34 @@ using Identity.Application.DTOs.User;
 namespace Identity.Application.Mapping;
 
 /// <summary>
-/// Flat Admin projection model structured for zero-allocation compile-time mapping via AstraFlow [AstraGenerateMapping].
+/// Flat User projection model structured for zero-allocation compile-time mapping via AstraFlow [AstraGenerateMapping].
 /// Sensitive credential-lifecycle metadata (password expiry / reset flags) are excluded from generated mappings
 /// per AFM001 sensitive-member rules and applied explicitly in <see cref="UserMaps.ToResponse"/>.
 /// </summary>
 public sealed class UserMapModel
 {
-    /// <summary>Gets or sets the encrypted admin identifier.</summary>
+    /// <summary>Gets or sets the encrypted user identifier.</summary>
     public string Id { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the admin username.</summary>
+    /// <summary>Gets or sets the operational username.</summary>
     public string Username { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the admin first name.</summary>
+    /// <summary>Gets or sets the user first name.</summary>
     public string? FirstName { get; set; }
 
-    /// <summary>Gets or sets the admin last name.</summary>
+    /// <summary>Gets or sets the user last name.</summary>
     public string? LastName { get; set; }
 
-    /// <summary>Gets or sets the admin phone number.</summary>
+    /// <summary>Gets or sets the user phone number.</summary>
     public string? PhoneNumber { get; set; }
 
-    /// <summary>Gets or sets the admin email address.</summary>
+    /// <summary>Gets or sets the user email address.</summary>
     public string? Email { get; set; }
 
     /// <summary>Gets or sets the profile image URL.</summary>
     public string? ProfileImageUrl { get; set; }
 
-    /// <summary>Gets or sets whether the admin account is active.</summary>
+    /// <summary>Gets or sets whether the user account is active.</summary>
     public bool IsActive { get; set; }
 
     /// <summary>Gets or sets the UTC timestamp of the last login.</summary>
@@ -42,7 +42,7 @@ public sealed class UserMapModel
     /// <summary>Gets or sets the UTC timestamp of the last modification.</summary>
     public DateTime? ModifiedAt { get; set; }
 
-    /// <summary>Gets or sets internal notes for the admin.</summary>
+    /// <summary>Gets or sets internal notes for the user.</summary>
     public string? Notes { get; set; }
 
     /// <summary>Gets or sets assigned roles.</summary>
@@ -57,10 +57,10 @@ public sealed class UserMapModel
     /// <summary>Gets or sets the tenant display name.</summary>
     public string? TenantName { get; set; }
 
-    /// <summary>Gets or sets whether the admin is a platform super admin.</summary>
-    public bool IsSuperAdmin { get; set; }
+    /// <summary>Gets or sets whether the user is a platform super user.</summary>
+    public bool IsSuperUser { get; set; }
 
-    /// <summary>Gets or sets whether the admin is a protected guardian account.</summary>
+    /// <summary>Gets or sets whether the user is a protected guardian account.</summary>
     public bool IsProtected { get; set; }
 
     /// <summary>Gets or sets whether account activation has been completed.</summary>
@@ -78,7 +78,7 @@ public sealed class UserMapModel
     /// <summary>Gets or sets the operational staff code.</summary>
     public string? StaffCode { get; set; }
 
-    /// <summary>Gets or sets the admin biography.</summary>
+    /// <summary>Gets or sets the user biography.</summary>
     public string? Bio { get; set; }
 
     /// <summary>Gets or sets the club affiliation display label.</summary>
@@ -90,12 +90,12 @@ public sealed class UserMapModel
     /// <summary>Gets or sets the current edition display name.</summary>
     public string? EditionName { get; set; }
 
-    /// <summary>Gets or sets whether the admin is available for operations.</summary>
+    /// <summary>Gets or sets whether the user is available for operations.</summary>
     public bool IsAvailableForOperations { get; set; }
 
     /// <summary>Gets or sets the computed security posture score.</summary>
     public int SecurityScore { get; set; }
 
-    /// <summary>Gets or sets serialized administrator settings JSON.</summary>
-    public string? AdminSettingsJson { get; set; }
+    /// <summary>Gets or sets serialized operator settings JSON.</summary>
+    public string? UserSettingsJson { get; set; }
 }

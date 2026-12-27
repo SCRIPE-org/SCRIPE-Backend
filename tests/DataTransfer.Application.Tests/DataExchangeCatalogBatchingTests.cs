@@ -104,7 +104,7 @@ public sealed class DataExchangeCatalogBatchingTests
                         RequiredCreatePermission: "crm.contacts.create",
                         RequiredUpdatePermission: "crm.contacts.update",
                         RequiredViewPermission: "crm.contacts.view",
-                        QuotaResourceType: "Parties",
+                        QuotaResourceType: "Contacts",
                         SupportsBulkAutoCreateLookup: false,
                         SupportsIdentityOnboardingModes: false,
                         SupportedModes:
@@ -151,7 +151,7 @@ public sealed class DataExchangeCatalogBatchingTests
                         RequiredCreatePermission: "crm.accounts.create",
                         RequiredUpdatePermission: "crm.accounts.update",
                         RequiredViewPermission: "crm.accounts.view",
-                        QuotaResourceType: "Parties",
+                        QuotaResourceType: "Contacts",
                         SupportsBulkAutoCreateLookup: false,
                         SupportsIdentityOnboardingModes: false,
                         SupportedModes:
@@ -218,7 +218,7 @@ public sealed class DataExchangeCatalogBatchingTests
                 new Dictionary<string, QuotaStatusSnapshot>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["crm-lead"] = new QuotaStatusSnapshot(false, 0, 0, -1, int.MaxValue),
-                    ["Parties"] = new QuotaStatusSnapshot(true, 28, 2, 100, 70),
+                    ["Contacts"] = new QuotaStatusSnapshot(true, 28, 2, 100, 70),
                 }
             );
 
@@ -262,7 +262,7 @@ public sealed class DataExchangeCatalogBatchingTests
     }
 
     [Fact]
-    public async Task ListEntities_AndGetDescriptor_ZeroEnsureCounterWrites_BatchesQuotas_AndDeduplicatesSharedParties()
+    public async Task ListEntities_AndGetDescriptor_ZeroEnsureCounterWrites_BatchesQuotas_AndDeduplicatesSharedContacts()
     {
         var tenantId = Guid.NewGuid();
         var (orchestrator, features, quotas, leads, contacts, accounts) = CreateOrchestrator(
@@ -319,8 +319,8 @@ public sealed class DataExchangeCatalogBatchingTests
             .DidNotReceive()
             .GetCurrentUsageCountAsync(tenantId, Arg.Any<CancellationToken>());
 
-        // Shared "Parties" live usage count executes ONCE across crm.contact + crm.account
-        var totalPartyCalls =
+        // Shared "Contacts" live usage count executes ONCE across crm.contact + crm.account
+        var totalContactCalls =
             contacts
                 .ReceivedCalls()
                 .Count(c =>
@@ -333,7 +333,7 @@ public sealed class DataExchangeCatalogBatchingTests
                     c.GetMethodInfo().Name
                     == nameof(IEntityDataExchangeProvider.GetCurrentUsageCountAsync)
                 );
-        totalPartyCalls.Should().Be(1);
+        totalContactCalls.Should().Be(1);
 
         // Descriptor endpoint also executes 0 EnsureCounterAsync writes
         var descResult = await orchestrator.GetEntityDescriptorAsync(
@@ -432,7 +432,7 @@ public sealed class DataExchangeCatalogBatchingTests
                 new Dictionary<string, QuotaStatusSnapshot>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["crm-lead"] = new QuotaStatusSnapshot(false, 0, 0, -1, int.MaxValue),
-                    ["Parties"] = new QuotaStatusSnapshot(true, 9, 0, 10, 1),
+                    ["Contacts"] = new QuotaStatusSnapshot(true, 9, 0, 10, 1),
                 }
             );
 
@@ -464,7 +464,7 @@ public sealed class DataExchangeCatalogBatchingTests
                 new Dictionary<string, QuotaStatusSnapshot>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["crm-lead"] = new QuotaStatusSnapshot(false, 0, 0, -1, int.MaxValue),
-                    ["Parties"] = new QuotaStatusSnapshot(
+                    ["Contacts"] = new QuotaStatusSnapshot(
                         IsEnforced: true,
                         Used: 9,
                         Reserved: 0,
@@ -507,7 +507,7 @@ public sealed class DataExchangeCatalogBatchingTests
                 new Dictionary<string, QuotaStatusSnapshot>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["crm-lead"] = new QuotaStatusSnapshot(true, 50, 0, 50, 0),
-                    ["Parties"] = new QuotaStatusSnapshot(false, 0, 0, -1, int.MaxValue),
+                    ["Contacts"] = new QuotaStatusSnapshot(false, 0, 0, -1, int.MaxValue),
                 }
             );
 
@@ -552,7 +552,7 @@ public sealed class DataExchangeCatalogBatchingTests
                         PoolMax: 50,
                         PoolUsage: 49
                     ),
-                    ["Parties"] = new QuotaStatusSnapshot(false, 0, 0, -1, int.MaxValue),
+                    ["Contacts"] = new QuotaStatusSnapshot(false, 0, 0, -1, int.MaxValue),
                 }
             );
 
@@ -588,7 +588,7 @@ public sealed class DataExchangeCatalogBatchingTests
             )
             .Returns((IReadOnlyDictionary<string, QuotaStatusSnapshot>?)null);
         quotas
-            .GetQuotaStatusAsync(tenantId, "Parties", Arg.Any<CancellationToken>())
+            .GetQuotaStatusAsync(tenantId, "Contacts", Arg.Any<CancellationToken>())
             .Returns(
                 new QuotaStatusSnapshot(
                     IsEnforced: true,

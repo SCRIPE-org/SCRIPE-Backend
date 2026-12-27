@@ -4,24 +4,24 @@ namespace Core.Application.Abstractions.Seeding;
 /// Immutable definition of a single permission, provided by an IModulePermissionProvider.
 /// Represents one unique Resource + Action pair with full metadata for display and filtering.
 /// </summary>
-/// <param name="Resource">Resource key (kebab-case plural noun, e.g. "admins", "crm-contacts").</param>
+/// <param name="Resource">Resource key (kebab-case plural noun, e.g. "users", "crm-contacts").</param>
 /// <param name="Action">Action key (e.g. "view", "create", "update", "delete").</param>
 /// <param name="DescriptionEn">English description shown in the permissions UI.</param>
 /// <param name="DescriptionAr">Arabic description shown in the permissions UI.</param>
 /// <param name="NameEn">Short English display name.</param>
 /// <param name="NameAr">Short Arabic display name.</param>
-/// <param name="Category">Optional UI grouping category (e.g. "Admin Management").</param>
+/// <param name="Category">Optional UI grouping category (e.g. "User Management").</param>
 /// <param name="RequiredModule">Module name that must be active for this permission to be relevant.</param>
 /// <param name="RequiredFeature">Feature flag key that must be enabled for this permission to be usable.</param>
 /// <param name="PlatformOnly">
 /// When true, never auto-granted to a tenant's own role regardless of RequiredFeature/module
-/// matching — reachable only through an explicit platform-admin role assignment. Set this on
+/// matching — reachable only through an explicit platform-user role assignment. Set this on
 /// permissions that manage data across ALL tenants, not a tenant's own self-service data.
 /// </param>
 /// <param name="DefaultRoles">Role codes that receive this permission automatically when tenant roles are bootstrapped.</param>
 /// <param name="RequiredAnyFeatures">
 /// Optional list of alternative feature flags where any single enabled (<c>"true"</c>) feature
-/// satisfies the permission gate (used when a permission spans platform admin and vendor portals).
+/// satisfies the permission gate (used when a permission spans platform user and vendor portals).
 /// When provided, <paramref name="RequiredFeature"/> should hold the primary canonical feature key.
 /// </param>
 /// <param name="IsGloballyAvailable">

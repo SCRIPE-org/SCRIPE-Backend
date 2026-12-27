@@ -21,7 +21,7 @@ namespace API.Controllers;
 
 /// <summary>
 /// Tenant Feature Definition management — the Feature Catalog for Tier 2 plans.
-/// Admin-only: tenants manage their own feature definitions.
+/// User-only: tenants manage their own feature definitions.
 /// TenantId resolved from JWT context.
 /// </summary>
 [ApiController]
@@ -30,7 +30,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [API.Filters.Resource("tenant_feature_definitions")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class TenantFeatureDefinitionsController : ControllerBase
 {

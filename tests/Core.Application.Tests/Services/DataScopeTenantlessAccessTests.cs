@@ -12,7 +12,7 @@ public sealed class DataScopeTenantlessAccessTests
     public async Task TenantlessNonProtectedPrincipalGetsNoTenantIdsEvenWithAllTenantsPermissionScope()
     {
         var user = Substitute.For<ICurrentUser>();
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.ClaimTenantId.Returns((Guid?)null);
         user.TenantId.Returns((Guid?)null);
         user.PermissionScopes.Returns(
@@ -31,7 +31,7 @@ public sealed class DataScopeTenantlessAccessTests
     public async Task SystemProtectedPrincipalRetainsUnrestrictedTenantScope()
     {
         var user = Substitute.For<ICurrentUser>();
-        user.IsSystemProtectedAdmin.Returns(true);
+        user.IsSystemProtectedUser.Returns(true);
         user.ClaimTenantId.Returns((Guid?)null);
         user.TenantId.Returns((Guid?)null);
         var service = new DataScopeService(user);
@@ -47,7 +47,7 @@ public sealed class DataScopeTenantlessAccessTests
     {
         var contextTenantId = Guid.NewGuid();
         var user = Substitute.For<ICurrentUser>();
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.ClaimTenantId.Returns((Guid?)null);
         user.TenantId.Returns((Guid?)null);
         user.ContextTenantId.Returns(contextTenantId);
@@ -65,7 +65,7 @@ public sealed class DataScopeTenantlessAccessTests
     {
         var contextTenantId = Guid.NewGuid();
         var user = Substitute.For<ICurrentUser>();
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.ClaimTenantId.Returns(contextTenantId);
         user.TenantId.Returns(contextTenantId);
         user.ContextTenantId.Returns(contextTenantId);

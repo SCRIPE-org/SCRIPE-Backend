@@ -11,10 +11,10 @@ using Entity = Entities.CustomerAgreementRate;
 /// </summary>
 public interface ICustomerAgreementRateRepository : IRepository<Entity, Guid>
 {
-    /// <summary>Negotiated rates for a given party and offering (there may be more than one across
+    /// <summary>Negotiated rates for a given contact and offering (there may be more than one across
     /// different effective windows — the caller resolves which is effective as of a given instant).</summary>
-    Task<IReadOnlyList<Entity>> GetByPartyAndOfferingAsync(
-        Guid partyId,
+    Task<IReadOnlyList<Entity>> GetByContactAndOfferingAsync(
+        Guid contactId,
         Guid offeringId,
         CancellationToken ct = default
     );

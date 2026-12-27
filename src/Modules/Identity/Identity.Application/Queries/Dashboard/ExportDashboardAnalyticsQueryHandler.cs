@@ -57,7 +57,7 @@ public sealed class ExportDashboardAnalyticsQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && (
                 !_currentUser.HasPermission("dashboard.view")
                 || !_currentUser.HasPermission("audit.export")

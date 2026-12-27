@@ -15,11 +15,11 @@ public sealed class ContactProfileSecurityTests
     [Fact]
     public async Task Profile_read_requires_an_authenticated_tenant_before_repository_access()
     {
-        var parties = Substitute.For<IContactRepository>();
+        var contacts = Substitute.For<IContactRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns((Guid?)null);
         var handler = CreateHandler(
-            parties,
+            contacts,
             currentUser,
             Substitute.For<IPersonProfileRepository>(),
             EmptyRestrictions()
@@ -29,7 +29,7 @@ public sealed class ContactProfileSecurityTests
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.NotAuthenticated, result.Error.Code);
-        await parties.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await contacts.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -39,8 +39,8 @@ public sealed class ContactProfileSecurityTests
         var contactId = Guid.NewGuid();
         var currentUser = User(tenant);
         currentUser.HasPermissionForTenant("person-profiles.view", tenant).Returns(false);
-        var parties = Substitute.For<IContactRepository>();
-        parties
+        var contacts = Substitute.For<IContactRepository>();
+        contacts
             .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(
                 new Contact
@@ -52,7 +52,7 @@ public sealed class ContactProfileSecurityTests
                 }
             );
         var people = Substitute.For<IPersonProfileRepository>();
-        var handler = CreateHandler(parties, currentUser, people, EmptyRestrictions(), contactId);
+        var handler = CreateHandler(contacts, currentUser, people, EmptyRestrictions(), contactId);
 
         var result = await handler.Handle(new(contactId), default);
 
@@ -70,8 +70,8 @@ public sealed class ContactProfileSecurityTests
         var contactId = Guid.NewGuid();
         var currentUser = User(tenant);
         currentUser.HasPermissionForTenant("person-profiles.view", tenant).Returns(true);
-        var parties = Substitute.For<IContactRepository>();
-        parties
+        var contacts = Substitute.For<IContactRepository>();
+        contacts
             .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(
                 new Contact
@@ -101,14 +101,14 @@ public sealed class ContactProfileSecurityTests
             .Returns(
                 Task.FromResult(new HashSet<string>(["FullName"], StringComparer.OrdinalIgnoreCase))
             );
-        var handler = CreateHandler(parties, currentUser, people, restrictions, contactId);
+        var handler = CreateHandler(contacts, currentUser, people, restrictions, contactId);
 
         var result = await handler.Handle(new(contactId), default);
 
         Assert.True(result.IsSuccess);
         Assert.Null(result.Value.FullName);
         Assert.Null(result.Value.DisplayName);
-        Assert.Equal("party-token", result.Value.Id);
+        Assert.Equal("contact-token", result.Value.Id);
         Assert.NotEqual(default, result.Value.CreatedAt);
         Assert.NotNull(result.Value.ModifiedAt);
     }
@@ -130,7 +130,7 @@ public sealed class ContactProfileSecurityTests
     }
 
     private static GetContactProfileByIdQueryHandler CreateHandler(
-        IContactRepository parties,
+        IContactRepository contacts,
         ICurrentUser currentUser,
         IPersonProfileRepository people,
         IRestrictedFieldsResolver restrictions,
@@ -138,10 +138,10 @@ public sealed class ContactProfileSecurityTests
     )
     {
         var ids = Substitute.For<IIdEncryptionService>();
-        ids.TryDecrypt("party-token").Returns(contactId == Guid.Empty ? Guid.NewGuid() : contactId);
-        ids.Encrypt(Arg.Any<Guid>()).Returns("party-token");
+        ids.TryDecrypt("contact-token").Returns(contactId == Guid.Empty ? Guid.NewGuid() : contactId);
+        ids.Encrypt(Arg.Any<Guid>()).Returns("contact-token");
         return new GetContactProfileByIdQueryHandler(
-            parties,
+            contacts,
             people,
             Substitute.For<IOrganizationProfileRepository>(),
             ids,

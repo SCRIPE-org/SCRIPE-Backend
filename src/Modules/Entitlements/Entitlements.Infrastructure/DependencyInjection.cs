@@ -103,9 +103,9 @@ public static class DependencyInjection
         // ── Onboarding Answer Options ──
         services.AddScoped<IOnboardingAnswerOptionRepository, OnboardingAnswerOptionRepository>();
 
-        // ── Tier 2: User Subscription System ──
+        // ── Tier 2: Customer Account Subscription System ──
         services.AddScoped<ITenantPlanRepository, TenantPlanRepository>();
-        services.AddScoped<IUserSubscriptionRepository, UserSubscriptionRepository>();
+        services.AddScoped<ICustomerAccountSubscriptionRepository, CustomerAccountSubscriptionRepository>();
         services.AddScoped<ITenantFeatureDefinitionRepository, TenantFeatureDefinitionRepository>();
         services.AddScoped<ITenantPlanPromotionRepository, TenantPlanPromotionRepository>();
 
@@ -138,14 +138,14 @@ public static class DependencyInjection
 
         // ── Services ──
         // ConditionMatcher: Singleton — pure stateless service, no infrastructure dependencies.
-        // Used by admin recommendation rules to evaluate RecommendationRule.ConditionJson.
+        // Used by user recommendation rules to evaluate RecommendationRule.ConditionJson.
         services.AddSingleton<IConditionMatcher, ConditionMatcherService>();
 
         // OnboardingRecommendationScorer: Singleton — pure, stateless, data-driven scorer.
         // Computes score = scaleFit + priorityCoverage from the seeded catalog (no DB access).
         services.AddSingleton<IOnboardingRecommendationScorer, OnboardingRecommendationScorer>();
 
-        // FeatureCache: Singleton (same lifetime as AdminPermissionCache)
+        // FeatureCache: Singleton (same lifetime as UserPermissionCache)
         services.AddSingleton<FeatureCache>();
         services.AddSingleton<IFeatureCache>(sp => sp.GetRequiredService<FeatureCache>());
         services.AddSingleton<Core.Application.Caching.ITenantFeatureCacheInvalidator>(sp =>
@@ -235,10 +235,10 @@ public static class DependencyInjection
             sp.GetRequiredService<PendingSignupSessionRecoveryJob>()
         );
 
-        // Register Tier 2 user subscription reconciliation job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
-        services.AddScoped<UserSubscriptionReconciliationJob>();
+        // Register Tier 2 customer account subscription reconciliation job (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)
+        services.AddScoped<CustomerAccountSubscriptionReconciliationJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<UserSubscriptionReconciliationJob>()
+            sp.GetRequiredService<CustomerAccountSubscriptionReconciliationJob>()
         );
 
         // Register analytics background jobs (IAutoRegisteredJob — managed by BackgroundJobsConfiguration)

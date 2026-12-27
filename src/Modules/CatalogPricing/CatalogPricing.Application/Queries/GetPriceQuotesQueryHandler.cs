@@ -154,7 +154,7 @@ public sealed class GetPriceQuotesQueryHandler
             quote.SchedulableResourceId.HasValue
                 ? ids.Encrypt(quote.SchedulableResourceId.Value)
                 : null,
-            ids.Encrypt(quote.PartyId),
+            ids.Encrypt(quote.ContactId),
             quote.Quantity,
             quote.RequestedStartUtc,
             quote.RequestedEndUtc,

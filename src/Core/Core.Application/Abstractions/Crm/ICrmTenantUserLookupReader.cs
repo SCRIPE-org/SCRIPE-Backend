@@ -2,7 +2,7 @@ namespace Core.Application.Abstractions.Crm;
 
 /// <summary>
 /// Cross-module tenant-scoped reader for active CRM assignee operational users and customer accounts and their display names.
-/// Never leaks platform-level admins (<c>TenantId == null</c>) or cross-tenant accounts.
+/// Never leaks platform-level users (<c>TenantId == null</c>) or cross-tenant accounts.
 /// </summary>
 public interface ICrmTenantUserLookupReader
 {

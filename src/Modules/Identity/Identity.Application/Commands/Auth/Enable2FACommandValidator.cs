@@ -12,6 +12,6 @@ public sealed class Enable2FACommandValidator : AbstractValidator<Enable2FAComma
     /// </summary>
     public Enable2FACommandValidator()
     {
-        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
     }
 }

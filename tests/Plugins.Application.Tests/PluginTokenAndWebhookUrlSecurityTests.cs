@@ -53,7 +53,7 @@ public sealed class PluginTokenAndWebhookUrlSecurityTests
         preciseMs.Should().BeGreaterThanOrEqualTo(beforeSeconds * 1000);
         parsed.Claims.FirstOrDefault(c => c.Type == "plugin_token")?.Value.Should().Be("true");
         parsed.Claims.FirstOrDefault(c => c.Type == "scope")?.Value.Should().Be("plugin-api");
-        parsed.Claims.FirstOrDefault(c => c.Type == "admin")?.Value.Should().Be("false");
+        parsed.Claims.FirstOrDefault(c => c.Type == "operational_user")?.Value.Should().Be("false");
     }
 
     [Theory]

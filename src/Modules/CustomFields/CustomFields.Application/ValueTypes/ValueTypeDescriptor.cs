@@ -36,7 +36,7 @@
 /// mirrored verbatim, not backend-localized).
 /// </param>
 /// <param name="BadgeVariant">
-/// Badge tone shown in admin/read-only contexts. Mirrors
+/// Badge tone shown in user/read-only contexts. Mirrors
 /// ValueTypeBadgeVariant's value union exactly ("default" | "secondary" |
 /// "info" | "success" | "warning") -- kept as a plain string here rather
 /// than a backend enum, since the set of legal values is owned by the

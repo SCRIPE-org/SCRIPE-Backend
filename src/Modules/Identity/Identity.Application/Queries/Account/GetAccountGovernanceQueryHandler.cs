@@ -6,6 +6,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.DTOs.Account;
 using Identity.Application.DTOs.User;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Account;
@@ -19,7 +20,7 @@ public sealed class GetAccountGovernanceQueryHandler
     : IRequestHandler<GetAccountGovernanceQuery, Result<AccountGovernanceDto>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
@@ -33,7 +34,7 @@ public sealed class GetAccountGovernanceQueryHandler
     /// </summary>
     public GetAccountGovernanceQueryHandler(
         ICurrentUser currentUser,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ISovereignAccountRepository sovereignRepository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
@@ -44,7 +45,7 @@ public sealed class GetAccountGovernanceQueryHandler
     )
     {
         _currentUser = currentUser;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _sovereignRepository = sovereignRepository;
         _idEncryption = idEncryption;
         _mapper = mapper;
@@ -62,35 +63,40 @@ public sealed class GetAccountGovernanceQueryHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (admin is null)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var user = await _userRepository.GetWithRolesAsync(userId, ct);
+        if (user is null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        var mapped = _mapper.Map<UserResponse>(admin);
+        var mapped = AccountPrincipalContextResolver.ApplySessionScope(
+            _mapper.Map<UserResponse>(user),
+            _currentUser
+        );
+        var isScoped = AccountPrincipalContextResolver.IsScopedSession(_currentUser);
+        var isSuperUser = user.IsSuperUser && !isScoped;
         var delegations = (
-            await _sovereignRepository.GetDelegationsAsync(adminId, admin.TenantId, ct)
+            await _sovereignRepository.GetDelegationsAsync(userId, user.TenantId, ct)
         ) ?? [];
-        var personas = (await _sovereignRepository.GetTenantRolePersonasAsync(admin.TenantId, ct))
+        var personas = (await _sovereignRepository.GetTenantRolePersonasAsync(user.TenantId, ct))
             ?? [];
 
-        var isPlatformAdmin = !admin.TenantId.HasValue || admin.TenantId.Value == Guid.Empty;
-        var activeTenantGuid = isPlatformAdmin
+        var isPlatformUser = !user.TenantId.HasValue || user.TenantId.Value == Guid.Empty;
+        var activeTenantGuid = isPlatformUser
             ? (Guid?)null
             : (
                 _currentUser.IsMembershipContext
                 && _currentUser.EffectiveTenantId is { } effTenantId
                 && effTenantId != Guid.Empty
                     ? effTenantId
-                    : admin.TenantId
+                    : user.TenantId
             );
 
         var branchResolution =
             await Services.AccountPrincipalContextResolver.ResolveAccessibleBranchesAsync(
                 activeTenantGuid,
-                admin.ActiveBranchName,
+                user.ActiveBranchName,
                 _branchReader,
                 _scopeAccessResolver,
                 _idEncryption,
@@ -98,13 +104,13 @@ public sealed class GetAccountGovernanceQueryHandler
             );
 
         var primaryRoleName = mapped.Roles.FirstOrDefault()?.RoleNameEn
-            ?? (admin.IsSuperAdmin ? "System SuperAdmin" : "Enterprise Operator");
+            ?? (isSuperUser ? "System Super User" : "Enterprise Operator");
         var scopeLabel =
-            admin.IsSuperAdmin && isPlatformAdmin
+            isSuperUser && isPlatformUser
                 ? "Global Platform"
                 : (branchResolution.ActiveBranchName ?? mapped.TenantName ?? "Organization Scope");
         var editionLabel =
-            admin.TenantId == null
+            user.TenantId == null
                 ? "Platform Sovereign Tier"
                 : (mapped.EditionName ?? "Enterprise Edition");
 
@@ -143,15 +149,15 @@ public sealed class GetAccountGovernanceQueryHandler
         var delegationDtos = new List<AccountDelegationItemDto>();
         foreach (var d in delegations)
         {
-            var grantorName = await _sovereignRepository.ResolveAdminDisplayNameAsync(
+            var grantorName = await _sovereignRepository.ResolveUserDisplayNameAsync(
                 d.PrincipalUserId,
                 ct
-            ) ?? "Grantor Admin";
+            ) ?? "Grantor User";
             var delegateName = !string.IsNullOrWhiteSpace(d.DelegateDisplayName)
                 ? d.DelegateDisplayName
                 : (
-                    await _sovereignRepository.ResolveAdminDisplayNameAsync(d.DelegateUserId, ct)
-                    ?? "Delegate Admin"
+                    await _sovereignRepository.ResolveUserDisplayNameAsync(d.DelegateUserId, ct)
+                    ?? "Delegate User"
                 );
 
             List<string> perms = [];
@@ -187,27 +193,27 @@ public sealed class GetAccountGovernanceQueryHandler
             .Where(static name => !string.IsNullOrWhiteSpace(name))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
-        if (isPlatformAdmin && allowedBranches.Count == 0)
+        if (isPlatformUser && !isScoped && allowedBranches.Count == 0)
         {
             allowedBranches.Add("All Platform Branches (Unrestricted)");
         }
 
         var isVacationDelegationEnabled = false;
-        if (_featureChecker is not null && admin.TenantId.HasValue)
+        if (_featureChecker is not null && user.TenantId.HasValue)
         {
             isVacationDelegationEnabled = await _featureChecker.IsEnabledAsync(
-                admin.TenantId.Value,
+                user.TenantId.Value,
                 "Identity.VacationDelegation",
                 ct
             );
         }
 
         return new AccountGovernanceDto(
-            admin.IsSuperAdmin,
-            admin.IsProtected,
+            isSuperUser,
+            user.IsProtected,
             isVacationDelegationEnabled,
             mapped.TenantName
-                ?? (admin.TenantId == null ? "SCRIPE Platform Root" : "Enterprise Organization"),
+                ?? (user.TenantId == null ? "SCRIPE Platform Root" : "Enterprise Organization"),
             branchResolution.ActiveBranchName,
             allowedBranches,
             mapped.Roles,

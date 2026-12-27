@@ -121,6 +121,10 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("AgreementId");
 
+                    b.Property<Guid>("ContactId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ContactId");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -177,10 +181,6 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("OfferingId");
 
-                    b.Property<Guid>("PartyId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PartyId");
-
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
@@ -200,7 +200,7 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("EffectiveFromUtc", "EffectiveToUtc");
 
-                    b.HasIndex("TenantId", "PartyId", "OfferingId");
+                    b.HasIndex("TenantId", "ContactId", "OfferingId");
 
                     b.ToTable("CustomerAgreementRates", "catalogpricing");
                 });
@@ -712,6 +712,10 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(120)")
                         .HasColumnName("CalculationIdempotencyKey");
 
+                    b.Property<Guid>("ContactId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ContactId");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -781,10 +785,6 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                     b.Property<Guid>("OfferingId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("OfferingId");
-
-                    b.Property<Guid>("PartyId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PartyId");
 
                     b.Property<int>("Quantity")
                         .HasColumnType("int")
@@ -858,7 +858,7 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL AND [CalculationIdempotencyKey] IS NOT NULL");
 
-                    b.HasIndex("TenantId", "PartyId");
+                    b.HasIndex("TenantId", "ContactId");
 
                     b.HasIndex("TenantId", "QuoteNumber")
                         .IsUnique()
@@ -1150,9 +1150,9 @@ namespace CatalogPricing.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("OfferingId");
 
-                    b.Property<Guid>("PayerPartyId")
+                    b.Property<Guid>("PayerContactId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PayerPartyId");
+                        .HasColumnName("PayerContactId");
 
                     b.Property<Guid>("PriceQuoteId")
                         .HasColumnType("uniqueidentifier")

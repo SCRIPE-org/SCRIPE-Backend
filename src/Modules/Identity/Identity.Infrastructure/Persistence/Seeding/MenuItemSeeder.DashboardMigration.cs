@@ -4,12 +4,12 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Legacy dashboard navigation migration and cleanup helpers for the admin workspace.
+/// Legacy dashboard navigation migration and cleanup helpers for the user workspace.
 /// </summary>
 public static partial class MenuItemSeeder
 {
     /// <summary>
-    /// Safely migrates legacy dashboard menu items in the "admin" workspace to "overview".
+    /// Safely migrates legacy dashboard menu items in the "user" workspace to "overview".
     /// Re-points RoleMenuItem permissions, then soft-deletes the legacy items.
     /// </summary>
     /// <param name="context">The Identity database context.</param>
@@ -22,17 +22,17 @@ public static partial class MenuItemSeeder
         CancellationToken ct
     )
     {
-        var adminWorkspace = await context
+        var userWorkspace = await context
             .Workspaces.AsNoTracking()
-            .FirstOrDefaultAsync(w => w.Key.ToLower() == "admin", ct);
+            .FirstOrDefaultAsync(w => w.Key.ToLower() == "user", ct);
 
-        if (adminWorkspace == null)
+        if (userWorkspace == null)
             return;
 
         var overviewItem = await context
             .MenuItems.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
-                m => m.WorkspaceId == adminWorkspace.Id && m.Slug.ToLower() == "overview",
+                m => m.WorkspaceId == userWorkspace.Id && m.Slug.ToLower() == "overview",
                 ct
             );
 
@@ -44,7 +44,7 @@ public static partial class MenuItemSeeder
         var legacyItems = await context
             .MenuItems.IgnoreQueryFilters()
             .Where(m =>
-                m.WorkspaceId == adminWorkspace.Id
+                m.WorkspaceId == userWorkspace.Id
                 && legacySlugs.Contains(m.Slug.ToLower())
                 && m.Id != overviewItem.Id
                 && !m.IsDeleted
@@ -85,6 +85,6 @@ public static partial class MenuItemSeeder
         }
 
         await context.SaveChangesAsync(ct);
-        logger.LogInformation("Legacy dashboard menu migration complete in admin workspace.");
+        logger.LogInformation("Legacy dashboard menu migration complete in user workspace.");
     }
 }

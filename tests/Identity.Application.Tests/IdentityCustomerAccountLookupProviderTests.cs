@@ -23,13 +23,13 @@ namespace Identity.Application.Tests;
 /// </para>
 ///
 /// <para>
-/// <c>identity.admin</c> is a different case as of Wave 4.2 — it IS a lookup target now, served by
+/// <c>identity.user</c> is a different case as of Wave 4.2 — it IS a lookup target now, served by
 /// <see cref="IdentityUserLookupProvider"/> and tested next door. The assertions here that name it
 /// still hold and still matter, but they now pin CLASS BOUNDARIES rather than an absent capability:
-/// this provider must not answer for admins, because its scope handling assumes a non-nullable tenant
-/// (<c>Admin.TenantId</c> is nullable) and its <c>Project</c> reads <c>User</c>'s own properties
-/// (<c>Username</c>, <c>IsActive</c>) rather than <c>Admin</c>'s, and both would be wrong applied to an
-/// <c>Admin</c> even though the two entities' <c>IsActive</c> columns now mean the same thing.
+/// this provider must not answer for users, because its scope handling assumes a non-nullable tenant
+/// (<c>User.TenantId</c> is nullable) and its <c>Project</c> reads <c>User</c>'s own properties
+/// (<c>Username</c>, <c>IsActive</c>) rather than <c>User</c>'s, and both would be wrong applied to an
+/// <c>User</c> even though the two entities' <c>IsActive</c> columns now mean the same thing.
 /// </para>
 /// </summary>
 public class IdentityCustomerAccountLookupProviderTests
@@ -37,7 +37,7 @@ public class IdentityCustomerAccountLookupProviderTests
     private static readonly Guid TenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
     /// <summary>
-    /// The scope the registry hands down. Unlike the Hrms and PartyKernel providers, this one PUSHES it
+    /// The scope the registry hands down. Unlike the Hrms and Contacts providers, this one PUSHES it
     /// into the repository, because <see cref="ICustomerAccountRepository.GetLookupPagedAsync"/> accepts an
     /// <c>accessibleTenantIds</c> list -- so the page and the total count are computed over the right
     /// set in SQL rather than trimmed afterwards.
@@ -163,8 +163,8 @@ public class IdentityCustomerAccountLookupProviderTests
     [Fact]
     public void It_handles_only_identity_user()
     {
-        // NOT identity.admin -- which IdentityUserLookupProvider handles instead, because
-        // Admin.TenantId is nullable and this class's scope handling and IsActive derivation both
+        // NOT identity.user -- which IdentityUserLookupProvider handles instead, because
+        // User.TenantId is nullable and this class's scope handling and IsActive derivation both
         // assume otherwise. NOT identity.theme: a shared marketplace catalog row with no tenant
         // scoping whatsoever. NOT identity.user-group: safe, but a group is not a person.
         Provider().HandledKeys.Should().BeEquivalentTo(["identity.customer-account"]);
@@ -396,7 +396,7 @@ public class IdentityCustomerAccountLookupProviderTests
     [Fact]
     public async Task Resolve_declines_a_key_it_does_not_handle_without_querying()
     {
-        // identity.admin specifically, because that is the key someone would plausibly add here --
+        // identity.user specifically, because that is the key someone would plausibly add here --
         // and now that a sibling provider really does serve it, the mistake would be silent: the
         // registry would still find an answer, just from whichever provider it asked first.
         var item = await Provider().ResolveAsync("identity.user", Guid.NewGuid(), Scope, default);
@@ -441,7 +441,7 @@ public class IdentityCustomerAccountLookupProviderTests
     [Fact]
     public async Task A_user_with_no_name_falls_back_to_the_username_before_the_id()
     {
-        // Unlike the staff and party providers, which go straight to the id: a username is
+        // Unlike the staff and contact providers, which go straight to the id: a username is
         // non-nullable and is what the person logs in with, so it is a strictly better last resort.
         var user = MakeUser("", "   ", "snabil");
         _users
@@ -466,7 +466,7 @@ public class IdentityCustomerAccountLookupProviderTests
     [Fact]
     public async Task An_inactive_user_is_reported_as_inactive_rather_than_hardcoded_active()
     {
-        // user.IsActive, the real admin-controlled column, not a hardcoded true. Mirrors
+        // user.IsActive, the real user-controlled column, not a hardcoded true. Mirrors
         // OrganizationTeamLookupProviderTests' equivalent assertion for the paged path.
         var user = MakeUser("Sara", "Nabil");
         user.IsActive = false;
@@ -490,7 +490,7 @@ public class IdentityCustomerAccountLookupProviderTests
     [Fact]
     public async Task An_inactive_user_is_reported_as_inactive_rather_than_derived_from_lockout()
     {
-        // user.IsActive is a real, admin-controlled column (SetCustomerAccountActiveCommandHandler,
+        // user.IsActive is a real, user-controlled column (SetCustomerAccountActiveCommandHandler,
         // BulkUpdateCustomerAccountsStatusCommandHandler) rendered on the users list screen -- this is what a
         // hardcoded true, or a LockoutEnd-derived value, would silently misreport.
         var user = MakeUser("Sara", "Nabil");
@@ -518,10 +518,10 @@ public class IdentityCustomerAccountLookupProviderTests
     [Fact]
     public async Task A_locked_out_but_active_user_still_resolves_as_active()
     {
-        // LockoutEnd tracks a transient failed-login lockout, not an admin deactivation, and no DTO
+        // LockoutEnd tracks a transient failed-login lockout, not a user deactivation, and no DTO
         // renders it. Folding it into IsActive would let a picker publish "this account is currently
         // being brute-forced" to anyone holding customer-accounts.view -- the same reasoning
-        // IdentityUserLookupProvider applies to Admin.LockoutEnd.
+        // IdentityUserLookupProvider applies to User.LockoutEnd.
         var user = MakeUser("Sara", "Nabil");
         user.LockoutEnd = DateTime.UtcNow.AddHours(1);
         _users

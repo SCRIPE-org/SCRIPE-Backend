@@ -23,7 +23,7 @@ public sealed record DeleteIdentityProviderCommand(string Id)
     /// <inheritdoc />
     public bool EnforceStrictStepUp => true;
 
-    /// <summary>Explicit tenant scope (platform admin tenant-scoped endpoints only); null = caller's own scope.</summary>
+    /// <summary>Explicit tenant scope (platform user tenant-scoped endpoints only); null = caller's own scope.</summary>
     public Guid? TargetTenantId { get; init; }
 
     /// <summary>Gets the idempotency key for this request.</summary>

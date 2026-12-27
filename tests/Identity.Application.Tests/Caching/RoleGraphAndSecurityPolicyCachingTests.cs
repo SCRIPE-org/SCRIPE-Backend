@@ -36,10 +36,10 @@ namespace Identity.Application.Tests.Caching;
 
 /// <summary>
 /// Regression tests verifying:
-/// 1. <see cref="AdminRepository.GetWithRolesAsync"/> collapses unused group/grant/delegation lookups
+/// 1. <see cref="UserRepository.GetWithRolesAsync"/> collapses unused group/grant/delegation lookups
 ///    and caches <c>TenantPermissions</c> so warm reads execute &lt;= 3 SQL commands on real SQLite,
 ///    while hydrating full <c>UserGroup</c>, <c>ScopeGrant</c>, <c>OperationalScopeGrant</c>, and
-///    <c>AdminDelegation</c> graphs even under <c>ICurrentUser.TenantId == null</c> pre-auth context.
+///    <c>UserDelegation</c> graphs even under <c>ICurrentUser.TenantId == null</c> pre-auth context.
 /// 2. <see cref="TenantPermissionManager"/> and <see cref="UpdateTenantPermissionsCommandHandler"/>
 ///    immediately evict cached tenant entitlements across mutated and cascaded tenants.
 /// 3. <see cref="SecurityPolicyService"/> caches inherited settings projections under
@@ -119,8 +119,8 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
         await connection.OpenAsync();
 
         var tenantId = Guid.NewGuid();
-        var simpleAdminId = Guid.NewGuid();
-        var complexAdminId = Guid.NewGuid();
+        var simpleUserId = Guid.NewGuid();
+        var complexUserId = Guid.NewGuid();
         var grantorId = Guid.NewGuid();
         var permId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
@@ -210,9 +210,9 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
             seed.Users.AddRange(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = simpleAdminId,
+                    Id = simpleUserId,
                     TenantId = tenantId,
-                    Username = "simple.admin",
+                    Username = "simple.user",
                     Email = "simple@alpha.test",
                     PasswordHash = "hash",
                     IsActive = true,
@@ -220,9 +220,9 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                 },
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = complexAdminId,
+                    Id = complexUserId,
                     TenantId = tenantId,
-                    Username = "complex.admin",
+                    Username = "complex.user",
                     Email = "complex@alpha.test",
                     PasswordHash = "hash",
                     IsActive = true,
@@ -232,11 +232,11 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                 {
                     Id = grantorId,
                     TenantId = tenantId,
-                    Username = "grantor.admin",
+                    Username = "grantor.user",
                     Email = "grantor@alpha.test",
                     PasswordHash = "hash",
                     IsProtected = true,
-                    IsSuperAdmin = false,
+                    IsSuperUser = false,
                     IsActive = true,
                     IsAccountActivated = true,
                 }
@@ -245,7 +245,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = simpleAdminId,
+                    UserId = simpleUserId,
                     RoleId = roleId,
                     TenantId = tenantId,
                     IsActive = true,
@@ -253,7 +253,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = complexAdminId,
+                    UserId = complexUserId,
                     RoleId = roleId,
                     TenantId = tenantId,
                     IsActive = true,
@@ -289,7 +289,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                 new UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
-                    UserId = complexAdminId,
+                    UserId = complexUserId,
                     UserGroupId = groupId,
                 }
             );
@@ -297,7 +297,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                 new ScopeGrant
                 {
                     Id = Guid.NewGuid(),
-                    UserId = complexAdminId,
+                    UserId = complexUserId,
                     TenantId = tenantId,
                     PermissionId = permId,
                     Scope = "hierarchy",
@@ -311,7 +311,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                 new OperationalScopeGrant
                 {
                     Id = Guid.NewGuid(),
-                    UserId = complexAdminId,
+                    UserId = complexUserId,
                     TenantId = tenantId,
                     TargetKind = OperationalScopeTargetKind.Branch,
                     TargetId = Guid.NewGuid(),
@@ -327,8 +327,8 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                         Id = Guid.NewGuid(),
                         TenantId = tenantId,
                         PrincipalUserId = grantorId,
-                        DelegateUserId = complexAdminId,
-                        DelegateDisplayName = "Complex Admin",
+                        DelegateUserId = complexUserId,
+                        DelegateDisplayName = "Complex User",
                         DelegationType = "VacationActingAs",
                         GrantedScopesJson = """["crm.leads.view"]""",
                         Justification = "Acting cover",
@@ -344,7 +344,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
         var repo = new UserRepository(actDb, preAuthUser, _cacheService);
 
         // Cold read primes TenantPermissions cache -> 4 SQL statements total
-        var coldSimple = await repo.GetWithRolesAsync(simpleAdminId);
+        var coldSimple = await repo.GetWithRolesAsync(simpleUserId);
         coldSimple.Should().NotBeNull();
         coldSimple!.UserRoles.Should().HaveCount(1);
         coldSimple.Tenant!.TenantPermissions.Should().HaveCount(1);
@@ -352,14 +352,14 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
 
         // Warm read skips TenantPermissions, UserGroups, ScopeGrants, OpScopeGrants, Delegations -> <= 3 SQL
         counter.Reset();
-        var warmSimple = await repo.GetWithRolesAsync(simpleAdminId);
+        var warmSimple = await repo.GetWithRolesAsync(simpleUserId);
         warmSimple.Should().NotBeNull();
         warmSimple!.Tenant!.TenantPermissions.Should().HaveCount(1);
         warmSimple.UserRoles.Should().HaveCount(1);
         counter.CommandCount.Should().BeLessThanOrEqualTo(3);
 
-        // Complex admin under null TenantId still resolves all 4 EXISTS flags cleanly on real SQLite
-        var complex = await repo.GetWithRolesAsync(complexAdminId);
+        // Complex user under null TenantId still resolves all 4 EXISTS flags cleanly on real SQLite
+        var complex = await repo.GetWithRolesAsync(complexUserId);
         complex.Should().NotBeNull();
         complex!
             .UserRoles.Select(r => r.Role.Code)
@@ -471,7 +471,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
         var scopeSvc = Substitute.For<IDataScopeService>();
         var currentUser = Substitute.For<ICurrentUser>();
         var audit = Substitute.For<IAuditService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var publisher = Substitute.For<IPublisher>();
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
@@ -730,7 +730,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                 "https://portal.clubcustom.org",
                 tenantId,
                 "CUSTOM",
-                isAdmin: true
+                isOperationalUser: true
             )
         )
             .Should()
@@ -740,7 +740,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
                 "https://portal.clubcustom.org",
                 tenantId,
                 "CUSTOM",
-                isAdmin: true
+                isOperationalUser: true
             )
         )
             .Should()
@@ -756,7 +756,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
             "https://portal.clubcustom.org",
             tenantId,
             "CUSTOM",
-            isAdmin: true
+            isOperationalUser: true
         );
         afterEviction.Should().NotBeNull();
         afterEviction!.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
@@ -855,7 +855,7 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
     }
 
     [Fact]
-    public async Task UpdateTenantCommandHandler_PlatformAdminContext_EvictsScopedTenantSettingsAndDescendants()
+    public async Task UpdateTenantCommandHandler_PlatformUserContext_EvictsScopedTenantSettingsAndDescendants()
     {
         var parentId = Guid.NewGuid();
         var childId = Guid.NewGuid();
@@ -895,13 +895,13 @@ public sealed class RoleGraphAndSecurityPolicyCachingTests : IDisposable
         var ids = Substitute.For<IIdEncryptionService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var scopeSvc = Substitute.For<IDataScopeService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var currentUser = Substitute.For<ICurrentUser>();
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
 
         ids.TryDecrypt("enc-parent").Returns(parentId);
-        // Platform admin context: EffectiveTenantId == null (CachingBehavior cannot scope)
+        // Platform user context: EffectiveTenantId == null (CachingBehavior cannot scope)
         currentUser.EffectiveTenantId.Returns((Guid?)null);
         currentUser.IncludeChildTenants.Returns(false);
         currentUser.HasPermission("tenants.update").Returns(true);

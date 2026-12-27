@@ -15,7 +15,7 @@ public sealed class SearchNotificationTargetsQueryHandler
         Result<IReadOnlyList<NotificationTargetResult>>
     >
 {
-    private readonly IUserRepository _adminRepo;
+    private readonly IUserRepository _userRepo;
     private readonly IRoleRepository _roleRepo;
     private readonly IIdEncryptionService _idEncryption;
 
@@ -23,18 +23,18 @@ public sealed class SearchNotificationTargetsQueryHandler
     /// Initializes a new instance of <see cref="SearchNotificationTargetsQueryHandler"/>.
     /// </summary>
     public SearchNotificationTargetsQueryHandler(
-        IUserRepository adminRepo,
+        IUserRepository userRepo,
         IRoleRepository roleRepo,
         IIdEncryptionService idEncryption
     )
     {
-        _adminRepo = adminRepo;
+        _userRepo = userRepo;
         _roleRepo = roleRepo;
         _idEncryption = idEncryption;
     }
 
     /// <summary>
-    /// Searches admins and roles matching the query term and returns encrypted target identifiers.
+    /// Searches users and roles matching the query term and returns encrypted target identifiers.
     /// </summary>
     public async Task<Result<IReadOnlyList<NotificationTargetResult>>> Handle(
         SearchNotificationTargetsQuery request,
@@ -46,15 +46,15 @@ public sealed class SearchNotificationTargetsQueryHandler
 
         var results = new List<NotificationTargetResult>();
 
-        // Search admins — IDs are encrypted
-        var admins = await _adminRepo.SearchByUsernameAsync(request.Search, 5, ct);
-        foreach (var admin in admins)
+        // Search users — IDs are encrypted
+        var users = await _userRepo.SearchByUsernameAsync(request.Search, 5, ct);
+        foreach (var user in users)
         {
             results.Add(
                 new NotificationTargetResult(
-                    _idEncryption.Encrypt(admin.Id),
-                    admin.Username,
-                    "Admin"
+                    _idEncryption.Encrypt(user.Id),
+                    user.Username,
+                    "User"
                 )
             );
         }

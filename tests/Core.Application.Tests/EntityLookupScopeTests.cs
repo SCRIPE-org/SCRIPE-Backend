@@ -56,7 +56,7 @@ public class EntityLookupScopeTests
     public void A_platform_wide_scope_admits_platform_owned_rows()
     {
         // The other direction, asserted so that a fix which simply dropped every null-tenant row
-        // everywhere cannot pass: platform records belong to platform admins, not to nobody.
+        // everywhere cannot pass: platform records belong to platform users, not to nobody.
         EntityLookupScope.PlatformWide.Permits(null).Should().BeTrue();
         EntityLookupScope.PlatformWide.AllowsPlatformRows.Should().BeTrue();
     }

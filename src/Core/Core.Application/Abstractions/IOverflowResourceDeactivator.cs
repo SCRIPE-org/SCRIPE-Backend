@@ -4,16 +4,16 @@ namespace Core.Application.Abstractions;
 /// Cross-module interface for deactivating overflow resources when a tenant's
 /// edition is downgraded. Implemented by Identity module, consumed by Entitlements.
 ///
-/// Unlike SetAdminActiveCommand (which does permission checks, audit, etc.),
+/// Unlike SetUserActiveCommand (which does permission checks, audit, etc.),
 /// this is a system-level batch operation triggered by the overflow policy executor.
 /// </summary>
 public interface IOverflowResourceDeactivator
 {
     /// <summary>
-    /// Soft-deactivate excess admins for a tenant (LIFO — most recently created first).
-    /// Returns the number of admins deactivated.
+    /// Soft-deactivate excess users for a tenant (LIFO — most recently created first).
+    /// Returns the number of users deactivated.
     /// </summary>
-    Task<int> DeactivateExcessAdminsAsync(
+    Task<int> DeactivateExcessUsersAsync(
         Guid tenantId,
         int excessCount,
         CancellationToken ct = default

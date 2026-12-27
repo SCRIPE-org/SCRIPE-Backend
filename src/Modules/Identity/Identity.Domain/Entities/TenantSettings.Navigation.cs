@@ -25,7 +25,7 @@ public partial class TenantSettings
 
     /// <summary>
     /// Emergency safe mode. When true, all tenant branding is bypassed and platform defaults are used.
-    /// Only system admins can toggle this.
+    /// Only system users can toggle this.
     /// </summary>
     public bool IsSafeMode { get; set; }
 
@@ -58,13 +58,13 @@ public partial class TenantSettings
 
     /// <summary>
     /// Typed policy controlling whether individual users may override tenant display defaults.
-    /// When null, reads fall back to legacy <see cref="TenantSettings.AllowAdminThemeOverride"/>.
+    /// When null, reads fall back to legacy <see cref="TenantSettings.AllowUserThemeOverride"/>.
     /// </summary>
     public bool? AllowUserPreferenceOverride { get; set; }
 
     /// <summary>
     /// Typed JSON path allowlist controlling which personal preference paths users may override.
-    /// When null or empty, reads fall back to legacy <see cref="TenantSettings.AllowedAdminSettingsJson"/>.
+    /// When null or empty, reads fall back to legacy <see cref="TenantSettings.AllowedUserSettingsJson"/>.
     /// </summary>
     [System.ComponentModel.DataAnnotations.MaxLength(5000)]
     public string? AllowedUserPreferencePathsJson { get; set; }

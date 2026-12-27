@@ -33,7 +33,7 @@ public sealed record AssignEditionRequest
 
     /// <summary>
     /// When true, skips the payment-gated flow and activates the subscription immediately.
-    /// Use for admin-assisted billing, demos, or manual payment reconciliation.
+    /// Use for user-assisted billing, demos, or manual payment reconciliation.
     /// Default: false — paid editions require checkout completion.
     /// </summary>
     public bool SkipPayment { get; init; } = false;
@@ -66,7 +66,7 @@ public sealed record ChangeEditionRequest
 
     /// <summary>
     /// When true, skips the payment-gated flow and activates the subscription immediately.
-    /// Use for admin-assisted billing, demos, or manual payment reconciliation.
+    /// Use for user-assisted billing, demos, or manual payment reconciliation.
     /// Default: false — paid editions require checkout completion.
     /// </summary>
     public bool SkipPayment { get; init; } = false;

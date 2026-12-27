@@ -77,34 +77,34 @@ public sealed partial class CustomerAccountLoginCommandHandler
         CancellationToken ct
     )
     {
-        var user = await _customerAccountRepository.GetByUsernameOrEmailAsync(request.Username, ct);
-        if (user == null)
+        var customerAccount = await _customerAccountRepository.GetByUsernameOrEmailAsync(request.Username, ct);
+        if (customerAccount == null)
         {
             ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
-            await LogAttemptAsync(request.Username, false, "User not found", ct);
+            await LogAttemptAsync(request.Username, false, "Invalid credentials", ct);
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
-        if (await ValidateOriginOrRejectAsync(request, user, ct) is { } originError)
+        if (await ValidateOriginOrRejectAsync(request, customerAccount, ct) is { } originError)
             return originError;
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+        if (customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow)
         {
             ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             await LogAttemptAsync(
                 request.Username,
                 false,
-                $"Account locked until {user.LockoutEnd:g}",
+                $"Account locked until {customerAccount.LockoutEnd:g}",
                 ct
             );
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, customerAccount.LockoutEnd)
             );
         }
 
         // Check tenant deactivation, soft-delete, and suspension FIRST (before IsActive)
-        if (user.Tenant != null && (!user.Tenant.IsActive || user.Tenant.IsDeleted))
+        if (customerAccount.Tenant != null && (!customerAccount.Tenant.IsActive || customerAccount.Tenant.IsDeleted))
         {
             ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             await LogAttemptAsync(request.Username, false, "Tenant deactivated", ct);
@@ -112,30 +112,30 @@ public sealed partial class CustomerAccountLoginCommandHandler
         }
 
         // Suspension deactivates users, so show the real reason
-        if (user.Tenant != null && user.Tenant.IsSuspended)
+        if (customerAccount.Tenant != null && customerAccount.Tenant.IsSuspended)
         {
             ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
-            var isCanceled = user.Tenant.SuspensionType == "Canceled";
-            var reason = user.Tenant.SuspensionReason;
+            var isCanceled = customerAccount.Tenant.SuspensionType == "Canceled";
+            var reason = customerAccount.Tenant.SuspensionReason;
             var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
             var message = string.IsNullOrEmpty(reason) ? _l[locKey] : $"{_l[locKey]} — {reason}";
 
             await LogAttemptAsync(
                 request.Username,
                 false,
-                $"Tenant is {user.Tenant.SuspensionType}",
+                $"Tenant is {customerAccount.Tenant.SuspensionType}",
                 ct
             );
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, message);
         }
 
-        if (!user.IsActive || !user.IsAccountActivated)
+        if (!customerAccount.IsActive || !customerAccount.IsAccountActivated)
         {
             ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             await LogAttemptAsync(
                 request.Username,
                 false,
-                user.IsActive ? "Account not activated" : "Account deactivated",
+                customerAccount.IsActive ? "Account not activated" : "Account deactivated",
                 ct
             );
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
@@ -143,8 +143,8 @@ public sealed partial class CustomerAccountLoginCommandHandler
 
         if (
             await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
-                user.Tenant,
-                user.TenantId,
+                customerAccount.Tenant,
+                customerAccount.TenantId,
                 _securityPolicyService,
                 _tenantRepository,
                 ct
@@ -164,14 +164,14 @@ public sealed partial class CustomerAccountLoginCommandHandler
             );
         }
 
-        if (!user.VerifyPassword(request.Password, _passwordHasher.Verify))
+        if (!customerAccount.VerifyPassword(request.Password, _passwordHasher.Verify))
         {
             var maxAttempts = Math.Max(1, _securityOptions.MaxFailedAttempts);
             var lockoutMinutes = Math.Max(1, _securityOptions.LockoutMinutes);
             if (_securityPolicyService is not null)
             {
                 var policy = await _securityPolicyService.GetEffectivePolicyAsync(
-                    user.TenantId != Guid.Empty ? user.TenantId : null,
+                    customerAccount.TenantId != Guid.Empty ? customerAccount.TenantId : null,
                     ct
                 );
                 if (policy.Lockout.MaxAttempts > 0)
@@ -180,10 +180,10 @@ public sealed partial class CustomerAccountLoginCommandHandler
                     lockoutMinutes = policy.Lockout.LockoutMinutes;
             }
 
-            user.RecordFailedAttempt(maxAttempts, lockoutMinutes);
+            customerAccount.RecordFailedAttempt(maxAttempts, lockoutMinutes);
             await _unitOfWork.SaveChangesAsync(ct);
 
-            var locked = user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow;
+            var locked = customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow;
             await LogAttemptAsync(
                 request.Username,
                 false,
@@ -198,7 +198,7 @@ public sealed partial class CustomerAccountLoginCommandHandler
         {
             var session = await _sessionIssuerService.IssueCustomerAccountSessionAsync(
                 new CustomerAccountSessionIssueRequest(
-                    CustomerAccount: user,
+                    CustomerAccount: customerAccount,
                     StaySignedIn: request.StaySignedIn,
                     DeviceInfo: request.DeviceInfo,
                     IpAddress: request.IpAddress,
@@ -222,11 +222,11 @@ public sealed partial class CustomerAccountLoginCommandHandler
             return session.Value.Tokens;
         }
 
-        if (user.IsTwoFactorEnabled)
+        if (customerAccount.IsTwoFactorEnabled)
         {
             var pendingToken = _twoFactorTickets is not null
                 ? await _twoFactorTickets.IssueForCustomerAccountAsync(
-                    user.Id,
+                    customerAccount.Id,
                     "customer_account:login",
                     request.StaySignedIn,
                     ct
@@ -242,22 +242,22 @@ public sealed partial class CustomerAccountLoginCommandHandler
             );
         }
 
-        await ApplyPasswordExpiryIfNeededAsync(user, ct);
+        await ApplyPasswordExpiryIfNeededAsync(customerAccount, ct);
 
         var now = DateTime.UtcNow;
         var accessToken = _jwtService.GenerateCustomerAccountToken(
-            user.Id,
-            user.Username,
-            user.TenantId,
-            mustChangePassword: user.MustChangePassword
+            customerAccount.Id,
+            customerAccount.Username,
+            customerAccount.TenantId,
+            mustChangePassword: customerAccount.MustChangePassword
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         var refreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            CustomerAccountId = user.Id,
-            TenantId = user.TenantId,
+            CustomerAccountId = customerAccount.Id,
+            TenantId = customerAccount.TenantId,
             Token = refreshTokenValue,
             CreatedAt = now,
             ExpiresAt = request.StaySignedIn ? now.AddDays(7) : now.AddHours(24),
@@ -269,8 +269,8 @@ public sealed partial class CustomerAccountLoginCommandHandler
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
 
-        user.LastLoginAt = now;
-        user.ResetFailedAttempts();
+        customerAccount.LastLoginAt = now;
+        customerAccount.ResetFailedAttempts();
         await _unitOfWork.SaveChangesAsync(ct);
         await LogAttemptAsync(request.Username, true, null, ct);
 
@@ -288,7 +288,7 @@ public sealed partial class CustomerAccountLoginCommandHandler
             RefreshToken: refreshTokenValue,
             ExpiresAt: expiresAt,
             StaySignedIn: request.StaySignedIn,
-            MustChangePassword: user.MustChangePassword
+            MustChangePassword: customerAccount.MustChangePassword
         );
     }
 }

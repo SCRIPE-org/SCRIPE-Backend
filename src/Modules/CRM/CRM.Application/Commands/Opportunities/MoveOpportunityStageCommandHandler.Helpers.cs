@@ -85,9 +85,9 @@ public sealed partial class MoveOpportunityStageCommandHandler
             request,
             tenantId,
             _idEncryption,
-            _accountPartyRefRepository,
-            _contactPartyRefRepository,
-            _partyReadService,
+            _accountContactRefRepository,
+            _personContactRefRepository,
+            _contactReadService,
             _tenantUserLookupReader,
             ReservedWorkflowEvaluationKeys,
             ct

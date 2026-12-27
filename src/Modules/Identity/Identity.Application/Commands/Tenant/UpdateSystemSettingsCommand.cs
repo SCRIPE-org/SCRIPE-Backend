@@ -5,7 +5,7 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
-/// Update system-level customization defaults (system admin only).
+/// Update system-level customization defaults (system user only).
 /// </summary>
 public sealed record UpdateSystemSettingsCommand(
     string? DefaultThemeJson = null,

@@ -5,8 +5,8 @@ namespace Core.Application.Abstractions;
 /// <c>UpdateCustomFieldCommandHandler</c> to enforce Tier 1 field-level-security ruling
 /// R6 from the other direction: a field may not be marked <c>IsRequired</c> while it is
 /// currently restricted by ANY role or user-group, anywhere in the system -- not merely
-/// for the admin performing this edit. The check must be global rather than
-/// caller-scoped, because the definition being edited is not the same admin whose role
+/// for the user performing this edit. The check must be global rather than
+/// caller-scoped, because the definition being edited is not the same user whose role
 /// or group holds the restriction; scoping to the caller would miss the exact
 /// configuration this guard exists to prevent.
 ///

@@ -27,7 +27,7 @@ public static class SessionAccessPolicy
         )
             return false;
 
-        if (user.IsSystemProtectedAdmin)
+        if (user.IsSystemProtectedUser)
             return true;
 
         if (!user.Id.HasValue || user.Id == Guid.Empty)
@@ -42,7 +42,7 @@ public static class SessionAccessPolicy
         string? unassignedPermission = null
     )
     {
-        if (user.IsSystemProtectedAdmin)
+        if (user.IsSystemProtectedUser)
             return new(true, null, false, false);
 
         if (!user.Id.HasValue || user.Id == Guid.Empty || !user.HasPermission(permission))

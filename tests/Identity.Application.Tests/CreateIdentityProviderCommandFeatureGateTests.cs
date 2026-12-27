@@ -42,8 +42,8 @@ public sealed class CreateIdentityProviderCommandFeatureGateTests
     public async Task Handle_ShouldBlock_WhenIdentityProvidersFeatureDisabledForTenant()
     {
         _currentUser.TenantId.Returns(TenantId);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _featureChecker
             .IsEnabledAsync(
                 TenantId,
@@ -66,8 +66,8 @@ public sealed class CreateIdentityProviderCommandFeatureGateTests
     public async Task Handle_ShouldCallNext_WhenIdentityProvidersFeatureEnabledForTenant()
     {
         _currentUser.TenantId.Returns(TenantId);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _featureChecker
             .IsEnabledAsync(
                 TenantId,
@@ -87,9 +87,9 @@ public sealed class CreateIdentityProviderCommandFeatureGateTests
     }
 
     [Fact]
-    public async Task Handle_ShouldBypassFeatureCheck_ForSystemProtectedAdmin()
+    public async Task Handle_ShouldBypassFeatureCheck_ForSystemProtectedUser()
     {
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
 
         var behavior = CreateBehavior();
         var next = Substitute.For<RequestHandlerDelegate<Result<string>>>();
@@ -124,7 +124,7 @@ public sealed class CreateIdentityProviderCommandFeatureGateTests
             SamlSsoUrl: null,
             SamlCertificate: null,
             ClaimMappingJson: null,
-            EnabledForAdmins: true,
+            EnabledForOperationalUsers: true,
             EnabledForCustomerAccounts: false,
             IconUrl: null,
             ButtonColor: null,

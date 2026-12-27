@@ -4,8 +4,8 @@ using Identity.Application.DTOs.User;
 namespace Identity.Application.Queries.User;
 
 /// <summary>
-/// Get admins for a specific tenant by tenant ID
-/// Used in tenant detail page to show tenant-specific admins
+/// Get users for a specific tenant by tenant ID
+/// Used in tenant detail page to show tenant-specific users
 /// </summary>
 public sealed record GetUsersByTenantIdQuery(
     string TenantId,

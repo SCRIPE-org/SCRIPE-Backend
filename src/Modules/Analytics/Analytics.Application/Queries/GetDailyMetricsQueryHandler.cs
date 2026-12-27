@@ -45,7 +45,7 @@ public sealed class GetDailyMetricsQueryHandler
         // AnalyticsDailyMetric is a daily rollup, so even the largest allowed range
         // returns on the order of ~366 rows for one event name, not an unbounded result
         // set — but an unbounded "from 2020 to 2099" query is still needless DB load an
-        // authenticated admin could otherwise trigger on demand.
+        // authenticated user could otherwise trigger on demand.
         if ((request.ToDateUtc - request.FromDateUtc).TotalDays > 366)
         {
             return Error.Validation(ErrorCodes.Range, _l["analytics.dateRangeTooLarge"]);

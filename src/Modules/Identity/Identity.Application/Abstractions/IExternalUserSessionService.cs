@@ -3,7 +3,7 @@ using Core.Application.Common;
 namespace Identity.Application.Abstractions;
 
 /// <summary>
-/// Single implementation of "an external identity has been resolved to this admin — now issue the session":
+/// Single implementation of "an external identity has been resolved to this user — now issue the session":
 /// suspension / deactivation / <c>LockoutEnd</c> checks, the shared <see cref="HybridMfaPolicy"/>, JWT + refresh
 /// token issuance and the set-based <c>LastLoginAt</c> stamp. Used by OIDC, the OIDC workspace picker and SAML so
 /// the security rules cannot drift between protocols.
@@ -11,9 +11,9 @@ namespace Identity.Application.Abstractions;
 public interface IExternalUserSessionService
 {
     /// <summary>
-    /// Completes an external admin login.
+    /// Completes an external user login.
     /// </summary>
-    /// <param name="adminId">The admin the external identity resolved to.</param>
+    /// <param name="userId">The user the external identity resolved to.</param>
     /// <param name="source">Primary-factor label for the pending-2FA ticket: <c>oidc</c>, <c>oauth2</c>, <c>saml</c>.</param>
     /// <param name="trustIdpMfa"><c>IdentityProvider.TrustIdpMfa</c> of the provider that authenticated the user.</param>
     /// <param name="mfaSatisfied">Whether the assertion/ID token itself proves MFA (<c>amr</c>/<c>acr</c>/<c>AuthnContextClassRef</c>).</param>
@@ -21,7 +21,7 @@ public interface IExternalUserSessionService
     /// <param name="ipAddress">Client IP recorded on the refresh token.</param>
     /// <param name="ct">Cancellation token.</param>
     Task<Result<ExternalUserLoginOutcome>> CompleteLoginAsync(
-        Guid adminId,
+        Guid userId,
         string source,
         bool trustIdpMfa,
         bool mfaSatisfied,

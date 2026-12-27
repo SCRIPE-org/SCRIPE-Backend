@@ -14,7 +14,7 @@ namespace CRM.Infrastructure.Persistence.Seeding;
 /// <summary>
 /// Development data seeder for CRM module.
 /// Seeds rich, realistic leads across all 5 statuses (New, Working, Qualified, Converted, Disqualified),
-/// linked PartyKernel projections (AccountPartyRef, ContactPartyRef, PartyCorrelations),
+/// linked Contacts projections (AccountContactRef, PersonContactRef, ContactCorrelations),
 /// and commercial opportunities across all 5 active stages plus terminal Won and Lost deals
 /// with complete audit-compliant stage transition history, including internal SCRIPE dogfooding data in EGP.
 /// </summary>
@@ -40,7 +40,7 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<CRMDbContext>();
         var tenantResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
-        var adminEmailResolver = scope.ServiceProvider.GetService<ITenantAdminEmailResolver>();
+        var userEmailResolver = scope.ServiceProvider.GetService<ITenantUserEmailResolver>();
 
         logger.LogInformation("🌱 Seeding CRM development test data...");
 
@@ -62,13 +62,13 @@ public partial class CRMDevDataSeeder : IModuleDevDataSeeder
             : null;
         if (scripeTenant is not null)
         {
-            var adminContact = adminEmailResolver is not null
-                ? await adminEmailResolver.ResolveAsync(scripeTenant.Id, ct)
+            var userContact = userEmailResolver is not null
+                ? await userEmailResolver.ResolveAsync(scripeTenant.Id, ct)
                 : null;
-            var scripeAdminId = adminContact?.AdminId
+            var scripeUserId = userContact?.UserId
                 ?? DevSeedConstants.CreateDeterministicGuid(scripeTenant.Id, "ScripeCrmOwner", 1);
 
-            await SeedScripeCrmDataAsync(context, scripeTenant.Id, scripeAdminId, logger, ct);
+            await SeedScripeCrmDataAsync(context, scripeTenant.Id, scripeUserId, logger, ct);
         }
         else
         {

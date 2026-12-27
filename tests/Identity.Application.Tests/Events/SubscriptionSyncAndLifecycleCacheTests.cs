@@ -78,7 +78,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
         ]);
 
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var profilePermId = Guid.NewGuid();
         var crmPermId = Guid.NewGuid();
 
@@ -129,7 +129,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
                 ["Venue.Enabled"] = "true",
                 ["CRM.Enabled"] = "false",
             },
-            adminId,
+            userId,
             CancellationToken.None
         );
 
@@ -164,7 +164,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             {
                 ["CRM.Enabled"] = "true",
             },
-            adminId,
+            userId,
             CancellationToken.None
         );
 
@@ -172,10 +172,10 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
     }
 
     [Fact]
-    public async Task SubscriptionChangedEventHandler_DoesNotSilentlyExpandVenueIntoCatalogPricingOrFinance_AndSyncsSuperAdmin()
+    public async Task SubscriptionChangedEventHandler_DoesNotSilentlyExpandVenueIntoCatalogPricingOrFinance_AndSyncsSuperUser()
     {
         var tenantId = Guid.NewGuid();
-        var superAdminRoleId = Guid.NewGuid();
+        var superUserRoleId = Guid.NewGuid();
         var permId = Guid.NewGuid();
 
         var tenantPermManager = Substitute.For<ITenantPermissionManager>();
@@ -197,22 +197,22 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
                 }
             );
 
-        var superAdminRole = new Role
+        var superUserRole = new Role
         {
-            Id = superAdminRoleId,
+            Id = superUserRoleId,
             TenantId = tenantId,
-            Code = "SUPER_ADMIN",
-            NameEn = "Super Admin",
+            Code = "SUPER_USER",
+            NameEn = "Super User",
             NameAr = "المشرف الأعلى",
             IsPermissionLocked = true,
         };
         var roleRepo = Substitute.For<IRoleRepository>();
         roleRepo
-            .GetTenantSuperAdminRoleAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(superAdminRole);
+            .GetTenantSuperUserRoleAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(superUserRole);
         roleRepo
-            .GetByIdIgnoringFiltersAsync(superAdminRoleId, Arg.Any<CancellationToken>())
-            .Returns(superAdminRole);
+            .GetByIdIgnoringFiltersAsync(superUserRoleId, Arg.Any<CancellationToken>())
+            .Returns(superUserRole);
 
         var catalog = new PermissionCatalogCache([
             new StubProvider(
@@ -222,7 +222,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             ),
         ]);
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var handler = new SubscriptionChangedEventHandler(
             tenantPermManager,
             tenantPermRepo,
@@ -274,7 +274,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
 
         await roleRepo
             .Received(1)
-            .RemoveAllPermissionsDirectAsync(superAdminRoleId, Arg.Any<CancellationToken>());
+            .RemoveAllPermissionsDirectAsync(superUserRoleId, Arg.Any<CancellationToken>());
         await roleRepo
             .Received(1)
             .AddPermissionsDirectAsync(
@@ -287,7 +287,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
     }
 
     [Fact]
-    public async Task LifecycleEventHandlers_EvictFeatureAndAdminCachesForTenantAndDescendantsAfterSave()
+    public async Task LifecycleEventHandlers_EvictFeatureAndUserCachesForTenantAndDescendantsAfterSave()
     {
         var tenantId = Guid.NewGuid();
         var childId = Guid.NewGuid();
@@ -308,8 +308,8 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
         };
         child.Suspend("Parent tenant suspended.", "ParentSuspended");
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .GetPagedAsync(1, 100)
             .ReturnsForAnyArgs(
                 (
@@ -324,14 +324,14 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
         tenantRepo.GetByIdAsync(childId, Arg.Any<CancellationToken>()).Returns(child);
         tenantRepo.GetDescendantIdsAsync(tenantId, Arg.Any<CancellationToken>()).Returns([childId]);
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var featureInvalidator = Substitute.For<ITenantFeatureCacheInvalidator>();
         var uow = Substitute.For<IUnitOfWork>();
         var identityUow = Substitute.For<IIdentityUnitOfWork>();
 
         // Suspend
         await new SubscriptionSuspendedEventHandler(
-            adminRepo,
+            userRepo,
             tenantRepo,
             uow,
             NullLogger<SubscriptionSuspendedEventHandler>.Instance,
@@ -347,7 +347,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
         // Cancel
         tenant.Reactivate();
         await new SubscriptionCanceledEventHandler(
-            adminRepo,
+            userRepo,
             tenantRepo,
             uow,
             NullLogger<SubscriptionCanceledEventHandler>.Instance,
@@ -363,7 +363,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
         // Expire
         tenant.Reactivate();
         await new SubscriptionExpiredEventHandler(
-            adminRepo,
+            userRepo,
             tenantRepo,
             identityUow,
             NullLogger<SubscriptionExpiredEventHandler>.Instance,
@@ -378,7 +378,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
 
         // Resume
         await new SubscriptionResumedEventHandler(
-            adminRepo,
+            userRepo,
             tenantRepo,
             uow,
             NullLogger<SubscriptionResumedEventHandler>.Instance,
@@ -399,7 +399,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
     [Fact]
     public async Task PrincipalAndMembershipResolvers_FilterOutFeatureDisabledPermissionsAndDerivedMaps()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
@@ -427,12 +427,12 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
 
         // 1. GetCurrentPrincipalQueryHandler strips CRM + PlatformOnly while preserving IsGloballyAvailable
         using var memCache = new MemoryCache(new MemoryCacheOptions());
-        var adminRepo = Substitute.For<IUserRepository>();
-        var admin = new global::Identity.Domain.Entities.User
+        var userRepo = Substitute.For<IUserRepository>();
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = homeTenantId,
-            Username = "member-admin",
+            Username = "member-user",
             Email = "member@test.local",
             PasswordHash = "hash",
             IsActive = true,
@@ -445,10 +445,10 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
                 IsActive = true,
             },
         };
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.ClaimTenantId.Returns(homeTenantId);
         currentUser.EffectiveTenantId.Returns(targetTenantId);
         currentUser.TenantId.Returns(targetTenantId);
@@ -467,9 +467,9 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             }
         );
 
-        var adminSecurityService = Substitute.For<IUserSecurityService>();
-        adminSecurityService
-            .ExtractTokenData(admin)
+        var userSecurityService = Substitute.For<IUserSecurityService>();
+        userSecurityService
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
                     ["ROLE"],
@@ -484,13 +484,13 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
 
         var mapper = Substitute.For<IMapper>();
         mapper
-            .Map<UserResponse>(admin)
+            .Map<UserResponse>(user)
             .Returns(
                 new UserResponse(
-                    adminId.ToString("N"),
-                    "member-admin",
+                    userId.ToString("N"),
+                    "member-user",
                     "Test",
-                    "Admin",
+                    "User",
                     null,
                     "member@test.local",
                     null,
@@ -514,13 +514,13 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
 
         var queryHandler = new GetCurrentPrincipalQueryHandler(
-            adminRepo,
+            userRepo,
             currentUser,
             mapper,
             localizer,
             memCache,
-            adminSecurityService,
-            Substitute.For<IAdminPermissionCache>(),
+            userSecurityService,
+            Substitute.For<IUserPermissionCache>(),
             featureChecker,
             catalog
         );
@@ -547,7 +547,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
                 IsActive = true,
             }
         );
-        db.Users.Add(admin);
+        db.Users.Add(user);
         db.Permissions.AddRange(
             new Permission
             {
@@ -572,7 +572,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantId,
                 PermissionId = selfPermId,
-                AssignedBy = adminId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             },
@@ -581,7 +581,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantId,
                 PermissionId = crmPermId,
-                AssignedBy = adminId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             }
@@ -620,11 +620,11 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 MemberTenantId = targetTenantId,
                 EffectiveRoleCode = "SALES",
                 GrantedAt = DateTime.UtcNow,
-                GrantedByUserId = adminId,
+                GrantedByUserId = userId,
             }
         );
         await db.SaveChangesAsync();
@@ -633,7 +633,7 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             db,
             featureChecker,
             catalog
-        ).ResolveAsync(adminId, targetTenantId);
+        ).ResolveAsync(userId, targetTenantId);
 
         membershipContext.Should().NotBeNull();
         membershipContext!.Permissions.Should().Equal(["tenants.view_self"]);

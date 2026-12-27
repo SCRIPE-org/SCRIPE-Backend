@@ -20,7 +20,7 @@ public sealed class BeginPasskeyRegistrationHandler
     : IRequestHandler<BeginPasskeyRegistrationCommand, Result<PasskeyRegistrationOptions>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly IWebAuthnChallengeRepository _challengeRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -36,7 +36,7 @@ public sealed class BeginPasskeyRegistrationHandler
     /// </summary>
     public BeginPasskeyRegistrationHandler(
         ICurrentUser currentUser,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IUserPasskeyRepository passkeyRepository,
         IWebAuthnChallengeRepository challengeRepository,
         IIdentityUnitOfWork unitOfWork,
@@ -49,7 +49,7 @@ public sealed class BeginPasskeyRegistrationHandler
     )
     {
         _currentUser = currentUser;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _passkeyRepository = passkeyRepository;
         _challengeRepository = challengeRepository;
         _unitOfWork = unitOfWork;
@@ -69,11 +69,11 @@ public sealed class BeginPasskeyRegistrationHandler
         CancellationToken ct
     )
     {
-        var adminId = _currentUser.Id;
-        if (!adminId.HasValue)
+        var userId = _currentUser.Id;
+        if (!userId.HasValue)
         {
             _logger.LogWarning(
-                "Passkey registration begin rejected: missing authenticated admin context."
+                "Passkey registration begin rejected: missing authenticated user context."
             );
             return Error.Unauthorized(
                 ErrorCodes.Unauthorized,
@@ -92,7 +92,7 @@ public sealed class BeginPasskeyRegistrationHandler
                 IdentityLocalizationFallback.Get(
                     _l,
                     "passkey.impersonationForbidden",
-                    "Passkey registration is forbidden while impersonating another administrator."
+                    "Passkey registration is forbidden while impersonating another operator."
                 )
             );
         }
@@ -100,7 +100,7 @@ public sealed class BeginPasskeyRegistrationHandler
         if (_sudoService is not null)
         {
             var sudoOutcome = await _sudoService.ValidateCurrentSessionElevationAsync(
-                adminId.Value,
+                userId.Value,
                 request.StepUpToken,
                 ct
             );
@@ -118,35 +118,35 @@ public sealed class BeginPasskeyRegistrationHandler
             }
         }
 
-        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(adminId.Value, ct);
-        if (admin is null)
+        var user = await _userRepository.GetByIdTrackedIgnoreFiltersAsync(userId.Value, ct);
+        if (user is null)
         {
             _logger.LogWarning(
-                "Passkey registration begin rejected: admin {AdminId} not found.",
-                adminId.Value
+                "Passkey registration begin rejected: user {UserId} not found.",
+                userId.Value
             );
             return Error.NotFound(
                 ErrorCodes.NotFound,
-                IdentityLocalizationFallback.NotFound(_l, "admin", "Admin not found")
+                IdentityLocalizationFallback.NotFound(_l, "user", "User not found")
             );
         }
 
-        var existingPasskeys = await _passkeyRepository.GetByAdminIdAsync(adminId.Value, ct);
+        var existingPasskeys = await _passkeyRepository.GetByUserIdAsync(userId.Value, ct);
         var existingCredentialIds = existingPasskeys
             .Select(p => WebAuthnChallengeHelper.FromBase64Url(p.CredentialId))
             .Where(b => b.Length > 0)
             .ToList();
 
-        var userDisplayName = $"{admin.FirstName} {admin.LastName}".Trim();
+        var userDisplayName = $"{user.FirstName} {user.LastName}".Trim();
         if (string.IsNullOrWhiteSpace(userDisplayName))
-            userDisplayName = admin.Username;
+            userDisplayName = user.Username;
 
         PasskeyRegistrationBeginResult beginResult;
         try
         {
             beginResult = await _webAuthnService.BeginRegistrationWithModeAsync(
-                adminId.Value,
-                admin.Username,
+                userId.Value,
+                user.Username,
                 userDisplayName,
                 existingCredentialIds,
                 mode: request.Mode,
@@ -154,7 +154,7 @@ public sealed class BeginPasskeyRegistrationHandler
             );
             await _webAuthnService.ValidateCeremonyOriginForTenantAsync(
                 beginResult.ResolvedOrigin,
-                admin.TenantId,
+                user.TenantId,
                 ct
             );
         }
@@ -170,7 +170,7 @@ public sealed class BeginPasskeyRegistrationHandler
         var challengeToken = await PasskeyChallengeStore.StoreAsync(
             _challengeRepository,
             _unitOfWork,
-            adminId.Value,
+            userId.Value,
             beginResult.Challenge,
             "registration",
             beginResult.ResolvedOrigin,
@@ -183,8 +183,8 @@ public sealed class BeginPasskeyRegistrationHandler
         );
 
         _logger.LogInformation(
-            "Passkey registration begun for admin {AdminId}, mode: {Mode}, device: {DeviceName}",
-            adminId.Value,
+            "Passkey registration begun for user {UserId}, mode: {Mode}, device: {DeviceName}",
+            userId.Value,
             beginResult.AttachmentMode,
             request.DeviceName ?? "Unknown"
         );
@@ -198,14 +198,14 @@ public sealed class BeginPasskeyRegistrationHandler
             .ToList();
 
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(beginResult.Challenge);
-        var userIdB64Url = WebAuthnChallengeHelper.ToBase64Url(adminId.Value.ToByteArray());
+        var userIdB64Url = WebAuthnChallengeHelper.ToBase64Url(userId.Value.ToByteArray());
 
         return new PasskeyRegistrationOptions(
             Challenge: challengeB64Url,
             RpId: beginResult.Options.RpId,
             RpName: beginResult.Options.RpName,
             UserId: userIdB64Url,
-            UserName: admin.Username,
+            UserName: user.Username,
             UserDisplayName: userDisplayName,
             PubKeyCredParams: beginResult.Options.PubKeyCredParams,
             ExcludeCredentials: excludeCredentials.Count > 0 ? excludeCredentials : null,
@@ -213,7 +213,7 @@ public sealed class BeginPasskeyRegistrationHandler
             Attestation: beginResult.Options.Attestation,
             AuthenticatorSelection: beginResult.Options.AuthenticatorSelection,
             Rp: new PasskeyRpEntity(beginResult.Options.RpName, beginResult.Options.RpId),
-            User: new PasskeyUserEntity(userIdB64Url, admin.Username, userDisplayName),
+            User: new PasskeyUserEntity(userIdB64Url, user.Username, userDisplayName),
             ChallengeToken: challengeToken,
             Mode: beginResult.AttachmentMode
         );

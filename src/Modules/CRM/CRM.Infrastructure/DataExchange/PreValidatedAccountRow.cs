@@ -11,5 +11,5 @@ internal sealed record PreValidatedAccountRow(
     string? CanonicalTier,
     string? PreferredCurrency,
     bool? ParsedIsActive,
-    CrmAccountPartyRef? DirectMatch
+    CrmAccountContactRef? DirectMatch
 );

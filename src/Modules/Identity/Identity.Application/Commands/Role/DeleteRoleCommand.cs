@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.Role;
 /// Delete role command — invalidates role cache.
 /// </summary>
 /// <param name="Id">Encrypted role ID to delete.</param>
-/// <param name="FallbackRoleId">Optional encrypted role ID to transfer admins to before deletion.</param>
+/// <param name="FallbackRoleId">Optional encrypted role ID to transfer users to before deletion.</param>
 public sealed record DeleteRoleCommand(string Id, string? FallbackRoleId = null)
     : ICommand,
         IInvalidatesCache,
@@ -22,7 +22,7 @@ public sealed record DeleteRoleCommand(string Id, string? FallbackRoleId = null)
 
     /// <summary>Gets the cache key prefixes invalidated when a role is deleted.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Roles:", "Permissions:", "AuthorizedNavigation:", "Admin:", "UserGroup:"];
+        ["Roles:", "Permissions:", "AuthorizedNavigation:", "User:", "UserGroup:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "role.deleted";

@@ -53,7 +53,7 @@ public sealed class GetIdentityProvidersQueryHandler
         if (!scopeAllowed)
         {
             return Result.Failure<PagedResult<IdentityProviderListResponse>>(
-                Error.Forbidden(ErrorCodes.Forbidden, "Platform administrator scope is required.")
+                Error.Forbidden(ErrorCodes.Forbidden, "Platform operator scope is required.")
             );
         }
 
@@ -71,7 +71,7 @@ public sealed class GetIdentityProvidersQueryHandler
                 Name: p.Name,
                 Slug: p.Slug,
                 Protocol: p.Protocol,
-                EnabledForAdmins: p.EnabledForAdmins,
+                EnabledForOperationalUsers: p.EnabledForOperationalUsers,
                 EnabledForCustomerAccounts: p.EnabledForCustomerAccounts,
                 IsActive: p.IsActive,
                 DisplayOrder: p.DisplayOrder,

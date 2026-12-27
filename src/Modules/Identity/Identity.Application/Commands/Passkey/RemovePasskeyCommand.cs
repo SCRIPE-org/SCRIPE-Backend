@@ -22,5 +22,5 @@ public sealed record RemovePasskeyCommand(string PasskeyId, string? StepUpToken 
 
     /// <summary>Gets the cache key prefixes invalidated when a passkey is removed.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Passkeys:", "Auth:", "Admin:", "AccountDossier:"];
+        ["Passkeys:", "Auth:", "User:", "AccountDossier:"];
 }

@@ -98,7 +98,7 @@ public sealed class OptionalIntegrationsCompositionTests
         services.AddScoped<ICacheService>(_ =>
             throw new InvalidOperationException("Unexpected cache resolution.")
         );
-        services.AddScoped<IAdminPermissionCache>(_ =>
+        services.AddScoped<IUserPermissionCache>(_ =>
             throw new InvalidOperationException("Unexpected permission cache resolution.")
         );
         await using var provider = services.BuildServiceProvider();
@@ -137,7 +137,7 @@ public sealed class OptionalIntegrationsCompositionTests
         }
         else
         {
-            services.AddSingleton(Substitute.For<IAdminPermissionCache>());
+            services.AddSingleton(Substitute.For<IUserPermissionCache>());
         }
 
         await using var provider = services.BuildServiceProvider(validateScopes: true);

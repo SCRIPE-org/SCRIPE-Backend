@@ -10,6 +10,6 @@ namespace Identity.Application.Queries.Audit;
 ///  - Last 4 recent entity-change events
 ///
 /// No permission required beyond being authenticated — the data is already
-/// scoped to the current admin's tenant context by IDataScopeService.
+/// scoped to the current user's tenant context by IDataScopeService.
 /// </summary>
 public sealed record GetHubActivitySummaryQuery : IQuery<Result<HubActivitySummaryResponse>>;

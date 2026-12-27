@@ -18,7 +18,7 @@ namespace Identity.Application.DTOs.Account;
 /// <param name="ToastPosition">Preferred notification toast position.</param>
 /// <param name="Hotkeys">Configured keyboard shortcuts.</param>
 /// <param name="SavedPresets">Configured workstation layout presets.</param>
-/// <param name="RowVersion">Optimistic concurrency token for the administrator preference record.</param>
+/// <param name="RowVersion">Optimistic concurrency token for the operator preference record.</param>
 public sealed record AccountPreferencesDto(
     int SchemaVersion,
     string ThemeMode,

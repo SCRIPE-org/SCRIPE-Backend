@@ -71,7 +71,7 @@ public sealed class CrmPipelinesControllerTests
                     "Proposal",
                     "عرض السعر",
                     null,
-                    new List<string> { "partyId" },
+                    new List<string> { "canonicalContactId" },
                     true,
                     "STG4=="
                 ),
@@ -82,7 +82,7 @@ public sealed class CrmPipelinesControllerTests
                     "Negotiation",
                     "تفاوض",
                     null,
-                    new List<string> { "partyId" },
+                    new List<string> { "canonicalContactId" },
                     true,
                     "STG5=="
                 ),
@@ -127,7 +127,7 @@ public sealed class CrmPipelinesControllerTests
                     50,
                     new[] { "solutionFitConfirmed" }
                 ),
-                new("default.proposal", 4, "Proposal Sent", null, 75, new[] { "partyId" }),
+                new("default.proposal", 4, "Proposal Sent", null, 75, new[] { "canonicalContactId" }),
                 new("default.negotiation", 5, "Contract Negotiation", null, 90, null),
             },
             ExpectedRowVersion: "AQIDBA=="
@@ -182,7 +182,7 @@ public sealed class CrmPipelinesControllerTests
                     "Proposal Sent",
                     null,
                     75,
-                    new List<string> { "partyId" },
+                    new List<string> { "canonicalContactId" },
                     true,
                     "STG4=="
                 ),
@@ -263,7 +263,7 @@ public sealed class CrmPipelinesControllerTests
     }
 
     [Fact]
-    public async Task UpdateDefaultPipeline_WhenReorderPartyProtectionFails_Returns422Unprocessable()
+    public async Task UpdateDefaultPipeline_WhenReorderContactProtectionFails_Returns422Unprocessable()
     {
         // Arrange
         var request = new UpdateDefaultPipelineRequestDto(
@@ -285,8 +285,8 @@ public sealed class CrmPipelinesControllerTests
             .Returns(
                 Result.Failure<PipelineDefinitionDto>(
                     Error.Validation(
-                        "CRM_OPPORTUNITY_PARTY_REQUIRED_ON_REORDER",
-                        "Cannot reorder pipeline: open opportunity without party would reach Proposal."
+                        "CRM_OPPORTUNITY_CONTACT_REQUIRED_ON_REORDER",
+                        "Cannot reorder pipeline: open opportunity without contact would reach Proposal."
                     )
                 )
             );

@@ -3,7 +3,7 @@ namespace Entitlements.Application.Abstractions;
 /// <summary>
 /// Abstraction for reading the platform's own Stripe account information.
 /// Implemented in Infrastructure layer (StripePlatformService).
-/// Used by the Platform Stripe Dashboard to show system admins a mirror of their Stripe account.
+/// Used by the Platform Stripe Dashboard to show system users a mirror of their Stripe account.
 /// </summary>
 public interface IStripePlatformService
 {

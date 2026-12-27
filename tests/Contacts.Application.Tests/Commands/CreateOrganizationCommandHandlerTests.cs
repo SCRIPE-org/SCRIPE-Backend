@@ -13,12 +13,12 @@ namespace Contacts.Application.Tests.Commands;
 
 public sealed class CreateOrganizationCommandHandlerTests
 {
-    private readonly IContactRepository _parties = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contacts = Substitute.For<IContactRepository>();
     private readonly IOrganizationProfileRepository _organizations =
         Substitute.For<IOrganizationProfileRepository>();
     private readonly IOrganizationProfileCreateReceiptRepository _receipts =
         Substitute.For<IOrganizationProfileCreateReceiptRepository>();
-    private readonly IContactTenantUsageStore _partyUsage =
+    private readonly IContactTenantUsageStore _contactUsage =
         Substitute.For<IContactTenantUsageStore>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -31,14 +31,14 @@ public sealed class CreateOrganizationCommandHandlerTests
         _featureChecker
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(-1);
-        _partyUsage
+        _contactUsage
             .TryReserveAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(true);
         _handler = new CreateOrganizationCommandHandler(
-            _parties,
+            _contacts,
             _organizations,
             _receipts,
-            _partyUsage,
+            _contactUsage,
             _unitOfWork,
             _currentUser,
             _featureChecker
@@ -46,15 +46,15 @@ public sealed class CreateOrganizationCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldStageMatchingPartyAndOrganization_AndCommitOnce()
+    public async Task Handle_ShouldStageMatchingContactAndOrganization_AndCommitOnce()
     {
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
 
-        Contact? party = null;
+        Contact? contact = null;
         OrganizationProfile? profile = null;
-        await _parties.AddAsync(
-            Arg.Do<Contact>(value => party = value),
+        await _contacts.AddAsync(
+            Arg.Do<Contact>(value => contact = value),
             Arg.Any<CancellationToken>()
         );
         await _organizations.AddAsync(
@@ -69,13 +69,13 @@ public sealed class CreateOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBe(Guid.Empty);
-        party.Should().NotBeNull();
+        contact.Should().NotBeNull();
         profile.Should().NotBeNull();
-        party!.Id.Should().NotBe(Guid.Empty);
-        party.TenantId.Should().Be(tenantId);
-        party.Type.Should().Be(ContactType.Organization);
-        party.DisplayName.Should().Be("Riyadh Sports");
-        profile!.ContactId.Should().Be(party.Id);
+        contact!.Id.Should().NotBe(Guid.Empty);
+        contact.TenantId.Should().Be(tenantId);
+        contact.Type.Should().Be(ContactType.Organization);
+        contact.DisplayName.Should().Be("Riyadh Sports");
+        profile!.ContactId.Should().Be(contact.Id);
         profile.TenantId.Should().Be(tenantId);
         profile.LegalName.Should().Be("الرياض الرياضي");
         await _unitOfWork.Received(1).SaveContactCreateChangesAsync(Arg.Any<CancellationToken>());
@@ -84,9 +84,9 @@ public sealed class CreateOrganizationCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldDefaultDisplayNameToLegalName()
     {
-        Contact? party = null;
-        await _parties.AddAsync(
-            Arg.Do<Contact>(value => party = value),
+        Contact? contact = null;
+        await _contacts.AddAsync(
+            Arg.Do<Contact>(value => contact = value),
             Arg.Any<CancellationToken>()
         );
 
@@ -96,11 +96,11 @@ public sealed class CreateOrganizationCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        party!.DisplayName.Should().Be("Al Ahly");
+        contact!.DisplayName.Should().Be("Al Ahly");
     }
 
     [Fact]
-    public async Task Handle_ReplaysSameIdempotencyKeyAndPayloadWithoutCreatingAnotherParty()
+    public async Task Handle_ReplaysSameIdempotencyKeyAndPayloadWithoutCreatingAnotherContact()
     {
         var tenantId = _currentUser.TenantId!.Value;
         var contactId = Guid.NewGuid();
@@ -125,7 +125,7 @@ public sealed class CreateOrganizationCommandHandlerTests
         await _featureChecker
             .DidNotReceive()
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _parties.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
+        await _contacts.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
         await _organizations
             .DidNotReceive()
             .AddAsync(Arg.Any<OrganizationProfile>(), Arg.Any<CancellationToken>());
@@ -180,7 +180,7 @@ public sealed class CreateOrganizationCommandHandlerTests
         await _featureChecker
             .DidNotReceive()
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _parties.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
+        await _contacts.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
         await _organizations
             .DidNotReceive()
             .AddAsync(Arg.Any<OrganizationProfile>(), Arg.Any<CancellationToken>());
@@ -190,13 +190,13 @@ public sealed class CreateOrganizationCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldEnforceZeroPartyQuota()
+    public async Task Handle_ShouldEnforceZeroContactQuota()
     {
         var tenantId = _currentUser.TenantId!.Value;
         _featureChecker
             .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(0);
-        _partyUsage.TryReserveAsync(tenantId, 0, Arg.Any<CancellationToken>()).Returns(false);
+        _contactUsage.TryReserveAsync(tenantId, 0, Arg.Any<CancellationToken>()).Returns(false);
 
         var result = await _handler.Handle(
             new CreateOrganizationCommand("Al Ahly", null),
@@ -205,7 +205,7 @@ public sealed class CreateOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
-        await _parties.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
+        await _contacts.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
         await _organizations
             .DidNotReceive()
             .AddAsync(Arg.Any<OrganizationProfile>(), Arg.Any<CancellationToken>());
@@ -229,7 +229,7 @@ public sealed class CreateOrganizationCommandHandlerTests
         await _featureChecker
             .DidNotReceive()
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _parties.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
+        await _contacts.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
         await _organizations
             .DidNotReceive()
             .AddAsync(Arg.Any<OrganizationProfile>(), Arg.Any<CancellationToken>());
@@ -239,13 +239,13 @@ public sealed class CreateOrganizationCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldRejectPartyCreationWhenTenantQuotaIsAlreadyReached()
+    public async Task Handle_ShouldRejectContactCreationWhenTenantQuotaIsAlreadyReached()
     {
         var tenantId = _currentUser.TenantId!.Value;
         _featureChecker
             .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(5);
-        _partyUsage.TryReserveAsync(tenantId, 5, Arg.Any<CancellationToken>()).Returns(false);
+        _contactUsage.TryReserveAsync(tenantId, 5, Arg.Any<CancellationToken>()).Returns(false);
 
         var result = await _handler.Handle(
             new CreateOrganizationCommand("Al Ahly", null),
@@ -254,7 +254,7 @@ public sealed class CreateOrganizationCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
-        await _parties.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
+        await _contacts.DidNotReceive().AddAsync(Arg.Any<Contact>(), Arg.Any<CancellationToken>());
         await _organizations
             .DidNotReceive()
             .AddAsync(Arg.Any<OrganizationProfile>(), Arg.Any<CancellationToken>());

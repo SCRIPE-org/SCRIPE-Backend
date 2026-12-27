@@ -31,7 +31,7 @@ public interface IPaymentTransactionRepository
     /// <summary>
     /// Get paginated transactions for a tenant (server-side pagination via IQueryable).
     /// Returns (items, totalCount) for efficient paging without loading all rows.
-    /// Pass null tenantId for cross-tenant (super-admin) queries.
+    /// Pass null tenantId for cross-tenant (super-user) queries.
     /// </summary>
     Task<(IReadOnlyList<PaymentTransaction> Items, int TotalCount)> GetPagedByTenantAsync(
         Guid? tenantId,

@@ -5,11 +5,11 @@ namespace Identity.Application.Abstractions;
 
 /// <summary>
 /// Result returned by <see cref="ISessionIssuerService"/> containing the constructed
-/// <see cref="TokenResponse"/>, persisted refresh token (if issued), and resolved admin claims model.
+/// <see cref="TokenResponse"/>, persisted refresh token (if issued), and resolved user claims model.
 /// </summary>
 public sealed record SessionIssueResult(
     TokenResponse Tokens,
     RefreshToken? IssuedRefreshToken,
-    TokenGenerationModel? AdminTokenData,
+    TokenGenerationModel? UserTokenData,
     bool UsedPendingTicketChallenge
 );

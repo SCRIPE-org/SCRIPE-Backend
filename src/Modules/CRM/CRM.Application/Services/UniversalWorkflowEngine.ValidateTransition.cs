@@ -23,12 +23,12 @@ public sealed partial class UniversalWorkflowEngine
     {
         switch (rule.RuleTypeKey.ToLowerInvariant())
         {
-            case "validate.verified_party":
-                promptFields.Add("partyId");
-                if (!context.HasVerifiedParty)
+            case "validate.verified_contact":
+                promptFields.Add("canonicalContactId");
+                if (!context.HasVerifiedContact)
                 {
                     return Blocked(
-                        "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                        "CRM_OPPORTUNITY_CONTACT_REQUIRED",
                         "A verified Customer Account or Contact must be linked before executing this transition.",
                         matched,
                         toStage,

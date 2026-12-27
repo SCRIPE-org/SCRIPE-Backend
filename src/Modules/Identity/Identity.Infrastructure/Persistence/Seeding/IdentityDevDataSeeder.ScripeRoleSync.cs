@@ -59,7 +59,7 @@ public partial class IdentityDevDataSeeder
                     Priority = spec.Priority,
                     IsSystem = spec.IsSystem,
                     IsDeletable = !spec.IsSystem,
-                    IsTenantSuperAdmin = false,
+                    IsTenantSuperUser = false,
                     IsDefaultRole = spec.IsDefaultRole,
                     IsPermissionLocked = false,
                     DefaultLandingTarget = spec.DefaultLandingTarget,
@@ -174,9 +174,9 @@ public partial class IdentityDevDataSeeder
             role.IsDeletable = !spec.IsSystem;
             changed = true;
         }
-        if (role.IsTenantSuperAdmin)
+        if (role.IsTenantSuperUser)
         {
-            role.IsTenantSuperAdmin = false;
+            role.IsTenantSuperUser = false;
             changed = true;
         }
         if (role.IsDefaultRole != spec.IsDefaultRole)

@@ -52,7 +52,7 @@ public sealed class GetSubscriptionByIdQueryHandler
         if (
             _currentUser.IsMembershipContext
             || (
-                !_currentUser.IsSystemProtectedAdmin
+                !_currentUser.IsSystemProtectedUser
                 && !_currentUser.HasPermission("subscriptions.view")
             )
         )
@@ -100,7 +100,7 @@ public sealed class GetSubscriptionByIdQueryHandler
             );
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin && _tenantInfoResolver is not null)
+        if (!_currentUser.IsSystemProtectedUser && _tenantInfoResolver is not null)
         {
             var internalIds = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
             if (internalIds.Contains(subscription.TenantId))

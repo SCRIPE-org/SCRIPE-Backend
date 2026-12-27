@@ -5,7 +5,7 @@ namespace Marketplace.Domain.Entities;
 /// <summary>
 /// Represents a developer (tenant) registered to publish apps on the marketplace.
 /// Each tenant can have at most one developer profile. Verification is performed
-/// by platform admins before the developer can publish paid apps.
+/// by platform users before the developer can publish paid apps.
 /// </summary>
 public class DeveloperProfile : AuditableEntity<Guid>, ITenantAwareEntity
 {
@@ -38,7 +38,7 @@ public class DeveloperProfile : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Developer biography/description shown on the developer page.</summary>
     public string Bio { get; set; } = string.Empty;
 
-    /// <summary>Whether the developer has been verified by platform admins.</summary>
+    /// <summary>Whether the developer has been verified by platform users.</summary>
     public bool IsVerified { get; set; }
 
     /// <summary>Stripe Connect account ID for receiving marketplace payouts.</summary>

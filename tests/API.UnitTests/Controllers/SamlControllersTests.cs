@@ -187,7 +187,7 @@ public sealed class SamlControllersTests
     {
         var (controller, samlClient, mediator, cache, _) = CreateClientController();
         var providerId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
 
         var principal = new ClaimsPrincipal(
@@ -201,7 +201,7 @@ public sealed class SamlControllersTests
             Protocol = "saml",
             IdentityProviderId = providerId,
             Purpose = ExternalAuthPurposes.Link,
-            LinkAdminId = adminId,
+            LinkUserId = userId,
             LinkTenantId = tenantId,
             ReturnOrigin = TenantOrigin,
         };
@@ -239,7 +239,7 @@ public sealed class SamlControllersTests
         redirect.Url.Should().Be($"{TenantOrigin}/sso/saml/callback?linked=1");
         sent.Should().NotBeNull();
         sent!.Purpose.Should().Be(ExternalAuthPurposes.Link);
-        sent.LinkAdminId.Should().Be(adminId);
+        sent.LinkUserId.Should().Be(userId);
         sent.LinkTenantId.Should().Be(tenantId);
 
         await cache
@@ -398,7 +398,7 @@ public sealed class SamlControllersTests
             queryString: "?SAMLRequest=abc"
         );
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var app = new OAuthApplication
         {
             Id = Guid.NewGuid(),
@@ -423,10 +423,10 @@ public sealed class SamlControllersTests
         var sessionPrincipal = new ClaimsPrincipal(
             new ClaimsIdentity(
                 [
-                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                     new Claim(ClaimTypes.Name, "alice"),
                     new Claim("principal_type", "user"),
-                    new Claim("admin", "true"),
+                    new Claim("operational_user", "true"),
                     new Claim("tenantId", tenantId.ToString()),
                 ],
                 "OidcSession"
@@ -442,7 +442,7 @@ public sealed class SamlControllersTests
         controller.Request.Headers.Cookie = "scr_refresh_token=rt-valid";
         mediator
             .Send(Arg.Any<GetOidcIdentityQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new OidcIdentityDto(adminId, "alice", true, tenantId)));
+            .Returns(Result.Success(new OidcIdentityDto(userId, "alice", true, tenantId)));
 
         mediator
             .Send(Arg.Any<GetOidcProfileClaimsQuery>(), Arg.Any<CancellationToken>())

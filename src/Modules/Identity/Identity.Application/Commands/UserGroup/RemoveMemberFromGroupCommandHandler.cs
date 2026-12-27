@@ -21,26 +21,26 @@ public sealed class RemoveMemberFromGroupCommandHandler
     : IRequestHandler<RemoveMemberFromGroupCommand, Result>
 {
     private readonly IUserGroupRepository _repo;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserPermissionCache? _permissionCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RemoveMemberFromGroupCommandHandler"/> class.
     /// </summary>
     public RemoveMemberFromGroupCommandHandler(
         IUserGroupRepository repo,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
-        IAdminPermissionCache? permissionCache = null
+        IUserPermissionCache? permissionCache = null
     )
     {
         _repo = repo;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
@@ -53,17 +53,17 @@ public sealed class RemoveMemberFromGroupCommandHandler
     public async Task<Result> Handle(RemoveMemberFromGroupCommand request, CancellationToken ct)
     {
         var groupIdDecrypted = _idEncryption.TryDecrypt(request.GroupId);
-        var adminIdDecrypted = _idEncryption.TryDecrypt(request.AdminId);
+        var userIdDecrypted = _idEncryption.TryDecrypt(request.UserId);
 
         if (
             groupIdDecrypted is null
             || groupIdDecrypted == Guid.Empty
-            || adminIdDecrypted is null
-            || adminIdDecrypted == Guid.Empty
+            || userIdDecrypted is null
+            || userIdDecrypted == Guid.Empty
         )
-            return Error.Validation(ErrorCodes.InvalidId, "Invalid group or admin ID");
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid group or user ID");
         var groupId = groupIdDecrypted.Value;
-        var adminId = adminIdDecrypted.Value;
+        var userId = userIdDecrypted.Value;
 
         var group = await _repo.GetByIdAsync(groupId, ct);
         if (group == null)
@@ -84,24 +84,24 @@ public sealed class RemoveMemberFromGroupCommandHandler
 
         if (group.TenantId.HasValue)
         {
-            var memberAdminIds = await _adminRepository.GetExistingIdsIgnoreFiltersAsync(
-                [adminId],
+            var memberUserIds = await _userRepository.GetExistingIdsIgnoreFiltersAsync(
+                [userId],
                 group.TenantId,
                 ct
             );
-            if (memberAdminIds.Count == 0)
+            if (memberUserIds.Count == 0)
             {
                 return Error.NotFound(
                     ErrorCodes.NotFound,
-                    _l["entity.notFound", new { entity = _l.Entity("admin") }]
+                    _l["entity.notFound", new { entity = _l.Entity("user") }]
                 );
             }
         }
 
         if (
-            !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
             && _currentUser.Id.HasValue
-            && _currentUser.Id.Value == adminId
+            && _currentUser.Id.Value == userId
         )
         {
             var groupDetails = await _repo.GetByIdWithDetailsAsync(groupId, ct);
@@ -111,14 +111,14 @@ public sealed class RemoveMemberFromGroupCommandHandler
             }
         }
 
-        var removed = await _repo.RemoveMemberAsync(groupId, adminId, ct);
+        var removed = await _repo.RemoveMemberAsync(groupId, userId, ct);
         if (!removed)
             return Error.NotFound(
                 ErrorCodes.NotFound,
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
 
-        _permissionCache?.InvalidateAdmin(adminId);
+        _permissionCache?.InvalidateUser(userId);
 
         return Result.Success();
     }

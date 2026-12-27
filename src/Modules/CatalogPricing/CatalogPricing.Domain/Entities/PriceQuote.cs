@@ -30,9 +30,9 @@ public class PriceQuote : AuditableEntity<Guid>, ITenantAwareEntity
     /// resource after rental-offering configuration changes.</summary>
     public Guid? SchedulableResourceId { get; set; }
 
-    /// <summary>Cross-module id (PartyKernel <c>PartyId</c>) — who the quote was calculated for.
+    /// <summary>Cross-module id (Contacts <c>ContactId</c>) — who the quote was calculated for.
     /// Indexed, never FK'd.</summary>
-    public Guid PartyId { get; set; }
+    public Guid ContactId { get; set; }
 
     /// <summary>The billable unit count this quote was calculated for (matches
     /// <c>PricingRequest.Quantity</c>). Must be &gt;= 1.</summary>

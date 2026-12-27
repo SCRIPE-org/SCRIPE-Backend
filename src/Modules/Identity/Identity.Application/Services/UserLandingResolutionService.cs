@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Deterministic 6-tier post-login and context-switch landing resolver with Super Admin immunity,
+/// Deterministic 6-tier post-login and context-switch landing resolver with Super User immunity,
 /// live authorization/entitlement verification, OpenTelemetry diagnostics, and structured fallback logging.
 /// </summary>
 public sealed partial class UserLandingResolutionService
@@ -84,15 +84,15 @@ public sealed partial class UserLandingResolutionService
             preference: preference,
             effectiveTenantId: effectiveTenantId,
             claimTenantId: currentUser.ClaimTenantId,
-            isSuperAdmin: currentUser.IsSuperAdmin,
-            isSystemProtectedAdmin: currentUser.IsSystemProtectedAdmin,
+            isSuperUser: currentUser.IsSuperUser,
+            isSystemProtectedUser: currentUser.IsSystemProtectedUser,
             isMembershipContext: currentUser.IsMembershipContext,
             includeCandidateTrace: includeCandidateTrace,
             redirectPath: redirectPath,
             mustChangePassword: mustChangePassword
-                || evaluation.LoadedAdmin?.MustChangePassword == true,
+                || evaluation.LoadedUser?.MustChangePassword == true,
             subscriptionStatus: subscriptionStatus,
-            adminId: currentUser.Id,
+            userId: currentUser.Id,
             isImpersonating: currentUser.IsImpersonating
         );
 
@@ -107,14 +107,14 @@ public sealed partial class UserLandingResolutionService
         UserPreference? preference,
         Guid? effectiveTenantId,
         Guid? claimTenantId,
-        bool isSuperAdmin,
-        bool isSystemProtectedAdmin,
+        bool isSuperUser,
+        bool isSystemProtectedUser,
         bool isMembershipContext,
         bool includeCandidateTrace = false,
         string? redirectPath = null,
         bool mustChangePassword = false,
         string? subscriptionStatus = null,
-        Guid? adminId = null,
+        Guid? userId = null,
         bool isImpersonating = false
     )
     {
@@ -125,19 +125,19 @@ public sealed partial class UserLandingResolutionService
         var contextKey = effectiveTenantId?.ToString("D") ?? "platform";
         var scopedRoles = evaluation.ScopedRoles ?? [];
 
-        var isPlatformSuperAdmin =
+        var isPlatformSuperUser =
             !isMembershipContext
-            && (isSystemProtectedAdmin || (isSuperAdmin && !claimTenantId.HasValue));
-        // Preserve Tenant Super Admin immunity across verified child-tenant drill-downs
+            && (isSystemProtectedUser || (isSuperUser && !claimTenantId.HasValue));
+        // Preserve Tenant Super User immunity across verified child-tenant drill-downs
         // (when !isMembershipContext, TenantContextMiddleware / ResolveTargetContext already
         // ensured effectiveTenantId is the home tenant or a verified descendant).
-        var isTenantSuperAdminInContext =
-            !isPlatformSuperAdmin
+        var isTenantSuperUserInContext =
+            !isPlatformSuperUser
             && !isMembershipContext
             && effectiveTenantId.HasValue
             && (
-                (claimTenantId.HasValue && isSuperAdmin)
-                || scopedRoles.Any(r => r.IsTenantSuperAdmin)
+                (claimTenantId.HasValue && isSuperUser)
+                || scopedRoles.Any(r => r.IsTenantSuperUser)
             );
 
         var activePreferenceTarget = StartupPreferencesHelper.GetActiveStartupTarget(
@@ -151,14 +151,14 @@ public sealed partial class UserLandingResolutionService
             evaluation,
             scopedRoles,
             effectiveTenantId,
-            isPlatformSuperAdmin,
-            isTenantSuperAdminInContext,
+            isPlatformSuperUser,
+            isTenantSuperUserInContext,
             activePreferenceTarget,
             redirectPath,
             mustChangePassword,
             subscriptionStatus,
             traces,
-            adminId ?? evaluation.LoadedAdmin?.Id,
+            userId ?? evaluation.LoadedUser?.Id,
             isImpersonating
         );
 
@@ -166,8 +166,8 @@ public sealed partial class UserLandingResolutionService
         return new UserLandingResolutionOutcome(
             resolved,
             activePreferenceTarget,
-            isPlatformSuperAdmin,
-            isTenantSuperAdminInContext,
+            isPlatformSuperUser,
+            isTenantSuperUserInContext,
             traces is null ? [] : traces
         );
     }

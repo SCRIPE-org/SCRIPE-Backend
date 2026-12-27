@@ -14,15 +14,15 @@ namespace Identity.Application.Commands.QrLogin;
 /// Reject a QR login session — the polling device sees the rejection.
 /// </summary>
 /// <remarks>
-/// Same tenant rule as approval: the rejecting admin must belong to the session's tenant (platform admin ⇄
-/// platform session), so an admin of tenant A can never cancel tenant B's login attempt. The decision is a single
+/// Same tenant rule as approval: the rejecting user must belong to the session's tenant (platform user ⇄
+/// platform session), so a user of tenant A can never cancel tenant B's login attempt. The decision is a single
 /// conditional UPDATE: it loses against a concurrent approval/expiry instead of overwriting it.
 /// </remarks>
 public sealed class RejectQrSessionCommandHandler : IRequestHandler<RejectQrSessionCommand, Result>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IQrLoginSessionRepository _sessionRepository;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
     private readonly ILogger<RejectQrSessionCommandHandler> _logger;
@@ -33,7 +33,7 @@ public sealed class RejectQrSessionCommandHandler : IRequestHandler<RejectQrSess
     public RejectQrSessionCommandHandler(
         ICurrentUser currentUser,
         IQrLoginSessionRepository sessionRepository,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IAuditService auditService,
         ILocalizer localizer,
         ILogger<RejectQrSessionCommandHandler> logger
@@ -41,7 +41,7 @@ public sealed class RejectQrSessionCommandHandler : IRequestHandler<RejectQrSess
     {
         _currentUser = currentUser;
         _sessionRepository = sessionRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _auditService = auditService;
         _l = localizer;
         _logger = logger;
@@ -67,7 +67,7 @@ public sealed class RejectQrSessionCommandHandler : IRequestHandler<RejectQrSess
             );
         }
 
-        var rejecter = await _adminRepository.GetByIdIgnoreFiltersAsync(rejecterId.Value, ct);
+        var rejecter = await _userRepository.GetByIdIgnoreFiltersAsync(rejecterId.Value, ct);
         if (rejecter is null)
             return Error.NotFound(ErrorCodes.NotFound, _l["qrLogin.approverUnavailable"]);
 

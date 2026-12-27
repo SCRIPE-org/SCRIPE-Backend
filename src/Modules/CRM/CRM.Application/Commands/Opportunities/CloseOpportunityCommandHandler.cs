@@ -67,7 +67,7 @@ public sealed partial class CloseOpportunityCommandHandler
     }
 
     /// <summary>
-    /// Validates closure prerequisites (including PD-1 verified Party gate on Won) and records closure state and history.
+    /// Validates closure prerequisites (including PD-1 verified Contact gate on Won) and records closure state and history.
     /// </summary>
     public async Task<Result<CrmOpportunityDto>> Handle(
         CloseOpportunityCommand request,
@@ -93,7 +93,7 @@ public sealed partial class CloseOpportunityCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.opportunities.close")
         )
         {
@@ -104,7 +104,7 @@ public sealed partial class CloseOpportunityCommandHandler
         }
 
         var isPlatformOrHq =
-            _currentUser.IsSystemProtectedAdmin
+            _currentUser.IsSystemProtectedUser
             || _currentUser.HasPermission("provider.sales.fulfillment.request");
 
         if (

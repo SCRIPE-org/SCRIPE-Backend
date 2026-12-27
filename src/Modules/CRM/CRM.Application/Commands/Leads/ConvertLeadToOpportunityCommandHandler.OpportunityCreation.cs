@@ -59,18 +59,18 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
             lead.Qualify(callerUserId, "Qualified upon conversion to opportunity.");
         }
 
-        await AutoProvisionPartiesForLeadAsync(lead, ct);
+        await AutoProvisionContactsForLeadAsync(lead, ct);
 
-        var effectivePartyId = lead.VerifiedPartyId
-            ?? lead.OrganizationPartyId
-            ?? lead.PersonPartyId;
-        var gateError = ValidateConversionStageGates(pipeline, stage, effectivePartyId, request);
+        var effectiveContactId = lead.VerifiedContactId
+            ?? lead.OrganizationContactId
+            ?? lead.PersonContactId;
+        var gateError = ValidateConversionStageGates(pipeline, stage, effectiveContactId, request);
         if (gateError is not null)
         {
             return gateError;
         }
 
-        await EnsureAccountAndContactPartyRefsAsync(lead, tenantId, callerUserId, ct);
+        await EnsureAccountAndPersonContactRefsAsync(lead, tenantId, callerUserId, ct);
 
         var opportunity = await CreateAndPersistConvertedOpportunityAsync(
             lead,
@@ -174,7 +174,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         CancellationToken ct
     )
     {
-        var partyId = lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId;
+        var canonicalContactId = lead.VerifiedContactId ?? lead.OrganizationContactId ?? lead.PersonContactId;
         var opportunityId = Guid.NewGuid();
 
         var opportunity = new CrmOpportunity
@@ -184,7 +184,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
             Title = request.OpportunityTitle.Trim(),
             LeadId = lead.Id,
             AccountId = lead.AccountId,
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             PipelineId = pipeline.Id,
             StageId = stage.Id,
             StageKey = stage.StageKey,
@@ -225,26 +225,26 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
             OccurredAtUtc = DateTime.UtcNow,
         };
 
-        if (partyId.HasValue)
+        if (canonicalContactId.HasValue)
         {
             var hasOppCorrelation = await _correlationRepository.ExistsAsync(
                 "crm.opportunity",
                 opportunity.Id,
-                partyId.Value,
-                "OpportunityPartyLink",
+                canonicalContactId.Value,
+                "OpportunityContactLink",
                 ct
             );
 
             if (!hasOppCorrelation)
             {
-                var oppCorrelation = new CrmPartyOperationCorrelation
+                var oppCorrelation = new CrmContactOperationCorrelation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     CrmEntityType = "crm.opportunity",
                     CrmEntityId = opportunity.Id,
-                    PartyId = partyId.Value,
-                    CorrelationKind = "OpportunityPartyLink",
+                    CanonicalContactId = canonicalContactId.Value,
+                    CorrelationKind = "OpportunityContactLink",
                     CorrelatedAtUtc = DateTime.UtcNow,
                 };
                 await _correlationRepository.AddAsync(oppCorrelation, ct);
@@ -262,7 +262,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         await _opportunityRepository.AddAsync(opportunity, ct);
         _opportunityRepository.AddStageHistory(history);
 
-        if (lead.PersonPartyId.HasValue && lead.PersonPartyId.Value != Guid.Empty)
+        if (lead.PersonContactId.HasValue && lead.PersonContactId.Value != Guid.Empty)
         {
             opportunity.PrimaryContactRole = "DecisionMaker";
             var primaryRole = new CrmDealContactRole
@@ -270,7 +270,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 OpportunityId = opportunityId,
-                ContactPartyId = lead.PersonPartyId.Value,
+                CanonicalContactId = lead.PersonContactId.Value,
                 StakeholderRole = "DecisionMaker",
                 IsPrimary = true,
                 Notes = "Auto-linked from lead conversion.",

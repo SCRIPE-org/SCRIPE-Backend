@@ -4,5 +4,5 @@ using Identity.Application.DTOs.IdentityContext;
 
 namespace Identity.Application.Queries.IdentityContext;
 
-/// <summary>Get the calling admin's current actor/tenant context.</summary>
+/// <summary>Get the calling user's current actor/tenant context.</summary>
 public sealed record GetActorContextQuery() : IQuery<Result<ActorContextResponse>>;

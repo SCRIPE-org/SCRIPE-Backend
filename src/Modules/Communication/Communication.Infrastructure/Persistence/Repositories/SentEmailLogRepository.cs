@@ -31,9 +31,9 @@ public sealed class SentEmailLogRepository
         CancellationToken ct = default
     )
     {
-        // Tenant global filter is deliberately left ON here: this feeds the admin-facing
+        // Tenant global filter is deliberately left ON here: this feeds the user-facing
         // GetSentEmailsQueryHandler, where rows carry recipient addresses and full HTML bodies.
-        // Bypassing it would expose every tenant's email to any admin with emails.view.
+        // Bypassing it would expose every tenant's email to any user with emails.view.
         // Background callers that legitimately need a cross-tenant sweep must not reuse this
         // method — they need their own filter-bypassing query (see GetPendingEmailsDueAsync).
         var query = _db.SentEmailLogs.AsNoTracking().Where(new NotDeletedSpec<SentEmailLog>());
@@ -116,7 +116,7 @@ public sealed class SentEmailLogRepository
         CancellationToken ct = default
     )
     {
-        // This is a system-worker query, not an admin-facing listing. It deliberately bypasses
+        // This is a system-worker query, not a user-facing listing. It deliberately bypasses
         // ambient tenant filters and then applies only retry eligibility rules. Keeping it as a
         // separate module contract prevents background work from broadening GetAllAsync's scope.
         var normalizedExcludedKeys = excludedTemplateKeys

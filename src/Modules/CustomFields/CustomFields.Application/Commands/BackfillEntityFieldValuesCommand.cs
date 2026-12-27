@@ -8,7 +8,7 @@ namespace CustomFields.Application.Commands;
 /// <summary>
 /// Wave 1 Step 1.3 historical value backfill (design spec §8, ruled in
 /// reports/SCRIPE_CustomFields_Wave1_Step1.3_DualWrite_Pre_Plan_Analysis.md
-/// §2, ruling D16). One-shot, idempotent, SuperAdmin-only. Copies every live
+/// §2, ruling D16). One-shot, idempotent, SuperUser-only. Copies every live
 /// CustomFieldValue into EntityFieldValue for definitions that already have
 /// a FieldDefinition/FieldVersion twin (Step 1.2's backfill or Task 4's
 /// inline creation). Safe to run repeatedly -- already-copied rows are

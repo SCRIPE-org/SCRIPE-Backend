@@ -10,9 +10,9 @@ public sealed class UserMutationScopeGuardTests
     [Fact]
     public void CanMutateAccount_ShouldAllowUnrestrictedPlatformScope()
     {
-        var admin = CreateAdmin(Guid.NewGuid(), Guid.NewGuid());
+        var user = CreateUser(Guid.NewGuid(), Guid.NewGuid());
 
-        UserMutationScopeGuard.CanMutateAccount(admin, null).Should().BeTrue();
+        UserMutationScopeGuard.CanMutateAccount(user, null).Should().BeTrue();
     }
 
     [Fact]
@@ -20,31 +20,31 @@ public sealed class UserMutationScopeGuardTests
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var admin = CreateAdmin(tenantA, tenantB);
+        var user = CreateUser(tenantA, tenantB);
 
-        UserMutationScopeGuard.CanMutateAccount(admin, [tenantA, tenantB]).Should().BeTrue();
+        UserMutationScopeGuard.CanMutateAccount(user, [tenantA, tenantB]).Should().BeTrue();
     }
 
     [Fact]
     public void CanMutateAccount_ShouldAllowSingleTenantAccountWithinScope()
     {
         var tenantId = Guid.NewGuid();
-        var admin = CreateAdmin(tenantId);
+        var user = CreateUser(tenantId);
 
-        UserMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeTrue();
+        UserMutationScopeGuard.CanMutateAccount(user, [tenantId]).Should().BeTrue();
     }
 
     [Fact]
     public void CanMutateAccount_ShouldAllowRoleFreeTenantAccountInItsHomeTenant()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             TenantId = tenantId,
             UserRoles = [],
         };
 
-        UserMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeTrue();
+        UserMutationScopeGuard.CanMutateAccount(user, [tenantId]).Should().BeTrue();
     }
 
     [Fact]
@@ -52,38 +52,38 @@ public sealed class UserMutationScopeGuardTests
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var admin = CreateAdmin(tenantA, tenantB);
+        var user = CreateUser(tenantA, tenantB);
 
-        UserMutationScopeGuard.CanMutateAccount(admin, [tenantA]).Should().BeFalse();
+        UserMutationScopeGuard.CanMutateAccount(user, [tenantA]).Should().BeFalse();
     }
 
     [Fact]
     public void CanMutateAccount_ShouldRejectGlobalRoleForTenantScopedCaller()
     {
         var tenantId = Guid.NewGuid();
-        var admin = CreateAdmin(tenantId);
-        admin.TenantId = tenantId;
-        admin.UserRoles.Add(new UserRole { TenantId = null });
+        var user = CreateUser(tenantId);
+        user.TenantId = tenantId;
+        user.UserRoles.Add(new UserRole { TenantId = null });
 
-        UserMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeFalse();
+        UserMutationScopeGuard.CanMutateAccount(user, [tenantId]).Should().BeFalse();
     }
 
     [Fact]
     public void CanMutateAccount_ShouldRejectPlatformAccountForTenantScopedCaller()
     {
         var tenantId = Guid.NewGuid();
-        var admin = CreateAdmin(tenantId);
-        admin.TenantId = null;
+        var user = CreateUser(tenantId);
+        user.TenantId = null;
 
-        UserMutationScopeGuard.CanMutateAccount(admin, [tenantId]).Should().BeFalse();
+        UserMutationScopeGuard.CanMutateAccount(user, [tenantId]).Should().BeFalse();
     }
 
     [Fact]
     public void CanMutateAccount_ShouldRejectEmptyScope()
     {
-        var admin = CreateAdmin(Guid.NewGuid());
+        var user = CreateUser(Guid.NewGuid());
 
-        UserMutationScopeGuard.CanMutateAccount(admin, []).Should().BeFalse();
+        UserMutationScopeGuard.CanMutateAccount(user, []).Should().BeFalse();
     }
 
     [Fact]
@@ -91,13 +91,13 @@ public sealed class UserMutationScopeGuardTests
     {
         var membershipTenant = Guid.NewGuid();
         var homeTenant = Guid.NewGuid();
-        var admin = CreateAdmin(membershipTenant);
-        admin.TenantId = homeTenant;
+        var user = CreateUser(membershipTenant);
+        user.TenantId = homeTenant;
 
-        UserMutationScopeGuard.CanMutateAccount(admin, [membershipTenant]).Should().BeFalse();
+        UserMutationScopeGuard.CanMutateAccount(user, [membershipTenant]).Should().BeFalse();
     }
 
-    private static global::Identity.Domain.Entities.User CreateAdmin(params Guid[] tenantIds)
+    private static global::Identity.Domain.Entities.User CreateUser(params Guid[] tenantIds)
     {
         return new global::Identity.Domain.Entities.User
         {

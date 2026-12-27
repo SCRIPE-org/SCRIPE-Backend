@@ -15,26 +15,26 @@ namespace Identity.Application.Tests;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdateAdminCommand"/> -- the ORIGINAL example
+/// <see cref="UpdateUserCommand"/> -- the ORIGINAL example
 /// <c>SCRIPE_FieldLevelSecurity_Write_Path_Finding.md</c> §4a worked through, and the one
 /// existing handler that already used patch semantics (<c>!= null</c> per field) before this
 /// mechanism existed.
 ///
 /// Unlike <c>FieldRestrictionEnforcementBehaviorTests</c> (which mocks <c>next</c> and never
 /// touches a real handler), every test here wires the real behavior in front of the real
-/// <see cref="UpdateAdminCommandHandler.Handle"/> as the pipeline's <c>next</c> delegate. Only
+/// <see cref="UpdateUserCommandHandler.Handle"/> as the pipeline's <c>next</c> delegate. Only
 /// <see cref="IRestrictedFieldsResolver"/> and the handler's own infra dependencies are mocked --
-/// so a rejection here means the handler genuinely never ran and <c>admin.Email</c> genuinely
+/// so a rejection here means the handler genuinely never ran and <c>user.Email</c> genuinely
 /// never changed, not merely that some layer returned an error.
 ///
 /// Case (d) is the specific gap the finding named: an empty string is not <c>null</c>, so
-/// <c>UpdateAdminCommandHandler</c>'s own <c>!= null</c> guard alone would let a restricted
+/// <c>UpdateUserCommandHandler</c>'s own <c>!= null</c> guard alone would let a restricted
 /// Email be erased by <c>""</c>. This behavior must reject <c>""</c> exactly like any other
 /// non-default value.
 /// </summary>
 public sealed class UpdateUserFieldRestrictionTests
 {
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
@@ -44,10 +44,10 @@ public sealed class UpdateUserFieldRestrictionTests
 
     private readonly UpdateUserCommandHandler _handler;
     private readonly FieldRestrictionEnforcementBehavior<UpdateUserCommand, Result> _behavior;
-    private readonly global::Identity.Domain.Entities.User _admin;
+    private readonly global::Identity.Domain.Entities.User _user;
 
-    private readonly Guid _adminId = Guid.NewGuid();
-    private const string EncryptedId = "encrypted-admin-id";
+    private readonly Guid _userId = Guid.NewGuid();
+    private const string EncryptedId = "encrypted-user-id";
     private const string OriginalEmail = "original@example.test";
 
     public UpdateUserFieldRestrictionTests()
@@ -55,21 +55,21 @@ public sealed class UpdateUserFieldRestrictionTests
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()]
             .Returns("Field is restricted for this resource");
-        _idEncryption.TryDecrypt(EncryptedId).Returns(_adminId);
+        _idEncryption.TryDecrypt(EncryptedId).Returns(_userId);
 
-        _admin = new global::Identity.Domain.Entities.User
+        _user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
-            Username = "someadmin",
+            Id = _userId,
+            Username = "someuser",
             Email = OriginalEmail,
         };
-        _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(_admin);
+        _userRepository.GetWithRolesAsync(_userId, Arg.Any<CancellationToken>()).Returns(_user);
         _dataScopeService
             .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
 
         _handler = new UpdateUserCommandHandler(
-            _adminRepository,
+            _userRepository,
             _idEncryption,
             _unitOfWork,
             _dataScopeService,
@@ -116,11 +116,11 @@ public sealed class UpdateUserFieldRestrictionTests
         var result = await RunThroughBehavior(command);
 
         result.ShouldBeSuccess();
-        _admin.Email.Should().Be("new@example.test");
+        _user.Email.Should().Be("new@example.test");
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    // (b) Email restricted, real value sent -> Forbidden, admin.Email left unchanged.
+    // (b) Email restricted, real value sent -> Forbidden, user.Email left unchanged.
     [Fact]
     public async Task Handle_EmailRestricted_RealValueSent_ReturnsForbidden_AndLeavesEmailUnchanged()
     {
@@ -142,13 +142,13 @@ public sealed class UpdateUserFieldRestrictionTests
         error.Type.Should().Be(ErrorType.Forbidden);
         error.Message.Should().NotContain("attacker@example.test");
         error.Message.Should().NotContain("Email");
-        _admin.Email.Should().Be(OriginalEmail);
-        _adminRepository.DidNotReceive().Update(Arg.Any<global::Identity.Domain.Entities.User>());
+        _user.Email.Should().Be(OriginalEmail);
+        _userRepository.DidNotReceive().Update(Arg.Any<global::Identity.Domain.Entities.User>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     // (c) Email restricted, request OMITS Email (sends null, the normal patch "not touching
-    // this field" case) -> passthrough, no rejection, admin.Email left unchanged because the
+    // this field" case) -> passthrough, no rejection, user.Email left unchanged because the
     // handler's own `!= null` guard never assigns it -- proves the mechanism does not
     // false-positive on ordinary patch-omission.
     [Fact]
@@ -169,8 +169,8 @@ public sealed class UpdateUserFieldRestrictionTests
         var result = await RunThroughBehavior(command);
 
         result.ShouldBeSuccess();
-        _admin.Email.Should().Be(OriginalEmail);
-        _admin.FirstName.Should().Be("NewFirstName");
+        _user.Email.Should().Be(OriginalEmail);
+        _user.FirstName.Should().Be("NewFirstName");
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -188,8 +188,8 @@ public sealed class UpdateUserFieldRestrictionTests
 
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
-        _admin.Email.Should().Be(OriginalEmail);
-        _adminRepository.DidNotReceive().Update(Arg.Any<global::Identity.Domain.Entities.User>());
+        _user.Email.Should().Be(OriginalEmail);
+        _userRepository.DidNotReceive().Update(Arg.Any<global::Identity.Domain.Entities.User>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

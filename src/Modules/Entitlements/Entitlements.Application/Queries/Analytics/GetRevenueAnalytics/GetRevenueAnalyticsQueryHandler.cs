@@ -34,7 +34,7 @@ public sealed class GetRevenueAnalyticsQueryHandler
         CancellationToken ct
     )
     {
-        // Ownership gate. request.TenantId null means "platform-wide" — only a platform admin
+        // Ownership gate. request.TenantId null means "platform-wide" — only a platform user
         // (no tenant of their own) may request that; a specific tenantId must be one the
         // caller can access. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
         if (request.TenantId.HasValue)
@@ -49,7 +49,7 @@ public sealed class GetRevenueAnalyticsQueryHandler
             return Result.Failure<AnalyticsOverviewResponse>(
                 Error.Forbidden(
                     "Analytics.PlatformWideForbidden",
-                    "Platform-wide analytics require platform admin access."
+                    "Platform-wide analytics require platform user access."
                 )
             );
         }
@@ -64,7 +64,7 @@ public sealed class GetRevenueAnalyticsQueryHandler
 
         // ── 2. Get current real-time data for today's delta — scoped to the same tenant as
         // the snapshots above (request.TenantId; null = platform-wide, only reachable by a
-        // platform admin per the gate above). Previously always platform-wide regardless of
+        // platform user per the gate above). Previously always platform-wide regardless of
         // what was requested — see NEW-P0-2 defect (a). ──
         var currentMrr = await _subscriptionRepo.ComputeMrrAsync(request.TenantId, ct);
         var activeCount = await _subscriptionRepo.CountActiveAsync(request.TenantId, ct);

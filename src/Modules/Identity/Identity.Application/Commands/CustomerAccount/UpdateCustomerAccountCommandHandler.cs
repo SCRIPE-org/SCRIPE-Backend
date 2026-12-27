@@ -53,16 +53,16 @@ public sealed class UpdateCustomerAccountCommandHandler
         }
         var id = idDecrypted.Value;
 
-        var user = await _customerAccountRepository.GetByIdAsync(id, ct);
-        if (user == null || user.IsDeleted)
+        var customerAccount = await _customerAccountRepository.GetByIdAsync(id, ct);
+        if (customerAccount == null || customerAccount.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
         }
 
         if (
             request.RowVersion is { Length: > 0 }
-            && user.RowVersion is { Length: > 0 }
-            && !user.RowVersion.SequenceEqual(request.RowVersion)
+            && customerAccount.RowVersion is { Length: > 0 }
+            && !customerAccount.RowVersion.SequenceEqual(request.RowVersion)
         )
         {
             var conflictMsg = _l["entity.concurrencyConflict"];
@@ -82,7 +82,7 @@ public sealed class UpdateCustomerAccountCommandHandler
         );
         if (accessibleTenantIds != null)
         {
-            if (!accessibleTenantIds.Contains(user.TenantId))
+            if (!accessibleTenantIds.Contains(customerAccount.TenantId))
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
             }
@@ -90,23 +90,23 @@ public sealed class UpdateCustomerAccountCommandHandler
 
         // Update fields if provided
         if (request.FirstName != null)
-            user.FirstName = request.FirstName;
+            customerAccount.FirstName = request.FirstName;
         if (request.LastName != null)
-            user.LastName = request.LastName;
+            customerAccount.LastName = request.LastName;
         if (request.MiddleName != null)
-            user.MiddleName = request.MiddleName;
+            customerAccount.MiddleName = request.MiddleName;
         if (request.BirthDate.HasValue)
-            user.BirthDate = request.BirthDate;
+            customerAccount.BirthDate = request.BirthDate;
         if (request.Gender.HasValue)
-            user.Gender = request.Gender;
+            customerAccount.Gender = request.Gender;
         if (request.Country != null)
-            user.Country = request.Country;
+            customerAccount.Country = request.Country;
         if (request.Government != null)
-            user.Government = request.Government;
+            customerAccount.Government = request.Government;
         if (request.City != null)
-            user.City = request.City;
+            customerAccount.City = request.City;
 
-        user.AdvanceRowVersion();
+        customerAccount.AdvanceRowVersion();
         try
         {
             await _unitOfWork.SaveChangesAsync(ct);

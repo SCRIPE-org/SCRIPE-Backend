@@ -6,7 +6,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Auth;
 
 /// <summary>
-/// Handles retrieving all external logins linked to an Admin account.
+/// Handles retrieving all external logins linked to an User account.
 /// </summary>
 /// <param name="externalLoginRepo">Repository for retrieving linked external login accounts.</param>
 public sealed class GetUserExternalLoginsQueryHandler(IExternalLoginRepository externalLoginRepo)
@@ -23,7 +23,7 @@ public sealed class GetUserExternalLoginsQueryHandler(IExternalLoginRepository e
         CancellationToken ct
     )
     {
-        var logins = await externalLoginRepo.GetByAdminIdAsync(request.AdminId, ct);
+        var logins = await externalLoginRepo.GetByUserIdAsync(request.UserId, ct);
         IReadOnlyList<ExternalLoginItemDto> items = logins
             .Select(el => new ExternalLoginItemDto(
                 el.Id,

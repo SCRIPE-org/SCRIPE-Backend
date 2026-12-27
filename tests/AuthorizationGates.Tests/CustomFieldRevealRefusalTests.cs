@@ -60,7 +60,7 @@ public sealed class CustomFieldRevealRefusalTests
         var result = await BuildHandler(caller)
             .Handle(
                 new RevealCustomFieldValueCommand(
-                    TwoModuleEntityTypeRegistry.PartyPersonKey,
+                    TwoModuleEntityTypeRegistry.ContactPersonKey,
                     "enc-id",
                     "field1"
                 ),
@@ -77,12 +77,12 @@ public sealed class CustomFieldRevealRefusalTests
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(TenantA)
-            .WithPermissions($"{TwoModuleEntityTypeRegistry.PartyPersonResource}.view");
+            .WithPermissions($"{TwoModuleEntityTypeRegistry.ContactPersonResource}.view");
 
         var result = await BuildHandler(caller)
             .Handle(
                 new RevealCustomFieldValueCommand(
-                    TwoModuleEntityTypeRegistry.PartyPersonKey,
+                    TwoModuleEntityTypeRegistry.ContactPersonKey,
                     "enc-id",
                     "field1"
                 ),
@@ -103,7 +103,7 @@ public sealed class CustomFieldRevealRefusalTests
         var result = await BuildHandler(caller)
             .Handle(
                 new RevealCustomFieldValueCommand(
-                    TwoModuleEntityTypeRegistry.PartyPersonKey,
+                    TwoModuleEntityTypeRegistry.ContactPersonKey,
                     "enc-id",
                     "field1"
                 ),

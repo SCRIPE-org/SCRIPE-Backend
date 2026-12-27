@@ -5,11 +5,11 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Tenant-scoped core and pending administrator account seeding.
+/// Tenant-scoped core and pending operator account seeding.
 /// </summary>
 public partial class IdentityDevDataSeeder
 {
-    private static async Task<Guid> SeedTenantCoreAdminsAsync(
+    private static async Task<Guid> SeedTenantCoreUsersAsync(
         IdentityDbContext context,
         TenantContentConfig tc,
         Guid superRoleId,
@@ -19,31 +19,31 @@ public partial class IdentityDevDataSeeder
         CancellationToken ct
     )
     {
-        // ── 3. Admins for Tenant ──
-        // 1. ACTIVATED Super Admin
-        var existingSuperAdmin = await context
+        // ── 3. Users for Tenant ──
+        // 1. ACTIVATED Super User
+        var existingSuperUser = await context
             .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
-                    a.Id == tc.SuperAdminId
-                    || a.Username == $"{tc.Code.ToLower()}admin"
-                    || (a.TenantId == tc.TenantId && a.Email == tc.AdminEmail),
+                    a.Id == tc.SuperUserId
+                    || a.Username == $"{tc.Code.ToLower()}_admin"
+                    || (a.TenantId == tc.TenantId && a.Email == tc.UserEmail),
                 ct
             );
-        Guid actualSuperAdminId;
-        if (existingSuperAdmin == null)
+        Guid actualSuperUserId;
+        if (existingSuperUser == null)
         {
-            var admin = new global::Identity.Domain.Entities.User
+            var user = new global::Identity.Domain.Entities.User
             {
-                Id = tc.SuperAdminId,
-                Username = $"{tc.Code.ToLower()}admin",
-                Email = tc.AdminEmail,
-                FirstName = tc.AdminFirst,
-                LastName = tc.AdminLast,
+                Id = tc.SuperUserId,
+                Username = $"{tc.Code.ToLower()}_admin",
+                Email = tc.UserEmail,
+                FirstName = tc.UserFirst,
+                LastName = tc.UserLast,
                 PhoneNumber = "+201011112222",
                 PasswordHash = hashedPassword,
                 TenantId = tc.TenantId,
-                IsSuperAdmin = false,
+                IsSuperUser = false,
                 IsProtected = true,
                 IsActive = true,
                 IsAccountActivated = true,
@@ -51,51 +51,51 @@ public partial class IdentityDevDataSeeder
                 LastLoginAt = DateTime.UtcNow.AddHours(-3),
                 CreatedAt = DateTime.UtcNow.AddMonths(-10),
             };
-            await context.Users.AddAsync(admin, ct);
+            await context.Users.AddAsync(user, ct);
             await context.SaveChangesAsync(ct);
-            actualSuperAdminId = admin.Id;
+            actualSuperUserId = user.Id;
 
             await context.UserRoles.AddAsync(
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = admin.Id,
+                    UserId = user.Id,
                     RoleId = superRoleId,
                     TenantId = tc.TenantId,
                     InheritToChildren = true,
                     IsActive = true,
-                    CreatedAt = admin.CreatedAt,
+                    CreatedAt = user.CreatedAt,
                 },
                 ct
             );
             await context.SaveChangesAsync(ct);
 
             logger.LogInformation(
-                "Seeded Activated Tenant Admin: {Email} for {Code} with password 'P@ssw0rd'",
-                tc.AdminEmail,
+                "Seeded Activated Tenant User: {Email} for {Code} with password 'P@ssw0rd'",
+                tc.UserEmail,
                 tc.Code
             );
         }
         else
         {
-            existingSuperAdmin.PasswordHash = hashedPassword;
-            existingSuperAdmin.IsActive = true;
-            existingSuperAdmin.IsAccountActivated = true;
-            existingSuperAdmin.IsProtected = true;
-            actualSuperAdminId = existingSuperAdmin.Id;
+            existingSuperUser.PasswordHash = hashedPassword;
+            existingSuperUser.IsActive = true;
+            existingSuperUser.IsAccountActivated = true;
+            existingSuperUser.IsProtected = true;
+            actualSuperUserId = existingSuperUser.Id;
             await context.SaveChangesAsync(ct);
 
             if (
                 !await context
                     .UserRoles.IgnoreQueryFilters()
-                    .AnyAsync(ar => ar.UserId == actualSuperAdminId && ar.RoleId == superRoleId, ct)
+                    .AnyAsync(ar => ar.UserId == actualSuperUserId && ar.RoleId == superRoleId, ct)
             )
             {
                 await context.UserRoles.AddAsync(
                     new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        UserId = actualSuperAdminId,
+                        UserId = actualSuperUserId,
                         RoleId = superRoleId,
                         TenantId = tc.TenantId,
                         InheritToChildren = true,
@@ -108,21 +108,21 @@ public partial class IdentityDevDataSeeder
             }
         }
 
-        // 2. UNACTIVATED / PENDING SETUP Admin (for testing activation & invite resend)
+        // 2. UNACTIVATED / PENDING SETUP User (for testing activation & invite resend)
         var existingPending = await context
             .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
-                    a.Id == tc.PendingAdminId
+                    a.Id == tc.PendingUserId
                     || a.Username == $"{tc.Code.ToLower()}assistant"
                     || (a.TenantId == tc.TenantId && a.Email == tc.PendingEmail),
                 ct
             );
         if (existingPending == null)
         {
-            var pendingAdmin = new global::Identity.Domain.Entities.User
+            var pendingUser = new global::Identity.Domain.Entities.User
             {
-                Id = tc.PendingAdminId,
+                Id = tc.PendingUserId,
                 Username = $"{tc.Code.ToLower()}assistant",
                 Email = tc.PendingEmail,
                 FirstName = tc.PendingFirst,
@@ -130,7 +130,7 @@ public partial class IdentityDevDataSeeder
                 PhoneNumber = "+201099998888",
                 PasswordHash = hashedPassword,
                 TenantId = tc.TenantId,
-                IsSuperAdmin = false,
+                IsSuperUser = false,
                 IsProtected = false,
                 IsActive = false,
                 IsAccountActivated = false,
@@ -140,26 +140,26 @@ public partial class IdentityDevDataSeeder
                 FailedLoginAttempts = 0,
                 CreatedAt = DateTime.UtcNow.AddDays(-2),
             };
-            await context.Users.AddAsync(pendingAdmin, ct);
+            await context.Users.AddAsync(pendingUser, ct);
             await context.SaveChangesAsync(ct);
 
             await context.UserRoles.AddAsync(
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = pendingAdmin.Id,
+                    UserId = pendingUser.Id,
                     RoleId = venueMgrRoleId,
                     TenantId = tc.TenantId,
                     InheritToChildren = false,
                     IsActive = true,
-                    CreatedAt = pendingAdmin.CreatedAt,
+                    CreatedAt = pendingUser.CreatedAt,
                 },
                 ct
             );
             await context.SaveChangesAsync(ct);
 
             logger.LogInformation(
-                "Seeded Pending/Inactive Admin: {Email} for {Code} (Awaiting account setup/invite)",
+                "Seeded Pending/Inactive User: {Email} for {Code} (Awaiting account setup/invite)",
                 tc.PendingEmail,
                 tc.Code
             );
@@ -200,6 +200,6 @@ public partial class IdentityDevDataSeeder
                 await context.SaveChangesAsync(ct);
             }
         }
-        return actualSuperAdminId;
+        return actualSuperUserId;
     }
 }

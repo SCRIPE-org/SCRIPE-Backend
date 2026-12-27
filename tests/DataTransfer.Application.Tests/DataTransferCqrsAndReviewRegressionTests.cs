@@ -102,7 +102,7 @@ public sealed class DataTransferCqrsAndReviewRegressionTests
     [InlineData("لا", false)]
     [InlineData("خطأ", false)]
     [InlineData("٠", false)]
-    public void BilingualBooleanParsing_AcrossPartyAndIdentityHelpers_DelegatesToStrictNormalizer(
+    public void BilingualBooleanParsing_AcrossContactAndIdentityHelpers_DelegatesToStrictNormalizer(
         string raw,
         bool expected
     )
@@ -118,7 +118,7 @@ public sealed class DataTransferCqrsAndReviewRegressionTests
         var requestDto = new DataExchangeExecuteImportRequestDto(
             UploadId: uploadId,
             Format: "xlsx",
-            OriginalFileName: "admins.xlsx",
+            OriginalFileName: "users.xlsx",
             EntityKey: "identity.user",
             IsMultiSheet: false,
             Mode: DataExchangeImportMode.Insert,

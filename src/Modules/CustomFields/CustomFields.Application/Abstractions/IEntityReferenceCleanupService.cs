@@ -9,8 +9,8 @@ namespace CustomFields.Application.Abstractions;
 /// <para>
 /// WHY THIS IS A SERVICE AND NOT INLINE IN THE EVENT HANDLER. There is exactly one correct way to
 /// clear a reference — see <see cref="ClearReferencesToAsync"/> — and more than one caller will
-/// eventually want it: the delete-event handler that exists today, and an admin-triggered repair over
-/// references surfaced in config (design doc §5.3, "surface dangling references in admin config, not
+/// eventually want it: the delete-event handler that exists today, and a user-triggered repair over
+/// references surfaced in config (design doc §5.3, "surface dangling references in user config, not
 /// at runtime"). Both must null the same two columns together and neither may delete a value row.
 /// Keeping that in one place is what stops the second caller from getting it subtly different.
 /// </para>

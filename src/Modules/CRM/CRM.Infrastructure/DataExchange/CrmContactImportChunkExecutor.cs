@@ -17,8 +17,8 @@ internal static partial class CrmContactImportChunkExecutor
 {
     public static async ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
         CRMDbContext db,
-        ICrmContactDirectoryReadService partyReadService,
-        ICrmContactDirectoryWriteFacade? partyWriteFacade,
+        ICrmContactDirectoryReadService contactReadService,
+        ICrmContactDirectoryWriteFacade? contactWriteFacade,
         string entityKey,
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context,
@@ -50,7 +50,7 @@ internal static partial class CrmContactImportChunkExecutor
         var grantCache = new Dictionary<CrmGrantEntityType, CrmActiveGrants>();
 
         var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
-        if (partyWriteFacade is null)
+        if (contactWriteFacade is null)
         {
             foreach (var r in rows)
                 outcomes.Add(
@@ -60,9 +60,9 @@ internal static partial class CrmContactImportChunkExecutor
                         null,
                         false,
                         r.ExternalKey,
-                        "PARTY_FACADE_UNAVAILABLE",
+                        "CONTACT_FACADE_UNAVAILABLE",
                         "FullNameEn",
-                        "PartyKernel write facade is unavailable."
+                        "Contacts write facade is unavailable."
                     )
                 );
             return new DataExchangeChunkResult(outcomes, 0);
@@ -80,7 +80,7 @@ internal static partial class CrmContactImportChunkExecutor
         var (existingByContactId, existingByPersonId, preValidated, failedRows, batchItems) =
             await CrmContactImportPreValidator.PrepareChunkAsync(
                 db,
-                partyReadService,
+                contactReadService,
                 eligibleRows,
                 context,
                 entityKey,
@@ -101,7 +101,7 @@ internal static partial class CrmContactImportChunkExecutor
         IReadOnlyDictionary<int, BatchContactEnsureResultItem> ensured =
             new Dictionary<int, BatchContactEnsureResultItem>();
         if (batchItems.Count > 0)
-            ensured = await partyWriteFacade.EnsureContactsBatchAsync(
+            ensured = await contactWriteFacade.EnsureContactsBatchAsync(
                 batchItems,
                 context.CancellationToken
             );
@@ -115,20 +115,20 @@ internal static partial class CrmContactImportChunkExecutor
         {
             foreach (
                 var c in await db
-                    .ContactPartyRefs.Where(x =>
+                    .PersonContactRefs.Where(x =>
                         !x.IsDeleted
                         && x.TenantId == context.TenantId
-                        && chunk.Contains(x.PersonPartyId)
+                        && chunk.Contains(x.PersonContactId)
                     )
                     .ToListAsync(context.CancellationToken)
             )
-                existingByPersonId[c.PersonPartyId] = c;
+                existingByPersonId[c.PersonContactId] = c;
         }
         foreach (var c in existingByContactId.Values)
-            existingByPersonId.TryAdd(c.PersonPartyId, c);
+            existingByPersonId.TryAdd(c.PersonContactId, c);
 
         var createdCount = 0;
-        var partyUpdates = new List<BatchContactUpdateRequestItem>();
+        var contactUpdates = new List<BatchContactUpdateRequestItem>();
         var contactUpserts = new List<BatchContactPointRequestItem>();
 
         foreach (var row in eligibleRows)
@@ -169,7 +169,7 @@ internal static partial class CrmContactImportChunkExecutor
             var existing = valid.DirectMatch;
             if (existing is null)
             {
-                if (!ensured.TryGetValue(row.RowNumber, out var partyRes))
+                if (!ensured.TryGetValue(row.RowNumber, out var contactRes))
                 {
                     outcomes.Add(
                         new DataExchangeRowOutcome(
@@ -178,14 +178,14 @@ internal static partial class CrmContactImportChunkExecutor
                             null,
                             false,
                             row.ExternalKey,
-                            "PARTY_RESOLUTION_FAILED",
+                            "CONTACT_RESOLUTION_FAILED",
                             "FullNameEn",
-                            "Unable to ensure PartyKernel person."
+                            "Unable to ensure Contacts person."
                         )
                     );
                     continue;
                 }
-                if (!string.IsNullOrEmpty(partyRes.ErrorCode) || partyRes.ContactId == Guid.Empty)
+                if (!string.IsNullOrEmpty(contactRes.ErrorCode) || contactRes.ContactId == Guid.Empty)
                 {
                     outcomes.Add(
                         new DataExchangeRowOutcome(
@@ -194,22 +194,22 @@ internal static partial class CrmContactImportChunkExecutor
                             null,
                             false,
                             row.ExternalKey,
-                            partyRes.ErrorCode ?? "PARTY_RESOLUTION_FAILED",
+                            contactRes.ErrorCode ?? "CONTACT_RESOLUTION_FAILED",
                             "FullNameEn",
-                            partyRes.ErrorMessage ?? "Unable to ensure PartyKernel person."
+                            contactRes.ErrorMessage ?? "Unable to ensure Contacts person."
                         )
                     );
                     continue;
                 }
 
-                existingByPersonId.TryGetValue(partyRes.ContactId, out existing);
+                existingByPersonId.TryGetValue(contactRes.ContactId, out existing);
                 if (existing is null && context.Mode != DataExchangeImportMode.Update)
                 {
-                    var contact = new CrmContactPartyRef
+                    var contact = new CrmPersonContactRef
                     {
                         Id = Guid.NewGuid(),
                         TenantId = context.TenantId,
-                        PersonPartyId = partyRes.ContactId,
+                        PersonContactId = contactRes.ContactId,
                         PrimaryAccountId = valid.PrimaryAccountId,
                         JobTitleSnapshot = CrmDataExchangeHelpers.GetValue(
                             row.Values,
@@ -229,8 +229,8 @@ internal static partial class CrmContactImportChunkExecutor
                         CreatedBy = context.ActorUserId,
                         RowVersion = Guid.NewGuid().ToByteArray(),
                     };
-                    await db.ContactPartyRefs.AddAsync(contact, context.CancellationToken);
-                    existingByPersonId[partyRes.ContactId] = contact;
+                    await db.PersonContactRefs.AddAsync(contact, context.CancellationToken);
+                    existingByPersonId[contactRes.ContactId] = contact;
                     createdCount++;
                     outcomes.Add(
                         new DataExchangeRowOutcome(
@@ -305,7 +305,7 @@ internal static partial class CrmContactImportChunkExecutor
                     outcomes.Add(denyOutcome);
                     continue;
                 }
-                ApplyFieldMaskUpdate(existing, valid, row, context, partyUpdates, contactUpserts);
+                ApplyFieldMaskUpdate(existing, valid, row, context, contactUpdates, contactUpserts);
                 outcomes.Add(
                     new DataExchangeRowOutcome(
                         row.RowNumber,
@@ -321,10 +321,10 @@ internal static partial class CrmContactImportChunkExecutor
             }
         }
 
-        if (partyUpdates.Count > 0)
-            await partyWriteFacade.UpdateContactsBatchAsync(partyUpdates, context.CancellationToken);
+        if (contactUpdates.Count > 0)
+            await contactWriteFacade.UpdateContactsBatchAsync(contactUpdates, context.CancellationToken);
         if (contactUpserts.Count > 0)
-            await partyWriteFacade.EnsureContactPointsBatchAsync(
+            await contactWriteFacade.EnsureContactPointsBatchAsync(
                 contactUpserts,
                 context.CancellationToken
             );

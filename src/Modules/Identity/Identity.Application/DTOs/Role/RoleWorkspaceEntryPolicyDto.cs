@@ -9,7 +9,7 @@ namespace Identity.Application.DTOs.Role;
 /// <param name="MenuItemNameEn">English leaf display name.</param>
 /// <param name="MenuItemNameAr">Arabic leaf display name.</param>
 /// <param name="Route">Normalized internal leaf route.</param>
-/// <param name="IsEnforced">Whether non-Super-Admin personal workspace overrides are overridden by this rule.</param>
+/// <param name="IsEnforced">Whether non-Super-User personal workspace overrides are overridden by this rule.</param>
 /// <param name="IsStale">True when the role lacks permissions or the menu item/workspace is inactive/relocated.</param>
 public sealed record RoleWorkspaceEntryPolicyDto(
     string WorkspaceKey,

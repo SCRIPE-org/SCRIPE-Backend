@@ -539,7 +539,7 @@ public sealed class CrmPipelineReportsTests
         var activityRepository = Substitute.For<ICrmSalesActivityRepository>();
 
         _visibilityPolicy
-            .BuildVisibilityPredicate<CrmAccountPartyRef>(
+            .BuildVisibilityPredicate<CrmAccountContactRef>(
                 Arg.Any<Guid>(),
                 Arg.Any<Guid>(),
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -599,7 +599,7 @@ public sealed class CrmPipelineReportsTests
                 _tenantId,
                 _userId,
                 Arg.Any<Expression<Func<CrmLead, bool>>>(),
-                Arg.Any<Expression<Func<CrmAccountPartyRef, bool>>>(),
+                Arg.Any<Expression<Func<CrmAccountContactRef, bool>>>(),
                 Arg.Any<Expression<Func<CrmOpportunity, bool>>>(),
                 Arg.Any<CancellationToken>()
             )

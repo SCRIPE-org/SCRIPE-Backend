@@ -17,19 +17,19 @@ public sealed class UpdatePersonProfileCommandHandler
     : IRequestHandler<UpdatePersonProfileCommand, Result>
 {
     private readonly IPersonProfileRepository _repository;
-    private readonly IContactRepository _partyRepository;
+    private readonly IContactRepository _contactRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
     public UpdatePersonProfileCommandHandler(
         IPersonProfileRepository repository,
-        IContactRepository partyRepository,
+        IContactRepository contactRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer
     )
     {
         _repository = repository;
-        _partyRepository = partyRepository;
+        _contactRepository = contactRepository;
         _unitOfWork = unitOfWork;
         _l = localizer;
     }
@@ -51,20 +51,20 @@ public sealed class UpdatePersonProfileCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("personProfile"));
         }
 
-        var party = await _partyRepository.GetByIdAsync(request.ContactId, ct);
-        if (party == null || party.IsDeleted || party.TenantId != entity.TenantId)
+        var contact = await _contactRepository.GetByIdAsync(request.ContactId, ct);
+        if (contact == null || contact.IsDeleted || contact.TenantId != entity.TenantId)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contact"));
         }
 
         // Type invariant: PersonProfile is the Person-side child table (see
         // CreatePersonProfileCommandHandler for the full rationale) -- also enforced here since
-        // Update can reassign ContactId to a different party.
-        if (party.Type != ContactType.Person)
+        // Update can reassign ContactId to a different contact.
+        if (contact.Type != ContactType.Person)
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Only a party of type Person can have a PersonProfile record."
+                "Only a contact of type Person can have a PersonProfile record."
             );
         }
 
@@ -76,7 +76,7 @@ public sealed class UpdatePersonProfileCommandHandler
             );
         }
 
-        if (!MatchesCurrentVersion(party.RowVersion, request.RowVersion))
+        if (!MatchesCurrentVersion(contact.RowVersion, request.RowVersion))
         {
             return Error.Conflict(
                 ErrorCodes.ConcurrencyConflict,
@@ -140,7 +140,7 @@ public sealed class UpdatePersonProfileCommandHandler
         }
         entity.DateOfBirth = request.DateOfBirth;
         entity.IsMinor = request.IsMinor;
-        party.AdvanceRowVersion();
+        contact.AdvanceRowVersion();
 
         var outcome = await _unitOfWork.SaveContactUpdateChangesAsync(ct);
         return outcome == ContactUpdateSaveOutcome.Saved

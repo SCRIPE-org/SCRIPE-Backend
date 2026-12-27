@@ -7,7 +7,7 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Command payload record used to execute state changes for bulk deleting administrators.
+/// Command payload record used to execute state changes for bulk deleting operators.
 /// </summary>
 public sealed record BulkDeleteUsersCommand(
     string? TenantId = null,
@@ -19,10 +19,10 @@ public sealed record BulkDeleteUsersCommand(
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated by bulk administrator deletion.</summary>
+    /// <summary>Gets the cache key prefixes invalidated by bulk operator deletion.</summary>
     public string[] CachePrefixesToInvalidate =>
         [
-            "Admin:",
+            "User:",
             "AccountDossier:",
             "UserGroup:",
             "AuthorizedNavigation:",

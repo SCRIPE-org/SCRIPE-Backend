@@ -27,7 +27,7 @@ public sealed partial class ExchangeGuestSessionCommandHandler
     private readonly IFacilityResourceProfileReader _profileReader;
     private readonly IFacilityRepository _facilityRepository;
     private readonly IVenueProfileRepository _venueProfileRepository;
-    private readonly IContactReader _partyReader;
+    private readonly IContactReader _contactReader;
     private readonly IFinanceReservationSummaryReader? _financeReader;
     private readonly ICommercialCapabilityResolver? _capabilityResolver;
     private readonly IFeatureChecker _featureChecker;
@@ -48,7 +48,7 @@ public sealed partial class ExchangeGuestSessionCommandHandler
         IFacilityResourceProfileReader profileReader,
         IFacilityRepository facilityRepository,
         IVenueProfileRepository venueProfileRepository,
-        IContactReader partyReader,
+        IContactReader contactReader,
         IFeatureChecker featureChecker,
         GuestSessionTokenService sessionService,
         IVenueUnitOfWork unitOfWork,
@@ -65,7 +65,7 @@ public sealed partial class ExchangeGuestSessionCommandHandler
         _profileReader = profileReader;
         _facilityRepository = facilityRepository;
         _venueProfileRepository = venueProfileRepository;
-        _partyReader = partyReader;
+        _contactReader = contactReader;
         _financeReader = financeReader;
         _capabilityResolver = capabilityResolver;
         _featureChecker = featureChecker;
@@ -86,7 +86,7 @@ public sealed partial class ExchangeGuestSessionCommandHandler
         IFacilityResourceProfileReader profileReader,
         IFacilityRepository facilityRepository,
         IVenueProfileRepository venueProfileRepository,
-        IContactReader partyReader,
+        IContactReader contactReader,
         IFinanceReservationSummaryReader? financeReader,
         IFeatureChecker featureChecker,
         GuestSessionTokenService sessionService,
@@ -102,7 +102,7 @@ public sealed partial class ExchangeGuestSessionCommandHandler
             profileReader,
             facilityRepository,
             venueProfileRepository,
-            partyReader,
+            contactReader,
             featureChecker,
             sessionService,
             unitOfWork,

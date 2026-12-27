@@ -25,7 +25,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOptions<CentralFederationOptions> _federationOptions;
     private readonly ILocalizer _l;
-    private readonly IUserRepository? _adminRepository;
+    private readonly IUserRepository? _userRepository;
     private readonly ICustomerAccountRepository? _customerAccountRepository;
     private readonly IAccountRevocationCache? _accountRevocationCache;
     private readonly ITenantRepository? _tenantRepository;
@@ -40,7 +40,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         IIdEncryptionService idEncryption,
         IOptions<CentralFederationOptions> federationOptions,
         ILocalizer localizer,
-        IUserRepository? adminRepository = null,
+        IUserRepository? userRepository = null,
         ICustomerAccountRepository? customerAccountRepository = null,
         IAccountRevocationCache? accountRevocationCache = null,
         ITenantRepository? tenantRepository = null,
@@ -54,7 +54,7 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         _idEncryption = idEncryption;
         _federationOptions = federationOptions;
         _l = localizer;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _customerAccountRepository = customerAccountRepository;
         _accountRevocationCache = accountRevocationCache;
         _tenantRepository = tenantRepository;

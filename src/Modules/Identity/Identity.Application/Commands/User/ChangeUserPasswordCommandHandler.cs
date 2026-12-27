@@ -15,14 +15,14 @@ using DomainUser = Identity.Domain.Entities.User;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Handles <see cref="ChangeAdminPasswordCommand"/>: enforces non-impersonation, data scope,
+/// Handles <see cref="ChangeUserPasswordCommand"/>: enforces non-impersonation, data scope,
 /// current password + serialized TOTP/backup-code verification with lockout tracking, authoritative
 /// password policy/history mutation, sibling session revocation, and in-place session rotation.
 /// </summary>
 public sealed partial class ChangeUserPasswordCommandHandler
     : IRequestHandler<ChangeUserPasswordCommand, Result<TokenResponse>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITfaService _tfaService;
@@ -47,10 +47,10 @@ public sealed partial class ChangeUserPasswordCommandHandler
     private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ChangeAdminPasswordCommandHandler"/> class.
+    /// Initializes a new instance of the <see cref="ChangeUserPasswordCommandHandler"/> class.
     /// </summary>
     public ChangeUserPasswordCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IIdEncryptionService idEncryption,
         IPasswordHasher passwordHasher,
         ITfaService tfaService,
@@ -75,7 +75,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
         ITenantRepository? tenantRepository = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _idEncryption = idEncryption;
         _passwordHasher = passwordHasher;
         _tfaService = tfaService;
@@ -114,53 +114,53 @@ public sealed partial class ChangeUserPasswordCommandHandler
             );
         }
 
-        var idDecrypted = _idEncryption.TryDecrypt(request.AdminId);
+        var idDecrypted = _idEncryption.TryDecrypt(request.UserId);
         if (idDecrypted is null || idDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+                _l["entity.invalidId", new { entity = _l.Entity("user") }]
             );
         }
 
         var id = idDecrypted.Value;
         if (id != _currentUser.Id)
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["admin.canOnlyChangeOwnPassword"]);
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["user.canOnlyChangeOwnPassword"]);
 
-        var adminWithRoles = await _adminRepository.GetWithRolesAsync(id, ct);
-        if (adminWithRoles == null)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var userWithRoles = await _userRepository.GetWithRolesAsync(id, ct);
+        if (userWithRoles == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        var scopeError = await ValidateDataScopeAsync(adminWithRoles, ct);
+        var scopeError = await ValidateDataScopeAsync(userWithRoles, ct);
         if (scopeError is not null)
             return scopeError;
 
         var policyTenantId =
-            adminWithRoles.TenantId
-            ?? adminWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+            userWithRoles.TenantId
+            ?? userWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
-            "admin",
+            "user",
             id,
             _distributedLock,
             ct
         );
 
-        var targetAdmin =
-            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(id, ct) ?? adminWithRoles;
-        if (!ReferenceEquals(targetAdmin, adminWithRoles))
+        var targetUser =
+            await _userRepository.GetByIdTrackedIgnoreFiltersAsync(id, ct) ?? userWithRoles;
+        if (!ReferenceEquals(targetUser, userWithRoles))
         {
-            targetAdmin.Tenant ??= adminWithRoles.Tenant;
+            targetUser.Tenant ??= userWithRoles.Tenant;
         }
 
-        var healthError = ValidateAdminHealth(targetAdmin);
+        var healthError = ValidateUserHealth(targetUser);
         if (healthError is not null)
             return healthError;
 
         if (
             await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
-                targetAdmin.Tenant,
-                targetAdmin.TenantId,
+                targetUser.Tenant,
+                targetUser.TenantId,
                 _securityPolicyService,
                 _tenantRepository,
                 ct
@@ -173,19 +173,19 @@ public sealed partial class ChangeUserPasswordCommandHandler
             );
         }
 
-        var hasLocalPassword = !string.IsNullOrEmpty(targetAdmin.PasswordHash);
+        var hasLocalPassword = !string.IsNullOrEmpty(targetUser.PasswordHash);
         if (
             hasLocalPassword
             && (
                 string.IsNullOrEmpty(request.CurrentPassword)
-                || !_passwordHasher.Verify(request.CurrentPassword, targetAdmin.PasswordHash!)
+                || !_passwordHasher.Verify(request.CurrentPassword, targetUser.PasswordHash!)
             )
         )
         {
-            await AccountLockoutRecordingHelper.RecordAdminFailureAsync(
-                targetAdmin,
+            await AccountLockoutRecordingHelper.RecordUserFailureAsync(
+                targetUser,
                 policyTenantId,
-                "Invalid current password on admin password change",
+                "Invalid current password on user password change",
                 _securityPolicyService,
                 _unitOfWork,
                 _auditService,
@@ -196,12 +196,12 @@ public sealed partial class ChangeUserPasswordCommandHandler
 
         var hasPasskey =
             _passkeyRepository is not null
-            && (await _passkeyRepository.GetByAdminIdAsync(id, ct)).Any(p => !p.IsDeleted);
+            && (await _passkeyRepository.GetByUserIdAsync(id, ct)).Any(p => !p.IsDeleted);
 
-        if (targetAdmin.IsTwoFactorEnabled)
+        if (targetUser.IsTwoFactorEnabled)
         {
             var codeError = await VerifySecondFactorAsync(
-                targetAdmin,
+                targetUser,
                 policyTenantId,
                 request.TwoFactorCode,
                 allowPasskeySudoFallback: !hasLocalPassword && hasPasskey,
@@ -223,33 +223,33 @@ public sealed partial class ChangeUserPasswordCommandHandler
 
         if (_passwordMutationService is not null && _sessionIssuerService is not null)
             return await RotateWithAuthoritativeServicesAsync(
-                targetAdmin,
-                adminWithRoles,
+                targetUser,
+                userWithRoles,
                 policyTenantId,
                 request,
                 ct
             );
 
-        return await RotateLegacyFallbackAsync(targetAdmin, id, request.NewPassword, ct);
+        return await RotateLegacyFallbackAsync(targetUser, id, request.NewPassword, ct);
     }
 
-    private Error? ValidateAdminHealth(DomainUser admin)
+    private Error? ValidateUserHealth(DomainUser user)
     {
-        if (admin.IsDeleted || !admin.IsActive)
+        if (user.IsDeleted || !user.IsActive)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
-        if (!admin.IsAccountActivated)
+        if (!user.IsAccountActivated)
             return Error.Unauthorized(
                 ErrorCodes.AccountNotActivated,
                 _l["auth.accountNotActivated"]
             );
-        if (admin.Tenant is { IsActive: false } or { IsDeleted: true })
+        if (user.Tenant is { IsActive: false } or { IsDeleted: true })
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
-        if (admin.Tenant is { IsSuspended: true })
+        if (user.Tenant is { IsSuspended: true })
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
-        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
             );
         return null;
     }

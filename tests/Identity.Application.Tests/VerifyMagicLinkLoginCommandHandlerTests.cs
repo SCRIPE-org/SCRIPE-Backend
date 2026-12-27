@@ -17,15 +17,15 @@ namespace Identity.Application.Tests;
 
 public sealed class VerifyMagicLinkLoginCommandHandlerTests
 {
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-    private readonly IUserSecurityService _adminSecurityService =
+    private readonly IUserSecurityService _userSecurityService =
         Substitute.For<IUserSecurityService>();
-    private readonly IAdminPermissionCache _permissionCache =
-        Substitute.For<IAdminPermissionCache>();
+    private readonly IUserPermissionCache _permissionCache =
+        Substitute.For<IUserPermissionCache>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
@@ -39,11 +39,11 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
 
         _handler = new VerifyMagicLinkLoginCommandHandler(
-            _adminRepository,
+            _userRepository,
             _refreshTokenRepository,
             _jwtService,
             _unitOfWork,
-            _adminSecurityService,
+            _userSecurityService,
             _permissionCache,
             _idEncryption,
             _localizer,
@@ -63,23 +63,23 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             HierarchyPath: "",
             RestrictedFields: new Dictionary<string, List<string>>(),
             PermissionScopes: new Dictionary<string, string>(),
-            IsSystemProtectedAdmin: false
+            IsSystemProtectedUser: false
         );
 
     /// <summary>
-    /// Regression test for SF-2: magic-link login must not issue a session for an admin who
+    /// Regression test for SF-2: magic-link login must not issue a session for a user who
     /// has 2FA enabled — it returns Requires2FA + a single-use TwoFactorPendingToken (source
     /// "magic-link") with empty access/refresh tokens while atomically consuming the link.
     /// </summary>
     [Fact]
-    public async Task Handle_ShouldReturnRequires2FAWithPendingTicket_AndNotIssueTokens_WhenAdminHasTwoFactorEnabled()
+    public async Task Handle_ShouldReturnRequires2FAWithPendingTicket_AndNotIssueTokens_WhenUserHasTwoFactorEnabled()
     {
         const string rawToken = "raw-magic-link-token";
         var tokenHash = HashToken(rawToken);
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            Username = "mfa-admin",
+            Username = "mfa-user",
             Email = "mfa-admin@example.test",
             IsActive = true,
             IsAccountActivated = true,
@@ -87,14 +87,14 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             MagicLinkTokenHash = tokenHash,
             MagicLinkTokenExpiry = DateTime.UtcNow.AddMinutes(5),
         };
-        _adminRepository
+        _userRepository
             .GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
-            .Returns(new List<global::Identity.Domain.Entities.User> { admin });
-        _adminRepository
+            .Returns(new List<global::Identity.Domain.Entities.User> { user });
+        _userRepository
             .TryConsumeMagicLinkTokenAsync(tokenHash, Arg.Any<CancellationToken>())
             .Returns(1);
         _twoFactorTickets
-            .IssueAsync(admin.Id, "magic-link", true, Arg.Any<CancellationToken>())
+            .IssueAsync(user.Id, "magic-link", true, Arg.Any<CancellationToken>())
             .Returns("pending-2fa-ticket-magic");
 
         var result = await _handler.Handle(
@@ -115,14 +115,14 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
         result.Value.AccessToken.Should().BeEmpty();
         result.Value.RefreshToken.Should().BeEmpty();
 
-        await _adminRepository
+        await _userRepository
             .Received(1)
             .TryConsumeMagicLinkTokenAsync(tokenHash, Arg.Any<CancellationToken>());
         await _twoFactorTickets
             .Received(1)
-            .IssueAsync(admin.Id, "magic-link", true, Arg.Any<CancellationToken>());
+            .IssueAsync(user.Id, "magic-link", true, Arg.Any<CancellationToken>());
         await _refreshTokenRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
-        await _adminRepository.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);
+        await _userRepository.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);
     }
 
     [Fact]
@@ -130,10 +130,10 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
     {
         const string rawToken = "locked-magic-link-token";
         var tokenHash = HashToken(rawToken);
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            Username = "locked-admin",
+            Username = "locked-user",
             Email = "locked-admin@example.test",
             IsActive = true,
             IsAccountActivated = true,
@@ -141,9 +141,9 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             MagicLinkTokenHash = tokenHash,
             MagicLinkTokenExpiry = DateTime.UtcNow.AddMinutes(5),
         };
-        _adminRepository
+        _userRepository
             .GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
-            .Returns(new List<global::Identity.Domain.Entities.User> { admin });
+            .Returns(new List<global::Identity.Domain.Entities.User> { user });
 
         var result = await _handler.Handle(
             new VerifyMagicLinkLoginCommand(rawToken, null, "TestDevice", "127.0.0.1"),
@@ -154,7 +154,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
         result.Error.Code.Should().Be(ErrorCodes.AccountLocked);
         result.Error.Message.Should().Be("auth.accountLocked");
 
-        await _adminRepository
+        await _userRepository
             .DidNotReceive()
             .TryConsumeMagicLinkTokenAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _refreshTokenRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
@@ -165,20 +165,20 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
     {
         const string rawToken = "replayed-magic-link-token";
         var tokenHash = HashToken(rawToken);
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            Username = "plain-admin",
+            Username = "plain-user",
             Email = "plain-admin@example.test",
             IsActive = true,
             IsAccountActivated = true,
             MagicLinkTokenHash = tokenHash,
             MagicLinkTokenExpiry = DateTime.UtcNow.AddMinutes(5),
         };
-        _adminRepository
+        _userRepository
             .GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
-            .Returns(new List<global::Identity.Domain.Entities.User> { admin });
-        _adminRepository
+            .Returns(new List<global::Identity.Domain.Entities.User> { user });
+        _userRepository
             .TryConsumeMagicLinkTokenAsync(tokenHash, Arg.Any<CancellationToken>())
             .Returns(0); // already consumed by a concurrent request
 
@@ -205,10 +205,10 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
     {
         const string rawToken = "raw-magic-link-token-2";
         var tokenHash = HashToken(rawToken);
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            Username = "plain-admin",
+            Username = "plain-user",
             Email = "plain-admin@example.test",
             IsActive = true,
             IsAccountActivated = true,
@@ -216,17 +216,17 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             MagicLinkTokenHash = tokenHash,
             MagicLinkTokenExpiry = DateTime.UtcNow.AddMinutes(5),
         };
-        _adminRepository
+        _userRepository
             .GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
-            .Returns(new List<global::Identity.Domain.Entities.User> { admin });
-        _adminRepository
+            .Returns(new List<global::Identity.Domain.Entities.User> { user });
+        _userRepository
             .TryConsumeMagicLinkTokenAsync(tokenHash, Arg.Any<CancellationToken>())
             .Returns(1);
-        _adminRepository.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepository.GetWithRolesAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
 
-        _adminSecurityService.ExtractTokenData(admin).Returns(EmptyTokenData());
+        _userSecurityService.ExtractTokenData(user).Returns(EmptyTokenData());
         _jwtService
-            .GenerateAdminToken(admin.Id, admin.Username, null, "", false)
+            .GenerateUserToken(user.Id, user.Username, null, "", false)
             .Returns("access-token-xyz");
         _jwtService.GenerateRefreshToken().Returns("refresh-token-xyz");
 
@@ -251,7 +251,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             .Received(1)
             .AddAsync(
                 Arg.Is<RefreshToken>(rt =>
-                    rt.UserId == admin.Id
+                    rt.UserId == user.Id
                     && rt.Token == "refresh-token-xyz"
                     && rt.StaySignedIn == staySignedIn
                     && rt.ExpiresAt >= before.AddDays(expectedDays).AddMinutes(-1)
@@ -259,9 +259,9 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
                 ),
                 Arg.Any<CancellationToken>()
             );
-        await _adminRepository
+        await _userRepository
             .Received(1)
-            .UpdateLastLoginAtAsync(admin.Id, Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+            .UpdateLastLoginAtAsync(user.Id, Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -277,7 +277,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Type.Should().Be(ErrorType.Validation);
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await _adminRepository
+        await _userRepository
             .DidNotReceiveWithAnyArgs()
             .GetAllByMagicLinkTokenHashAsync(default!, default);
     }
@@ -288,7 +288,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
         const string rawToken = "multi-ws-token";
         var tokenHash = HashToken(rawToken);
         var tenantId = Guid.NewGuid();
-        var platformAdmin = new global::Identity.Domain.Entities.User
+        var platformUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "plat",
@@ -299,7 +299,7 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             MagicLinkTokenHash = tokenHash,
             MagicLinkTokenExpiry = DateTime.UtcNow.AddMinutes(5),
         };
-        var tenantAdmin = new global::Identity.Domain.Entities.User
+        var tenantUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "acme-user",
@@ -317,10 +317,10 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             MagicLinkTokenExpiry = DateTime.UtcNow.AddMinutes(5),
         };
 
-        _adminRepository
+        _userRepository
             .GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
             .Returns(
-                new List<global::Identity.Domain.Entities.User> { platformAdmin, tenantAdmin }
+                new List<global::Identity.Domain.Entities.User> { platformUser, tenantUser }
             );
         _idEncryption.Encrypt(tenantId).Returns("enc-acme");
 
@@ -332,25 +332,25 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
         pickerResult.IsSuccess.Should().BeTrue();
         pickerResult.Value.RequiresWorkspaceSelection.Should().BeTrue();
         pickerResult.Value.AvailableWorkspaces.Should().HaveCount(2);
-        await _adminRepository
+        await _userRepository
             .DidNotReceive()
             .TryConsumeMagicLinkTokenAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
 
-        // Step 2: user picks Platform Administration (IsPlatformAdmin = true).
-        _adminRepository
+        // Step 2: user picks Platform Management (IsPlatformUser = true).
+        _userRepository
             .TryConsumeMagicLinkTokenAsync(tokenHash, Arg.Any<CancellationToken>())
             .Returns(2);
-        _adminRepository
-            .GetWithRolesAsync(platformAdmin.Id, Arg.Any<CancellationToken>())
-            .Returns(platformAdmin);
-        _adminSecurityService.ExtractTokenData(platformAdmin).Returns(EmptyTokenData());
+        _userRepository
+            .GetWithRolesAsync(platformUser.Id, Arg.Any<CancellationToken>())
+            .Returns(platformUser);
+        _userSecurityService.ExtractTokenData(platformUser).Returns(EmptyTokenData());
         _jwtService
-            .GenerateAdminToken(platformAdmin.Id, platformAdmin.Username, null, "", false)
+            .GenerateUserToken(platformUser.Id, platformUser.Username, null, "", false)
             .Returns("plat-access");
         _jwtService.GenerateRefreshToken().Returns("plat-refresh");
 
         var loginResult = await _handler.Handle(
-            new VerifyMagicLinkLoginCommand(rawToken, TenantId: null, IsPlatformAdmin: true),
+            new VerifyMagicLinkLoginCommand(rawToken, TenantId: null, IsPlatformUser: true),
             CancellationToken.None
         );
         loginResult.IsSuccess.Should().BeTrue();
@@ -370,11 +370,11 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             .Returns(new TenantSubscriptionInfo("PendingPayment", "sports-pro", null, null, 0));
 
         var handler = new VerifyMagicLinkLoginCommandHandler(
-            _adminRepository,
+            _userRepository,
             _refreshTokenRepository,
             _jwtService,
             _unitOfWork,
-            _adminSecurityService,
+            _userSecurityService,
             _permissionCache,
             _idEncryption,
             _localizer,
@@ -383,11 +383,11 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             subscriptionProvider
         );
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            Username = "pending-admin",
+            Username = "pending-user",
             Email = "pending@example.test",
             IsActive = true,
             IsAccountActivated = true,
@@ -402,16 +402,16 @@ public sealed class VerifyMagicLinkLoginCommandHandlerTests
             MagicLinkTokenExpiry = DateTime.UtcNow.AddMinutes(5),
         };
 
-        _adminRepository
+        _userRepository
             .GetAllByMagicLinkTokenHashAsync(tokenHash, Arg.Any<CancellationToken>())
-            .Returns([admin]);
-        _adminRepository
+            .Returns([user]);
+        _userRepository
             .TryConsumeMagicLinkTokenAsync(tokenHash, Arg.Any<CancellationToken>())
             .Returns(1);
-        _adminRepository.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
-        _adminSecurityService.ExtractTokenData(admin).Returns(EmptyTokenData(tenantId));
+        _userRepository.GetWithRolesAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _userSecurityService.ExtractTokenData(user).Returns(EmptyTokenData(tenantId));
         _jwtService
-            .GenerateAdminToken(admin.Id, admin.Username, tenantId, "", false)
+            .GenerateUserToken(user.Id, user.Username, tenantId, "", false)
             .Returns("pending-access");
         _jwtService.GenerateRefreshToken().Returns("pending-refresh");
 

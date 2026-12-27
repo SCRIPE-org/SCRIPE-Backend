@@ -16,21 +16,21 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
 {
     private readonly IContactRepository _repository;
     private readonly IContactsUnitOfWork _unitOfWork;
-    private readonly IUserReader _adminReader;
-    private readonly ICustomerAccountReader _customerAccountReader;
+    private readonly IUserReader? _userReader;
+    private readonly ICustomerAccountReader? _customerAccountReader;
     private readonly ILocalizer _l;
 
     public UpdateContactCommandHandler(
         IContactRepository repository,
         IContactsUnitOfWork unitOfWork,
-        IUserReader adminReader,
-        ICustomerAccountReader customerAccountReader,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IUserReader? userReader = null,
+        ICustomerAccountReader? customerAccountReader = null
     )
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
-        _adminReader = adminReader;
+        _userReader = userReader;
         _customerAccountReader = customerAccountReader;
         _l = localizer;
     }
@@ -41,7 +41,7 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("party") }]
+                _l["entity.invalidId", new { entity = _l.Entity("contact") }]
             );
         }
         var id = request.Id;
@@ -49,7 +49,7 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contact"));
         }
 
         // Contact is tenant-owned. Platform scope can surface legacy rows with no
@@ -58,35 +58,46 @@ public sealed class UpdateContactCommandHandler : IRequestHandler<UpdateContactC
         // unscoped identity through this command.
         if (!entity.TenantId.HasValue || entity.TenantId.Value == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contact"));
         }
         var tenantId = entity.TenantId.Value;
 
-        // Cross-module references: User/CustomerAccount live in Identity, which Contacts cannot
-        // reference directly (rule 9). Validated via the read-only IUserReader/ICustomerAccountReader
-        // adapters against the party's own tenant — see F-18b. A party with no tenant
-        // cannot be safely updated through this tenant-facing command.
-        if (request.LinkedUserId.HasValue)
+        // Standalone Contacts may only edit unlinked records. A full replacement must not
+        // silently retain or clear a stored link when its Identity reader is unavailable.
+        if (_userReader is null && (entity.LinkedUserId.HasValue || request.LinkedUserId.HasValue))
         {
-            var adminResult = await _adminReader.GetByIdAsync(
+            return Error.Problem("Linked User references are unavailable.");
+        }
+        if (
+            _customerAccountReader is null
+            && (entity.LinkedCustomerAccountId.HasValue || request.LinkedCustomerAccountId.HasValue)
+        )
+        {
+            return Error.Problem("Linked Customer Account references are unavailable.");
+        }
+
+        // With Identity present, revalidate even unchanged links against the contact's tenant.
+        if (_userReader is not null && request.LinkedUserId.HasValue)
+        {
+            var userResult = await _userReader.GetByIdAsync(
                 tenantId,
                 request.LinkedUserId.Value,
                 ct
             );
-            if (adminResult.IsFailure)
+            if (userResult.IsFailure)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
             }
         }
 
-        if (request.LinkedCustomerAccountId.HasValue)
+        if (_customerAccountReader is not null && request.LinkedCustomerAccountId.HasValue)
         {
-            var userResult = await _customerAccountReader.GetByIdAsync(
+            var customerAccountResult = await _customerAccountReader.GetByIdAsync(
                 tenantId,
                 request.LinkedCustomerAccountId.Value,
                 ct
             );
-            if (userResult.IsFailure)
+            if (customerAccountResult.IsFailure)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
             }

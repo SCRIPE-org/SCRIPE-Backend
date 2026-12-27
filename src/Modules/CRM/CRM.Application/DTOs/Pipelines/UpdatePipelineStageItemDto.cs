@@ -1,7 +1,7 @@
 namespace CRM.Application.DTOs.Pipelines;
 
 /// <summary>
-/// DTO representing stage update input for default pipeline administration.
+/// DTO representing stage update input for default pipeline management.
 /// </summary>
 public record UpdatePipelineStageItemDto(
     string StageKey,

@@ -26,11 +26,11 @@ public class TenantFeatureDefinition : AuditableEntity<Guid>
     [MaxLength(200)]
     public string Key { get; set; } = string.Empty;
 
-    /// <summary>English display name for admin UI and pricing pages.</summary>
+    /// <summary>English display name for user UI and pricing pages.</summary>
     [MaxLength(300)]
     public string? DisplayNameEn { get; set; }
 
-    /// <summary>Arabic display name for RTL admin UI and pricing pages.</summary>
+    /// <summary>Arabic display name for RTL user UI and pricing pages.</summary>
     [MaxLength(300)]
     public string? DisplayNameAr { get; set; }
 

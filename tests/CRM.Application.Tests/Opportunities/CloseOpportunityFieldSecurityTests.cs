@@ -40,7 +40,7 @@ public sealed class CloseOpportunityFieldSecurityTests
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.Id.Returns(_userId);
         _currentUser.IsAuthenticated.Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         _idEncryption
             .TryDecrypt(Arg.Any<string>())
@@ -82,7 +82,7 @@ public sealed class CloseOpportunityFieldSecurityTests
         {
             Id = oppId,
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             Title = "Club Expansion Deal",
             StageKey = "default.negotiation",
             StageLabelEnSnapshot = "Negotiation",
@@ -172,7 +172,7 @@ public sealed class CloseOpportunityFieldSecurityTests
         {
             Id = oppId,
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             Title = "Executive Suite Deal",
             StageKey = "default.negotiation",
             StageLabelEnSnapshot = "Negotiation",

@@ -7,19 +7,19 @@ using Identity.Domain.Entities;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Service for extracting security-related data from admin roles for token generation.
+/// Service for extracting security-related data from user roles for token generation.
 /// Centralizes logic that was previously duplicated across auth handlers.
 /// </summary>
 public sealed partial class UserSecurityService : IUserSecurityService
 {
     /// <inheritdoc />
-    public TokenGenerationModel ExtractTokenData(global::Identity.Domain.Entities.User admin)
+    public TokenGenerationModel ExtractTokenData(global::Identity.Domain.Entities.User user)
     {
         var now = DateTime.UtcNow;
 
         // Defensive active/non-deleted/unexpired filter matching GetWithRolesAsync projection so both
-        // DB-loaded projections and synthetic in-memory Admin graphs honor identical security invariants.
-        var activeRoles = admin
+        // DB-loaded projections and synthetic in-memory User graphs honor identical security invariants.
+        var activeRoles = user
             .UserRoles.Where(ar =>
                 ar.IsActive
                 && !ar.IsDeleted
@@ -37,31 +37,31 @@ public sealed partial class UserSecurityService : IUserSecurityService
                 ar.Role.RolePermissions.Where(rp =>
                         !rp.IsDeleted && rp.Permission is { IsDeleted: false, IsActive: true }
                     )
-                    .Select(rp => (AdminRole: ar, ar.RoleId, RolePermission: rp))
+                    .Select(rp => (UserRole: ar, ar.RoleId, RolePermission: rp))
             )
             .ToList();
 
         // Get primary role using Priority (0 = highest priority; lower number = higher privilege)
-        var primaryAdminRole = activeRoles
+        var primaryUserRole = activeRoles
             .Where(ar => ar.TenantId.HasValue)
             .OrderBy(ar => ar.Role.Priority)
             .ThenBy(ar => ar.Role.Code, StringComparer.Ordinal)
             .FirstOrDefault();
 
-        // Primary source: AdminRole.TenantId (role-scoped tenant)
-        // Fallback: Admin.TenantId (for admins created before the TenantId fix)
-        var tenantId = primaryAdminRole?.TenantId ?? admin.TenantId;
+        // Primary source: UserRole.TenantId (role-scoped tenant)
+        // Fallback: User.TenantId (for users created before the TenantId fix)
+        var tenantId = primaryUserRole?.TenantId ?? user.TenantId;
 
-        var isSystemProtectedAdmin =
-            admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null;
+        var isSystemProtectedUser =
+            user.IsProtected && user.IsSuperUser && user.TenantId == null;
 
-        // Defense-in-depth: For tenant-scoped admins, enforce strict tenant entitlement intersection.
-        // A tenant-scoped admin cannot possess permissions beyond what their tenant is entitled to.
+        // Defense-in-depth: For tenant-scoped users, enforce strict tenant entitlement intersection.
+        // A tenant-scoped user cannot possess permissions beyond what their tenant is entitled to.
         // If tenant has no permissions (empty or null), effective permissions evaluate to empty (fail closed).
-        if (tenantId.HasValue && !isSystemProtectedAdmin)
+        if (tenantId.HasValue && !isSystemProtectedUser)
         {
             var allowedPermissionIds =
-                admin
+                user
                     .Tenant?.TenantPermissions?.Where(tp => !tp.IsDeleted && tp.IsActive)
                     .Select(tp => tp.PermissionId)
                     .ToHashSet()
@@ -81,12 +81,12 @@ public sealed partial class UserSecurityService : IUserSecurityService
             )
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        if (admin.ActiveDelegatedPermissions is { Count: > 0 })
+        if (user.ActiveDelegatedPermissions is { Count: > 0 })
         {
             HashSet<string>? tenantAllowedCodes =
-                tenantId.HasValue && !isSystemProtectedAdmin
+                tenantId.HasValue && !isSystemProtectedUser
                     ? (
-                        admin
+                        user
                             .Tenant?.TenantPermissions?.Where(tp =>
                                 !tp.IsDeleted
                                 && tp.IsActive
@@ -99,7 +99,7 @@ public sealed partial class UserSecurityService : IUserSecurityService
                     )
                     : null;
 
-            foreach (var delegated in admin.ActiveDelegatedPermissions)
+            foreach (var delegated in user.ActiveDelegatedPermissions)
             {
                 if (
                     !string.IsNullOrWhiteSpace(delegated)
@@ -118,7 +118,7 @@ public sealed partial class UserSecurityService : IUserSecurityService
             }
         }
 
-        AdminPermissionCache.RecordDelegationBoundary(admin.Id, admin.NearestDelegationBoundaryUtc);
+        UserPermissionCache.RecordDelegationBoundary(user.Id, user.NearestDelegationBoundaryUtc);
 
         var permissions = permissionSet.ToList();
 
@@ -152,10 +152,10 @@ public sealed partial class UserSecurityService : IUserSecurityService
             }
         }
 
-        if (admin.Tenant?.TenantPermissions is not null)
+        if (user.Tenant?.TenantPermissions is not null)
         {
             foreach (
-                var tp in admin.Tenant.TenantPermissions.Where(tp =>
+                var tp in user.Tenant.TenantPermissions.Where(tp =>
                     !tp.IsDeleted && tp.IsActive && tp.Permission is not null
                 )
             )
@@ -181,7 +181,7 @@ public sealed partial class UserSecurityService : IUserSecurityService
                 g.RolePermission.Permission.Action,
                 g.RolePermission.RestrictedFieldsJson
             )),
-            admin.GroupRestrictions?.Select(gr => new KeyValuePair<string, string>(
+            user.GroupRestrictions?.Select(gr => new KeyValuePair<string, string>(
                 gr.PermissionCode,
                 gr.RestrictedFieldsJson
             )),
@@ -227,11 +227,11 @@ public sealed partial class UserSecurityService : IUserSecurityService
             }
         }
 
-        // Build indivisible 8-tuple BoundGrants preserving each AdminRole's exact TenantBinding,
+        // Build indivisible 8-tuple BoundGrants preserving each UserRole's exact TenantBinding,
         // RecordScope, and provenance (Theorem 1 Non-Escalation: never flatten across tenant boundaries).
         var (permissionRecordScopes, boundGrants) = BuildBoundGrantsAndRecordScopes(
-            admin,
-            isSystemProtectedAdmin,
+            user,
+            isSystemProtectedUser,
             entitledGrants
         );
 
@@ -242,9 +242,9 @@ public sealed partial class UserSecurityService : IUserSecurityService
             HierarchyPath: hierarchyPath,
             RestrictedFields: restrictedFields,
             PermissionScopes: permissionScopes,
-            IsSystemProtectedAdmin: admin.IsProtected
-                && admin.IsSuperAdmin
-                && admin.TenantId == null,
+            IsSystemProtectedUser: user.IsProtected
+                && user.IsSuperUser
+                && user.TenantId == null,
             PermissionRecordScopes: permissionRecordScopes,
             BoundGrants: boundGrants
         );

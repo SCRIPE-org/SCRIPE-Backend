@@ -14,15 +14,15 @@ namespace API.Controllers;
 public sealed partial class UserAuthController
 {
     /// <summary>
-    /// Completes a mandatory first-login password change for an administrator authenticated with
+    /// Completes a mandatory first-login password change for an operator authenticated with
     /// <c>MustChangePassword = true</c> (<c>mcp=true</c>) without asking for the temporary password again,
-    /// rotating session tokens in-place so the administrator stays logged in.
+    /// rotating session tokens in-place so the operator stays logged in.
     /// </summary>
     /// <param name="request">Replacement password and confirmation payload.</param>
     /// <param name="ct">Request cancellation token.</param>
     /// <returns>Updated <see cref="TokenResponse"/> with <c>MustChangePassword = false</c>.</returns>
     [HttpPost("force-change-password")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("per-user")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]

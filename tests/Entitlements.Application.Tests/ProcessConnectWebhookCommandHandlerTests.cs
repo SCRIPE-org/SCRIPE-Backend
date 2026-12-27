@@ -30,8 +30,8 @@ public class ProcessConnectWebhookCommandHandlerTests
         Substitute.For<IPlatformCommissionRepository>();
     private readonly IConnectCommissionRateResolver _rateResolver =
         Substitute.For<IConnectCommissionRateResolver>();
-    private readonly IUserSubscriptionRepository _userSubRepo =
-        Substitute.For<IUserSubscriptionRepository>();
+    private readonly ICustomerAccountSubscriptionRepository _userSubRepo =
+        Substitute.For<ICustomerAccountSubscriptionRepository>();
     private readonly IStripeEventLogRepository _stripeEventLogRepo =
         Substitute.For<IStripeEventLogRepository>();
     private readonly IStripeConnectService _connectService =
@@ -197,7 +197,7 @@ public class ProcessConnectWebhookCommandHandlerTests
 /// <summary>
 /// Tests for ProcessConnectWebhookCommandHandler's payment_intent.succeeded path.
 /// Regression coverage for two bugs found while documenting Billing &amp; Entitlements:
-///   1. PlatformCommission.UserSubscriptionId is a required FK — the handler must never
+///   1. PlatformCommission.CustomerAccountSubscriptionId is a required FK — the handler must never
 ///      construct a commission with an unset (Guid.Empty) value, or SaveChangesAsync throws
 ///      a foreign-key violation for every real Connect payment.
 ///   2. The commission rate must come from the shared 3-level resolver (tenant override →
@@ -214,8 +214,8 @@ public class ProcessConnectWebhookCommandHandlerPaymentIntentTests
         Substitute.For<IPlatformCommissionRepository>();
     private readonly IConnectCommissionRateResolver _rateResolver =
         Substitute.For<IConnectCommissionRateResolver>();
-    private readonly IUserSubscriptionRepository _userSubRepo =
-        Substitute.For<IUserSubscriptionRepository>();
+    private readonly ICustomerAccountSubscriptionRepository _userSubRepo =
+        Substitute.For<ICustomerAccountSubscriptionRepository>();
     private readonly IStripeEventLogRepository _stripeEventLogRepo =
         Substitute.For<IStripeEventLogRepository>();
     private readonly IStripeConnectService _connectService =
@@ -251,11 +251,11 @@ public class ProcessConnectWebhookCommandHandlerPaymentIntentTests
     }
 
     [Fact]
-    public async Task HandlePaymentIntentSucceeded_NoSubscriptionMetadata_RecordsCommissionWithNullUserSubscriptionId()
+    public async Task HandlePaymentIntentSucceeded_NoSubscriptionMetadata_RecordsCommissionWithNullCustomerAccountSubscriptionId()
     {
         // A Connect payment with no scr_user_sub_id metadata (e.g. a facility booking or academy
         // payment, not a platform subscription purchase) must still record a commission — with
-        // UserSubscriptionId left null, never a fabricated Guid.Empty that violates the FK.
+        // CustomerAccountSubscriptionId left null, never a fabricated Guid.Empty that violates the FK.
         var accountId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var account = new TenantStripeAccount
@@ -298,7 +298,7 @@ public class ProcessConnectWebhookCommandHandlerPaymentIntentTests
             .Received(1)
             .AddAsync(
                 Arg.Is<PlatformCommission>(c =>
-                    c.UserSubscriptionId == null
+                    c.CustomerAccountSubscriptionId == null
                     && c.CommissionRate == 0.12m
                     && c.TenantId == tenantId
                     && c.StripePaymentIntentId == "pi_no_sub"
@@ -321,13 +321,13 @@ public class ProcessConnectWebhookCommandHandlerPaymentIntentTests
             TenantId = tenantId,
             StripeAccountId = ConnectedAccountId,
         };
-        var userSub = new UserSubscription
+        var userSub = new CustomerAccountSubscription
         {
             Id = Guid.NewGuid(),
-            UserId = Guid.NewGuid(),
+            CustomerAccountId = Guid.NewGuid(),
             TenantId = tenantId,
             TenantPlanId = Guid.NewGuid(),
-            Status = UserSubscriptionStatus.PendingPayment,
+            Status = CustomerAccountSubscriptionStatus.PendingPayment,
         };
 
         var metadata = new Dictionary<string, string>
@@ -367,20 +367,20 @@ public class ProcessConnectWebhookCommandHandlerPaymentIntentTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        userSub.Status.Should().Be(UserSubscriptionStatus.Active);
+        userSub.Status.Should().Be(CustomerAccountSubscriptionStatus.Active);
         userSub.ExternalPaymentId.Should().Be("pi_with_sub");
         await _commissionRepo
             .Received(1)
             .AddAsync(
                 Arg.Is<PlatformCommission>(c =>
-                    c.UserSubscriptionId == userSub.Id && c.CommissionRate == 0.10m
+                    c.CustomerAccountSubscriptionId == userSub.Id && c.CommissionRate == 0.10m
                 ),
                 Arg.Any<CancellationToken>()
             );
         await _publisher
             .Received(1)
             .Publish(
-                Arg.Any<DomainEventNotification<UserSubscriptionActivatedByPaymentEvent>>(),
+                Arg.Any<DomainEventNotification<CustomerAccountSubscriptionActivatedByPaymentEvent>>(),
                 Arg.Any<CancellationToken>()
             );
     }
@@ -396,13 +396,13 @@ public class ProcessConnectWebhookCommandHandlerPaymentIntentTests
             TenantId = accountTenantId,
             StripeAccountId = ConnectedAccountId,
         };
-        var userSub = new UserSubscription
+        var userSub = new CustomerAccountSubscription
         {
             Id = Guid.NewGuid(),
-            UserId = Guid.NewGuid(),
+            CustomerAccountId = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
             TenantPlanId = Guid.NewGuid(),
-            Status = UserSubscriptionStatus.PendingPayment,
+            Status = CustomerAccountSubscriptionStatus.PendingPayment,
         };
         var metadata = new Dictionary<string, string>
         {
@@ -443,19 +443,19 @@ public class ProcessConnectWebhookCommandHandlerPaymentIntentTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        userSub.Status.Should().Be(UserSubscriptionStatus.PendingPayment);
+        userSub.Status.Should().Be(CustomerAccountSubscriptionStatus.PendingPayment);
         await _commissionRepo
             .Received(1)
             .AddAsync(
                 Arg.Is<PlatformCommission>(commission =>
-                    commission.TenantId == accountTenantId && commission.UserSubscriptionId == null
+                    commission.TenantId == accountTenantId && commission.CustomerAccountSubscriptionId == null
                 ),
                 Arg.Any<CancellationToken>()
             );
         await _publisher
             .DidNotReceive()
             .Publish(
-                Arg.Any<DomainEventNotification<UserSubscriptionActivatedByPaymentEvent>>(),
+                Arg.Any<DomainEventNotification<CustomerAccountSubscriptionActivatedByPaymentEvent>>(),
                 Arg.Any<CancellationToken>()
             );
     }

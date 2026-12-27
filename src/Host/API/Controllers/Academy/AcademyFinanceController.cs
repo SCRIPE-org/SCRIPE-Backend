@@ -25,7 +25,7 @@ namespace API.Controllers;
 [BelongsToModule("Academy")]
 [Resource("academy-enrollments")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademyFinanceController : ControllerBase
 {
@@ -55,7 +55,7 @@ public sealed class AcademyFinanceController : ControllerBase
         [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
             Guid? offeringId = null,
         [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
-            Guid? payerPartyId = null,
+            Guid? payerContactId = null,
         [FromQuery] string? billingStatus = null,
         [FromQuery] bool? overdueOnly = null,
         [FromQuery] string? currencyCode = null,
@@ -71,7 +71,7 @@ public sealed class AcademyFinanceController : ControllerBase
             branchId,
             programId,
             offeringId,
-            payerPartyId,
+            payerContactId,
             billingStatus,
             overdueOnly,
             currencyCode,
@@ -104,7 +104,7 @@ public sealed class AcademyFinanceController : ControllerBase
         [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
             Guid? offeringId = null,
         [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
-            Guid? payerPartyId = null,
+            Guid? payerContactId = null,
         [FromQuery] string? billingStatus = null,
         [FromQuery] bool? overdueOnly = null,
         [FromQuery] string? currencyCode = null,
@@ -124,7 +124,7 @@ public sealed class AcademyFinanceController : ControllerBase
             BranchId: branchId,
             ProgramId: programId,
             OfferingId: offeringId,
-            PayerPartyId: payerPartyId,
+            PayerContactId: payerContactId,
             BillingStatus: billingStatus,
             OverdueOnly: overdueOnly,
             CurrencyCode: currencyCode,

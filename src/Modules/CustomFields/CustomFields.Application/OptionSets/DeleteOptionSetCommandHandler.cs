@@ -15,7 +15,7 @@ namespace CustomFields.Application.OptionSets;
 /// <para>
 /// <b>Refuses while any field version is still bound, in any tenant.</b> The count deliberately
 /// ignores query filters: a platform-owned set is bound by other tenants' fields, and a
-/// tenant-filtered count would return zero for a Super Admin -- whose ambient tenant is null -- so
+/// tenant-filtered count would return zero for a Super User -- whose ambient tenant is null -- so
 /// the delete would proceed and leave every one of those tenants' fields pointing at a version that
 /// no longer resolves.
 /// </para>
@@ -85,7 +85,7 @@ public sealed class DeleteOptionSetCommandHandler : IRequestHandler<DeleteOption
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.SetEntity));
         }
@@ -99,8 +99,8 @@ public sealed class DeleteOptionSetCommandHandler : IRequestHandler<DeleteOption
             set.TenantId is null
             && !_currentUser.TenantId.HasValue
             && (
-                _currentUser.IsSystemProtectedAdmin
-                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                _currentUser.IsSystemProtectedUser
+                || (_currentUser.IsSuperUser && _currentUser.ClaimTenantId is null)
             )
                 ? _rlsElevation?.Begin(
                     RlsElevationReason.PlatformCrossTenant,

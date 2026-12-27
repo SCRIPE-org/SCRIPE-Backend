@@ -38,7 +38,7 @@ public sealed class FieldVersionConfiguration : IEntityTypeConfiguration<FieldVe
         // (OptionSet -> OptionSetVersion -> here) would converge on this table and produce the SQL
         // Server error 1785 that EntityFieldValueOptionConfiguration documents at length. Deleting a
         // set version that fields are still bound to is refused by the database, which is the
-        // correct outcome -- unbinding is an explicit admin action, not a side effect.
+        // correct outcome -- unbinding is an explicit user action, not a side effect.
         builder
             .HasOne<OptionSetVersion>()
             .WithMany()

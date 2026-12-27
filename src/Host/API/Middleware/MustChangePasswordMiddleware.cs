@@ -10,10 +10,10 @@ namespace API.Middleware;
 /// Middleware that enforces the "must change password" requirement.
 /// When the JWT contains the "mcp" (must-change-password) claim set to "true",
 /// ALL API requests are blocked with 403 except for a small whitelist of endpoints
-/// that allow the admin to change their password and manage their session.
+/// that allow the user to change their password and manage their session.
 ///
 /// This is the backend enforcement layer — even if the frontend is bypassed,
-/// the admin cannot access any system functionality until their password is changed.
+/// the user cannot access any system functionality until their password is changed.
 /// </summary>
 public sealed partial class MustChangePasswordMiddleware
 {
@@ -119,7 +119,7 @@ public sealed partial class MustChangePasswordMiddleware
                     // falls through to a hard redirect to /not-authorized (see api.service.ts).
                     // The old { error, code } shape here had no `errorCode`, so it always fell
                     // through — even requests to /change-password itself got redirected away
-                    // before the admin could ever act on the must-change-password prompt.
+                    // before the user could ever act on the must-change-password prompt.
                     var response = new ErrorResponse(
                         (int)HttpStatusCode.Forbidden,
                         ErrorCodes.MustChangePassword,

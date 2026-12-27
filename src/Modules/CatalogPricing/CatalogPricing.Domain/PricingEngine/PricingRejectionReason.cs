@@ -13,7 +13,7 @@ namespace CatalogPricing.Domain.PricingEngine;
 public enum PricingRejectionReason
 {
     /// <summary>No active agreement rate, no condition-eligible pricing rule, and no price-book
-    /// default entry resolved to a price for this offering/party/currency/instant. See
+    /// default entry resolved to a price for this offering/contact/currency/instant. See
     /// <see cref="PriceCalculation.Trace"/> for the per-candidate reasons.</summary>
     NoApplicablePriceSource = 0,
 }

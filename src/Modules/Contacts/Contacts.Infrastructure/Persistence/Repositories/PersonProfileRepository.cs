@@ -23,7 +23,7 @@ public class PersonProfileRepository : Repository<PersonProfile, Guid>, IPersonP
         CancellationToken ct = default
     ) =>
         AsNoTracking()
-            .Where(HasActiveParty())
+            .Where(HasActiveContact())
             .FirstOrDefaultAsync(person => person.ContactId == contactId && !person.IsDeleted, ct);
 
     public Task<PersonProfile?> GetByContactIdForUpdateAsync(
@@ -31,7 +31,7 @@ public class PersonProfileRepository : Repository<PersonProfile, Guid>, IPersonP
         CancellationToken ct = default
     ) =>
         DbSet
-            .Where(HasActiveParty())
+            .Where(HasActiveContact())
             .FirstOrDefaultAsync(person => person.ContactId == contactId && !person.IsDeleted, ct);
 
     public override async Task<PersonProfile?> GetByIdAsync(
@@ -158,7 +158,7 @@ public class PersonProfileRepository : Repository<PersonProfile, Guid>, IPersonP
             pageSize = 1;
 
         var query = AsNoTracking()
-            .Where(HasActiveParty())
+            .Where(HasActiveContact())
             .Where(new NotDeletedSpec<PersonProfile>());
 
         if (contactId.HasValue && contactId.Value != Guid.Empty)
@@ -182,7 +182,7 @@ public class PersonProfileRepository : Repository<PersonProfile, Guid>, IPersonP
         return (items, totalCount);
     }
 
-    private static Expression<Func<PersonProfile, bool>> HasActiveParty() =>
+    private static Expression<Func<PersonProfile, bool>> HasActiveContact() =>
         person => person.ContactNavigation != null && !person.ContactNavigation.IsDeleted;
 
     public async Task<bool> ContactIdExistsAsync(

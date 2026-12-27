@@ -68,7 +68,7 @@ public sealed class GetStaffPersonalRecordQueryHandler
                     "Cross-tenant access forbidden."
                 );
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }
@@ -81,7 +81,7 @@ public sealed class GetStaffPersonalRecordQueryHandler
 
         var dto = record.ToResponse(_ids);
         var canViewSensitive =
-            _currentUser.IsSuperAdmin
+            _currentUser.IsSuperUser
             || _currentUser.HasPermission("personal-records.view-sensitive");
         return Result.Success<StaffPersonalRecordResponse?>(
             PersonalRecordMaskingHelper.ApplyMasking(dto, canViewSensitive)

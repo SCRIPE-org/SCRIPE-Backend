@@ -11,6 +11,6 @@ public enum CompensationComponentStatus
     /// <summary>Past its effective window or deactivated.</summary>
     Inactive = 2,
 
-    /// <summary>Explicitly cancelled with recorded administrative reason.</summary>
+    /// <summary>Explicitly cancelled with recorded operational reason.</summary>
     Cancelled = 3,
 }

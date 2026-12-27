@@ -76,8 +76,8 @@ public sealed class GetTenantPayoutsQueryHandler
         new(
             Id: _idEncryption.Encrypt(c.Id),
             TenantId: _idEncryption.Encrypt(c.TenantId),
-            UserSubscriptionId: c.UserSubscriptionId.HasValue
-                ? _idEncryption.Encrypt(c.UserSubscriptionId.Value)
+            CustomerAccountSubscriptionId: c.CustomerAccountSubscriptionId.HasValue
+                ? _idEncryption.Encrypt(c.CustomerAccountSubscriptionId.Value)
                 : null,
             StripePaymentIntentId: c.StripePaymentIntentId,
             GrossAmount: c.GrossAmount,

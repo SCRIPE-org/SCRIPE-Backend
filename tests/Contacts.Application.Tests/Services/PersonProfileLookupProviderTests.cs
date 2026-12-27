@@ -21,13 +21,13 @@ public sealed class PersonProfileLookupProviderTests
     public void Declares_only_the_capabilities_implemented_by_its_query_adapter()
     {
         var provider = Create();
-        Assert.Equal([PersonProfileLookupProvider.PartyPersonKey], provider.HandledKeys);
+        Assert.Equal([PersonProfileLookupProvider.ContactPersonKey], provider.HandledKeys);
         Assert.True(provider.EnforcesScopeInSearchQuery);
         Assert.True(provider.EnforcesFieldVisibilityForResolution);
     }
 
     [Fact]
-    public async Task Search_passes_registry_scope_and_person_and_party_field_visibility()
+    public async Task Search_passes_registry_scope_and_person_and_contact_field_visibility()
     {
         _fls.GetRestrictedFieldsAsync("contacts", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(["DisplayName"], StringComparer.OrdinalIgnoreCase));
@@ -36,7 +36,7 @@ public sealed class PersonProfileLookupProviderTests
                 new HashSet<string>(["FullName", "IsMinor"], StringComparer.OrdinalIgnoreCase)
             );
         var request = new EntityLookupRequest(
-            PersonProfileLookupProvider.PartyPersonKey,
+            PersonProfileLookupProvider.ContactPersonKey,
             "Sara",
             2,
             15
@@ -75,7 +75,7 @@ public sealed class PersonProfileLookupProviderTests
         var id = Guid.NewGuid();
         var scope = EntityLookupScope.ForTenants([Tenant]);
 
-        await Create().ResolveAsync(PersonProfileLookupProvider.PartyPersonKey, id, scope, default);
+        await Create().ResolveAsync(PersonProfileLookupProvider.ContactPersonKey, id, scope, default);
 
         await _reader
             .Received(1)

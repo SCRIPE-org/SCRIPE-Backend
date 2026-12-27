@@ -48,7 +48,7 @@ public sealed record UpdateCertificationCommand(
     /// Known limitation: <see cref="Issuer"/> and <see cref="ExpiresOn"/> are nullable and
     /// assigned unconditionally by <c>UpdateCertificationCommandHandler</c> (no <c>!= null</c>
     /// guard), so a restricted caller can still send <c>null</c> to silently clear either field.
-    /// Accepted product-wide trade-off, same as <c>UpdateAdminCommandHandler</c>'s own
+    /// Accepted product-wide trade-off, same as <c>UpdateUserCommandHandler</c>'s own
     /// patch-safe fields.
     /// </summary>
     public string RestrictableResource => "certifications";

@@ -5,15 +5,15 @@ namespace Media.Infrastructure.Providers;
 /// <summary>
 /// Media module menu provider.
 ///
-/// MERGED INTO ADMIN WORKSPACE (was a standalone "media" workspace with a
+/// MERGED INTO USER WORKSPACE (was a standalone "media" workspace with a
 /// single menu item). This also fixes a latent bug: the old standalone
 /// Workspace.FeatureFlag was "Media.Access", but MediaFeatureProvider never
 /// declared that key (only Media.Enabled, Media.MaxStorageMB, Media.MaxFileSizeMB,
 /// Media.ImageProcessing.Enabled, Media.AllowedTypes) — so the standalone media
-/// workspace could never be unlocked for any tenant. Merging into admin (which
+/// workspace could never be unlocked for any tenant. Merging into user (which
 /// is not feature-gated) removes the broken flag entirely.
 ///
-/// GetMenuItems() is now intentionally EMPTY: IdentityMenuProvider's admin
+/// GetMenuItems() is now intentionally EMPTY: IdentityMenuProvider's user
 /// workspace already has a fully-equivalent live "Media Library" group
 /// (Slug: "media", Route: "/media") pointing at the exact same route this
 /// module used to declare ("medias", Route: "/media"). Keeping both would have
@@ -28,7 +28,7 @@ namespace Media.Infrastructure.Providers;
 /// providers by Key and keeps only the FIRST-registered one's fields (see
 /// WorkspaceSeeder.SyncAsync, GroupBy(w => w.Key).Select(g => g.First())).
 /// Identity registers before Media in ModuleRegistration.cs, so
-/// IdentityMenuProvider's admin definition always wins; this record mirrors it
+/// IdentityMenuProvider's user definition always wins; this record mirrors it
 /// exactly (byte-for-byte) so the shared upsert is a safe no-op regardless of
 /// provider registration order.
 /// </summary>
@@ -38,8 +38,8 @@ public sealed class MediaMenuProvider : IModuleMenuProvider
 
     public WorkspaceDefinition Workspace =>
         new(
-            Key: "admin",
-            NameEn: "Administration",
+            Key: "user",
+            NameEn: "Management",
             NameAr: "الإدارة",
             Icon: "ShieldCheck",
             SortOrder: 1,

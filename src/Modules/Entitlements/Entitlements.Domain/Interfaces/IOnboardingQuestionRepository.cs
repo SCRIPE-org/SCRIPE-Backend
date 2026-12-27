@@ -35,7 +35,7 @@ public interface IOnboardingQuestionRepository : IRepository<OnboardingQuestion,
     /// <summary>Check if a question Key slug is already taken. Supply excludeId to allow the owning question through on edit.</summary>
     Task<bool> KeyExistsAsync(string key, Guid? excludeId = null, CancellationToken ct = default);
 
-    /// <summary>Get a paginated list of questions for admin management with optional search, category filter, and inactive inclusion.</summary>
+    /// <summary>Get a paginated list of questions for user management with optional search, category filter, and inactive inclusion.</summary>
     Task<(IReadOnlyList<OnboardingQuestion> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,

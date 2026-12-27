@@ -86,9 +86,9 @@ public sealed class VenuePostgreSqlReservationChangeAcceptanceTests
                     RequestedStartUtc = sourceStart,
                     RequestedEndUtc = sourceEnd,
                     Quantity = 1,
-                    CustomerPartyId = Guid.NewGuid(),
-                    BookerPartyId = Guid.NewGuid(),
-                    PayerPartyId = Guid.NewGuid(),
+                    CustomerContactId = Guid.NewGuid(),
+                    BookerContactId = Guid.NewGuid(),
+                    PayerContactId = Guid.NewGuid(),
                 };
                 reservation.TransitionTo(ReservationStatus.Held);
                 reservation.TransitionTo(ReservationStatus.Confirmed);
@@ -180,7 +180,8 @@ public sealed class VenuePostgreSqlReservationChangeAcceptanceTests
                 ResourceToken,
                 targetStart,
                 targetEnd,
-                idempotencyKey
+                IdempotencyKey: idempotencyKey,
+                PriceQuoteId: null
             );
 
             await using (

@@ -14,7 +14,7 @@
 /// Application project. This neutral port keeps that boundary intact: it is
 /// implemented by the Media module (see <c>Media.Infrastructure</c>) and wired
 /// into the shared DI container, following the same shape already used for
-/// <c>ITenantInfoResolver</c>/<c>ITenantAdminEmailResolver</c> (port here,
+/// <c>ITenantInfoResolver</c>/<c>ITenantUserEmailResolver</c> (port here,
 /// adapter in the owning module).
 /// </remarks>
 /// <summary>

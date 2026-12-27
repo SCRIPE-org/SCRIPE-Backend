@@ -24,8 +24,8 @@ public record UpdateTenantSettingsRequest
         OperationalScopeMode ?? VenueOperatorScopeMode;
 
     // Quota settings (null = don't change)
-    /// <summary>Gets the maximum administrator count allowed for the tenant (-1 for unlimited).</summary>
-    public int? MaxAdmins { get; init; }
+    /// <summary>Gets the maximum operator count allowed for the tenant (-1 for unlimited).</summary>
+    public int? MaxUsers { get; init; }
 
     /// <summary>Gets the maximum custom role count allowed for the tenant (-1 for unlimited).</summary>
     public int? MaxRoles { get; init; }
@@ -119,14 +119,14 @@ public record UpdateTenantSettingsRequest
     /// <summary>Gets the JSON list of allowed login layouts for the tenant.</summary>
     public string? AllowedLayoutsJson { get; init; }
 
-    /// <summary>Gets a value indicating whether administrators may customize their personal UI theme.</summary>
-    public bool? AllowAdminThemeOverride { get; init; }
+    /// <summary>Gets a value indicating whether operators may customize their personal UI theme.</summary>
+    public bool? AllowUserThemeOverride { get; init; }
 
     /// <summary>Gets the typed policy indicating whether individual users may override tenant display defaults.</summary>
     public bool? AllowUserPreferenceOverride { get; init; }
 
-    /// <summary>Gets the JSON specification of settings administrators are permitted to override.</summary>
-    public string? AllowedAdminSettingsJson { get; init; }
+    /// <summary>Gets the JSON specification of settings operators are permitted to override.</summary>
+    public string? AllowedUserSettingsJson { get; init; }
 
     /// <summary>Gets the typed JSON path allowlist of personal preferences users are permitted to override.</summary>
     public string? AllowedUserPreferencePathsJson { get; init; }

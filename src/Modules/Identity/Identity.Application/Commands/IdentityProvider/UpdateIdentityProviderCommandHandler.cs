@@ -118,8 +118,8 @@ public sealed class UpdateIdentityProviderCommandHandler
             provider.SamlCertificate = request.SamlCertificate;
         if (request.ClaimMappingJson != null)
             provider.ClaimMappingJson = request.ClaimMappingJson;
-        if (request.EnabledForAdmins.HasValue)
-            provider.EnabledForAdmins = request.EnabledForAdmins.Value;
+        if (request.EnabledForOperationalUsers.HasValue)
+            provider.EnabledForOperationalUsers = request.EnabledForOperationalUsers.Value;
         if (request.EnabledForCustomerAccounts.HasValue)
             provider.EnabledForCustomerAccounts = request.EnabledForCustomerAccounts.Value;
         if (request.IconUrl != null)

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Security.Claims;
 using Core.Application.Abstractions;
 using Core.Application.RowLevelSecurity;
@@ -47,7 +47,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         if (
             services.GetService<IntegrationsDbContext>() is not { } db
             || services.GetService<ICacheService>() is not { } cache
-            || services.GetService<IAdminPermissionCache>() is not { } permissionCache
+            || services.GetService<IUserPermissionCache>() is not { } permissionCache
         )
         {
             await WriteErrorResponseAsync(
@@ -337,8 +337,8 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var effectiveRoles = creatorSecurity
             .Roles.Where(r =>
                 !string.IsNullOrWhiteSpace(r)
-                && !string.Equals(r, "SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(r, "SYSTEM_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(r, "SUPER_USER", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(r, "SYSTEM_SUPER_USER", StringComparison.OrdinalIgnoreCase)
             )
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -347,7 +347,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var claims = new List<Claim>
         {
             new Claim(ClaimTypes.NameIdentifier, apiKey.Id.ToString()),
-            new Claim("admin", "true"),
+            new Claim("operational_user", "true"),
             new Claim("tenantId", apiKey.TenantId.ToString()),
             new Claim("apiKey", "true"),
             new Claim("auth_method", "api_key"),
@@ -362,7 +362,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             effectivePermissions,
             effectiveRestrictedFields,
             effectiveScopes,
-            isSystemProtectedAdmin: false
+            isSystemProtectedUser: false
         );
 
         // Record the request
@@ -718,7 +718,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
     )> ResolveCreatorSecurityAsync(
         HttpContext context,
         ApiKey apiKey,
-        IAdminPermissionCache permissionCache
+        IUserPermissionCache permissionCache
     )
     {
         if (!apiKey.CreatedBy.HasValue || apiKey.CreatedBy.Value == Guid.Empty)

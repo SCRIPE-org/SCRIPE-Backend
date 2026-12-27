@@ -34,6 +34,10 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("athlete_profile_id");
 
+                    b.Property<Guid>("ContactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contact_id");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -86,14 +90,14 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("guardian_consent_signed");
 
+                    b.Property<Guid?>("GuardianContactId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guardian_contact_id");
+
                     b.Property<string>("GuardianName")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("guardian_name");
-
-                    b.Property<Guid?>("GuardianPartyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("guardian_party_id");
 
                     b.Property<string>("GuardianPhone")
                         .HasMaxLength(50)
@@ -165,10 +169,6 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
-                    b.Property<Guid>("PartyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("party_id");
-
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -200,10 +200,10 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "AthleteProfileId");
 
-                    b.HasIndex("TenantId", "MembershipNumber")
+                    b.HasIndex("TenantId", "ContactId")
                         .IsUnique();
 
-                    b.HasIndex("TenantId", "PartyId")
+                    b.HasIndex("TenantId", "MembershipNumber")
                         .IsUnique();
 
                     b.HasIndex("TenantId", "PrimaryBranchId");
@@ -313,9 +313,9 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("paid_at");
 
-                    b.Property<Guid?>("PayerPartyId")
+                    b.Property<Guid?>("PayerContactId")
                         .HasColumnType("uuid")
-                        .HasColumnName("payer_party_id");
+                        .HasColumnName("payer_contact_id");
 
                     b.Property<decimal>("PriceAmount")
                         .HasPrecision(18, 2)
@@ -352,7 +352,7 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "OfferingId");
 
-                    b.HasIndex("TenantId", "PayerPartyId");
+                    b.HasIndex("TenantId", "PayerContactId");
 
                     b.HasIndex("TenantId", "Status");
 
@@ -642,11 +642,6 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<string>("AdminDecisionNotes")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)")
-                        .HasColumnName("admin_decision_notes");
-
                     b.Property<Guid>("AthleteId")
                         .HasColumnType("uuid")
                         .HasColumnName("athlete_id");
@@ -751,6 +746,11 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
+
+                    b.Property<string>("UserDecisionNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("user_decision_notes");
 
                     b.HasKey("Id");
 

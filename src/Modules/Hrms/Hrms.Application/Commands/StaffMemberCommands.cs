@@ -75,7 +75,7 @@ public sealed record UpdateStaffMemberCommand(
     /// Accepted limitation: <see cref="UpdateStaffMemberCommandHandler"/> assigns
     /// <see cref="Email"/> and <see cref="JobTitle"/> unconditionally (no <c>!= null</c>
     /// guard), so a caller restricted from either field can still send <c>null</c> to
-    /// silently clear it -- the same patch-safety trade-off <c>UpdateAdminCommand</c>
+    /// silently clear it -- the same patch-safety trade-off <c>UpdateUserCommand</c>
     /// documents for its own restricted fields.
     /// </summary>
     public string RestrictableResource => "staff-members";

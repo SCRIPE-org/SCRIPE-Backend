@@ -8,15 +8,15 @@ namespace Identity.Application.Commands.Signup;
 
 /// <summary>
 /// Register a new tenant via self-service signup.
-/// Orchestrates the full provisioning: tenant creation, admin account,
+/// Orchestrates the full provisioning: tenant creation, user account,
 /// roles, permissions, subscription, JWT issuance, and welcome email.
 /// </summary>
 /// <param name="EditionId">Optional encrypted edition identifier selected during signup.</param>
 /// <param name="BillingCycle">Requested billing cycle ("monthly" or "yearly").</param>
 /// <param name="Currency">Requested billing currency code.</param>
-/// <param name="FullName">Full name of the registering owner administrator.</param>
-/// <param name="Email">Verified email address of the registering administrator.</param>
-/// <param name="Password">Initial administrator password.</param>
+/// <param name="FullName">Full name of the registering owner operator.</param>
+/// <param name="Email">Verified email address of the registering operator.</param>
+/// <param name="Password">Initial operator password.</param>
 /// <param name="AcceptTerms">Indicates acceptance of the platform terms of service.</param>
 /// <param name="MarketingOptIn">Indicates consent to marketing communications.</param>
 /// <param name="EmailVerificationToken">Signed email OTP verification token.</param>
@@ -73,5 +73,5 @@ public sealed record RegisterTenantSelfServiceCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when self-service signup creates a tenant.</summary>
-    public string[] CachePrefixesToInvalidate => ["Tenant:", "Admin:", "SignupSessions:"];
+    public string[] CachePrefixesToInvalidate => ["Tenant:", "User:", "SignupSessions:"];
 }

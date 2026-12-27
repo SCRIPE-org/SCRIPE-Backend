@@ -13,14 +13,14 @@ namespace Identity.Application.Commands.IdentityProvider;
 public static class IdentityProviderScope
 {
     /// <summary>
-    /// Whether the caller is a platform-level system-protected admin principal (home tenant is null),
+    /// Whether the caller is a platform-level system-protected user principal (home tenant is null),
     /// independent of any X-Tenant-Context drill-down.
     /// </summary>
     public static bool IsPlatformPrincipal(ICurrentUser user) =>
         user.IsAuthenticated
-        && user.IsAdmin
+        && user.IsOperationalUser
         && !user.ClaimTenantId.HasValue
-        && user.IsSystemProtectedAdmin;
+        && user.IsSystemProtectedUser;
 
     /// <summary>
     /// Resolves the tenant scope (null = platform-wide providers) for the caller.
@@ -33,18 +33,18 @@ public static class IdentityProviderScope
         {
             var canManageTarget =
                 user.IsAuthenticated
-                && user.IsAdmin
+                && user.IsOperationalUser
                 && !user.ClaimTenantId.HasValue
-                && (user.IsSystemProtectedAdmin || user.CanAccessTenant(targetTenantId));
+                && (user.IsSystemProtectedUser || user.CanAccessTenant(targetTenantId));
             return canManageTarget ? (true, targetTenantId) : (false, null);
         }
 
-        if (!user.TenantId.HasValue && !user.IsSystemProtectedAdmin)
+        if (!user.TenantId.HasValue && !user.IsSystemProtectedUser)
         {
             return (false, null);
         }
 
-        // Tenant admins switched into another tenant via TenantMembership remain bound to
+        // Tenant users switched into another tenant via TenantMembership remain bound to
         // their immutable home ClaimTenantId, never the ambient X-Tenant-Context TenantId.
         if (user.ClaimTenantId.HasValue)
         {

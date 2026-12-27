@@ -12,7 +12,7 @@ namespace Identity.Application.Queries.Account;
 
 /// <summary>
 /// Query handler for <see cref="GetAccountPreferencesQuery"/>.
-/// Reads administrator workstation and regional preferences without mutating persistence.
+/// Reads operator workstation and regional preferences without mutating persistence.
 /// </summary>
 public sealed class GetAccountPreferencesQueryHandler
     : IRequestHandler<GetAccountPreferencesQuery, Result<AccountPreferencesDto>>
@@ -49,10 +49,10 @@ public sealed class GetAccountPreferencesQueryHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        var pref = await _sovereignRepository.GetPreferenceReadOnlyAsync(adminId, ct);
+        var pref = await _sovereignRepository.GetPreferenceReadOnlyAsync(userId, ct);
 
         var hotkeys = ParseHotkeys(pref?.LaunchpadHotkeysJson);
         var presets = ParsePresets(pref?.SavedPresetsJson);
@@ -102,7 +102,7 @@ public sealed class GetAccountPreferencesQueryHandler
                 && hasSavedPreference
                 && !string.Equals(
                     landing.SourceReason,
-                    "AdminPreference",
+                    "UserPreference",
                     StringComparison.OrdinalIgnoreCase
                 )
                 && landing.WasFallbackApplied

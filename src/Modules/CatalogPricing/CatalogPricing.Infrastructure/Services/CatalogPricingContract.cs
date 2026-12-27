@@ -48,17 +48,17 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
         Guid tenantId,
         Guid? quoteId,
         Guid offeringId,
-        Guid partyId,
+        Guid contactId,
         string requestedCurrency,
         decimal? clientPrice,
         CancellationToken ct = default
     )
     {
-        if (tenantId == Guid.Empty || offeringId == Guid.Empty || partyId == Guid.Empty)
+        if (tenantId == Guid.Empty || offeringId == Guid.Empty || contactId == Guid.Empty)
         {
             return Error.Validation(
                 ErrorCodes.Required,
-                "TenantId, OfferingId, and PartyId are required."
+                "TenantId, OfferingId, and ContactId are required."
             );
         }
 
@@ -106,11 +106,11 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
                 );
             }
 
-            if (quote.PartyId != partyId)
+            if (quote.ContactId != contactId)
             {
                 return Error.Validation(
                     "PayerMismatch",
-                    $"The referenced quote is for party {quote.PartyId}, but requested party is {partyId}."
+                    $"The referenced quote is for contact {quote.ContactId}, but requested contact is {contactId}."
                 );
             }
 
@@ -155,7 +155,7 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
             return new CatalogQuoteValidationDto(
                 quote.Id,
                 quote.OfferingId,
-                quote.PartyId,
+                quote.ContactId,
                 quote.GrandTotal,
                 quote.CurrencyCode,
                 quote.ExpiresAtUtc,
@@ -181,7 +181,7 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
             }
         }
 
-        var agreements = await _agreements.GetByPartyAndOfferingAsync(partyId, offeringId, ct);
+        var agreements = await _agreements.GetByContactAndOfferingAsync(contactId, offeringId, ct);
         var effectiveAgreement = agreements.FirstOrDefault(a =>
             !a.IsDeleted
             && a.EffectiveFromUtc <= nowUtc
@@ -232,7 +232,7 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
             // Per-quote unique key (103 chars <= 120) prevents hourly collisions across multiple enrollments/orders.
             CalculationIdempotencyKey = $"AUTO-{tenantId:N}-{offeringId:N}-{quoteIdNew:N}",
             OfferingId = offeringId,
-            PartyId = partyId,
+            ContactId = contactId,
             Quantity = 1,
             RequestedStartUtc = nowUtc,
             RequestedEndUtc = nowUtc.AddMonths(1),
@@ -274,7 +274,7 @@ public sealed class CatalogPricingContract : ICatalogPricingContract
         return new CatalogQuoteValidationDto(
             newQuote.Id,
             newQuote.OfferingId,
-            newQuote.PartyId,
+            newQuote.ContactId,
             newQuote.GrandTotal,
             newQuote.CurrencyCode,
             newQuote.ExpiresAtUtc,

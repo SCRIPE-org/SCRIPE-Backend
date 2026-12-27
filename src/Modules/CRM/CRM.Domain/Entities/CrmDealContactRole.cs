@@ -4,7 +4,7 @@ using Core.Domain.Primitives;
 namespace CRM.Domain.Entities;
 
 /// <summary>
-/// Buying Committee Contact Role linking a Contact (`PartyKernel` Person) to a <see cref="CrmOpportunity"/> (`SCRIPE-765`).
+/// Buying Committee Contact Role linking a Contact (`Contacts` Person) to a <see cref="CrmOpportunity"/> (`SCRIPE-765`).
 /// </summary>
 public class CrmDealContactRole : AuditableEntity<Guid>, ITenantAwareEntity
 {
@@ -19,9 +19,9 @@ public class CrmDealContactRole : AuditableEntity<Guid>, ITenantAwareEntity
     public Guid OpportunityId { get; set; }
 
     /// <summary>
-    /// Linked Contact Party ID from PartyKernel.
+    /// Linked Contact Contact ID from Contacts.
     /// </summary>
-    public Guid ContactPartyId { get; set; }
+    public Guid CanonicalContactId { get; set; }
 
     /// <summary>
     /// Stakeholder role in the buying committee (`DecisionMaker`, `Champion`, `Legal`, `Finance`, `Technical`).

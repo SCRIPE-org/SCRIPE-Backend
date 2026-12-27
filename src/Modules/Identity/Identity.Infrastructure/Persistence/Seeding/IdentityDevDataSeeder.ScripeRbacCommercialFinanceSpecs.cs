@@ -85,8 +85,8 @@ public partial class IdentityDevDataSeeder
             tenant_plan_promotions.create tenant_plan_promotions.delete
             tenant_plan_promotions.update tenant_plan_promotions.view tenant_plans.create
             tenant_plans.delete tenant_plans.update tenant_plans.view
-            tenant_stripe_connect.manage tenant_stripe_connect.view user_subscriptions.create
-            user_subscriptions.delete user_subscriptions.update user_subscriptions.view
+            tenant_stripe_connect.manage tenant_stripe_connect.view customer_account_subscriptions.create
+            customer_account_subscriptions.delete customer_account_subscriptions.update customer_account_subscriptions.view
             work-items.create work-items.view
             """,
             (
@@ -141,7 +141,7 @@ public partial class IdentityDevDataSeeder
             finance.receivables.create finance.receivables.view notifications.view
             contacts.view organization-profiles.view reservations.view
             tenant_payment_gateways.view tenant_plans.view tenant_stripe_connect.view
-            user_subscriptions.view
+            customer_account_subscriptions.view
             """,
             (
                 "own",

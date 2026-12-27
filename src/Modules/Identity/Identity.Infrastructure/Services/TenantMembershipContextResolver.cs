@@ -6,19 +6,19 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Resolves scoped roles and target-tenant-entitled permissions for an administrator
+/// Resolves scoped roles and target-tenant-entitled permissions for an operator
 /// operating under a standing <c>TenantMembership</c> via <c>X-Tenant-Context</c>
 /// without mutating the caller's cached home-tenant permissions.
 /// </summary>
 public sealed partial class TenantMembershipContextResolver : ITenantMembershipContextResolver
 {
-    private static readonly HashSet<string> ExcludedPlatformSuperAdminCodes = new(
+    private static readonly HashSet<string> ExcludedPlatformSuperUserCodes = new(
         StringComparer.OrdinalIgnoreCase
     )
     {
-        "SUPER_ADMIN",
-        "SYSTEM_SUPER_ADMIN",
-        "PLATFORM_SUPER_ADMIN",
+        "SUPER_USER",
+        "SYSTEM_SUPER_USER",
+        "PLATFORM_SUPER_USER",
     };
 
     private readonly IdentityDbContext _db;
@@ -44,7 +44,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
 
     /// <inheritdoc />
     public async Task<TenantMembershipSecurityContext?> ResolveAsync(
-        Guid adminId,
+        Guid userId,
         Guid targetTenantId,
         CancellationToken ct = default
     )
@@ -59,7 +59,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             .AsNoTracking()
             .Where(m =>
                 !m.IsDeleted
-                && m.UserId == adminId
+                && m.UserId == userId
                 && m.MemberTenantId == targetTenantId
                 && (m.ExpiresAt == null || m.ExpiresAt > now)
                 && !m.MemberTenant.IsDeleted
@@ -68,7 +68,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
                 && !m.User.IsDeleted
                 && m.User.IsActive
             )
-            .Select(m => new { m.EffectiveRoleCode, AdminHomeTenantId = m.User.TenantId })
+            .Select(m => new { m.EffectiveRoleCode, UserHomeTenantId = m.User.TenantId })
             .FirstOrDefaultAsync(ct);
 
         if (membership is null)
@@ -129,13 +129,13 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
 
         var includeHomeGroupRestrictions =
             string.IsNullOrWhiteSpace(membership.EffectiveRoleCode)
-            && membership.AdminHomeTenantId.HasValue;
+            && membership.UserHomeTenantId.HasValue;
 
         var groupRestrictions = await _db
             .UserGroupMemberships.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(aug =>
-                aug.UserId == adminId
+                aug.UserId == userId
                 && !aug.IsDeleted
                 && aug.UserGroup.IsActive
                 && !aug.UserGroup.IsDeleted
@@ -144,7 +144,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
                     || aug.UserGroup.TenantId == targetTenantId
                     || (
                         includeHomeGroupRestrictions
-                        && aug.UserGroup.TenantId == membership.AdminHomeTenantId!.Value
+                        && aug.UserGroup.TenantId == membership.UserHomeTenantId!.Value
                     )
                 )
             )
@@ -166,7 +166,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
         }
 
         return await ResolveInheritedRolesAsync(
-            adminId,
+            userId,
             targetTenantId,
             now,
             allowedByPermissionId,
@@ -178,7 +178,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
     }
 
     private async Task<TenantMembershipSecurityContext> ResolveInheritedRolesAsync(
-        Guid adminId,
+        Guid userId,
         Guid targetTenantId,
         DateTime now,
         IReadOnlyDictionary<Guid, string> allowedByPermissionId,
@@ -192,7 +192,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             .UserRoles.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(ar =>
-                ar.UserId == adminId
+                ar.UserId == userId
                 && ar.IsActive
                 && !ar.IsDeleted
                 && (ar.ExpiresAt == null || ar.ExpiresAt > now)
@@ -202,7 +202,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             .Select(ar => new
             {
                 ar.Role.Code,
-                ar.Role.IsTenantSuperAdmin,
+                ar.Role.IsTenantSuperUser,
                 PermissionGrants = ar
                     .Role.RolePermissions.Where(rp =>
                         !rp.IsDeleted
@@ -228,7 +228,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             .UserGroupMemberships.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(aug =>
-                aug.UserId == adminId
+                aug.UserId == userId
                 && !aug.IsDeleted
                 && aug.UserGroup.IsActive
                 && !aug.UserGroup.IsDeleted
@@ -242,7 +242,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
             .Select(ugr => new
             {
                 ugr.Role.Code,
-                ugr.Role.IsTenantSuperAdmin,
+                ugr.Role.IsTenantSuperUser,
                 PermissionGrants = ugr
                     .Role.RolePermissions.Where(rp =>
                         !rp.IsDeleted
@@ -269,7 +269,7 @@ public sealed partial class TenantMembershipContextResolver : ITenantMembershipC
 
         foreach (var role in directRoles.Concat(groupRoles))
         {
-            if (ExcludedPlatformSuperAdminCodes.Contains(role.Code) || role.IsTenantSuperAdmin)
+            if (ExcludedPlatformSuperUserCodes.Contains(role.Code) || role.IsTenantSuperUser)
             {
                 continue;
             }

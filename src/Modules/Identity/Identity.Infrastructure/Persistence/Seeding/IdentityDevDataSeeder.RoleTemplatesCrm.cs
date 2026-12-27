@@ -119,8 +119,8 @@ public partial class IdentityDevDataSeeder
                     )
             ),
             (
-                "CRM_OPS_ADMIN",
-                "CRM Operations Administrator",
+                "CRM_OPS_USER",
+                "CRM Operations Operator",
                 "مدير عمليات وإعدادات CRM",
                 "Full tenant-wide commercial governance across pipelines, settings, workflow roles, manager grants, and audit oversight",
                 "إدارة شاملة لحوكمة CRM وخطوط البيع والإعدادات وأدوار مسارات العمل ومنح الوصول",

@@ -14,6 +14,6 @@ public sealed class RemoveMemberFromGroupCommandValidator
     public RemoveMemberFromGroupCommandValidator()
     {
         RuleFor(v => v.GroupId).NotEmpty();
-        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
     }
 }

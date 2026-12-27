@@ -56,29 +56,29 @@ public sealed class CreateContactIdentityPostgreSqlAcceptanceTests
             Assert.NotEqual(personId, organizationId);
 
             await using var context = CreateContext(connectionString, tenantId);
-            var personParty = await context
+            var personContact = await context
                 .Contacts.AsNoTracking()
                 .SingleAsync(x => x.Id == personId);
             var person = await context
                 .PersonProfiles.AsNoTracking()
                 .SingleAsync(x => x.ContactId == personId);
-            var organizationParty = await context
+            var organizationContact = await context
                 .Contacts.AsNoTracking()
                 .SingleAsync(x => x.Id == organizationId);
             var organization = await context
                 .OrganizationProfiles.AsNoTracking()
                 .SingleAsync(x => x.ContactId == organizationId);
 
-            Assert.Equal(ContactType.Person, personParty.Type);
-            Assert.Equal("أحمد", personParty.DisplayName);
+            Assert.Equal(ContactType.Person, personContact.Type);
+            Assert.Equal("أحمد", personContact.DisplayName);
             Assert.Equal("أحمد", person.FullName);
             Assert.Null(person.GivenName);
             Assert.Null(person.MiddleNames);
             Assert.Null(person.FamilyName);
             Assert.Null(person.FirstName);
             Assert.Null(person.LastName);
-            Assert.Equal(ContactType.Organization, organizationParty.Type);
-            Assert.Equal("Northstar", organizationParty.DisplayName);
+            Assert.Equal(ContactType.Organization, organizationContact.Type);
+            Assert.Equal("Northstar", organizationContact.DisplayName);
             Assert.Equal("Northstar Trading LLC", organization.LegalName);
             Assert.Equal(
                 1,
@@ -100,7 +100,7 @@ public sealed class CreateContactIdentityPostgreSqlAcceptanceTests
     }
 
     [PostgreSqlFact]
-    public async Task Person_profile_insert_failure_rolls_back_party_and_idempotency_receipt()
+    public async Task Person_profile_insert_failure_rolls_back_contact_and_idempotency_receipt()
     {
         var connectionString = Environment.GetEnvironmentVariable(
             CreateContactPointPostgreSqlAcceptanceTests.ConnectionVariable
@@ -203,7 +203,7 @@ public sealed class CreateContactIdentityPostgreSqlAcceptanceTests
             new ContactTenantUsageStore(context, currentUser, unitOfWork),
             unitOfWork,
             currentUser,
-            UnlimitedPartyFeature(tenantId),
+            UnlimitedContactFeature(tenantId),
             Substitute.For<ILocalizer>()
         );
     }
@@ -222,11 +222,11 @@ public sealed class CreateContactIdentityPostgreSqlAcceptanceTests
             new ContactTenantUsageStore(context, currentUser, unitOfWork),
             unitOfWork,
             currentUser,
-            UnlimitedPartyFeature(tenantId)
+            UnlimitedContactFeature(tenantId)
         );
     }
 
-    private static IFeatureChecker UnlimitedPartyFeature(Guid tenantId)
+    private static IFeatureChecker UnlimitedContactFeature(Guid tenantId)
     {
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker

@@ -121,7 +121,7 @@ public sealed class ScheduleCandidateInterviewCommandHandler
                 return Error.Forbidden(tenantError.Code, tenantError.Message);
             }
         }
-        else if (!_currentUser.IsSuperAdmin || _currentUser.IsPersonalAccessToken)
+        else if (!_currentUser.IsSuperUser || _currentUser.IsPersonalAccessToken)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }

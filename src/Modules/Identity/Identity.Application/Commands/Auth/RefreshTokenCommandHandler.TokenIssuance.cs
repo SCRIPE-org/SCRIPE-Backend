@@ -37,7 +37,7 @@ public sealed partial class RefreshTokenCommandHandler
     }
 
     /// <summary>
-    /// Validates an admin's tenant/account health, primes permission caches, and issues a fresh access token.
+    /// Validates a user's tenant/account health, primes permission caches, and issues a fresh access token.
     /// </summary>
     private async Task<
         Result<(
@@ -48,8 +48,8 @@ public sealed partial class RefreshTokenCommandHandler
             string? EditionName,
             Identity.Application.DTOs.User.UserResponse UserProfile
         )>
-    > BuildAdminRefreshSessionAsync(
-        Guid adminId,
+    > BuildUserRefreshSessionAsync(
+        Guid userId,
         Guid? impersonatorUserId,
         string? requestOrigin,
         CancellationToken ct
@@ -60,11 +60,11 @@ public sealed partial class RefreshTokenCommandHandler
         string? gracePhase = null;
         string? editionName = null;
 
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (admin == null)
-            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var operationalUser = await _userRepository.GetWithRolesAsync(userId, ct);
+        if (operationalUser == null)
+            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        var targetHealth = ValidateAdminSessionEligibility(admin);
+        var targetHealth = ValidateUserSessionEligibility(operationalUser);
         if (targetHealth.IsFailure)
             return targetHealth.Error;
 
@@ -72,9 +72,9 @@ public sealed partial class RefreshTokenCommandHandler
         {
             var originError = await _authOriginPolicyEvaluator.ValidateRefreshOriginAsync(
                 requestOrigin,
-                admin.TenantId,
-                admin.Tenant?.Code,
-                isAdmin: true,
+                operationalUser.TenantId,
+                operationalUser.Tenant?.Code,
+                isOperationalUser: true,
                 ct
             );
             if (originError is not null)
@@ -83,46 +83,46 @@ public sealed partial class RefreshTokenCommandHandler
 
         if (impersonatorUserId.HasValue)
         {
-            var impersonator = await _adminRepository.GetWithRolesAsync(
+            var impersonator = await _userRepository.GetWithRolesAsync(
                 impersonatorUserId.Value,
                 ct
             );
             if (impersonator == null)
                 return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
 
-            var impersonatorHealth = ValidateAdminSessionEligibility(impersonator);
+            var impersonatorHealth = ValidateUserSessionEligibility(impersonator);
             if (impersonatorHealth.IsFailure)
                 return impersonatorHealth.Error;
         }
 
         // Extract security data and refresh the cache
-        var tokenData = _adminSecurityService.ExtractTokenData(admin);
+        var tokenData = _userSecurityService.ExtractTokenData(operationalUser);
 
         // Re-prime the cache with fresh data from DB
         _permissionCache.PrimeCache(
-            admin.Id,
+            operationalUser.Id,
             tokenData.Roles,
             tokenData.Permissions,
             tokenData.RestrictedFields,
             tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
+            tokenData.IsSystemProtectedUser
         );
 
         // Generate lean JWT (identity claims only)
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
+        var accessToken = _jwtService.GenerateUserToken(
+            operationalUser.Id,
+            operationalUser.Username,
             tokenData.TenantId,
             tokenData.HierarchyPath,
-            admin.MustChangePassword,
+            operationalUser.MustChangePassword,
             impersonatorUserId
         );
 
-        // Capture mustChangePassword from the already-loaded admin
-        mustChangePassword = admin.MustChangePassword;
+        // Capture mustChangePassword from the already-loaded user
+        mustChangePassword = operationalUser.MustChangePassword;
 
         // Map fresh UserProfile for returning in TokenResponse
-        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(admin);
+        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(operationalUser);
         var restrictedFields =
             tokenData.RestrictedFields.Count > 0 ? tokenData.RestrictedFields : null;
         userProfile = userProfile with
@@ -134,11 +134,11 @@ public sealed partial class RefreshTokenCommandHandler
                     : userProfile.RestrictedFields,
         };
 
-        // Query subscription status — reuse the admin already loaded above, no second DB call
-        if (admin.TenantId.HasValue)
+        // Query subscription status — reuse the user already loaded above, no second DB call
+        if (operationalUser.TenantId.HasValue)
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value,
+                operationalUser.TenantId.Value,
                 ct
             );
             if (subInfo != null)
@@ -159,9 +159,9 @@ public sealed partial class RefreshTokenCommandHandler
         );
     }
 
-    private Result ValidateAdminSessionEligibility(Identity.Domain.Entities.User admin)
+    private Result ValidateUserSessionEligibility(Identity.Domain.Entities.User operationalUser)
     {
-        if (admin.TenantId.HasValue && admin.Tenant is { } tenant)
+        if (operationalUser.TenantId.HasValue && operationalUser.Tenant is { } tenant)
         {
             if (!tenant.IsActive || tenant.IsDeleted)
             {
@@ -179,14 +179,14 @@ public sealed partial class RefreshTokenCommandHandler
             }
         }
 
-        if (!admin.IsActive || admin.IsDeleted || !admin.IsAccountActivated)
+        if (!operationalUser.IsActive || operationalUser.IsDeleted || !operationalUser.IsAccountActivated)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
 
-        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        if (operationalUser.LockoutEnd.HasValue && operationalUser.LockoutEnd > DateTime.UtcNow)
         {
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, operationalUser.LockoutEnd)
             );
         }
 
@@ -194,47 +194,47 @@ public sealed partial class RefreshTokenCommandHandler
     }
 
     /// <summary>
-    /// Validates an end user's active status and issues a fresh access token.
+    /// Validates customer account eligibility and issues a fresh access token.
     /// </summary>
     private async Task<Result<string>> BuildCustomerAccountRefreshSessionAsync(
-        Guid userId,
+        Guid customerAccountId,
         string? requestOrigin,
         CancellationToken ct
     )
     {
-        var user =
-            await _customerAccountRepository.GetByIdIgnoreFiltersAsync(userId, ct)
-            ?? await _customerAccountRepository.GetByIdAsync(userId, ct);
-        if (user == null)
+        var customerAccount =
+            await _customerAccountRepository.GetByIdIgnoreFiltersAsync(customerAccountId, ct)
+            ?? await _customerAccountRepository.GetByIdAsync(customerAccountId, ct);
+        if (customerAccount == null)
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
 
         if (_authOriginPolicyEvaluator is not null)
         {
             var originError = await _authOriginPolicyEvaluator.ValidateRefreshOriginAsync(
                 requestOrigin,
-                user.TenantId,
-                user.Tenant?.Code,
-                isAdmin: false,
+                customerAccount.TenantId,
+                customerAccount.Tenant?.Code,
+                isOperationalUser: false,
                 ct
             );
             if (originError is not null)
                 return originError;
         }
 
-        if (!user.IsActive || user.IsDeleted || !user.IsAccountActivated)
+        if (!customerAccount.IsActive || customerAccount.IsDeleted || !customerAccount.IsAccountActivated)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+        if (customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow)
         {
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, customerAccount.LockoutEnd)
             );
         }
 
-        if (user.Tenant is not null)
+        if (customerAccount.Tenant is not null)
         {
-            if (!user.Tenant.IsActive || user.Tenant.IsDeleted)
+            if (!customerAccount.Tenant.IsActive || customerAccount.Tenant.IsDeleted)
             {
                 return Error.Unauthorized(
                     ErrorCodes.AccountDeactivated,
@@ -242,10 +242,10 @@ public sealed partial class RefreshTokenCommandHandler
                 );
             }
 
-            if (user.Tenant.IsSuspended)
+            if (customerAccount.Tenant.IsSuspended)
             {
                 var locKey =
-                    user.Tenant.SuspensionType == "Canceled"
+                    customerAccount.Tenant.SuspensionType == "Canceled"
                         ? "auth.tenantCanceled"
                         : "auth.tenantSuspended";
                 return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
@@ -253,16 +253,16 @@ public sealed partial class RefreshTokenCommandHandler
         }
         else if (
             _tenantRepository is not null
-            && !await _tenantRepository.IsActiveTenantAsync(user.TenantId, ct)
+            && !await _tenantRepository.IsActiveTenantAsync(customerAccount.TenantId, ct)
         )
         {
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
         }
 
         var accessToken = _jwtService.GenerateCustomerAccountToken(
-            user.Id,
-            user.Username,
-            user.TenantId
+            customerAccount.Id,
+            customerAccount.Username,
+            customerAccount.TenantId
         );
 
         return accessToken;

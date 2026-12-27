@@ -13,7 +13,7 @@ namespace Contacts.Application.Tests.Queries;
 public sealed class ContactPointParentSoftDeleteRelationalTests
 {
     [Fact]
-    public async Task Contact_points_for_soft_deleted_party_are_hidden_from_list_and_detail_without_deleting_children()
+    public async Task Contact_points_for_soft_deleted_contact_are_hidden_from_list_and_detail_without_deleting_children()
     {
         var tenantId = Guid.NewGuid();
         var foreignTenantId = Guid.NewGuid();
@@ -57,8 +57,8 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
 
         await using (var softDelete = database.CreateContext(tenantId))
         {
-            var parent = await softDelete.Contacts.SingleAsync(party =>
-                party.Id == deletedParentId
+            var parent = await softDelete.Contacts.SingleAsync(contact =>
+                contact.Id == deletedParentId
             );
             parent.IsDeleted = true;
             await softDelete.SaveChangesAsync();
@@ -93,7 +93,7 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
     }
 
     [Fact]
-    public async Task Party_roles_and_relationships_for_soft_deleted_parties_are_hidden_without_deleting_children()
+    public async Task Contact_roles_and_relationships_for_soft_deleted_contacts_are_hidden_without_deleting_children()
     {
         var tenantId = Guid.NewGuid();
         var foreignTenantId = Guid.NewGuid();
@@ -161,8 +161,8 @@ public sealed class ContactPointParentSoftDeleteRelationalTests
 
         await using (var softDelete = database.CreateContext(tenantId))
         {
-            var parent = await softDelete.Contacts.SingleAsync(party =>
-                party.Id == deletedParentId
+            var parent = await softDelete.Contacts.SingleAsync(contact =>
+                contact.Id == deletedParentId
             );
             parent.IsDeleted = true;
             await softDelete.SaveChangesAsync();

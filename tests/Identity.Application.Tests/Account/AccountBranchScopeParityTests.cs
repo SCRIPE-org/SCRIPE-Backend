@@ -28,13 +28,13 @@ public sealed class AccountBranchScopeParityTests
     public async Task ResolverGovernanceAndDossier_ShouldExposeOnlyAuthorizedOrgCoreBranches_AndDropRevokedBranch()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var authorizedBranchId = Guid.NewGuid();
         var revokedBranchId = Guid.NewGuid();
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "branch.operator",
             Email = "branch@ahly.test",
@@ -43,11 +43,11 @@ public sealed class AccountBranchScopeParityTests
             Tenant = new Tenant { Id = tenantId, Name = "Al-Ahly Sporting Club" },
         };
 
-        _ctx.CurrentUser.Id.Returns(adminId);
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.IsAuthenticated.Returns(true);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
-        _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _ctx.SovereignRepo.GetClubMembershipsAsync(adminId, Arg.Any<CancellationToken>())
+        _ctx.UserRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _ctx.SovereignRepo.GetClubMembershipsAsync(userId, Arg.Any<CancellationToken>())
             .Returns([
                 new UserClubMembershipReadModel(
                     Guid.NewGuid(),
@@ -93,7 +93,7 @@ public sealed class AccountBranchScopeParityTests
             _scopeResolver
         );
 
-        var principal = await resolver.ResolveAsync(admin, CancellationToken.None);
+        var principal = await resolver.ResolveAsync(user, CancellationToken.None);
         Assert.Null(principal.ActiveBranchId);
         Assert.Null(principal.ActiveBranchName);
         var onlyOption = Assert.Single(principal.AvailableBranches);
@@ -103,7 +103,7 @@ public sealed class AccountBranchScopeParityTests
 
         var govHandler = new GetAccountGovernanceQueryHandler(
             _ctx.CurrentUser,
-            _ctx.AdminRepo,
+            _ctx.UserRepo,
             _ctx.SovereignRepo,
             _ctx.IdEncryption,
             _ctx.Mapper,
@@ -121,7 +121,7 @@ public sealed class AccountBranchScopeParityTests
 
         var dossierHandler = new GetAccountDossierQueryHandler(
             _ctx.CurrentUser,
-            _ctx.AdminRepo,
+            _ctx.UserRepo,
             _ctx.SovereignRepo,
             _ctx.IdEncryption,
             _ctx.Mapper,
@@ -142,12 +142,12 @@ public sealed class AccountBranchScopeParityTests
     public async Task UpdateAccountDossier_ShouldRefusePlatformForeignUnauthorizedOrTamperedBranch_AndPersistAuthorizedBranch()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var allowedBranchId = Guid.NewGuid();
         var deniedBranchId = Guid.NewGuid();
         var foreignBranchId = Guid.NewGuid();
 
-        var platformAdmin = new global::Identity.Domain.Entities.User
+        var platformUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = null,
@@ -155,9 +155,9 @@ public sealed class AccountBranchScopeParityTests
             Email = "root@scripe.test",
             PasswordHash = "hash",
         };
-        var tenantAdmin = new global::Identity.Domain.Entities.User
+        var tenantUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "tenant.op",
             Email = "op@scripe.test",
@@ -166,9 +166,9 @@ public sealed class AccountBranchScopeParityTests
             LastName = "Nabil",
         };
 
-        _ctx.AdminRepo.GetByIdAsync(platformAdmin.Id, Arg.Any<CancellationToken>())
-            .Returns(platformAdmin);
-        _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(tenantAdmin);
+        _ctx.UserRepo.GetByIdAsync(platformUser.Id, Arg.Any<CancellationToken>())
+            .Returns(platformUser);
+        _ctx.UserRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(tenantUser);
 
         _branchReader
             .GetActiveByIdAsync(tenantId, allowedBranchId, Arg.Any<CancellationToken>())
@@ -207,7 +207,7 @@ public sealed class AccountBranchScopeParityTests
             .Returns(false);
 
         var handler = new UpdateAccountDossierCommandHandler(
-            _ctx.AdminRepo,
+            _ctx.UserRepo,
             _ctx.UnitOfWork,
             _ctx.AuditService,
             _ctx.Localizer,
@@ -218,7 +218,7 @@ public sealed class AccountBranchScopeParityTests
         );
 
         var platAttempt = await handler.Handle(
-            new UpdateAccountDossierCommand(platformAdmin.Id, null, null, null)
+            new UpdateAccountDossierCommand(platformUser.Id, null, null, null)
             {
                 ActiveBranchId = _ctx.IdEncryption.Encrypt(allowedBranchId),
             },
@@ -228,7 +228,7 @@ public sealed class AccountBranchScopeParityTests
         Assert.Equal(ErrorCodes.Forbidden, platAttempt.Error.Code);
 
         var foreignAttempt = await handler.Handle(
-            new UpdateAccountDossierCommand(adminId, null, null, null)
+            new UpdateAccountDossierCommand(userId, null, null, null)
             {
                 ActiveBranchId = _ctx.IdEncryption.Encrypt(foreignBranchId),
             },
@@ -238,7 +238,7 @@ public sealed class AccountBranchScopeParityTests
         Assert.Equal(ErrorCodes.Forbidden, foreignAttempt.Error.Code);
 
         var unauthorizedAttempt = await handler.Handle(
-            new UpdateAccountDossierCommand(adminId, null, null, null)
+            new UpdateAccountDossierCommand(userId, null, null, null)
             {
                 ActiveBranchId = _ctx.IdEncryption.Encrypt(deniedBranchId),
             },
@@ -249,7 +249,7 @@ public sealed class AccountBranchScopeParityTests
 
         var mismatchedNameAttempt = await handler.Handle(
             new UpdateAccountDossierCommand(
-                adminId,
+                userId,
                 null,
                 null,
                 null,
@@ -264,14 +264,14 @@ public sealed class AccountBranchScopeParityTests
         Assert.Equal(ErrorCodes.ValidationFailed, mismatchedNameAttempt.Error.Code);
 
         var validAttempt = await handler.Handle(
-            new UpdateAccountDossierCommand(adminId, null, null, null)
+            new UpdateAccountDossierCommand(userId, null, null, null)
             {
                 ActiveBranchId = _ctx.IdEncryption.Encrypt(allowedBranchId),
             },
             CancellationToken.None
         );
         Assert.True(validAttempt.IsSuccess);
-        Assert.Equal("Zamalek HQ", tenantAdmin.ActiveBranchName);
+        Assert.Equal("Zamalek HQ", tenantUser.ActiveBranchName);
         await _ctx.UnitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

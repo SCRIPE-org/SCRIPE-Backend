@@ -18,7 +18,7 @@ public sealed partial class OrganizationTeamLookupProvider
         {
             if (
                 !scope.AllowsPlatformRows
-                || !OrganizationBranchScopeHelper.IsInteractiveSystemAdmin(currentUser)
+                || !OrganizationBranchScopeHelper.IsInteractiveSystemUser(currentUser)
             )
             {
                 return (Array.Empty<Team>(), 0);
@@ -62,7 +62,7 @@ public sealed partial class OrganizationTeamLookupProvider
 
         var allowPlatform =
             scope.AllowsPlatformRows
-            && OrganizationBranchScopeHelper.IsInteractiveSystemAdmin(currentUser);
+            && OrganizationBranchScopeHelper.IsInteractiveSystemUser(currentUser);
 
         if (restrictedTenantIds.Count == 0)
         {
@@ -135,7 +135,7 @@ public sealed partial class OrganizationTeamLookupProvider
         if (team.TenantId is null)
         {
             return scope.AllowsPlatformRows
-                && OrganizationBranchScopeHelper.IsInteractiveSystemAdmin(currentUser);
+                && OrganizationBranchScopeHelper.IsInteractiveSystemUser(currentUser);
         }
 
         var branchId = team.DepartmentNavigation?.BranchId;

@@ -58,18 +58,18 @@ public static class TenantSsoPolicyHelper
     }
 
     /// <summary>
-    /// Returns true if the administrator qualifies as a break-glass tenant owner/primary emergency operator.
+    /// Returns true if the operator qualifies as a break-glass tenant owner/primary emergency operator.
     /// </summary>
-    public static bool IsEligibleBreakGlassOwner(DomainUser admin) =>
-        admin.IsProtected || admin.IsLastSuperAdminInTenant || admin.IsSuperAdmin;
+    public static bool IsEligibleBreakGlassOwner(DomainUser user) =>
+        user.IsProtected || user.IsLastSuperUserInTenant || user.IsSuperUser;
 
     /// <summary>
-    /// Evaluates whether local password login is allowed for <paramref name="admin"/> under
+    /// Evaluates whether local password login is allowed for <paramref name="user"/> under
     /// <see cref="TenantAuthenticationMode"/>. Break-glass usage is audited by the caller AFTER
     /// credential verification succeeds; denied break-glass attempts are audited immediately.
     /// </summary>
-    public static async Task<(Error? Error, bool UsedBreakGlass)> EvaluateAdminLoginAsync(
-        DomainUser admin,
+    public static async Task<(Error? Error, bool UsedBreakGlass)> EvaluateUserLoginAsync(
+        DomainUser user,
         bool breakGlassRequested,
         ISecurityPolicyService? securityPolicyService,
         ITenantRepository? tenantRepository,
@@ -77,12 +77,12 @@ public static class TenantSsoPolicyHelper
         CancellationToken ct
     )
     {
-        if (!admin.TenantId.HasValue || admin.TenantId.Value == Guid.Empty)
+        if (!user.TenantId.HasValue || user.TenantId.Value == Guid.Empty)
             return (null, false);
 
         var settings = await ResolveEffectiveSettingsAsync(
-            admin.Tenant,
-            admin.TenantId,
+            user.Tenant,
+            user.TenantId,
             securityPolicyService,
             tenantRepository,
             ct
@@ -94,7 +94,7 @@ public static class TenantSsoPolicyHelper
         if (
             breakGlassRequested
             && settings.AllowOwnerBreakGlassLocalLogin
-            && IsEligibleBreakGlassOwner(admin)
+            && IsEligibleBreakGlassOwner(user)
         )
         {
             return (null, true);
@@ -107,10 +107,10 @@ public static class TenantSsoPolicyHelper
                 JsonSerializer.Serialize(
                     new
                     {
-                        AdminId = admin.Id,
-                        TenantId = admin.TenantId,
+                        UserId = user.Id,
+                        TenantId = user.TenantId,
                         AllowOwnerBreakGlassLocalLogin = settings.AllowOwnerBreakGlassLocalLogin,
-                        IsEligibleOwner = IsEligibleBreakGlassOwner(admin),
+                        IsEligibleOwner = IsEligibleBreakGlassOwner(user),
                     }
                 ),
                 ct

@@ -35,7 +35,7 @@ internal static class AthleteRegistrationHelpers
         CancellationToken ct
     )
     {
-        if (branchId.HasValue && !currentUser.IsSystemProtectedAdmin)
+        if (branchId.HasValue && !currentUser.IsSystemProtectedUser)
         {
             if (
                 !await scopeResolver.CanAccessBranchAsync(
@@ -221,9 +221,9 @@ internal static class AthleteRegistrationHelpers
 
         return new AthleteDto(
             athlete.Id,
-            athlete.PartyId,
+            athlete.ContactId,
             athlete.AthleteProfileId,
-            athlete.GuardianPartyId,
+            athlete.GuardianContactId,
             athlete.PrimaryBranchId,
             athlete.MembershipNumber,
             athlete.IsMinor ? null : athlete.PhoneNumber,
@@ -283,7 +283,7 @@ public sealed class RegisterChildAthleteCommandHandler
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ISportsCoreContract _sportsContract;
-    private readonly IContactsContract _partyContract;
+    private readonly IContactsContract _contactContract;
     private readonly IAthleteNumberGenerator _numberGenerator;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -296,7 +296,7 @@ public sealed class RegisterChildAthleteCommandHandler
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyUnitOfWork unitOfWork,
         ISportsCoreContract sportsContract,
-        IContactsContract partyContract,
+        IContactsContract contactContract,
         IAthleteNumberGenerator numberGenerator,
         ICurrentUser currentUser,
         ILocalizer localizer,
@@ -309,7 +309,7 @@ public sealed class RegisterChildAthleteCommandHandler
         _athleteRepository = athleteRepository;
         _unitOfWork = unitOfWork;
         _sportsContract = sportsContract;
-        _partyContract = partyContract;
+        _contactContract = contactContract;
         _numberGenerator = numberGenerator;
         _currentUser = currentUser;
         _l = localizer;
@@ -456,7 +456,7 @@ public sealed class RegisterChildAthleteCommandHandler
             return Result.Failure<AthleteDto>(dupError);
         }
 
-        var childPartyResult = await _partyContract.GetOrCreatePersonContactAsync(
+        var childContactResult = await _contactContract.GetOrCreatePersonContactAsync(
             tenantId,
             fullNameEn,
             request.FirstNameEn.Trim(),
@@ -468,14 +468,14 @@ public sealed class RegisterChildAthleteCommandHandler
             ct: ct
         );
 
-        if (!childPartyResult.IsSuccess)
+        if (!childContactResult.IsSuccess)
         {
-            return Result.Failure<AthleteDto>(childPartyResult.Error);
+            return Result.Failure<AthleteDto>(childContactResult.Error);
         }
 
-        var childPartyId = childPartyResult.Value;
+        var childContactId = childContactResult.Value;
 
-        var guardianPartyResult = await _partyContract.GetOrCreatePersonContactAsync(
+        var guardianContactResult = await _contactContract.GetOrCreatePersonContactAsync(
             tenantId,
             request.GuardianName.Trim(),
             givenName: null,
@@ -487,22 +487,22 @@ public sealed class RegisterChildAthleteCommandHandler
             ct: ct
         );
 
-        if (!guardianPartyResult.IsSuccess)
+        if (!guardianContactResult.IsSuccess)
         {
-            return Result.Failure<AthleteDto>(guardianPartyResult.Error);
+            return Result.Failure<AthleteDto>(guardianContactResult.Error);
         }
 
-        var guardianPartyId = guardianPartyResult.Value;
-        await _partyContract.EnsureGuardianRelationshipAsync(
+        var guardianContactId = guardianContactResult.Value;
+        await _contactContract.EnsureGuardianRelationshipAsync(
             tenantId,
-            guardianPartyId,
-            childPartyId,
+            guardianContactId,
+            childContactId,
             ct
         );
 
         var profileResult = await _sportsContract.GetOrCreateAthleteProfileAsync(
             tenantId,
-            childPartyId,
+            childContactId,
             ct
         );
         if (!profileResult.IsSuccess)
@@ -538,9 +538,9 @@ public sealed class RegisterChildAthleteCommandHandler
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            PartyId = childPartyId,
+            ContactId = childContactId,
             AthleteProfileId = profile.Id,
-            GuardianPartyId = guardianPartyId,
+            GuardianContactId = guardianContactId,
             PrimaryBranchId = request.PrimaryBranchId,
             MembershipNumber = membershipNumber,
             PhoneNumber = null,
@@ -610,7 +610,7 @@ public sealed class RegisterAdultAthleteCommandHandler
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ISportsCoreContract _sportsContract;
-    private readonly IContactsContract _partyContract;
+    private readonly IContactsContract _contactContract;
     private readonly IAthleteNumberGenerator _numberGenerator;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
@@ -621,7 +621,7 @@ public sealed class RegisterAdultAthleteCommandHandler
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyUnitOfWork unitOfWork,
         ISportsCoreContract sportsContract,
-        IContactsContract partyContract,
+        IContactsContract contactContract,
         IAthleteNumberGenerator numberGenerator,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
@@ -632,7 +632,7 @@ public sealed class RegisterAdultAthleteCommandHandler
         _athleteRepository = athleteRepository;
         _unitOfWork = unitOfWork;
         _sportsContract = sportsContract;
-        _partyContract = partyContract;
+        _contactContract = contactContract;
         _numberGenerator = numberGenerator;
         _currentUser = currentUser;
         _featureChecker = featureChecker;
@@ -771,7 +771,7 @@ public sealed class RegisterAdultAthleteCommandHandler
             return Result.Failure<AthleteDto>(dupError);
         }
 
-        var partyResult = await _partyContract.GetOrCreatePersonContactAsync(
+        var contactResult = await _contactContract.GetOrCreatePersonContactAsync(
             tenantId,
             fullNameEn,
             request.FirstNameEn.Trim(),
@@ -783,15 +783,15 @@ public sealed class RegisterAdultAthleteCommandHandler
             ct: ct
         );
 
-        if (!partyResult.IsSuccess)
+        if (!contactResult.IsSuccess)
         {
-            return Result.Failure<AthleteDto>(partyResult.Error);
+            return Result.Failure<AthleteDto>(contactResult.Error);
         }
 
-        var partyId = partyResult.Value;
+        var contactId = contactResult.Value;
         var profileResult = await _sportsContract.GetOrCreateAthleteProfileAsync(
             tenantId,
-            partyId,
+            contactId,
             ct
         );
         if (!profileResult.IsSuccess)
@@ -827,9 +827,9 @@ public sealed class RegisterAdultAthleteCommandHandler
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            PartyId = partyId,
+            ContactId = contactId,
             AthleteProfileId = profile.Id,
-            GuardianPartyId = null,
+            GuardianContactId = null,
             PrimaryBranchId = request.PrimaryBranchId,
             MembershipNumber = membershipNumber,
             PhoneNumber = phoneCheck.Normalized,
@@ -859,9 +859,9 @@ public sealed class RegisterAdultAthleteCommandHandler
 
         var dto = new AthleteDto(
             athlete.Id,
-            athlete.PartyId,
+            athlete.ContactId,
             athlete.AthleteProfileId,
-            athlete.GuardianPartyId,
+            athlete.GuardianContactId,
             athlete.PrimaryBranchId,
             athlete.MembershipNumber,
             athlete.PhoneNumber,
@@ -943,7 +943,7 @@ public sealed class AddAthleteSportParticipationCommandHandler
             );
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             if (athlete.PrimaryBranchId.HasValue)
             {
@@ -999,7 +999,7 @@ public sealed class AddAthleteSportParticipationCommandHandler
 }
 
 public sealed record LinkSiblingAthleteCommand(
-    Guid GuardianPartyId,
+    Guid GuardianContactId,
     Guid? PrimaryBranchId,
     string FirstNameEn,
     string LastNameEn,
@@ -1032,7 +1032,7 @@ public sealed class LinkSiblingAthleteCommandHandler
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ISportsCoreContract _sportsContract;
-    private readonly IContactsContract _partyContract;
+    private readonly IContactsContract _contactContract;
     private readonly IAthleteNumberGenerator _numberGenerator;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
@@ -1044,7 +1044,7 @@ public sealed class LinkSiblingAthleteCommandHandler
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyUnitOfWork unitOfWork,
         ISportsCoreContract sportsContract,
-        IContactsContract partyContract,
+        IContactsContract contactContract,
         IAthleteNumberGenerator numberGenerator,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
@@ -1056,7 +1056,7 @@ public sealed class LinkSiblingAthleteCommandHandler
         _athleteRepository = athleteRepository;
         _unitOfWork = unitOfWork;
         _sportsContract = sportsContract;
-        _partyContract = partyContract;
+        _contactContract = contactContract;
         _numberGenerator = numberGenerator;
         _currentUser = currentUser;
         _featureChecker = featureChecker;
@@ -1134,15 +1134,15 @@ public sealed class LinkSiblingAthleteCommandHandler
             );
         }
 
-        var guardianPerson = await _partyContract.GetPersonByContactIdAsync(
+        var guardianPerson = await _contactContract.GetPersonByContactIdAsync(
             tenantId,
-            request.GuardianPartyId,
+            request.GuardianContactId,
             ct
         );
         if (!guardianPerson.IsSuccess)
         {
             return Result.Failure<AthleteDto>(
-                Error.NotFound("Guardian party was not found in PartyKernel.")
+                Error.NotFound("Guardian contact was not found in Contacts.")
             );
         }
 
@@ -1207,7 +1207,7 @@ public sealed class LinkSiblingAthleteCommandHandler
             return Result.Failure<AthleteDto>(dupError);
         }
 
-        var childPartyResult = await _partyContract.GetOrCreatePersonContactAsync(
+        var childContactResult = await _contactContract.GetOrCreatePersonContactAsync(
             tenantId,
             fullNameEn,
             request.FirstNameEn.Trim(),
@@ -1219,22 +1219,22 @@ public sealed class LinkSiblingAthleteCommandHandler
             ct: ct
         );
 
-        if (!childPartyResult.IsSuccess)
+        if (!childContactResult.IsSuccess)
         {
-            return Result.Failure<AthleteDto>(childPartyResult.Error);
+            return Result.Failure<AthleteDto>(childContactResult.Error);
         }
 
-        var childPartyId = childPartyResult.Value;
-        await _partyContract.EnsureGuardianRelationshipAsync(
+        var childContactId = childContactResult.Value;
+        await _contactContract.EnsureGuardianRelationshipAsync(
             tenantId,
-            request.GuardianPartyId,
-            childPartyId,
+            request.GuardianContactId,
+            childContactId,
             ct
         );
 
         var profileResult = await _sportsContract.GetOrCreateAthleteProfileAsync(
             tenantId,
-            childPartyId,
+            childContactId,
             ct
         );
         if (!profileResult.IsSuccess)
@@ -1270,9 +1270,9 @@ public sealed class LinkSiblingAthleteCommandHandler
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            PartyId = childPartyId,
+            ContactId = childContactId,
             AthleteProfileId = profile.Id,
-            GuardianPartyId = request.GuardianPartyId,
+            GuardianContactId = request.GuardianContactId,
             PrimaryBranchId = request.PrimaryBranchId,
             MembershipNumber = membershipNumber,
             PhoneNumber = null,
@@ -1372,7 +1372,7 @@ public sealed class RotateAthleteQrCommandHandler
             return Result.Failure<AthleteQrDto>(Error.NotFound("Athlete not found."));
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             if (athlete.PrimaryBranchId.HasValue)
             {

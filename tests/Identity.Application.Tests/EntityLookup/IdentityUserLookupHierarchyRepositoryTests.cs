@@ -18,7 +18,7 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
             Guid.NewGuid().ToString("N")
         );
 
-        var user = CreateUser(tenantId, "MixedCaseUser");
+        var user = CreateCustomerAccount(tenantId, "MixedCaseUser");
         user.FirstName = "MixedCase Given";
         user.Email = "Mixed.Case@Example.Test";
         context.CustomerAccounts.Add(user);
@@ -57,10 +57,10 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
         var databaseName = Guid.NewGuid().ToString("N");
         await using var context = IdentityTestDbContextFactory.Create(homeTenant, databaseName);
 
-        var homeUser = CreateUser(homeTenant, "home needle");
-        var childUser = CreateUser(childTenant, "child needle");
-        var siblingUser = CreateUser(siblingTenant, "sibling needle");
-        var deletedChildUser = CreateUser(childTenant, "deleted needle");
+        var homeUser = CreateCustomerAccount(homeTenant, "home needle");
+        var childUser = CreateCustomerAccount(childTenant, "child needle");
+        var siblingUser = CreateCustomerAccount(siblingTenant, "sibling needle");
+        var deletedChildUser = CreateCustomerAccount(childTenant, "deleted needle");
         deletedChildUser.IsDeleted = true;
         context.CustomerAccounts.AddRange(homeUser, childUser, siblingUser, deletedChildUser);
         await context.SaveChangesAsync();
@@ -102,7 +102,7 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
     }
 
     [Fact]
-    public async Task Admin_lookup_resolution_uses_exact_authorized_hierarchy_scope()
+    public async Task User_lookup_resolution_uses_exact_authorized_hierarchy_scope()
     {
         var homeTenant = Guid.NewGuid();
         var childTenant = Guid.NewGuid();
@@ -112,12 +112,12 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
             Guid.NewGuid().ToString("N")
         );
 
-        var childAdmin = CreateAdmin(childTenant, "child-admin");
-        var siblingAdmin = CreateAdmin(siblingTenant, "sibling-admin");
-        var platformAdmin = CreateAdmin(null, "platform-admin");
-        var deletedChildAdmin = CreateAdmin(childTenant, "deleted-admin");
-        deletedChildAdmin.IsDeleted = true;
-        context.Users.AddRange(childAdmin, siblingAdmin, platformAdmin, deletedChildAdmin);
+        var childUser = CreateUser(childTenant, "child-user");
+        var siblingUser = CreateUser(siblingTenant, "sibling-user");
+        var platformUser = CreateUser(null, "platform-user");
+        var deletedChildUser = CreateUser(childTenant, "deleted-user");
+        deletedChildUser.IsDeleted = true;
+        context.Users.AddRange(childUser, siblingUser, platformUser, deletedChildUser);
         await context.SaveChangesAsync();
 
         var repository = new UserRepository(
@@ -127,22 +127,22 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
         Guid[] authorizedTenants = [homeTenant, childTenant];
 
         var resolvedChild = await repository.GetLookupByIdAsync(
-            childAdmin.Id,
+            childUser.Id,
             authorizedTenants,
             default
         );
         var rejectedSibling = await repository.GetLookupByIdAsync(
-            siblingAdmin.Id,
+            siblingUser.Id,
             authorizedTenants,
             default
         );
         var rejectedPlatform = await repository.GetLookupByIdAsync(
-            platformAdmin.Id,
+            platformUser.Id,
             authorizedTenants,
             default
         );
         var rejectedDeleted = await repository.GetLookupByIdAsync(
-            deletedChildAdmin.Id,
+            deletedChildUser.Id,
             authorizedTenants,
             default
         );
@@ -154,7 +154,7 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
     }
 
     [Fact]
-    public async Task Admin_search_matches_mixed_case_names_and_emails()
+    public async Task User_search_matches_mixed_case_names_and_emails()
     {
         var tenantId = Guid.NewGuid();
         await using var context = IdentityTestDbContextFactory.Create(
@@ -162,10 +162,10 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
             Guid.NewGuid().ToString("N")
         );
 
-        var admin = CreateAdmin(tenantId, "MixedCase.Admin");
-        admin.FirstName = "MixedCase Given";
-        admin.Email = "Mixed.Case@Example.Test";
-        context.Users.Add(admin);
+        var operationalUser = CreateUser(tenantId, "MixedCase.User");
+        operationalUser.FirstName = "MixedCase Given";
+        operationalUser.Email = "Mixed.Case@Example.Test";
+        context.Users.Add(operationalUser);
         await context.SaveChangesAsync();
 
         var repository = new UserRepository(
@@ -188,13 +188,13 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
         );
 
         Assert.Equal(1, byName.TotalCount);
-        Assert.Equal(admin.Id, Assert.Single(byName.Items).Id);
+        Assert.Equal(operationalUser.Id, Assert.Single(byName.Items).Id);
         Assert.Equal(1, byEmail.TotalCount);
-        Assert.Equal(admin.Id, Assert.Single(byEmail.Items).Id);
+        Assert.Equal(operationalUser.Id, Assert.Single(byEmail.Items).Id);
     }
 
     [Fact]
-    public async Task Identity_user_and_admin_lookup_match_unicode_and_ascii_email_domains()
+    public async Task Identity_user_and_user_lookup_match_unicode_and_ascii_email_domains()
     {
         Assert.True(
             ContactSearchNormalizer.TryNormalizeEmail("member@bücher.test", out var normalizedEmail)
@@ -206,22 +206,22 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
             Guid.NewGuid().ToString("N")
         );
 
-        var user = CreateUser(tenantId, "user-member");
+        var user = CreateCustomerAccount(tenantId, "user-member");
         user.Email = "member@xn--bcher-kva.test";
-        var admin = CreateAdmin(tenantId, "admin-member");
-        admin.Email = "member@xn--bcher-kva.test";
+        var operationalUser = CreateUser(tenantId, "operationalUser-member");
+        operationalUser.Email = "member@xn--bcher-kva.test";
         context.CustomerAccounts.Add(user);
-        context.Users.Add(admin);
+        context.Users.Add(operationalUser);
         await context.SaveChangesAsync();
 
         var customerAccountRepository = new CustomerAccountRepository(context);
-        var adminRepository = new UserRepository(
+        var userRepository = new UserRepository(
             context,
             Substitute.For<Core.Application.Abstractions.ICurrentUser>()
         );
         Guid[] accessibleTenants = [tenantId];
 
-        var userMatches = await customerAccountRepository.GetLookupPagedAsync(
+        var customerAccountMatches = await customerAccountRepository.GetLookupPagedAsync(
             1,
             10,
             "member@bücher.test",
@@ -229,7 +229,7 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
             default,
             aliases
         );
-        var adminMatches = await adminRepository.GetPagedAsync(
+        var userMatches = await userRepository.GetPagedAsync(
             1,
             10,
             "member@bücher.test",
@@ -237,11 +237,11 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
             emailSearchAliases: aliases
         );
 
-        Assert.Equal(user.Id, Assert.Single(userMatches.Items).Id);
-        Assert.Equal(admin.Id, Assert.Single(adminMatches.Items).Id);
+        Assert.Equal(user.Id, Assert.Single(customerAccountMatches.Items).Id);
+        Assert.Equal(operationalUser.Id, Assert.Single(userMatches.Items).Id);
     }
 
-    private static CustomerAccount CreateUser(Guid tenantId, string username) =>
+    private static CustomerAccount CreateCustomerAccount(Guid tenantId, string username) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -251,7 +251,7 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
             FirstName = username,
         };
 
-    private static global::Identity.Domain.Entities.User CreateAdmin(Guid? tenantId, string username) =>
+    private static global::Identity.Domain.Entities.User CreateUser(Guid? tenantId, string username) =>
         new()
         {
             Id = Guid.NewGuid(),

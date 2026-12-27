@@ -72,7 +72,7 @@ public sealed class UpdateSiteCommandHandler : IRequestHandler<UpdateSiteCommand
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,

@@ -64,7 +64,7 @@ public sealed class CreateIdentityProviderCommandHandlerTests
             SamlSsoUrl: null,
             SamlCertificate: null,
             ClaimMappingJson: null,
-            EnabledForAdmins: true,
+            EnabledForOperationalUsers: true,
             EnabledForCustomerAccounts: false,
             IconUrl: null,
             ButtonColor: null,
@@ -140,10 +140,10 @@ public sealed class CreateIdentityProviderCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldSkipFeatureAndQuotaChecks_ForPlatformAdminWithNoTenant()
+    public async Task Handle_ShouldSkipFeatureAndQuotaChecks_ForPlatformUserWithNoTenant()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _repository
             .SlugExistsAsync(
                 Arg.Any<string>(),

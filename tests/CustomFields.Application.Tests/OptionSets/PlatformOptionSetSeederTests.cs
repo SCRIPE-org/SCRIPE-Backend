@@ -157,7 +157,7 @@ public class PlatformOptionSetSeederTests
     public async Task TheSetsDescriptionRecordsTheVendoredRevision()
     {
         // So the revision is answerable from the database, not only from the repository -- which is
-        // what an administrator looking at an unexpected country list actually has access to.
+        // what an operator looking at an unexpected country list actually has access to.
         var db = Guid.NewGuid().ToString("N");
 
         await RunAsync(db);

@@ -19,9 +19,9 @@ using Xunit;
 namespace Identity.Application.Tests.Landing;
 
 /// <summary>
-/// TDD verification for Task 6: 6-tier UserLandingResolutionService precedence, Super Admin immunity,
+/// TDD verification for Task 6: 6-tier UserLandingResolutionService precedence, Super User immunity,
 /// deterministic 4-key tie-breaker, MembershipMode role isolation, single-pass navigation bootstrap,
-/// and GET /api/v1/admins/{id}/effective-landing diagnostics.
+/// and GET /api/v1/users/{id}/effective-landing diagnostics.
 /// </summary>
 public sealed class UserLandingResolutionServiceTests
 {
@@ -29,10 +29,10 @@ public sealed class UserLandingResolutionServiceTests
     private readonly IMenuItemRepository _menuItems = Substitute.For<IMenuItemRepository>();
     private readonly IRoleMenuItemRepository _roleMenuItems =
         Substitute.For<IRoleMenuItemRepository>();
-    private readonly IUserRepository _admins = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IFeatureChecker _features = Substitute.For<IFeatureChecker>();
-    private readonly IAdminPermissionCache _permissionCache =
-        Substitute.For<IAdminPermissionCache>();
+    private readonly IUserPermissionCache _permissionCache =
+        Substitute.For<IUserPermissionCache>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly IUserWorkspacePinRepository _pins =
         Substitute.For<IUserWorkspacePinRepository>();
@@ -50,13 +50,13 @@ public sealed class UserLandingResolutionServiceTests
     private readonly ISubscriptionStatusProvider _subStatus =
         Substitute.For<ISubscriptionStatusProvider>();
 
-    private static readonly Workspace AdminWs = new()
+    private static readonly Workspace UserWs = new()
     {
         Id = Guid.NewGuid(),
-        Key = "admin",
-        NameEn = "Administration",
+        Key = "user",
+        NameEn = "Management",
         NameAr = "الإدارة",
-        Type = WorkspaceType.Admin,
+        Type = WorkspaceType.User,
         ContextScope = WorkspaceContextScope.Both,
         SortOrder = 1,
         HomeRoute = "/overview",
@@ -103,7 +103,7 @@ public sealed class UserLandingResolutionServiceTests
             .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         _pins
-            .GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .GetByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns([]);
         _features
             .GetEnabledFlagsAsync(
@@ -124,8 +124,8 @@ public sealed class UserLandingResolutionServiceTests
 
     private static ICurrentUser CreateCurrentUser(
         Guid? tenantId = null,
-        bool isSuperAdmin = false,
-        bool isSystemProtectedAdmin = false,
+        bool isSuperUser = false,
+        bool isSystemProtectedUser = false,
         params string[] permissions
     )
     {
@@ -136,8 +136,8 @@ public sealed class UserLandingResolutionServiceTests
         currentUser.TenantId.Returns(tenantId);
         currentUser.ClaimTenantId.Returns(tenantId);
         currentUser.ContextTenantId.Returns(tenantId);
-        currentUser.IsSuperAdmin.Returns(isSuperAdmin);
-        currentUser.IsSystemProtectedAdmin.Returns(isSystemProtectedAdmin);
+        currentUser.IsSuperUser.Returns(isSuperUser);
+        currentUser.IsSystemProtectedUser.Returns(isSystemProtectedUser);
         currentUser.Permissions.Returns(permSet);
         currentUser
             .HasPermission(Arg.Any<string>())
@@ -164,9 +164,9 @@ public sealed class UserLandingResolutionServiceTests
         Workspace[] workspaces,
         MenuItem[] items,
         Role[] scopedRoles,
-        global::Identity.Domain.Entities.User? loadedAdmin = null,
+        global::Identity.Domain.Entities.User? loadedUser = null,
         IReadOnlySet<string>? unlockedFlags = null,
-        bool isSuperAdmin = false,
+        bool isSuperUser = false,
         bool isProtected = false,
         Guid? effectiveTenantId = null,
         Guid? claimTenantId = null,
@@ -182,14 +182,14 @@ public sealed class UserLandingResolutionServiceTests
 
         var evaluator = new MenuAccessEvaluator();
         var ctx = new MenuAccessEvaluationContext(
-            AdminId: loadedAdmin?.Id ?? Guid.NewGuid(),
+            UserId: loadedUser?.Id ?? Guid.NewGuid(),
             EffectiveTenantId: effectiveTenantId,
             ClaimTenantId: claimTenantId,
-            IsSuperAdmin: isSuperAdmin,
-            IsSystemProtectedAdmin: isProtected,
+            IsSuperUser: isSuperUser,
+            IsSystemProtectedUser: isProtected,
             EnabledWorkspaces: workspaces,
             ActiveMenuItems: items,
-            AdminPermissions: new HashSet<string>(
+            UserPermissions: new HashSet<string>(
                 permissions ?? [],
                 StringComparer.OrdinalIgnoreCase
             ),
@@ -212,7 +212,7 @@ public sealed class UserLandingResolutionServiceTests
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         return evaluated with
         {
-            LoadedAdmin = loadedAdmin,
+            LoadedUser = loadedUser,
             ScopedRoles = scopedRoles,
             ActiveMenuSlugs = activeMenuSlugs,
         };
@@ -231,10 +231,10 @@ public sealed class UserLandingResolutionServiceTests
     }
 
     [Fact]
-    public async Task PlatformSuperAdmin_IsImmuneToSecondaryEnforcedRole_AndFallsThroughToHubWhenMultiWorkspace()
+    public async Task PlatformSuperUser_IsImmuneToSecondaryEnforcedRole_AndFallsThroughToHubWhenMultiWorkspace()
     {
         var tenantId = Guid.NewGuid();
-        var overviewItem = Leaf("overview", "/overview", AdminWs, "dashboard.view");
+        var overviewItem = Leaf("overview", "/overview", UserWs, "dashboard.view");
         var bookingsItem = Leaf("venue-bookings", "/venue/bookings", VenueWs, "venue.bookings");
         var enforcedCustomRole = new Role
         {
@@ -243,23 +243,23 @@ public sealed class UserLandingResolutionServiceTests
             NameEn = "Front Desk",
             NameAr = "استقبال",
             Code = "FRONT_DESK",
-            Priority = 0, // Highest priority number should NOT trap Platform Super Admin
+            Priority = 0, // Highest priority number should NOT trap Platform Super User
             DefaultLandingTarget = "menu:venue-bookings",
             IsLandingEnforced = true,
             IsActive = true,
         };
         var currentUser = CreateCurrentUser(
             tenantId: null,
-            isSuperAdmin: true,
-            isSystemProtectedAdmin: true
+            isSuperUser: true,
+            isSystemProtectedUser: true
         );
         currentUser.ClaimTenantId.Returns((Guid?)null);
 
         var eval = BuildEvaluation(
-            [AdminWs, VenueWs],
+            [UserWs, VenueWs],
             [overviewItem, bookingsItem],
             [enforcedCustomRole],
-            isSuperAdmin: true,
+            isSuperUser: true,
             isProtected: true,
             effectiveTenantId: tenantId,
             claimTenantId: null
@@ -281,20 +281,20 @@ public sealed class UserLandingResolutionServiceTests
     }
 
     [Fact]
-    public async Task TenantSuperAdmin_IsImmuneToEnforcedRole_FallsThroughToHub_UnlessPersonalPreferenceSet()
+    public async Task TenantSuperUser_IsImmuneToEnforcedRole_FallsThroughToHub_UnlessPersonalPreferenceSet()
     {
         var tenantId = Guid.NewGuid();
-        var overviewItem = Leaf("overview", "/overview", AdminWs, "dashboard.view");
+        var overviewItem = Leaf("overview", "/overview", UserWs, "dashboard.view");
         var leadsItem = Leaf("crm-leads", "/crm/leads", CrmWs, "crm.leads");
         var tenantSaRole = new Role
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            NameEn = "Tenant Super Admin",
+            NameEn = "Tenant Super User",
             NameAr = "مدير المستأجر",
-            Code = "TENANT_SUPER_ADMIN",
+            Code = "TENANT_SUPER_USER",
             Priority = 1,
-            IsTenantSuperAdmin = true,
+            IsTenantSuperUser = true,
             IsSystem = true,
             IsActive = true,
         };
@@ -317,10 +317,10 @@ public sealed class UserLandingResolutionServiceTests
         );
 
         var eval = BuildEvaluation(
-            [AdminWs, CrmWs],
+            [UserWs, CrmWs],
             [overviewItem, leadsItem],
             [tenantSaRole, inheritedEnforcedRole],
-            isSuperAdmin: false,
+            isSuperUser: false,
             effectiveTenantId: tenantId,
             claimTenantId: tenantId,
             permissions: ["dashboard.view", "crm.leads.view"]
@@ -355,7 +355,7 @@ public sealed class UserLandingResolutionServiceTests
         };
         var prefRes = await svc.ResolveAsync(eval, pref, currentUser, tenantId);
         prefRes.Route.Should().Be("/crm/leads");
-        prefRes.SourceReason.Should().Be("AdminPreference");
+        prefRes.SourceReason.Should().Be("UserPreference");
         prefRes.IsEnforced.Should().BeFalse();
 
         // Explicit Tier 3 "overview" preference still resolves to /overview cleanly
@@ -379,7 +379,7 @@ public sealed class UserLandingResolutionServiceTests
         var overviewRes = await svc.ResolveAsync(eval, overviewPref, currentUser, tenantId);
         overviewRes.Route.Should().Be("/overview");
         overviewRes.TargetKind.Should().Be("overview");
-        overviewRes.SourceReason.Should().Be("AdminPreference");
+        overviewRes.SourceReason.Should().Be("UserPreference");
         overviewRes.IsEnforced.Should().BeFalse();
     }
 
@@ -476,7 +476,7 @@ public sealed class UserLandingResolutionServiceTests
         var dealsItem = Leaf("crm-deals", "/crm/deals", CrmWs, "crm.deals");
         var bookingsItem = Leaf("venue-bookings", "/venue/bookings", VenueWs, "venue.bookings");
 
-        // Role A targets unauthorized menu:crm-deals (admin lacks crm.deals.view)
+        // Role A targets unauthorized menu:crm-deals (user lacks crm.deals.view)
         var roleInvalid = new Role
         {
             Id = Guid.NewGuid(),
@@ -525,7 +525,7 @@ public sealed class UserLandingResolutionServiceTests
     [Fact]
     public async Task MembershipContext_ResolvesLandingFromEffectiveRoleCode_AndNeverLeaksHomeRoles()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantA = Guid.NewGuid();
         var memberTenantB = Guid.NewGuid();
 
@@ -558,9 +558,9 @@ public sealed class UserLandingResolutionServiceTests
             IsActive = true,
         };
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = homeTenantA,
             Username = "coach",
             Email = "coach@scripe.test",
@@ -569,7 +569,7 @@ public sealed class UserLandingResolutionServiceTests
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     RoleId = homeRole.Id,
                     TenantId = homeTenantA,
                     IsActive = true,
@@ -582,14 +582,14 @@ public sealed class UserLandingResolutionServiceTests
         _menuItems
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns([leadsItem, bookingsItem]);
-        _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _users.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _memberships
-            .GetActiveForAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .GetActiveForUserAsync(userId, Arg.Any<CancellationToken>())
             .Returns([
                 new TenantMembership
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     MemberTenantId = memberTenantB,
                     EffectiveRoleCode = "TENANT_COACH",
                 },
@@ -602,13 +602,13 @@ public sealed class UserLandingResolutionServiceTests
             )
             .Returns(membershipRole);
         _sovereignRepo
-            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns((UserPreference?)null);
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns((Guid?)adminId);
+        currentUser.Id.Returns((Guid?)userId);
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.ClaimTenantId.Returns((Guid?)homeTenantA);
         currentUser.ContextTenantId.Returns((Guid?)memberTenantB);
         currentUser.TenantId.Returns((Guid?)memberTenantB);
@@ -619,7 +619,7 @@ public sealed class UserLandingResolutionServiceTests
         var handler = new GetAuthorizedNavigationQueryHandler(
             _menuItems,
             _roleMenuItems,
-            _admins,
+            _users,
             _workspaces,
             currentUser,
             _features,
@@ -658,7 +658,7 @@ public sealed class UserLandingResolutionServiceTests
 
         var singleUser = CreateCurrentUser(tenantId, permissions: ["crm.leads.view"]);
         var singleEval = BuildEvaluation(
-            [AdminWs, CrmWs, VenueWs],
+            [UserWs, CrmWs, VenueWs],
             [leadsItem, bookingsItem],
             [],
             effectiveTenantId: tenantId,
@@ -675,7 +675,7 @@ public sealed class UserLandingResolutionServiceTests
             permissions: ["crm.leads.view", "venue.bookings.view"]
         );
         var multiEval = BuildEvaluation(
-            [AdminWs, CrmWs, VenueWs],
+            [UserWs, CrmWs, VenueWs],
             [leadsItem, bookingsItem],
             [],
             effectiveTenantId: tenantId,
@@ -689,7 +689,7 @@ public sealed class UserLandingResolutionServiceTests
 
         var zeroUser = CreateCurrentUser(tenantId);
         var zeroEval = BuildEvaluation(
-            [AdminWs, CrmWs, VenueWs],
+            [UserWs, CrmWs, VenueWs],
             [leadsItem, bookingsItem],
             [],
             effectiveTenantId: tenantId,
@@ -780,7 +780,7 @@ public sealed class UserLandingResolutionServiceTests
     [Fact]
     public async Task StalePreference_TriggersFallbackTelemetry_AndBootstrapHydratesWinningWorkspaceAndEffectiveHomeRoute()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var bookingsItem = Leaf("venue-bookings", "/venue/bookings", VenueWs, "venue.bookings");
         var customWsNoHome = new Workspace
@@ -797,9 +797,9 @@ public sealed class UserLandingResolutionServiceTests
         };
         var opsLeaf = Leaf("ops-board", "/ops/board", customWsNoHome, "ops.board");
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "opsuser",
             Email = "ops@scripe.test",
@@ -807,7 +807,7 @@ public sealed class UserLandingResolutionServiceTests
         };
         var pref = new UserPreference
         {
-            UserId = adminId,
+            UserId = userId,
             TenantId = tenantId,
             StartupPreferencesJson = System.Text.Json.JsonSerializer.Serialize(
                 new Dictionary<string, StartupPreferenceEntryDto>
@@ -827,21 +827,21 @@ public sealed class UserLandingResolutionServiceTests
             .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns([VenueWs, customWsNoHome]);
         _menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([bookingsItem, opsLeaf]);
-        _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _users.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _sovereignRepo
-            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns(pref);
 
         var currentUser = CreateCurrentUser(
             tenantId,
             permissions: ["venue.bookings.view", "ops.board.view"]
         );
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
 
         var handler = new GetAuthorizedNavigationQueryHandler(
             _menuItems,
             _roleMenuItems,
-            _admins,
+            _users,
             _workspaces,
             currentUser,
             _features,
@@ -876,9 +876,9 @@ public sealed class UserLandingResolutionServiceTests
     }
 
     [Fact]
-    public async Task GetAdminEffectiveLandingQueryHandler_EnforcesDataScope_AndReturnsCandidateTrace()
+    public async Task GetUserEffectiveLandingQueryHandler_EnforcesDataScope_AndReturnsCandidateTrace()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
         var roleA = new Role
@@ -893,9 +893,9 @@ public sealed class UserLandingResolutionServiceTests
             IsLandingEnforced = true,
             IsActive = true,
         };
-        var targetAdmin = new global::Identity.Domain.Entities.User
+        var targetUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantA,
             Username = "rep",
             Email = "rep@scripe.test",
@@ -904,7 +904,7 @@ public sealed class UserLandingResolutionServiceTests
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     RoleId = roleA.Id,
                     TenantId = tenantA,
                     IsActive = true,
@@ -914,11 +914,11 @@ public sealed class UserLandingResolutionServiceTests
         };
 
         var leadsItem = Leaf("crm-leads", "/crm/leads", CrmWs, "crm.leads");
-        _ids.TryDecrypt("enc-admin").Returns(adminId);
+        _ids.TryDecrypt("enc-user").Returns(userId);
         _ids.TryDecrypt("enc-tenant-b").Returns(tenantB);
-        _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(targetAdmin);
+        _users.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(targetUser);
         _security
-            .ExtractTokenData(targetAdmin)
+            .ExtractTokenData(targetUser)
             .Returns(
                 new TokenGenerationModel(
                     Roles: ["CRM_REP"],
@@ -927,20 +927,20 @@ public sealed class UserLandingResolutionServiceTests
                     HierarchyPath: "",
                     RestrictedFields: new Dictionary<string, List<string>>(),
                     PermissionScopes: new Dictionary<string, string>(),
-                    IsSystemProtectedAdmin: false
+                    IsSystemProtectedUser: false
                 )
             );
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([CrmWs]);
         _menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([leadsItem]);
         _sovereignRepo
-            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns((UserPreference?)null);
         _dataScope
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([tenantA]);
 
         var queryHandler = new GetUserEffectiveLandingQueryHandler(
-            _admins,
+            _users,
             _ids,
             _dataScope,
             _security,
@@ -959,7 +959,7 @@ public sealed class UserLandingResolutionServiceTests
 
         // Authorized tenant scope -> returns diagnostic trace
         var okRes = await queryHandler.Handle(
-            new GetUserEffectiveLandingQuery("enc-admin"),
+            new GetUserEffectiveLandingQuery("enc-user"),
             CancellationToken.None
         );
         okRes.IsSuccess.Should().BeTrue();
@@ -971,7 +971,7 @@ public sealed class UserLandingResolutionServiceTests
 
         // Out-of-scope tenantContextId override -> returns NotFound
         var outOfScopeRes = await queryHandler.Handle(
-            new GetUserEffectiveLandingQuery("enc-admin", "enc-tenant-b"),
+            new GetUserEffectiveLandingQuery("enc-user", "enc-tenant-b"),
             CancellationToken.None
         );
         outOfScopeRes.IsFailure.Should().BeTrue();
@@ -984,7 +984,7 @@ public sealed class UserLandingResolutionServiceTests
         ISubscriptionStatusProvider? subscriptionStatusProvider = null
     ) =>
         new(
-            _admins,
+            _users,
             _ids,
             _dataScope,
             _security,
@@ -1004,12 +1004,12 @@ public sealed class UserLandingResolutionServiceTests
             subscriptionStatusProvider
         );
 
-    private static global::Identity.Domain.Entities.User CreateMultiTenantAdmin(
-        Guid adminId,
+    private static global::Identity.Domain.Entities.User CreateMultiTenantUser(
+        Guid userId,
         Guid? homeTenantId,
         Guid tenantA,
         Guid tenantB,
-        bool isSuperAdmin = false
+        bool isSuperUser = false
     )
     {
         var roleA = new Role
@@ -1039,9 +1039,9 @@ public sealed class UserLandingResolutionServiceTests
 
         return new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = homeTenantId,
-            IsSuperAdmin = isSuperAdmin,
+            IsSuperUser = isSuperUser,
             Username = "multi-tenant",
             Email = "multi@scripe.test",
             UserRoles =
@@ -1049,7 +1049,7 @@ public sealed class UserLandingResolutionServiceTests
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     RoleId = roleA.Id,
                     TenantId = tenantA,
                     IsActive = true,
@@ -1058,7 +1058,7 @@ public sealed class UserLandingResolutionServiceTests
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     RoleId = roleB.Id,
                     TenantId = tenantB,
                     IsActive = true,
@@ -1069,15 +1069,15 @@ public sealed class UserLandingResolutionServiceTests
     }
 
     [Fact]
-    public async Task GetAdminEffectiveLandingQueryHandler_OmitsTenantContextId_OnOutOfScopeHomeTenant_ReturnsNotFound()
+    public async Task GetUserEffectiveLandingQueryHandler_OmitsTenantContextId_OnOutOfScopeHomeTenant_ReturnsNotFound()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var admin = CreateMultiTenantAdmin(adminId, homeTenantId: tenantB, tenantA, tenantB);
+        var user = CreateMultiTenantUser(userId, homeTenantId: tenantB, tenantA, tenantB);
 
-        _ids.TryDecrypt("enc-multi").Returns(adminId);
-        _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _ids.TryDecrypt("enc-multi").Returns(userId);
+        _users.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _dataScope
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([tenantA]);
@@ -1093,15 +1093,15 @@ public sealed class UserLandingResolutionServiceTests
     }
 
     [Fact]
-    public async Task GetAdminEffectiveLandingQueryHandler_OmitsTenantContextId_OnPlatformHomedMultiTenantAdmin_ReturnsNotFound()
+    public async Task GetUserEffectiveLandingQueryHandler_OmitsTenantContextId_OnPlatformHomedMultiTenantUser_ReturnsNotFound()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var admin = CreateMultiTenantAdmin(adminId, homeTenantId: null, tenantA, tenantB);
+        var user = CreateMultiTenantUser(userId, homeTenantId: null, tenantA, tenantB);
 
-        _ids.TryDecrypt("enc-multi").Returns(adminId);
-        _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _ids.TryDecrypt("enc-multi").Returns(userId);
+        _users.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _dataScope
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([tenantA]);
@@ -1117,21 +1117,21 @@ public sealed class UserLandingResolutionServiceTests
     }
 
     [Fact]
-    public async Task GetAdminEffectiveLandingQueryHandler_MultiTenantAdminWithInScopeTenantContextId_EvaluatesOnlyTargetTenant()
+    public async Task GetUserEffectiveLandingQueryHandler_MultiTenantUserWithInScopeTenantContextId_EvaluatesOnlyTargetTenant()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var admin = CreateMultiTenantAdmin(adminId, homeTenantId: tenantB, tenantA, tenantB);
+        var user = CreateMultiTenantUser(userId, homeTenantId: tenantB, tenantA, tenantB);
 
-        _ids.TryDecrypt("enc-multi").Returns(adminId);
+        _ids.TryDecrypt("enc-multi").Returns(userId);
         _ids.TryDecrypt("enc-tenant-a").Returns(tenantA);
-        _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _users.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _dataScope
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns([tenantA]);
         _security
-            .ExtractTokenData(admin)
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
                     ["CRM_REP_A", "VENUE_OPS_B"],
@@ -1147,7 +1147,7 @@ public sealed class UserLandingResolutionServiceTests
             .IsDescendantOrSameAsync(tenantB, tenantA, Arg.Any<CancellationToken>())
             .Returns(false);
         _membershipResolver
-            .ResolveAsync(adminId, tenantA, Arg.Any<CancellationToken>())
+            .ResolveAsync(userId, tenantA, Arg.Any<CancellationToken>())
             .Returns(
                 new TenantMembershipSecurityContext(
                     ["CRM_REP_A"],
@@ -1156,11 +1156,11 @@ public sealed class UserLandingResolutionServiceTests
                 )
             );
         _memberships
-            .GetActiveForAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .GetActiveForUserAsync(userId, Arg.Any<CancellationToken>())
             .Returns([
                 new TenantMembership
                 {
-                    UserId = adminId,
+                    UserId = userId,
                     MemberTenantId = tenantA,
                     EffectiveRoleCode = "CRM_REP_A",
                     IsActive = true,
@@ -1168,7 +1168,7 @@ public sealed class UserLandingResolutionServiceTests
             ]);
         _roles
             .GetByCodeForTenantOrSystemAsync("CRM_REP_A", tenantA, Arg.Any<CancellationToken>())
-            .Returns(admin.UserRoles.First(ar => ar.TenantId == tenantA).Role);
+            .Returns(user.UserRoles.First(ar => ar.TenantId == tenantA).Role);
 
         var leadsItem = Leaf("crm-leads", "/crm/leads", CrmWs, "crm.leads");
         var bookingsItem = Leaf("venue-bookings", "/venue/bookings", VenueWs, "venue.bookings");
@@ -1177,7 +1177,7 @@ public sealed class UserLandingResolutionServiceTests
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns([bookingsItem, leadsItem]);
         _sovereignRepo
-            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns((UserPreference?)null);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
@@ -1195,9 +1195,9 @@ public sealed class UserLandingResolutionServiceTests
     }
 
     [Fact]
-    public async Task GetAdminEffectiveLandingQueryHandler_MembershipMode_UsesTargetMembershipPermissions_NotHomePermissions()
+    public async Task GetUserEffectiveLandingQueryHandler_MembershipMode_UsesTargetMembershipPermissions_NotHomePermissions()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenant = Guid.NewGuid();
         var memberTenant = Guid.NewGuid();
 
@@ -1213,18 +1213,18 @@ public sealed class UserLandingResolutionServiceTests
             IsLandingEnforced = true,
             IsActive = true,
         };
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = homeTenant,
-            Username = "member-admin",
+            Username = "member-user",
             Email = "member@scripe.test",
             UserRoles =
             [
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     RoleId = Guid.NewGuid(),
                     TenantId = homeTenant,
                     IsActive = true,
@@ -1244,15 +1244,15 @@ public sealed class UserLandingResolutionServiceTests
             ],
         };
 
-        _ids.TryDecrypt("enc-member").Returns(adminId);
+        _ids.TryDecrypt("enc-member").Returns(userId);
         _ids.TryDecrypt("enc-member-tenant").Returns(memberTenant);
-        _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _users.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _dataScope
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         // Home token has CRM ONLY; does NOT have venue.bookings.view!
         _security
-            .ExtractTokenData(admin)
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
                     ["HOME_CRM"],
@@ -1268,11 +1268,11 @@ public sealed class UserLandingResolutionServiceTests
             .IsDescendantOrSameAsync(homeTenant, memberTenant, Arg.Any<CancellationToken>())
             .Returns(false);
         _memberships
-            .GetActiveForAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .GetActiveForUserAsync(userId, Arg.Any<CancellationToken>())
             .Returns([
                 new TenantMembership
                 {
-                    UserId = adminId,
+                    UserId = userId,
                     MemberTenantId = memberTenant,
                     EffectiveRoleCode = "MEMBER_VENUE",
                     IsActive = true,
@@ -1287,7 +1287,7 @@ public sealed class UserLandingResolutionServiceTests
             .Returns(targetRole);
         // Target membership grants venue.bookings.view (NOT crm.leads.view)
         _membershipResolver
-            .ResolveAsync(adminId, memberTenant, Arg.Any<CancellationToken>())
+            .ResolveAsync(userId, memberTenant, Arg.Any<CancellationToken>())
             .Returns(
                 new TenantMembershipSecurityContext(
                     ["MEMBER_VENUE"],
@@ -1303,7 +1303,7 @@ public sealed class UserLandingResolutionServiceTests
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns([leadsItem, bookingsItem]);
         _sovereignRepo
-            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns((UserPreference?)null);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
@@ -1319,9 +1319,9 @@ public sealed class UserLandingResolutionServiceTests
     }
 
     [Fact]
-    public async Task GetAdminEffectiveLandingQueryHandler_HomeSuperAdminInNonDescendantMembershipTenant_LosesSuperAdminImmunity()
+    public async Task GetUserEffectiveLandingQueryHandler_HomeSuperUserInNonDescendantMembershipTenant_LosesSuperUserImmunity()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenant = Guid.NewGuid();
         var siblingTenant = Guid.NewGuid();
 
@@ -1337,27 +1337,27 @@ public sealed class UserLandingResolutionServiceTests
             IsLandingEnforced = true,
             IsActive = true,
         };
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = homeTenant,
-            IsSuperAdmin = true,
+            IsSuperUser = true,
             Username = "tenant-sa",
             Email = "sa@scripe.test",
             UserRoles = [],
         };
 
-        _ids.TryDecrypt("enc-sa").Returns(adminId);
+        _ids.TryDecrypt("enc-sa").Returns(userId);
         _ids.TryDecrypt("enc-sibling").Returns(siblingTenant);
-        _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _users.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _dataScope
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         _security
-            .ExtractTokenData(admin)
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
-                    ["SUPER_ADMIN"],
+                    ["SUPER_USER"],
                     ["crm.leads.view", "tenants.drill_down"],
                     homeTenant,
                     "",
@@ -1370,11 +1370,11 @@ public sealed class UserLandingResolutionServiceTests
             .IsDescendantOrSameAsync(homeTenant, siblingTenant, Arg.Any<CancellationToken>())
             .Returns(false);
         _memberships
-            .GetActiveForAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .GetActiveForUserAsync(userId, Arg.Any<CancellationToken>())
             .Returns([
                 new TenantMembership
                 {
-                    UserId = adminId,
+                    UserId = userId,
                     MemberTenantId = siblingTenant,
                     EffectiveRoleCode = "TENANT_STAFF",
                     IsActive = true,
@@ -1388,7 +1388,7 @@ public sealed class UserLandingResolutionServiceTests
             )
             .Returns(staffRole);
         _membershipResolver
-            .ResolveAsync(adminId, siblingTenant, Arg.Any<CancellationToken>())
+            .ResolveAsync(userId, siblingTenant, Arg.Any<CancellationToken>())
             .Returns(
                 new TenantMembershipSecurityContext(
                     ["TENANT_STAFF"],
@@ -1404,7 +1404,7 @@ public sealed class UserLandingResolutionServiceTests
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns([leadsItem, bookingsItem]);
         _sovereignRepo
-            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns((UserPreference?)null);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
@@ -1415,35 +1415,35 @@ public sealed class UserLandingResolutionServiceTests
 
         res.IsSuccess.Should().BeTrue();
         res.Value.IsMembershipContext.Should().BeTrue();
-        res.Value.IsTenantSuperAdmin.Should().BeFalse();
-        res.Value.IsPlatformSuperAdmin.Should().BeFalse();
+        res.Value.IsTenantSuperUser.Should().BeFalse();
+        res.Value.IsPlatformSuperUser.Should().BeFalse();
         res.Value.Landing.Route.Should().Be("/venue/bookings");
         res.Value.Landing.SourceReason.Should().Be("RoleEnforced");
     }
 
     [Fact]
-    public async Task GetAdminEffectiveLandingQueryHandler_MembershipMode_NullResolverResult_FailsClosed()
+    public async Task GetUserEffectiveLandingQueryHandler_MembershipMode_NullResolverResult_FailsClosed()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenant = Guid.NewGuid();
         var otherTenant = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = homeTenant,
             Username = "expired-member",
             Email = "expired@scripe.test",
             UserRoles = [],
         };
 
-        _ids.TryDecrypt("enc-exp").Returns(adminId);
+        _ids.TryDecrypt("enc-exp").Returns(userId);
         _ids.TryDecrypt("enc-other").Returns(otherTenant);
-        _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _users.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _dataScope
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         _security
-            .ExtractTokenData(admin)
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
                     ["HOME_CRM"],
@@ -1459,14 +1459,14 @@ public sealed class UserLandingResolutionServiceTests
             .IsDescendantOrSameAsync(homeTenant, otherTenant, Arg.Any<CancellationToken>())
             .Returns(false);
         _membershipResolver
-            .ResolveAsync(adminId, otherTenant, Arg.Any<CancellationToken>())
+            .ResolveAsync(userId, otherTenant, Arg.Any<CancellationToken>())
             .Returns((TenantMembershipSecurityContext?)null);
 
         var leadsItem = Leaf("crm-leads", "/crm/leads", CrmWs, "crm.leads");
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([CrmWs]);
         _menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([leadsItem]);
         _sovereignRepo
-            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns((UserPreference?)null);
 
         var handler = CreateEffectiveLandingHandler(_hierarchy, _membershipResolver, _subStatus);
@@ -1483,7 +1483,7 @@ public sealed class UserLandingResolutionServiceTests
     [Fact]
     public async Task MenuAccessEvaluationService_UnrelatedSiblingInheritToChildrenRole_DoesNotLeakIntoTargetTenant()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var siblingTenantA = Guid.NewGuid();
         var targetTenantB = Guid.NewGuid();
 
@@ -1511,18 +1511,18 @@ public sealed class UserLandingResolutionServiceTests
             IsLandingEnforced = true,
             IsActive = true,
         };
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = targetTenantB,
-            Username = "isolated-admin",
+            Username = "isolated-user",
             Email = "iso@scripe.test",
             UserRoles =
             [
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     RoleId = siblingInheritedRole.Id,
                     TenantId = siblingTenantA,
                     InheritToChildren = true,
@@ -1532,7 +1532,7 @@ public sealed class UserLandingResolutionServiceTests
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     RoleId = targetRole.Id,
                     TenantId = targetTenantB,
                     IsActive = true,
@@ -1543,13 +1543,13 @@ public sealed class UserLandingResolutionServiceTests
 
         var currentUser = CreateCurrentUser(
             tenantId: targetTenantB,
-            isSuperAdmin: false,
-            isSystemProtectedAdmin: false,
+            isSuperUser: false,
+            isSystemProtectedUser: false,
             "crm.leads.view",
             "venue.bookings.view"
         );
-        currentUser.Id.Returns(adminId);
-        _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        currentUser.Id.Returns(userId);
+        _users.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _hierarchy
             .IsDescendantOrSameAsync(siblingTenantA, targetTenantB, Arg.Any<CancellationToken>())
             .Returns(false);
@@ -1567,7 +1567,7 @@ public sealed class UserLandingResolutionServiceTests
             _workspaces,
             _features,
             _roleMenuItems,
-            _admins,
+            _users,
             _permissionCache,
             new MenuAccessEvaluator(),
             _memberships,
@@ -1584,7 +1584,7 @@ public sealed class UserLandingResolutionServiceTests
     [Fact]
     public async Task MenuAccessEvaluationService_VerifiedAncestorInheritToChildrenRole_InheritsIntoChildTenant()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var parentTenant = Guid.NewGuid();
         var childTenant = Guid.NewGuid();
 
@@ -1600,18 +1600,18 @@ public sealed class UserLandingResolutionServiceTests
             IsLandingEnforced = true,
             IsActive = true,
         };
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = parentTenant,
-            Username = "child-drill-admin",
+            Username = "child-drill-user",
             Email = "child@scripe.test",
             UserRoles =
             [
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     RoleId = parentInheritedRole.Id,
                     TenantId = parentTenant,
                     InheritToChildren = true,
@@ -1623,13 +1623,13 @@ public sealed class UserLandingResolutionServiceTests
 
         var currentUser = CreateCurrentUser(
             tenantId: parentTenant,
-            isSuperAdmin: false,
-            isSystemProtectedAdmin: false,
+            isSuperUser: false,
+            isSystemProtectedUser: false,
             "crm.leads.view"
         );
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.ContextTenantId.Returns(childTenant);
-        _admins.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _users.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _hierarchy
             .IsDescendantOrSameAsync(parentTenant, childTenant, Arg.Any<CancellationToken>())
             .Returns(true);
@@ -1644,7 +1644,7 @@ public sealed class UserLandingResolutionServiceTests
             _workspaces,
             _features,
             _roleMenuItems,
-            _admins,
+            _users,
             _permissionCache,
             new MenuAccessEvaluator(),
             _memberships,
@@ -1658,21 +1658,21 @@ public sealed class UserLandingResolutionServiceTests
     }
 
     [Fact]
-    public async Task GetAuthorizedNavigationQueryHandler_PlatformSuperAdminWithMcpClaim_ReturnsTier0ChangePasswordGate()
+    public async Task GetAuthorizedNavigationQueryHandler_PlatformSuperUserWithMcpClaim_ReturnsTier0ChangePasswordGate()
     {
         var currentUser = CreateCurrentUser(
             tenantId: null,
-            isSuperAdmin: true,
-            isSystemProtectedAdmin: false
+            isSuperUser: true,
+            isSystemProtectedUser: false
         );
         currentUser.GetClaim("mcp").Returns("true");
-        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([AdminWs]);
+        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([UserWs]);
         _menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([]);
 
         var handler = new GetAuthorizedNavigationQueryHandler(
             _menuItems,
             _roleMenuItems,
-            _admins,
+            _users,
             _workspaces,
             currentUser,
             _features,
@@ -1703,11 +1703,11 @@ public sealed class UserLandingResolutionServiceTests
         var tenantId = Guid.NewGuid();
         var currentUser = CreateCurrentUser(
             tenantId: tenantId,
-            isSuperAdmin: false,
-            isSystemProtectedAdmin: false,
+            isSuperUser: false,
+            isSystemProtectedUser: false,
             "venue.bookings.view"
         );
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = currentUser.Id!.Value,
             TenantId = tenantId,
@@ -1716,7 +1716,7 @@ public sealed class UserLandingResolutionServiceTests
             MustChangePassword = false,
             UserRoles = [],
         };
-        _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _users.GetWithRolesAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _subStatus
             .GetTenantSubscriptionInfoAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new TenantSubscriptionInfo("PendingPayment", "pro", null, null, 0));
@@ -1728,7 +1728,7 @@ public sealed class UserLandingResolutionServiceTests
         var handler = new GetAuthorizedNavigationQueryHandler(
             _menuItems,
             _roleMenuItems,
-            _admins,
+            _users,
             _workspaces,
             currentUser,
             _features,
@@ -1855,12 +1855,12 @@ public sealed class UserLandingResolutionServiceTests
 
         var currentUser = CreateCurrentUser(
             tenantId: tenantId,
-            isSuperAdmin: false,
-            isSystemProtectedAdmin: false,
+            isSuperUser: false,
+            isSystemProtectedUser: false,
             "crm.leads.view",
             "crm.reports.view"
         );
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = currentUser.Id!.Value,
             TenantId = tenantId,
@@ -1868,7 +1868,7 @@ public sealed class UserLandingResolutionServiceTests
             Email = "crmrep@scripe.test",
             UserRoles = [],
         };
-        _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _users.GetWithRolesAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
         _menuItems
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
@@ -1880,7 +1880,7 @@ public sealed class UserLandingResolutionServiceTests
             _workspaces,
             _features,
             _roleMenuItems,
-            _admins,
+            _users,
             _permissionCache,
             new MenuAccessEvaluator(),
             _memberships,
@@ -1921,20 +1921,20 @@ public sealed class UserLandingResolutionServiceTests
 
         var currentUser = CreateCurrentUser(
             tenantId: tenantId,
-            isSuperAdmin: false,
-            isSystemProtectedAdmin: false,
+            isSuperUser: false,
+            isSystemProtectedUser: false,
             "crm.overview.view",
             "crm.deals.view"
         );
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = currentUser.Id!.Value,
             TenantId = tenantId,
-            Username = "crm-admin",
+            Username = "crm-user",
             Email = "crmadmin@scripe.test",
             UserRoles = [],
         };
-        _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _users.GetWithRolesAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
         _menuItems
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
@@ -1946,7 +1946,7 @@ public sealed class UserLandingResolutionServiceTests
             _workspaces,
             _features,
             _roleMenuItems,
-            _admins,
+            _users,
             _permissionCache,
             new MenuAccessEvaluator(),
             _memberships,
@@ -2036,7 +2036,7 @@ public sealed class UserLandingResolutionServiceTests
             Key = "plugins",
             NameEn = "Plugins",
             NameAr = "الإضافات",
-            Type = global::Identity.Domain.Entities.WorkspaceType.Admin,
+            Type = global::Identity.Domain.Entities.WorkspaceType.User,
             ContextScope = global::Identity.Domain.Entities.WorkspaceContextScope.Both,
             HomeRoute = "/plugins/catalog",
             PlatformHomeRoute = "/plugins/definitions",
@@ -2094,11 +2094,11 @@ public sealed class UserLandingResolutionServiceTests
         var tenantId = Guid.NewGuid();
         var currentUser = CreateCurrentUser(
             tenantId: tenantId,
-            isSuperAdmin: false,
-            isSystemProtectedAdmin: false,
+            isSuperUser: false,
+            isSystemProtectedUser: false,
             "crm.leads.view"
         );
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = currentUser.Id!.Value,
             TenantId = tenantId,
@@ -2106,7 +2106,7 @@ public sealed class UserLandingResolutionServiceTests
             Email = "rep@scripe.test",
             UserRoles = [],
         };
-        _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _users.GetWithRolesAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
 
         var crmOverview = OrderedLeaf("crm-overview", "/crm", CrmWs, "crm.overview", order: 0);
         var crmLeads = OrderedLeaf("crm-leads", "/crm/leads", CrmWs, "crm.leads", order: 1);
@@ -2118,7 +2118,7 @@ public sealed class UserLandingResolutionServiceTests
             order: 2
         );
 
-        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([AdminWs, CrmWs]);
+        _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([UserWs, CrmWs]);
         _menuItems
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns([crmOverview, crmLeads, crmLeadsCreate]);
@@ -2131,7 +2131,7 @@ public sealed class UserLandingResolutionServiceTests
             _ids,
             _pins,
             _roleMenuItems,
-            _admins,
+            _users,
             _permissionCache,
             new MenuAccessEvaluator(),
             _memberships,
@@ -2156,8 +2156,8 @@ public sealed class UserLandingResolutionServiceTests
         var tenantId = Guid.NewGuid();
         var currentUser = CreateCurrentUser(
             tenantId: tenantId,
-            isSuperAdmin: true,
-            isSystemProtectedAdmin: false,
+            isSuperUser: true,
+            isSystemProtectedUser: false,
             "dashboard.view",
             "tenants.view"
         );
@@ -2184,23 +2184,23 @@ public sealed class UserLandingResolutionServiceTests
         var tenantId = Guid.NewGuid();
         var currentUser = CreateCurrentUser(
             tenantId: tenantId,
-            isSuperAdmin: false,
-            isSystemProtectedAdmin: false,
+            isSuperUser: false,
+            isSystemProtectedUser: false,
             "dashboard.view",
             "customer-accounts.view",
             "tenants.view",
             "crm.leads.view",
             "crm.reports.view"
         );
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = currentUser.Id!.Value,
             TenantId = tenantId,
-            Username = "tenant-admin",
+            Username = "tenant-user",
             Email = "tadmin@scripe.test",
             UserRoles = [],
         };
-        _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _users.GetWithRolesAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
 
         var platformOnlyWs = new global::Identity.Domain.Entities.Workspace
         {
@@ -2208,7 +2208,7 @@ public sealed class UserLandingResolutionServiceTests
             Key = "platform-ops",
             NameEn = "Platform Ops",
             NameAr = "عمليات المنصة",
-            Type = global::Identity.Domain.Entities.WorkspaceType.Admin,
+            Type = global::Identity.Domain.Entities.WorkspaceType.User,
             ContextScope = global::Identity.Domain.Entities.WorkspaceContextScope.PlatformOnly,
             HomeRoute = "/platform/health",
             SortOrder = 5,
@@ -2221,25 +2221,25 @@ public sealed class UserLandingResolutionServiceTests
             platformOnlyWs,
             "tenants"
         );
-        var overviewItem = OrderedLeaf("overview", "/overview", AdminWs, "dashboard", order: 0);
+        var overviewItem = OrderedLeaf("overview", "/overview", UserWs, "dashboard", order: 0);
         var usersItem = OrderedLeaf(
-            "admin-users",
+            "user-users",
             "/customer-accounts",
-            AdminWs,
+            UserWs,
             "customer-accounts",
             order: 2
         );
         var tenantsPlatformItem = new global::Identity.Domain.Entities.MenuItem
         {
             Id = Guid.NewGuid(),
-            Slug = "admin-tenants",
+            Slug = "user-tenants",
             NameEn = "Tenants",
             NameAr = "المستأجرون",
             Href = "/tenants",
             Resource = "tenants",
             RequiresPlatformContext = true,
             Order = 1,
-            WorkspaceId = AdminWs.Id,
+            WorkspaceId = UserWs.Id,
             IsActive = true,
         };
 
@@ -2310,7 +2310,7 @@ public sealed class UserLandingResolutionServiceTests
 
         _workspaces
             .GetAllEnabledAsync(Arg.Any<CancellationToken>())
-            .Returns([platformOnlyWs, AdminWs, CrmWs]);
+            .Returns([platformOnlyWs, UserWs, CrmWs]);
         _menuItems
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns([
@@ -2331,7 +2331,7 @@ public sealed class UserLandingResolutionServiceTests
             _workspaces,
             _features,
             _roleMenuItems,
-            _admins,
+            _users,
             _permissionCache,
             new MenuAccessEvaluator(),
             _memberships,
@@ -2365,7 +2365,7 @@ public sealed class UserLandingResolutionServiceTests
 
         var overviewTarget = result.Value.Items.Single(i => i.Route == "/overview");
         overviewTarget.Slug.Should().Be("overview");
-        overviewTarget.WorkspaceKey.Should().Be("admin");
+        overviewTarget.WorkspaceKey.Should().Be("user");
 
         var leadsTarget = result.Value.Items.Single(i => i.Route == "/crm/leads");
         leadsTarget.NameEn.Should().Be("Leads");
@@ -2377,7 +2377,7 @@ public sealed class UserLandingResolutionServiceTests
     [Fact]
     public async Task GetLandingTargetsQueryHandler_InvalidScopeMode_ReturnsValidationError()
     {
-        var currentUser = CreateCurrentUser(null, isSuperAdmin: true);
+        var currentUser = CreateCurrentUser(null, isSuperUser: true);
         var evalService = NSubstitute.Substitute.For<IMenuAccessEvaluationService>();
         var handler = new GetLandingTargetsQueryHandler(evalService, currentUser);
 
@@ -2561,12 +2561,12 @@ public sealed class UserLandingResolutionServiceTests
 
         var currentUser = CreateCurrentUser(
             tenantId: tenantId,
-            isSuperAdmin: false,
-            isSystemProtectedAdmin: false,
+            isSuperUser: false,
+            isSystemProtectedUser: false,
             "crm.leads.view",
             "crm.deals.view"
         );
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = currentUser.Id!.Value,
             TenantId = tenantId,
@@ -2574,7 +2574,7 @@ public sealed class UserLandingResolutionServiceTests
             Email = "crmmgr@scripe.test",
             UserRoles = [],
         };
-        _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _users.GetWithRolesAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
         _menuItems
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
@@ -2586,7 +2586,7 @@ public sealed class UserLandingResolutionServiceTests
             _workspaces,
             _features,
             _roleMenuItems,
-            _admins,
+            _users,
             _permissionCache,
             new MenuAccessEvaluator(),
             _memberships,
@@ -2625,54 +2625,54 @@ public sealed class UserLandingResolutionServiceTests
     {
         var currentUser = CreateCurrentUser(
             tenantId: null,
-            isSuperAdmin: true,
-            isSystemProtectedAdmin: false,
+            isSuperUser: true,
+            isSystemProtectedUser: false,
             "dashboard.view",
             "customer-accounts.view"
         );
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = currentUser.Id!.Value,
             TenantId = null,
-            Username = "platform-admin",
+            Username = "platform-user",
             Email = "padmin@scripe.test",
             UserRoles = [],
         };
-        _admins.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _users.GetWithRolesAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
 
-        // TenantOnly Admin workspace has ContextScope = TenantOnly -> excluded from rail in platform context (!IsIncludedInRail)
+        // TenantOnly User workspace has ContextScope = TenantOnly -> excluded from rail in platform context (!IsIncludedInRail)
         // Even though in tenant_role mode ContextScope != PlatformOnly, IsIncludedInRail guard must block it cleanly.
-        var tenantOnlyAdminWs = new global::Identity.Domain.Entities.Workspace
+        var tenantOnlyUserWs = new global::Identity.Domain.Entities.Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "tenant-only-admin",
-            NameEn = "Tenant Admin Only",
+            Key = "tenant-only-user",
+            NameEn = "Tenant User Only",
             NameAr = "إدارة المستأجر فقط",
-            Type = global::Identity.Domain.Entities.WorkspaceType.Admin,
+            Type = global::Identity.Domain.Entities.WorkspaceType.User,
             ContextScope = global::Identity.Domain.Entities.WorkspaceContextScope.TenantOnly,
             HomeRoute = "/tenant-settings",
             SortOrder = 15,
             IsEnabled = true,
         };
-        var overviewItem = OrderedLeaf("overview", "/overview", AdminWs, "dashboard", order: 0);
+        var overviewItem = OrderedLeaf("overview", "/overview", UserWs, "dashboard", order: 0);
         var usersItem = OrderedLeaf(
-            "admin-users",
+            "user-users",
             "/customer-accounts",
-            AdminWs,
+            UserWs,
             "customer-accounts",
             order: 1
         );
         var tenantOnlyItem = OrderedLeaf(
             "tenant-settings",
             "/tenant-settings",
-            tenantOnlyAdminWs,
+            tenantOnlyUserWs,
             "customer-accounts",
             order: 1
         );
 
         _workspaces
             .GetAllEnabledAsync(Arg.Any<CancellationToken>())
-            .Returns([AdminWs, tenantOnlyAdminWs]);
+            .Returns([UserWs, tenantOnlyUserWs]);
         _menuItems
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns([overviewItem, usersItem, tenantOnlyItem]);
@@ -2683,7 +2683,7 @@ public sealed class UserLandingResolutionServiceTests
             _workspaces,
             _features,
             _roleMenuItems,
-            _admins,
+            _users,
             _permissionCache,
             new MenuAccessEvaluator(),
             _memberships,
@@ -2702,7 +2702,7 @@ public sealed class UserLandingResolutionServiceTests
             result
                 .Value.Workspaces.Select(w => w.WorkspaceKey)
                 .Should()
-                .NotContain("tenant-only-admin");
+                .NotContain("tenant-only-user");
             result.Value.Items.Select(i => i.Route).Should().NotContain("/tenant-settings");
         }
     }

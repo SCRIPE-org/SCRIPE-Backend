@@ -245,7 +245,7 @@ public sealed class HostFramingAndSecurityHeadersTests
     }
 
     [Fact]
-    public void MiddlewarePipeline_MapsMetricsWithPlatformAdminPolicy_AndRunsHangfirePostAuth()
+    public void MiddlewarePipeline_MapsMetricsWithPlatformUserPolicy_AndRunsHangfirePostAuth()
     {
         var repoRoot = Path.GetFullPath(
             Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..")
@@ -261,7 +261,7 @@ public sealed class HostFramingAndSecurityHeadersTests
         var source = File.ReadAllText(pipelinePath);
 
         source.Should().Contain("MapPrometheusScrapingEndpoint(\"/metrics\")");
-        source.Should().Contain(".RequireAuthorization(\"PlatformAdminPolicy\")");
+        source.Should().Contain(".RequireAuthorization(\"PlatformUserPolicy\")");
 
         var authIdx = source.IndexOf("app.UseAuthorization();", StringComparison.Ordinal);
         var bgIdx = source.IndexOf(

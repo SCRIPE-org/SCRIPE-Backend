@@ -23,7 +23,7 @@ public interface IOptionSetRepository : IRepository<OptionSet, Guid>
     ///
     /// <para>
     /// Scope is the ambient tenant filter, which admits the caller's own tenant rows AND
-    /// platform-owned (<c>TenantId == null</c>) ones. For a Super Admin creating a platform set the
+    /// platform-owned (<c>TenantId == null</c>) ones. For a Super User creating a platform set the
     /// ambient tenant is null, so the check collapses to exactly the platform rows -- precisely the
     /// <c>(TenantId, StableKey)</c> pair the index cannot police. For a tenant creating its own set
     /// the check is deliberately one row-set WIDER than the index: a tenant key that shadows a
@@ -47,7 +47,7 @@ public interface IOptionSetRepository : IRepository<OptionSet, Guid>
 
     /// <summary>
     /// Every non-deleted set visible to the caller -- own-tenant plus platform-owned -- ordered for
-    /// an admin list screen.
+    /// a user list screen.
     /// </summary>
     Task<IReadOnlyList<OptionSet>> GetAllVisibleAsync(CancellationToken ct = default);
 }

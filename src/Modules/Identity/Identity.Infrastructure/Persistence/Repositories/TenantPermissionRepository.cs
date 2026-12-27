@@ -30,7 +30,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
     )
     {
         // Must bypass tenant isolation filter — called from TenantPermissionManager
-        // during system-level operations (e.g. admin creating a new tenant where
+        // during system-level operations (e.g. user creating a new tenant where
         // CurrentTenantId is null but we need to query the new tenant's permissions).
         return await _context
             .TenantPermissions.IgnoreQueryFilters()
@@ -240,7 +240,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
                 .AuditLogs.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(a =>
-                    a.EventType == RoleAndAdminSeeder.SecurityPolicyRolloutEventType
+                    a.EventType == RoleAndUserSeeder.SecurityPolicyRolloutEventType
                     && a.TenantId.HasValue
                     && distinctTenantIds.Contains(a.TenantId.Value)
                 )
@@ -251,7 +251,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         foreach (var entry in _context.ChangeTracker.Entries<AuditLog>())
         {
             if (
-                entry.Entity.EventType == RoleAndAdminSeeder.SecurityPolicyRolloutEventType
+                entry.Entity.EventType == RoleAndUserSeeder.SecurityPolicyRolloutEventType
                 && entry.Entity.TenantId is Guid trackedTenantId
             )
             {
@@ -271,7 +271,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
                 new AuditLog
                 {
                     Id = Guid.NewGuid(),
-                    EventType = RoleAndAdminSeeder.SecurityPolicyRolloutEventType,
+                    EventType = RoleAndUserSeeder.SecurityPolicyRolloutEventType,
                     EntityType = nameof(TenantPermission),
                     EntityId = tid.ToString("N"),
                     TenantId = tid,

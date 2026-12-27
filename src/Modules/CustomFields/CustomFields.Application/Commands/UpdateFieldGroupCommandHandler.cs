@@ -57,7 +57,7 @@ public sealed class UpdateFieldGroupCommandHandler
         // Ownership guard: a tenant principal must only mutate its OWN tenant's groups --
         // never a shared platform group (TenantId=null) or another tenant's group. Treat
         // as NotFound to avoid leaking existence -- exact same shape as
-        // UpdateCustomFieldCommandHandler's guard. This is what stops a tenant admin from
+        // UpdateCustomFieldCommandHandler's guard. This is what stops a tenant user from
         // editing a platform-owned group.
         if (_currentUser.TenantId.HasValue)
         {
@@ -66,7 +66,7 @@ public sealed class UpdateFieldGroupCommandHandler
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
         }

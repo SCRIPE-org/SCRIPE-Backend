@@ -41,8 +41,8 @@ public sealed class CrmRecordVisibilityPolicyBoundGrantTests
 
     private ICurrentUser CreateCurrentUser(
         IReadOnlyList<BoundGrant> grants,
-        bool isSuperAdmin = false,
-        bool isSystemProtectedAdmin = false,
+        bool isSuperUser = false,
+        bool isSystemProtectedUser = false,
         params string[] permissions
     )
     {
@@ -50,8 +50,8 @@ public sealed class CrmRecordVisibilityPolicyBoundGrantTests
         user.IsAuthenticated.Returns(true);
         user.Id.Returns(_callerId);
         user.TenantId.Returns(_tenantId);
-        user.IsSuperAdmin.Returns(isSuperAdmin);
-        user.IsSystemProtectedAdmin.Returns(isSystemProtectedAdmin);
+        user.IsSuperUser.Returns(isSuperUser);
+        user.IsSystemProtectedUser.Returns(isSystemProtectedUser);
         user.BoundGrants.Returns(grants);
         user.PermissionRecordScopes.Returns(new Dictionary<string, string>());
         user.HasPermission(Arg.Any<string>())
@@ -239,7 +239,7 @@ public sealed class CrmRecordVisibilityPolicyBoundGrantTests
                 "crm.opportunities.read",
                 _foreignTenantId,
                 RecordScopeKind.TenantAll,
-                "Foreign Admin"
+                "Foreign User"
             ),
             MakeGrant("crm.opportunities.read", _tenantId, RecordScopeKind.Own, "Local Rep"),
         ]);

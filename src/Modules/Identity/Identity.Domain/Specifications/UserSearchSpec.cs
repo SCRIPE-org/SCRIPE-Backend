@@ -5,7 +5,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Specifications;
 
 /// <summary>
-/// Searches <see cref="Admin"/> entities by username, first name, last name, or email without depending on the
+/// Searches <see cref="User"/> entities by username, first name, last name, or email without depending on the
 /// database's default collation for case-insensitive matching. Optional email aliases support equivalent
 /// Unicode and ASCII IDNA domain forms for a complete email query.
 /// </summary>
@@ -35,9 +35,9 @@ public sealed class UserSearchSpec : Specification<global::Identity.Domain.Entit
     }
 
     /// <summary>
-    /// Builds the predicate expression matching admins against the search term and email aliases.
+    /// Builds the predicate expression matching users against the search term and email aliases.
     /// </summary>
-    /// <returns>An expression matching <see cref="Admin"/> entities by profile fields or email aliases.</returns>
+    /// <returns>An expression matching <see cref="User"/> entities by profile fields or email aliases.</returns>
     public override Expression<Func<global::Identity.Domain.Entities.User, bool>> ToExpression() =>
         a =>
             a.Username.ToLower().Contains(_search)

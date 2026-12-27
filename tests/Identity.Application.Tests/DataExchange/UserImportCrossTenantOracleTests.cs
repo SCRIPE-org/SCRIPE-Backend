@@ -15,20 +15,20 @@ namespace Identity.Application.Tests.DataExchange;
 
 /// <summary>
 /// Regression tests ensuring <see cref="UserDataExchangeProvider"/> never exposes cross-tenant or
-/// platform SuperAdmin existence/immutability oracles during bulk import lookups, while still
-/// tracking and persisting legitimate same-tenant administrator updates.
+/// platform SuperUser existence/immutability oracles during bulk import lookups, while still
+/// tracking and persisting legitimate same-tenant operator updates.
 /// </summary>
 public sealed class UserImportCrossTenantOracleTests
 {
     [Fact]
-    public async Task ExecuteChunkAsync_CrossTenantAndSuperAdminTargets_NeverLeakExistenceOrImmutabilityOracles_AndSameTenantUpdatePersists()
+    public async Task ExecuteChunkAsync_CrossTenantAndSuperUserTargets_NeverLeakExistenceOrImmutabilityOracles_AndSameTenantUpdatePersists()
     {
         var tenantAId = Guid.NewGuid();
         var tenantBId = Guid.NewGuid();
         var actorAId = Guid.NewGuid();
-        var tenantAAdminId = Guid.NewGuid();
-        var tenantBAdminId = Guid.NewGuid();
-        var superAdminId = Guid.NewGuid();
+        var tenantAUserId = Guid.NewGuid();
+        var tenantBUserId = Guid.NewGuid();
+        var superUserId = Guid.NewGuid();
 
         await using var db = IdentityTestDbContextFactory.Create(tenantAId);
 
@@ -54,7 +54,7 @@ public sealed class UserImportCrossTenantOracleTests
             Id = Guid.NewGuid(),
             Resource = "users",
             Action = "view",
-            NameEn = "View Admins",
+            NameEn = "View Users",
             IsActive = true,
         };
         db.Permissions.Add(permView);
@@ -120,9 +120,9 @@ public sealed class UserImportCrossTenantOracleTests
             ],
         };
 
-        var sameTenantAdmin = new global::Identity.Domain.Entities.User
+        var sameTenantUser = new global::Identity.Domain.Entities.User
         {
-            Id = tenantAAdminId,
+            Id = tenantAUserId,
             TenantId = tenantAId,
             Username = "alpha_target",
             Email = "target@alpha.club",
@@ -131,10 +131,10 @@ public sealed class UserImportCrossTenantOracleTests
             IsActive = true,
         };
 
-        // Foreign tenant admin whose Username happens to collide with alpha's prefixed format
-        var foreignTenantAdmin = new global::Identity.Domain.Entities.User
+        // Foreign tenant user whose Username happens to collide with alpha's prefixed format
+        var foreignTenantUser = new global::Identity.Domain.Entities.User
         {
-            Id = tenantBAdminId,
+            Id = tenantBUserId,
             TenantId = tenantBId,
             Username = "alpha_foreign_collision",
             Email = "foreign@beta.club",
@@ -142,30 +142,30 @@ public sealed class UserImportCrossTenantOracleTests
             IsActive = true,
         };
 
-        // Platform SuperAdmin (TenantId == null, IsProtected == true)
-        var platformSuperAdmin = new global::Identity.Domain.Entities.User
+        // Platform SuperUser (TenantId == null, IsProtected == true)
+        var platformSuperUser = new global::Identity.Domain.Entities.User
         {
-            Id = superAdminId,
+            Id = superUserId,
             TenantId = null,
             Username = "alpha_super_collision",
             Email = "root@scripe.platform",
             PasswordHash = "HASH",
-            IsSuperAdmin = true,
+            IsSuperUser = true,
             IsProtected = true,
             IsActive = true,
         };
 
-        db.Users.AddRange(actorA, sameTenantAdmin, foreignTenantAdmin, platformSuperAdmin);
+        db.Users.AddRange(actorA, sameTenantUser, foreignTenantUser, platformSuperUser);
         await db.SaveChangesAsync();
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetWithRolesAsync(actorAId, Arg.Any<CancellationToken>()).Returns(actorA);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(actorAId, Arg.Any<CancellationToken>()).Returns(actorA);
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(actorAId);
         currentUser.TenantId.Returns(tenantAId);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
 
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Hash(Arg.Any<string>()).Returns("HASHED");
@@ -177,7 +177,7 @@ public sealed class UserImportCrossTenantOracleTests
         var provider = new UserDataExchangeProvider(
             db,
             roleRepo,
-            adminRepo,
+            userRepo,
             currentUser,
             hasher,
             emailSender,
@@ -186,8 +186,8 @@ public sealed class UserImportCrossTenantOracleTests
             NullLogger<UserDataExchangeProvider>.Instance
         );
 
-        // 1. Update mode targeting SuperAdmin ID, Tenant B ID, and colliding cross-tenant Username must ALL fail identically as RECORD_NOT_FOUND (never PROTECTED_ADMIN_IMMUTABLE),
-        //    while targeting same-tenant Admin ID persists tracked updates!
+        // 1. Update mode targeting SuperUser ID, Tenant B ID, and colliding cross-tenant Username must ALL fail identically as RECORD_NOT_FOUND (never PROTECTED_USER_IMMUTABLE),
+        //    while targeting same-tenant User ID persists tracked updates!
         var updateCtx = new DataExchangeExecutionContext(
             TenantId: tenantAId,
             ActorUserId: actorAId,
@@ -210,29 +210,29 @@ public sealed class UserImportCrossTenantOracleTests
         var updateRows = new[]
         {
             new DataExchangeRowPayload(
-                "Admins",
+                "Users",
                 2,
                 null,
                 new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["Id"] = superAdminId.ToString(),
+                    ["Id"] = superUserId.ToString(),
                     ["FirstName"] = "ProbeSuper",
                 },
                 new()
             ),
             new DataExchangeRowPayload(
-                "Admins",
+                "Users",
                 3,
                 null,
                 new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["Id"] = tenantBAdminId.ToString(),
+                    ["Id"] = tenantBUserId.ToString(),
                     ["FirstName"] = "ProbeTenantB",
                 },
                 new()
             ),
             new DataExchangeRowPayload(
-                "Admins",
+                "Users",
                 4,
                 null,
                 new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
@@ -243,12 +243,12 @@ public sealed class UserImportCrossTenantOracleTests
                 new()
             ),
             new DataExchangeRowPayload(
-                "Admins",
+                "Users",
                 5,
                 null,
                 new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["Id"] = tenantAAdminId.ToString(),
+                    ["Id"] = tenantAUserId.ToString(),
                     ["FirstName"] = "AfterUpdated",
                     ["RoleCodes"] = "ALPHA_STAFF",
                 },
@@ -264,13 +264,13 @@ public sealed class UserImportCrossTenantOracleTests
 
         var sameTenantOutcome = updateRes.Outcomes.Single(o => o.RowNumber == 5);
         sameTenantOutcome.Success.Should().BeTrue();
-        sameTenantOutcome.EntityId.Should().Be(tenantAAdminId);
+        sameTenantOutcome.EntityId.Should().Be(tenantAUserId);
 
         db.ChangeTracker.Clear();
         var reloadedSameTenant = await db
             .Users.IgnoreQueryFilters()
             .Include(a => a.UserRoles)
-            .SingleAsync(a => a.Id == tenantAAdminId);
+            .SingleAsync(a => a.Id == tenantAUserId);
         reloadedSameTenant.FirstName.Should().Be("AfterUpdated");
         reloadedSameTenant
             .UserRoles.Where(ar => !ar.IsDeleted && ar.IsActive)
@@ -280,7 +280,7 @@ public sealed class UserImportCrossTenantOracleTests
             .Which.Should()
             .Be(roleAJunior.Id);
 
-        // 2. Insert mode with cross-tenant email & colliding cross-tenant/SuperAdmin username must not emit DUPLICATE_NATURAL_KEY / PROTECTED_ADMIN_IMMUTABLE / UNIQUE_CONSTRAINT_UNAVAILABLE
+        // 2. Insert mode with cross-tenant email & colliding cross-tenant/SuperOperational username must not emit DUPLICATE_NATURAL_KEY / PROTECTED_USER_IMMUTABLE / UNIQUE_CONSTRAINT_UNAVAILABLE
         var insertCtx = new DataExchangeExecutionContext(
             TenantId: tenantAId,
             ActorUserId: actorAId,
@@ -302,12 +302,12 @@ public sealed class UserImportCrossTenantOracleTests
         var insertRows = new[]
         {
             new DataExchangeRowPayload(
-                "Admins",
+                "Users",
                 2,
                 null,
                 new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["Id"] = superAdminId.ToString(),
+                    ["Id"] = superUserId.ToString(),
                     ["Username"] = "super_collision",
                     ["Email"] = "root@scripe.platform",
                     ["RoleCodes"] = "ALPHA_STAFF",
@@ -315,12 +315,12 @@ public sealed class UserImportCrossTenantOracleTests
                 new()
             ),
             new DataExchangeRowPayload(
-                "Admins",
+                "Users",
                 3,
                 null,
                 new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["Id"] = tenantBAdminId.ToString(),
+                    ["Id"] = tenantBUserId.ToString(),
                     ["Username"] = "beta_user_new",
                     ["Email"] = "foreign@beta.club",
                     ["RoleCodes"] = "ALPHA_STAFF",
@@ -334,7 +334,7 @@ public sealed class UserImportCrossTenantOracleTests
             .Outcomes.Should()
             .OnlyContain(o =>
                 o.Success
-                && o.ErrorCode != "PROTECTED_ADMIN_IMMUTABLE"
+                && o.ErrorCode != "PROTECTED_USER_IMMUTABLE"
                 && o.ErrorCode != "DUPLICATE_NATURAL_KEY"
                 && o.ErrorCode != "UNIQUE_CONSTRAINT_UNAVAILABLE"
             );

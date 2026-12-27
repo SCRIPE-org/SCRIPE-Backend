@@ -36,7 +36,7 @@ public sealed class GetContactByIdQueryHandler
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("party") }]
+                _l["entity.invalidId", new { entity = _l.Entity("contact") }]
             );
         }
         var id = request.Id;
@@ -44,7 +44,7 @@ public sealed class GetContactByIdQueryHandler
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contact"));
         }
 
         return entity.ToResponse(_ids);

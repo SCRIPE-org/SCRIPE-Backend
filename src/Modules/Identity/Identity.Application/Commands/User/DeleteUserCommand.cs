@@ -7,7 +7,7 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Delete admin command (soft delete).
+/// Delete user command (soft delete).
 /// </summary>
 public sealed record DeleteUserCommand(string Id)
     : ICommand,
@@ -18,10 +18,10 @@ public sealed record DeleteUserCommand(string Id)
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when an administrator is deleted.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when an operator is deleted.</summary>
     public string[] CachePrefixesToInvalidate =>
         [
-            "Admin:",
+            "User:",
             "AccountDossier:",
             "UserGroup:",
             "AuthorizedNavigation:",

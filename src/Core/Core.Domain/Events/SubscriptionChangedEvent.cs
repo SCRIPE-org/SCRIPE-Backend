@@ -14,7 +14,7 @@ public sealed record SubscriptionChangedEvent(
     Dictionary<string, string> EffectiveFeatures,
     /// <summary>Status of the subscription (Active, Canceled, PendingPayment, etc.).</summary>
     string SubscriptionStatus = "Active",
-    Guid AssignedByAdminId = default,
+    Guid AssignedByUserId = default,
     List<BundleExpansionDto>? BundleExpansions = null
 ) : DomainEvent
 {

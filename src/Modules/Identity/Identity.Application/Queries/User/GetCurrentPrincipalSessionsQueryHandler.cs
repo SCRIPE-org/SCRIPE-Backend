@@ -46,7 +46,7 @@ public sealed class GetCurrentPrincipalSessionsQueryHandler
         CancellationToken ct
     )
     {
-        var tokens = await _tokenRepository.GetActiveByAdminIdAsync(request.AdminId, ct);
+        var tokens = await _tokenRepository.GetActiveByUserIdAsync(request.UserId, ct);
 
         string? currentTokenHash = null;
         if (!string.IsNullOrEmpty(request.CurrentToken))

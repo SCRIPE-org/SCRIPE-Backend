@@ -35,11 +35,11 @@ public sealed partial class ReopenOpportunityCommandHandler
             return null;
         }
 
-        // PD-1 Non-Bypassable Party Gate:
+        // PD-1 Non-Bypassable Contact Gate:
         if (
             proposalStage != null
             && restoredStage.SortOrder >= proposalStage.SortOrder
-            && !opportunity.PartyId.HasValue
+            && !opportunity.CanonicalContactId.HasValue
         )
         {
             restoredStage = stages

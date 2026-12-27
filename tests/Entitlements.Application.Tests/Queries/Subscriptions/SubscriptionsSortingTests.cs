@@ -111,7 +111,7 @@ public sealed class SubscriptionsSortingTests
             repo,
             resolver,
             ids,
-            FakeCurrentUser.SystemProtectedAdmin()
+            FakeCurrentUser.SystemProtectedUser()
         );
 
         var ascTenant = await handler.Handle(
@@ -234,7 +234,7 @@ public sealed class SubscriptionsSortingTests
             repo,
             ids,
             mapper,
-            FakeCurrentUser.SystemProtectedAdmin()
+            FakeCurrentUser.SystemProtectedUser()
         );
 
         var asc = await handler.Handle(

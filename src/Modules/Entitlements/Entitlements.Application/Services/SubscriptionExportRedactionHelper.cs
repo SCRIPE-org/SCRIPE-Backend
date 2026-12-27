@@ -18,7 +18,7 @@ public static class SubscriptionExportRedactionHelper
 
     /// <summary>
     /// Resolves restricted field keys for the <c>subscriptions</c> resource.
-    /// Returns an empty set when no resolver is supplied or the caller is the protected system admin.
+    /// Returns an empty set when no resolver is supplied or the caller is the protected system user.
     /// </summary>
     public static async Task<IReadOnlySet<string>> ResolveRestrictedFieldsAsync(
         IRestrictedFieldsResolver? resolver,
@@ -26,7 +26,7 @@ public static class SubscriptionExportRedactionHelper
         CancellationToken ct = default
     )
     {
-        if (resolver is null || currentUser?.IsSystemProtectedAdmin == true)
+        if (resolver is null || currentUser?.IsSystemProtectedUser == true)
         {
             return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }

@@ -6,7 +6,7 @@ namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// Inter-module tenant-scoped reader for active assignees (Users and CustomerAccounts) and display names.
-/// Explicitly rejects platform admins (<c>TenantId == null</c>), inactive records, soft-deleted rows,
+/// Explicitly rejects platform users (<c>TenantId == null</c>), inactive records, soft-deleted rows,
 /// and any identity outside <c>tenantId</c>.
 /// </summary>
 public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupReader
@@ -49,7 +49,7 @@ public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupRead
         var results = new List<CrmAssigneeCandidateDto>(clampedLimit);
         var seenIds = new HashSet<Guid>();
 
-        await AppendAdminCandidatesAsync(
+        await AppendUserCandidatesAsync(
             tenantId,
             searchTokens,
             includeEmailInSearch,
@@ -102,7 +102,7 @@ public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupRead
         if (tenantId == Guid.Empty || actorId == Guid.Empty)
             return false;
 
-        var adminExists = await _dbContext
+        var userExists = await _dbContext
             .Users.AsNoTracking()
             .AnyAsync(
                 a =>
@@ -114,7 +114,7 @@ public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupRead
                 ct
             );
 
-        if (adminExists)
+        if (userExists)
             return true;
 
         return await _dbContext
@@ -139,7 +139,7 @@ public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupRead
         if (distinctIds.Count == 0)
             return result;
 
-        var admins = await _dbContext
+        var users = await _dbContext
             .Users.AsNoTracking()
             .Where(a =>
                 a.TenantId != null
@@ -156,7 +156,7 @@ public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupRead
             })
             .ToListAsync(ct);
 
-        foreach (var a in admins)
+        foreach (var a in users)
             result[a.Id] = TenantUserLookupQueryHelper.BuildDisplayName(
                 a.FirstName,
                 a.LastName,
@@ -166,7 +166,7 @@ public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupRead
         var missingIds = distinctIds.Where(id => !result.ContainsKey(id)).ToList();
         if (missingIds.Count > 0)
         {
-            var users = await _dbContext
+            var customerAccounts = await _dbContext
                 .CustomerAccounts.AsNoTracking()
                 .Where(u => u.TenantId == tenantId && !u.IsDeleted && missingIds.Contains(u.Id))
                 .Select(u => new
@@ -178,7 +178,7 @@ public sealed partial class CrmTenantUserLookupReader : ICrmTenantUserLookupRead
                 })
                 .ToListAsync(ct);
 
-            foreach (var u in users)
+            foreach (var u in customerAccounts)
                 result[u.Id] = TenantUserLookupQueryHelper.BuildDisplayName(
                     u.FirstName,
                     u.LastName,

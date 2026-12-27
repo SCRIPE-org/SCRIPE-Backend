@@ -6,7 +6,7 @@ namespace Entitlements.Domain.Entities;
 /// Per-tenant override for a specific feature value.
 /// Takes highest priority in the resolution chain:
 ///   TenantFeatureOverride → EditionFeature → Feature.DefaultValue
-/// Used for custom sales deals, e.g. "Sales deal #1234: give this tenant 500 admins".
+/// Used for custom sales deals, e.g. "Sales deal #1234: give this tenant 500 users".
 /// </summary>
 public class TenantFeatureOverride : AuditableEntity<Guid>
 {

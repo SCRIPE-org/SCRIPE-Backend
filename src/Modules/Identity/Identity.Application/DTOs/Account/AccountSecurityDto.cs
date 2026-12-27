@@ -10,7 +10,7 @@ namespace Identity.Application.DTOs.Account;
 /// <param name="IsTwoFactorEnabled">Whether TOTP two-factor authentication is active.</param>
 /// <param name="BackupCodesRemaining">Number of unused MFA recovery backup codes.</param>
 /// <param name="PasswordLastChangedUtc">UTC timestamp of the last password change, if recorded.</param>
-/// <param name="IsPasswordExpired">Whether the administrator's password has exceeded policy lifetime.</param>
+/// <param name="IsPasswordExpired">Whether the operator's password has exceeded policy lifetime.</param>
 /// <param name="DaysUntilPasswordExpiry">Remaining days before password expiration, if bounded.</param>
 /// <param name="Passkeys">Enrolled WebAuthn/FIDO2 passkey credentials.</param>
 /// <param name="IsSudoElevated">Whether an elevated Sudo window is currently active.</param>
@@ -19,7 +19,7 @@ namespace Identity.Application.DTOs.Account;
 /// <param name="ClientIpAddress">Caller IP address observed on the current request.</param>
 /// <param name="IsClientIpAllowed">Whether the caller's IP matches the configured CIDR allowlist.</param>
 /// <param name="RowVersion">Optimistic concurrency token for the security profile.</param>
-/// <param name="AvailableSsoProviders">Real, active, admin-enabled enterprise SSO providers the caller may link (scope-aware).</param>
+/// <param name="AvailableSsoProviders">Real, active, user-enabled enterprise SSO providers the caller may link (scope-aware).</param>
 public sealed record AccountSecurityDto(
     int SecurityScore,
     bool IsTwoFactorEnabled,

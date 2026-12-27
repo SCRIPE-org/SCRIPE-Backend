@@ -24,7 +24,7 @@ namespace Identity.Application.Tests.Auth;
 /// Unit tests covering single-use server-side tickets (<see cref="ExternalAuthStateStore"/>,
 /// <see cref="TwoFactorPendingTicketService"/>), <see cref="HybridMfaPolicy"/>,
 /// passwordless <see cref="Verify2FACommandHandler"/> / <see cref="Verify2FACommandValidator"/>,
-/// and <see cref="AdminRepository.GetByEmailAsync"/> anonymous-callback tenant resolution.
+/// and <see cref="UserRepository.GetByEmailAsync"/> anonymous-callback tenant resolution.
 /// </summary>
 public sealed class ExternalAuthTicketAndMfaPolicyTests
 {
@@ -58,7 +58,7 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
     {
         var store = new ExternalAuthStateStore(CreateCache());
         var providerId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
 
         var state = await store.CreateAsync(
             new ExternalAuthStateTicket
@@ -69,7 +69,7 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
                 Nonce = "nonce-123",
                 CodeVerifier = "pkce-verifier",
                 RedirectUri = "https://admin.scripe.org/sso/callback",
-                LinkAdminId = adminId,
+                LinkUserId = userId,
             }
         );
 
@@ -77,7 +77,7 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
         first.Should().NotBeNull();
         first!.IdentityProviderId.Should().Be(providerId);
         first.Purpose.Should().Be(ExternalAuthPurposes.Link);
-        first.LinkAdminId.Should().Be(adminId);
+        first.LinkUserId.Should().Be(userId);
         first.Nonce.Should().Be("nonce-123");
 
         var replay = await store.ConsumeAsync(state);
@@ -85,40 +85,40 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
     }
 
     [Fact]
-    public async Task TwoFactorPendingTicketService_AdminAndUserSeparation_AttemptCap_AndSingleUse()
+    public async Task TwoFactorPendingTicketService_UserAndUserSeparation_AttemptCap_AndSingleUse()
     {
         var cache = CreateCache();
         var svc = new TwoFactorPendingTicketService(cache);
-        var adminId = Guid.NewGuid();
         var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
 
-        var adminToken = await svc.IssueAsync(adminId, "oidc", staySignedIn: true);
-        var peeked = await svc.PeekAsync(adminToken);
+        var userToken = await svc.IssueAsync(userId, "oidc", staySignedIn: true);
+        var peeked = await svc.PeekAsync(userToken);
         peeked.Should().NotBeNull();
-        peeked!.AdminId.Should().Be(adminId);
+        peeked!.UserId.Should().Be(userId);
         peeked.CustomerAccountId.Should().BeNull();
         peeked.StaySignedIn.Should().BeTrue();
 
         // Raw token must never appear verbatim in cache: only its SHA-256 hex digest is stored.
-        (await cache.ExistsAsync($"auth:2fa-pending:{adminToken}"))
+        (await cache.ExistsAsync($"auth:2fa-pending:{userToken}"))
             .Should()
             .BeFalse();
-        var expectedHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(adminToken)));
+        var expectedHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(userToken)));
         (await cache.ExistsAsync($"auth:2fa-pending:{expectedHash}")).Should().BeTrue();
 
         // 5 failed attempts destroy the ticket.
         for (var i = 0; i < 5; i++)
-            await svc.RecordFailureAsync(adminToken);
-        (await svc.PeekAsync(adminToken)).Should().BeNull();
-        (await svc.ConsumeAsync(adminToken)).Should().BeNull();
-
-        // User ticket binds UserId (AdminId empty) and consumes once.
-        var userToken = await svc.IssueForCustomerAccountAsync(userId, "user:external");
-        var userConsumed = await svc.ConsumeAsync(userToken);
-        userConsumed.Should().NotBeNull();
-        userConsumed!.AdminId.Should().Be(Guid.Empty);
-        userConsumed.CustomerAccountId.Should().Be(userId);
+            await svc.RecordFailureAsync(userToken);
+        (await svc.PeekAsync(userToken)).Should().BeNull();
         (await svc.ConsumeAsync(userToken)).Should().BeNull();
+
+        // User ticket binds UserId (UserId empty) and consumes once.
+        var customerAccountToken = await svc.IssueForCustomerAccountAsync(customerAccountId, "user:external");
+        var userConsumed = await svc.ConsumeAsync(customerAccountToken);
+        userConsumed.Should().NotBeNull();
+        userConsumed!.UserId.Should().Be(Guid.Empty);
+        userConsumed.CustomerAccountId.Should().Be(customerAccountId);
+        (await svc.ConsumeAsync(customerAccountToken)).Should().BeNull();
     }
 
     [Theory]
@@ -134,9 +134,9 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
         bool expectedRequires2Fa
     )
     {
-        var admin = new global::Identity.Domain.Entities.User { IsTwoFactorEnabled = is2FaEnabled };
+        var user = new global::Identity.Domain.Entities.User { IsTwoFactorEnabled = is2FaEnabled };
         HybridMfaPolicy
-            .RequiresSecondFactor(admin, trustIdpMfa, mfaSatisfied)
+            .RequiresSecondFactor(user, trustIdpMfa, mfaSatisfied)
             .Should()
             .Be(expectedRequires2Fa);
     }
@@ -169,11 +169,11 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
     {
         var cache = CreateCache();
         var pendingTickets = new TwoFactorPendingTicketService(cache);
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "alice",
             Email = "alice@acme.org",
@@ -190,14 +190,14 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
             },
         };
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetByIdTrackedWithTenantAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdTrackedWithTenantAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var tfaService = Substitute.For<ITfaService>();
-        tfaService.VerifyCode(admin.TwoFactorSecret, "654321").Returns(true);
+        tfaService.VerifyCode(user.TwoFactorSecret, "654321").Returns(true);
         tfaService.HashCode("654321").Returns("hash-654321");
 
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
@@ -208,16 +208,16 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
         );
 
         var jwt = Substitute.For<IJwtService>();
-        jwt.GenerateAdminToken(adminId, "alice", tenantId, Arg.Any<string?>(), false)
+        jwt.GenerateUserToken(userId, "alice", tenantId, Arg.Any<string?>(), false)
             .Returns("jwt-ok");
         jwt.GenerateRefreshToken().Returns("refresh-ok");
 
         var sec = Substitute.For<IUserSecurityService>();
-        sec.ExtractTokenData(admin)
+        sec.ExtractTokenData(user)
             .Returns(
                 new DTOs.Auth.TokenGenerationModel(
-                    ["Admin"],
-                    ["admin.read"],
+                    ["User"],
+                    ["user.read"],
                     tenantId,
                     null,
                     new Dictionary<string, List<string>>(),
@@ -227,14 +227,14 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
             );
 
         var handler = new Verify2FACommandHandler(
-            adminRepo,
+            userRepo,
             refreshRepo,
             Substitute.For<IPasswordHasher>(),
             jwt,
             tfaService,
             Substitute.For<IIdentityUnitOfWork>(),
             sec,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IAuditService>(),
             Microsoft.Extensions.Options.Options.Create(
                 new SecurityOptions { MaxFailedAttempts = 3, LockoutMinutes = 15 }
@@ -246,19 +246,19 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
             pendingTickets
         );
 
-        // User-bound ticket cannot redeem on admin Verify2FA.
-        var userToken = await pendingTickets.IssueForCustomerAccountAsync(
+        // User-bound ticket cannot redeem on user Verify2FA.
+        var customerAccountToken = await pendingTickets.IssueForCustomerAccountAsync(
             Guid.NewGuid(),
             "user:external"
         );
         var userReject = await handler.Handle(
-            new Verify2FACommand("", null, "654321", TwoFactorPendingToken: userToken),
+            new Verify2FACommand("", null, "654321", TwoFactorPendingToken: customerAccountToken),
             CancellationToken.None
         );
         userReject.IsSuccess.Should().BeFalse();
 
-        // Admin ticket rejects mismatched Identifier.
-        var pending = await pendingTickets.IssueAsync(adminId, "oidc", staySignedIn: true);
+        // User ticket rejects mismatched Identifier.
+        var pending = await pendingTickets.IssueAsync(userId, "oidc", staySignedIn: true);
         var mismatch = await handler.Handle(
             new Verify2FACommand(
                 "mallory@evil.com",
@@ -276,7 +276,7 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
             CancellationToken.None
         );
         wrongCode.IsSuccess.Should().BeFalse();
-        admin.FailedLoginAttempts.Should().Be(1);
+        user.FailedLoginAttempts.Should().Be(1);
 
         // Valid TOTP succeeds without a password, sets persistent refresh lifetime, resets failures, and blocks replay.
         var ok = await handler.Handle(
@@ -291,7 +291,7 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
         (persistedRefresh.ExpiresAt - persistedRefresh.CreatedAt)
             .TotalDays.Should()
             .BeGreaterThan(6.5);
-        admin.FailedLoginAttempts.Should().Be(0);
+        user.FailedLoginAttempts.Should().Be(0);
 
         var replay = await handler.Handle(
             new Verify2FACommand("", null, "654321", TwoFactorPendingToken: pending),
@@ -301,7 +301,7 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
     }
 
     [Fact]
-    public async Task AdminRepository_GetByEmailAsync_FindsTenantAdminInAnonymousContext_AndExcludesSoftDeleted()
+    public async Task UserRepository_GetByEmailAsync_FindsTenantUserInAnonymousContext_AndExcludesSoftDeleted()
     {
         var tenantId = Guid.NewGuid();
         var dbName = Guid.NewGuid().ToString("N");
@@ -356,7 +356,7 @@ public sealed class ExternalAuthTicketAndMfaPolicyTests
         found.Tenant.Should().NotBeNull();
 
         (await repo.GetByEmailAsync("deleted@ahly.club", tenantId)).Should().BeNull();
-        // Null tenantId strictly scopes to platform admins (TenantId == null) — never leaks tenant admins.
+        // Null tenantId strictly scopes to platform users (TenantId == null) — never leaks tenant users.
         (await repo.GetByEmailAsync("coach@ahly.club", tenantId: null))
             .Should()
             .BeNull();

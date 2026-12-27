@@ -90,19 +90,19 @@ public static class CrmReferenceValidationHelper
         return isValid ? null : Error.Validation(errorCode, errorMessage);
     }
 
-    public static async Task<Result<(Guid AccountId, Guid PartyId)>> ResolveTenantAccountAsync(
+    public static async Task<Result<(Guid AccountId, Guid CanonicalContactId)>> ResolveTenantAccountAsync(
         Guid tenantId,
-        Guid accountOrPartyId,
-        ICrmAccountPartyRefRepository? accountRepository,
+        Guid accountOrContactId,
+        ICrmAccountContactRefRepository? accountRepository,
         CancellationToken ct
     )
     {
         if (accountRepository == null)
         {
-            return Result<(Guid, Guid)>.Success((accountOrPartyId, Guid.Empty));
+            return Result<(Guid, Guid)>.Success((accountOrContactId, Guid.Empty));
         }
 
-        var byId = await accountRepository.GetByIdAsync(accountOrPartyId, ct);
+        var byId = await accountRepository.GetByIdAsync(accountOrContactId, ct);
         if (byId != null)
         {
             if (byId.IsDeleted || byId.TenantId != tenantId)
@@ -112,13 +112,13 @@ public static class CrmReferenceValidationHelper
                     "The specified customer account does not belong to the active workspace."
                 );
             }
-            return Result<(Guid, Guid)>.Success((byId.Id, byId.PartyId));
+            return Result<(Guid, Guid)>.Success((byId.Id, byId.CanonicalContactId));
         }
 
-        var byParty = await accountRepository.GetByPartyIdAsync(accountOrPartyId, ct);
-        if (byParty != null && !byParty.IsDeleted && byParty.TenantId == tenantId)
+        var byContact = await accountRepository.GetByContactIdAsync(accountOrContactId, ct);
+        if (byContact != null && !byContact.IsDeleted && byContact.TenantId == tenantId)
         {
-            return Result<(Guid, Guid)>.Success((byParty.Id, byParty.PartyId));
+            return Result<(Guid, Guid)>.Success((byContact.Id, byContact.CanonicalContactId));
         }
 
         return Error.Validation(
@@ -128,18 +128,18 @@ public static class CrmReferenceValidationHelper
     }
 
     public static async Task<
-        Result<(Guid PersonPartyId, Guid? ContactRefId, Guid? PrimaryAccountId)>
-    > ResolveTenantContactOrPartyAsync(
+        Result<(Guid PersonContactId, Guid? ContactRefId, Guid? PrimaryAccountId)>
+    > ResolveTenantContactOrContactAsync(
         Guid tenantId,
-        Guid contactOrPartyId,
-        ICrmContactPartyRefRepository? contactRepository,
-        ICrmContactDirectoryReadService? partyReadService,
+        Guid contactOrContactId,
+        ICrmPersonContactRefRepository? contactRepository,
+        ICrmContactDirectoryReadService? contactReadService,
         CancellationToken ct
     )
     {
         if (contactRepository != null)
         {
-            var contactById = await contactRepository.GetByIdAsync(contactOrPartyId, ct);
+            var contactById = await contactRepository.GetByIdAsync(contactOrContactId, ct);
             if (contactById != null)
             {
                 if (contactById.IsDeleted || contactById.TenantId != tenantId)
@@ -151,14 +151,14 @@ public static class CrmReferenceValidationHelper
                 }
 
                 return Result.Success<(
-                    Guid PersonPartyId,
+                    Guid PersonContactId,
                     Guid? ContactRefId,
                     Guid? PrimaryAccountId
-                )>((contactById.PersonPartyId, contactById.Id, contactById.PrimaryAccountId));
+                )>((contactById.PersonContactId, contactById.Id, contactById.PrimaryAccountId));
             }
 
-            var contactByPerson = await contactRepository.GetByPersonPartyIdAsync(
-                contactOrPartyId,
+            var contactByPerson = await contactRepository.GetByPersonContactIdAsync(
+                contactOrContactId,
                 ct
             );
             if (contactByPerson != null)
@@ -172,12 +172,12 @@ public static class CrmReferenceValidationHelper
                 }
 
                 return Result.Success<(
-                    Guid PersonPartyId,
+                    Guid PersonContactId,
                     Guid? ContactRefId,
                     Guid? PrimaryAccountId
                 )>(
                     (
-                        contactByPerson.PersonPartyId,
+                        contactByPerson.PersonContactId,
                         contactByPerson.Id,
                         contactByPerson.PrimaryAccountId
                     )
@@ -185,13 +185,13 @@ public static class CrmReferenceValidationHelper
             }
         }
 
-        if (partyReadService != null)
+        if (contactReadService != null)
         {
-            var summary = await partyReadService.GetContactSummaryAsync(contactOrPartyId, ct);
+            var summary = await contactReadService.GetContactSummaryAsync(contactOrContactId, ct);
             if (summary != null && summary.IsActive)
             {
                 return Result.Success<(
-                    Guid PersonPartyId,
+                    Guid PersonContactId,
                     Guid? ContactRefId,
                     Guid? PrimaryAccountId
                 )>((summary.ContactId, null, null));
@@ -204,18 +204,18 @@ public static class CrmReferenceValidationHelper
         );
     }
 
-    public static async Task<Result<Guid>> ResolveTenantPartyAsync(
+    public static async Task<Result<Guid>> ResolveTenantContactAsync(
         Guid tenantId,
-        Guid partyOrRefId,
-        ICrmContactDirectoryReadService? partyReadService,
-        ICrmAccountPartyRefRepository? accountRepository,
-        ICrmContactPartyRefRepository? contactRepository,
+        Guid contactOrRefId,
+        ICrmContactDirectoryReadService? contactReadService,
+        ICrmAccountContactRefRepository? accountRepository,
+        ICrmPersonContactRefRepository? contactRepository,
         CancellationToken ct
     )
     {
-        if (partyReadService != null)
+        if (contactReadService != null)
         {
-            var summary = await partyReadService.GetContactSummaryAsync(partyOrRefId, ct);
+            var summary = await contactReadService.GetContactSummaryAsync(contactOrRefId, ct);
             if (summary != null && summary.IsActive)
             {
                 return Result<Guid>.Success(summary.ContactId);
@@ -224,39 +224,39 @@ public static class CrmReferenceValidationHelper
 
         if (accountRepository != null)
         {
-            var accRef = await accountRepository.GetByIdAsync(partyOrRefId, ct);
+            var accRef = await accountRepository.GetByIdAsync(contactOrRefId, ct);
             if (accRef != null)
             {
                 if (accRef.IsDeleted || accRef.TenantId != tenantId)
                 {
                     return Error.Validation(
-                        "CRM_INVALID_PARTY_ID",
-                        "The specified party or account does not belong to the active workspace."
+                        "CRM_INVALID_CONTACT_ID",
+                        "The specified contact or account does not belong to the active workspace."
                     );
                 }
-                return Result<Guid>.Success(accRef.PartyId);
+                return Result<Guid>.Success(accRef.CanonicalContactId);
             }
         }
 
         if (contactRepository != null)
         {
-            var contactRef = await contactRepository.GetByIdAsync(partyOrRefId, ct);
+            var contactRef = await contactRepository.GetByIdAsync(contactOrRefId, ct);
             if (contactRef != null)
             {
                 if (contactRef.IsDeleted || contactRef.TenantId != tenantId)
                 {
                     return Error.Validation(
-                        "CRM_INVALID_PARTY_ID",
-                        "The specified party or contact does not belong to the active workspace."
+                        "CRM_INVALID_CONTACT_ID",
+                        "The specified contact or contact does not belong to the active workspace."
                     );
                 }
-                return Result<Guid>.Success(contactRef.PersonPartyId);
+                return Result<Guid>.Success(contactRef.PersonContactId);
             }
         }
 
         return Error.Validation(
-            "CRM_INVALID_PARTY_ID",
-            "The specified customer account or contact party was not found in the active workspace."
+            "CRM_INVALID_CONTACT_ID",
+            "The specified customer account or contact contact was not found in the active workspace."
         );
     }
 }

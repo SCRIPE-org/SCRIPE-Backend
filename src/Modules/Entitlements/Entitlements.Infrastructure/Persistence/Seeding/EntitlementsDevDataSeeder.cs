@@ -36,8 +36,8 @@ public partial class EntitlementsDevDataSeeder : IModuleDevDataSeeder
         // ── 3. Tier 2 Tenant Plans & Feature Definitions ──────────────────────
         await SeedTier2PlansAndFeaturesAsync(context, logger, ct);
 
-        // ── 5. Tier 2 User Subscriptions ──────────────────────────────────────
-        await SeedUserSubscriptionsAsync(context, logger, ct);
+        // ── 5. Tier 2 Customer Account Subscriptions ──────────────────────────────────────
+        await SeedCustomerAccountSubscriptionsAsync(context, logger, ct);
 
         // ── 6. Tenant Payment Gateways ────────────────────────────────────────
         await SeedTenantPaymentGatewaysAsync(context, logger, ct);
@@ -549,13 +549,13 @@ public partial class EntitlementsDevDataSeeder : IModuleDevDataSeeder
         logger.LogInformation("Seeded Tier 2 Tenant Plans, Prices, and Feature Definitions");
     }
 
-    private static async Task SeedUserSubscriptionsAsync(
+    private static async Task SeedCustomerAccountSubscriptionsAsync(
         EntitlementsDbContext context,
         ILogger logger,
         CancellationToken ct
     )
     {
-        if (await context.UserSubscriptions.IgnoreQueryFilters().AnyAsync(ct))
+        if (await context.CustomerAccountSubscriptions.IgnoreQueryFilters().AnyAsync(ct))
         {
             return;
         }
@@ -575,15 +575,15 @@ public partial class EntitlementsDevDataSeeder : IModuleDevDataSeeder
             return;
         }
 
-        var subs = new List<UserSubscription>
+        var subs = new List<CustomerAccountSubscription>
         {
             new()
             {
                 Id = Guid.NewGuid(),
-                UserId = DevSeedConstants.AthleteOmarContactId,
+                CustomerAccountId = DevSeedConstants.AthleteOmarContactId,
                 TenantId = DevSeedConstants.AhlyTenantId,
                 TenantPlanId = ahlyYouthPlan.Id,
-                Status = UserSubscriptionStatus.Active,
+                Status = CustomerAccountSubscriptionStatus.Active,
                 StartedAt = DateTime.UtcNow.AddMonths(-2),
                 ExpiresAt = DateTime.UtcNow.AddMonths(10),
                 CreatedAt = DateTime.UtcNow.AddMonths(-2),
@@ -591,10 +591,10 @@ public partial class EntitlementsDevDataSeeder : IModuleDevDataSeeder
             new()
             {
                 Id = Guid.NewGuid(),
-                UserId = DevSeedConstants.CoachTarekContactId,
+                CustomerAccountId = DevSeedConstants.CoachTarekContactId,
                 TenantId = DevSeedConstants.AhlyTenantId,
                 TenantPlanId = ahlyProPlan.Id,
-                Status = UserSubscriptionStatus.Active,
+                Status = CustomerAccountSubscriptionStatus.Active,
                 StartedAt = DateTime.UtcNow.AddMonths(-5),
                 ExpiresAt = DateTime.UtcNow.AddMonths(7),
                 CreatedAt = DateTime.UtcNow.AddMonths(-5),
@@ -602,19 +602,19 @@ public partial class EntitlementsDevDataSeeder : IModuleDevDataSeeder
             new()
             {
                 Id = Guid.NewGuid(),
-                UserId = DevSeedConstants.PhysioSarahContactId,
+                CustomerAccountId = DevSeedConstants.PhysioSarahContactId,
                 TenantId = DevSeedConstants.FalconTenantId,
                 TenantPlanId = falconPlan.Id,
-                Status = UserSubscriptionStatus.Active,
+                Status = CustomerAccountSubscriptionStatus.Active,
                 StartedAt = DateTime.UtcNow.AddMonths(-3),
                 ExpiresAt = DateTime.UtcNow.AddMonths(9),
                 CreatedAt = DateTime.UtcNow.AddMonths(-3),
             },
         };
 
-        await context.UserSubscriptions.AddRangeAsync(subs, ct);
+        await context.CustomerAccountSubscriptions.AddRangeAsync(subs, ct);
         await context.SaveChangesAsync(ct);
-        logger.LogInformation("Seeded {Count} Tier 2 User Subscriptions", subs.Count);
+        logger.LogInformation("Seeded {Count} Tier 2 Customer Account Subscriptions", subs.Count);
     }
 
     private static async Task SeedTenantPaymentGatewaysAsync(

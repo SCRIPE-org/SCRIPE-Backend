@@ -16,7 +16,7 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Hardened handler for <see cref="DisableCustomerAccount2FACommand"/>: requires current password plus serialized
 /// TOTP (with replay defense) or backup code when self-disabling, enforces mandatory tenant/edition
-/// MFA policy, logs security audit events, and revokes active user sessions (<c>MED-05</c>).
+/// MFA policy, logs security audit events, and revokes active customer account sessions (<c>MED-05</c>).
 /// </summary>
 public sealed class DisableCustomerAccount2FACommandHandler
     : IRequestHandler<DisableCustomerAccount2FACommand, Result<bool>>
@@ -116,44 +116,44 @@ public sealed class DisableCustomerAccount2FACommandHandler
             ct
         );
         var trackedFromTenantQuery = trackedUser is not null;
-        var user =
+        var customerAccount =
             trackedUser
             ?? await _customerAccountRepository.GetByIdAsync(request.CustomerAccountId, ct);
-        if (user == null || user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
+        if (customerAccount == null || customerAccount.IsDeleted || !customerAccount.IsActive || !customerAccount.IsAccountActivated)
             return Result.Failure<bool>(
                 Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"))
             );
 
-        if (user.Tenant is { IsActive: false } or { IsDeleted: true } or { IsSuspended: true })
+        if (customerAccount.Tenant is { IsActive: false } or { IsDeleted: true } or { IsSuspended: true })
             return Result.Failure<bool>(
                 Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"])
             );
 
-        if (_currentUser.TenantId.HasValue && user.TenantId != _currentUser.TenantId.Value)
+        if (_currentUser.TenantId.HasValue && customerAccount.TenantId != _currentUser.TenantId.Value)
             return Result.Failure<bool>(
                 Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"))
             );
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+        if (customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow)
         {
             return Result.Failure<bool>(
                 Error.Unauthorized(
                     ErrorCodes.AccountLocked,
-                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, customerAccount.LockoutEnd)
                 )
             );
         }
 
         if (
-            !string.IsNullOrEmpty(user.PasswordHash)
+            !string.IsNullOrEmpty(customerAccount.PasswordHash)
             && (
                 string.IsNullOrEmpty(request.Password)
-                || !_passwordHasher.Verify(request.Password, user.PasswordHash)
+                || !_passwordHasher.Verify(request.Password, customerAccount.PasswordHash)
             )
         )
         {
             await AccountLockoutRecordingHelper.RecordCustomerAccountFailureAsync(
-                user,
+                customerAccount,
                 "Invalid password during customer account 2FA disable",
                 _securityPolicyService,
                 _unitOfWork,
@@ -167,14 +167,14 @@ public sealed class DisableCustomerAccount2FACommandHandler
             );
         }
 
-        if (!user.IsTwoFactorEnabled)
+        if (!customerAccount.IsTwoFactorEnabled)
             return Result.Failure<bool>(
                 Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"])
             );
 
         if (_securityPolicyService is not null)
         {
-            var tenantId = user.TenantId != Guid.Empty ? user.TenantId : (Guid?)null;
+            var tenantId = customerAccount.TenantId != Guid.Empty ? customerAccount.TenantId : (Guid?)null;
             var policy = await _securityPolicyService.GetEffectivePolicyAsync(tenantId, ct);
             if (policy.Mfa.Require2FA)
             {
@@ -197,7 +197,7 @@ public sealed class DisableCustomerAccount2FACommandHandler
 
         var usedBackupCode = false;
         var totpStatus = await TotpVerificationGuard.VerifyAndTrackCustomerAccountTotpAsync(
-            user,
+            customerAccount,
             code,
             _tfaService,
             _distributedCache,
@@ -214,7 +214,7 @@ public sealed class DisableCustomerAccount2FACommandHandler
         }
         else if (
             totpStatus != TotpVerificationStatus.Valid
-            && user.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode)
+            && customerAccount.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode)
         )
         {
             usedBackupCode = true;
@@ -222,8 +222,8 @@ public sealed class DisableCustomerAccount2FACommandHandler
         else if (totpStatus != TotpVerificationStatus.Valid)
         {
             await AccountLockoutRecordingHelper.RecordCustomerAccountFailureAsync(
-                user,
-                "Invalid 2FA code during user 2FA disable",
+                customerAccount,
+                "Invalid 2FA code during customer account 2FA disable",
                 _securityPolicyService,
                 _unitOfWork,
                 _auditService,
@@ -236,20 +236,20 @@ public sealed class DisableCustomerAccount2FACommandHandler
             );
         }
 
-        user.IsTwoFactorEnabled = false;
-        user.TwoFactorSecret = null;
-        user.BackupCodesJson = null;
-        user.LastTwoFactorCodeUsed = null;
-        user.LastTwoFactorCodeUsedAt = null;
-        user.ResetFailedAttempts();
+        customerAccount.IsTwoFactorEnabled = false;
+        customerAccount.TwoFactorSecret = null;
+        customerAccount.BackupCodesJson = null;
+        customerAccount.LastTwoFactorCodeUsed = null;
+        customerAccount.LastTwoFactorCodeUsedAt = null;
+        customerAccount.ResetFailedAttempts();
         if (!trackedFromTenantQuery)
-            _customerAccountRepository.Update(user);
+            _customerAccountRepository.Update(customerAccount);
 
         if (_refreshTokenRepository is not null)
         {
             await _refreshTokenRepository.RevokeAllForCustomerAccountAsync(
-                user.Id,
-                "User 2FA disabled — sessions revoked",
+                customerAccount.Id,
+                "Customer account 2FA disabled — sessions revoked",
                 ct
             );
         }
@@ -257,7 +257,7 @@ public sealed class DisableCustomerAccount2FACommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
 
         if (_revocationCache is not null)
-            await _revocationCache.MarkRevokedAsync(user.Id, ct);
+            await _revocationCache.MarkRevokedAsync(customerAccount.Id, ct);
 
         if (_auditService is not null)
         {
@@ -266,8 +266,8 @@ public sealed class DisableCustomerAccount2FACommandHandler
                 JsonSerializer.Serialize(
                     new
                     {
-                        UserId = user.Id,
-                        Username = user.Username,
+                        CustomerAccountId = customerAccount.Id,
+                        Username = customerAccount.Username,
                         ActorId = _currentUser.Id,
                         IsSelf = true,
                         UsedBackupCode = usedBackupCode,

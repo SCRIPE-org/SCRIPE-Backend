@@ -15,7 +15,7 @@ namespace Contacts.Application.Queries;
 public sealed class GetContactProfileByIdQueryHandler
     : IRequestHandler<GetContactProfileByIdQuery, Result<ContactProfileResponse>>
 {
-    private readonly IContactRepository _parties;
+    private readonly IContactRepository _contacts;
     private readonly IPersonProfileRepository _people;
     private readonly IOrganizationProfileRepository _organizations;
     private readonly IIdEncryptionService _idEncryption;
@@ -24,7 +24,7 @@ public sealed class GetContactProfileByIdQueryHandler
     private readonly ILocalizer _localizer;
 
     public GetContactProfileByIdQueryHandler(
-        IContactRepository parties,
+        IContactRepository contacts,
         IPersonProfileRepository people,
         IOrganizationProfileRepository organizations,
         IIdEncryptionService idEncryption,
@@ -33,7 +33,7 @@ public sealed class GetContactProfileByIdQueryHandler
         ILocalizer localizer
     )
     {
-        _parties = parties;
+        _contacts = contacts;
         _people = people;
         _organizations = organizations;
         _idEncryption = idEncryption;
@@ -58,27 +58,27 @@ public sealed class GetContactProfileByIdQueryHandler
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _localizer["entity.invalidId", new { entity = _localizer.Entity("party") }]
+                _localizer["entity.invalidId", new { entity = _localizer.Entity("contact") }]
             );
         }
 
-        var party = await _parties.GetByIdAsync(contactId, ct);
-        if (party is null || party.IsDeleted || party.TenantId != tenantId)
+        var contact = await _contacts.GetByIdAsync(contactId, ct);
+        if (contact is null || contact.IsDeleted || contact.TenantId != tenantId)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("party"));
+            return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("contact"));
         }
 
-        var partyRestrictions = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+        var contactRestrictions = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
             "contacts",
             ct
         );
-        var displayName = partyRestrictions.Contains(nameof(party.DisplayName))
+        var displayName = contactRestrictions.Contains(nameof(contact.DisplayName))
             ? null
-            : party.DisplayName;
+            : contact.DisplayName;
 
-        if (party.Type == ContactType.Person)
+        if (contact.Type == ContactType.Person)
         {
-            if (!_currentUser.HasPermissionForTenant("person-profiles.view", party.TenantId))
+            if (!_currentUser.HasPermissionForTenant("person-profiles.view", contact.TenantId))
             {
                 return Error.Forbidden(
                     ErrorCodes.Forbidden,
@@ -86,10 +86,10 @@ public sealed class GetContactProfileByIdQueryHandler
                 );
             }
 
-            var person = await _people.GetByContactIdAsync(party.Id, ct);
-            if (person is null || person.TenantId != party.TenantId)
+            var person = await _people.GetByContactIdAsync(contact.Id, ct);
+            if (person is null || person.TenantId != contact.TenantId)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("partyProfile"));
+                return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("contactProfile"));
             }
 
             var personRestrictions = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
@@ -122,23 +122,23 @@ public sealed class GetContactProfileByIdQueryHandler
                     ? null
                     : (person.FamilyName ?? person.LastName);
             return new ContactProfileResponse(
-                _idEncryption.Encrypt(party.Id),
-                party.Type.ToString(),
+                _idEncryption.Encrypt(contact.Id),
+                contact.Type.ToString(),
                 displayName,
                 fullName,
                 null,
-                party.RowVersion,
+                contact.RowVersion,
                 givenName,
                 middleNames,
                 familyName,
-                party.CreatedAt,
-                party.ModifiedAt ?? person.ModifiedAt
+                contact.CreatedAt,
+                contact.ModifiedAt ?? person.ModifiedAt
             );
         }
 
         if (
-            party.Type != ContactType.Organization
-            || !_currentUser.HasPermissionForTenant("organization-profiles.view", party.TenantId)
+            contact.Type != ContactType.Organization
+            || !_currentUser.HasPermissionForTenant("organization-profiles.view", contact.TenantId)
         )
         {
             return Error.Forbidden(
@@ -147,10 +147,10 @@ public sealed class GetContactProfileByIdQueryHandler
             );
         }
 
-        var organization = await _organizations.GetByContactIdAsync(party.Id, ct);
-        if (organization is null || organization.TenantId != party.TenantId)
+        var organization = await _organizations.GetByContactIdAsync(contact.Id, ct);
+        if (organization is null || organization.TenantId != contact.TenantId)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("partyProfile"));
+            return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("contactProfile"));
         }
 
         var organizationRestrictions = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
@@ -169,17 +169,17 @@ public sealed class GetContactProfileByIdQueryHandler
         }
 
         return new ContactProfileResponse(
-            _idEncryption.Encrypt(party.Id),
-            party.Type.ToString(),
+            _idEncryption.Encrypt(contact.Id),
+            contact.Type.ToString(),
             displayName,
             null,
             legalName,
-            party.RowVersion,
+            contact.RowVersion,
             null,
             null,
             null,
-            party.CreatedAt,
-            party.ModifiedAt ?? organization.ModifiedAt
+            contact.CreatedAt,
+            contact.ModifiedAt ?? organization.ModifiedAt
         );
     }
 }

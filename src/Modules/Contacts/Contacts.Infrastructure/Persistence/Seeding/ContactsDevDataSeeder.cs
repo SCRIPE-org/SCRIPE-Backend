@@ -24,7 +24,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
     public int Order => 40;
 
     /// <summary>
-    /// Seeds deterministic multi-tenant Contacts records and SCRIPE internal demo parties.
+    /// Seeds deterministic multi-tenant Contacts records and SCRIPE internal demo contacts.
     /// </summary>
     /// <param name="serviceProvider">The root application service provider.</param>
     /// <param name="ct">A cancellation token.</param>
@@ -42,7 +42,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         // ═════════════════════════════════════════════════════════════════════
 
         // Shared Coach: Captain Tarek El-Sayed (Ahly + City FC)
-        await SeedPartyPersonAsync(
+        await SeedContactPersonAsync(
             context,
             DevSeedConstants.CoachTarekContactId,
             DevSeedConstants.AhlyTenantId,
@@ -62,7 +62,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         );
 
         // Shared Physio: Dr. Sarah Jenkins (Falcon + Apex)
-        await SeedPartyPersonAsync(
+        await SeedContactPersonAsync(
             context,
             DevSeedConstants.PhysioSarahContactId,
             DevSeedConstants.FalconTenantId,
@@ -82,7 +82,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         );
 
         // Shared Parent: Farouk Abdel-Rahman (Ahly + Falcon)
-        await SeedPartyPersonAsync(
+        await SeedContactPersonAsync(
             context,
             DevSeedConstants.ParentFaroukContactId,
             DevSeedConstants.AhlyTenantId,
@@ -103,7 +103,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         );
 
         // Shared Youth Athlete: Omar Farouk (Ahly + Falcon)
-        await SeedPartyPersonAsync(
+        await SeedContactPersonAsync(
             context,
             DevSeedConstants.AthleteOmarContactId,
             DevSeedConstants.AhlyTenantId,
@@ -123,9 +123,9 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         );
 
         // Shared Vendor Organization: ProSport Equipment LLC (Ahly + City FC)
-        await SeedPartyOrganizationAsync(
+        await SeedContactOrganizationAsync(
             context,
-            DevSeedConstants.VendorProSportPartyId,
+            DevSeedConstants.VendorProSportContactId,
             DevSeedConstants.AhlyTenantId,
             "ProSport Equipment LLC / شركة بروسبورت الدولية للمعدات",
             "ProSport International Gear LLC",
@@ -140,9 +140,9 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         );
 
         // Arab Contractors FC Flagship Coaches (Ahmed Hassan, Omar, Karim, Tarek)
-        await SeedPartyPersonAsync(
+        await SeedContactPersonAsync(
             context,
-            DevSeedConstants.AcfcCoachAhmedHassanPartyId,
+            DevSeedConstants.AcfcCoachAhmedHassanContactId,
             DevSeedConstants.ArabContractorsTenantId,
             "Coach Ahmed Hassan / كابتن أحمد حسن",
             "Ahmed",
@@ -159,9 +159,9 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             ct
         );
 
-        await SeedPartyPersonAsync(
+        await SeedContactPersonAsync(
             context,
-            DevSeedConstants.AcfcCoachOmarPartyId,
+            DevSeedConstants.AcfcCoachOmarContactId,
             DevSeedConstants.ArabContractorsTenantId,
             "Coach Omar Gamal / كابتن عمر جمال",
             "Omar",
@@ -178,9 +178,9 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             ct
         );
 
-        await SeedPartyPersonAsync(
+        await SeedContactPersonAsync(
             context,
-            DevSeedConstants.AcfcCoachKarimPartyId,
+            DevSeedConstants.AcfcCoachKarimContactId,
             DevSeedConstants.ArabContractorsTenantId,
             "Coach Karim Mustafa / كابتن كريم مصطفى",
             "Karim",
@@ -197,9 +197,9 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             ct
         );
 
-        await SeedPartyPersonAsync(
+        await SeedContactPersonAsync(
             context,
-            DevSeedConstants.AcfcCoachTarekPartyId,
+            DevSeedConstants.AcfcCoachTarekContactId,
             DevSeedConstants.ArabContractorsTenantId,
             "Coach Tarek El-Ashry / كابتن طارق العشري",
             "Tarek",
@@ -321,7 +321,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var p in ahlyPersons)
         {
-            await SeedPartyPersonAsync(
+            await SeedContactPersonAsync(
                 context,
                 p.ContactId,
                 DevSeedConstants.AhlyTenantId,
@@ -338,7 +338,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         }
 
         // Ahly Organizations
-        await SeedPartyOrganizationAsync(
+        await SeedContactOrganizationAsync(
             context,
             new Guid("4e5f6a7b-8c93-4899-8001-c9d0e1f2a3b4"),
             DevSeedConstants.AhlyTenantId,
@@ -351,7 +351,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             ct
         );
 
-        await SeedPartyOrganizationAsync(
+        await SeedContactOrganizationAsync(
             context,
             new Guid("5f6a7b8c-9d04-4900-9112-d0e1f2a3b4c5"),
             DevSeedConstants.AhlyTenantId,
@@ -433,7 +433,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var p in cityPersons)
         {
-            await SeedPartyPersonAsync(
+            await SeedContactPersonAsync(
                 context,
                 p.ContactId,
                 DevSeedConstants.CityTenantId,
@@ -449,7 +449,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             );
         }
 
-        await SeedPartyOrganizationAsync(
+        await SeedContactOrganizationAsync(
             context,
             new Guid("1f2a3b4c-5d60-4566-9778-d6e7f8a9b0c1"),
             DevSeedConstants.CityTenantId,
@@ -468,9 +468,9 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         // ═════════════════════════════════════════════════════════════════════
         // 4. DESERT FALCONS CLUB DIRECTORY (Dubai, UAE)
         // ═════════════════════════════════════════════════════════════════════
-        await SeedPartyPersonAsync(
+        await SeedContactPersonAsync(
             context,
-            DevSeedConstants.CoachKarimPartyId,
+            DevSeedConstants.CoachKarimContactId,
             DevSeedConstants.FalconTenantId,
             "Coach Karim Mostafa / كريم مصطفى - مدرب البادل",
             "Karim",
@@ -546,7 +546,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var p in falconPersons)
         {
-            await SeedPartyPersonAsync(
+            await SeedContactPersonAsync(
                 context,
                 p.ContactId,
                 DevSeedConstants.FalconTenantId,
@@ -562,7 +562,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             );
         }
 
-        await SeedPartyOrganizationAsync(
+        await SeedContactOrganizationAsync(
             context,
             new Guid("6e7f8a9b-0c15-4011-8223-c1d2e3f4a5b6"),
             DevSeedConstants.FalconTenantId,
@@ -575,7 +575,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             ct
         );
 
-        await SeedPartyOrganizationAsync(
+        await SeedContactOrganizationAsync(
             context,
             new Guid("7f8a9b0c-1d26-4122-9334-d2e3f4a5b6c7"),
             DevSeedConstants.FalconTenantId,
@@ -657,7 +657,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var p in apexPersons)
         {
-            await SeedPartyPersonAsync(
+            await SeedContactPersonAsync(
                 context,
                 p.ContactId,
                 DevSeedConstants.ApexTenantId,
@@ -673,7 +673,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             );
         }
 
-        await SeedPartyOrganizationAsync(
+        await SeedContactOrganizationAsync(
             context,
             new Guid("3f4a5b6c-7d82-4788-9990-d8e9f0a1b2c3"),
             DevSeedConstants.ApexTenantId,
@@ -746,7 +746,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
 
         foreach (var p in commPersons)
         {
-            await SeedPartyPersonAsync(
+            await SeedContactPersonAsync(
                 context,
                 p.ContactId,
                 DevSeedConstants.CommunityTenantId,
@@ -762,7 +762,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             );
         }
 
-        await SeedPartyOrganizationAsync(
+        await SeedContactOrganizationAsync(
             context,
             new Guid("8e9f0a1b-2c37-4233-8445-c3d4e5f6a7b8"),
             DevSeedConstants.CommunityTenantId,
@@ -872,11 +872,11 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             : null;
 
         // ═════════════════════════════════════════════════════════════════════
-        // 8.6. SCRIPE INTERNAL TENANT DEMO PARTIES
+        // 8.6. SCRIPE INTERNAL TENANT DEMO CONTACTS
         // ═════════════════════════════════════════════════════════════════════
         if (scripeTenant is not null)
         {
-            await SeedScripeDemoPartiesAsync(context, scripeTenant.Id, logger, ct);
+            await SeedScripeDemoContactsAsync(context, scripeTenant.Id, logger, ct);
         }
         else
         {
@@ -886,16 +886,16 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         }
 
         // ═════════════════════════════════════════════════════════════════════
-        // 9. RECOMPUTE & INITIALIZE PARTY TENANT USAGE COUNTERS
+        // 9. RECOMPUTE & INITIALIZE CONTACT TENANT USAGE COUNTERS
         // ═════════════════════════════════════════════════════════════════════
         foreach (var tenantId in DevSeedConstants.AllTenantIds)
         {
-            await UpsertPartyTenantUsageAsync(context, tenantId, ct);
+            await UpsertContactTenantUsageAsync(context, tenantId, ct);
         }
 
         if (scripeTenant is not null)
         {
-            await UpsertPartyTenantUsageAsync(context, scripeTenant.Id, ct);
+            await UpsertContactTenantUsageAsync(context, scripeTenant.Id, ct);
         }
         await context.SaveChangesAsync(ct);
 
@@ -904,7 +904,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         );
     }
 
-    private static async Task UpsertPartyTenantUsageAsync(
+    private static async Task UpsertContactTenantUsageAsync(
         ContactsDbContext context,
         Guid tenantId,
         CancellationToken ct
@@ -929,7 +929,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         }
     }
 
-    private static async Task SeedPartyPersonAsync(
+    private static async Task SeedContactPersonAsync(
         ContactsDbContext context,
         Guid contactId,
         Guid tenantId,
@@ -955,7 +955,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         if (existing != null)
             return;
 
-        var party = new Contact
+        var contact = new Contact
         {
             Id = contactId,
             TenantId = tenantId,
@@ -963,7 +963,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             DisplayName = displayName,
             CreatedAt = DateTime.UtcNow.AddMonths(-12),
         };
-        await context.Contacts.AddAsync(party, ct);
+        await context.Contacts.AddAsync(contact, ct);
 
         var person = new PersonProfile
         {
@@ -1032,7 +1032,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         await context.SaveChangesAsync(ct);
     }
 
-    private static async Task SeedPartyOrganizationAsync(
+    private static async Task SeedContactOrganizationAsync(
         ContactsDbContext context,
         Guid contactId,
         Guid tenantId,
@@ -1056,7 +1056,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
         if (existing != null)
             return;
 
-        var orgParty = new Contact
+        var orgContact = new Contact
         {
             Id = contactId,
             TenantId = tenantId,
@@ -1064,7 +1064,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             DisplayName = displayName,
             CreatedAt = DateTime.UtcNow.AddMonths(-15),
         };
-        await context.Contacts.AddAsync(orgParty, ct);
+        await context.Contacts.AddAsync(orgContact, ct);
 
         var org = new OrganizationProfile
         {
@@ -1143,7 +1143,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 .ToListAsync(ct)
         ).ToHashSet();
 
-        var existingPartyIds = (
+        var existingContactIds = (
             await context.Contacts.IgnoreQueryFilters().Select(p => p.Id).ToListAsync(ct)
         ).ToHashSet();
         var duplicateConfigs = new[]
@@ -1153,7 +1153,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             {
                 TenantId = DevSeedConstants.AhlyTenantId,
                 PrimaryContactId = DevSeedConstants.AthleteOmarContactId,
-                DuplicateContactId = DevSeedConstants.DuplicateOmarPartyId,
+                DuplicateContactId = DevSeedConstants.DuplicateOmarContactId,
                 DisplayName = "Omar F. Abdel-Rahman / عمر ف. عبد الرحمن",
                 GivenName = "Omar F.",
                 FamilyName = "Abdel-Rahman",
@@ -1383,7 +1383,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             if (existingCandidateIds.Contains(dup.DuplicateContactId))
                 continue;
 
-            if (!existingPartyIds.Contains(dup.PrimaryContactId))
+            if (!existingContactIds.Contains(dup.PrimaryContactId))
             {
                 logger.LogWarning(
                     "Skipping ContactMergeCandidate for PrimaryContactId {Id} because it does not exist in Contacts.",
@@ -1392,7 +1392,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 continue;
             }
 
-            var dupParty = new Contact
+            var dupContact = new Contact
             {
                 Id = dup.DuplicateContactId,
                 TenantId = dup.TenantId,
@@ -1400,7 +1400,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 DisplayName = dup.DisplayName,
                 CreatedAt = DateTime.UtcNow.AddMonths(-4),
             };
-            await context.Contacts.AddAsync(dupParty, ct);
+            await context.Contacts.AddAsync(dupContact, ct);
 
             var dupPerson = new PersonProfile
             {
@@ -1607,7 +1607,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                     "Dokki Community Racquet League",
                     "Mohandessin Fitness Society",
                     "Zayed Sports District Alliance",
-                    "New Administrative Capital Sports Hub",
+                    "New Operational Capital Sports Hub",
                     "Madinaty Athletic Union",
                     "Rehab Sports Federation",
                     "Shorouk City Junior League",
@@ -2320,7 +2320,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                     "Badr Industrial Zone Football League",
                     "10th of Ramadan Contractors Sports Club",
                     "Sadat City Engineering Sports Union",
-                    "New Administrative Capital Football Cup",
+                    "New Operational Capital Football Cup",
                     "Ain Sokhna Coastal Retreat Sports",
                     "Suez Canal Contractors Athletic Club",
                     "Ismailia Engineering Youth Academy",
@@ -2350,14 +2350,14 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             ),
         };
 
-        var allParties = new List<Contact>();
+        var allContacts = new List<Contact>();
         var allPeople = new List<PersonProfile>();
         var allOrgs = new List<OrganizationProfile>();
         var allContactPoints = new List<ContactPoint>();
         var allRoles = new List<ContactRole>();
         var allRelationships = new List<ContactRelationship>();
 
-        var existingPartyIds = (
+        var existingContactIds = (
             await context.Contacts.IgnoreQueryFilters().Select(p => p.Id).ToListAsync(ct)
         ).ToHashSet();
 
@@ -2373,7 +2373,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             for (int i = 1; i <= 300; i++)
             {
                 var contactId = DevSeedConstants.CreateDeterministicGuid(td.TenantId, "person", i);
-                if (existingPartyIds.Contains(contactId))
+                if (existingContactIds.Contains(contactId))
                     continue;
 
                 bool isMinor = i <= 80;
@@ -2394,7 +2394,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 string primaryEmail = $"{given.ToLower()}.{family.ToLower()}_{i}@{td.EmailDomain}";
                 string altEmail = $"{given.ToLower()}.personal_{i}@gmail.com";
 
-                allParties.Add(
+                allContacts.Add(
                     new Contact
                     {
                         Id = contactId,
@@ -2626,7 +2626,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             // Seed 80 Guardian Relationships per tenant (Parent index i+80 is guardian of Minor index i)
             for (int i = 1; i <= 80; i++)
             {
-                var minorPartyId = DevSeedConstants.CreateDeterministicGuid(
+                var minorContactId = DevSeedConstants.CreateDeterministicGuid(
                     td.TenantId,
                     "person",
                     i
@@ -2643,7 +2643,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                         Id = Guid.NewGuid(),
                         TenantId = td.TenantId,
                         SourceContactId = guardianContactId,
-                        TargetContactId = minorPartyId,
+                        TargetContactId = minorContactId,
                         RelationshipType = ContactRelationshipType.Guardian,
                         ValidFrom = DateTime.UtcNow.AddYears(-8),
                         CreatedAt = DateTime.UtcNow.AddMonths(-11),
@@ -2654,7 +2654,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             // Seed 40 EmergencyContact Relationships for parents (Parent index i -> Adult index i+80)
             for (int i = 81; i <= 120; i++)
             {
-                var parentPartyId = DevSeedConstants.CreateDeterministicGuid(
+                var parentContactId = DevSeedConstants.CreateDeterministicGuid(
                     td.TenantId,
                     "person",
                     i
@@ -2670,7 +2670,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                     {
                         Id = Guid.NewGuid(),
                         TenantId = td.TenantId,
-                        SourceContactId = parentPartyId,
+                        SourceContactId = parentContactId,
                         TargetContactId = emergencyContactId,
                         RelationshipType = ContactRelationshipType.EmergencyContact,
                         ValidFrom = DateTime.UtcNow.AddYears(-5),
@@ -2706,8 +2706,8 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             // Seed 50 Organizations per tenant
             for (int i = 1; i <= td.OrgNames.Length; i++)
             {
-                var orgPartyId = DevSeedConstants.CreateDeterministicGuid(td.TenantId, "org", i);
-                if (existingPartyIds.Contains(orgPartyId))
+                var orgContactId = DevSeedConstants.CreateDeterministicGuid(td.TenantId, "org", i);
+                if (existingContactIds.Contains(orgContactId))
                     continue;
 
                 var orgName = td.OrgNames[i - 1];
@@ -2717,10 +2717,10 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                 string orgEmail = $"info@org-{i}.{td.EmailDomain}";
                 string billingEmail = $"billing@org-{i}.{td.EmailDomain}";
 
-                allParties.Add(
+                allContacts.Add(
                     new Contact
                     {
-                        Id = orgPartyId,
+                        Id = orgContactId,
                         TenantId = td.TenantId,
                         Type = ContactType.Organization,
                         DisplayName = orgName,
@@ -2733,7 +2733,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                     {
                         Id = Guid.NewGuid(),
                         TenantId = td.TenantId,
-                        ContactId = orgPartyId,
+                        ContactId = orgContactId,
                         LegalName = orgName,
                         TaxId = taxId,
                         CreatedAt = DateTime.UtcNow.AddMonths(-12),
@@ -2746,7 +2746,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                     {
                         Id = Guid.NewGuid(),
                         TenantId = td.TenantId,
-                        ContactId = orgPartyId,
+                        ContactId = orgContactId,
                         Type = ContactPointType.Phone,
                         Value = orgPhone,
                         IsPrimary = true,
@@ -2759,7 +2759,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                     {
                         Id = Guid.NewGuid(),
                         TenantId = td.TenantId,
-                        ContactId = orgPartyId,
+                        ContactId = orgContactId,
                         Type = ContactPointType.Phone,
                         Value = hotlinePhone,
                         IsPrimary = false,
@@ -2772,7 +2772,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                     {
                         Id = Guid.NewGuid(),
                         TenantId = td.TenantId,
-                        ContactId = orgPartyId,
+                        ContactId = orgContactId,
                         Type = ContactPointType.Email,
                         Value = orgEmail,
                         IsPrimary = false,
@@ -2785,7 +2785,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                     {
                         Id = Guid.NewGuid(),
                         TenantId = td.TenantId,
-                        ContactId = orgPartyId,
+                        ContactId = orgContactId,
                         Type = ContactPointType.Email,
                         Value = billingEmail,
                         IsPrimary = false,
@@ -2798,7 +2798,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                     {
                         Id = Guid.NewGuid(),
                         TenantId = td.TenantId,
-                        ContactId = orgPartyId,
+                        ContactId = orgContactId,
                         RoleType =
                             (i % 3 == 0) ? ContactRoleType.Partner
                             : (i % 3 == 1) ? ContactRoleType.Vendor
@@ -2813,7 +2813,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                     {
                         Id = Guid.NewGuid(),
                         TenantId = td.TenantId,
-                        ContactId = orgPartyId,
+                        ContactId = orgContactId,
                         RoleType = ContactRoleType.Booker,
                         ValidFrom = DateTime.UtcNow.AddYears(-2),
                         CreatedAt = DateTime.UtcNow.AddYears(-2),
@@ -2825,7 +2825,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
                     {
                         Id = Guid.NewGuid(),
                         TenantId = td.TenantId,
-                        ContactId = orgPartyId,
+                        ContactId = orgContactId,
                         RoleType = ContactRoleType.Payer,
                         ValidFrom = DateTime.UtcNow.AddYears(-2),
                         CreatedAt = DateTime.UtcNow.AddYears(-2),
@@ -2834,9 +2834,9 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             }
         }
 
-        if (allParties.Count > 0)
+        if (allContacts.Count > 0)
         {
-            await context.Contacts.AddRangeAsync(allParties, ct);
+            await context.Contacts.AddRangeAsync(allContacts, ct);
             await context.PersonProfiles.AddRangeAsync(allPeople, ct);
             await context.OrganizationProfiles.AddRangeAsync(allOrgs, ct);
             await context.ContactPoints.AddRangeAsync(allContactPoints, ct);
@@ -2845,7 +2845,7 @@ public partial class ContactsDevDataSeeder : IModuleDevDataSeeder
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
                 "Seeded {Count} expanded multi-tenant contacts, 750 relationship links, and 7000+ contact points ✅",
-                allParties.Count
+                allContacts.Count
             );
         }
     }

@@ -6,10 +6,10 @@ namespace Core.Application.Abstractions;
 /// </summary>
 public interface IAuditHubSubscriptionRegistry
 {
-    AuditHubAuthorizationRevision CaptureAuthorizationRevision(Guid adminId);
+    AuditHubAuthorizationRevision CaptureAuthorizationRevision(Guid userId);
 
     Task<bool> TryAddAuthorizedSubscriptionAsync(
-        Guid adminId,
+        Guid userId,
         string connectionId,
         string groupName,
         AuditHubAuthorizationRevision revision,
@@ -25,7 +25,7 @@ public interface IAuditHubSubscriptionRegistry
 
     Task RemoveConnectionAsync(string connectionId);
 
-    void RequestAdminRevocation(Guid adminId);
+    void RequestUserRevocation(Guid userId);
 
     void RequestAllRevocation();
 }
@@ -36,5 +36,5 @@ public interface IAuditHubSubscriptionRegistry
 /// </summary>
 public readonly record struct AuditHubAuthorizationRevision(
     long GlobalRevision,
-    long AdminRevision
+    long UserRevision
 );

@@ -7,7 +7,7 @@ namespace Identity.Application.Queries.Menu;
 
 /// <summary>
 /// Query to get menu items, authorized routes, descriptors, workspace groups, and resolved landing
-/// for the current authenticated admin.
+/// for the current authenticated user.
 /// When WorkspaceKey is null → returns full single-pass bootstrap response.
 /// When WorkspaceKey is set → returns only that workspace's menu tree (JIT workspace fetch).
 /// </summary>

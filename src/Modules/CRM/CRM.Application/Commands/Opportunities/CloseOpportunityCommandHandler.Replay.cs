@@ -37,10 +37,10 @@ public sealed partial class CloseOpportunityCommandHandler
 
         if (request.Outcome == OpportunityStatus.Won)
         {
-            if (!opportunity.PartyId.HasValue)
+            if (!opportunity.CanonicalContactId.HasValue)
             {
                 return Error.Validation(
-                    "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                    "CRM_OPPORTUNITY_CONTACT_REQUIRED",
                     "A verified Customer Account or Contact must be linked before advancing to Proposal, closing Won, or requesting fulfillment."
                 );
             }
@@ -83,7 +83,7 @@ public sealed partial class CloseOpportunityCommandHandler
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     OpportunityId = opportunity.Id,
-                    PartyId = opportunity.PartyId,
+                    CanonicalContactId = opportunity.CanonicalContactId,
                     ActivityKind = SalesActivityKind.ClosedWon,
                     Summary = $"Opportunity Closed Won: {opportunity.Title}",
                     BodyText = closeNotes,
@@ -307,7 +307,7 @@ public sealed partial class CloseOpportunityCommandHandler
             ApprovalEvidenceRef = request.ApprovalEvidenceRef?.Trim(),
             request.ProvisioningTenantName,
             request.ProvisioningTenantCode,
-            request.ProvisioningAdminEmail,
+            request.ProvisioningUserEmail,
             request.ProvisioningEditionId,
             request.ProvisioningSubscriptionType,
         };

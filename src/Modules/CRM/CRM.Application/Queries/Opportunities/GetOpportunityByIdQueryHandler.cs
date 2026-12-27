@@ -21,8 +21,8 @@ public sealed class GetOpportunityByIdQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
-    private readonly Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? _partyReadService;
-    private readonly ICrmAccountPartyRefRepository? _accountRepository;
+    private readonly Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? _contactReadService;
+    private readonly ICrmAccountContactRefRepository? _accountRepository;
     private readonly Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? _userLookupReader;
     private readonly Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader? _teamLookupReader;
 
@@ -32,8 +32,8 @@ public sealed class GetOpportunityByIdQueryHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
-        Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? partyReadService = null,
-        ICrmAccountPartyRefRepository? accountRepository = null,
+        Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? contactReadService = null,
+        ICrmAccountContactRefRepository? accountRepository = null,
         Core.Application.Abstractions.Crm.ICrmTenantUserLookupReader? userLookupReader = null,
         Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader? teamLookupReader = null
     )
@@ -43,7 +43,7 @@ public sealed class GetOpportunityByIdQueryHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
-        _partyReadService = partyReadService;
+        _contactReadService = contactReadService;
         _accountRepository = accountRepository;
         _userLookupReader = userLookupReader;
         _teamLookupReader = teamLookupReader;
@@ -73,7 +73,7 @@ public sealed class GetOpportunityByIdQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.opportunities.read")
         )
         {
@@ -118,7 +118,7 @@ public sealed class GetOpportunityByIdQueryHandler
             await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForOpportunitiesAsync(
                 tenantId.Value,
                 [opportunity],
-                _partyReadService,
+                _contactReadService,
                 _accountRepository,
                 _opportunityRepository,
                 _userLookupReader,

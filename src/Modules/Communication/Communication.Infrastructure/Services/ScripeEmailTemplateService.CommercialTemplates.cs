@@ -56,7 +56,7 @@ public sealed partial class ScripeEmailTemplateService
                     + qrBlock
                     + Button(safePaymentUrl, "Complete Payment →")
                     + LinkFallback(safePaymentUrl)
-                    + Muted("If you didn't expect this email, please contact your administrator."),
+                    + Muted("If you didn't expect this email, please contact your operator."),
                 logoUrl,
                 preheader: $"Complete your {H(editionName)} payment to activate your plan."
             )
@@ -93,7 +93,7 @@ public sealed partial class ScripeEmailTemplateService
                         "💡 Upgrading keeps everything exactly as you've set it up — your data, your team, your configuration.",
                         tone
                     )
-                    + Muted("Contact your administrator to upgrade your plan."),
+                    + Muted("Contact your operator to upgrade your plan."),
                 logoUrl,
                 preheader: $"{H(editionName)}: {H(daysRemaining)} day(s) remaining in your trial."
             )
@@ -106,7 +106,7 @@ public sealed partial class ScripeEmailTemplateService
     )
     {
         var tenantName = GetOrDefault(data, "TenantName", "Your Workspace");
-        var adminName = GetOrDefault(data, "AdminName", "there", "UserName");
+        var userName = GetOrDefault(data, "UserName", "there", "UserName");
         var subdomain = GetOrDefault(data, "Subdomain", "—");
         var safeLoginUrl = SafeUrl(data, "LoginUrl");
         var editionName = GetOrDefault(data, "EditionName", "Free");
@@ -116,7 +116,7 @@ public sealed partial class ScripeEmailTemplateService
             Page(
                 "Welcome to SCRIPE! 🎉",
                 "Your workspace is live — let's get started",
-                P($"Hi {Strong(H(adminName))},")
+                P($"Hi {Strong(H(userName))},")
                     + P(
                         $"Your workspace {Em(H(tenantName))} is ready. You're on the {Em(H(editionName))} plan — no credit card required."
                     )
@@ -133,7 +133,7 @@ public sealed partial class ScripeEmailTemplateService
                     + Steps(
                         ("Sign in", "Use your email and password to log in."),
                         ("Explore", "Tour the dashboard and discover what SCRIPE can do."),
-                        ("Invite your team", "Add teammates from the Admin panel.")
+                        ("Invite your team", "Add teammates from the User panel.")
                     )
                     + Muted("Need help? Reply to this email or visit our support centre."),
                 logoUrl,
@@ -147,7 +147,7 @@ public sealed partial class ScripeEmailTemplateService
         string? logoUrl
     )
     {
-        var adminName = GetOrDefault(data, "AdminName", "there", "UserName");
+        var userName = GetOrDefault(data, "UserName", "there", "UserName");
         var tenantName = GetOrDefault(data, "TenantName", "Your Workspace");
         var editionName = GetOrDefault(data, "EditionName", "Subscription");
         var safeCheckoutUrl = SafeUrl(data, "CheckoutUrl", "PaymentUrl");
@@ -160,7 +160,7 @@ public sealed partial class ScripeEmailTemplateService
             Page(
                 "You're almost there! 💳",
                 "One step away from your workspace",
-                P($"Hi {Strong(H(adminName))},")
+                P($"Hi {Strong(H(userName))},")
                     + P(
                         $"Your workspace {Em(H(tenantName))} has been created. Complete the payment below to activate your {Em(H(editionName))} subscription:"
                     )
@@ -196,7 +196,7 @@ public sealed partial class ScripeEmailTemplateService
         string? logoUrl
     )
     {
-        var adminName = GetOrDefault(data, "AdminName", "there", "UserName");
+        var userName = GetOrDefault(data, "UserName", "there", "UserName");
         var tenantName = GetOrDefault(data, "TenantName", "Your Workspace");
         var editionName = GetOrDefault(data, "EditionName", "Subscription");
         var subdomain = GetOrDefault(data, "Subdomain", "—");
@@ -227,7 +227,7 @@ public sealed partial class ScripeEmailTemplateService
             Page(
                 "You're in! Your workspace is live 🚀",
                 "Payment confirmed — everything is ready",
-                P($"Hi {Strong(H(adminName))},")
+                P($"Hi {Strong(H(userName))},")
                     + P(
                         $"Great news! Your payment was confirmed and your {Em(H(editionName))} workspace {Em(H(tenantName))} is now fully active."
                     )
@@ -237,7 +237,7 @@ public sealed partial class ScripeEmailTemplateService
                     + Steps(
                         ("Sign in", "Use the credentials you created during signup."),
                         ("Configure", "Set up your workspace profile and branding."),
-                        ("Invite", "Add your team members from the Admin panel.")
+                        ("Invite", "Add your team members from the User panel.")
                     )
                     + Muted("A payment receipt will be emailed separately. Need help? We're here."),
                 logoUrl,
@@ -251,7 +251,7 @@ public sealed partial class ScripeEmailTemplateService
         string? logoUrl
     )
     {
-        var adminName = GetOrDefault(data, "AdminName", "there", "UserName");
+        var userName = GetOrDefault(data, "UserName", "there", "UserName");
         var tenantName = GetOrDefault(data, "TenantName", "Your Organization");
         var editionName = GetOrDefault(data, "EditionName", "Enterprise");
         var email = GetOrDefault(data, "Email", "—");
@@ -261,7 +261,7 @@ public sealed partial class ScripeEmailTemplateService
             Page(
                 "We'll be in touch soon! 📬",
                 "Our sales team has your request",
-                P($"Hi {Strong(H(adminName))},")
+                P($"Hi {Strong(H(userName))},")
                     + P(
                         $"Thanks for your interest in {Em(H(editionName))} for {Em(H(tenantName))}. Our sales team will reach out to {Em(H(email))} within 1–2 business days to discuss your requirements."
                     )

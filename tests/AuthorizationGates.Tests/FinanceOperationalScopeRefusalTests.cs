@@ -49,11 +49,11 @@ public sealed class FinanceOperationalScopeRefusalTests
             .ForTenant(TenantA)
             .WithPermissions(ReceivablesView);
         var scope = DeniedScopeResolver();
-        var partyId = Guid.NewGuid();
-        var parties = PartyReaderFor(partyId);
+        var contactId = Guid.NewGuid();
+        var contacts = ContactReaderFor(contactId);
         var cmd = new IssueCustomerInvoiceCommand(
-            _enc.Encrypt(partyId),
-            _enc.Encrypt(partyId),
+            _enc.Encrypt(contactId),
+            _enc.Encrypt(contactId),
             null,
             null,
             null,
@@ -66,7 +66,7 @@ public sealed class FinanceOperationalScopeRefusalTests
             "inv-key-1"
         );
 
-        var forbidden = await BuildIssueInvoiceHandler(callerNoPerm, parties, scope)
+        var forbidden = await BuildIssueInvoiceHandler(callerNoPerm, contacts, scope)
             .Handle(cmd, CancellationToken.None);
         forbidden.IsSuccess.Should().BeFalse();
         forbidden.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -75,12 +75,12 @@ public sealed class FinanceOperationalScopeRefusalTests
             .Authenticated()
             .ForTenant(TenantA)
             .WithPermissions(ReceivablesCreate);
-        var unscopedRefused = await BuildIssueInvoiceHandler(caller, parties, scope)
+        var unscopedRefused = await BuildIssueInvoiceHandler(caller, contacts, scope)
             .Handle(cmd, CancellationToken.None);
         unscopedRefused.IsSuccess.Should().BeFalse();
         unscopedRefused.Error.Code.Should().Be(ErrorCodes.NotFound);
 
-        var crossBranch = await BuildIssueInvoiceHandler(caller, parties, scope)
+        var crossBranch = await BuildIssueInvoiceHandler(caller, contacts, scope)
             .Handle(
                 cmd with
                 {
@@ -96,11 +96,11 @@ public sealed class FinanceOperationalScopeRefusalTests
     [Fact]
     public async Task RecordExternalPayment_ShouldRefuse_WithoutPermission_CrossBranch_AndUnscoped()
     {
-        var partyId = Guid.NewGuid();
-        var parties = PartyReaderFor(partyId);
+        var contactId = Guid.NewGuid();
+        var contacts = ContactReaderFor(contactId);
         var scope = DeniedScopeResolver();
         var cmd = new RecordExternalPaymentCommand(
-            _enc.Encrypt(partyId),
+            _enc.Encrypt(contactId),
             null,
             null,
             null,
@@ -116,7 +116,7 @@ public sealed class FinanceOperationalScopeRefusalTests
             .Authenticated()
             .ForTenant(TenantA)
             .WithPermissions(PaymentsView);
-        var forbidden = await BuildRecordPaymentHandler(noPerm, parties, scope)
+        var forbidden = await BuildRecordPaymentHandler(noPerm, contacts, scope)
             .Handle(cmd, CancellationToken.None);
         forbidden.IsSuccess.Should().BeFalse();
         forbidden.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -125,7 +125,7 @@ public sealed class FinanceOperationalScopeRefusalTests
             .Authenticated()
             .ForTenant(TenantA)
             .WithPermissions(PaymentsCreate);
-        var unscopedRefused = await BuildRecordPaymentHandler(caller, parties, scope)
+        var unscopedRefused = await BuildRecordPaymentHandler(caller, contacts, scope)
             .Handle(cmd, CancellationToken.None);
         unscopedRefused.IsSuccess.Should().BeFalse();
         unscopedRefused.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -719,13 +719,13 @@ public sealed class FinanceOperationalScopeRefusalTests
         return scope;
     }
 
-    private static IContactReader PartyReaderFor(Guid partyId)
+    private static IContactReader ContactReaderFor(Guid contactId)
     {
-        var parties = Substitute.For<IContactReader>();
-        parties
-            .GetByIdAsync(TenantA, partyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new ContactSummary(partyId, TenantA, "Test Party")));
-        return parties;
+        var contacts = Substitute.For<IContactReader>();
+        contacts
+            .GetByIdAsync(TenantA, contactId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new ContactSummary(contactId, TenantA, "Test Contact")));
+        return contacts;
     }
 
     private static ICustomerInvoiceRepository EmptyInvoiceRepo()
@@ -784,7 +784,7 @@ public sealed class FinanceOperationalScopeRefusalTests
 
     private IssueCustomerInvoiceCommandHandler BuildIssueInvoiceHandler(
         ICurrentUser caller,
-        IContactReader parties,
+        IContactReader contacts,
         IOperationalScopeAccessResolver scope
     ) =>
         new(
@@ -793,7 +793,7 @@ public sealed class FinanceOperationalScopeRefusalTests
             Substitute.For<IFinanceUnitOfWork>(),
             caller,
             _enc,
-            parties,
+            contacts,
             Substitute.For<IPriceSnapshotFinanceReader>(),
             new FinanceOperationalScopeGuard(caller, scope),
             _l,
@@ -802,7 +802,7 @@ public sealed class FinanceOperationalScopeRefusalTests
 
     private RecordExternalPaymentCommandHandler BuildRecordPaymentHandler(
         ICurrentUser caller,
-        IContactReader parties,
+        IContactReader contacts,
         IOperationalScopeAccessResolver scope
     ) =>
         new(
@@ -810,7 +810,7 @@ public sealed class FinanceOperationalScopeRefusalTests
             Substitute.For<IFinanceUnitOfWork>(),
             caller,
             _enc,
-            parties,
+            contacts,
             new FinanceOperationalScopeGuard(caller, scope),
             _l,
             NullLogger<RecordExternalPaymentCommandHandler>.Instance

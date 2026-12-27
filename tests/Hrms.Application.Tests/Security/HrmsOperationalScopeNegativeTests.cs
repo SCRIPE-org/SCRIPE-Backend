@@ -104,7 +104,7 @@ public sealed class HrmsOperationalScopeNegativeTests
         user.TenantId.Returns(_tenantId);
         user.EffectiveTenantId.Returns(_tenantId);
         user.IsAuthenticated.Returns(true);
-        user.IsSystemProtectedAdmin.Returns(isSystemProtected);
+        user.IsSystemProtectedUser.Returns(isSystemProtected);
         user.IsPersonalAccessToken.Returns(isPat);
         user.HasPermission(HrmsBranchScopeHelper.BranchOverridePermission)
             .Returns(rawOverridePermission);
@@ -442,7 +442,7 @@ public sealed class HrmsOperationalScopeNegativeTests
         switchedCaller.TenantId.Returns(_tenantId);
         switchedCaller.EffectiveTenantId.Returns(_otherTenantId);
         switchedCaller.IsAuthenticated.Returns(true);
-        switchedCaller.IsSystemProtectedAdmin.Returns(false);
+        switchedCaller.IsSystemProtectedUser.Returns(false);
         switchedCaller.IsPersonalAccessToken.Returns(false);
         switchedCaller
             .CanAccessTenant(Arg.Any<Guid>())
@@ -507,7 +507,7 @@ public sealed class HrmsOperationalScopeNegativeTests
         var lifecycleRepo = Substitute.For<IEmploymentLifecycleChangeRepository>();
         var branchReader = Substitute.For<IBranchReader>();
         var deptReader = Substitute.For<IDepartmentReader>();
-        var adminReader = Substitute.For<IUserReader>();
+        var userReader = Substitute.For<IUserReader>();
         var customerAccountReader = Substitute.For<ICustomerAccountReader>();
         var jobDefRepo = Substitute.For<IJobDefinitionRepository>();
         var jobGradeRepo = Substitute.For<IJobGradeRepository>();
@@ -552,9 +552,9 @@ public sealed class HrmsOperationalScopeNegativeTests
                     "linked@scripe.test"
                 )
             );
-        adminReader
+        userReader
             .GetByIdAsync(_tenantId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Error.NotFound(ErrorCodes.NotFound, "not-admin"));
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "not-user"));
 
         // 1. UpdateStaffMember: refused on Branch B -> 0 stamp bumps; authorized placement + IdentityUserId change -> bumps both
         var staffB = MakeLinkedStaff(_branchB, prevIdentityId, "EMP-B1");
@@ -567,7 +567,7 @@ public sealed class HrmsOperationalScopeNegativeTests
             staffRepo,
             _idEncryption,
             uow,
-            adminReader,
+            userReader,
             customerAccountReader,
             branchReader,
             deptReader,
@@ -1016,17 +1016,17 @@ public sealed class HrmsOperationalScopeNegativeTests
 
         var interactiveOwner = BranchACaller();
         interactiveOwner.Id.Returns(employeeIdentityId);
-        interactiveOwner.IsAdmin.Returns(true);
+        interactiveOwner.IsOperationalUser.Returns(true);
         interactiveOwner
             .GetClaim(AccountPrincipalTypes.ClaimName)
             .Returns(AccountPrincipalTypes.User);
         var patOwner = BranchACaller(isPat: true);
         patOwner.Id.Returns(employeeIdentityId);
-        patOwner.IsAdmin.Returns(true);
+        patOwner.IsOperationalUser.Returns(true);
         patOwner.GetClaim(AccountPrincipalTypes.ClaimName).Returns(AccountPrincipalTypes.User);
         var branchAManager = BranchACaller();
         branchAManager.Id.Returns(Guid.NewGuid());
-        branchAManager.IsAdmin.Returns(true);
+        branchAManager.IsOperationalUser.Returns(true);
         branchAManager
             .GetClaim(AccountPrincipalTypes.ClaimName)
             .Returns(AccountPrincipalTypes.User);

@@ -55,7 +55,7 @@ public sealed class RollbackTenantSettingsCommandHandler
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
-                "Tenant branding settings cannot be rolled back while impersonating another administrator."
+                "Tenant branding settings cannot be rolled back while impersonating another operator."
             );
         }
 
@@ -63,7 +63,7 @@ public sealed class RollbackTenantSettingsCommandHandler
         if (!tenantId.HasValue)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                _l["tenant.systemAdminNoRollback"]
+                _l["tenant.systemUserNoRollback"]
                     ?? "System-level settings do not support rollback. Use the Customizer Studio to make changes."
             );
 

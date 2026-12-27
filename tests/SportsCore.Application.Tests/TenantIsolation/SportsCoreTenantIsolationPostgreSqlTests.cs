@@ -144,7 +144,7 @@ public sealed class SportsCoreTenantIsolationPostgreSqlTests
                 {
                     Id = data.AthleteProfileId,
                     TenantId = data.TenantAId,
-                    PartyId = data.PartyId,
+                    ContactId = data.ContactId,
                     IsActive = true,
                 }
             );
@@ -269,7 +269,7 @@ public sealed class SportsCoreTenantIsolationPostgreSqlTests
         Guid TenantBId,
         Guid SportId,
         string SportCode,
-        Guid PartyId,
+        Guid ContactId,
         Guid AthleteProfileId,
         Guid ParticipationId,
         Guid StaffMemberId,

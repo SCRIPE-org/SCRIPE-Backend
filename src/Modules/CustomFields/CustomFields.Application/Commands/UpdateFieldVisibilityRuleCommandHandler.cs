@@ -72,8 +72,8 @@ public sealed class UpdateFieldVisibilityRuleCommandHandler
         // in this module: a tenant principal must not edit a platform-owned rule or another tenant's,
         // and the response must not leak that the row exists. A null TenantId means "no tenant claim",
         // not "trusted" -- it is reachable by an ordinary global role that was never granted
-        // SUPER_ADMIN/SYSTEM_SUPER_ADMIN (see GetFieldHistoryQueryHandler's identical fallback), so
-        // that caller must clear the same IsSuperAdmin bar every other platform-row path in this
+        // SUPER_USER/SYSTEM_SUPER_USER (see GetFieldHistoryQueryHandler's identical fallback), so
+        // that caller must clear the same IsSuperUser bar every other platform-row path in this
         // module requires instead of skipping the check entirely.
         if (_currentUser.TenantId.HasValue)
         {
@@ -82,7 +82,7 @@ public sealed class UpdateFieldVisibilityRuleCommandHandler
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldVisibilityRule"));
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldVisibilityRule"));
         }
@@ -148,8 +148,8 @@ public sealed class UpdateFieldVisibilityRuleCommandHandler
                         !_currentUser.TenantId.HasValue
                         && twin.TenantId is null
                         && (
-                            _currentUser.IsSystemProtectedAdmin
-                            || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                            _currentUser.IsSystemProtectedUser
+                            || (_currentUser.IsSuperUser && _currentUser.ClaimTenantId is null)
                         )
                     )
                 )

@@ -86,11 +86,11 @@ public sealed class CreateFieldGroupCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnForbidden_WhenNonSuperAdminRequestsGlobal()
+    public async Task Handle_ShouldReturnForbidden_WhenNonSuperUserRequestsGlobal()
     {
         _entityTypes.IsRegistered("contacts.person").Returns(true);
         _currentUser.TenantId.Returns(Guid.NewGuid());
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         var result = await _handler.Handle(ValidCommand(isGlobal: true), CancellationToken.None);
 
@@ -102,12 +102,12 @@ public sealed class CreateFieldGroupCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldCreateGlobalGroup_WhenSuperAdminRequestsGlobal()
+    public async Task Handle_ShouldCreateGlobalGroup_WhenSuperUserRequestsGlobal()
     {
         var tenantId = Guid.NewGuid();
         _entityTypes.IsRegistered("contacts.person").Returns(true);
         _currentUser.TenantId.Returns(tenantId);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
         FieldGroup? captured = null;

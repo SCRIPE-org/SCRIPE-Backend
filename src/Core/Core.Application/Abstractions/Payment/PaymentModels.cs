@@ -77,7 +77,7 @@ public record CheckoutRequest
     /// <summary>
     /// Whether the hosted checkout page shows a promotion-code input.
     /// True for self-service signup (promo codes are entered ONLY on the gateway page);
-    /// false for admin payment links whose amount already bakes in a discount.
+    /// false for user payment links whose amount already bakes in a discount.
     /// </summary>
     public bool AllowPromotionCodes { get; init; }
 
@@ -108,10 +108,10 @@ public record CheckoutSessionResult
 
 #endregion
 
-#region Payment Link (Contact Sales / Admin-Generated)
+#region Payment Link (Contact Sales / User-Generated)
 
 /// <summary>
-/// Request to create a reusable payment link for admin-assisted sales.
+/// Request to create a reusable payment link for user-assisted sales.
 /// </summary>
 public record PaymentLinkRequest
 {

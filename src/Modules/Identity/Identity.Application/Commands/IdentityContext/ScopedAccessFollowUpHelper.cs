@@ -16,7 +16,7 @@ internal static class ScopedAccessFollowUpHelper
 {
     internal static Task ExecuteGrantFollowUpAsync(
         ScopeGrant grant,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         IOperationalScopeCacheStampService? scopeCacheStamp,
         IPublisher publisher,
         ILogger? logger
@@ -26,10 +26,10 @@ internal static class ScopedAccessFollowUpHelper
             grant.TenantId,
             new DomainEventNotification<ScopedAccessGrantedEvent>(
                 new ScopedAccessGrantedEvent(
-                    AdminId: grant.UserId,
+                    UserId: grant.UserId,
                     PermissionId: grant.PermissionId,
                     Scope: grant.Scope,
-                    GrantedByAdminId: grant.GrantedByUserId,
+                    GrantedByUserId: grant.GrantedByUserId,
                     ExpiresAt: grant.ExpiresAt,
                     TenantId: grant.TenantId
                 )
@@ -43,8 +43,8 @@ internal static class ScopedAccessFollowUpHelper
 
     internal static Task ExecuteRevocationFollowUpAsync(
         ScopeGrant grant,
-        Guid revokedByAdminId,
-        IAdminPermissionCache permissionCache,
+        Guid revokedByUserId,
+        IUserPermissionCache permissionCache,
         IOperationalScopeCacheStampService? scopeCacheStamp,
         IPublisher publisher,
         ILogger? logger
@@ -54,9 +54,9 @@ internal static class ScopedAccessFollowUpHelper
             grant.TenantId,
             new DomainEventNotification<ScopedAccessRevokedEvent>(
                 new ScopedAccessRevokedEvent(
-                    AdminId: grant.UserId,
+                    UserId: grant.UserId,
                     PermissionId: grant.PermissionId,
-                    RevokedByAdminId: revokedByAdminId,
+                    RevokedByUserId: revokedByUserId,
                     TenantId: grant.TenantId
                 )
             ),
@@ -68,17 +68,17 @@ internal static class ScopedAccessFollowUpHelper
         );
 
     private static async Task ExecuteFollowUpAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         INotification notification,
         string eventName,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         IOperationalScopeCacheStampService? scopeCacheStamp,
         IPublisher publisher,
         ILogger? logger
     )
     {
-        permissionCache.InvalidateAdmin(adminId);
+        permissionCache.InvalidateUser(userId);
 
         if (
             scopeCacheStamp is not null
@@ -88,14 +88,14 @@ internal static class ScopedAccessFollowUpHelper
         {
             try
             {
-                await scopeCacheStamp.BumpAsync(adminId, scopeTenantId, CancellationToken.None);
+                await scopeCacheStamp.BumpAsync(userId, scopeTenantId, CancellationToken.None);
             }
             catch (Exception ex)
             {
                 logger?.LogWarning(
                     ex,
-                    "Transient operational-scope stamp bump failure after ScopeGrant commit for Admin {AdminId} in Tenant {TenantId}; durable Outbox replay will reconcile.",
-                    adminId,
+                    "Transient operational-scope stamp bump failure after ScopeGrant commit for User {UserId} in Tenant {TenantId}; durable Outbox replay will reconcile.",
+                    userId,
                     scopeTenantId
                 );
             }
@@ -109,9 +109,9 @@ internal static class ScopedAccessFollowUpHelper
         {
             logger?.LogWarning(
                 ex,
-                "Transient {EventName} in-process publish failure for Admin {AdminId}; durable Outbox message remains queued.",
+                "Transient {EventName} in-process publish failure for User {UserId}; durable Outbox message remains queued.",
                 eventName,
-                adminId
+                userId
             );
         }
     }

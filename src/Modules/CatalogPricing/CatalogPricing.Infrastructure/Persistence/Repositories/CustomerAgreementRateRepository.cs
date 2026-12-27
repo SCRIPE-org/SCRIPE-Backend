@@ -17,12 +17,12 @@ public class CustomerAgreementRateRepository
     public CustomerAgreementRateRepository(CatalogPricingDbContext context)
         : base(context) { }
 
-    public async Task<IReadOnlyList<Entity>> GetByPartyAndOfferingAsync(
-        Guid partyId,
+    public async Task<IReadOnlyList<Entity>> GetByContactAndOfferingAsync(
+        Guid contactId,
         Guid offeringId,
         CancellationToken ct = default
     ) =>
         await AsNoTracking()
-            .Where(e => e.PartyId == partyId && e.OfferingId == offeringId)
+            .Where(e => e.ContactId == contactId && e.OfferingId == offeringId)
             .ToListAsync(ct);
 }

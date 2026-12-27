@@ -27,7 +27,7 @@ public enum CommissionInvoiceNotificationType
 /// durable payment state and is logged for operational follow-up.
 /// </summary>
 public sealed class CommissionInvoiceNotificationService(
-    ITenantAdminEmailResolver contactResolver,
+    ITenantUserEmailResolver contactResolver,
     IEmailSender emailSender,
     ITenantUrlResolver urlResolver,
     ILogger<CommissionInvoiceNotificationService> logger
@@ -78,7 +78,7 @@ public sealed class CommissionInvoiceNotificationService(
 
     private static (string Subject, string Body) BuildMessage(
         CommissionInvoiceNotificationType type,
-        string adminName,
+        string userName,
         CommissionInvoice invoice,
         string billingUrl,
         string? logoUrl
@@ -90,7 +90,7 @@ public sealed class CommissionInvoiceNotificationService(
                 Page(
                     "Payment confirmed",
                     $"Commission invoice {invoice.InvoiceNumber}",
-                    P($"Hi {Strong(adminName)},")
+                    P($"Hi {Strong(userName)},")
                         + P(
                             $"Your platform commission payment of {Em(FormatAmount(invoice))} has been collected successfully."
                         )
@@ -121,7 +121,7 @@ public sealed class CommissionInvoiceNotificationService(
                 Page(
                     "New commission invoice",
                     invoice.InvoiceNumber,
-                    P($"Hi {Strong(adminName)},")
+                    P($"Hi {Strong(userName)},")
                         + P(
                             $"A platform commission invoice of {Em(FormatAmount(invoice))} has been generated."
                         )

@@ -99,9 +99,9 @@ public sealed class AcademyAuthorizationRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(ConfirmEnrollmentExternalSettlementCommandHandler),
-        "SystemProtectedAdmin authenticated via PAT must still obey operational branch scope"
+        "SystemProtectedUser authenticated via PAT must still obey operational branch scope"
     )]
-    public async Task ConfirmEnrollmentExternalSettlement_WhenSystemAdminUsesPatAndBranchDenied_ShouldRefuseForbidden()
+    public async Task ConfirmEnrollmentExternalSettlement_WhenSystemUserUsesPatAndBranchDenied_ShouldRefuseForbidden()
     {
         var enrollmentId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
@@ -114,7 +114,7 @@ public sealed class AcademyAuthorizationRefusalTests
         patCaller.EffectiveTenantId.Returns(switchedTenantId);
         patCaller.CanAccessTenant(switchedTenantId).Returns(true);
         patCaller.IsAuthenticated.Returns(true);
-        patCaller.IsSystemProtectedAdmin.Returns(true);
+        patCaller.IsSystemProtectedUser.Returns(true);
         patCaller.IsPersonalAccessToken.Returns(true);
         patCaller.HasPermission("academy-enrollments.update").Returns(true);
 

@@ -12,7 +12,7 @@ namespace OrganizationCore.Application.Tests.Security;
 
 /// <summary>
 /// Verifies fail-closed branch operational scope enforcement on department queries
-/// and confirms SuperAdmin does not bypass <see cref="IOperationalScopeAccessResolver"/>.
+/// and confirms SuperUser does not bypass <see cref="IOperationalScopeAccessResolver"/>.
 /// </summary>
 public sealed class DepartmentBranchScopeFailClosedTests
 {
@@ -59,13 +59,13 @@ public sealed class DepartmentBranchScopeFailClosedTests
             .Returns(false);
     }
 
-    private ICurrentUser CreateUser(bool isSuperAdmin = false, bool isSystemProtectedAdmin = false)
+    private ICurrentUser CreateUser(bool isSuperUser = false, bool isSystemProtectedUser = false)
     {
         var user = Substitute.For<ICurrentUser>();
         user.TenantId.Returns(_tenantId);
         user.IsAuthenticated.Returns(true);
-        user.IsSuperAdmin.Returns(isSuperAdmin);
-        user.IsSystemProtectedAdmin.Returns(isSystemProtectedAdmin);
+        user.IsSuperUser.Returns(isSuperUser);
+        user.IsSystemProtectedUser.Returns(isSystemProtectedUser);
         return user;
     }
 
@@ -73,14 +73,14 @@ public sealed class DepartmentBranchScopeFailClosedTests
     public async Task GetDepartmentsQueryHandler_WhenScopeResolverIsNull_FailsClosed()
     {
         var repo = Substitute.For<IDepartmentRepository>();
-        var superAdmin = CreateUser(isSuperAdmin: true);
+        var superUser = CreateUser(isSuperUser: true);
 
         var handler = new GetDepartmentsQueryHandler(
             repo,
             _ids,
             _idEncryption,
             _localizer,
-            currentUser: superAdmin,
+            currentUser: superUser,
             scopeResolver: null
         );
 
@@ -98,17 +98,17 @@ public sealed class DepartmentBranchScopeFailClosedTests
     }
 
     [Fact]
-    public async Task GetDepartmentsQueryHandler_SuperAdminWithoutOverride_CannotBypassForbiddenBranch()
+    public async Task GetDepartmentsQueryHandler_SuperUserWithoutOverride_CannotBypassForbiddenBranch()
     {
         var repo = Substitute.For<IDepartmentRepository>();
-        var superAdmin = CreateUser(isSuperAdmin: true, isSystemProtectedAdmin: false);
+        var superUser = CreateUser(isSuperUser: true, isSystemProtectedUser: false);
 
         var handler = new GetDepartmentsQueryHandler(
             repo,
             _ids,
             _idEncryption,
             _localizer,
-            currentUser: superAdmin,
+            currentUser: superUser,
             scopeResolver: _scopeResolver
         );
 
@@ -136,13 +136,13 @@ public sealed class DepartmentBranchScopeFailClosedTests
                 }
             );
 
-        var superAdmin = CreateUser(isSuperAdmin: true);
+        var superUser = CreateUser(isSuperUser: true);
         var handler = new GetDepartmentByIdQueryHandler(
             repo,
             _idEncryption,
             _ids,
             _localizer,
-            superAdmin,
+            superUser,
             scopeResolver: null
         );
 
@@ -155,7 +155,7 @@ public sealed class DepartmentBranchScopeFailClosedTests
     }
 
     [Fact]
-    public async Task GetDepartmentByIdQueryHandler_SuperAdminWithoutOverride_CannotBypassForbiddenBranch()
+    public async Task GetDepartmentByIdQueryHandler_SuperUserWithoutOverride_CannotBypassForbiddenBranch()
     {
         var repo = Substitute.For<IDepartmentRepository>();
         var deptId = Guid.NewGuid();
@@ -170,13 +170,13 @@ public sealed class DepartmentBranchScopeFailClosedTests
                 }
             );
 
-        var superAdmin = CreateUser(isSuperAdmin: true, isSystemProtectedAdmin: false);
+        var superUser = CreateUser(isSuperUser: true, isSystemProtectedUser: false);
         var handler = new GetDepartmentByIdQueryHandler(
             repo,
             _idEncryption,
             _ids,
             _localizer,
-            superAdmin,
+            superUser,
             scopeResolver: _scopeResolver
         );
 

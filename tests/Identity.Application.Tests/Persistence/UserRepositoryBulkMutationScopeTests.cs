@@ -19,21 +19,21 @@ public sealed class UserRepositoryBulkMutationScopeTests
         var roleA = CreateRole(tenantA);
         var roleB = CreateRole(tenantB);
         var globalRoleDefinition = CreateRole(null);
-        var inScope = CreateAdmin(tenantA, "in-scope");
-        inScope.UserRoles = [CreateAdminRole(tenantA, roleA.Id)];
-        var roleFree = CreateAdmin(tenantA, "role-free");
+        var inScope = CreateUser(tenantA, "in-scope");
+        inScope.UserRoles = [CreateUserRole(tenantA, roleA.Id)];
+        var roleFree = CreateUser(tenantA, "role-free");
         roleFree.UserRoles = [];
 
-        var sharedWithB = CreateAdmin(tenantA, "shared-foreign-role");
-        sharedWithB.UserRoles = [CreateAdminRole(tenantB, roleB.Id)];
+        var sharedWithB = CreateUser(tenantA, "shared-foreign-role");
+        sharedWithB.UserRoles = [CreateUserRole(tenantB, roleB.Id)];
 
-        var globalRole = CreateAdmin(tenantA, "global-role");
-        globalRole.UserRoles = [CreateAdminRole(null, globalRoleDefinition.Id)];
+        var globalRole = CreateUser(tenantA, "global-role");
+        globalRole.UserRoles = [CreateUserRole(null, globalRoleDefinition.Id)];
 
-        var platformAdmin = CreateAdmin(null, "platform");
+        var platformUser = CreateUser(null, "platform");
 
-        var deletedForeignRole = CreateAdmin(tenantA, "deleted-foreign-role");
-        var deletedAssignment = CreateAdminRole(tenantB, roleB.Id);
+        var deletedForeignRole = CreateUser(tenantA, "deleted-foreign-role");
+        var deletedAssignment = CreateUserRole(tenantB, roleB.Id);
         deletedAssignment.IsDeleted = true;
         deletedForeignRole.UserRoles = [deletedAssignment];
 
@@ -44,7 +44,7 @@ public sealed class UserRepositoryBulkMutationScopeTests
             roleFree,
             sharedWithB,
             globalRole,
-            platformAdmin,
+            platformUser,
             deletedForeignRole
         );
         db.Roles.AddRange(roleA, roleB, globalRoleDefinition);
@@ -53,7 +53,7 @@ public sealed class UserRepositoryBulkMutationScopeTests
         var repository = new UserRepository(db, Substitute.For<ICurrentUser>());
         var ids = await repository
             .ApplyBulkMutationTenantScope(db.Users, [tenantA])
-            .Select(admin => admin.Id)
+            .Select(user => user.Id)
             .ToListAsync();
 
         ids.Should().BeEquivalentTo([inScope.Id, roleFree.Id, deletedForeignRole.Id]);
@@ -63,11 +63,11 @@ public sealed class UserRepositoryBulkMutationScopeTests
     public async Task ApplyBulkMutationTenantScope_ShouldFailClosedForEmptyScope()
     {
         var tenantId = Guid.NewGuid();
-        var admin = CreateAdmin(tenantId, "target");
+        var user = CreateUser(tenantId, "target");
 
         await using var db = IdentityTestDbContextFactory.Create(tenantId);
         db.Tenants.Add(CreateTenant(tenantId, "scope-tenant"));
-        db.Users.Add(admin);
+        db.Users.Add(user);
         await db.SaveChangesAsync();
 
         var repository = new UserRepository(db, Substitute.For<ICurrentUser>());
@@ -84,13 +84,13 @@ public sealed class UserRepositoryBulkMutationScopeTests
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var ownAdmin = CreateAdmin(tenantA, "ambient-own");
-        var otherTenantAdmin = CreateAdmin(tenantB, "ambient-other");
-        var platformAdmin = CreateAdmin(null, "ambient-platform");
+        var ownUser = CreateUser(tenantA, "ambient-own");
+        var otherTenantUser = CreateUser(tenantB, "ambient-other");
+        var platformUser = CreateUser(null, "ambient-platform");
 
         await using var db = IdentityTestDbContextFactory.Create(tenantA);
         db.Tenants.AddRange(CreateTenant(tenantA, "ambient-a"), CreateTenant(tenantB, "ambient-b"));
-        db.Users.AddRange(ownAdmin, otherTenantAdmin, platformAdmin);
+        db.Users.AddRange(ownUser, otherTenantUser, platformUser);
         await db.SaveChangesAsync();
 
         var repository = new UserRepository(db, Substitute.For<ICurrentUser>());
@@ -99,22 +99,22 @@ public sealed class UserRepositoryBulkMutationScopeTests
             .Select(candidate => candidate.Id)
             .ToListAsync();
 
-        ids.Should().BeEquivalentTo([ownAdmin.Id]);
+        ids.Should().BeEquivalentTo([ownUser.Id]);
     }
 
     [Fact]
-    public async Task ApplyTenantGuardianProtection_ShouldExcludeProtectedAndLastTenantAdmins()
+    public async Task ApplyTenantGuardianProtection_ShouldExcludeProtectedAndLastTenantUsers()
     {
         var tenantId = Guid.NewGuid();
-        var ordinary = CreateAdmin(tenantId, "ordinary");
-        var protectedAdmin = CreateAdmin(tenantId, "protected");
-        protectedAdmin.IsProtected = true;
-        var lastSuperAdmin = CreateAdmin(tenantId, "last-super-admin");
-        lastSuperAdmin.IsLastSuperAdminInTenant = true;
+        var ordinary = CreateUser(tenantId, "ordinary");
+        var protectedUser = CreateUser(tenantId, "protected");
+        protectedUser.IsProtected = true;
+        var lastSuperUser = CreateUser(tenantId, "last-super-user");
+        lastSuperUser.IsLastSuperUserInTenant = true;
 
         await using var db = IdentityTestDbContextFactory.Create(tenantId);
         db.Tenants.Add(CreateTenant(tenantId, "guardian-tenant"));
-        db.Users.AddRange(ordinary, protectedAdmin, lastSuperAdmin);
+        db.Users.AddRange(ordinary, protectedUser, lastSuperUser);
         await db.SaveChangesAsync();
 
         var ids = await UserRepository
@@ -125,20 +125,20 @@ public sealed class UserRepositoryBulkMutationScopeTests
         ids.Should().ContainSingle().Which.Should().Be(ordinary.Id);
     }
 
-    private static global::Identity.Domain.Entities.User CreateAdmin(Guid? tenantId, string suffix)
+    private static global::Identity.Domain.Entities.User CreateUser(Guid? tenantId, string suffix)
     {
         return new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            Username = $"admin-{suffix}",
+            Username = $"user-{suffix}",
             Email = $"{suffix}@example.test",
             PasswordHash = "test-hash",
             UserRoles = [],
         };
     }
 
-    private static UserRole CreateAdminRole(Guid? tenantId, Guid roleId)
+    private static UserRole CreateUserRole(Guid? tenantId, Guid roleId)
     {
         return new UserRole
         {

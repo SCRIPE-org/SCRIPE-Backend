@@ -4,7 +4,7 @@
 /// Immutable definition of a platform feature/entitlement flag, provided by an IModuleFeatureProvider.
 /// Features control what capabilities tenants can access based on their subscription edition.
 /// </summary>
-/// <param name="Key">Unique dot-namespaced key (e.g. "Identity.MaxAdminsPerTenant"). Used as natural key for sync.</param>
+/// <param name="Key">Unique dot-namespaced key (e.g. "Identity.MaxUsersPerTenant"). Used as natural key for sync.</param>
 /// <param name="NameEn">English display name.</param>
 /// <param name="NameAr">Arabic display name.</param>
 /// <param name="DescriptionEn">Optional English description.</param>

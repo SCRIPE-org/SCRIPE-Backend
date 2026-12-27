@@ -4,7 +4,7 @@ using Identity.Domain.Entities;
 namespace TestCommon.Fakers;
 
 /// <summary>
-/// Bogus-based faker for generating random Admin entities.
+/// Bogus-based faker for generating random User entities.
 /// Usage: new UserFaker().Generate() or new UserFaker().Generate(10)
 /// </summary>
 public sealed class UserFaker : Faker<global::Identity.Domain.Entities.User>
@@ -19,7 +19,7 @@ public sealed class UserFaker : Faker<global::Identity.Domain.Entities.User>
         RuleFor(a => a.PasswordHash, _ => "hashed_password_bogus");
         RuleFor(a => a.PhoneNumber, f => f.Phone.PhoneNumber("+2##########"));
         RuleFor(a => a.TenantId, f => f.Random.Guid());
-        RuleFor(a => a.IsSuperAdmin, _ => false);
+        RuleFor(a => a.IsSuperUser, _ => false);
         RuleFor(a => a.IsProtected, _ => false);
         RuleFor(a => a.IsActive, _ => true);
         RuleFor(a => a.IsDeleted, _ => false);
@@ -30,18 +30,18 @@ public sealed class UserFaker : Faker<global::Identity.Domain.Entities.User>
     }
 
     /// <summary>
-    /// Creates a faker that generates super admin entities.
+    /// Creates a faker that generates super user entities.
     /// </summary>
-    public static UserFaker SuperAdmin()
+    public static UserFaker SuperUser()
     {
         var faker = new UserFaker();
-        faker.RuleFor(a => a.IsSuperAdmin, _ => true);
+        faker.RuleFor(a => a.IsSuperUser, _ => true);
         faker.RuleFor(a => a.TenantId, _ => (Guid?)null);
         return faker;
     }
 
     /// <summary>
-    /// Creates a faker that generates blocked admin entities.
+    /// Creates a faker that generates blocked user entities.
     /// </summary>
     public static UserFaker Blocked()
     {

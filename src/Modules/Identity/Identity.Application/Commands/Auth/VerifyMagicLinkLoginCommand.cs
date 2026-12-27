@@ -15,14 +15,14 @@ namespace Identity.Application.Commands.Auth;
 /// <param name="DeviceInfo">Optional client device metadata stored on the refresh token.</param>
 /// <param name="IpAddress">Client IP (set by the controller).</param>
 /// <param name="StaySignedIn">Whether to issue a long-lived (7 day) persistent refresh token; echoed in the response and carried through the 2FA pending ticket.</param>
-/// <param name="IsPlatformAdmin">When true (and <paramref name="TenantId"/> is empty), explicitly targets the platform workspace from a multi-workspace picker.</param>
+/// <param name="IsPlatformUser">When true (and <paramref name="TenantId"/> is empty), explicitly targets the platform workspace from a multi-workspace picker.</param>
 public sealed record VerifyMagicLinkLoginCommand(
     string Token,
     string? TenantId = null,
     string? DeviceInfo = null,
     string? IpAddress = null,
     bool StaySignedIn = false,
-    bool IsPlatformAdmin = false
+    bool IsPlatformUser = false
 )
     : ICommand<TokenResponse>,
         IInvalidatesCache,
@@ -34,5 +34,5 @@ public sealed record VerifyMagicLinkLoginCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when magic-link login completes.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate => ["Auth:", "User:", "AuthorizedNavigation:"];
 }

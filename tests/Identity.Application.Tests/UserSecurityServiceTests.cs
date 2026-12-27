@@ -59,13 +59,13 @@ public sealed class UserSecurityServiceTests
     }
 
     [Fact]
-    public void ExtractTokenData_WhenTenantAdminHasEmptyTenantPermissions_FailsClosedWithZeroPermissions()
+    public void ExtractTokenData_WhenTenantUserHasEmptyTenantPermissions_FailsClosedWithZeroPermissions()
     {
         var perm1 = CreatePermission(Guid.NewGuid(), "tenants", "view_self");
         var perm2 = CreatePermission(Guid.NewGuid(), "venue", "view");
         var role = CreateRoleWithPermissions(Guid.NewGuid(), _tenantId, perm1, perm2);
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "tenant_admin",
@@ -93,7 +93,7 @@ public sealed class UserSecurityServiceTests
             ],
         };
 
-        var result = _sut.ExtractTokenData(admin);
+        var result = _sut.ExtractTokenData(user);
 
         result
             .Permissions.Should()
@@ -101,12 +101,12 @@ public sealed class UserSecurityServiceTests
     }
 
     [Fact]
-    public void ExtractTokenData_WhenTenantAdminHasNullTenantPermissions_FailsClosedWithZeroPermissions()
+    public void ExtractTokenData_WhenTenantUserHasNullTenantPermissions_FailsClosedWithZeroPermissions()
     {
         var perm1 = CreatePermission(Guid.NewGuid(), "tenants", "view_self");
         var role = CreateRoleWithPermissions(Guid.NewGuid(), _tenantId, perm1);
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "tenant_admin",
@@ -134,7 +134,7 @@ public sealed class UserSecurityServiceTests
             ],
         };
 
-        var result = _sut.ExtractTokenData(admin);
+        var result = _sut.ExtractTokenData(user);
 
         result
             .Permissions.Should()
@@ -144,7 +144,7 @@ public sealed class UserSecurityServiceTests
     }
 
     [Fact]
-    public void ExtractTokenData_WhenTenantAdminRoleHasRevokedOrUnentitledPermission_FiltersItOut()
+    public void ExtractTokenData_WhenTenantUserRoleHasRevokedOrUnentitledPermission_FiltersItOut()
     {
         var entitledPerm = CreatePermission(Guid.NewGuid(), "tenants", "view_self");
         var unentitledPerm = CreatePermission(Guid.NewGuid(), "venue", "manage");
@@ -155,7 +155,7 @@ public sealed class UserSecurityServiceTests
             unentitledPerm
         );
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "tenant_admin",
@@ -193,7 +193,7 @@ public sealed class UserSecurityServiceTests
             ],
         };
 
-        var result = _sut.ExtractTokenData(admin);
+        var result = _sut.ExtractTokenData(user);
 
         result.Permissions.Should().ContainSingle().Which.Should().Be("tenants.view_self");
         result.Permissions.Should().NotContain("venue.manage");
@@ -213,7 +213,7 @@ public sealed class UserSecurityServiceTests
             inactivePerm
         );
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "tenant_admin",
@@ -267,7 +267,7 @@ public sealed class UserSecurityServiceTests
             ],
         };
 
-        var result = _sut.ExtractTokenData(admin);
+        var result = _sut.ExtractTokenData(user);
 
         result.Permissions.Should().ContainSingle().Which.Should().Be("tenants.view_self");
         result.Permissions.Should().NotContain("crm.view");
@@ -275,18 +275,18 @@ public sealed class UserSecurityServiceTests
     }
 
     [Fact]
-    public void ExtractTokenData_WhenSystemProtectedPlatformAdmin_BypassesTenantIntersection_RetainsAllRolePermissions()
+    public void ExtractTokenData_WhenSystemProtectedPlatformUser_BypassesTenantIntersection_RetainsAllRolePermissions()
     {
         var perm1 = CreatePermission(Guid.NewGuid(), "tenants", "create");
         var perm2 = CreatePermission(Guid.NewGuid(), "system", "configure");
         var role = CreateRoleWithPermissions(Guid.NewGuid(), Guid.Empty, perm1, perm2);
 
-        var platformAdmin = new global::Identity.Domain.Entities.User
+        var platformUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "superadmin",
             TenantId = null,
-            IsSuperAdmin = true,
+            IsSuperUser = true,
             IsProtected = true,
             IsActive = true,
             IsDeleted = false,
@@ -305,9 +305,9 @@ public sealed class UserSecurityServiceTests
             ],
         };
 
-        var result = _sut.ExtractTokenData(platformAdmin);
+        var result = _sut.ExtractTokenData(platformUser);
 
-        result.IsSystemProtectedAdmin.Should().BeTrue();
+        result.IsSystemProtectedUser.Should().BeTrue();
         result.Permissions.Should().BeEquivalentTo(["tenants.create", "system.configure"]);
     }
 
@@ -339,7 +339,7 @@ public sealed class UserSecurityServiceTests
         highRole.Code = "ROLE_HIGH";
         highRole.Priority = 0;
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "priority_admin",
@@ -374,7 +374,7 @@ public sealed class UserSecurityServiceTests
             ],
         };
 
-        var result = _sut.ExtractTokenData(admin);
+        var result = _sut.ExtractTokenData(user);
 
         result.TenantId.Should().Be(tenantHighPriority.Id);
         result.HierarchyPath.Should().Be("/root/high/");
@@ -401,7 +401,7 @@ public sealed class UserSecurityServiceTests
             .RolePermissions.First(rp => rp.PermissionId == hrView.Id)
             .RestrictedFieldsJson = """["salary"]""";
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "multi_role_admin",
@@ -467,7 +467,7 @@ public sealed class UserSecurityServiceTests
             ],
         };
 
-        var result = _sut.ExtractTokenData(admin);
+        var result = _sut.ExtractTokenData(user);
 
         // Within repRole: {margin, cost, discount, secretNotes}; in managerRole: {cost, secretNotes, extraRestricted}
         // Cross-role intersection on crm.opportunities = {cost, secretNotes}.
@@ -487,13 +487,13 @@ public sealed class UserSecurityServiceTests
     {
         var oppView = CreatePermission(Guid.NewGuid(), "crm.opportunities", "view");
         var oppCreate = CreatePermission(Guid.NewGuid(), "crm.opportunities", "create");
-        var adminsView = CreatePermission(Guid.NewGuid(), "admins", "view");
+        var usersView = CreatePermission(Guid.NewGuid(), "users", "view");
 
-        var viewerRole = CreateRoleWithPermissions(Guid.NewGuid(), _tenantId, oppView, adminsView);
+        var viewerRole = CreateRoleWithPermissions(Guid.NewGuid(), _tenantId, oppView, usersView);
         viewerRole.RolePermissions.First(rp => rp.PermissionId == oppView.Id).RestrictedFieldsJson =
             """["margin","cost"]""";
         viewerRole
-            .RolePermissions.First(rp => rp.PermissionId == adminsView.Id)
+            .RolePermissions.First(rp => rp.PermissionId == usersView.Id)
             .RestrictedFieldsJson = null;
 
         // Write-only role grants crm.opportunities.create with no FLS; must not strip viewer's read restrictions.
@@ -504,7 +504,7 @@ public sealed class UserSecurityServiceTests
             Guid.NewGuid(),
             _tenantId,
             oppView,
-            adminsView
+            usersView
         );
         inactiveUnrestrictedRole.IsActive = false;
 
@@ -519,7 +519,7 @@ public sealed class UserSecurityServiceTests
         unentitledRp.ScopeOverride = "all_tenants";
         unentitledRp.RestrictedFieldsJson = """["bankAccount"]""";
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "restricted_group_admin",
@@ -555,8 +555,8 @@ public sealed class UserSecurityServiceTests
                     {
                         Id = Guid.NewGuid(),
                         TenantId = _tenantId,
-                        PermissionId = adminsView.Id,
-                        Permission = adminsView,
+                        PermissionId = usersView.Id,
+                        Permission = usersView,
                         IsActive = true,
                         IsDeleted = false,
                     },
@@ -608,7 +608,7 @@ public sealed class UserSecurityServiceTests
             ],
         };
 
-        var result = _sut.ExtractTokenData(admin);
+        var result = _sut.ExtractTokenData(user);
 
         result
             .RestrictedFields["crm.opportunities"]
@@ -648,7 +648,7 @@ public sealed class UserSecurityServiceTests
             reportsUpdate
         );
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "view_self_admin",
@@ -723,7 +723,7 @@ public sealed class UserSecurityServiceTests
             ],
         };
 
-        var result = _sut.ExtractTokenData(admin);
+        var result = _sut.ExtractTokenData(user);
 
         result.RestrictedFields["tenants"].Should().BeEquivalentTo(["taxId"]);
         result.RestrictedFields["crm.reports"].Should().BeEquivalentTo(["internalNotes"]);
@@ -750,7 +750,7 @@ public sealed class UserSecurityServiceTests
         managerRole.RolePermissions.First(rp => rp.PermissionId == dealsView.Id).ScopeOverride =
             "hierarchy";
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "multi_scope_admin",
@@ -807,7 +807,7 @@ public sealed class UserSecurityServiceTests
             ],
         };
 
-        var result = _sut.ExtractTokenData(admin);
+        var result = _sut.ExtractTokenData(user);
 
         // Null ScopeOverride (own_tenant rank 2) beats "own" (rank 1) so no "own" clamp persists.
         result.PermissionScopes.Should().NotContainKey("crm.leads.view");

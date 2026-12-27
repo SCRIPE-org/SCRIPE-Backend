@@ -132,7 +132,7 @@ public partial class ReservationRepository : Repository<Entity, Guid>, IReservat
         int pageSize,
         Guid? resourceId = null,
         IReadOnlyCollection<Guid>? allowedResourceIds = null,
-        Guid? customerPartyId = null,
+        Guid? customerContactId = null,
         CancellationToken ct = default
     )
     {
@@ -148,9 +148,9 @@ public partial class ReservationRepository : Repository<Entity, Guid>, IReservat
             query = query.Where(e => e.ResourceId == resourceId.Value);
         }
 
-        if (customerPartyId.HasValue)
+        if (customerContactId.HasValue)
         {
-            query = query.Where(e => e.CustomerPartyId == customerPartyId.Value);
+            query = query.Where(e => e.CustomerContactId == customerContactId.Value);
         }
 
         var totalCount = await query.CountAsync(ct);

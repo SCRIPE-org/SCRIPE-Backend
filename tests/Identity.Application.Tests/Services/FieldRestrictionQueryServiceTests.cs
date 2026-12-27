@@ -13,8 +13,8 @@ namespace Identity.Application.Tests.Services;
 /// before allowing a field to become required, to reject the combination if any role or
 /// group -- anywhere, not merely the caller's own -- already restricts that key.
 ///
-/// Deliberately GLOBAL, not caller-scoped: the admin editing the field definition is
-/// almost never the same admin who holds the restricting role or group, so a lookup
+/// Deliberately GLOBAL, not caller-scoped: the user editing the field definition is
+/// almost never the same user who holds the restricting role or group, so a lookup
 /// scoped to the current caller would miss the exact configuration this guard exists to
 /// prevent. Both cases below cover the union side of that: a role restriction alone, a
 /// group restriction alone, and the union of both together.

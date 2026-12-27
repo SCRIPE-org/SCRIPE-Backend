@@ -19,7 +19,7 @@ public enum WebhookScope
 ///   Pending → Retrying        (failed, scheduled for next retry)
 ///   Retrying → Delivered      (retry succeeded)
 ///   Retrying → DeadLettered   (all retries exhausted)
-///   DeadLettered → Retrying   (admin triggered manual replay)
+///   DeadLettered → Retrying   (user triggered manual replay)
 /// </summary>
 public enum DeliveryStatus
 {

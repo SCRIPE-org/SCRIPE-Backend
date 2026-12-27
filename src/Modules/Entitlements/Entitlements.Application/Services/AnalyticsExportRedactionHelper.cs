@@ -14,7 +14,7 @@ public static class AnalyticsExportRedactionHelper
 
     /// <summary>
     /// Resolves and unions restricted field keys across revenue analytics FLS resources.
-    /// Returns an empty set when no resolver is supplied or the caller is the protected system admin.
+    /// Returns an empty set when no resolver is supplied or the caller is the protected system user.
     /// </summary>
     public static async Task<IReadOnlySet<string>> ResolveRestrictedFieldsAsync(
         IRestrictedFieldsResolver? resolver,
@@ -22,7 +22,7 @@ public static class AnalyticsExportRedactionHelper
         CancellationToken ct = default
     )
     {
-        if (resolver is null || currentUser?.IsSystemProtectedAdmin == true)
+        if (resolver is null || currentUser?.IsSystemProtectedUser == true)
         {
             return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
@@ -88,7 +88,7 @@ public static class AnalyticsExportRedactionHelper
         var hideRiskLevel = IsAny(restricted, "riskLevel") || hideHealthScore;
         var hideActiveUsers = IsAny(restricted, "activeUserCount");
         var hideTotalUsers = IsAny(restricted, "totalUserCount");
-        var hideAdminLogins = IsAny(restricted, "adminLoginCount");
+        var hideUserLogins = IsAny(restricted, "userLoginCount");
 
         var hideForecast = IsAny(restricted, "forecastPoints", "forecast", "projected");
         var hideProj3 =
@@ -131,7 +131,7 @@ public static class AnalyticsExportRedactionHelper
                         ActiveSubscriptions = hideActiveSubs ? 0 : h.ActiveSubscriptions,
                         ActiveUserCount = hideActiveUsers ? 0 : h.ActiveUserCount,
                         TotalUserCount = hideTotalUsers ? 0 : h.TotalUserCount,
-                        AdminLoginCount = hideAdminLogins ? 0 : h.AdminLoginCount,
+                        UserLoginCount = hideUserLogins ? 0 : h.UserLoginCount,
                         Currency = hideCurrency ? string.Empty : h.Currency,
                     }
                 )

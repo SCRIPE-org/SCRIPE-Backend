@@ -74,12 +74,12 @@ public static class EntitlementsTransactionalDocumentMapper
             )
             : (isRtl ? "محرك الفوترة SCRIPE" : "SCRIPE Billing Engine");
 
-        var issuer = new TransactionalPartyBlock(
+        var issuer = new TransactionalContactBlock(
             Name: issuerName,
             LegalName: SubtitleOrEmpty(isWhiteLabel, isRtl)
         );
 
-        var recipient = new TransactionalPartyBlock(
+        var recipient = new TransactionalContactBlock(
             Name: redacted.TenantName,
             Country: tenantCountryCode,
             ReferenceCode: string.IsNullOrWhiteSpace(redacted.TenantDomain)
@@ -239,12 +239,12 @@ public static class EntitlementsTransactionalDocumentMapper
             Title: isRtl ? "إيصال سداد" : "Payment Receipt",
             CurrencyCode: normalizedCurrency,
             IssuedAtUtc: paymentDateUtc,
-            Issuer: new TransactionalPartyBlock(
+            Issuer: new TransactionalContactBlock(
                 Name: safeIssuerName,
                 Country: tenantCountryCode,
                 ReferenceCode: string.IsNullOrWhiteSpace(tenantCode) ? null : tenantCode
             ),
-            Recipient: new TransactionalPartyBlock(Name: userName, Email: userEmail),
+            Recipient: new TransactionalContactBlock(Name: userName, Email: userEmail),
             LineItems: [new TransactionalLineItem(itemDescription, 1m, amountPaid, amountPaid)],
             Subtotal: amountPaid,
             Total: amountPaid,
@@ -268,7 +268,7 @@ public static class EntitlementsTransactionalDocumentMapper
     }
 
     /// <summary>
-    /// Builds a <see cref="TransactionalDocumentModel"/> for an admin-generated platform
+    /// Builds a <see cref="TransactionalDocumentModel"/> for a user-generated platform
     /// subscription receipt/statement using already-redacted <see cref="DTOs.SubscriptionReceiptData"/>.
     /// </summary>
     public static TransactionalDocumentModel BuildSubscriptionReceiptModel(
@@ -377,11 +377,11 @@ public static class EntitlementsTransactionalDocumentMapper
             Title: isRtl ? "إيصال اشتراك" : "Subscription Receipt",
             CurrencyCode: receipt.Currency,
             IssuedAtUtc: receipt.GeneratedAt,
-            Issuer: new TransactionalPartyBlock(
+            Issuer: new TransactionalContactBlock(
                 Name: isRtl ? "محرك الفوترة SCRIPE" : "SCRIPE Billing Engine",
                 LegalName: isRtl ? "نظام الاشتراكات" : "Platform Subscriptions"
             ),
-            Recipient: new TransactionalPartyBlock(
+            Recipient: new TransactionalContactBlock(
                 Name: receipt.TenantName,
                 ReferenceCode: hideTenantCode ? null : receipt.TenantCode
             ),

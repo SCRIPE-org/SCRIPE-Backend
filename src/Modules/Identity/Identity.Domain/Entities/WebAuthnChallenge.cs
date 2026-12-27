@@ -20,8 +20,8 @@ public class WebAuthnChallenge : AuditableEntity<Guid>
     public string Challenge { get; set; } = null!;
 
     /// <summary>
-    /// Admin ID for the ceremony. Null during discoverable authentication
-    /// (where the admin is identified by the credential's userHandle).
+    /// User ID for the ceremony. Null during discoverable authentication
+    /// (where the user is identified by the credential's userHandle).
     /// </summary>
     public Guid? UserId { get; set; }
 
@@ -61,6 +61,6 @@ public class WebAuthnChallenge : AuditableEntity<Guid>
     public string? OptionsJson { get; set; }
 
     // Navigation
-    /// <summary>Navigation property to the administrator associated with this ceremony, if known.</summary>
+    /// <summary>Navigation property to the operator associated with this ceremony, if known.</summary>
     public virtual global::Identity.Domain.Entities.User? User { get; set; }
 }

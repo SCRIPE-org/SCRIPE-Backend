@@ -10,9 +10,9 @@ namespace Identity.Application.Tests;
 /// Primary focus: EditionId must be required. Self-service signup only calls Entitlements'
 /// AssignEditionSelfServiceCommand (which publishes SubscriptionChangedEvent) when EditionId
 /// is present on the request — see RegisterSelfServiceSagaCommandHandler. Without it, the
-/// tenant's Super Admin role is created with 0 permissions and is never populated, since
-/// SubscriptionChangedEventHandler.SyncSuperAdminRolePermissionsAsync never runs. That leaves
-/// a fully provisioned tenant + admin + JWT that 403s on every action, with no in-product
+/// tenant's Super User role is created with 0 permissions and is never populated, since
+/// SubscriptionChangedEventHandler.SyncSuperUserRolePermissionsAsync never runs. That leaves
+/// a fully provisioned tenant + user + JWT that 403s on every action, with no in-product
 /// recovery path. This must be rejected at validation time, before any tenant is created.
 /// </summary>
 public sealed class RegisterTenantSelfServiceCommandValidatorTests

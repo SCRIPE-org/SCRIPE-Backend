@@ -8,7 +8,7 @@ namespace Entitlements.Domain.Entities;
 /// Use ConnectPlatformSettings.SingletonId to reference it.
 ///
 /// Commission rate resolution chain (single source of truth):
-///   TenantStripeAccount.CommissionRate (per-tenant override, set via admin UI)
+///   TenantStripeAccount.CommissionRate (per-tenant override, set via user UI)
 ///   → Edition.ConnectCommissionRate (per-edition rate)
 ///   → ConnectPlatformSettings.GlobalCommissionRate (platform default, this entity)
 ///   → 0.10m hardcoded fallback (only if singleton row is missing)

@@ -11,12 +11,12 @@ namespace CatalogPricing.Domain.Tests.PricingEngine;
 public sealed class PricingEnginePricingRuleTests
 {
     private readonly Guid _offeringId = Guid.NewGuid();
-    private readonly Guid _partyId = Guid.NewGuid();
+    private readonly Guid _contactId = Guid.NewGuid();
 
     [Fact]
     public void Evaluate_PricingRule_WinsOverPriceBook()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var ruleId = Guid.NewGuid();
         var rules = new[] { PricingRule(_offeringId, 45m, id: ruleId) };
         var books = new[] { PriceBook(_offeringId, 60m) };
@@ -37,7 +37,7 @@ public sealed class PricingEnginePricingRuleTests
     [Fact]
     public void Evaluate_MultiplePricingRules_HighestPriorityWins()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var highId = Guid.NewGuid();
         var rules = new[]
         {
@@ -61,7 +61,7 @@ public sealed class PricingEnginePricingRuleTests
     [Fact]
     public void Evaluate_PricingRule_ConditionsNotMatched_IsIgnored()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var rules = new[] { PricingRule(_offeringId, 45m, conditionsMatched: false) };
         var books = new[] { PriceBook(_offeringId, 60m) };
 
@@ -79,7 +79,7 @@ public sealed class PricingEnginePricingRuleTests
     [Fact]
     public void Evaluate_PricingRule_ForDifferentOffering_IsIgnored()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var rules = new[] { PricingRule(Guid.NewGuid(), 45m) };
         var books = new[] { PriceBook(_offeringId, 60m) };
 
@@ -97,7 +97,7 @@ public sealed class PricingEnginePricingRuleTests
     [Fact]
     public void Evaluate_PricingRule_InDifferentCurrency_IsIgnored()
     {
-        var request = Request(_offeringId, _partyId, currency: "USD");
+        var request = Request(_offeringId, _contactId, currency: "USD");
         var rules = new[] { PricingRule(_offeringId, 45m, currency: "EUR") };
         var books = new[] { PriceBook(_offeringId, 60m, currency: "USD") };
 
@@ -115,7 +115,7 @@ public sealed class PricingEnginePricingRuleTests
     [Fact]
     public void Evaluate_PricingRule_NotEffective_IsIgnored()
     {
-        var request = Request(_offeringId, _partyId, asOfUtc: AsOf);
+        var request = Request(_offeringId, _contactId, asOfUtc: AsOf);
         var rules = new[] { PricingRule(_offeringId, 45m, effectiveFromUtc: AsOf.AddDays(1)) };
         var books = new[] { PriceBook(_offeringId, 60m) };
 
@@ -133,7 +133,7 @@ public sealed class PricingEnginePricingRuleTests
     [Fact]
     public void Evaluate_PricingRule_Trace_MarksSupersededPriceBookEntries()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var ruleId = Guid.NewGuid();
         var bookId = Guid.NewGuid();
         var rules = new[] { PricingRule(_offeringId, 45m, id: ruleId) };

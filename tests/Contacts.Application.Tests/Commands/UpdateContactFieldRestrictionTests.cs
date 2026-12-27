@@ -34,7 +34,7 @@ public sealed class UpdateContactFieldRestrictionTests
 {
     private readonly IContactRepository _repository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
-    private readonly IUserReader _adminReader = Substitute.For<IUserReader>();
+    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly ICustomerAccountReader _customerAccountReader =
         Substitute.For<ICustomerAccountReader>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
@@ -67,9 +67,9 @@ public sealed class UpdateContactFieldRestrictionTests
         _handler = new UpdateContactCommandHandler(
             _repository,
             _unitOfWork,
-            _adminReader,
-            _customerAccountReader,
-            _localizer
+            _localizer,
+            _userReader,
+            _customerAccountReader
         );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateContactCommand, Result>(

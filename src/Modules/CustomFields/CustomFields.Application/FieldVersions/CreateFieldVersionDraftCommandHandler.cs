@@ -26,7 +26,7 @@ namespace CustomFields.Application.FieldVersions;
 /// enforcement resolves the CURRENTLY published version and queries rules by that id, with no fallback
 /// to the definition or to an earlier version. Zero rules loaded means zero rules evaluated, and zero
 /// rules evaluated means <b>nothing hidden</b>. So publishing a version with no rules attached does not
-/// fail — it silently turns every field an admin had configured to hide conditionally into one that is
+/// fail — it silently turns every field a user had configured to hide conditionally into one that is
 /// unconditionally visible. Fields become visible that were deliberately hidden, with no error anywhere.
 /// </para>
 ///
@@ -86,11 +86,11 @@ public sealed class CreateFieldVersionDraftCommandHandler
         CancellationToken ct
     )
     {
-        if (!_currentUser.IsSuperAdmin)
+        if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Creating a field version draft requires a Super Admin."
+                "Creating a field version draft requires a Super User."
             );
         }
 
@@ -122,7 +122,7 @@ public sealed class CreateFieldVersionDraftCommandHandler
         var existing = await _versions.GetByDefinitionIdsAsync([twin.Id], ct);
 
         // One draft at a time. Two concurrent drafts of the same definition would both claim the next
-        // version number and one would lose the unique index race, and more importantly an admin editing
+        // version number and one would lose the unique index race, and more importantly a user editing
         // "the draft" needs there to be exactly one.
         if (existing.Any(v => v.Status == FieldVersionStatus.Draft))
         {
@@ -194,8 +194,8 @@ public sealed class CreateFieldVersionDraftCommandHandler
             field.TenantId is null
             && !_currentUser.TenantId.HasValue
             && (
-                _currentUser.IsSystemProtectedAdmin
-                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                _currentUser.IsSystemProtectedUser
+                || (_currentUser.IsSuperUser && _currentUser.ClaimTenantId is null)
             )
                 ? _rlsElevation?.Begin(
                     RlsElevationReason.PlatformCrossTenant,

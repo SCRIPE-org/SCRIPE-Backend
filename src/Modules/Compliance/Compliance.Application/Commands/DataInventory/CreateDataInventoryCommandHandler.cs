@@ -26,7 +26,7 @@ public sealed class CreateDataInventoryCommandHandler(
         // Only a genuine platform-level caller (no ambient tenant) may mint a global reference
         // row (TenantId == null) -- mirrors UpdateDataInventoryCommandHandler's ownership guard.
         // compliance_data_inventory.manage is an ordinary (non-PlatformOnly) permission any
-        // tenant admin can hold, so the handler must not take request.TenantId's word for who is
+        // tenant user can hold, so the handler must not take request.TenantId's word for who is
         // allowed to go global: trusting a Guid.Empty sentinel in the request would let any
         // future/alternate caller of this command mint a shared row visible to every tenant. The
         // caller's own ambient tenant always wins when present and overrides whatever the

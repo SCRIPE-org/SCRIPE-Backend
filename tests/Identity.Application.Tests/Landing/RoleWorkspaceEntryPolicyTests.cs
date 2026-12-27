@@ -198,7 +198,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
                 }
             );
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
             .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(["tenants.view"], StringComparer.OrdinalIgnoreCase));
@@ -207,7 +207,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
         roleRepo
             .GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(zeroPermRole);
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-zero").Returns(roleId);
         var dataScope = Substitute.For<IDataScopeService>();
@@ -223,7 +223,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
 
         var handler = new UpsertRoleWorkspaceEntriesCommandHandler(
             roleRepo,
-            adminRepo,
+            userRepo,
             Substitute.For<IRoleWorkspaceEntryPolicyRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             dataScope,
@@ -286,7 +286,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
             var seedDb = new SqlServerIdentityDbContext(
                 options,
                 new DatabaseOptions { Provider = "SqlServer" },
-                FakeCurrentUser.SystemProtectedAdmin()
+                FakeCurrentUser.SystemProtectedUser()
             )
         )
         {
@@ -416,8 +416,8 @@ public sealed class RoleWorkspaceEntryPolicyTests
         caller.Id.Returns(Guid.NewGuid());
         caller.TenantId.Returns(TenantA);
         caller.ClaimTenantId.Returns(TenantA);
-        caller.IsSuperAdmin.Returns(true);
-        caller.IsSystemProtectedAdmin.Returns(true);
+        caller.IsSuperUser.Returns(true);
+        caller.IsSystemProtectedUser.Returns(true);
         caller.ImpersonatorUserId.Returns(impersonatorId);
         caller.HasPermissionForTenant(Arg.Any<string>(), TenantA).Returns(true);
 
@@ -730,7 +730,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
         var stampSvc = Substitute.For<INavigationCacheStampService>();
         var assignCaller = Substitute.For<ICurrentUser>();
         assignCaller.Id.Returns(Guid.NewGuid());
-        assignCaller.IsSystemProtectedAdmin.Returns(true);
+        assignCaller.IsSystemProtectedUser.Returns(true);
         assignCaller.HasPermissionForTenant(Arg.Any<string>(), Arg.Any<Guid?>()).Returns(true);
         assignCaller.HasPermission(Arg.Any<string>()).Returns(true);
 
@@ -759,7 +759,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
             assignCaller,
             Substitute.For<IRoleAuditService>(),
             guardian,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<ICacheService>(),
             CreateLocalizer(),
             reqFields,

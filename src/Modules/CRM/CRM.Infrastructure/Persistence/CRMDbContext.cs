@@ -45,8 +45,8 @@ public abstract class CRMDbContext : BaseDbContext
     public DbSet<CrmOpportunity> Opportunities => Set<CrmOpportunity>();
     public DbSet<CrmOpportunityStageHistory> OpportunityStageHistory =>
         Set<CrmOpportunityStageHistory>();
-    public DbSet<CrmAccountPartyRef> AccountPartyRefs => Set<CrmAccountPartyRef>();
-    public DbSet<CrmContactPartyRef> ContactPartyRefs => Set<CrmContactPartyRef>();
+    public DbSet<CrmAccountContactRef> AccountContactRefs => Set<CrmAccountContactRef>();
+    public DbSet<CrmPersonContactRef> PersonContactRefs => Set<CrmPersonContactRef>();
     public DbSet<CrmPipeline> Pipelines => Set<CrmPipeline>();
     public DbSet<CrmPipelineStage> PipelineStages => Set<CrmPipelineStage>();
     public DbSet<CrmPipelineTransition> PipelineTransitions => Set<CrmPipelineTransition>();
@@ -56,8 +56,8 @@ public abstract class CRMDbContext : BaseDbContext
     public DbSet<CrmDealContactRole> DealContactRoles => Set<CrmDealContactRole>();
     public DbSet<CrmRecordManagerGrant> RecordManagerGrants => Set<CrmRecordManagerGrant>();
     public new DbSet<CrmIdempotencyReceipt> IdempotencyReceipts => Set<CrmIdempotencyReceipt>();
-    public DbSet<CrmPartyOperationCorrelation> PartyCorrelations =>
-        Set<CrmPartyOperationCorrelation>();
+    public DbSet<CrmContactOperationCorrelation> ContactCorrelations =>
+        Set<CrmContactOperationCorrelation>();
     public DbSet<CrmLegacyOrigin> LegacyOrigins => Set<CrmLegacyOrigin>();
     public DbSet<CrmSalesActivity> SalesActivities => Set<CrmSalesActivity>();
     public DbSet<CrmTenantSettings> TenantSettings => Set<CrmTenantSettings>();

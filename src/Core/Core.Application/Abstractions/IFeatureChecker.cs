@@ -26,7 +26,7 @@ public interface IFeatureChecker
     /// Returns -1 (unlimited) if not configured or Entitlements is not deployed.
     /// </summary>
     /// <param name="tenantId">The tenant to check against</param>
-    /// <param name="featureName">Feature name (e.g. "Identity.MaxAdminsPerTenant")</param>
+    /// <param name="featureName">Feature name (e.g. "Identity.MaxUsersPerTenant")</param>
     /// <param name="ct">Cancellation token</param>
     Task<int> GetLimitAsync(Guid tenantId, string featureName, CancellationToken ct = default);
 

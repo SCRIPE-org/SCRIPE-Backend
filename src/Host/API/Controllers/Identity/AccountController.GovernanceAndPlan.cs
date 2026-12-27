@@ -20,8 +20,8 @@ public sealed partial class AccountController
         SendResult(new GetAccountGovernanceQuery(), ct);
 
     /// <summary>
-    /// Searches administrator colleagues strictly within the caller's tenancy boundary
-    /// (or platform scope for Platform Sovereign administrators) for authority delegation.
+    /// Searches operator colleagues strictly within the caller's tenancy boundary
+    /// (or platform scope for Platform Sovereign operators) for authority delegation.
     /// </summary>
     [HttpGet("colleagues")]
     [ProducesResponseType(

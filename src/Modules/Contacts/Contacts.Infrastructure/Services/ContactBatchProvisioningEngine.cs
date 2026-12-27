@@ -29,7 +29,7 @@ internal static partial class ContactBatchProvisioningEngine
         var orgNames = ExtractDistinctNames(items, "Organization");
 
         var existingPeopleByName =
-            await ContactBatchDeduplicationMatcher.FindPartiesByNamesBatchAsync(
+            await ContactBatchDeduplicationMatcher.FindContactsByNamesBatchAsync(
                 dbContext,
                 tenantId,
                 ContactType.Person,
@@ -37,7 +37,7 @@ internal static partial class ContactBatchProvisioningEngine
                 cancellationToken
             );
         var existingOrgsByName =
-            await ContactBatchDeduplicationMatcher.FindPartiesByNamesBatchAsync(
+            await ContactBatchDeduplicationMatcher.FindContactsByNamesBatchAsync(
                 dbContext,
                 tenantId,
                 ContactType.Organization,
@@ -45,7 +45,7 @@ internal static partial class ContactBatchProvisioningEngine
                 cancellationToken
             );
 
-        var existingPartyByContact = await LoadExistingPartiesByContactAsync(
+        var existingContactByContact = await LoadExistingContactsByContactAsync(
             dbContext,
             tenantId,
             items,
@@ -53,17 +53,17 @@ internal static partial class ContactBatchProvisioningEngine
         );
         var matchedIds = existingPeopleByName
             .Values.Concat(existingOrgsByName.Values)
-            .Concat(existingPartyByContact.Values)
+            .Concat(existingContactByContact.Values)
             .Distinct()
             .ToList();
-        var trackedContactsByParty = await LoadTrackedContactsAsync(
+        var trackedContactsByContact = await LoadTrackedContactsAsync(
             dbContext,
             tenantId,
             matchedIds,
             cancellationToken
         );
 
-        var (usage, maxParties) = await ContactBatchDeduplicationMatcher.PreparePartyUsageAsync(
+        var (usage, maxContacts) = await ContactBatchDeduplicationMatcher.PrepareContactUsageAsync(
             dbContext,
             featureChecker,
             tenantId,
@@ -83,11 +83,11 @@ internal static partial class ContactBatchProvisioningEngine
                 utcNow,
                 item,
                 usage,
-                maxParties,
+                maxContacts,
                 existingPeopleByName,
                 existingOrgsByName,
-                existingPartyByContact,
-                trackedContactsByParty,
+                existingContactByContact,
+                trackedContactsByContact,
                 stagedRows,
                 results
             );
@@ -143,7 +143,7 @@ internal static partial class ContactBatchProvisioningEngine
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-    private static async Task<Dictionary<string, Guid>> LoadExistingPartiesByContactAsync(
+    private static async Task<Dictionary<string, Guid>> LoadExistingContactsByContactAsync(
         ContactsDbContext dbContext,
         Guid tenantId,
         IReadOnlyList<BatchContactEnsureRequestItem> items,
@@ -168,12 +168,12 @@ internal static partial class ContactBatchProvisioningEngine
     private static async Task<Dictionary<Guid, List<ContactPoint>>> LoadTrackedContactsAsync(
         ContactsDbContext dbContext,
         Guid tenantId,
-        List<Guid> matchedPartyIds,
+        List<Guid> matchedContactIds,
         CancellationToken cancellationToken
     )
     {
         var map = new Dictionary<Guid, List<ContactPoint>>();
-        foreach (var chunk in matchedPartyIds.Chunk(200))
+        foreach (var chunk in matchedContactIds.Chunk(200))
         {
             var existingContacts = await dbContext
                 .ContactPoints.Where(cp =>

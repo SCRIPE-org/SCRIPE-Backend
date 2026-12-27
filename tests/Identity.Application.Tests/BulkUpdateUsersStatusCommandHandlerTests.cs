@@ -12,15 +12,15 @@ public sealed class BulkUpdateUsersStatusCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldRequestGuardianProtectionForManualDeactivation()
     {
-        var adminRepository = Substitute.For<IUserRepository>();
+        var userRepository = Substitute.For<IUserRepository>();
         var auditService = Substitute.For<IAuditService>();
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
+        var permissionCache = Substitute.For<IUserPermissionCache>();
         var dataScopeService = Substitute.For<IDataScopeService>();
         var tenantId = Guid.NewGuid();
         dataScopeService
             .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(new[] { tenantId }));
-        adminRepository
+        userRepository
             .BulkUpdateStatusAsync(
                 Arg.Any<IEnumerable<Guid>?>(),
                 false,
@@ -34,7 +34,7 @@ public sealed class BulkUpdateUsersStatusCommandHandlerTests
             )
             .Returns(1);
         var handler = new BulkUpdateUsersStatusCommandHandler(
-            adminRepository,
+            userRepository,
             auditService,
             permissionCache,
             dataScopeService
@@ -46,7 +46,7 @@ public sealed class BulkUpdateUsersStatusCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        await adminRepository
+        await userRepository
             .Received(1)
             .BulkUpdateStatusAsync(
                 Arg.Any<IEnumerable<Guid>?>(),

@@ -7,11 +7,11 @@ using Identity.Application.Behaviors;
 namespace Identity.Application.Commands.Account;
 
 /// <summary>
-/// Atomically enforces Sudo step-up verification before marking an administrator unavailable
+/// Atomically enforces Sudo step-up verification before marking an operator unavailable
 /// for operations and revoking all active tokens, SignalR hubs, and Sudo windows.
 /// </summary>
-/// <param name="AdminId">Authenticated administrator identifier requesting deactivation.</param>
-public sealed record DeactivateAccountCommand(Guid AdminId)
+/// <param name="UserId">Authenticated operator identifier requesting deactivation.</param>
+public sealed record DeactivateAccountCommand(Guid UserId)
     : ICommand,
         IIdempotentCommand,
         IInvalidatesCache,
@@ -27,7 +27,7 @@ public sealed record DeactivateAccountCommand(Guid AdminId)
     /// <inheritdoc />
     public bool EnforceStrictStepUp => true;
 
-    /// <summary>Gets the cache key prefixes invalidated when an administrator account is deactivated.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when an operator account is deactivated.</summary>
     public string[] CachePrefixesToInvalidate =>
         ["AccountContext:", "AccountDossier:", "AccountSessions:"];
 }

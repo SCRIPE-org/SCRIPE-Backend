@@ -15,21 +15,21 @@ public sealed class UpdateContactRelationshipCommandHandler
     : IRequestHandler<UpdateContactRelationshipCommand, Result>
 {
     private readonly IContactRelationshipRepository _repository;
-    private readonly IContactRepository _partyRepository;
+    private readonly IContactRepository _contactRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
     public UpdateContactRelationshipCommandHandler(
         IContactRelationshipRepository repository,
-        IContactRepository partyRepository,
+        IContactRepository contactRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser
     )
     {
         _repository = repository;
-        _partyRepository = partyRepository;
+        _contactRepository = contactRepository;
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
@@ -66,38 +66,38 @@ public sealed class UpdateContactRelationshipCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contactRelationship"));
         }
 
-        // Self-reference guard: a party can never have a relationship with itself.
+        // Self-reference guard: a contact can never have a relationship with itself.
         if (request.SourceContactId == request.TargetContactId)
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "A party cannot have a relationship with itself."
+                "A contact cannot have a relationship with itself."
             );
         }
 
-        var sourceParty = await _partyRepository.GetByIdAsync(request.SourceContactId, ct);
-        if (sourceParty == null || sourceParty.IsDeleted || sourceParty.TenantId != tenantId)
+        var sourceContact = await _contactRepository.GetByIdAsync(request.SourceContactId, ct);
+        if (sourceContact == null || sourceContact.IsDeleted || sourceContact.TenantId != tenantId)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contact"));
         }
 
-        var targetParty = await _partyRepository.GetByIdAsync(request.TargetContactId, ct);
-        if (targetParty == null || targetParty.IsDeleted || targetParty.TenantId != tenantId)
+        var targetContact = await _contactRepository.GetByIdAsync(request.TargetContactId, ct);
+        if (targetContact == null || targetContact.IsDeleted || targetContact.TenantId != tenantId)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contact"));
         }
 
         if (
             request.RelationshipType == Domain.Enums.ContactRelationshipType.Guardian
             && (
-                sourceParty.Type == Domain.Enums.ContactType.Organization
-                || targetParty.Type == Domain.Enums.ContactType.Organization
+                sourceContact.Type == Domain.Enums.ContactType.Organization
+                || targetContact.Type == Domain.Enums.ContactType.Organization
             )
         )
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "A Guardian relationship requires both parties to be of type Person."
+                "A Guardian relationship requires both contacts to be of type Person."
             );
         }
 

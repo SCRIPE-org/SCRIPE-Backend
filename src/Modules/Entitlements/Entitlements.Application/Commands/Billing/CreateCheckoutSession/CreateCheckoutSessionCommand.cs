@@ -20,7 +20,7 @@ namespace Entitlements.Application.Commands.Billing.CreateCheckoutSession;
 ///
 /// Enhanced with:
 /// - QR code generation (base64 data URI)
-/// - Email dispatch to tenant admin
+/// - Email dispatch to tenant user
 /// </summary>
 public sealed record CreateCheckoutSessionCommand(
     string TenantId,

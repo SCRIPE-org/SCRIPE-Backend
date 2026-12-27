@@ -51,7 +51,7 @@ public sealed record AuditExportRow(
     string? EntityType,
     string? EntityId,
     string? Username,
-    bool IsAdmin,
+    bool IsOperationalUser,
     string? IpAddress,
     bool IsSuccess,
     string? ErrorMessage,

@@ -19,7 +19,7 @@ public sealed class VenueUtilizationReportDatasetProviderTests
     public VenueUtilizationReportDatasetProviderTests()
     {
         _currentUser.Username.Returns("venue.ops@scripe.test");
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public sealed class VenueUtilizationReportDatasetProviderTests
                     "RES-1001",
                     "pitch-1",
                     "Main Pitch A",
-                    "party-1",
+                    "contact-1",
                     "Karim Hassan",
                     "Confirmed",
                     now.AddHours(1),

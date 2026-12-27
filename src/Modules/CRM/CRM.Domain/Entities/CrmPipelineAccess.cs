@@ -37,7 +37,7 @@ public class CrmPipelineAccess : AuditableEntity<Guid>, ITenantAwareEntity, ICon
     public CrmPipelineAccessLevel AccessLevel { get; set; } = CrmPipelineAccessLevel.Viewer;
 
     /// <summary>
-    /// Administrator or pipeline manager who granted this access entry.
+    /// Operator or pipeline manager who granted this access entry.
     /// </summary>
     public Guid GrantedByUserId { get; set; }
 

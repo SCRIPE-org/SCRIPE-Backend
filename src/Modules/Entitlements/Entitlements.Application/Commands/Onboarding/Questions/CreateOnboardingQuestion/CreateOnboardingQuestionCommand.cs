@@ -25,7 +25,7 @@ public sealed record CreateOnboardingQuestionCommand(
     string? HintEn,
     string? HintAr,
     string? IconKey,
-    IReadOnlyList<AdminAnswerOptionRequest> Options
+    IReadOnlyList<UserAnswerOptionRequest> Options
 ) : ICommand<string>, IInvalidatesCache, IWebhookEmitter, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

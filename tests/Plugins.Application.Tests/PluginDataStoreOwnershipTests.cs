@@ -20,8 +20,8 @@ namespace Plugins.Application.Tests;
 /// `installation.TenantId == request.TenantId` -- never that the caller's own installation
 /// identity matched the installation it was targeting. That meant a plugin token issued to
 /// installation A could read/write installation B's data store as long as both belonged to
-/// the same tenant (and, since [UserOnly] maps to nothing more than "admin=false", an
-/// ordinary non-admin tenant user's JWT could reach these same endpoints too -- for such a
+/// the same tenant (and, since [UserOnly] maps to nothing more than "user=false", an
+/// ordinary non-user tenant user's JWT could reach these same endpoints too -- for such a
 /// caller CallerInstallationId is their own user ID, which can never legitimately match an
 /// installation ID, so the same fix also closes that door).
 ///

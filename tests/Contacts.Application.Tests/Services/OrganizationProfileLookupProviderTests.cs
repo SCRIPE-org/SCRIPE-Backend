@@ -22,7 +22,7 @@ public sealed class OrganizationProfileLookupProviderTests
         Assert.True(provider.EnforcesScopeInSearchQuery);
         Assert.True(provider.EnforcesFieldVisibilityForResolution);
         Assert.Equal(
-            [OrganizationProfileLookupProvider.PartyOrganizationKey],
+            [OrganizationProfileLookupProvider.ContactOrganizationKey],
             provider.HandledKeys
         );
     }
@@ -35,7 +35,7 @@ public sealed class OrganizationProfileLookupProviderTests
         _fls.GetRestrictedFieldsAsync("organization-profiles", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(["TaxId"], StringComparer.OrdinalIgnoreCase));
         var request = new EntityLookupRequest(
-            OrganizationProfileLookupProvider.PartyOrganizationKey,
+            OrganizationProfileLookupProvider.ContactOrganizationKey,
             "North",
             1,
             20
@@ -69,7 +69,7 @@ public sealed class OrganizationProfileLookupProviderTests
 
         await Create()
             .ResolveAsync(
-                OrganizationProfileLookupProvider.PartyOrganizationKey,
+                OrganizationProfileLookupProvider.ContactOrganizationKey,
                 id,
                 scope,
                 default

@@ -14,17 +14,17 @@ public sealed partial class UserSecurityService
         Dictionary<string, string> PermissionRecordScopes,
         IReadOnlyList<BoundGrant> BoundGrants
     ) BuildBoundGrantsAndRecordScopes(
-        global::Identity.Domain.Entities.User admin,
-        bool isSystemProtectedAdmin,
+        global::Identity.Domain.Entities.User user,
+        bool isSystemProtectedUser,
         IReadOnlyList<(
-            UserRole AdminRole,
+            UserRole UserRole,
             Guid RoleId,
             RolePermission RolePermission
         )> entitledGrants
     )
     {
         var boundGrants = new List<BoundGrant>(
-            entitledGrants.Count + (admin.ActiveScopeGrants?.Count ?? 0)
+            entitledGrants.Count + (user.ActiveScopeGrants?.Count ?? 0)
         );
         var permissionRecordScopes = new Dictionary<string, string>(
             StringComparer.OrdinalIgnoreCase
@@ -33,17 +33,17 @@ public sealed partial class UserSecurityService
         foreach (var g in entitledGrants)
         {
             var rp = g.RolePermission;
-            var ar = g.AdminRole;
+            var ar = g.UserRole;
             var code =
                 $"{rp.Permission.Resource.ToLowerInvariant()}.{rp.Permission.Action.ToLowerInvariant()}";
 
-            var grantTenantId = ar.TenantId ?? admin.TenantId;
+            var grantTenantId = ar.TenantId ?? user.TenantId;
             var normalizedScopeOverride = string.IsNullOrWhiteSpace(rp.ScopeOverride)
                 ? null
                 : rp.ScopeOverride.Trim().ToLowerInvariant();
 
             TenantBinding tenantBinding;
-            if (isSystemProtectedAdmin)
+            if (isSystemProtectedUser)
             {
                 tenantBinding = TenantBinding.Platform();
             }
@@ -76,7 +76,7 @@ public sealed partial class UserSecurityService
             {
                 recordScope = RecordScopeKind.Own;
             }
-            else if (isSystemProtectedAdmin || ar.Role.IsTenantSuperAdmin)
+            else if (isSystemProtectedUser || ar.Role.IsTenantSuperUser)
             {
                 recordScope = RecordScopeKind.TenantAll;
             }
@@ -92,7 +92,7 @@ public sealed partial class UserSecurityService
                 var orgConstraints = BuildOrgConstraintsForScope(
                     recordScope,
                     grantTenantId,
-                    admin.ActiveOperationalScopeGrants
+                    user.ActiveOperationalScopeGrants
                 );
 
                 boundGrants.Add(
@@ -103,8 +103,8 @@ public sealed partial class UserSecurityService
                         OrgConstraints: orgConstraints,
                         ResourceConstraints: ResourceConstraintSet.Unrestricted,
                         Provenance: new GrantProvenance(
-                            SourceKind: isSystemProtectedAdmin
-                                ? GrantSourceKind.SystemProtectedAdmin
+                            SourceKind: isSystemProtectedUser
+                                ? GrantSourceKind.SystemProtectedUser
                                 : GrantSourceKind.RolePermission,
                             SourceId: ar.RoleId,
                             SourceLabel: ar.Role.Code,
@@ -112,7 +112,7 @@ public sealed partial class UserSecurityService
                             ExpiresAtUtc: ar.ExpiresAt
                         ),
                         CeilingApplied: false,
-                        AllowsRestrictedResourceOverride: isSystemProtectedAdmin
+                        AllowsRestrictedResourceOverride: isSystemProtectedUser
                             || string.Equals(
                                 code,
                                 "crm.pipelines.restricted.override",
@@ -123,9 +123,9 @@ public sealed partial class UserSecurityService
             }
         }
 
-        if (admin.ActiveScopeGrants is { Count: > 0 })
+        if (user.ActiveScopeGrants is { Count: > 0 })
         {
-            foreach (var sg in admin.ActiveScopeGrants)
+            foreach (var sg in user.ActiveScopeGrants)
             {
                 if (sg.Permission is null)
                 {
@@ -134,13 +134,13 @@ public sealed partial class UserSecurityService
 
                 var code =
                     $"{sg.Permission.Resource.ToLowerInvariant()}.{sg.Permission.Action.ToLowerInvariant()}";
-                var grantTenantId = sg.TenantId ?? admin.TenantId;
+                var grantTenantId = sg.TenantId ?? user.TenantId;
                 var normalizedScope = string.IsNullOrWhiteSpace(sg.Scope)
                     ? string.Empty
                     : sg.Scope.Trim().ToLowerInvariant();
 
                 TenantBinding tenantBinding;
-                if (isSystemProtectedAdmin && normalizedScope is "all" or "all_tenants" or "global")
+                if (isSystemProtectedUser && normalizedScope is "all" or "all_tenants" or "global")
                 {
                     tenantBinding = TenantBinding.Platform();
                 }
@@ -183,7 +183,7 @@ public sealed partial class UserSecurityService
                 var orgConstraints = BuildOrgConstraintsForScope(
                     recordScope,
                     grantTenantId,
-                    admin.ActiveOperationalScopeGrants
+                    user.ActiveOperationalScopeGrants
                 );
 
                 boundGrants.Add(
@@ -206,7 +206,7 @@ public sealed partial class UserSecurityService
                             DelegationId: sg.DelegationId
                         ),
                         CeilingApplied: sg.DelegationId.HasValue,
-                        AllowsRestrictedResourceOverride: isSystemProtectedAdmin
+                        AllowsRestrictedResourceOverride: isSystemProtectedUser
                             || string.Equals(
                                 code,
                                 "crm.pipelines.restricted.override",

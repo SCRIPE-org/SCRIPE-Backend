@@ -11,29 +11,29 @@ using NSubstitute;
 namespace Identity.Application.Tests;
 
 /// <summary>
-/// Regression tests for the GetAdminByIdQueryHandler cross-tenant role/permission disclosure fix:
-/// a caller restricted to a single tenant must never see a genuinely multi-tenant admin's
-/// roles/permissions from OTHER tenants, even though the admin itself is legitimately visible
+/// Regression tests for the GetUserByIdQueryHandler cross-tenant role/permission disclosure fix:
+/// a caller restricted to a single tenant must never see a genuinely multi-tenant user's
+/// roles/permissions from OTHER tenants, even though the user itself is legitimately visible
 /// because it shares one tenant with the caller.
 /// </summary>
 public sealed class GetUserByIdQueryHandlerTests
 {
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetUserByIdQueryHandler _handler;
-    private readonly Guid _adminId = Guid.NewGuid();
+    private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _tenantA = Guid.NewGuid();
     private readonly Guid _tenantB = Guid.NewGuid();
 
     public GetUserByIdQueryHandlerTests()
     {
-        _idEncryption.TryDecrypt("encrypted-admin-id").Returns(_adminId);
+        _idEncryption.TryDecrypt("encrypted-user-id").Returns(_userId);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
         _handler = new GetUserByIdQueryHandler(
-            _adminRepository,
+            _userRepository,
             _idEncryption,
             _dataScopeService,
             _mapper,
@@ -41,7 +41,7 @@ public sealed class GetUserByIdQueryHandlerTests
         );
     }
 
-    private global::Identity.Domain.Entities.User BuildMultiTenantAdmin()
+    private global::Identity.Domain.Entities.User BuildMultiTenantUser()
     {
         var permissionA = new Permission
         {
@@ -92,26 +92,26 @@ public sealed class GetUserByIdQueryHandlerTests
             }
         );
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
-            Username = "multi-tenant-admin",
+            Id = _userId,
+            Username = "multi-tenant-user",
             TenantId = null,
         };
-        admin.UserRoles.Add(
+        user.UserRoles.Add(
             new UserRole
             {
-                UserId = _adminId,
+                UserId = _userId,
                 RoleId = roleA.Id,
                 Role = roleA,
                 TenantId = _tenantA,
                 IsActive = true,
             }
         );
-        admin.UserRoles.Add(
+        user.UserRoles.Add(
             new UserRole
             {
-                UserId = _adminId,
+                UserId = _userId,
                 RoleId = roleB.Id,
                 Role = roleB,
                 TenantId = _tenantB,
@@ -119,21 +119,21 @@ public sealed class GetUserByIdQueryHandlerTests
             }
         );
 
-        return admin;
+        return user;
     }
 
     /// <summary>
-    /// Stand-in for what a naive IMapper.Map&lt;AdminResponse&gt; would produce straight from the
-    /// full admin graph (both tenants' roles/permissions, unfiltered). The handler must never
+    /// Stand-in for what a naive IMapper.Map&lt;UserResponse&gt; would produce straight from the
+    /// full user graph (both tenants' roles/permissions, unfiltered). The handler must never
     /// return this as-is for a tenant-restricted caller -- only its own post-mapping
     /// re-derivation (computed from real domain data, not the mapper) may narrow it.
     /// </summary>
     private static UserResponse StubUnfilteredResponse(
-        global::Identity.Domain.Entities.User admin
+        global::Identity.Domain.Entities.User user
     ) =>
         new(
-            Id: "encrypted-admin-id",
-            Username: admin.Username,
+            Id: "encrypted-user-id",
+            Username: user.Username,
             FirstName: null,
             LastName: null,
             PhoneNumber: null,
@@ -141,14 +141,14 @@ public sealed class GetUserByIdQueryHandlerTests
             ProfileImageUrl: null,
             IsActive: true,
             LastLoginAt: null,
-            CreatedAt: admin.CreatedAt,
+            CreatedAt: user.CreatedAt,
             ModifiedAt: null,
             Notes: null,
             Roles: [],
             Permissions: ["tenantA_resource.view", "tenantB_resource.view"],
             TenantId: null,
             TenantName: null,
-            IsSuperAdmin: false,
+            IsSuperUser: false,
             IsProtected: false,
             IsAccountActivated: true,
             MustChangePassword: false
@@ -157,12 +157,12 @@ public sealed class GetUserByIdQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldOnlyExposeRolesAndPermissions_FromTenantsTheCallerCanAccess()
     {
-        var admin = BuildMultiTenantAdmin();
-        _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var user = BuildMultiTenantUser();
+        _userRepository.GetWithRolesAsync(_userId, Arg.Any<CancellationToken>()).Returns(user);
         _dataScopeService
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { _tenantA });
-        _mapper.Map<UserResponse>(admin).Returns(StubUnfilteredResponse(admin));
+        _mapper.Map<UserResponse>(user).Returns(StubUnfilteredResponse(user));
         _mapper
             .Map<IReadOnlyList<UserRoleResponse>>(Arg.Any<IReadOnlyList<UserRole>>())
             .Returns(
@@ -182,7 +182,7 @@ public sealed class GetUserByIdQueryHandlerTests
             );
 
         var result = await _handler.Handle(
-            new GetUserByIdQuery("encrypted-admin-id"),
+            new GetUserByIdQuery("encrypted-user-id"),
             CancellationToken.None
         );
 
@@ -205,19 +205,19 @@ public sealed class GetUserByIdQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnUnfilteredResponse_ForGlobalSuperAdminCaller()
+    public async Task Handle_ShouldReturnUnfilteredResponse_ForGlobalSuperUserCaller()
     {
-        var admin = BuildMultiTenantAdmin();
-        _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        // null accessibleTenantIds == global/super-admin caller: no restriction, no re-derivation.
+        var user = BuildMultiTenantUser();
+        _userRepository.GetWithRolesAsync(_userId, Arg.Any<CancellationToken>()).Returns(user);
+        // null accessibleTenantIds == global/super-user caller: no restriction, no re-derivation.
         _dataScopeService
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
-        var unfiltered = StubUnfilteredResponse(admin);
-        _mapper.Map<UserResponse>(admin).Returns(unfiltered);
+        var unfiltered = StubUnfilteredResponse(user);
+        _mapper.Map<UserResponse>(user).Returns(unfiltered);
 
         var result = await _handler.Handle(
-            new GetUserByIdQuery("encrypted-admin-id"),
+            new GetUserByIdQuery("encrypted-user-id"),
             CancellationToken.None
         );
 
@@ -229,17 +229,17 @@ public sealed class GetUserByIdQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenAdminOnlyHasRolesInInaccessibleTenants()
+    public async Task Handle_ShouldReturnNotFound_WhenOperationalUserOnlyHasRolesInInaccessibleTenants()
     {
-        var admin = BuildMultiTenantAdmin();
-        _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        // Caller can access neither Tenant A nor Tenant B -- admin must be entirely hidden.
+        var user = BuildMultiTenantUser();
+        _userRepository.GetWithRolesAsync(_userId, Arg.Any<CancellationToken>()).Returns(user);
+        // Caller can access neither Tenant A nor Tenant B -- user must be entirely hidden.
         _dataScopeService
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { Guid.NewGuid() });
 
         var result = await _handler.Handle(
-            new GetUserByIdQuery("encrypted-admin-id"),
+            new GetUserByIdQuery("encrypted-user-id"),
             CancellationToken.None
         );
 

@@ -9,8 +9,8 @@ public static class ExternalAuthPurposes
     public const string Login = "login";
 
     /// <summary>
-    /// Sudo-gated account linking: the external identity is attached to the admin recorded
-    /// in the server-side ticket (never to an admin chosen by the callback request).
+    /// Sudo-gated account linking: the external identity is attached to the user recorded
+    /// in the server-side ticket (never to a user chosen by the callback request).
     /// </summary>
     public const string Link = "link";
 

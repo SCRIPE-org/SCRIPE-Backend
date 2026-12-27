@@ -508,7 +508,7 @@ public sealed class IdentityTenancyAndAuditSortingTests
             .BeTrue();
 
         var tenantRepo = Substitute.For<ITenantRepository>();
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermission("tenants.view").Returns(true);
         tenantRepo
             .GetPagedAsync(

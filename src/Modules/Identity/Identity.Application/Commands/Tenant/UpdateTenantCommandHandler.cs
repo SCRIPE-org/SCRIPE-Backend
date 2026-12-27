@@ -18,7 +18,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ITenantGuardianService? _guardianService;
@@ -33,19 +33,19 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
     /// <param name="idEncryption">Identifier encryption service.</param>
     /// <param name="unitOfWork">Identity unit of work.</param>
     /// <param name="dataScopeService">Tenant data-scope resolver.</param>
-    /// <param name="permissionCache">Admin permission cache invalidated on deactivation.</param>
+    /// <param name="permissionCache">User permission cache invalidated on deactivation.</param>
     /// <param name="currentUser">Authenticated caller context.</param>
     /// <param name="localizer">Localized message provider.</param>
     /// <param name="guardianService">Optional guardian policy service protecting internal tenants.</param>
     /// <param name="catalogInvalidator">Optional static catalog invalidator for tenant activity/hierarchy caches.</param>
     /// <param name="verifiedOriginEvaluator">Optional custom-domain origin evaluator evicted on tenant activity changes.</param>
-    /// <param name="cacheService">Optional cache service for tenant-scoped eviction across platform-admin invocations.</param>
+    /// <param name="cacheService">Optional cache service for tenant-scoped eviction across platform-user invocations.</param>
     public UpdateTenantCommandHandler(
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         ICurrentUser currentUser,
         ILocalizer localizer,
         ITenantGuardianService? guardianService = null,
@@ -170,7 +170,7 @@ public sealed class UpdateTenantCommandHandler : IRequestHandler<UpdateTenantCom
         }
 
         // GAP-M5 FIX: Track whether IsActive is being turned OFF so we can invalidate the
-        // permission cache immediately after saving. Without this, deactivated-tenant admins
+        // permission cache immediately after saving. Without this, deactivated-tenant users
         // can keep making API requests until their current permission cache entries expire
         // (up to 10 min sliding / 30 min absolute).
         var wasActive = tenant.IsActive;

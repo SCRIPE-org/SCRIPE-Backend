@@ -14,7 +14,7 @@ namespace API.Controllers;
 /// Phone OTP login endpoints (passwordless via SMS).
 ///
 /// Flow:
-///   1. POST /request  → Resolve admin, send 6-digit OTP to registered phone (always 200, enumeration-safe,
+///   1. POST /request  → Resolve user, send 6-digit OTP to registered phone (always 200, enumeration-safe,
 ///      identical body for every outcome).
 ///   2. POST /verify   → Verify OTP (single-use, attempt-capped), then either
 ///      - issue a session (same shape as password login),
@@ -24,7 +24,7 @@ namespace API.Controllers;
 ///
 /// Rate limits: request = "phone-otp-send" (3 / 15 min per IP, SMS-bombing guard) + per-mailbox resend caps in
 /// the OTP service; verify = "Login" policy + per-OTP attempt cap.
-/// Phone must be registered on the admin account.
+/// Phone must be registered on the user account.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -95,7 +95,7 @@ public sealed class PhoneOtpLoginController : ControllerBase
                 body.DeviceInfo,
                 ip,
                 body.StaySignedIn,
-                body.IsPlatformAdmin
+                body.IsPlatformUser
             ),
             ct
         );

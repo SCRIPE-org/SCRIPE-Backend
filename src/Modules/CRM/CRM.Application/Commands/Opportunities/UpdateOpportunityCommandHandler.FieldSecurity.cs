@@ -13,7 +13,7 @@ public sealed partial class UpdateOpportunityCommandHandler
         bool IsTargetCloseDateRestricted
     )> ValidateWriteFieldRestrictionsAsync(UpdateOpportunityCommand request, CancellationToken ct)
     {
-        if (_currentUser.IsSystemProtectedAdmin)
+        if (_currentUser.IsSystemProtectedUser)
         {
             return (null, false);
         }
@@ -81,8 +81,8 @@ public sealed partial class UpdateOpportunityCommandHandler
         if (request.AccountId is not null && restrictedFields.Contains("accountId"))
             return "accountId";
 
-        if (request.PartyId is not null && restrictedFields.Contains("partyId"))
-            return "partyId";
+        if (request.CanonicalContactId is not null && restrictedFields.Contains("canonicalContactId"))
+            return "canonicalContactId";
 
         return null;
     }

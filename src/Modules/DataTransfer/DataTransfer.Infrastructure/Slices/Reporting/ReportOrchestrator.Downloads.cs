@@ -108,7 +108,7 @@ public sealed partial class ReportOrchestrator
         var creatorSnapshot = DataTransferSecurityHelper.TryParseActorSnapshot(
             job.ActorSnapshotJson
         );
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             var creatorUserId = job.CreatedBy ?? creatorSnapshot?.UserId;
             if (creatorUserId == Guid.Empty)

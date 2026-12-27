@@ -7,13 +7,13 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for <see cref="UnlinkAdminExternalAccountCommand"/>. Sudo elevation is enforced by the
+/// Handler for <see cref="UnlinkUserExternalAccountCommand"/>. Sudo elevation is enforced by the
 /// security pipeline; this handler additionally refuses to remove the account's last sign-in method.
 /// </summary>
 public sealed class UnlinkUserExternalAccountCommandHandler(
     IExternalLoginRepository externalLoginRepo,
     IIdentityUnitOfWork unitOfWork,
-    IUserRepository adminRepository,
+    IUserRepository userRepository,
     IUserPasskeyRepository passkeyRepository
 ) : IRequestHandler<UnlinkUserExternalAccountCommand, Result>
 {
@@ -21,19 +21,19 @@ public sealed class UnlinkUserExternalAccountCommandHandler(
     public async Task<Result> Handle(UnlinkUserExternalAccountCommand request, CancellationToken ct)
     {
         var login = await externalLoginRepo.GetByIdAsync(request.ExternalLoginId, ct);
-        if (login is null || login.UserId != request.AdminId)
+        if (login is null || login.UserId != request.UserId)
             return Error.NotFound("External login not found or does not belong to you");
 
         // Lockout prevention: never strip the only way to sign in.
-        var admin =
-            await adminRepository.GetByIdAsync(request.AdminId, ct)
-            ?? await adminRepository.GetByIdIgnoreFiltersAsync(request.AdminId, ct);
-        if (admin is null)
-            return Error.NotFound("Admin not found");
+        var user =
+            await userRepository.GetByIdAsync(request.UserId, ct)
+            ?? await userRepository.GetByIdIgnoreFiltersAsync(request.UserId, ct);
+        if (user is null)
+            return Error.NotFound("User not found");
 
-        var hasPassword = !string.IsNullOrWhiteSpace(admin.PasswordHash);
-        var passkeyCount = await passkeyRepository.CountByAdminIdAsync(request.AdminId, ct);
-        var linkCount = await externalLoginRepo.CountByAdminIdAsync(request.AdminId, ct);
+        var hasPassword = !string.IsNullOrWhiteSpace(user.PasswordHash);
+        var passkeyCount = await passkeyRepository.CountByUserIdAsync(request.UserId, ct);
+        var linkCount = await externalLoginRepo.CountByUserIdAsync(request.UserId, ct);
         if (!hasPassword && passkeyCount == 0 && linkCount <= 1)
         {
             return Error.Validation(

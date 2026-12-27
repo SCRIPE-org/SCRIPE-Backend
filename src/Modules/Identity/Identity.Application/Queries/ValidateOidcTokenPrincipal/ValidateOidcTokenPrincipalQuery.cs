@@ -10,6 +10,6 @@ namespace Identity.Application.Queries.ValidateOidcTokenPrincipal;
 /// </summary>
 public sealed record ValidateOidcTokenPrincipalQuery(
     Guid SubjectId,
-    bool IsAdmin,
+    bool IsOperationalUser,
     string? ClientId = null
 ) : IQuery<Result>, IPreAuthRlsRequest;

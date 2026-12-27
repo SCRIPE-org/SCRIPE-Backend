@@ -20,7 +20,7 @@ namespace API.Controllers;
 [BelongsToModule("Academy")]
 [Resource("academy-athletes")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademyAthletesController : ControllerBase
 {
@@ -300,9 +300,9 @@ public sealed class AcademyAthletesController : ControllerBase
         if (
             !AcademyWireMapping.TryDecryptRequired(
                 _idEncryption,
-                request.GuardianPartyId,
-                nameof(request.GuardianPartyId),
-                out var guardianPartyId,
+                request.GuardianContactId,
+                nameof(request.GuardianContactId),
+                out var guardianContactId,
                 out var err
             )
             || !AcademyWireMapping.TryDecryptOptional(
@@ -332,7 +332,7 @@ public sealed class AcademyAthletesController : ControllerBase
         }
 
         var command = new LinkSiblingAthleteCommand(
-            guardianPartyId,
+            guardianContactId,
             primaryBranchId,
             request.FirstNameEn,
             request.LastNameEn,
@@ -455,7 +455,7 @@ public sealed record RegisterAdultAthleteRequest(
 );
 
 public sealed record LinkSiblingAthleteRequest(
-    string GuardianPartyId,
+    string GuardianContactId,
     string? PrimaryBranchId,
     string FirstNameEn,
     string LastNameEn,

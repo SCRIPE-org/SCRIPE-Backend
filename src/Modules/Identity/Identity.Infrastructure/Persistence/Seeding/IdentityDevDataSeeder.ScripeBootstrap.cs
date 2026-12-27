@@ -6,12 +6,12 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Bootstrap super-role, unlocked bootstrap admin, and non-platform tenant permission syncing
+/// Bootstrap super-role, unlocked bootstrap user, and non-platform tenant permission syncing
 /// for the sovereign <c>SCRIPE</c> internal tenant under development seeding.
 /// </summary>
 public partial class IdentityDevDataSeeder
 {
-    private static async Task<Guid> EnsureScripeSuperAdminRoleAsync(
+    private static async Task<Guid> EnsureScripeSuperUserRoleAsync(
         IdentityDbContext context,
         Guid scripeTenantId,
         DateTime utcNow,
@@ -23,7 +23,7 @@ public partial class IdentityDevDataSeeder
             .FirstOrDefaultAsync(
                 r =>
                     r.TenantId == scripeTenantId
-                    && r.Code == InternalTenantConstants.ScripeTenantSuperAdminRoleCode,
+                    && r.Code == InternalTenantConstants.ScripeTenantSuperUserRoleCode,
                 ct
             );
 
@@ -32,13 +32,13 @@ public partial class IdentityDevDataSeeder
             role = new Role
             {
                 Id = Guid.NewGuid(),
-                NameEn = "Super Admin - SCRIPE",
+                NameEn = "Super User - SCRIPE",
                 NameAr = "المدير الأعلى - SCRIPE",
-                Code = InternalTenantConstants.ScripeTenantSuperAdminRoleCode,
+                Code = InternalTenantConstants.ScripeTenantSuperUserRoleCode,
                 DescriptionEn = "Full operational control within SCRIPE internal workspace",
                 DescriptionAr = "صلاحيات الإدارة الكاملة لمساحة عمل سكرايب الداخلية",
                 TenantId = scripeTenantId,
-                IsTenantSuperAdmin = true,
+                IsTenantSuperUser = true,
                 IsSystem = true,
                 IsDeletable = false,
                 IsPermissionLocked = true,
@@ -55,9 +55,9 @@ public partial class IdentityDevDataSeeder
         }
 
         var changed = false;
-        if (role.NameEn != "Super Admin - SCRIPE")
+        if (role.NameEn != "Super User - SCRIPE")
         {
-            role.NameEn = "Super Admin - SCRIPE";
+            role.NameEn = "Super User - SCRIPE";
             changed = true;
         }
         if (role.NameAr != "المدير الأعلى - SCRIPE")
@@ -65,9 +65,9 @@ public partial class IdentityDevDataSeeder
             role.NameAr = "المدير الأعلى - SCRIPE";
             changed = true;
         }
-        if (!role.IsTenantSuperAdmin)
+        if (!role.IsTenantSuperUser)
         {
-            role.IsTenantSuperAdmin = true;
+            role.IsTenantSuperUser = true;
             changed = true;
         }
         if (!role.IsSystem)
@@ -120,7 +120,7 @@ public partial class IdentityDevDataSeeder
         return role.Id;
     }
 
-    private static async Task<Guid> EnsureScripeBootstrapAdminUnlockedAsync(
+    private static async Task<Guid> EnsureScripeBootstrapUserUnlockedAsync(
         IdentityDbContext context,
         Guid scripeTenantId,
         Guid superRoleId,
@@ -129,35 +129,35 @@ public partial class IdentityDevDataSeeder
         CancellationToken ct
     )
     {
-        var admin = await context
+        var user = await context
             .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
                     a.TenantId == scripeTenantId
                     && (
-                        a.Username == InternalTenantConstants.ScripeTenantAdminUsername
-                        || a.Email == InternalTenantConstants.DefaultScripeTenantAdminEmail
-                        || (a.IsProtected && a.IsSuperAdmin)
+                        a.Username == InternalTenantConstants.ScripeTenantUsername
+                        || a.Email == InternalTenantConstants.DefaultScripeTenantUserEmail
+                        || (a.IsProtected && a.IsSuperUser)
                     ),
                 ct
             );
 
-        if (admin is null)
+        if (user is null)
         {
-            admin = new global::Identity.Domain.Entities.User
+            user = new global::Identity.Domain.Entities.User
             {
                 Id = Guid.NewGuid(),
-                Username = InternalTenantConstants.ScripeTenantAdminUsername,
-                Email = InternalTenantConstants.DefaultScripeTenantAdminEmail,
+                Username = InternalTenantConstants.ScripeTenantUsername,
+                Email = InternalTenantConstants.DefaultScripeTenantUserEmail,
                 FirstName = "SCRIPE",
-                LastName = "Admin",
+                LastName = "User",
                 PhoneNumber = "+201000000100",
                 PasswordHash = hashedPassword,
                 MustChangePassword = false,
                 TenantId = scripeTenantId,
-                IsSuperAdmin = false,
+                IsSuperUser = false,
                 IsProtected = true,
-                IsLastSuperAdminInTenant = true,
+                IsLastSuperUserInTenant = true,
                 IsActive = true,
                 IsDeleted = false,
                 IsAccountActivated = true,
@@ -166,20 +166,20 @@ public partial class IdentityDevDataSeeder
                 ActiveBranchName = "Cairo HQ & Showcase Hub",
                 CreatedAt = utcNow.AddMonths(-12),
             };
-            await context.Users.AddAsync(admin, ct);
+            await context.Users.AddAsync(user, ct);
         }
         else
         {
-            admin.PasswordHash = hashedPassword;
-            admin.MustChangePassword = false;
-            admin.IsActive = true;
-            admin.IsDeleted = false;
-            admin.DeletedAt = null;
-            admin.IsAccountActivated = true;
-            admin.IsProtected = true;
-            admin.IsLastSuperAdminInTenant = true;
-            admin.FailedLoginAttempts = 0;
-            admin.LockoutEnd = null;
+            user.PasswordHash = hashedPassword;
+            user.MustChangePassword = false;
+            user.IsActive = true;
+            user.IsDeleted = false;
+            user.DeletedAt = null;
+            user.IsAccountActivated = true;
+            user.IsProtected = true;
+            user.IsLastSuperUserInTenant = true;
+            user.FailedLoginAttempts = 0;
+            user.LockoutEnd = null;
         }
 
         await context.SaveChangesAsync(ct);
@@ -188,7 +188,7 @@ public partial class IdentityDevDataSeeder
             .UserRoles.IgnoreQueryFilters()
             .AnyAsync(
                 ar =>
-                    ar.UserId == admin.Id
+                    ar.UserId == user.Id
                     && ar.RoleId == superRoleId
                     && ar.TenantId == scripeTenantId
                     && !ar.IsDeleted,
@@ -201,7 +201,7 @@ public partial class IdentityDevDataSeeder
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = admin.Id,
+                    UserId = user.Id,
                     RoleId = superRoleId,
                     TenantId = scripeTenantId,
                     InheritToChildren = true,
@@ -213,10 +213,10 @@ public partial class IdentityDevDataSeeder
             await context.SaveChangesAsync(ct);
         }
 
-        return admin.Id;
+        return user.Id;
     }
 
-    private static async Task UnlockScripeBootstrapAdminInDevAsync(
+    private static async Task UnlockScripeBootstrapUserInDevAsync(
         IdentityDbContext context,
         string hashedPassword,
         ILogger logger,
@@ -233,37 +233,37 @@ public partial class IdentityDevDataSeeder
         if (!scripeTenantId.HasValue)
             return;
 
-        var existingScripeAdmin = await context
+        var existingScripeUser = await context
             .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
                     a.TenantId == scripeTenantId.Value
                     && (
-                        a.Username == InternalTenantConstants.ScripeTenantAdminUsername
-                        || a.Email == InternalTenantConstants.DefaultScripeTenantAdminEmail
-                        || (a.IsProtected && a.IsSuperAdmin)
+                        a.Username == InternalTenantConstants.ScripeTenantUsername
+                        || a.Email == InternalTenantConstants.DefaultScripeTenantUserEmail
+                        || (a.IsProtected && a.IsSuperUser)
                     ),
                 ct
             );
 
-        if (existingScripeAdmin is null)
+        if (existingScripeUser is null)
             return;
 
-        existingScripeAdmin.PasswordHash = hashedPassword;
-        existingScripeAdmin.MustChangePassword = false;
-        existingScripeAdmin.IsActive = true;
-        existingScripeAdmin.IsDeleted = false;
-        existingScripeAdmin.DeletedAt = null;
-        existingScripeAdmin.IsAccountActivated = true;
-        existingScripeAdmin.IsProtected = true;
-        existingScripeAdmin.IsLastSuperAdminInTenant = true;
-        existingScripeAdmin.FailedLoginAttempts = 0;
-        existingScripeAdmin.LockoutEnd = null;
+        existingScripeUser.PasswordHash = hashedPassword;
+        existingScripeUser.MustChangePassword = false;
+        existingScripeUser.IsActive = true;
+        existingScripeUser.IsDeleted = false;
+        existingScripeUser.DeletedAt = null;
+        existingScripeUser.IsAccountActivated = true;
+        existingScripeUser.IsProtected = true;
+        existingScripeUser.IsLastSuperUserInTenant = true;
+        existingScripeUser.FailedLoginAttempts = 0;
+        existingScripeUser.LockoutEnd = null;
         await context.SaveChangesAsync(ct);
 
         logger.LogInformation(
-            "Unlocked SCRIPE internal admin '{Username}' for local development UAT login",
-            existingScripeAdmin.Username
+            "Unlocked SCRIPE internal user '{Username}' for local development UAT login",
+            existingScripeUser.Username
         );
     }
 }

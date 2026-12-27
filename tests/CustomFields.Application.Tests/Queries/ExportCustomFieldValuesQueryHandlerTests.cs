@@ -26,7 +26,7 @@ using ValueEntity = CustomFields.Domain.Entities.CustomFieldValue;
 /// <see cref="ARestrictedField_ShouldBeExcludedFromExport_AndItsValueMustNeverAppear"/>. Exactly as
 /// the definitions export's own test file states: no file response in this product receives
 /// field-level security from the response-projection middleware (it only rewrites JSON bodies), so if
-/// this handler does not filter, the export becomes a read-around for every restriction an admin has
+/// this handler does not filter, the export becomes a read-around for every restriction a user has
 /// configured — worse here than for definitions, because the payload disclosed would be the actual
 /// stored VALUE, not just the field's existence.
 ///

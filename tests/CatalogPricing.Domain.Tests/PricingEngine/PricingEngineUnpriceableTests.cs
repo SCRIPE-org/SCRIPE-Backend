@@ -12,12 +12,12 @@ namespace CatalogPricing.Domain.Tests.PricingEngine;
 public sealed class PricingEngineUnpriceableTests
 {
     private readonly Guid _offeringId = Guid.NewGuid();
-    private readonly Guid _partyId = Guid.NewGuid();
+    private readonly Guid _contactId = Guid.NewGuid();
 
     [Fact]
     public void Evaluate_NoCandidatesAtAll_ReturnsUnpriceable_NeverZero()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
 
         var result = PricingEvaluator.Evaluate(
             request,
@@ -39,9 +39,9 @@ public sealed class PricingEngineUnpriceableTests
     [Fact]
     public void Evaluate_OnlyMismatchedOfferingCandidates_ReturnsUnpriceable()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var otherOffering = Guid.NewGuid();
-        var agreements = new[] { AgreementRate(otherOffering, _partyId, 80m) };
+        var agreements = new[] { AgreementRate(otherOffering, _contactId, 80m) };
         var rules = new[] { PricingRule(otherOffering, 45m) };
         var books = new[] { PriceBook(otherOffering, 60m) };
 
@@ -53,7 +53,7 @@ public sealed class PricingEngineUnpriceableTests
     [Fact]
     public void Evaluate_OnlyExpiredCandidates_ReturnsUnpriceable()
     {
-        var request = Request(_offeringId, _partyId, asOfUtc: AsOf);
+        var request = Request(_offeringId, _contactId, asOfUtc: AsOf);
         var books = new[]
         {
             PriceBook(
@@ -78,7 +78,7 @@ public sealed class PricingEngineUnpriceableTests
     [Fact]
     public void Evaluate_OnlyMismatchedCurrencyCandidates_ReturnsUnpriceable()
     {
-        var request = Request(_offeringId, _partyId, currency: "USD");
+        var request = Request(_offeringId, _contactId, currency: "USD");
         var books = new[] { PriceBook(_offeringId, 60m, currency: "EUR") };
 
         var result = PricingEvaluator.Evaluate(
@@ -95,7 +95,7 @@ public sealed class PricingEngineUnpriceableTests
     [Fact]
     public void Evaluate_Unpriceable_TraceStillExplainsEveryCandidate()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var otherOffering = Guid.NewGuid();
         var bookId = Guid.NewGuid();
         var books = new[] { PriceBook(otherOffering, 60m, id: bookId) };
@@ -117,7 +117,7 @@ public sealed class PricingEngineUnpriceableTests
     [Fact]
     public void Evaluate_Unpriceable_DiscountsAreMarkedNotApplicable()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var discountId = Guid.NewGuid();
         var discounts = new[] { PercentageDiscount(_offeringId, 0.10m, id: discountId) };
 

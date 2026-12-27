@@ -741,7 +741,7 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
 
     /// <summary>
     /// The caller these tests run as. Grants exactly the two value permissions this file's
-    /// handlers check for <c>party.person</c>: <c>person-profiles.view</c> for the single and
+    /// handlers check for <c>contact.person</c>: <c>person-profiles.view</c> for the single and
     /// bulk read handlers, <c>person-profiles.update</c> for the save handler. Create and Update
     /// need nothing at handler level.
     /// </summary>
@@ -824,10 +824,10 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
     /// as DualWriteIntegrationTests'/DefinitionDualWriteIntegrationTests' own fixture.</summary>
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem PartyPerson = new(
+        private static readonly EntityTypeItem ContactPerson = new(
             EntityTypeKey,
             "Contacts",
-            "Party Person",
+            "Contact Person",
             "الشخص",
             "person-profiles"
         );
@@ -845,11 +845,11 @@ public sealed class ValueTypeHandlerIntegrationTests : BaseIntegrationTest
             // test calls Register.
         }
 
-        public bool IsRegistered(string key) => key == PartyPerson.Key;
+        public bool IsRegistered(string key) => key == ContactPerson.Key;
 
-        public EntityTypeItem? Get(string key) => key == PartyPerson.Key ? PartyPerson : null;
+        public EntityTypeItem? Get(string key) => key == ContactPerson.Key ? ContactPerson : null;
 
-        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { PartyPerson };
+        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { ContactPerson };
     }
 
     private sealed class FakeFieldRestrictionQuery : IFieldRestrictionQuery

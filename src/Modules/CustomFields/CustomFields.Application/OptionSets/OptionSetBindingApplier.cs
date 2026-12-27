@@ -135,7 +135,7 @@ public sealed class OptionSetBindingApplier
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound(
                 ErrorCodes.NotFound,
@@ -208,7 +208,7 @@ public sealed class OptionSetBindingApplier
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound(
                 ErrorCodes.NotFound,
@@ -248,7 +248,7 @@ public sealed class OptionSetBindingApplier
         // the same name is a real conflict. Prefixing to carve out a namespace is not available (both
         // Key columns cap at 100 characters, so a prefix would truncate long keys and manufacture the
         // collisions it was meant to prevent) and positional keys would let a rebind relabel a row in
-        // place while ValueOptionId kept resolving. So the admin renames their own option -- a decision
+        // place while ValueOptionId kept resolving. So the user renames their own option -- a decision
         // only they can make -- and the refusal names exactly which keys to rename. Silently
         // overwriting a hand-authored option is never an option.
         var collisions = OptionSetMaterialiser.FindLocalKeyCollisions(existing, items);

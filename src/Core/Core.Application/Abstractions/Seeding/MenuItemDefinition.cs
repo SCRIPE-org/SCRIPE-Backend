@@ -8,7 +8,7 @@
 /// resolving parent references by Slug before writing to the database.
 /// </summary>
 /// <param name="Slug">
-/// Stable, globally unique natural key (kebab-case, e.g. "crm-contacts", "admin-roles").
+/// Stable, globally unique natural key (kebab-case, e.g. "crm-contacts", "user-roles").
 /// This is the identity used for upsert — never change a Slug once deployed.
 /// </param>
 /// <param name="NameEn">English display name.</param>
@@ -18,7 +18,7 @@
 /// <param name="SortOrder">Display order within parent or root level.</param>
 /// <param name="Resource">Permission resource key that gates this menu item's visibility.</param>
 /// <param name="FeatureFlag">Feature key that must be enabled for this item to appear.</param>
-/// <param name="RequiresPlatformContext">True if item is only shown in platform admin context.</param>
+/// <param name="RequiresPlatformContext">True if item is only shown in platform user context.</param>
 /// <param name="RequiresTenantContext">True if item is only shown when a tenant is selected.</param>
 /// <param name="Children">Nested child menu items (recursive).</param>
 /// <summary>

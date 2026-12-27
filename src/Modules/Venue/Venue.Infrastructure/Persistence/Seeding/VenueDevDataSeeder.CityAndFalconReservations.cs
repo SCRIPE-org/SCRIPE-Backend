@@ -127,8 +127,8 @@ public partial class VenueDevDataSeeder
                 today.AddDays(1).AddHours(18),
                 today.AddDays(1).AddHours(19).AddMinutes(30),
                 new Guid("4c5d6e7f-8a93-4899-8001-a9b0c1d2e3f4"), // Paula Josemaría
-                DevSeedConstants.CoachKarimPartyId,
-                DevSeedConstants.CoachKarimPartyId,
+                DevSeedConstants.CoachKarimContactId,
+                DevSeedConstants.CoachKarimContactId,
                 ReservationStatus.Confirmed,
                 ct
             );
@@ -174,9 +174,9 @@ public partial class VenueDevDataSeeder
                 falconTennis.Id,
                 today.AddDays(3).AddHours(9),
                 today.AddDays(3).AddHours(10).AddMinutes(30),
-                DevSeedConstants.CoachKarimPartyId,
-                DevSeedConstants.CoachKarimPartyId,
-                DevSeedConstants.CoachKarimPartyId,
+                DevSeedConstants.CoachKarimContactId,
+                DevSeedConstants.CoachKarimContactId,
+                DevSeedConstants.CoachKarimContactId,
                 ReservationStatus.Requested,
                 ct
             );

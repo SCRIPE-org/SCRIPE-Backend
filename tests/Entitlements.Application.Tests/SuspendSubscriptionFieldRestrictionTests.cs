@@ -191,7 +191,7 @@ public sealed class SuspendSubscriptionFieldRestrictionTests
     }
 
     // (d) CustomRefundAmount restricted, ORDINARY suspension (RefundType.None, no custom amount)
-    // -> passthrough succeeds. Proves a restricted admin can still suspend normally -- they are
+    // -> passthrough succeeds. Proves a restricted user can still suspend normally -- they are
     // blocked only from ALSO attaching a custom refund override in the same call.
     [Fact]
     public async Task Handle_CustomRefundAmountRestricted_OrdinarySuspensionWithNoRefund_PassesThrough()

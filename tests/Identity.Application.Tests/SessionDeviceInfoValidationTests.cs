@@ -20,7 +20,7 @@ public sealed class SessionDeviceInfoValidationTests
         var deviceInfo = new string('x', length);
 
         new UserLoginCommandValidator()
-            .Validate(new UserLoginCommand("admin", "Password!123", null, deviceInfo, null))
+            .Validate(new UserLoginCommand("user", "Password!123", null, deviceInfo, null))
             .IsValid.Should()
             .BeTrue();
         new CustomerAccountLoginCommandValidator()
@@ -36,7 +36,7 @@ public sealed class SessionDeviceInfoValidationTests
             .IsValid.Should()
             .BeTrue();
         new VerifyPhoneOtpLoginCommandValidator()
-            .Validate(new VerifyPhoneOtpLoginCommand("admin", "123456", null, deviceInfo, null))
+            .Validate(new VerifyPhoneOtpLoginCommand("user", "123456", null, deviceInfo, null))
             .IsValid.Should()
             .BeTrue();
         new ApproveQrSessionCommandValidator()

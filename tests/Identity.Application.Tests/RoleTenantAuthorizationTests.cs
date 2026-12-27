@@ -51,7 +51,7 @@ public sealed class RoleTenantAuthorizationTests
     }
 
     [Fact]
-    public async Task RoleAdminCount_DeniesCallerOutsideTargetTenantBeforeCounting()
+    public async Task RoleUserCount_DeniesCallerOutsideTargetTenantBeforeCounting()
     {
         var roles = Substitute.For<IRoleRepository>();
         roles
@@ -66,7 +66,7 @@ public sealed class RoleTenantAuthorizationTests
             );
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermissionForTenant("roles.view", TenantId).Returns(false);
-        var handler = new GetRoleAdminCountQueryHandler(
+        var handler = new GetRoleUserCountQueryHandler(
             roles,
             CreateEncryption(),
             CreateLocalizer(),
@@ -74,12 +74,12 @@ public sealed class RoleTenantAuthorizationTests
         );
 
         var result = await handler.Handle(
-            new GetRoleAdminCountQuery("role"),
+            new GetRoleUserCountQuery("role"),
             CancellationToken.None
         );
 
         result.IsSuccess.Should().BeFalse();
-        await roles.DidNotReceive().CountAdminsWithRoleAsync(RoleId, Arg.Any<CancellationToken>());
+        await roles.DidNotReceive().CountUsersWithRoleAsync(RoleId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -226,7 +226,7 @@ public sealed class RoleTenantAuthorizationTests
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IDataScopeService>(),
             guardian,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<ITenantQuotaService>(),
             CreateLocalizer(),
             currentUser
@@ -266,7 +266,7 @@ public sealed class RoleTenantAuthorizationTests
             currentUser,
             Substitute.For<IRoleAuditService>(),
             guardian,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<ICacheService>(),
             CreateLocalizer(),
             Substitute.For<ICustomFieldRequiredFieldsQuery>()
@@ -308,7 +308,7 @@ public sealed class RoleTenantAuthorizationTests
             CreateEncryption(),
             unitOfWork,
             Substitute.For<IDataScopeService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             CreateLocalizer(),
             currentUser
         );

@@ -46,16 +46,19 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 continue;
             }
 
-            if (row.UserId is { } adminId)
+            if (row.UserId is { } userId)
             {
-                var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
-                if (admin is not null && admin.TenantId == userInfo.TenantId)
+                var operationalUser = await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct);
+                if (operationalUser is not null && operationalUser.TenantId == userInfo.TenantId)
                     scoped.Add(row);
             }
-            else if (row.CustomerAccountId is { } userId)
+            else if (row.CustomerAccountId is { } linkedCustomerAccountId)
             {
-                var user = await _customerAccountRepository.GetByIdAsync(userId, ct);
-                if (user is not null && user.TenantId == userInfo.TenantId.Value)
+                var customerAccount = await _customerAccountRepository.GetByIdAsync(
+                    linkedCustomerAccountId,
+                    ct
+                );
+                if (customerAccount is not null && customerAccount.TenantId == userInfo.TenantId.Value)
                     scoped.Add(row);
             }
         }
@@ -79,23 +82,23 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 ct
             );
 
-        var adminIds = rows.Where(r => r.UserId.HasValue)
+        var userIds = rows.Where(r => r.UserId.HasValue)
             .Select(r => r.UserId!.Value)
             .Distinct()
             .ToList();
-        var userRow = rows.FirstOrDefault(r => r.CustomerAccountId.HasValue);
+        var customerAccountRow = rows.FirstOrDefault(r => r.CustomerAccountId.HasValue);
 
-        if (adminIds.Count > 0)
+        if (userIds.Count > 0)
         {
-            if (!userInfo.EnabledForAdmins)
+            if (!userInfo.EnabledForOperationalUsers)
             {
                 if (
-                    userRow?.CustomerAccountId is { } fallbackUserId
+                    customerAccountRow?.CustomerAccountId is { } fallbackCustomerAccountId
                     && userInfo.EnabledForCustomerAccounts
                 )
                 {
                     return await IssueCustomerAccountTokensAsync(
-                        fallbackUserId,
+                        fallbackCustomerAccountId,
                         userInfo,
                         request.StaySignedIn,
                         request.IpAddress,
@@ -108,9 +111,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 );
             }
 
-            var admins = await _adminRepository.GetByIdsWithTenantAsync(adminIds, ct);
-            var active = await ExternalProviderTenantPolicy.FilterAllowedAdminsAsync(
-                admins,
+            var users = await _userRepository.GetByIdsWithTenantAsync(userIds, ct);
+            var active = await ExternalProviderTenantPolicy.FilterAllowedUsersAsync(
+                users,
                 userInfo.TenantId,
                 userInfo.TargetTenantId,
                 _tenantRepository,
@@ -120,7 +123,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             );
             if (active.Count == 0)
             {
-                var scopeMismatch = admins.Any(a =>
+                var scopeMismatch = users.Any(a =>
                     a.IsActive
                     && a.IsAccountActivated
                     && !a.IsDeleted
@@ -147,7 +150,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 );
             }
 
-            return await CompleteAdminLoginAsync(
+            return await CompleteUserLoginAsync(
                 active[0].Id,
                 userInfo,
                 request.StaySignedIn,
@@ -157,7 +160,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             );
         }
 
-        if (userRow?.CustomerAccountId is { } userId)
+        if (customerAccountRow?.CustomerAccountId is { } customerAccountId)
         {
             if (!userInfo.EnabledForCustomerAccounts)
             {
@@ -167,7 +170,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             }
 
             return await IssueCustomerAccountTokensAsync(
-                userId,
+                customerAccountId,
                 userInfo,
                 request.StaySignedIn,
                 request.IpAddress,
@@ -180,7 +183,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         );
     }
 
-    private async Task<List<Identity.Domain.Entities.User>> ResolveActiveAdminsAsync(
+    private async Task<List<Identity.Domain.Entities.User>> ResolveActiveUsersAsync(
         OidcUserInfo userInfo,
         CancellationToken ct
     )
@@ -201,11 +204,11 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 return [];
             }
 
-            var scopedAdmin = await _adminRepository.GetByEmailAsync(email, userInfo.TenantId, ct);
-            return scopedAdmin is null
+            var scopedUser = await _userRepository.GetByEmailAsync(email, userInfo.TenantId, ct);
+            return scopedUser is null
                 ? []
-                : await ExternalProviderTenantPolicy.FilterAllowedAdminsAsync(
-                    [scopedAdmin],
+                : await ExternalProviderTenantPolicy.FilterAllowedUsersAsync(
+                    [scopedUser],
                     userInfo.TenantId,
                     userInfo.TargetTenantId,
                     _tenantRepository,
@@ -215,9 +218,9 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 );
         }
 
-        var allMatchingAdmins = await _adminRepository.FindByEmailAcrossTenantsAsync(email, ct);
-        var policyAllowed = await ExternalProviderTenantPolicy.FilterAllowedAdminsAsync(
-            allMatchingAdmins,
+        var allMatchingUsers = await _userRepository.FindByEmailAcrossTenantsAsync(email, ct);
+        var policyAllowed = await ExternalProviderTenantPolicy.FilterAllowedUsersAsync(
+            allMatchingUsers,
             providerTenantId: null,
             userInfo.TargetTenantId,
             _tenantRepository,

@@ -3,7 +3,7 @@ using Identity.Application.Commands.Auth;
 namespace Identity.Application.DTOs.Auth;
 
 /// <summary>
-/// Result of <see cref="InitiateAdminExternalLoginLinkCommand"/>.
+/// Result of <see cref="InitiateUserExternalLoginLinkCommand"/>.
 /// </summary>
 /// <param name="AuthorizationUrl">Absolute IdP URL the browser must be redirected to.</param>
 /// <param name="Protocol">oidc | oauth2 | saml.</param>

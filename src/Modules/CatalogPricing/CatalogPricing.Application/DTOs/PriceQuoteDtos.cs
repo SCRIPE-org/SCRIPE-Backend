@@ -10,7 +10,7 @@ namespace CatalogPricing.Application.DTOs;
 public sealed record CalculatePriceQuoteRequest(
     string OfferingId,
     string? SchedulableResourceId,
-    string PartyId,
+    string ContactId,
     int Quantity,
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
@@ -51,7 +51,7 @@ public sealed record PriceQuoteResponse(
     string QuoteNumber,
     string OfferingId,
     string? SchedulableResourceId,
-    string PartyId,
+    string ContactId,
     int Quantity,
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,

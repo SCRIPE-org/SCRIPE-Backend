@@ -41,7 +41,7 @@ public class EntitlementsEntityTypeCatalogTests
     }
 
     [Fact]
-    public void Register_AddsUserSubscription_WithNonEmptyPermissionResource()
+    public void Register_AddsCustomerAccountSubscription_WithNonEmptyPermissionResource()
     {
         var services = new ServiceCollection();
         services.AddSingleton<IEntityTypeRegistry, Core.Application.Services.EntityTypeRegistry>();
@@ -50,7 +50,7 @@ public class EntitlementsEntityTypeCatalogTests
 
         new EntitlementsEntityTypeCatalog().Register(registry);
 
-        var item = registry.Get("entitlements.user-subscription");
+        var item = registry.Get("entitlements.customer-account-subscription");
         Assert.NotNull(item);
         Assert.Equal("Entitlements", item!.OwningModule);
         Assert.False(string.IsNullOrWhiteSpace(item.PermissionResource));
@@ -105,7 +105,7 @@ public class EntitlementsEntityTypeCatalogTests
                 "entitlements.tenant-plan",
                 "entitlements.tenant-plan-promotion",
                 "entitlements.tenant-feature-definition",
-                "entitlements.user-subscription",
+                "entitlements.customer-account-subscription",
                 "entitlements.tenant-payment-gateway",
                 "entitlements.onboarding-question",
                 "entitlements.onboarding-rule",

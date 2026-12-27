@@ -29,7 +29,7 @@ public sealed class AttendanceCacheInvalidationScopeTests
         actor.TenantId.Returns(tenantA);
         actor.EffectiveTenantId.Returns(tenantA);
         actor.IsAuthenticated.Returns(true);
-        actor.IsSystemProtectedAdmin.Returns(true);
+        actor.IsSystemProtectedUser.Returns(true);
         actor.CanAccessTenant(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>() == tenantA);
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();

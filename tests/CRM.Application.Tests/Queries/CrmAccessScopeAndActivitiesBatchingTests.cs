@@ -30,7 +30,7 @@ public sealed class CrmAccessScopeAndActivitiesBatchingTests
         dbUser.TenantId.Returns(tenantId);
         dbUser.EffectiveTenantId.Returns(tenantId);
         dbUser.IsAuthenticated.Returns(true);
-        dbUser.IsSuperAdmin.Returns(true);
+        dbUser.IsSuperUser.Returns(true);
 
         var options = new DbContextOptionsBuilder<TestCrmDbContext>()
             .UseInMemoryDatabase($"crm-batching-{Guid.NewGuid():N}")
@@ -227,11 +227,11 @@ public sealed class CrmAccessScopeAndActivitiesBatchingTests
         caller.PermissionRecordScopes.Returns(new Dictionary<string, string>());
         caller.HasPermission(Arg.Any<string>()).Returns(true);
 
-        var targetAccount = new CrmAccountPartyRef
+        var targetAccount = new CrmAccountContactRef
         {
             Id = targetAccountId,
             TenantId = tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             OwnerUserId = callerId,
         };
 
@@ -345,7 +345,7 @@ public sealed class CrmAccessScopeAndActivitiesBatchingTests
             .GetByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(leadsById);
 
-        var accountRepo = Substitute.For<ICrmAccountPartyRefRepository>();
+        var accountRepo = Substitute.For<ICrmAccountContactRefRepository>();
         accountRepo
             .GetByIdAsync(targetAccountId, Arg.Any<CancellationToken>())
             .Returns(targetAccount);

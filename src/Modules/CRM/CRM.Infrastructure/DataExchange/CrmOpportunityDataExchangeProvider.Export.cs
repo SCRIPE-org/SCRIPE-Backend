@@ -81,10 +81,10 @@ public sealed partial class CrmOpportunityDataExchangeProvider
             if (page.Count == 0)
                 yield break;
 
-            var partyNames = needAccount
-                ? await CrmDataExchangeHelpers.BatchResolvePartyNamesAsync(
-                    partyReadService,
-                    page.Where(x => x.PartyId.HasValue).Select(x => x.PartyId!.Value),
+            var contactNames = needAccount
+                ? await CrmDataExchangeHelpers.BatchResolveContactNamesAsync(
+                    contactReadService,
+                    page.Where(x => x.CanonicalContactId.HasValue).Select(x => x.CanonicalContactId!.Value),
                     ct
                 )
                 : new Dictionary<Guid, string>();
@@ -125,7 +125,7 @@ public sealed partial class CrmOpportunityDataExchangeProvider
                     selected,
                     query.RestrictedFields,
                     "Account",
-                    x.PartyId.HasValue && partyNames.TryGetValue(x.PartyId.Value, out var n)
+                    x.CanonicalContactId.HasValue && contactNames.TryGetValue(x.CanonicalContactId.Value, out var n)
                         ? n
                         : null
                 );

@@ -16,7 +16,7 @@ public interface IOptionSetVersionRepository : IRepository<OptionSetVersion, Gui
     );
 
     /// <summary>
-    /// Every non-deleted version of MANY sets, loaded once. What an admin list screen uses to show
+    /// Every non-deleted version of MANY sets, loaded once. What a user list screen uses to show
     /// each set's published version without issuing a query per row.
     /// </summary>
     Task<IReadOnlyList<OptionSetVersion>> GetBySetIdsAsync(
@@ -48,7 +48,7 @@ public interface IOptionSetVersionRepository : IRepository<OptionSetVersion, Gui
     /// <para>
     /// Soft-deleted rows are counted deliberately: the unique index on
     /// <c>(OptionSetId, VersionNumber)</c> has no filter, so a soft-deleted v3 still occupies 3 and
-    /// reissuing it would fail at SaveChanges. Version numbers are also quoted to admins and appear
+    /// reissuing it would fail at SaveChanges. Version numbers are also quoted to users and appear
     /// in exports, so reusing one would make two different item lists answer to the same name.
     /// </para>
     /// </summary>
@@ -68,7 +68,7 @@ public interface IOptionSetVersionRepository : IRepository<OptionSetVersion, Gui
     /// <para>
     /// <b>Query filters are ignored, and that is the whole point.</b> A platform-owned set
     /// (<c>TenantId == null</c>) can be bound by any tenant's field. A tenant-filtered count would
-    /// return zero for a Super Admin -- whose ambient tenant is null -- and the delete would proceed,
+    /// return zero for a Super User -- whose ambient tenant is null -- and the delete would proceed,
     /// leaving every one of those tenants' fields pointing at a version that no longer resolves.
     /// </para>
     /// </summary>

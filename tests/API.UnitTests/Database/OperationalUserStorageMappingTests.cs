@@ -26,10 +26,10 @@ public sealed class OperationalUserStorageMappingTests
     )
     {
         using var identity = CreateIdentityContext(provider);
-        using var partyKernel = CreatePartyKernelContext(provider);
+        using var contacts = CreateContactsContext(provider);
 
         Assert.False(identity.Database.HasPendingModelChanges());
-        Assert.False(partyKernel.Database.HasPendingModelChanges());
+        Assert.False(contacts.Database.HasPendingModelChanges());
         var entity = identity.Model.FindEntityType(typeof(OperationalUser))!;
         Assert.Equal(userTable, entity.GetTableName());
         AssertColumn(
@@ -41,7 +41,7 @@ public sealed class OperationalUserStorageMappingTests
         AssertColumn(identity, typeof(ExternalLogin), nameof(ExternalLogin.UserId), userId);
         AssertColumn(identity, typeof(OtpCode), nameof(OtpCode.UserId), userId);
         AssertColumn(identity, typeof(RefreshToken), nameof(RefreshToken.UserId), userId);
-        AssertColumn(partyKernel, typeof(Contact), nameof(Contact.LinkedUserId), linkedUserId);
+        AssertColumn(contacts, typeof(Contact), nameof(Contact.LinkedUserId), linkedUserId);
     }
 
     [Theory]
@@ -54,7 +54,7 @@ public sealed class OperationalUserStorageMappingTests
         string after
     )
     {
-        using var context = CreateIdentityContext(provider);
+        using var context = CustomerAccountSchemaMigrationTests.CreateRetainedIdentityContext(provider);
         var assembly = context.GetService<IMigrationsAssembly>();
         var ids = assembly.Migrations.Keys.ToList();
         var id = Assert.Single(
@@ -228,7 +228,7 @@ public sealed class OperationalUserStorageMappingTests
             _ => throw new ArgumentOutOfRangeException(nameof(provider)),
         };
 
-    private static ContactsDbContext CreatePartyKernelContext(DatabaseProvider provider) =>
+    private static ContactsDbContext CreateContactsContext(DatabaseProvider provider) =>
         provider switch
         {
             DatabaseProvider.SqlServer => new SqlServerContactsDbContext(

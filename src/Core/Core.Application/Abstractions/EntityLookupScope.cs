@@ -8,20 +8,20 @@ namespace Core.Application.Abstractions;
 /// <para>
 /// WHY THIS TYPE EXISTS AT ALL. The lookup seam used to authorize with a bare
 /// <c>HasPermission("{resource}.view")</c> and then lean entirely on the ambient EF tenant filter.
-/// That is two separate mistakes. First, it discards <see cref="IDataScopeService"/> — an admin whose
+/// That is two separate mistakes. First, it discards <see cref="IDataScopeService"/> — a user whose
 /// <c>{resource}.view</c> is narrowed to <c>own_tenant</c> or <c>own</c> saw the narrowed set on every
 /// list screen (which all resolve their scope) and the unnarrowed set through the picker, because the
 /// picker never asked. Second, the ambient filter is <c>TenantId == null || TenantId ==
 /// CurrentTenantId</c> — deliberately, so that shared CONFIGURATION reaches every tenant — which means
 /// platform-owned RECORDS were admitted to every tenant's picker too. <c>StaffMember.TenantId</c> and
-/// <c>PartyPerson.TenantId</c> are both nullable, so those rows exist.
+/// <c>ContactPerson.TenantId</c> are both nullable, so those rows exist.
 /// </para>
 ///
 /// <para>
 /// THE null-TenantId DISTINCTION THAT MATTERS. <c>TenantId == null</c> means two different things in
 /// this product and they must not be conflated. On configuration — a <c>CustomField</c>, an
 /// <c>OptionSet</c> — it means "platform-owned, inherited by every tenant", and every tenant MUST keep
-/// reading it. On a referenceable RECORD — a person, an admin, a team, a branch — it means
+/// reading it. On a referenceable RECORD — a person, a user, a team, a branch — it means
 /// "platform-owned", and a tenant must not see it. This type expresses the RECORD reading only, which
 /// is why it lives on the lookup seam and not in the ambient filter: putting it in the filter would
 /// strip every tenant of its shared configuration, which is a worse outcome than the leak it fixes.
@@ -66,7 +66,7 @@ public sealed class EntityLookupScope
     /// DERIVED, not stored, and that is the point. "Unrestricted by tenant id" and "is a platform
     /// principal" are the same fact: <see cref="IDataScopeService.GetAccessibleTenantIdsAsync"/>
     /// returns null only for <c>all_tenants</c> held by a principal with no home tenant
-    /// (<c>ClaimTenantId == null</c>) — a tenant admin who somehow carries an <c>all_tenants</c>
+    /// (<c>ClaimTenantId == null</c>) — a tenant user who somehow carries an <c>all_tenants</c>
     /// override is capped to their own hierarchy and gets a list, not null. Deriving the two from one
     /// field makes it impossible for them to disagree; storing them separately would let a future
     /// construction site set "no tenant restriction" and "platform rows allowed" independently, and the

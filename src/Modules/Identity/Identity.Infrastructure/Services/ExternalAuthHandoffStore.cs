@@ -69,7 +69,7 @@ public sealed class ExternalAuthHandoffStore : IExternalAuthHandoffStore
             StaySignedIn = ticket.StaySignedIn,
             PrincipalType = ticket.PrincipalType,
             PrincipalId = ticket.PrincipalId,
-            ExpectedLinkAdminId = ticket.ExpectedLinkAdminId,
+            ExpectedLinkUserId = ticket.ExpectedLinkUserId,
             Linked = ticket.Linked,
             PendingExternalLink = ticket.PendingExternalLink,
             ProviderName = ticket.ProviderName,

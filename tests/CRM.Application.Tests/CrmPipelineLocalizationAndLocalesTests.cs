@@ -30,7 +30,7 @@ public class CrmPipelineLocalizationAndLocalesTests
     public CrmPipelineLocalizationAndLocalesTests()
     {
         _currentUser.EffectiveTenantId.Returns(_tenantId);
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => "enc_" + ci.Arg<Guid>().ToString("N"));
         _idEncryption

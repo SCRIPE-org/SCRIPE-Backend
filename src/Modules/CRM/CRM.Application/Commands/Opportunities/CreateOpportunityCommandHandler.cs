@@ -15,7 +15,7 @@ using CRM.Domain.Interfaces;
 namespace CRM.Application.Commands.Opportunities;
 
 /// <summary>
-/// Handles <see cref="CreateOpportunityCommand"/> with idempotency, PD-1 party gate enforcement, and stage history recording.
+/// Handles <see cref="CreateOpportunityCommand"/> with idempotency, PD-1 contact gate enforcement, and stage history recording.
 /// </summary>
 public sealed partial class CreateOpportunityCommandHandler
     : IRequestHandler<CreateOpportunityCommand, Result<CrmOpportunityDto>>
@@ -24,8 +24,8 @@ public sealed partial class CreateOpportunityCommandHandler
 
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmPipelineRepository _pipelineRepository;
-    private readonly ICrmAccountPartyRefRepository _accountPartyRefRepository;
-    private readonly ICrmPartyOperationCorrelationRepository _correlationRepository;
+    private readonly ICrmAccountContactRefRepository _accountContactRefRepository;
+    private readonly ICrmContactOperationCorrelationRepository _correlationRepository;
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICrmIdempotencyStore _idempotencyStore;
     private readonly ICurrentUser _currentUser;
@@ -40,8 +40,8 @@ public sealed partial class CreateOpportunityCommandHandler
     public CreateOpportunityCommandHandler(
         ICrmOpportunityRepository opportunityRepository,
         ICrmPipelineRepository pipelineRepository,
-        ICrmAccountPartyRefRepository accountPartyRefRepository,
-        ICrmPartyOperationCorrelationRepository correlationRepository,
+        ICrmAccountContactRefRepository accountContactRefRepository,
+        ICrmContactOperationCorrelationRepository correlationRepository,
         ICRMUnitOfWork unitOfWork,
         ICrmIdempotencyStore idempotencyStore,
         ICurrentUser currentUser,
@@ -56,7 +56,7 @@ public sealed partial class CreateOpportunityCommandHandler
     {
         _opportunityRepository = opportunityRepository;
         _pipelineRepository = pipelineRepository;
-        _accountPartyRefRepository = accountPartyRefRepository;
+        _accountContactRefRepository = accountContactRefRepository;
         _correlationRepository = correlationRepository;
         _unitOfWork = unitOfWork;
         _idempotencyStore = idempotencyStore;
@@ -90,7 +90,7 @@ public sealed partial class CreateOpportunityCommandHandler
             );
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.opportunities.create")
         )
             return Error.Forbidden(
@@ -158,7 +158,7 @@ public sealed partial class CreateOpportunityCommandHandler
         if (pipelineResult.IsFailure)
             return pipelineResult.Error;
         var pipeline = pipelineResult.Value;
-        var stageResult = CreateOpportunityStageAndPartyHelper.ResolveInitialTargetStage(
+        var stageResult = CreateOpportunityStageAndContactHelper.ResolveInitialTargetStage(
             pipeline,
             request.TargetStageKey
         );
@@ -174,27 +174,27 @@ public sealed partial class CreateOpportunityCommandHandler
         );
         if (refsResult.IsFailure)
             return refsResult.Error;
-        var (partyId, accountId, leadId, ownerUserId, ownerTeamId) = refsResult.Value;
+        var (canonicalContactId, accountId, leadId, ownerUserId, ownerTeamId) = refsResult.Value;
 
-        var partyGateErr = CreateOpportunityStageAndPartyHelper.ValidateProposalPartyGate(
+        var contactGateErr = CreateOpportunityStageAndContactHelper.ValidateProposalContactGate(
             pipeline,
             stage,
-            partyId
+            canonicalContactId
         );
-        if (partyGateErr != null)
-            return partyGateErr;
+        if (contactGateErr != null)
+            return contactGateErr;
 
         var exitValidation = ValidateTraversedExitFields(
             request,
             pipeline,
             stage.SortOrder,
-            partyId
+            canonicalContactId
         );
         if (exitValidation.IsFailure)
             return exitValidation.Error;
 
         var quotaResult =
-            await CreateOpportunityStageAndPartyHelper.TryReserveOpportunityQuotaAsync(
+            await CreateOpportunityStageAndContactHelper.TryReserveOpportunityQuotaAsync(
                 tenantId.Value,
                 _featureChecker,
                 _quotaCounterService,
@@ -210,14 +210,14 @@ public sealed partial class CreateOpportunityCommandHandler
             callerUserId.Value,
             pipeline,
             stage,
-            partyId,
+            canonicalContactId,
             accountId,
             leadId,
             ownerUserId,
             ownerTeamId
         );
 
-        await EnsureOpportunityPartyCorrelationAsync(tenantId.Value, opportunity.Id, partyId, ct);
+        await EnsureOpportunityContactCorrelationAsync(tenantId.Value, opportunity.Id, canonicalContactId, ct);
         await _opportunityRepository.AddAsync(opportunity, ct);
         _opportunityRepository.AddStageHistory(history);
 

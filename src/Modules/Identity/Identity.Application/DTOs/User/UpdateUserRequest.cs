@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Identity.Application.DTOs.User;
 
 /// <summary>
-/// Request DTO for updating an admin (full update)
+/// Request DTO for updating a user (full update)
 /// </summary>
 public sealed record UpdateUserRequest(
     [MaxLength(100)] string? FirstName,

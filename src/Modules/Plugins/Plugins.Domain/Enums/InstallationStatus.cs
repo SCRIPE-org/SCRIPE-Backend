@@ -11,7 +11,7 @@ public enum InstallationStatus
     /// <summary>Plugin is fully installed and operational.</summary>
     Active = 2,
 
-    /// <summary>Plugin is installed but temporarily disabled by an admin.</summary>
+    /// <summary>Plugin is installed but temporarily disabled by a user.</summary>
     Disabled = 3,
 
     /// <summary>Plugin is being removed and its data is being cleaned up.</summary>

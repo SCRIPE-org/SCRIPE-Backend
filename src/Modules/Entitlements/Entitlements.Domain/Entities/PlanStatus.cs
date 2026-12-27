@@ -15,7 +15,7 @@ public enum PlanStatus
     /// <summary>Being configured — invisible to end-users and self-service.</summary>
     Draft = 0,
 
-    /// <summary>Live — visible to users (if IsPublic), assignable via admin or self-service.</summary>
+    /// <summary>Live — visible to users (if IsPublic), assignable via user or self-service.</summary>
     Published = 1,
 
     /// <summary>Retired — no new subscriptions, existing subscribers maintained.</summary>

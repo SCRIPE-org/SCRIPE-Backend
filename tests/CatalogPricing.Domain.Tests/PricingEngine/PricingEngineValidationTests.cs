@@ -14,12 +14,12 @@ namespace CatalogPricing.Domain.Tests.PricingEngine;
 public sealed class PricingEngineValidationTests
 {
     private readonly Guid _offeringId = Guid.NewGuid();
-    private readonly Guid _partyId = Guid.NewGuid();
+    private readonly Guid _contactId = Guid.NewGuid();
 
     [Fact]
     public void PricingRequest_RejectsNonPositiveQuantity()
     {
-        var act = () => new PricingRequest(_offeringId, _partyId, 0, OneHour, "USD", AsOf);
+        var act = () => new PricingRequest(_offeringId, _contactId, 0, OneHour, "USD", AsOf);
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -27,7 +27,7 @@ public sealed class PricingEngineValidationTests
     [Fact]
     public void PricingRequest_RejectsNonUtcAsOf()
     {
-        var act = () => new PricingRequest(_offeringId, _partyId, 1, OneHour, "USD", DateTime.Now);
+        var act = () => new PricingRequest(_offeringId, _contactId, 1, OneHour, "USD", DateTime.Now);
 
         act.Should().Throw<ArgumentException>();
     }
@@ -39,7 +39,7 @@ public sealed class PricingEngineValidationTests
     [InlineData("usd")]
     public void PricingRequest_RejectsMalformedCurrencyCode(string currency)
     {
-        var act = () => new PricingRequest(_offeringId, _partyId, 1, OneHour, currency, AsOf);
+        var act = () => new PricingRequest(_offeringId, _contactId, 1, OneHour, currency, AsOf);
 
         act.Should().Throw<ArgumentException>();
     }
@@ -48,7 +48,7 @@ public sealed class PricingEngineValidationTests
     public void CandidateAgreementRate_RejectsNegativeUnitPrice()
     {
         var act = () =>
-            new CandidateAgreementRate(Guid.NewGuid(), _offeringId, _partyId, -1m, "USD", FarPast);
+            new CandidateAgreementRate(Guid.NewGuid(), _offeringId, _contactId, -1m, "USD", FarPast);
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -60,7 +60,7 @@ public sealed class PricingEngineValidationTests
             new CandidateAgreementRate(
                 Guid.NewGuid(),
                 _offeringId,
-                _partyId,
+                _contactId,
                 1m,
                 "USD",
                 AsOf,
@@ -187,7 +187,7 @@ public sealed class PricingEngineValidationTests
     [Fact]
     public void Evaluate_ThrowsArgumentNullException_WhenAgreementRatesIsNull()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
 
         var act = () =>
             PricingEvaluator.Evaluate(request, null!, NoPricingRules, NoPriceBooks, NoDiscounts);
@@ -198,7 +198,7 @@ public sealed class PricingEngineValidationTests
     [Fact]
     public void Evaluate_ThrowsArgumentNullException_WhenDiscountRulesIsNull()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
 
         var act = () =>
             PricingEvaluator.Evaluate(

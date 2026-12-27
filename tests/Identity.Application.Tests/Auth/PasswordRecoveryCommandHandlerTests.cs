@@ -20,7 +20,7 @@ using NSubstitute;
 namespace Identity.Application.Tests.Auth;
 
 /// <summary>
-/// Security and correctness tests covering admin and user password recovery reconstruction:
+/// Security and correctness tests covering operational user and customer account password recovery reconstruction:
 /// uniform 202 anti-enumeration, fragment magic-link grants without phantom OTPs, OTP scoping,
 /// atomic single-transaction consumption, fail-closed encrypted IDs, and cooldown window math.
 /// </summary>
@@ -72,10 +72,10 @@ public sealed class PasswordRecoveryCommandHandlerTests
             new VerificationPolicyDto(10, 15, 3, 15, 5, 15)
         );
 
-    private static global::Identity.Domain.Entities.User MakeAdmin(
+    private static global::Identity.Domain.Entities.User MakeUser(
         Guid? tenantId,
         string code = "a",
-        string email = "admin@acme.test"
+        string email = "operator@acme.test"
     ) =>
         new()
         {
@@ -97,19 +97,19 @@ public sealed class PasswordRecoveryCommandHandlerTests
         };
 
     [Fact]
-    public async Task AdminRequestPasswordReset_MagicLink_UsesFragmentUrl_PersistsMultiWorkspaceToken_AndRevokesStaleTokens()
+    public async Task UserRequestPasswordReset_MagicLink_UsesFragmentUrl_PersistsMultiWorkspaceToken_AndRevokesStaleTokens()
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .FindByEmailAcrossTenantsAsync("admin@acme.test", Arg.Any<CancellationToken>())
-            .Returns([MakeAdmin(tenantA, "a"), MakeAdmin(tenantB, "b")]);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .FindByEmailAcrossTenantsAsync("operator@acme.test", Arg.Any<CancellationToken>())
+            .Returns([MakeUser(tenantA, "a"), MakeUser(tenantB, "b")]);
 
         var otpService = Substitute.For<IOtpService>();
         otpService
             .CanSendOtpAsync(
-                "admin@acme.test",
+                "operator@acme.test",
                 OtpPurpose.PasswordReset,
                 Arg.Any<CancellationToken>()
             )
@@ -137,7 +137,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
         authSender
             .When(s =>
                 s.SendTemplatedEmailAsync(
-                    "admin@acme.test",
+                    "operator@acme.test",
                     "PasswordResetMagicLink",
                     Arg.Any<IDictionary<string, string>>(),
                     Arg.Any<CancellationToken>()
@@ -152,7 +152,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
         var handler = new UserRequestPasswordResetCommandHandler(
             otpService,
             emailSender,
-            adminRepo,
+            userRepo,
             tokenRepo,
             urlResolver,
             policySvc,
@@ -162,7 +162,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
         );
 
         var res = await handler.Handle(
-            new UserRequestPasswordResetCommand("  ADMIN@acme.test ", null, "magic-link"),
+            new UserRequestPasswordResetCommand("  OPERATOR@acme.test ", null, "magic-link"),
             CancellationToken.None
         );
 
@@ -172,12 +172,12 @@ public sealed class PasswordRecoveryCommandHandlerTests
         savedToken.AllowedTenantIdsJson.Should().Contain(tenantA.ToString());
         savedToken.AllowedTenantIdsJson.Should().Contain(tenantB.ToString());
         sentVars["ResetLink"].Should().StartWith("https://portal.scripe.org/reset-password#token=");
-        sentVars["ResetLink"].Should().Contain("&email=admin%40acme.test");
+        sentVars["ResetLink"].Should().Contain("&email=operator%40acme.test");
         sentVars["ExpiresInMinutes"].Should().Be("15");
         await tokenRepo
             .Received(1)
             .InvalidateActiveByEmailAsync(
-                "admin@acme.test",
+                "operator@acme.test",
                 PasswordResetToken.PurposeResetGrant,
                 Arg.Any<DateTime>(),
                 null,
@@ -189,20 +189,20 @@ public sealed class PasswordRecoveryCommandHandlerTests
     }
 
     [Fact]
-    public async Task AdminVerifyResetOtp_OtpScopeAndMagicLink_EnforceScopeAndMintBoundResetGrantToken()
+    public async Task UserVerifyResetOtp_OtpScopeAndMagicLink_EnforceScopeAndMintBoundResetGrantToken()
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
         var otpId = Guid.NewGuid();
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .FindByEmailAcrossTenantsAsync("admin@acme.test", Arg.Any<CancellationToken>())
-            .Returns([MakeAdmin(tenantA, "a"), MakeAdmin(tenantB, "b")]);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .FindByEmailAcrossTenantsAsync("operator@acme.test", Arg.Any<CancellationToken>())
+            .Returns([MakeUser(tenantA, "a"), MakeUser(tenantB, "b")]);
 
         var otpService = Substitute.For<IOtpService>();
         otpService
             .PeekOtpAsync(
-                "admin@acme.test",
+                "operator@acme.test",
                 "123456",
                 OtpPurpose.PasswordReset,
                 Arg.Any<CancellationToken>()
@@ -212,7 +212,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
         var scopeToken = new PasswordResetToken
         {
             Id = Guid.NewGuid(),
-            NormalizedEmail = "admin@acme.test",
+            NormalizedEmail = "operator@acme.test",
             TokenHash = LowerSha256Hex(otpId.ToString("N")),
             Purpose = "otp-scope",
             ScopedTenantId = tenantA,
@@ -222,7 +222,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
         var tokenRepo = Substitute.For<IPasswordResetTokenRepository>();
         tokenRepo
             .FindByEmailAndTokenHashAsync(
-                "admin@acme.test",
+                "operator@acme.test",
                 scopeToken.TokenHash,
                 "otp-scope",
                 Arg.Any<CancellationToken>()
@@ -245,7 +245,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
 
         var handler = new UserVerifyResetOtpCommandHandler(
             otpService,
-            adminRepo,
+            userRepo,
             tokenRepo,
             policySvc,
             idEnc,
@@ -254,7 +254,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
         );
 
         var res = await handler.Handle(
-            new UserVerifyResetOtpCommand("admin@acme.test", "123456", "otp"),
+            new UserVerifyResetOtpCommand("operator@acme.test", "123456", "otp"),
             CancellationToken.None
         );
 
@@ -266,7 +266,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
     }
 
     [Fact]
-    public async Task AdminResetPasswordWithOtp_AtomicGrantAndOtpConsume_Enforces422NoBurn_FailClosedAndSessionRevocation()
+    public async Task UserResetPasswordWithOtp_AtomicGrantAndOtpConsume_Enforces422NoBurn_FailClosedAndSessionRevocation()
     {
         var tenantA = Guid.NewGuid();
         var tenantUnauthorized = Guid.NewGuid();
@@ -275,7 +275,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
         var grant = new PasswordResetToken
         {
             Id = Guid.NewGuid(),
-            NormalizedEmail = "admin@acme.test",
+            NormalizedEmail = "operator@acme.test",
             TokenHash = LowerSha256Hex(rawGrant),
             Purpose = PasswordResetToken.PurposeResetGrant,
             AllowedTenantIdsJson = $"[\"{tenantA}\"]",
@@ -286,7 +286,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
         var tokenRepo = Substitute.For<IPasswordResetTokenRepository>();
         tokenRepo
             .FindByEmailAndTokenHashAsync(
-                "admin@acme.test",
+                "operator@acme.test",
                 grant.TokenHash,
                 PasswordResetToken.PurposeResetGrant,
                 Arg.Any<CancellationToken>()
@@ -303,25 +303,25 @@ public sealed class PasswordRecoveryCommandHandlerTests
         otpService
             .ConsumeByIdAsync(
                 backingOtpId,
-                "admin@acme.test",
+                "operator@acme.test",
                 OtpPurpose.PasswordReset,
                 null,
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
 
-        var admin = MakeAdmin(tenantA);
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetAllByEmailForPasswordResetAsync("admin@acme.test", Arg.Any<CancellationToken>())
-            .Returns([admin]);
+        var user = MakeUser(tenantA);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetAllByEmailForPasswordResetAsync("operator@acme.test", Arg.Any<CancellationToken>())
+            .Returns([user]);
 
         var mutSvc = Substitute.For<IPasswordMutationService>();
         mutSvc
             .ValidatePasswordCandidateAsync(
                 PasswordPrincipalType.User,
-                admin.Id,
-                admin.PasswordHash,
+                user.Id,
+                user.PasswordHash,
                 "weak",
                 tenantA,
                 Arg.Any<PasswordValidationContext?>(),
@@ -332,8 +332,8 @@ public sealed class PasswordRecoveryCommandHandlerTests
         mutSvc
             .ValidatePasswordCandidateAsync(
                 PasswordPrincipalType.User,
-                admin.Id,
-                admin.PasswordHash,
+                user.Id,
+                user.PasswordHash,
                 "ValidStrong@123",
                 tenantA,
                 Arg.Any<PasswordValidationContext?>(),
@@ -342,8 +342,8 @@ public sealed class PasswordRecoveryCommandHandlerTests
             )
             .Returns(Result.Success());
         mutSvc
-            .MutateAdminPasswordAsync(
-                admin,
+            .MutateUserPasswordAsync(
+                user,
                 "ValidStrong@123",
                 Arg.Is<PasswordMutationOptions>(o =>
                     o.RevokeAllSessions && o.Kind == PasswordMutationKind.PasswordResetOtp
@@ -352,7 +352,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
             )
             .Returns(
                 new PasswordMutationOutcome(
-                    admin.Id,
+                    user.Id,
                     PasswordPrincipalType.User,
                     DateTime.UtcNow,
                     null
@@ -377,7 +377,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
 
         var handler = new UserResetPasswordWithOtpCommandHandler(
             otpService,
-            adminRepo,
+            userRepo,
             tokenRepo,
             mutSvc,
             uow,
@@ -388,7 +388,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
         (
             await handler.Handle(
                 new UserResetPasswordWithOtpCommand(
-                    "admin@acme.test",
+                    "operator@acme.test",
                     string.Empty,
                     "weak",
                     ["enc-a"],
@@ -402,7 +402,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
         (
             await handler.Handle(
                 new UserResetPasswordWithOtpCommand(
-                    "admin@acme.test",
+                    "operator@acme.test",
                     string.Empty,
                     "ValidStrong@123",
                     ["enc-a", "bad-entry"],
@@ -416,7 +416,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
         (
             await handler.Handle(
                 new UserResetPasswordWithOtpCommand(
-                    "admin@acme.test",
+                    "operator@acme.test",
                     string.Empty,
                     "ValidStrong@123",
                     ["enc-unauth"],
@@ -431,7 +431,7 @@ public sealed class PasswordRecoveryCommandHandlerTests
 
         var okRes = await handler.Handle(
             new UserResetPasswordWithOtpCommand(
-                "admin@acme.test",
+                "operator@acme.test",
                 string.Empty,
                 "ValidStrong@123",
                 ["enc-a"],
@@ -444,15 +444,15 @@ public sealed class PasswordRecoveryCommandHandlerTests
             .Received(1)
             .ConsumeByIdAsync(
                 backingOtpId,
-                "admin@acme.test",
+                "operator@acme.test",
                 OtpPurpose.PasswordReset,
                 null,
                 Arg.Any<CancellationToken>()
             );
         await mutSvc
             .Received(1)
-            .MutateAdminPasswordAsync(
-                admin,
+            .MutateUserPasswordAsync(
+                user,
                 "ValidStrong@123",
                 Arg.Is<PasswordMutationOptions>(o =>
                     o.RevokeAllSessions && o.Kind == PasswordMutationKind.PasswordResetOtp

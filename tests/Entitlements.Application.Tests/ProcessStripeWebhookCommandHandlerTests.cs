@@ -40,8 +40,8 @@ public class ProcessStripeWebhookCommandHandlerTests
     private readonly IEditionRepository _editionRepo = Substitute.For<IEditionRepository>();
     private readonly IEditionPriceRepository _editionPriceRepo =
         Substitute.For<IEditionPriceRepository>();
-    private readonly IUserSubscriptionRepository _userSubRepo =
-        Substitute.For<IUserSubscriptionRepository>();
+    private readonly ICustomerAccountSubscriptionRepository _userSubRepo =
+        Substitute.For<ICustomerAccountSubscriptionRepository>();
     private readonly IPendingSignupSessionRepository _pendingSignupSessionRepo =
         Substitute.For<IPendingSignupSessionRepository>();
     private readonly IStripeEventLogRepository _stripeEventLogRepo =
@@ -52,8 +52,8 @@ public class ProcessStripeWebhookCommandHandlerTests
     private readonly IPublisher _publisher = Substitute.For<IPublisher>();
     private readonly IFeatureCache _featureCache = Substitute.For<IFeatureCache>();
     private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
-    private readonly ITenantAdminEmailResolver _contactResolver =
-        Substitute.For<ITenantAdminEmailResolver>();
+    private readonly ITenantUserEmailResolver _contactResolver =
+        Substitute.For<ITenantUserEmailResolver>();
     private readonly ITenantInfoResolver _tenantInfoResolver =
         Substitute.For<ITenantInfoResolver>();
     private readonly ITenantUrlResolver _urlResolver = Substitute.For<ITenantUrlResolver>();
@@ -1786,7 +1786,7 @@ public class ProcessStripeWebhookCommandHandlerTests
             .Returns(new TenantBasicInfo(subscription.TenantId, "TestTenant", "TST"));
         _contactResolver
             .ResolveAsync(subscription.TenantId, Arg.Any<CancellationToken>())
-            .Returns(new TenantAdminContact("admin@test.com", "Test Admin", "TestTenant", "TST"));
+            .Returns(new TenantUserContact("admin@test.com", "Test User", "TestTenant", "TST"));
         _urlResolver
             .GetTenantUrlAsync(
                 subscription.TenantId,

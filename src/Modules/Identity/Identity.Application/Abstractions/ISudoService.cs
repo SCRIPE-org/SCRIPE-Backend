@@ -13,23 +13,23 @@ public interface ISudoService
     /// <summary>
     /// Computes the current session's Sudo status, eligible factors, and mandatory factor policy.
     /// </summary>
-    Task<SudoStatusDto> GetStatusAsync(Guid adminId, CancellationToken ct = default);
+    Task<SudoStatusDto> GetStatusAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>
     /// Begins an authenticated WebAuthn Sudo assertion ceremony strictly bound to the caller's
-    /// <paramref name="adminId"/> and the dedicated <c>"sudo"</c> ceremony type.
+    /// <paramref name="userId"/> and the dedicated <c>"sudo"</c> ceremony type.
     /// </summary>
     Task<Result<PasskeyAuthenticationOptions>> BeginPasskeyChallengeAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     );
 
     /// <summary>
     /// Validates both distributed cache active Sudo state and cryptographic X-Sudo-Token/explicit ticket
-    /// against the caller's current (AdminId, SessionId) binding. Fail-closed on any mismatch or absence.
+    /// against the caller's current (UserId, SessionId) binding. Fail-closed on any mismatch or absence.
     /// </summary>
     Task<SudoValidationOutcome> ValidateCurrentSessionElevationAsync(
-        Guid adminId,
+        Guid userId,
         string? explicitToken = null,
         CancellationToken ct = default
     );
@@ -39,7 +39,7 @@ public interface ISudoService
     /// Intended for coordinated step-up verifiers such as WebAuthn passkey assertion handlers.
     /// </summary>
     Task<SudoVerifyResponseDto> IssueElevationTicketAsync(
-        Guid adminId,
+        Guid userId,
         string methodUsed,
         CancellationToken ct = default
     );
@@ -49,7 +49,7 @@ public interface ISudoService
     /// verifies the requested credential factor (passkey, totp, or password), and issues a Sudo ticket.
     /// </summary>
     Task<Result<SudoVerifyResponseDto>> VerifyAndIssueAsync(
-        Guid adminId,
+        Guid userId,
         VerifySudoRequest request,
         CancellationToken ct = default
     );
@@ -57,34 +57,34 @@ public interface ISudoService
     /// <summary>
     /// Immediately revokes any active Sudo elevation ticket bound to the caller's current session.
     /// </summary>
-    Task<Result<SudoLockResponseDto>> LockAsync(Guid adminId, CancellationToken ct = default);
+    Task<Result<SudoLockResponseDto>> LockAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>
     /// Immediately revokes any active Sudo elevation ticket bound to an explicit session identifier
     /// (used by anonymous/relay logout flows where <c>HttpContext.User</c> claims are absent).
     /// </summary>
-    Task LockSessionAsync(Guid adminId, string sessionId, CancellationToken ct = default) =>
-        LockAsync(adminId, ct);
+    Task LockSessionAsync(Guid userId, string sessionId, CancellationToken ct = default) =>
+        LockAsync(userId, ct);
 
     /// <summary>
     /// Prevents passkey deletion when doing so would leave a policy-mandated account without any active passkey.
     /// </summary>
     Task<Result> CanRemovePasskeyAsync(
-        Guid adminId,
+        Guid userId,
         Guid passkeyIdToRemove,
         CancellationToken ct = default
     );
 
     /// <summary>
-    /// Verifies that the administrator is not currently locked out from Sudo step-up attempts.
+    /// Verifies that the operator is not currently locked out from Sudo step-up attempts.
     /// </summary>
-    Task<Result> EnsureNotLockedOutAsync(Guid adminId, CancellationToken ct = default);
+    Task<Result> EnsureNotLockedOutAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>
     /// Records a failed Sudo verification attempt in distributed cache and triggers lockout on threshold.
     /// </summary>
     Task<Result> RecordFailedAttemptAsync(
-        Guid adminId,
+        Guid userId,
         string method,
         CancellationToken ct = default
     );
@@ -92,5 +92,5 @@ public interface ISudoService
     /// <summary>
     /// Clears distributed Sudo brute-force failure counters after a successful verification.
     /// </summary>
-    Task ResetFailedAttemptsAsync(Guid adminId, CancellationToken ct = default);
+    Task ResetFailedAttemptsAsync(Guid userId, CancellationToken ct = default);
 }

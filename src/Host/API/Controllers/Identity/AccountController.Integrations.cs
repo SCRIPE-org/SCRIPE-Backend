@@ -49,7 +49,7 @@ public sealed partial class AccountController
         SendIdempotentResult(new RollPersonalAccessTokenCommand(patId), ct);
 
     /// <summary>
-    /// Revokes or deletes an integration item owned by the current administrator.
+    /// Revokes or deletes an integration item owned by the current operator.
     /// </summary>
     [HttpDelete("integrations/{itemType}/{itemId}")]
     [ProducesResponseType(StatusCodes.Status200OK)]

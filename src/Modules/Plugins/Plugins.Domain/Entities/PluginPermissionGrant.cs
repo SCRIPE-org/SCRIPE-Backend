@@ -5,7 +5,7 @@ namespace Plugins.Domain.Entities;
 /// <summary>
 /// Records an explicit permission grant to a plugin installation within a tenant.
 /// Each grant authorizes the plugin to access a specific platform capability
-/// (e.g., "users.read", "invoices.create"). Tracks which admin user approved the grant.
+/// (e.g., "users.read", "invoices.create"). Tracks which operational user approved the grant.
 /// </summary>
 public class PluginPermissionGrant : AuditableEntity<Guid>
 {

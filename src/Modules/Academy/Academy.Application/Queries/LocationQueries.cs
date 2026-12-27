@@ -46,14 +46,14 @@ public sealed class GetExternalLocationsQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<IReadOnlyList<ExternalLocationDto>>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
         }
 
-        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedAdmin)
+        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(
@@ -80,7 +80,7 @@ public sealed class GetExternalLocationsQueryHandler
         {
             query = query.Where(l => l.BranchId == request.BranchId.Value || l.BranchId == null);
         }
-        else if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
+        else if (!_currentUser.IsSystemProtectedUser && _scopeResolver != null)
         {
             var distinctBranches = locations
                 .Where(l => l.BranchId.HasValue)

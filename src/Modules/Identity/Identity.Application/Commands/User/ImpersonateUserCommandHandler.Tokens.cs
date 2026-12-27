@@ -8,16 +8,16 @@ namespace Identity.Application.Commands.User;
 public sealed partial class ImpersonateUserCommandHandler
 {
     private async Task<TokenResponse> IssueLegacyImpersonationTokensAsync(
-        Identity.Domain.Entities.User admin,
+        Identity.Domain.Entities.User user,
         TokenGenerationModel tokenData,
         Guid? effectiveImpersonatorId,
         CancellationToken ct
     )
     {
         var now = DateTime.UtcNow;
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
+        var accessToken = _jwtService.GenerateUserToken(
+            user.Id,
+            user.Username,
             tokenData.TenantId,
             tokenData.HierarchyPath,
             impersonatorUserId: effectiveImpersonatorId
@@ -26,8 +26,8 @@ public sealed partial class ImpersonateUserCommandHandler
         var refreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = admin.Id,
-            TenantId = admin.TenantId,
+            UserId = user.Id,
+            TenantId = user.TenantId,
             ImpersonatorUserId = effectiveImpersonatorId,
             Token = refreshTokenValue,
             CreatedAt = now,
@@ -41,10 +41,10 @@ public sealed partial class ImpersonateUserCommandHandler
         string? subscriptionStatus = null,
             gracePhase = null,
             editionName = null;
-        if (admin.TenantId.HasValue)
+        if (user.TenantId.HasValue)
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value,
+                user.TenantId.Value,
                 ct
             );
             subscriptionStatus = subInfo?.Status;

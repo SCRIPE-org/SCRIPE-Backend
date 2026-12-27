@@ -167,7 +167,7 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
             if (
                 prefix.StartsWith("Roles:", StringComparison.OrdinalIgnoreCase)
                 || prefix.StartsWith("Permissions:", StringComparison.OrdinalIgnoreCase)
-                || prefix.StartsWith("Admin:", StringComparison.OrdinalIgnoreCase)
+                || prefix.StartsWith("User:", StringComparison.OrdinalIgnoreCase)
             )
             {
                 return true;

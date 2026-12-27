@@ -1,7 +1,7 @@
 namespace Core.Application.Abstractions.Crm;
 
 /// <summary>
-/// Purpose-bound scope context for querying party information across modules.
+/// Purpose-bound scope context for querying contact information across modules.
 /// </summary>
 public enum CrmContactDirectoryReadPurpose
 {

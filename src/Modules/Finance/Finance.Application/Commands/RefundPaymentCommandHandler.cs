@@ -209,7 +209,7 @@ public sealed partial class RefundPaymentCommandHandler
                 invoice.CurrencyCode,
                 StringComparison.OrdinalIgnoreCase
             )
-            || payment.PayerPartyId != invoice.PayerPartyId
+            || payment.PayerContactId != invoice.PayerContactId
             || (
                 payment.ReservationId.HasValue
                 && invoice.ReservationId.HasValue

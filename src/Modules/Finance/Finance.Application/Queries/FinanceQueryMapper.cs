@@ -19,7 +19,7 @@ internal static class FinanceQueryMapper
             ids.Encrypt(invoice.Id),
             invoice.InvoiceNumber,
             invoice.Status,
-            ids.Encrypt(invoice.PayerPartyId),
+            ids.Encrypt(invoice.PayerContactId),
             headerAccessible
                 ? FinanceResponseMapper.EncryptOptional(invoice.ReservationId, ids)
                 : null,
@@ -123,8 +123,8 @@ internal static class FinanceQueryMapper
             encryptedInvoiceId,
             invoice.InvoiceNumber,
             invoice.Status,
-            ids.Encrypt(invoice.CustomerPartyId),
-            ids.Encrypt(invoice.PayerPartyId),
+            ids.Encrypt(invoice.CustomerContactId),
+            ids.Encrypt(invoice.PayerContactId),
             headerAccessible
                 ? FinanceResponseMapper.EncryptOptional(invoice.ReservationId, ids)
                 : null,

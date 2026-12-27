@@ -79,9 +79,9 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(50)")
                         .HasColumnName("IpAddress");
 
-                    b.Property<bool>("IsAdmin")
+                    b.Property<bool>("IsOperationalUser")
                         .HasColumnType("bit")
-                        .HasColumnName("IsAdmin");
+                        .HasColumnName("IsOperationalUser");
 
                     b.Property<bool>("IsSuccess")
                         .HasColumnType("bit")
@@ -1061,13 +1061,13 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("int")
                         .HasColumnName("DisplayOrder");
 
-                    b.Property<bool>("EnabledForAdmins")
-                        .HasColumnType("bit")
-                        .HasColumnName("EnabledForAdmins");
-
                     b.Property<bool>("EnabledForCustomerAccounts")
                         .HasColumnType("bit")
                         .HasColumnName("EnabledForCustomerAccounts");
+
+                    b.Property<bool>("EnabledForOperationalUsers")
+                        .HasColumnType("bit")
+                        .HasColumnName("EnabledForOperationalUsers");
 
                     b.Property<string>("IconUrl")
                         .HasMaxLength(500)
@@ -1163,9 +1163,9 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EnabledForAdmins");
-
                     b.HasIndex("EnabledForCustomerAccounts");
+
+                    b.HasIndex("EnabledForOperationalUsers");
 
                     b.HasIndex("TenantId");
 
@@ -2419,9 +2419,9 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("IsSystem");
 
-                    b.Property<bool>("IsTenantSuperAdmin")
+                    b.Property<bool>("IsTenantSuperUser")
                         .HasColumnType("bit")
-                        .HasColumnName("IsTenantSuperAdmin");
+                        .HasColumnName("IsTenantSuperUser");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2")
@@ -3614,10 +3614,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
-                    b.Property<bool>("AllowAdminThemeOverride")
-                        .HasColumnType("bit")
-                        .HasColumnName("AllowAdminThemeOverride");
-
                     b.Property<bool>("AllowOwnerBreakGlassLocalLogin")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -3628,10 +3624,9 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("AllowUserPreferenceOverride");
 
-                    b.Property<string>("AllowedAdminSettingsJson")
-                        .HasMaxLength(5000)
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("AllowedAdminSettingsJson");
+                    b.Property<bool>("AllowUserThemeOverride")
+                        .HasColumnType("bit")
+                        .HasColumnName("AllowUserThemeOverride");
 
                     b.Property<string>("AllowedLayoutsJson")
                         .HasMaxLength(5000)
@@ -3642,6 +3637,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(5000)
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("AllowedUserPreferencePathsJson");
+
+                    b.Property<string>("AllowedUserSettingsJson")
+                        .HasMaxLength(5000)
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("AllowedUserSettingsJson");
 
                     b.Property<bool>("AuditEnabled")
                         .HasColumnType("bit")
@@ -3784,10 +3784,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("LogoUrl");
 
-                    b.Property<int>("MaxAdmins")
-                        .HasColumnType("int")
-                        .HasColumnName("MaxAdmins");
-
                     b.Property<int>("MaxRoles")
                         .HasColumnType("int")
                         .HasColumnName("MaxRoles");
@@ -3795,6 +3791,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.Property<int>("MaxSubTenants")
                         .HasColumnType("int")
                         .HasColumnName("MaxSubTenants");
+
+                    b.Property<int>("MaxUsers")
+                        .HasColumnType("int")
+                        .HasColumnName("MaxUsers");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2")
@@ -3928,11 +3928,6 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(150)")
                         .HasColumnName("ActiveBranchName");
 
-                    b.Property<string>("AdminSettingsJson")
-                        .HasMaxLength(10000)
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("AdminSettingsJson");
-
                     b.Property<string>("BackupCodesJson")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)")
@@ -4004,9 +3999,9 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("IsDeleted");
 
-                    b.Property<bool>("IsLastSuperAdminInTenant")
+                    b.Property<bool>("IsLastSuperUserInTenant")
                         .HasColumnType("bit")
-                        .HasColumnName("IsLastSuperAdminInTenant");
+                        .HasColumnName("IsLastSuperUserInTenant");
 
                     b.Property<bool>("IsProcessingRestricted")
                         .HasColumnType("bit")
@@ -4016,9 +4011,9 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("IsProtected");
 
-                    b.Property<bool>("IsSuperAdmin")
+                    b.Property<bool>("IsSuperUser")
                         .HasColumnType("bit")
-                        .HasColumnName("IsSuperAdmin");
+                        .HasColumnName("IsSuperUser");
 
                     b.Property<bool>("IsTwoFactorEnabled")
                         .ValueGeneratedOnAdd()
@@ -4126,6 +4121,11 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(512)
                         .HasColumnType("nvarchar(512)")
                         .HasColumnName("TwoFactorSecret");
+
+                    b.Property<string>("UserSettingsJson")
+                        .HasMaxLength(10000)
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("UserSettingsJson");
 
                     b.Property<string>("Username")
                         .IsRequired()
@@ -5484,7 +5484,7 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
-                        .HasDefaultValue("Admin")
+                        .HasDefaultValue("User")
                         .HasColumnName("Type");
 
                     b.HasKey("Id");

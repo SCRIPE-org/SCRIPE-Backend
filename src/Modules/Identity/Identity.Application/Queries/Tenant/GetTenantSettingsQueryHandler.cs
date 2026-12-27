@@ -125,7 +125,7 @@ public sealed class GetTenantSettingsQueryHandler
         {
             VenueOperatorScopeMode = settings?.VenueOperatorScopeMode
                 ?? Identity.Domain.Enums.VenueOperatorScopeMode.TenantWide,
-            MaxAdmins = settings?.MaxAdmins ?? -1,
+            MaxUsers = settings?.MaxUsers ?? -1,
             MaxRoles = settings?.MaxRoles ?? -1,
             MaxSubTenants = settings?.MaxSubTenants ?? -1,
             PasswordMinLength = effectivePolicy.Password.MinLength,
@@ -169,21 +169,21 @@ public sealed class GetTenantSettingsQueryHandler
                 settings?.DashboardThemeJson
             ),
             AllowedLayoutsJson = settings?.AllowedLayoutsJson,
-            AllowAdminThemeOverride = settings?.AllowUserPreferenceOverride
-                ?? settings?.AllowAdminThemeOverride
+            AllowUserThemeOverride = settings?.AllowUserPreferenceOverride
+                ?? settings?.AllowUserThemeOverride
                 ?? false,
             AllowUserPreferenceOverride = settings?.AllowUserPreferenceOverride
-                ?? settings?.AllowAdminThemeOverride
+                ?? settings?.AllowUserThemeOverride
                 ?? false,
-            AllowedAdminSettingsJson =
+            AllowedUserSettingsJson =
                 TenantDisplayDefaultsHelper.ResolveAllowedUserPreferencePathsJson(
                     settings?.AllowedUserPreferencePathsJson,
-                    settings?.AllowedAdminSettingsJson
+                    settings?.AllowedUserSettingsJson
                 ),
             AllowedUserPreferencePathsJson =
                 TenantDisplayDefaultsHelper.ResolveAllowedUserPreferencePathsJson(
                     settings?.AllowedUserPreferencePathsJson,
-                    settings?.AllowedAdminSettingsJson
+                    settings?.AllowedUserSettingsJson
                 ),
             DraftBrandingJson = settings?.DraftBrandingJson,
             LoginTextOverridesJson = settings?.LoginTextOverridesJson,

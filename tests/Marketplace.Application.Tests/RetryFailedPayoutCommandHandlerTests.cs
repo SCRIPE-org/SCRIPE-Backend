@@ -137,7 +137,7 @@ public sealed class RetryFailedPayoutCommandHandlerTests
     [Fact]
     public async Task Handle_ConcurrentRetryClaim_RejectsSecondCallerAndDoesNotProceedToPaid()
     {
-        // Arrange: two near-simultaneous retry calls (e.g. two admins clicking "Retry" on the
+        // Arrange: two near-simultaneous retry calls (e.g. two users clicking "Retry" on the
         // same Failed payout) both read the same row and both pass the initial in-memory guard.
         // The conditional Failed -> Processing update backing the losing caller's write affects
         // zero rows, which EF Core surfaces as DbUpdateConcurrencyException on SaveChangesAsync.

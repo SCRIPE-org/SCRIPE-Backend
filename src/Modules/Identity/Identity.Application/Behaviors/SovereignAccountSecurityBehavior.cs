@@ -11,7 +11,7 @@ namespace Identity.Application.Behaviors;
 
 /// <summary>
 /// AstraFlow pipeline behavior that enforces:
-/// 1. Administrator IP CIDR allowlist policy
+/// 1. Operator IP CIDR allowlist policy
 /// 2. 15-minute cryptographic session-bound Sudo elevation checks for <see cref="ISovereignSudoProtectedCommand"/>
 /// requests (strictly prioritizing explicit <c>X-Sudo-Token</c> headers before session-bound
 /// <c>scripe_sudo_token</c> HttpOnly cookie fallback).
@@ -61,7 +61,7 @@ public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
         if (!isIdentityRequest && !requiresStrictSudo)
             return await next();
 
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
         {
             if (requiresStrictSudo)
             {
@@ -77,7 +77,7 @@ public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
         }
 
         var (allowed, reason) = await _securityEvaluator.EvaluateIpAllowlistAsync(
-            adminId,
+            userId,
             _currentUser.IpAddress,
             ct
         );
@@ -87,7 +87,7 @@ public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
             return CreateFailureResponse(
                 Error.Forbidden(
                     ErrorCodes.Forbidden,
-                    reason ?? "Access denied by Administrator IP Security Policy."
+                    reason ?? "Access denied by Operator IP Security Policy."
                 )
             );
         }
@@ -112,7 +112,7 @@ public sealed class SovereignAccountSecurityBehavior<TRequest, TResponse>
         if (requiresStrictSudo && sudoCmd is not null && !deferSudoToGeneralSettingsPolicyFence)
         {
             var outcome = await _sudoService.ValidateCurrentSessionElevationAsync(
-                adminId,
+                userId,
                 sudoCmd.StepUpToken,
                 ct
             );

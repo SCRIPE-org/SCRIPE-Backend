@@ -40,7 +40,7 @@ public sealed record AcademyFeeReceivableItemDto(
     DateTime? DueAtUtc,
     bool IsOverdue,
     int DaysOverdue,
-    Guid? PayerPartyId,
+    Guid? PayerContactId,
     string? Notes,
     IReadOnlyList<FinancePaymentAllocationSummaryDto> Allocations,
     string? ProgramNameAr = null,

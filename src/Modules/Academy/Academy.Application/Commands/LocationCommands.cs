@@ -62,14 +62,14 @@ public sealed class CreateExternalLocationCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<ExternalLocationDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             if (request.BranchId.HasValue)
             {

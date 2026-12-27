@@ -16,7 +16,7 @@ namespace Contacts.Application.Tests.Commands;
 
 public sealed class CreateContactPointPostgreSqlAcceptanceTests
 {
-    internal const string ConnectionVariable = "SCRIPE_PARTYKERNEL_TEST_CONNECTION";
+    internal const string ConnectionVariable = "SCRIPE_CONTACTS_TEST_CONNECTION";
 
     [PostgreSqlFact]
     public async Task Create_replays_same_key_scopes_reads_by_tenant_and_rolls_back_receipt_failure()
@@ -25,18 +25,18 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
         var databaseName = new NpgsqlConnectionStringBuilder(connectionString).Database;
         if (
             string.IsNullOrWhiteSpace(databaseName)
-            || !databaseName.StartsWith("SCRIPE_PARTY_E2E_", StringComparison.OrdinalIgnoreCase)
+            || !databaseName.StartsWith("SCRIPE_CONTACT_E2E_", StringComparison.OrdinalIgnoreCase)
         )
         {
             throw new InvalidOperationException(
-                "Contacts PostgreSQL acceptance tests must target an isolated SCRIPE_PARTY_E2E_ database."
+                "Contacts PostgreSQL acceptance tests must target an isolated SCRIPE_CONTACT_E2E_ database."
             );
         }
 
         var ownerTenantId = Guid.NewGuid();
         var rollbackTenantId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
-        var rollbackPartyId = Guid.NewGuid();
+        var rollbackContactId = Guid.NewGuid();
         var command = new CreateContactPointCommand(
             contactId,
             ContactPointType.Email,
@@ -56,7 +56,7 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
         {
             await using (var seed = CreateContext(connectionString, ownerTenantId))
             {
-                seed.Contacts.Add(CreateParty(ownerTenantId, contactId));
+                seed.Contacts.Add(CreateContact(ownerTenantId, contactId));
                 await seed.SaveChangesAsync();
             }
 
@@ -115,7 +115,7 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
 
             await using (var seed = CreateContext(connectionString, rollbackTenantId))
             {
-                seed.Contacts.Add(CreateParty(rollbackTenantId, rollbackPartyId));
+                seed.Contacts.Add(CreateContact(rollbackTenantId, rollbackContactId));
                 await seed.SaveChangesAsync();
             }
 
@@ -131,7 +131,7 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
                 await Assert.ThrowsAsync<DbUpdateException>(() =>
                     handler.Handle(
                         new CreateContactPointCommand(
-                            rollbackPartyId,
+                            rollbackContactId,
                             ContactPointType.Phone,
                             "+1-202-555-0186",
                             false,
@@ -158,7 +158,7 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
             Assert.NotNull(
                 await rollbackRead
                     .Contacts.IgnoreQueryFilters()
-                    .SingleOrDefaultAsync(party => party.Id == rollbackPartyId)
+                    .SingleOrDefaultAsync(contact => contact.Id == rollbackContactId)
             );
         }
         finally
@@ -232,7 +232,7 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
         return currentUser;
     }
 
-    private static Contact CreateParty(Guid tenantId, Guid contactId) =>
+    private static Contact CreateContact(Guid tenantId, Guid contactId) =>
         new()
         {
             Id = contactId,
@@ -255,7 +255,7 @@ public sealed class CreateContactPointPostgreSqlAcceptanceTests
             .ExecuteDeleteAsync();
         await context
             .Contacts.IgnoreQueryFilters()
-            .Where(party => party.TenantId == tenantId)
+            .Where(contact => contact.TenantId == tenantId)
             .ExecuteDeleteAsync();
         await transaction.CommitAsync();
     }

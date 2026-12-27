@@ -52,14 +52,14 @@ public sealed class CreateAccountPlanActionCommandHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         if (!_currentUser.TenantId.HasValue || _currentUser.TenantId.Value == Guid.Empty)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Platform Sovereign administrators do not hold a commercial SaaS tenant plan or tenant support escalation PIN."
+                "Platform Sovereign operators do not hold a commercial SaaS tenant plan or tenant support escalation PIN."
             );
         }
 
@@ -67,7 +67,7 @@ public sealed class CreateAccountPlanActionCommandHandler
         if (string.Equals(p.ActionType, "RotateSupportPin", StringComparison.OrdinalIgnoreCase))
         {
             var secProfile = await _sovereignRepository.GetOrCreateSecurityProfileAsync(
-                adminId,
+                userId,
                 _currentUser.TenantId,
                 ct
             );
@@ -91,7 +91,7 @@ public sealed class CreateAccountPlanActionCommandHandler
             JsonSerializer.Serialize(
                 new
                 {
-                    AdminId = adminId,
+                    UserId = userId,
                     p.ActionType,
                     p.TargetCode,
                     p.Notes,

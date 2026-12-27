@@ -22,7 +22,7 @@ public sealed class AcademyAssignmentScopeGuard(
         string? expansionPermission = SessionAccessPolicy.ViewAll
     )
     {
-        if (currentUser.IsSystemProtectedAdmin)
+        if (currentUser.IsSystemProtectedUser)
             return false;
 
         if (

@@ -74,7 +74,7 @@ public sealed class GetGroupRosterQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
             return Result.Failure<IReadOnlyList<GroupRosterItemDto>>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
@@ -92,7 +92,7 @@ public sealed class GetGroupRosterQueryHandler
             );
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !await _scopeResolver!.CanAccessBranchAsync(
                 tenantId,
                 offering.BranchId,
@@ -129,7 +129,7 @@ public sealed class GetGroupRosterQueryHandler
             flsRestrictedFields.Contains("DateOfBirth")
             || (
                 !(
-                    _currentUser.IsSystemProtectedAdmin
+                    _currentUser.IsSystemProtectedUser
                     || _currentUser.HasPermission("academy-safeguarding.view")
                     || _currentUser.HasPermission("academy-athletes.view")
                     || _currentUser.HasPermission("academy-enrollments.view")

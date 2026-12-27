@@ -56,7 +56,7 @@ public sealed class CreateCrmManagerGrantCommandHandler
                 "An authenticated user context is required."
             );
         if (
-            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.grants.manage")
+            !_currentUser.IsSystemProtectedUser && !_currentUser.HasPermission("crm.grants.manage")
         )
             return Error.Forbidden(
                 "CRM_FORBIDDEN",

@@ -4,7 +4,7 @@ namespace Communication.Domain.Interfaces;
 
 /// <summary>
 /// Provides the Communication-owned, cross-tenant candidate query used by the system retry job.
-/// Admin-facing email queries must continue to use the tenant-scoped sent-email repository API.
+/// User-facing email queries must continue to use the tenant-scoped sent-email repository API.
 /// </summary>
 public interface ICommunicationEmailRetryRepository
 {

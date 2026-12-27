@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class UpdateAccountDossierCommandHandler
 {
     private async Task<Error?> ValidateIdentityChangeAsync(
-        Identity.Domain.Entities.User admin,
+        Identity.Domain.Entities.User user,
         UpdateAccountDossierCommand request,
         string? incomingEmail,
         string? incomingUsername,
@@ -35,7 +35,7 @@ public sealed partial class UpdateAccountDossierCommandHandler
         }
 
         var sudoOutcome = await _sudoService.ValidateCurrentSessionElevationAsync(
-            admin.Id,
+            user.Id,
             explicitToken: null,
             ct
         );
@@ -62,20 +62,20 @@ public sealed partial class UpdateAccountDossierCommandHandler
                 );
             }
 
-            var existingByEmail = await _adminRepository.GetByEmailAsync(
+            var existingByEmail = await _userRepository.GetByEmailAsync(
                 incomingEmail,
-                admin.TenantId,
+                user.TenantId,
                 ct
             );
             if (
                 existingByEmail is not null
-                && existingByEmail.Id != admin.Id
-                && existingByEmail.TenantId == admin.TenantId
+                && existingByEmail.Id != user.Id
+                && existingByEmail.TenantId == user.TenantId
             )
             {
                 return Error.Conflict(
                     "Identity.EmailAlreadyExists",
-                    "That email address is already registered to another administrator in this workspace."
+                    "That email address is already registered to another operator in this workspace."
                 );
             }
         }
@@ -90,16 +90,16 @@ public sealed partial class UpdateAccountDossierCommandHandler
                 );
             }
 
-            var usernameExists = await _adminRepository.UsernameExistsAsync(
+            var usernameExists = await _userRepository.UsernameExistsAsync(
                 incomingUsername,
-                excludeId: admin.Id,
+                excludeId: user.Id,
                 ct
             );
             if (usernameExists)
             {
                 return Error.Conflict(
                     "Identity.UsernameAlreadyExists",
-                    "That username is already in use by another administrator."
+                    "That username is already in use by another operator."
                 );
             }
         }
@@ -115,7 +115,7 @@ public sealed partial class UpdateAccountDossierCommandHandler
                 );
             }
 
-            var verificationEmail = (emailChanged ? incomingEmail! : admin.Email)
+            var verificationEmail = (emailChanged ? incomingEmail! : user.Email)
                 .Trim()
                 .ToLowerInvariant();
             if (string.IsNullOrWhiteSpace(verificationEmail))
@@ -145,7 +145,7 @@ public sealed partial class UpdateAccountDossierCommandHandler
     }
 
     private async Task DispatchIdentityChangeNotificationAsync(
-        Identity.Domain.Entities.User admin,
+        Identity.Domain.Entities.User user,
         List<string> changes,
         CancellationToken ct
     )
@@ -157,8 +157,8 @@ public sealed partial class UpdateAccountDossierCommandHandler
                 $"Your primary account identifier was updated ({string.Join(", ", changes)}).",
                 Core.Domain.Enums.NotificationType.Warning,
                 Core.Domain.Enums.NotificationTarget.User,
-                userId: admin.Id,
-                tenantId: admin.TenantId,
+                userId: user.Id,
+                tenantId: user.TenantId,
                 category: Core.Domain.Enums.NotificationCategory.Security,
                 actionUrl: "/account/dossier",
                 ct: ct
@@ -168,14 +168,14 @@ public sealed partial class UpdateAccountDossierCommandHandler
         {
             _logger?.LogWarning(
                 ex,
-                "Post-commit dossier identity change notification failed for admin {AdminId}.",
-                admin.Id
+                "Post-commit dossier identity change notification failed for user {UserId}.",
+                user.Id
             );
         }
     }
 
     private async Task<Result<AccountDossierDto>> ResolveDossierAsync(
-        Identity.Domain.Entities.User admin,
+        Identity.Domain.Entities.User user,
         CancellationToken ct
     )
     {
@@ -187,25 +187,25 @@ public sealed partial class UpdateAccountDossierCommandHandler
         }
 
         return new AccountDossierDto(
-            admin.Id.ToString(),
-            admin.Username,
-            admin.Email,
-            admin.IsAccountActivated,
-            admin.FirstName,
-            admin.LastName,
-            admin.PhoneNumber,
-            admin.ProfileImageUrl,
-            admin.StaffCode,
-            admin.Bio,
-            admin.ClubAffiliation,
-            admin.ActiveBranchName,
-            admin.IsAvailableForOperations,
+            user.Id.ToString(),
+            user.Username,
+            user.Email,
+            user.IsAccountActivated,
+            user.FirstName,
+            user.LastName,
+            user.PhoneNumber,
+            user.ProfileImageUrl,
+            user.StaffCode,
+            user.Bio,
+            user.ClubAffiliation,
+            user.ActiveBranchName,
+            user.IsAvailableForOperations,
             "UTC",
-            admin.CreatedAt,
-            admin.LastLoginAt,
+            user.CreatedAt,
+            user.LastLoginAt,
             Array.Empty<AccountClubMembershipDto>(),
             Array.Empty<SetupCustomFieldDto>(),
-            admin.RowVersion
+            user.RowVersion
         );
     }
 }

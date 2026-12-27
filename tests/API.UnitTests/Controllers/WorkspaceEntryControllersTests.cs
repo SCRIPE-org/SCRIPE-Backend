@@ -75,7 +75,7 @@ public sealed class WorkspaceEntryControllersTests
         objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         await sender
             .DidNotReceive()
-            .Send(Arg.Any<SetAdminWorkspaceEntryCommand>(), Arg.Any<CancellationToken>());
+            .Send(Arg.Any<SetUserWorkspaceEntryCommand>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class WorkspaceEntryControllersTests
         objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         await sender
             .DidNotReceive()
-            .Send(Arg.Any<ResetAdminWorkspaceEntryCommand>(), Arg.Any<CancellationToken>());
+            .Send(Arg.Any<ResetUserWorkspaceEntryCommand>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -108,10 +108,10 @@ public sealed class WorkspaceEntryControllersTests
             DateTime.UtcNow
         );
         sender
-            .Send(Arg.Any<SetAdminWorkspaceEntryCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<SetUserWorkspaceEntryCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(dto));
         sender
-            .Send(Arg.Any<ResetAdminWorkspaceEntryCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<ResetUserWorkspaceEntryCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
         var controller = CreateAccountController(sender);

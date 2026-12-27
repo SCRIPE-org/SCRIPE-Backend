@@ -6,6 +6,7 @@ using AstraFlow.Mediator;
 using CatalogPricing.Application.Authorization;
 using CatalogPricing.Application.Commands;
 using CatalogPricing.Application.DTOs;
+using Contacts.Application.Commands;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
@@ -90,6 +91,23 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
         modules.Equals(missing, StringComparison.OrdinalIgnoreCase).Should().BeFalse();
         var register = () => builder.RegisterModules();
         register.Should().Throw<InvalidOperationException>().WithMessage($"*{missing}*");
+    }
+
+    [Fact]
+    public void RegisterModules_ContactsAlone_ResolvesContactUpdateWithoutIdentityReaders()
+    {
+        using var host = BuildSplitHostProvider("Contacts", ["Contacts"]);
+        using var scope = host.CreateScope();
+        var provider = scope.ServiceProvider;
+
+        provider.GetService<IUserReader>().Should().BeNull();
+        provider.GetService<ICustomerAccountReader>().Should().BeNull();
+        provider.GetRequiredService<IContactReader>().Should().NotBeNull();
+        provider.GetRequiredService<IContactsContract>().Should().NotBeNull();
+        provider
+            .GetRequiredService<IRequestHandler<UpdateContactCommand, Result>>()
+            .Should()
+            .NotBeNull();
     }
 
     [Fact]
@@ -321,6 +339,9 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
                 "Host=localhost;Port=5432;Database=SCRIPE_TEST;Username=postgres;Password=postgres;",
             ["Jwt:Secret"] = "test-jwt-secret-key-at-least-32-chars-long!",
             ["IdEncryption:Key"] = "test-id-encryption-key-at-least-32-chars!",
+            ["Security:InternalApiKey"] = Convert.ToHexString(
+                System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)
+            ),
             ["Email:Provider"] = "Dev",
             ["Email:Mode"] = "Dev",
             ["BackgroundJobs:Enabled"] = "false",

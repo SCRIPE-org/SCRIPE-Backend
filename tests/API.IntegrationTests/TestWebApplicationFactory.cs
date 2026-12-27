@@ -65,11 +65,11 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
         Environment.SetEnvironmentVariable("SCRIPE_BackgroundJobs__Enabled", "false");
         Environment.SetEnvironmentVariable("SCRIPE_SeedDatabase__Enabled", "false");
         Environment.SetEnvironmentVariable(
-            "SCRIPE_SeedDatabase__SuperAdminInitialPassword",
+            "SCRIPE_SeedDatabase__SuperUserInitialPassword",
             "IntegrationTest!2026"
         );
         Environment.SetEnvironmentVariable(
-            "SCRIPE_SeedDatabase__ScripeTenantAdminInitialPassword",
+            "SCRIPE_SeedDatabase__ScripeTenantUserInitialPassword",
             "IntegrationTest!2026"
         );
         Environment.SetEnvironmentVariable(
@@ -412,7 +412,7 @@ public class TestWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
     private void PrepareDualRoleDatabase(string runtimeConnStr, string migrationConnStr)
     {
         var migratorUser = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithUsername("web-factory-migrator");
 
         foreach (var (moduleName, contextType) in RlsFixtureModuleCatalog.AllPostgreSqlContexts)

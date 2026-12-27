@@ -8,7 +8,7 @@ public sealed record PasskeyRegistrationOptions(
     string Challenge, // base64url
     string RpId,
     string RpName,
-    string UserId, // base64url of admin ID
+    string UserId, // base64url of user ID
     string UserName,
     string UserDisplayName,
     IReadOnlyList<PublicKeyCredentialParam> PubKeyCredParams,

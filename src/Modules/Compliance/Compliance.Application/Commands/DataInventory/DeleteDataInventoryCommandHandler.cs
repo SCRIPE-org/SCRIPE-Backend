@@ -39,7 +39,7 @@ public sealed class DeleteDataInventoryCommandHandler(
                 );
             }
         }
-        else if (!currentUser.IsSuperAdmin)
+        else if (!currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 "Forbidden",

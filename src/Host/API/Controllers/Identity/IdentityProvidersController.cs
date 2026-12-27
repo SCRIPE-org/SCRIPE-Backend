@@ -14,12 +14,12 @@ namespace API.Controllers;
 
 /// <summary>
 /// Identity Provider management — CRUD for tenant-scoped OIDC/OAuth2 providers.
-/// Requires admin authentication and relevant permissions.
+/// Requires user authentication and relevant permissions.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/identity-providers")]
-[AdminOnly]
+[OperationalUserOnly]
 [BelongsToModule("Identity")]
 [API.Filters.Resource("identity_providers")]
 [EnableRateLimiting("per-user")]
@@ -101,7 +101,7 @@ public sealed class IdentityProvidersController : ControllerBase
             request.SamlSsoUrl,
             request.SamlCertificate,
             request.ClaimMappingJson,
-            request.EnabledForAdmins,
+            request.EnabledForOperationalUsers,
             request.EnabledForCustomerAccounts,
             request.IconUrl,
             request.ButtonColor,
@@ -152,7 +152,7 @@ public sealed class IdentityProvidersController : ControllerBase
             request.SamlSsoUrl,
             request.SamlCertificate,
             request.ClaimMappingJson,
-            request.EnabledForAdmins,
+            request.EnabledForOperationalUsers,
             request.EnabledForCustomerAccounts,
             request.IconUrl,
             request.ButtonColor,

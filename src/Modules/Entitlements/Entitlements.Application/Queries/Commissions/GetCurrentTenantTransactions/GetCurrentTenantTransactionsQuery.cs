@@ -6,7 +6,7 @@ using Entitlements.Application.Queries.Connect;
 namespace Entitlements.Application.Queries.Commissions.GetCurrentTenantTransactions;
 
 /// <summary>
-/// Get the current tenant's own transactions (JWT-scoped, no admin required).
+/// Get the current tenant's own transactions (JWT-scoped, no user required).
 /// Includes payments received, refunds, and financial summary.
 /// Industry-standard merchant dashboard data.
 /// </summary>

@@ -16,7 +16,7 @@ namespace Identity.Application.Tests.Security;
 /// </summary>
 public sealed class LegacyStudioPublishPreservationTests
 {
-    private static readonly Guid AdminId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly Guid UserId = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid TenantId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
 
     private static ILocalizer CreateLocalizer()
@@ -58,9 +58,9 @@ public sealed class LegacyStudioPublishPreservationTests
 
         var caller = Substitute.For<ICurrentUser>();
         caller.IsAuthenticated.Returns(true);
-        caller.IsAdmin.Returns(true);
+        caller.IsOperationalUser.Returns(true);
         caller.IsImpersonating.Returns(false);
-        caller.Id.Returns(AdminId);
+        caller.Id.Returns(UserId);
         caller.TenantId.Returns(TenantId);
 
         var result = await new PublishTenantBrandingCommandHandler(
@@ -97,12 +97,12 @@ public sealed class LegacyStudioPublishPreservationTests
 
         var caller = Substitute.For<ICurrentUser>();
         caller.IsAuthenticated.Returns(true);
-        caller.IsAdmin.Returns(true);
+        caller.IsOperationalUser.Returns(true);
         caller.IsImpersonating.Returns(false);
-        caller.Id.Returns(AdminId);
+        caller.Id.Returns(UserId);
         caller.TenantId.Returns((Guid?)null);
         caller.ContextTenantId.Returns((Guid?)null);
-        caller.IsSystemProtectedAdmin.Returns(true);
+        caller.IsSystemProtectedUser.Returns(true);
         caller.HasPermission("system_settings.update").Returns(true);
 
         var result = await new PublishTenantBrandingCommandHandler(

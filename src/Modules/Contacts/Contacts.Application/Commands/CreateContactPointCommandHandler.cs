@@ -17,7 +17,7 @@ public sealed class CreateContactPointCommandHandler
 {
     private readonly IContactPointRepository _repository;
     private readonly IContactPointCreateReceiptRepository _receipts;
-    private readonly IContactRepository _partyRepository;
+    private readonly IContactRepository _contactRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
@@ -25,7 +25,7 @@ public sealed class CreateContactPointCommandHandler
     public CreateContactPointCommandHandler(
         IContactPointRepository repository,
         IContactPointCreateReceiptRepository receipts,
-        IContactRepository partyRepository,
+        IContactRepository contactRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser
@@ -33,7 +33,7 @@ public sealed class CreateContactPointCommandHandler
     {
         _repository = repository;
         _receipts = receipts;
-        _partyRepository = partyRepository;
+        _contactRepository = contactRepository;
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
@@ -41,7 +41,7 @@ public sealed class CreateContactPointCommandHandler
 
     public async Task<Result<Guid>> Handle(CreateContactPointCommand request, CancellationToken ct)
     {
-        // Guard against a null tenant context (e.g. a platform Super Admin who hasn't drilled
+        // Guard against a null tenant context (e.g. a platform Super User who hasn't drilled
         // into/impersonated a tenant): BaseDbContext's global tenant query filter treats a NULL
         // TenantId row as visible to every tenant, so skipping this turns a missing guard into
         // a live cross-tenant leak. Must run before any entity construction.
@@ -65,10 +65,10 @@ public sealed class CreateContactPointCommandHandler
             }
         }
 
-        var party = await _partyRepository.GetByIdAsync(request.ContactId, ct);
-        if (party == null || party.IsDeleted || !party.IsActive || party.TenantId != tenantId.Value)
+        var contact = await _contactRepository.GetByIdAsync(request.ContactId, ct);
+        if (contact == null || contact.IsDeleted || !contact.IsActive || contact.TenantId != tenantId.Value)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contact"));
         }
 
         var entity = new ContactPoint

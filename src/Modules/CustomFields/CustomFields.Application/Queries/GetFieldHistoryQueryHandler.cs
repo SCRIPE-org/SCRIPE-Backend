@@ -42,7 +42,7 @@ namespace CustomFields.Application.Queries;
 /// </item>
 /// <item>
 /// <b>Whose audit rows come back.</b> Scoped through <c>IDataScopeService</c>, the same
-/// permission-code-driven, resolved-once, applied-in-SQL shape <c>GetAdminsQueryHandler</c> uses. Not
+/// permission-code-driven, resolved-once, applied-in-SQL shape <c>GetUsersQueryHandler</c> uses. Not
 /// a per-result check, and not N+1.
 /// </item>
 /// <item>
@@ -52,10 +52,10 @@ namespace CustomFields.Application.Queries;
 /// </item>
 /// </list>
 ///
-/// PLATFORM-OWNED FIELDS ARE SUPER-ADMIN ONLY
+/// PLATFORM-OWNED FIELDS ARE SUPER-USER ONLY
 /// ------------------------------------------
 /// A platform-owned field (<c>TenantId == null</c>) is inherited by, and visible to, every tenant —
-/// but its history is a record of PLATFORM activity. Serving it to a tenant admin would disclose
+/// but its history is a record of PLATFORM activity. Serving it to a tenant user would disclose
 /// which platform operators changed what and when, across the tenant boundary, for a field that
 /// tenant does not own. Refused deny-by-default. Note this is a different question from whether the
 /// field itself is visible: counting or reading something cross-tenant and DISPLAYING it are
@@ -126,11 +126,11 @@ public sealed class GetFieldHistoryQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customField"));
         }
 
-        if (field.TenantId is null && !_currentUser.IsSuperAdmin)
+        if (field.TenantId is null && !_currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                _l["customFields.history.platformFieldSuperAdminOnly"]
+                _l["customFields.history.platformFieldSuperUserOnly"]
             );
         }
 
@@ -151,7 +151,7 @@ public sealed class GetFieldHistoryQueryHandler
 
         var entityIds = await CollectAuditableIdsAsync(field.Id, ct);
 
-        // Resolved once, then applied in SQL. null means all tenants (super admin).
+        // Resolved once, then applied in SQL. null means all tenants (super user).
         var accessibleTenantIds = await _dataScope.GetAccessibleTenantIdsAsync(ScopePermission, ct);
 
         var page = Math.Max(1, request.Page);

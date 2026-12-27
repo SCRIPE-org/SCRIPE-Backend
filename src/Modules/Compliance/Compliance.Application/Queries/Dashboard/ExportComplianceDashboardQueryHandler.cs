@@ -36,7 +36,7 @@ public sealed class ExportComplianceDashboardQueryHandler(
         }
 
         if (
-            !currentUser.IsSystemProtectedAdmin
+            !currentUser.IsSystemProtectedUser
             && !currentUser.HasPermission("compliance_dashboard.export")
         )
         {
@@ -63,7 +63,7 @@ public sealed class ExportComplianceDashboardQueryHandler(
             return Result.Failure<ReportFileDownload>(
                 Error.Forbidden(
                     ErrorCodes.Forbidden,
-                    "Cross-tenant compliance dashboard export requires platform administrator access."
+                    "Cross-tenant compliance dashboard export requires platform operator access."
                 )
             );
         }

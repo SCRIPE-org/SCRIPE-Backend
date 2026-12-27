@@ -12,7 +12,7 @@
 | 2. Run migrations | `dotnet ef database update -p src/Modules/Identity/Identity.Infrastructure -s src/Host/API` |
 | 3. Start API | `dotnet run --project src/Host/API` |
 | 4. Open Swagger | Navigate to `https://localhost:5035/swagger` |
-| 5. Login | Default admin: `superadmin` / `P@ssw0rd` |
+| 5. Login | Use the configured platform User `superadmin` and the local seed password. |
 
 - **[🚀 Full Getting Started Guide](getting-started.md)**
 - **[🗄️ Database Configuration](database-configuration.md)**
@@ -44,7 +44,7 @@ Detailed per-feature deep dives explaining how each feature works end-to-end:
 
 | Feature | Guide | Endpoints |
 |---------|-------|-----------|
-| 🔐 Authentication | [authentication.md](features/authentication.md) | Login, JWT, refresh, logout |
+| 🔐 Operational User authentication | [authentication.md](features/authentication.md) | Login, JWT, refresh, logout |
 | 🛡️ Two-Factor Auth | [two-factor-auth.md](features/two-factor-auth.md) | TOTP setup, verify, backup codes |
 | 📱 Sessions | [session-management.md](features/session-management.md) | Active sessions, revoke |
 | 🛡️ Defense-in-Depth | [defense-in-depth.md](features/defense-in-depth.md) | CSRF, rate limiting, replay protection |
@@ -53,12 +53,12 @@ Detailed per-feature deep dives explaining how each feature works end-to-end:
 
 | Feature | Guide | Endpoints |
 |---------|-------|-----------|
-| 👥 Admin Management | [admin-management.md](features/admin-management.md) | CRUD, bulk ops, impersonation, transfer |
+| 👥 Operational User management | [user-management.md](features/user-management.md) | CRUD, bulk ops, impersonation, transfer |
 | 👤 Profile | [profile-management.md](features/profile-management.md) | GetMe, update, avatar, password |
 | 🎭 Role Management | [role-management.md](features/role-management.md) | CRUD, permissions, clone |
 | 🔑 Permissions | [permission-system.md](features/permission-system.md) | Seeded perms, categories, RBAC |
 | 🏢 Tenant Management | [tenant-management.md](features/tenant-management.md) | Hierarchy, settings, permissions, logo |
-| 👤 User Auth | [user-authentication.md](features/user-authentication.md) | Register, verify, external providers |
+| 👤 CustomerAccount authentication | [user-authentication.md](features/user-authentication.md) | Register, verify, external providers |
 
 ### Platform Features
 

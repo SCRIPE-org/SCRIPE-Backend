@@ -68,7 +68,7 @@ public sealed class SendSignupOtpCommandHandler
         // Generate 6-digit OTP
         var code = await _otpService.GenerateOtpAsync(
             customerAccountId: null,
-            adminId: null,
+            userId: null,
             email: email,
             phoneNumber: null,
             purpose: OtpPurpose.SignupEmailVerification,

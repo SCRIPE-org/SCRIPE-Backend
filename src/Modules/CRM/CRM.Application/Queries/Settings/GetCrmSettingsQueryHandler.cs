@@ -74,7 +74,7 @@ public sealed class GetCrmSettingsQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.overview.read")
             && !_currentUser.HasPermission("crm.settings.manage")
         )
@@ -170,7 +170,7 @@ public sealed class GetCrmSettingsQueryHandler
             AllowUserCurrencyOverride: tenantSettings.AllowUserCurrencyOverride,
             SnapshotExchangeRateOnDealCreation: tenantSettings.SnapshotExchangeRateOnDealCreation,
             StageGateStrictness: tenantSettings.StageGateStrictness,
-            RequireVerifiedPartyOnProposal: tenantSettings.RequireVerifiedPartyOnProposal,
+            RequireVerifiedContactOnProposal: tenantSettings.RequireVerifiedContactOnProposal,
             RequireCloseNotesOnWin: tenantSettings.RequireCloseNotesOnWin,
             DefaultLeadSource: tenantSettings.DefaultLeadSource,
             SlaLeadResponseHours: tenantSettings.SlaLeadResponseHours,
@@ -181,7 +181,7 @@ public sealed class GetCrmSettingsQueryHandler
             EnableVenueAcademyCommercialHandoff: tenantSettings.EnableVenueAcademyCommercialHandoff,
             AutoCreateWorkItemsOnStageMove: tenantSettings.AutoCreateWorkItemsOnStageMove,
             DefaultCommunicationChannel: tenantSettings.DefaultCommunicationChannel,
-            AutoSyncPartyKernelOnConvert: tenantSettings.AutoSyncPartyKernelOnConvert,
+            AutoSyncContactsOnConvert: tenantSettings.AutoSyncContactsOnConvert,
             CustomFieldsConfigJson: tenantSettings.CustomFieldsConfigJson,
             RowVersion: Convert.ToBase64String(
                 tenantSettings.RowVersion ?? Guid.NewGuid().ToByteArray()

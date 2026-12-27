@@ -544,7 +544,7 @@ public sealed class LandingTargetAndSlugTests
             Code = "SALES",
             Priority = 10,
             IsActive = true,
-            IsTenantSuperAdmin = true,
+            IsTenantSuperUser = true,
             IsPermissionLocked = true,
             DefaultLandingTarget = "workspace:crm",
             IsLandingEnforced = true,
@@ -561,7 +561,7 @@ public sealed class LandingTargetAndSlugTests
 
         var detailDto = role.ToResponse(secureIds, mapper);
         var listDto = role.ToListItemResponse(secureIds);
-        var adminRoleDto = new UserRole
+        var userRoleDto = new UserRole
         {
             Id = Guid.NewGuid(),
             UserId = Guid.NewGuid(),
@@ -574,22 +574,22 @@ public sealed class LandingTargetAndSlugTests
         detailDto.IsLandingEnforced.Should().BeTrue();
         detailDto.RowVersion.Should().Equal(role.RowVersion!);
         detailDto.Priority.Should().Be(10);
-        detailDto.IsTenantSuperAdmin.Should().BeTrue();
+        detailDto.IsTenantSuperUser.Should().BeTrue();
         detailDto.IsPermissionLocked.Should().BeTrue();
 
         listDto.DefaultLandingTarget.Should().Be("workspace:crm");
         listDto.IsLandingEnforced.Should().BeTrue();
         listDto.Priority.Should().Be(10);
-        listDto.IsTenantSuperAdmin.Should().BeTrue();
+        listDto.IsTenantSuperUser.Should().BeTrue();
         listDto.IsPermissionLocked.Should().BeTrue();
 
-        adminRoleDto.Priority.Should().Be(10);
-        adminRoleDto.IsTenantSuperAdmin.Should().BeTrue();
-        adminRoleDto.IsPermissionLocked.Should().BeTrue();
+        userRoleDto.Priority.Should().Be(10);
+        userRoleDto.IsTenantSuperUser.Should().BeTrue();
+        userRoleDto.IsPermissionLocked.Should().BeTrue();
     }
 
     [Fact]
-    public async Task LandingTargetValidator_RejectsTenantOnlyTargetsOnGlobalRole_AndSupportsAdminPreferences()
+    public async Task LandingTargetValidator_RejectsTenantOnlyTargetsOnGlobalRole_AndSupportsUserPreferences()
     {
         var menuRepo = Substitute.For<IMenuItemRepository>();
         var wsRepo = Substitute.For<IWorkspaceRepository>();
@@ -653,7 +653,7 @@ public sealed class LandingTargetAndSlugTests
         globalMenuRes.IsFailure.Should().BeTrue();
         globalMenuRes.Error.Code.Should().Be(ErrorCodes.InvalidLandingTarget);
 
-        // ValidateForAdminPreferenceAsync checks live evaluation state
+        // ValidateForUserPreferenceAsync checks live evaluation state
         var lockedWs = new Workspace
         {
             Id = Guid.NewGuid(),
@@ -701,19 +701,19 @@ public sealed class LandingTargetAndSlugTests
         );
 
         var l = CreateLocalizer();
-        (await validator.ValidateForAdminPreferenceAsync("workspace:crm", evaluation, l))
+        (await validator.ValidateForUserPreferenceAsync("workspace:crm", evaluation, l))
             .IsSuccess.Should()
             .BeTrue();
-        (await validator.ValidateForAdminPreferenceAsync("menu:crm-leads", evaluation, l))
+        (await validator.ValidateForUserPreferenceAsync("menu:crm-leads", evaluation, l))
             .IsSuccess.Should()
             .BeTrue();
-        (await validator.ValidateForAdminPreferenceAsync("hub", evaluation, l))
+        (await validator.ValidateForUserPreferenceAsync("hub", evaluation, l))
             .IsSuccess.Should()
             .BeTrue();
-        (await validator.ValidateForAdminPreferenceAsync("workspace:venue", evaluation, l))
+        (await validator.ValidateForUserPreferenceAsync("workspace:venue", evaluation, l))
             .IsFailure.Should()
             .BeTrue();
-        (await validator.ValidateForAdminPreferenceAsync("overview", evaluation, l))
+        (await validator.ValidateForUserPreferenceAsync("overview", evaluation, l))
             .IsFailure.Should()
             .BeTrue();
     }
@@ -724,7 +724,7 @@ public sealed class LandingTargetAndSlugTests
         var tenantId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
         var encryption = Substitute.For<IIdEncryptionService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
@@ -783,7 +783,7 @@ public sealed class LandingTargetAndSlugTests
 
         var createHandler = new CreateRoleCommandHandler(
             roleRepo,
-            adminRepo,
+            userRepo,
             tenantRepo,
             encryption,
             uow,
@@ -828,7 +828,7 @@ public sealed class LandingTargetAndSlugTests
         roleRepo.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(existingRole);
         var updateHandler = new UpdateRoleCommandHandler(
             roleRepo,
-            adminRepo,
+            userRepo,
             encryption,
             uow,
             dataScope,
@@ -1032,7 +1032,7 @@ public sealed class LandingTargetAndSlugTests
         var roleId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var menuRepo = Substitute.For<IMenuItemRepository>();
         var wsRepo = Substitute.For<IWorkspaceRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
@@ -1109,7 +1109,7 @@ public sealed class LandingTargetAndSlugTests
         var validator = new LandingTargetValidator(menuRepo, wsRepo, CreateLocalizer());
         var handler = new UpdateRoleCommandHandler(
             roleRepo,
-            adminRepo,
+            userRepo,
             encryption,
             uow,
             dataScope,

@@ -53,7 +53,7 @@ public class AttendancePolicyAndReportTests
     {
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.Id.Returns(_userId);
-        _currentUser.Username.Returns("supervisor.admin");
+        _currentUser.Username.Returns("supervisor.user");
         _currentUser.HasPermission("branches.scope-override").Returns(true);
         _scopeResolver
             .HasTenantWideScopeAsync(
@@ -409,7 +409,7 @@ public class AttendancePolicyAndReportTests
         log.NewWorkedHours.Should().Be(8.0m);
         log.Reason.Should().Be("Forgot to badge out at 16:00");
         log.CorrectedByUserId.Should().Be(_userId);
-        log.CorrectedByUserName.Should().Be("supervisor.admin");
+        log.CorrectedByUserName.Should().Be("supervisor.user");
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }

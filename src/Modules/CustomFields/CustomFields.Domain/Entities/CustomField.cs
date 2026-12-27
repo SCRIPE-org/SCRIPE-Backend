@@ -182,7 +182,7 @@ public class CustomField : AuditableEntity<Guid>, ITenantAwareEntity
     /// <b>Defaults to true, and that default is deliberate.</b> The twin landing column on
     /// <c>FieldDefinition</c> was hardcoded <c>false</c>, which meant an exporter honouring it would
     /// have exported ZERO columns -- the defect ruling R10 identified. Defaulting to false here would
-    /// reproduce it exactly, and would make an admin tick a box per field before an export produced
+    /// reproduce it exactly, and would make a user tick a box per field before an export produced
     /// anything.
     /// </para>
     ///

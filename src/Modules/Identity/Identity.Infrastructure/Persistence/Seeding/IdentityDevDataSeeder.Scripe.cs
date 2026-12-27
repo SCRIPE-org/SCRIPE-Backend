@@ -24,13 +24,13 @@ public partial class IdentityDevDataSeeder
 
         var scripeTenantId = await EnsureScripeInternalTenantAndSettingsAsync(context, utcNow, ct);
         await EnsureScripePrimaryDomainAsync(context, scripeTenantId, utcNow, ct);
-        var superRoleId = await EnsureScripeSuperAdminRoleAsync(
+        var superRoleId = await EnsureScripeSuperUserRoleAsync(
             context,
             scripeTenantId,
             utcNow,
             ct
         );
-        var scripeAdminId = await EnsureScripeBootstrapAdminUnlockedAsync(
+        var scripeUserId = await EnsureScripeBootstrapUserUnlockedAsync(
             context,
             scripeTenantId,
             superRoleId,
@@ -54,7 +54,7 @@ public partial class IdentityDevDataSeeder
             context,
             scripeTenantId,
             superRoleId,
-            scripeAdminId,
+            scripeUserId,
             tenantEligiblePerms,
             disallowedPermIds,
             utcNow,
@@ -169,7 +169,7 @@ public partial class IdentityDevDataSeeder
                     SecondaryColor = "#0F172A",
                     LoginHeadline = "SCRIPE Internal Operations OS",
                     LoginSubtitle = "Commercial Revenue Pipeline & Showcase Arena",
-                    MaxAdmins = -1,
+                    MaxUsers = -1,
                     MaxRoles = -1,
                     MaxSubTenants = -1,
                     PasswordMinLength = 12,
@@ -187,7 +187,7 @@ public partial class IdentityDevDataSeeder
         }
         else
         {
-            settings.MaxAdmins = -1;
+            settings.MaxUsers = -1;
             settings.MaxRoles = -1;
             settings.MaxSubTenants = -1;
             settings.PasswordMinLength = Math.Max(settings.PasswordMinLength, 12);
@@ -231,7 +231,7 @@ public partial class IdentityDevDataSeeder
 
         if (domain is null)
         {
-            var platformSuperAdminId = await ResolvePlatformSuperAdminIdAsync(context, ct);
+            var platformSuperUserId = await ResolvePlatformSuperUserIdAsync(context, ct);
             await context.TenantDomains.AddAsync(
                 new TenantDomain
                 {
@@ -243,7 +243,7 @@ public partial class IdentityDevDataSeeder
                     IsVerified = true,
                     VerificationToken = $"nxr_{Guid.NewGuid():N}",
                     VerifiedAt = utcNow.AddMonths(-12),
-                    CreatedBy = platformSuperAdminId == Guid.Empty ? null : platformSuperAdminId,
+                    CreatedBy = platformSuperUserId == Guid.Empty ? null : platformSuperUserId,
                     CreatedAt = utcNow.AddMonths(-12),
                 },
                 ct

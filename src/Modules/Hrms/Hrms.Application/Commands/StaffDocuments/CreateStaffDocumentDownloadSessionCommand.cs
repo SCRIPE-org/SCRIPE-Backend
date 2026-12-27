@@ -96,7 +96,7 @@ public sealed class CreateStaffDocumentDownloadSessionCommandHandler
         if (doc.IsConfidential)
         {
             var canViewConfidential =
-                (_currentUser.IsSuperAdmin && !_currentUser.IsPersonalAccessToken)
+                (_currentUser.IsSuperUser && !_currentUser.IsPersonalAccessToken)
                 || _currentUser.HasPermission("employee-documents.view-confidential")
                 || _currentUser.HasPermission("personal-records.view-sensitive");
 

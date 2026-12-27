@@ -5,7 +5,7 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
-/// <summary>Queue, resource-activity, and party-name batching helpers for <see cref="GetVenueOverviewQueryHandler"/>.</summary>
+/// <summary>Queue, resource-activity, and contact-name batching helpers for <see cref="GetVenueOverviewQueryHandler"/>.</summary>
 public sealed partial class GetVenueOverviewQueryHandler
 {
     private async Task<List<VenueOverviewUpNextItemDto>> BuildUpNextAsync(
@@ -14,7 +14,7 @@ public sealed partial class GetVenueOverviewQueryHandler
         TimeZoneContext zone,
         DateTime asOfUtc,
         Guid tenantId,
-        Dictionary<Guid, string?> partyNameCache,
+        Dictionary<Guid, string?> contactNameCache,
         CancellationToken ct
     )
     {
@@ -28,10 +28,10 @@ public sealed partial class GetVenueOverviewQueryHandler
             .Take(8)
             .ToList();
 
-        await PreloadPartyNamesAsync(
+        await PreloadContactNamesAsync(
             tenantId,
-            upcomingAllocations.Select(a => a.Reservation.CustomerPartyId),
-            partyNameCache,
+            upcomingAllocations.Select(a => a.Reservation.CustomerContactId),
+            contactNameCache,
             ct
         );
 
@@ -43,12 +43,12 @@ public sealed partial class GetVenueOverviewQueryHandler
                 ? resourceObj.Name
                 : $"Resource {res.ResourceId.ToString()[..6]}";
 
-            var customerDisplayName = partyNameCache.TryGetValue(
-                res.CustomerPartyId,
+            var customerDisplayName = contactNameCache.TryGetValue(
+                res.CustomerContactId,
                 out var cached
             )
                 ? cached
-                : await GetPartyNameAsync(tenantId, res.CustomerPartyId, partyNameCache, ct);
+                : await GetContactNameAsync(tenantId, res.CustomerContactId, contactNameCache, ct);
 
             upNextList.Add(
                 new VenueOverviewUpNextItemDto(
@@ -56,8 +56,8 @@ public sealed partial class GetVenueOverviewQueryHandler
                     ReservationNumber: res.ReservationNumber,
                     ResourceId: _ids.Encrypt(res.ResourceId),
                     ResourceName: rName,
-                    CustomerPartyId: res.CustomerPartyId != Guid.Empty
-                        ? _ids.Encrypt(res.CustomerPartyId)
+                    CustomerContactId: res.CustomerContactId != Guid.Empty
+                        ? _ids.Encrypt(res.CustomerContactId)
                         : null,
                     CustomerDisplayName: customerDisplayName,
                     Status: res.Status.ToString(),
@@ -78,7 +78,7 @@ public sealed partial class GetVenueOverviewQueryHandler
         string encryptedFacilityId,
         DateTime asOfUtc,
         Guid tenantId,
-        Dictionary<Guid, string?> partyNameCache,
+        Dictionary<Guid, string?> contactNameCache,
         CancellationToken ct
     )
     {
@@ -87,7 +87,7 @@ public sealed partial class GetVenueOverviewQueryHandler
             OperationsCalendarAllocation? ActiveNow,
             OperationsCalendarAllocation? NextUpcoming
         )>(facilityResources.Count);
-        var activityPartyIds = new List<Guid>(facilityResources.Count);
+        var activityContactIds = new List<Guid>(facilityResources.Count);
 
         foreach (var res in facilityResources)
         {
@@ -115,16 +115,16 @@ public sealed partial class GetVenueOverviewQueryHandler
                     : null;
 
             perResourceSelections.Add((res, activeNow, nextUpcoming));
-            var selectedPartyId = activeNow?.Reservation.CustomerPartyId
-                ?? nextUpcoming?.Reservation.CustomerPartyId
+            var selectedContactId = activeNow?.Reservation.CustomerContactId
+                ?? nextUpcoming?.Reservation.CustomerContactId
                 ?? Guid.Empty;
-            if (selectedPartyId != Guid.Empty)
+            if (selectedContactId != Guid.Empty)
             {
-                activityPartyIds.Add(selectedPartyId);
+                activityContactIds.Add(selectedContactId);
             }
         }
 
-        await PreloadPartyNamesAsync(tenantId, activityPartyIds, partyNameCache, ct);
+        await PreloadContactNamesAsync(tenantId, activityContactIds, contactNameCache, ct);
 
         var resourceActivityList = new List<VenueOverviewResourceActivityItemDto>(
             facilityResources.Count
@@ -150,15 +150,15 @@ public sealed partial class GetVenueOverviewQueryHandler
                 continue;
             }
 
-            var customerDisplayName = partyNameCache.TryGetValue(
-                selected.Reservation.CustomerPartyId,
+            var customerDisplayName = contactNameCache.TryGetValue(
+                selected.Reservation.CustomerContactId,
                 out var cachedName
             )
                 ? cachedName
-                : await GetPartyNameAsync(
+                : await GetContactNameAsync(
                     tenantId,
-                    selected.Reservation.CustomerPartyId,
-                    partyNameCache,
+                    selected.Reservation.CustomerContactId,
+                    contactNameCache,
                     ct
                 );
 
@@ -180,18 +180,18 @@ public sealed partial class GetVenueOverviewQueryHandler
         return resourceActivityList;
     }
 
-    private async Task PreloadPartyNamesAsync(
+    private async Task PreloadContactNamesAsync(
         Guid tenantId,
-        IEnumerable<Guid> partyIds,
-        Dictionary<Guid, string?> partyNameCache,
+        IEnumerable<Guid> contactIds,
+        Dictionary<Guid, string?> contactNameCache,
         CancellationToken ct
     )
     {
-        if (_partyReader == null || tenantId == Guid.Empty)
+        if (_contactReader == null || tenantId == Guid.Empty)
             return;
 
-        var missingIds = partyIds
-            .Where(id => id != Guid.Empty && !partyNameCache.ContainsKey(id))
+        var missingIds = contactIds
+            .Where(id => id != Guid.Empty && !contactNameCache.ContainsKey(id))
             .Distinct()
             .ToArray();
         if (missingIds.Length == 0)
@@ -199,13 +199,13 @@ public sealed partial class GetVenueOverviewQueryHandler
 
         try
         {
-            var batched = await _partyReader.GetDisplayNamesByIdsAsync(tenantId, missingIds, ct);
+            var batched = await _contactReader.GetDisplayNamesByIdsAsync(tenantId, missingIds, ct);
             if (batched is IDictionary<Guid, string>)
             {
-                foreach (var partyId in missingIds)
+                foreach (var contactId in missingIds)
                 {
-                    partyNameCache[partyId] =
-                        batched.TryGetValue(partyId, out var displayName)
+                    contactNameCache[contactId] =
+                        batched.TryGetValue(contactId, out var displayName)
                         && !string.IsNullOrWhiteSpace(displayName)
                             ? displayName
                             : null;
@@ -218,24 +218,24 @@ public sealed partial class GetVenueOverviewQueryHandler
         }
     }
 
-    private async Task<string?> GetPartyNameAsync(
+    private async Task<string?> GetContactNameAsync(
         Guid tenantId,
-        Guid partyId,
-        Dictionary<Guid, string?> partyNameCache,
+        Guid contactId,
+        Dictionary<Guid, string?> contactNameCache,
         CancellationToken ct
     )
     {
-        if (partyId == Guid.Empty || _partyReader == null)
+        if (contactId == Guid.Empty || _contactReader == null)
             return null;
-        if (partyNameCache.TryGetValue(partyId, out var cached))
+        if (contactNameCache.TryGetValue(contactId, out var cached))
             return cached;
         try
         {
-            var partyResult = await _partyReader.GetByIdAsync(tenantId, partyId, ct);
-            if (partyResult.IsSuccess)
+            var contactResult = await _contactReader.GetByIdAsync(tenantId, contactId, ct);
+            if (contactResult.IsSuccess)
             {
-                partyNameCache[partyId] = partyResult.Value.DisplayName;
-                return partyResult.Value.DisplayName;
+                contactNameCache[contactId] = contactResult.Value.DisplayName;
+                return contactResult.Value.DisplayName;
             }
         }
         catch

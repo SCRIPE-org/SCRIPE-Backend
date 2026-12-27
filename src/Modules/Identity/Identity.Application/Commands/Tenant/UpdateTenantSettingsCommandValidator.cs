@@ -66,9 +66,9 @@ public sealed class UpdateTenantSettingsCommandValidator
                 RuleFor(v => v.AllowedLayoutsJson)
                     .MaximumLength(5000)
                     .When(v => v.AllowedLayoutsJson != null);
-                RuleFor(v => v.AllowedAdminSettingsJson)
+                RuleFor(v => v.AllowedUserSettingsJson)
                     .MaximumLength(5000)
-                    .When(v => v.AllowedAdminSettingsJson != null);
+                    .When(v => v.AllowedUserSettingsJson != null);
                 RuleFor(v => v.DraftBrandingJson)
                     .MaximumLength(20000)
                     .When(v => v.DraftBrandingJson != null);

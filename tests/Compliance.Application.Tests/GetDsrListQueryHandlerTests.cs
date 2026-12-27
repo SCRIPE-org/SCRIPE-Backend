@@ -12,7 +12,7 @@ namespace Compliance.Application.Tests;
 /// <summary>
 /// DsrListResponse previously had no field distinguishing which tenant (or "platform-level, no
 /// tenant") a row belonged to, even though GetDsrListQueryHandler already supports a genuinely
-/// cross-tenant view (null TenantId filter -- Super Admin sees every tenant's rows, see
+/// cross-tenant view (null TenantId filter -- Super User sees every tenant's rows, see
 /// ComplianceDsrController.GetDsrList). Without attribution a cross-tenant list was unusable.
 /// TenantName (resolved via ITenantInfoResolver, same pattern as
 /// Entitlements.GetInvoicesQueryHandler) closes that gap.
@@ -34,8 +34,8 @@ public sealed class GetDsrListQueryHandlerTests
     public GetDsrListQueryHandlerTests()
     {
         _currentUser.IsAuthenticated.Returns(true);
-        _currentUser.IsSuperAdmin.Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         _handler = new GetDsrListQueryHandler(_dsrRepo, _enc, _tenantInfoResolver, _currentUser);
         _enc.Encrypt(Arg.Any<Guid>()).Returns(ci => "enc-" + ci.Arg<Guid>());
@@ -86,7 +86,7 @@ public sealed class GetDsrListQueryHandlerTests
                 }
             );
 
-        // Cross-tenant list: no TenantId filter (Super Admin, per ComplianceDsrController.GetDsrList).
+        // Cross-tenant list: no TenantId filter (Super User, per ComplianceDsrController.GetDsrList).
         var result = await _handler.Handle(
             new GetDsrListQuery(null, null, null, 1, 20, null),
             CancellationToken.None

@@ -12,26 +12,26 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed partial class SudoService
 {
-    private static bool IsAdminUnavailableForSudo([NotNullWhen(false)] global::Identity.Domain.Entities.User? admin) =>
-        admin is null
-        || admin.IsDeleted
-        || !admin.IsActive
-        || (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow);
+    private static bool IsOperationalUserUnavailableForSudo([NotNullWhen(false)] global::Identity.Domain.Entities.User? user) =>
+        user is null
+        || user.IsDeleted
+        || !user.IsActive
+        || (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow);
 
     /// <inheritdoc />
     public async Task LockSessionAsync(
-        Guid adminId,
+        Guid userId,
         string sessionId,
         CancellationToken ct = default
     )
     {
         if (string.IsNullOrWhiteSpace(sessionId))
         {
-            await LockAsync(adminId, ct);
+            await LockAsync(userId, ct);
             return;
         }
 
-        var sessionKey = BuildSessionKey(adminId, ComputeSha256Hex(sessionId));
+        var sessionKey = BuildSessionKey(userId, ComputeSha256Hex(sessionId));
         var existingJti = await _distributedCache.GetStringAsync(sessionKey, ct);
         await _distributedCache.RemoveAsync(sessionKey, ct);
         if (!string.IsNullOrWhiteSpace(existingJti))
@@ -39,7 +39,7 @@ public sealed partial class SudoService
 
         await _auditService.LogSecurityEventAsync(
             "SudoLocked",
-            $"AdminId={adminId}; SessionBound=true; ExplicitSession=true",
+            $"UserId={userId}; SessionBound=true; ExplicitSession=true",
             ct
         );
     }
@@ -75,13 +75,13 @@ public sealed partial class SudoService
 
     private static string BuildTicketKey(string jti) => $"{TicketCachePrefix}{jti}";
 
-    private static string BuildSessionKey(Guid adminId, string sessionHash) =>
-        $"{SessionCachePrefix}{adminId:N}:{sessionHash}";
+    private static string BuildSessionKey(Guid userId, string sessionHash) =>
+        $"{SessionCachePrefix}{userId:N}:{sessionHash}";
 
-    private static string BuildFailureCounterKey(Guid adminId) =>
-        $"{FailureCounterPrefix}{adminId:N}";
+    private static string BuildFailureCounterKey(Guid userId) =>
+        $"{FailureCounterPrefix}{userId:N}";
 
-    private static string BuildLockoutKey(Guid adminId) => $"{LockoutPrefix}{adminId:N}";
+    private static string BuildLockoutKey(Guid userId) => $"{LockoutPrefix}{userId:N}";
 
     private static string BuildSudoChallengeKey(string challenge) =>
         $"webauthn:challenge:sudo:{challenge}";
@@ -97,7 +97,7 @@ public sealed partial class SudoService
 
     private sealed record SudoTicketPayload(
         string TicketJti,
-        Guid AdminId,
+        Guid UserId,
         string SessionHash,
         string MethodUsed,
         long IssuedAtUnix,
@@ -110,7 +110,7 @@ public sealed partial class SudoService
 
     private sealed record SudoTicketCacheRecord(
         string TicketJti,
-        Guid AdminId,
+        Guid UserId,
         string SessionHash,
         string MethodUsed,
         string TokenSha256,
@@ -119,7 +119,7 @@ public sealed partial class SudoService
     );
 
     private sealed record SudoChallengeCacheRecord(
-        Guid AdminId,
+        Guid UserId,
         Guid ChallengeId,
         string CeremonyType,
         DateTime ExpiresAtUtc,

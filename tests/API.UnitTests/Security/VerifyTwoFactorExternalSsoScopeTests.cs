@@ -61,7 +61,7 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
     [InlineData("magic-link", false)]
     [InlineData("phone-otp", false)]
     [InlineData(null, false)]
-    public async Task Verify2FA_Admin_SetsIsExternalSsoFlow_StrictlyForFederatedPendingTickets(
+    public async Task Verify2FA_User_SetsIsExternalSsoFlow_StrictlyForFederatedPendingTickets(
         string? ticketSource,
         bool expectedExternalSso
     )
@@ -74,10 +74,10 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
             Name = "Club A",
             IsActive = true,
         };
-        var admin = new DomainUser
+        var operationalUser = new DomainUser
         {
             Id = Guid.NewGuid(),
-            Username = "admin-a",
+            Username = "operationalUser-a",
             Email = "admin@cluba.example.com",
             PasswordHash = "hashed-pw",
             TenantId = tenant.Id,
@@ -89,27 +89,27 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
         };
 
         var pendingToken = ticketSource is not null
-            ? await pendingTickets.IssueAsync(admin.Id, ticketSource, staySignedIn: true)
+            ? await pendingTickets.IssueAsync(operationalUser.Id, ticketSource, staySignedIn: true)
             : null;
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetByIdTrackedWithTenantAsync(admin.Id, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        adminRepo.GetByIdIgnoreFiltersAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdTrackedWithTenantAsync(operationalUser.Id, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
+        userRepo.GetByIdIgnoreFiltersAsync(operationalUser.Id, Arg.Any<CancellationToken>()).Returns(operationalUser);
+        userRepo
             .GetByIdentifierForLoginAsync(
-                admin.Email,
+                operationalUser.Email,
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(admin);
+            .Returns(operationalUser);
 
         var hasher = Substitute.For<IPasswordHasher>();
-        hasher.Verify("ValidPass!1", admin.PasswordHash).Returns(true);
+        hasher.Verify("ValidPass!1", operationalUser.PasswordHash).Returns(true);
 
         var tfa = Substitute.For<ITfaService>();
-        tfa.VerifyCodeWithStep(admin.TwoFactorSecret!, "123456", out Arg.Any<long>())
+        tfa.VerifyCodeWithStep(operationalUser.TwoFactorSecret!, "123456", out Arg.Any<long>())
             .Returns(ci =>
             {
                 ci[2] = 42L;
@@ -118,7 +118,7 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
 
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         sessionIssuer
-            .IssueAdminSessionAsync(
+            .IssueUserSessionAsync(
                 Arg.Any<UserSessionIssueRequest>(),
                 Arg.Any<CancellationToken>()
             )
@@ -126,27 +126,27 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
                 Result.Success(
                     new SessionIssueResult(
                         new TokenResponse(
-                            AccessToken: "admin-jwt",
-                            RefreshToken: "admin-rt",
+                            AccessToken: "operationalUser-jwt",
+                            RefreshToken: "operationalUser-rt",
                             ExpiresAt: DateTime.UtcNow.AddMinutes(15),
                             StaySignedIn: true
                         ),
                         IssuedRefreshToken: null,
-                        AdminTokenData: null,
+                        UserTokenData: null,
                         UsedPendingTicketChallenge: false
                     )
                 )
             );
 
         var handler = new Verify2FACommandHandler(
-            adminRepo,
+            userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             hasher,
             Substitute.For<IJwtService>(),
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IUserSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IAuditService>(),
             MsOptions.Create(new SecurityOptions()),
             CreateLocalizer(),
@@ -165,7 +165,7 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
                 TwoFactorPendingToken: pendingToken
             )
             : new Verify2FACommand(
-                admin.Email,
+                operationalUser.Email,
                 "ValidPass!1",
                 "123456",
                 TenantId: tenant.Id.ToString("D")
@@ -187,7 +187,7 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
     [InlineData("saml", true)]
     [InlineData("magic-link", false)]
     [InlineData(null, false)]
-    public async Task Verify2FA_User_SetsIsExternalSsoFlow_StrictlyForFederatedPendingTickets(
+    public async Task Verify2FA_CustomerAccount_SetsIsExternalSsoFlow_StrictlyForFederatedPendingTickets(
         string? ticketSource,
         bool expectedExternalSso
     )
@@ -253,7 +253,7 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
                             ExpiresAt: DateTime.UtcNow.AddMinutes(15)
                         ),
                         IssuedRefreshToken: null,
-                        AdminTokenData: null,
+                        UserTokenData: null,
                         UsedPendingTicketChallenge: false
                     )
                 )

@@ -146,7 +146,7 @@ public static class PostMfaHandoffHelper
 
     /// <summary>
     /// Verifies that a custom <c>TenantDomain</c> or tenant workspace subdomain belongs to the
-    /// authenticated principal's tenant. Fails closed for platform admins or missing tenant codes on
+    /// authenticated principal's tenant. Fails closed for platform users or missing tenant codes on
     /// tenant <c>.admin.</c> subdomains to prevent cross-tenant session planting.
     /// </summary>
     public static async Task<Error?> ValidateTenantOriginOwnershipAsync(
@@ -201,7 +201,7 @@ public static class PostMfaHandoffHelper
         }
 
         // Guard `{tenantCode}.admin.{rootDomain}` workspace subdomains fail-closed for mismatched
-        // tenants, platform admins (null tenantId), lookalike domains (e.g. `ahly.admin.evil.com`),
+        // tenants, platform users (null tenantId), lookalike domains (e.g. `ahly.admin.evil.com`),
         // and principals without a resolved tenant code.
         var platformDomain = tenancySettings?.PlatformDomain ?? "admin.scripe.org";
         if (

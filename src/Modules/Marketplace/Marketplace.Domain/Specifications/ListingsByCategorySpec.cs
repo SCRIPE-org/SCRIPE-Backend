@@ -15,7 +15,7 @@ public sealed class ListingsByCategorySpec : Specification<AppListing>
     /// Initializes the specification for a specific category.
     /// </summary>
     /// <param name="categoryId">The category ID to filter by.</param>
-    /// <param name="includeUnpublished">If true, includes draft and withdrawn listings (admin view).</param>
+    /// <param name="includeUnpublished">If true, includes draft and withdrawn listings (user view).</param>
     public ListingsByCategorySpec(Guid categoryId, bool includeUnpublished = false)
     {
         Query.Where(l => l.CategoryMappings.Any(c => c.AppCategoryId == categoryId));

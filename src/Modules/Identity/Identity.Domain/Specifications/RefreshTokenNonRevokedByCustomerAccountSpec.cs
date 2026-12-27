@@ -9,18 +9,18 @@ namespace Identity.Domain.Specifications;
 /// </summary>
 public sealed class RefreshTokenNonRevokedByCustomerAccountSpec : Specification<RefreshToken>
 {
-    private readonly Guid _userId;
+    private readonly Guid _customerAccountId;
 
     /// <summary>
     /// Initializes a new instance of <see cref="RefreshTokenNonRevokedByCustomerAccountSpec"/>.
     /// </summary>
-    /// <param name="userId">The user identifier to match.</param>
-    public RefreshTokenNonRevokedByCustomerAccountSpec(Guid userId) => _userId = userId;
+    /// <param name="customerAccountId">The user identifier to match.</param>
+    public RefreshTokenNonRevokedByCustomerAccountSpec(Guid customerAccountId) => _customerAccountId = customerAccountId;
 
     /// <summary>
     /// Builds the predicate expression matching non-revoked refresh tokens for the specified user.
     /// </summary>
     /// <returns>An expression matching non-revoked <see cref="RefreshToken"/> entities by user ID.</returns>
     public override Expression<Func<RefreshToken, bool>> ToExpression() =>
-        rt => rt.CustomerAccountId == _userId && rt.RevokedAt == null;
+        rt => rt.CustomerAccountId == _customerAccountId && rt.RevokedAt == null;
 }

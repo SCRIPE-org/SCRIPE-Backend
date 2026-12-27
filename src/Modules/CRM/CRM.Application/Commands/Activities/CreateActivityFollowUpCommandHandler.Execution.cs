@@ -152,7 +152,7 @@ public sealed partial class CreateActivityFollowUpCommandHandler
             LeadId = activity.LeadId,
             AccountId = activity.AccountId,
             OpportunityId = activity.OpportunityId,
-            PartyId = activity.PartyId,
+            CanonicalContactId = activity.CanonicalContactId,
             ActivityKind = SalesActivityKind.FollowUpLinked,
             Summary = expectedFollowUpSummary,
             BodyText = request.Description?.Trim(),

@@ -49,7 +49,7 @@ public static partial class WorkspaceSeeder
         var targetType =
             def.Type == Core.Application.Abstractions.Seeding.WorkspaceType.Module
                 ? Identity.Domain.Entities.WorkspaceType.Module
-                : Identity.Domain.Entities.WorkspaceType.Admin;
+                : Identity.Domain.Entities.WorkspaceType.User;
         if (existing.Type != targetType)
         {
             existing.Type = targetType;
@@ -114,7 +114,7 @@ public static partial class WorkspaceSeeder
             Type =
                 def.Type == Core.Application.Abstractions.Seeding.WorkspaceType.Module
                     ? Identity.Domain.Entities.WorkspaceType.Module
-                    : Identity.Domain.Entities.WorkspaceType.Admin,
+                    : Identity.Domain.Entities.WorkspaceType.User,
             IsSystem = true,
             IsEnabled = true,
             IsActive = true,

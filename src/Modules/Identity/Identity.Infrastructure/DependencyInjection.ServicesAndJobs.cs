@@ -79,7 +79,7 @@ public static partial class DependencyInjection
         services.AddScoped<IPermissionReader, PermissionReader>();
         services.AddScoped<ITenantPermissionManager, TenantPermissionManager>();
         services.AddScoped<ITenantResourceCountProvider, TenantResourceCountProvider>();
-        services.AddScoped<ITenantAdminEmailResolver, TenantAdminEmailResolver>();
+        services.AddScoped<ITenantUserEmailResolver, TenantUserEmailResolver>();
         services.AddScoped<ITenantInfoResolver, TenantInfoResolver>();
         services.AddScoped<ITenantActivityResolver, TenantActivityResolver>();
         services.AddScoped<ICustomerAccountInfoResolver, CustomerAccountInfoResolver>();
@@ -88,7 +88,7 @@ public static partial class DependencyInjection
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();
 
         services.AddScoped<IUserSecurityService, UserSecurityService>();
-        services.AddSingleton<IAdminPermissionCache, AdminPermissionCache>();
+        services.AddSingleton<IUserPermissionCache, UserPermissionCache>();
         services.AddSingleton<IAccountRevocationCache, AccountRevocationCache>();
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();
 

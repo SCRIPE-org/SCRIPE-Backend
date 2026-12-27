@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Core.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
@@ -66,24 +65,24 @@ internal static class CustomerAccountAmbientTenantResolver
     }
 
     internal static async Task<bool> IsEligibleForVerificationAsync(
-        [NotNullWhen(true)] CustomerAccountEntity? user,
+        CustomerAccountEntity? customerAccount,
         ITenantRepository? tenantRepository,
         CancellationToken ct
     )
     {
-        if (user is null || user.IsDeleted || !user.IsActive)
+        if (customerAccount is null || customerAccount.IsDeleted || !customerAccount.IsActive)
         {
             return false;
         }
 
-        if (user.Tenant is not null)
+        if (customerAccount.Tenant is not null)
         {
-            return user.Tenant.IsActive && !user.Tenant.IsSuspended && !user.Tenant.IsDeleted;
+            return customerAccount.Tenant.IsActive && !customerAccount.Tenant.IsSuspended && !customerAccount.Tenant.IsDeleted;
         }
 
-        if (user.TenantId != Guid.Empty && tenantRepository is not null)
+        if (customerAccount.TenantId != Guid.Empty && tenantRepository is not null)
         {
-            return await tenantRepository.IsActiveTenantAsync(user.TenantId, ct);
+            return await tenantRepository.IsActiveTenantAsync(customerAccount.TenantId, ct);
         }
 
         return true;

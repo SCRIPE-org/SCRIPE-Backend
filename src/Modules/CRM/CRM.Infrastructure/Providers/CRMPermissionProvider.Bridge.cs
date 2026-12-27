@@ -87,7 +87,7 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Configuration",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: AdminOnlyRole
+                DefaultRoles: OperationalUserOnlyRole
             ),
             // === 24..25: crm.settings & crm.roles (HTTP Route/Action) ===
             new(
@@ -100,7 +100,7 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Configuration",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: ManagerAndAdminRoles
+                DefaultRoles: ManagerAndUserRoles
             ),
             new(
                 Resource: "crm.workflow_roles",
@@ -112,7 +112,7 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Configuration",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: ManagerAndAdminRoles
+                DefaultRoles: ManagerAndUserRoles
             ),
             new(
                 Resource: "crm.leads",
@@ -134,10 +134,10 @@ public sealed partial class CRMPermissionProvider
                 NameAr: "إدارة صلاحيات ومنح الوصول في CRM",
                 DescriptionEn: "Grant and revoke explicit manager visibility grants across teams, owners, and records",
                 DescriptionAr: "منح وإلغاء صلاحيات وصول المديرين للفرق والمسؤولين والسجلات",
-                Category: "CRM Administration",
+                Category: "CRM Management",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.ManagerGrants.Enabled",
-                DefaultRoles: ManagerAndAdminRoles
+                DefaultRoles: ManagerAndUserRoles
             ),
             new(
                 Resource: "crm.approvals",
@@ -146,10 +146,10 @@ public sealed partial class CRMPermissionProvider
                 NameAr: "البت في الاعتمادات التجارية",
                 DescriptionEn: "Approve or reject commercial stage transitions requiring executive or finance sign-off",
                 DescriptionAr: "اعتماد أو رفض انتقالات المراحل التجارية التي تتطلب موافقة إدارية أو مالية",
-                Category: "CRM Administration",
+                Category: "CRM Management",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: ManagerAndAdminRoles,
+                DefaultRoles: ManagerAndUserRoles,
                 SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
             new(
@@ -159,10 +159,10 @@ public sealed partial class CRMPermissionProvider
                 NameAr: "طلب تسليم وتنفيذ الصفقة",
                 DescriptionEn: "Initiate downstream venue, academy, or billing fulfillment from closed-won opportunities",
                 DescriptionAr: "بدء إجراءات تسليم وتنفيذ الصفقات المربوحة مع الوحدات الأخرى",
-                Category: "CRM Administration",
+                Category: "CRM Management",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: ManagerAndAdminRoles,
+                DefaultRoles: ManagerAndUserRoles,
                 SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
             new(
@@ -170,12 +170,12 @@ public sealed partial class CRMPermissionProvider
                 Action: "restricted.override",
                 NameEn: "Audit Override for Restricted Pipelines",
                 NameAr: "تجاوز تدقيقي لخطوط البيع المقيدة",
-                DescriptionEn: "Explicit, audited administrative override to inspect restricted pipelines without direct ACL membership",
+                DescriptionEn: "Explicit, audited operational override to inspect restricted pipelines without direct ACL membership",
                 DescriptionAr: "تجاوز إداري صريح وخاضع للتدقيق للاطلاع على خطوط البيع المقيدة دون عضوية ACL مباشرة",
                 Category: "CRM Configuration",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: AdminOnlyRole
+                DefaultRoles: OperationalUserOnlyRole
             ),
             // === 25..26: crm.reports (HTTP Route/Action) ===
             new(
@@ -201,7 +201,7 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Reports",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: ManagerAndAdminRoles,
+                DefaultRoles: ManagerAndUserRoles,
                 SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             // === 27: provider.sales.fulfillment (HTTP Route/Action - PlatformOnly) ===

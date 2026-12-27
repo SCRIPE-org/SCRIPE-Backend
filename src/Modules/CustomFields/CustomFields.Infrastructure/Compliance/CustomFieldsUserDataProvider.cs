@@ -27,10 +27,10 @@ namespace CustomFields.Infrastructure.Compliance;
 /// Custom-field values are keyed by <c>OwnerEntityId</c>, which is the id of whatever entity the
 /// field is attached to. Those two coincide for the entity types that ARE the subject —
 /// <c>identity.customer-account</c> and <c>identity.user</c> are both registered extensible types — and they do
-/// NOT coincide for person-like entities owned by other modules (<c>party.person</c>, <c>staff</c>),
+/// NOT coincide for person-like entities owned by other modules (<c>contact.person</c>, <c>staff</c>),
 /// whose owner id is that module's own primary key.
 ///
-/// Resolving "which party person is this Identity user?" needs a cross-module identity-resolution
+/// Resolving "which contact person is this Identity user?" needs a cross-module identity-resolution
 /// contract that <b>does not exist in this product</b>. It is the same gap prerequisite P-1 names.
 /// This provider therefore exports what it can prove is the subject's, and states its scope in the
 /// payload rather than letting an incomplete answer look complete. An export that silently omits
@@ -50,8 +50,8 @@ public sealed class CustomFieldsUserDataProvider(
     /// </summary>
     private const string CoverageNote =
         "Includes custom-field values attached directly to this account. Values attached to related "
-        + "records owned by other modules (for example a person or staff record) are exported by "
-        + "those modules and are not resolvable from here.";
+        + "records owned by other modules (for example a person or staff record) are outside "
+        + "the scope of this section.";
 
     public async Task<UserDataExportSection> ExportUserDataAsync(
         Guid subjectId,
@@ -67,16 +67,10 @@ public sealed class CustomFieldsUserDataProvider(
             ["coverage"] = CoverageNote,
         };
 
-        // IgnoreQueryFilters: a DSR is executed by a background job with no ambient tenant context,
-        // so we explicitly enforce the DSR's verified TenantId boundary when tenant-scoped.
-        var values = await context
-            .EntityFieldValues.AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(v =>
-                v.OwnerEntityId == subjectId
-                && !v.IsDeleted
-                && (!tenantId.HasValue || v.TenantId == tenantId.Value)
-            )
+        var owner = new DsrFieldOwner(context, subjectId, subjectType, tenantId);
+        var values = await owner
+            .Values.AsNoTracking()
+            .Where(v => !v.IsDeleted)
             .Select(v => new
             {
                 v.EntityTypeKey,
@@ -95,14 +89,9 @@ public sealed class CustomFieldsUserDataProvider(
             .ToListAsync(ct);
 
         // The legacy table, still dual-written. Exported separately rather than merged.
-        var legacyValues = await context
-            .CustomFieldValues.AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(v =>
-                v.OwnerEntityId == subjectId
-                && !v.IsDeleted
-                && (!tenantId.HasValue || v.TenantId == tenantId.Value)
-            )
+        var legacyValues = await owner
+            .LegacyValues.AsNoTracking()
+            .Where(v => !v.IsDeleted)
             .Select(v => new
             {
                 v.EntityTypeKey,
@@ -130,7 +119,8 @@ public sealed class CustomFieldsUserDataProvider(
                     .CustomFields.AsNoTracking()
                     .IgnoreQueryFilters()
                     .Where(f =>
-                        definitionIds.Contains(f.Id)
+                        f.EntityTypeKey == owner.EntityTypeKey
+                        && definitionIds.Contains(f.Id)
                         && (
                             !tenantId.HasValue || f.TenantId == tenantId.Value || f.TenantId == null
                         )

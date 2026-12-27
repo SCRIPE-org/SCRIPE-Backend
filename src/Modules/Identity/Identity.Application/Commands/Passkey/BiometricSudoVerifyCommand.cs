@@ -7,7 +7,7 @@ namespace Identity.Application.Commands.Passkey;
 
 /// <summary>
 /// Biometric Sudo Mode step-up verification command.
-/// Validates biometric passkey assertion for the authenticated admin to issue a 15-minute sudo token.
+/// Validates biometric passkey assertion for the authenticated user to issue a 15-minute sudo token.
 /// </summary>
 public sealed record BiometricSudoVerifyCommand(
     string CredentialIdBase64,
@@ -23,5 +23,5 @@ public sealed record BiometricSudoVerifyCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when biometric sudo verification succeeds.</summary>
-    public string[] CachePrefixesToInvalidate => ["Passkeys:", "Auth:", "Admin:"];
+    public string[] CachePrefixesToInvalidate => ["Passkeys:", "Auth:", "User:"];
 }

@@ -12,7 +12,7 @@ namespace Compliance.Application.Tests;
 /// <summary>
 /// DataInventoryItem.TenantId is nullable -- "platform-seeded or tenant-specific" per its doc
 /// comment. compliance_data_inventory.manage is an ordinary (non-PlatformOnly) permission any
-/// tenant admin can hold, and the Create handler used to trust request.TenantId's own value (a
+/// tenant user can hold, and the Create handler used to trust request.TenantId's own value (a
 /// Guid.Empty sentinel meant "make it global") to decide whether the new row went global, with
 /// nothing tying that decision to who the caller actually was. The handler now derives authority
 /// independently from ICurrentUser (mirroring UpdateDataInventoryCommandHandler's ownership
@@ -60,7 +60,7 @@ public sealed class CreateDataInventoryCommandHandlerTests
         // to mean "create a global row", regardless of who was actually calling. Through the real
         // controller this couldn't yet happen (TenantId is server-derived from the current user,
         // never client input) -- but compliance_data_inventory.manage is an ordinary permission any
-        // tenant admin can hold, so the handler itself must not depend on that being true forever.
+        // tenant user can hold, so the handler itself must not depend on that being true forever.
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         DataInventoryItem? saved = null;

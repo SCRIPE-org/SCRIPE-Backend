@@ -39,7 +39,7 @@ public class TenantPlanPromotion : AuditableEntity<Guid>
     [MaxLength(50)]
     public string Code { get; set; } = string.Empty;
 
-    /// <summary>Internal description visible to tenant admins only.</summary>
+    /// <summary>Internal description visible to tenant users only.</summary>
     [MaxLength(500)]
     public string? Description { get; set; }
 

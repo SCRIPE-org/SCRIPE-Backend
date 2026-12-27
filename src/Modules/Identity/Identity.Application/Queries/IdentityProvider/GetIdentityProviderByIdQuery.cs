@@ -10,6 +10,6 @@ namespace Identity.Application.Queries.IdentityProvider;
 public sealed record GetIdentityProviderByIdQuery(string Id)
     : IQuery<Result<IdentityProviderResponse>>
 {
-    /// <summary>Explicit tenant scope (platform admin tenant-scoped endpoints only); null = caller's own scope.</summary>
+    /// <summary>Explicit tenant scope (platform user tenant-scoped endpoints only); null = caller's own scope.</summary>
     public Guid? TargetTenantId { get; init; }
 }

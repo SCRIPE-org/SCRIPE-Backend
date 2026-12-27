@@ -5,7 +5,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Specifications;
 
 /// <summary>
-/// Filters non-deleted <see cref="AdminRole"/> entities excluding a specific role.
+/// Filters non-deleted <see cref="UserRole"/> entities excluding a specific role.
 /// </summary>
 public sealed class UserRoleExcludingRoleSpec : Specification<UserRole>
 {
@@ -18,9 +18,9 @@ public sealed class UserRoleExcludingRoleSpec : Specification<UserRole>
     public UserRoleExcludingRoleSpec(Guid excludedRoleId) => _excludedRoleId = excludedRoleId;
 
     /// <summary>
-    /// Builds the predicate expression matching non-deleted admin role assignments excluding the specified role.
+    /// Builds the predicate expression matching non-deleted user role assignments excluding the specified role.
     /// </summary>
-    /// <returns>An expression matching <see cref="AdminRole"/> entities other than the excluded role.</returns>
+    /// <returns>An expression matching <see cref="UserRole"/> entities other than the excluded role.</returns>
     public override Expression<Func<UserRole, bool>> ToExpression() =>
         ar => !ar.IsDeleted && ar.RoleId != _excludedRoleId;
 }

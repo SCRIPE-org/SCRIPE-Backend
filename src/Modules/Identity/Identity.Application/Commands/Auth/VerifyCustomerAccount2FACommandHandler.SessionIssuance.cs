@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class VerifyCustomerAccount2FACommandHandler
 {
     private async Task<Result<TokenResponse>> CompleteVerifiedCustomerAccount2FASessionAsync(
-        CustomerAccountEntity user,
+        CustomerAccountEntity customerAccount,
         bool staySignedIn,
         bool isExternalSsoFlow,
         TwoFactorPendingTicket? ticket,
@@ -24,7 +24,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         {
             var session = await _sessionIssuerService.IssueCustomerAccountSessionAsync(
                 new CustomerAccountSessionIssueRequest(
-                    CustomerAccount: user,
+                    CustomerAccount: customerAccount,
                     StaySignedIn: staySignedIn,
                     DeviceInfo: _currentUser.UserAgent ?? "2FA Verified Device",
                     IpAddress: _currentUser.IpAddress,
@@ -41,24 +41,24 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             if (session.IsFailure)
                 return session.Error;
 
-            await LogCustomerAccountLoginAttemptAsync(user.Username, true, null, ct);
+            await LogCustomerAccountLoginAttemptAsync(customerAccount.Username, true, null, ct);
             var issuedTokens = session.Value.Tokens with { IsExternalSsoFlow = isExternalSsoFlow };
             return await FinalizeCustomerAccount2FAResultAsync(
                 issuedTokens,
-                user,
+                customerAccount,
                 ticket,
                 handoffOrigin,
                 ct
             );
         }
 
-        var fallback = await IssueCustomerAccount2FAFallbackTokensAsync(user, staySignedIn, ct);
+        var fallback = await IssueCustomerAccount2FAFallbackTokensAsync(customerAccount, staySignedIn, ct);
         return await FinalizeCustomerAccount2FAResultAsync(
             fallback with
             {
                 IsExternalSsoFlow = isExternalSsoFlow,
             },
-            user,
+            customerAccount,
             ticket,
             handoffOrigin,
             ct

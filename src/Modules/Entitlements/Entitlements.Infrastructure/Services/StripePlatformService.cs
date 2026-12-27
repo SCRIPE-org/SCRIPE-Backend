@@ -11,7 +11,7 @@ namespace Entitlements.Infrastructure.Services;
 /// Calls the Stripe API using the platform's own API key (not Connect) to
 /// retrieve account details, balance, transactions, and payouts.
 ///
-/// SECURITY: Only callable by system admins (enforced at controller level).
+/// SECURITY: Only callable by system users (enforced at controller level).
 /// </summary>
 public sealed class StripePlatformService : AppAbstractions.IStripePlatformService
 {

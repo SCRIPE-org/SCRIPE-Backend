@@ -36,7 +36,7 @@ public sealed class GetComplianceDashboardQueryHandler(
         }
 
         if (
-            !currentUser.IsSystemProtectedAdmin
+            !currentUser.IsSystemProtectedUser
             && !currentUser.HasPermission("compliance_dashboard.view")
         )
         {
@@ -63,7 +63,7 @@ public sealed class GetComplianceDashboardQueryHandler(
             return Result.Failure<ComplianceDashboardResponse>(
                 Error.Forbidden(
                     ErrorCodes.Forbidden,
-                    "Cross-tenant compliance dashboard access requires platform administrator access."
+                    "Cross-tenant compliance dashboard access requires platform operator access."
                 )
             );
         }

@@ -54,7 +54,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
         var dunningRepo =
             scope.ServiceProvider.GetRequiredService<IDunningNotificationRepository>();
         var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
-        var contactResolver = scope.ServiceProvider.GetRequiredService<ITenantAdminEmailResolver>();
+        var contactResolver = scope.ServiceProvider.GetRequiredService<ITenantUserEmailResolver>();
         var urlResolver = scope.ServiceProvider.GetRequiredService<ITenantUrlResolver>();
 
         var pastDueSubs = await subscriptionRepo.GetPastDueSubscriptionsAsync(ct);
@@ -143,20 +143,20 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
         TenantSubscription sub,
         string stage,
         int daysRemaining,
-        ITenantAdminEmailResolver contactResolver,
+        ITenantUserEmailResolver contactResolver,
         IEmailSender emailSender,
         ITenantUrlResolver urlResolver,
         IDunningNotificationRepository dunningRepo,
         CancellationToken ct
     )
     {
-        // Resolve tenant admin contact via Core abstraction
+        // Resolve tenant user contact via Core abstraction
         var contact = await contactResolver.ResolveAsync(sub.TenantId, ct);
         if (contact == null)
             return false;
 
-        var adminEmail = contact.Email;
-        var adminName = contact.DisplayName;
+        var userEmail = contact.Email;
+        var userName = contact.DisplayName;
         var tenantName = contact.TenantName;
 
         var editionName = sub.Edition?.DisplayNameEn ?? sub.Edition?.Name ?? "Your Plan";
@@ -171,7 +171,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
         var (subject, body) = stage switch
         {
             "GraceWarning" => BuildGraceWarningEmail(
-                adminName,
+                userName,
                 tenantName,
                 editionName,
                 daysRemaining,
@@ -179,7 +179,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
                 logoUrl
             ),
             "GraceFinalWarning" => BuildFinalWarningEmail(
-                adminName,
+                userName,
                 tenantName,
                 editionName,
                 daysRemaining,
@@ -194,7 +194,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
 
         await emailSender
             .ForRole(EmailSenderRole.Billing)
-            .SendEmailAsync(adminEmail, subject, body, ct);
+            .SendEmailAsync(userEmail, subject, body, ct);
 
         // Record the notification
         await dunningRepo.AddAsync(
@@ -205,7 +205,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
                 TenantId = sub.TenantId,
                 Stage = stage,
                 SentAt = DateTime.UtcNow,
-                SentToEmail = adminEmail,
+                SentToEmail = userEmail,
             },
             ct
         );
@@ -226,7 +226,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
     // ────────────────────────────────────────────────────────────────────────────
 
     private static (string Subject, string Body) BuildGraceWarningEmail(
-        string adminName,
+        string userName,
         string tenantName,
         string editionName,
         int daysRemaining,
@@ -236,7 +236,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
     {
         var subject = $"⚠️ Action Required — Your {editionName} subscription payment is overdue";
         var content =
-            P($"Hi {Strong(adminName)},")
+            P($"Hi {Strong(userName)},")
             + P(
                 $"We were unable to process the payment for your {Em(editionName)} subscription for {Strong(tenantName)}. Your account is still fully active, but you have {Strong($"{daysRemaining} day(s)")} remaining to resolve the payment."
             )
@@ -260,7 +260,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
     }
 
     private static (string Subject, string Body) BuildFinalWarningEmail(
-        string adminName,
+        string userName,
         string tenantName,
         string editionName,
         int daysRemaining,
@@ -271,7 +271,7 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
         var subject =
             $"🚨 URGENT — Your {editionName} subscription will be suspended in {daysRemaining} day(s)";
         var content =
-            P($"Hi {Strong(adminName)},")
+            P($"Hi {Strong(userName)},")
             + P(
                 $"This is a {Strong("final notice")} regarding the overdue payment for your {Em(editionName)} subscription for {Strong(tenantName)}."
             )

@@ -128,19 +128,19 @@ public sealed class ExternalRedirectUriValidator : IExternalRedirectUriValidator
             && platformDomain.IndexOf('.', "admin.".Length) >= 0
                 ? platformDomain["admin.".Length..]
                 : platformDomain;
-        var adminWorkspaceDomain = $"admin.{rootDomain}";
+        var userWorkspaceDomain = $"admin.{rootDomain}";
 
         if (
             string.Equals(host, platformDomain, StringComparison.Ordinal)
             || string.Equals(host, $"auth.{rootDomain}", StringComparison.Ordinal)
-            || string.Equals(host, adminWorkspaceDomain, StringComparison.Ordinal)
+            || string.Equals(host, userWorkspaceDomain, StringComparison.Ordinal)
             || string.Equals(host, $"www.{rootDomain}", StringComparison.Ordinal)
         )
         {
             return true;
         }
 
-        var workspaceSuffix = "." + adminWorkspaceDomain;
+        var workspaceSuffix = "." + userWorkspaceDomain;
         if (
             host.Length > workspaceSuffix.Length
             && host.EndsWith(workspaceSuffix, StringComparison.Ordinal)

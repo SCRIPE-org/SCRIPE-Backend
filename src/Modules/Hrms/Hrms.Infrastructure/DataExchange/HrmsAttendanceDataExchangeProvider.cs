@@ -996,7 +996,7 @@ public sealed partial class HrmsAttendanceDataExchangeProvider(
 
     private async Task<HashSet<string>?> ResolveRestrictedFieldsAsync(CancellationToken ct)
     {
-        if (restrictedFieldsResolver is null || (currentUser?.IsSystemProtectedAdmin ?? false))
+        if (restrictedFieldsResolver is null || (currentUser?.IsSystemProtectedUser ?? false))
             return null;
 
         var raw = await restrictedFieldsResolver.GetRestrictedFieldsAsync(AttendanceResource, ct);

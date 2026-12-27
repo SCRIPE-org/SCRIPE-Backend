@@ -48,17 +48,17 @@ public class OptionSet : AuditableEntity<Guid>, ITenantAwareEntity
     public string LabelEn { get; set; } = null!;
     public string? LabelAr { get; set; }
 
-    /// <summary>Free text for the admin surface. Never rendered to an end user.</summary>
+    /// <summary>Free text for the user surface. Never rendered to an end user.</summary>
     public string? Description { get; set; }
 
     /// <summary>
     /// True for a set whose contents are maintained by the platform's own code or seed data and must
-    /// not be edited through the admin API by anyone -- including a Super Admin.
+    /// not be edited through the user API by anyone -- including a Super User.
     ///
     /// <para>
     /// This is the one fact <c>TenantId</c> cannot express. <c>TenantId == null</c> already means
     /// "platform-owned, inherited by all", but a platform-owned set is still normally editable by a
-    /// Super Admin. An ISO 3166 country list is not: editing it would put the deployment out of sync
+    /// Super User. An ISO 3166 country list is not: editing it would put the deployment out of sync
     /// with the code that maps those keys. Hence a flag rather than a fourth ownership state.
     /// </para>
     ///

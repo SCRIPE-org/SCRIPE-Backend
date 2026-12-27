@@ -6,7 +6,7 @@ namespace CRM.Application.DTOs.Opportunities;
 public sealed record CrmDealContactRoleDto(
     string Id,
     string OpportunityId,
-    string ContactPartyId,
+    string CanonicalContactId,
     string StakeholderRole,
     bool IsPrimary,
     string? Notes,

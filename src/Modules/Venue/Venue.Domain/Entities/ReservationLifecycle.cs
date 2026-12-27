@@ -82,7 +82,7 @@ public static class ReservationLifecycle
         ]),
 
         // T10 Completed · T11 PartiallyFulfilled · T17 Cancelled.
-        // The Cancelled edge is T17 only — the separately-authorized administrative correction.
+        // The Cancelled edge is T17 only — the separately-authorized operational correction.
         // The 2026-07-27 amendment removed the generic CheckedIn -> Cancelled, so a routine
         // T13 cancel must never reach here; enforcing that distinction is the command's job
         // (permission + mandatory reason), since the matrix can only say the edge exists.

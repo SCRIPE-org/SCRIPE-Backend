@@ -58,7 +58,7 @@ public sealed class PersonalAccessTokenAuthenticationHandler
             Context.RequestAborted
         );
 
-        if (!outcome.IsValid || outcome.AdminId == Guid.Empty)
+        if (!outcome.IsValid || outcome.UserId == Guid.Empty)
         {
             return AuthenticateResult.Fail(
                 outcome.FailureReason ?? "Invalid or revoked personal access token."
@@ -67,10 +67,10 @@ public sealed class PersonalAccessTokenAuthenticationHandler
 
         var claims = new List<Claim>
         {
-            new(ClaimTypes.NameIdentifier, outcome.AdminId.ToString()),
+            new(ClaimTypes.NameIdentifier, outcome.UserId.ToString()),
             new(ClaimTypes.Name, outcome.Username),
             new(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
-            new("admin", "true"),
+            new("operational_user", "true"),
             new("auth_method", "pat"),
             new("pat_id", outcome.PatId.ToString()),
         };

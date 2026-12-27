@@ -15,18 +15,18 @@ public sealed partial class OidcClientService
         string callbackUrl,
         ExternalLoginInitiationContext? context = null,
         string purpose = ExternalAuthPurposes.Login,
-        Guid? linkAdminId = null,
+        Guid? linkUserId = null,
         Guid? linkTenantId = null,
         CancellationToken ct = default
     )
     {
         if (!ExternalAuthPurposes.IsValid(purpose))
             throw new InvalidOperationException("Unsupported SSO purpose");
-        if (purpose == ExternalAuthPurposes.Link && linkAdminId is null)
-            throw new InvalidOperationException("An account link requires the target admin");
+        if (purpose == ExternalAuthPurposes.Link && linkUserId is null)
+            throw new InvalidOperationException("An account link requires the target user");
         if (
             purpose == ExternalAuthPurposes.Login
-            && (linkAdminId is not null || linkTenantId is not null)
+            && (linkUserId is not null || linkTenantId is not null)
         )
             throw new InvalidOperationException("A login challenge cannot carry a link target");
 
@@ -96,7 +96,7 @@ public sealed partial class OidcClientService
                 Nonce = nonce,
                 CodeVerifier = codeVerifier,
                 RedirectUri = redirectUri,
-                LinkAdminId = linkAdminId,
+                LinkUserId = linkUserId,
                 LinkTenantId = linkTenantId,
                 ReturnOrigin = returnOrigin,
                 ReturnPath = returnPath,

@@ -81,7 +81,7 @@ public class UserNotification
     public DateTime? ReadAt { get; set; }
 
     /// <summary>
-    /// Optional deep-link URL (e.g., "/admin/users/123").
+    /// Optional deep-link URL (e.g., "/user/users/123").
     /// </summary>
     [MaxLength(500)]
     public string? ActionUrl { get; set; }

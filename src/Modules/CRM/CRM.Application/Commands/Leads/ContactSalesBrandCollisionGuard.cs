@@ -24,7 +24,7 @@ internal static partial class ContactSalesBrandCollisionGuard
         "SCRIPEAPP",
         "SCRIPE-APP",
         "SCRIPE-HQ",
-        "SCRIPE-ADMIN-SCRIPE-ORG",
+        "SCRIPE-USER-SCRIPE-ORG",
         "SCRIPE-ORG",
         "INTERNAL",
         "PLATFORM",

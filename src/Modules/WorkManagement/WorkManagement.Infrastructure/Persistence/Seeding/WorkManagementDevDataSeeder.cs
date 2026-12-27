@@ -36,7 +36,7 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
                 DueAt = DateTime.UtcNow.AddDays(3),
                 OwnerType = "venue.resource",
                 OwnerId = DevSeedConstants.AhlyMainFacilityId,
-                AssigneeId = DevSeedConstants.AhlySuperAdminId,
+                AssigneeId = DevSeedConstants.AhlySuperUserId,
                 CompletedAt = (DateTime?)null,
             },
             new
@@ -49,7 +49,7 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
                 DueAt = DateTime.UtcNow.AddDays(1),
                 OwnerType = "venue.resource",
                 OwnerId = DevSeedConstants.FalconRacquetFacilityId,
-                AssigneeId = DevSeedConstants.FalconSuperAdminId,
+                AssigneeId = DevSeedConstants.FalconSuperUserId,
                 CompletedAt = (DateTime?)null,
             },
             new
@@ -62,7 +62,7 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
                 DueAt = DateTime.UtcNow.AddDays(-1),
                 OwnerType = "venue.resource",
                 OwnerId = DevSeedConstants.ApexAquaticsFacilityId,
-                AssigneeId = DevSeedConstants.ApexSuperAdminId,
+                AssigneeId = DevSeedConstants.ApexSuperUserId,
                 CompletedAt = (DateTime?)DateTime.UtcNow.AddHours(-14),
             },
             new
@@ -75,7 +75,7 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
                 DueAt = DateTime.UtcNow.AddDays(2),
                 OwnerType = "venue.resource",
                 OwnerId = DevSeedConstants.CityPitchFacilityId,
-                AssigneeId = DevSeedConstants.CitySuperAdminId,
+                AssigneeId = DevSeedConstants.CitySuperUserId,
                 CompletedAt = (DateTime?)null,
             },
             new
@@ -88,7 +88,7 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
                 DueAt = DateTime.UtcNow.AddDays(5),
                 OwnerType = "venue.resource",
                 OwnerId = DevSeedConstants.CommunityHubFacilityId,
-                AssigneeId = DevSeedConstants.CommunitySuperAdminId,
+                AssigneeId = DevSeedConstants.CommunitySuperUserId,
                 CompletedAt = (DateTime?)null,
             },
             new
@@ -101,7 +101,7 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
                 DueAt = DateTime.UtcNow.AddDays(2),
                 OwnerType = "venue.resource",
                 OwnerId = DevSeedConstants.ArabContractorsStadiumFacilityId,
-                AssigneeId = DevSeedConstants.ArabContractorsSuperAdminId,
+                AssigneeId = DevSeedConstants.ArabContractorsSuperUserId,
                 CompletedAt = (DateTime?)null,
             },
         };
@@ -161,7 +161,7 @@ public class WorkManagementDevDataSeeder : IModuleDevDataSeeder
                     DueAt = DateTime.UtcNow.AddDays(2),
                     OwnerEntityTypeKey = "crm.opportunity",
                     OwnerEntityId = crmOpp2Id,
-                    AssignedToId = DevSeedConstants.AhlyCrmSalesRepAdminId,
+                    AssignedToId = DevSeedConstants.AhlyCrmSalesRepUserId,
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow.AddHours(-12),
                 },

@@ -15,7 +15,7 @@ namespace CustomFields.Application.Tests.VisibilityRules;
 ///
 /// These are the whole reason row 5.3 is coherent. Each one refuses a configuration that cannot be made
 /// correct later: refusing at SAVE time instead would produce either a record nobody can save or a rule
-/// that silently enforces nothing, and both are discovered by a user rather than by the administrator
+/// that silently enforces nothing, and both are discovered by a user rather than by the operator
 /// who caused them.
 ///
 /// R3a is the one to read carefully. Its absence is invisible in every obvious test, because the
@@ -52,7 +52,7 @@ public sealed class FieldVisibilityRuleValidatorTests
                 new EntityTypeItem(
                     "contacts.person",
                     "Contacts",
-                    "Party Person",
+                    "Contact Person",
                     "الشخص",
                     "person-profiles"
                 )
@@ -161,7 +161,7 @@ public sealed class FieldVisibilityRuleValidatorTests
     [Fact]
     public async Task Validate_ShouldRefuseAnUnreadableExpression()
     {
-        // Refused while the administrator is present. Stored, it would HIDE its field at runtime --
+        // Refused while the operator is present. Stored, it would HIDE its field at runtime --
         // safe, because values are preserved, but completely mystifying to whoever reports the field
         // missing.
         (await Validate(Reason(), "{ not json")).Should().NotBeNull();

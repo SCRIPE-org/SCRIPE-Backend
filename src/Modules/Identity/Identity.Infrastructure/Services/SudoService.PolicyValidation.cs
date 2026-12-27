@@ -8,35 +8,35 @@ namespace Identity.Infrastructure.Services;
 public sealed partial class SudoService
 {
     private async Task<SudoValidationOutcome?> ValidateCachedMethodAgainstCurrentPolicyAsync(
-        Guid adminId,
+        Guid userId,
         string sessionHash,
         string ticketJti,
         string cachedMethodUsed,
         CancellationToken ct
     )
     {
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (IsAdminUnavailableForSudo(admin))
+        var user = await _userRepository.GetWithRolesAsync(userId, ct);
+        if (IsOperationalUserUnavailableForSudo(user))
         {
-            await _distributedCache.RemoveAsync(BuildSessionKey(adminId, sessionHash), ct);
+            await _distributedCache.RemoveAsync(BuildSessionKey(userId, sessionHash), ct);
             await _distributedCache.RemoveAsync(BuildTicketKey(ticketJti), ct);
             return InvalidSudoOutcome(
                 "Identity.SudoRevokedOrExpired",
                 L(
                     "sudo.ticketAccountUnavailable",
-                    "Sudo ticket is no longer active because the administrator account is unavailable."
+                    "Sudo ticket is no longer active because the operator account is unavailable."
                 )
             );
         }
 
-        var policyEval = await EvaluateFactorPolicyAsync(admin!, ct);
+        var policyEval = await EvaluateFactorPolicyAsync(user!, ct);
         if (!policyEval.AvailableMethods.Contains(cachedMethodUsed, StringComparer.Ordinal))
         {
-            await _distributedCache.RemoveAsync(BuildSessionKey(adminId, sessionHash), ct);
+            await _distributedCache.RemoveAsync(BuildSessionKey(userId, sessionHash), ct);
             await _distributedCache.RemoveAsync(BuildTicketKey(ticketJti), ct);
             await _auditService.LogSecurityEventAsync(
                 "SudoPolicyDowngradeRefused",
-                $"AdminId={adminId}; CachedMethod={cachedMethodUsed}; Policy={policyEval.MandatoryFactorPolicy}",
+                $"UserId={userId}; CachedMethod={cachedMethodUsed}; Policy={policyEval.MandatoryFactorPolicy}",
                 ct
             );
             return InvalidSudoOutcome(

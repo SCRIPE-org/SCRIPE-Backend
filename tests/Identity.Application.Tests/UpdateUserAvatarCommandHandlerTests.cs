@@ -15,19 +15,19 @@ using Xunit;
 namespace Identity.Application.Tests;
 
 /// <summary>
-/// UpdateAdminAvatarCommandHandler processes and saves the avatar via
+/// UpdateUserAvatarCommandHandler processes and saves the avatar via
 /// IImageService but — before this handler was wired up — never told the
 /// Media module about it, so CanAccessFileQuery had no MediaFile row to find
-/// and the session-based download flow 404'd for every admin avatar
+/// and the session-based download flow 404'd for every user avatar
 /// (F-100/Gap 1). It now registers the saved file through IMediaFileRegistrar.
 /// Unlike a tenant branding logo, an avatar is not meant to be anonymously or
-/// cross-tenant visible, so it is registered scoped to the admin's own
-/// TenantId (which may itself be null for a tenant-less global admin — that
-/// mirrors the admin's own scoping, not a "make this public" decision).
+/// cross-tenant visible, so it is registered scoped to the user's own
+/// TenantId (which may itself be null for a tenant-less global user — that
+/// mirrors the user's own scoping, not a "make this public" decision).
 /// </summary>
 public sealed class UpdateUserAvatarCommandHandlerTests
 {
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IImageService _imageService = Substitute.For<IImageService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
@@ -39,7 +39,7 @@ public sealed class UpdateUserAvatarCommandHandlerTests
     public UpdateUserAvatarCommandHandlerTests()
     {
         _handler = new UpdateUserAvatarCommandHandler(
-            _adminRepository,
+            _userRepository,
             _imageService,
             _unitOfWork,
             _auditService,
@@ -49,18 +49,18 @@ public sealed class UpdateUserAvatarCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_RegistersTheSavedAvatar_ScopedToTheAdminsOwnTenant()
+    public async Task Handle_RegistersTheSavedAvatar_ScopedToTheUsersOwnTenant()
     {
         // Arrange
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "jdoe",
             TenantId = tenantId,
         };
-        _adminRepository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         const string imageUrl = "/api/files/profile-images/jdoe.webp?v=1735689600";
         _imageService
@@ -82,7 +82,7 @@ public sealed class UpdateUserAvatarCommandHandlerTests
         );
 
         var command = new UpdateUserAvatarCommand(
-            adminId,
+            userId,
             new MemoryStream(new byte[] { 1, 2, 3 }),
             "avatar.png"
         );
@@ -92,7 +92,7 @@ public sealed class UpdateUserAvatarCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        admin.ProfileImageUrl.Should().Be(imageUrl);
+        user.ProfileImageUrl.Should().Be(imageUrl);
 
         captured.Should().NotBeNull();
         captured!
@@ -100,29 +100,29 @@ public sealed class UpdateUserAvatarCommandHandlerTests
             .Be(
                 imageUrl,
                 "including the '?v=' cache-buster — that is exactly "
-                    + "what's stored on the admin record and what a caller will pass back as FilePath"
+                    + "what's stored on the user record and what a caller will pass back as FilePath"
             );
         captured
             .TenantId.Should()
             .Be(
                 tenantId,
                 "an avatar is never anonymously/cross-tenant visible, "
-                    + "unlike a tenant branding logo — it must stay scoped to the admin's own tenant"
+                    + "unlike a tenant branding logo — it must stay scoped to the user's own tenant"
             );
     }
 
     [Fact]
-    public async Task Handle_RegistersWithNullTenantId_WhenTheAdminHasNoTenant()
+    public async Task Handle_RegistersWithNullTenantId_WhenTheUserHasNoTenant()
     {
-        // Arrange — a tenant-less global/system admin uploading their own avatar.
-        var adminId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        // Arrange — a tenant-less global/system user uploading their own avatar.
+        var userId = Guid.NewGuid();
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "root",
             TenantId = null,
         };
-        _adminRepository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         const string imageUrl = "/api/files/profile-images/root.webp?v=1735689600";
         _imageService
@@ -144,7 +144,7 @@ public sealed class UpdateUserAvatarCommandHandlerTests
         );
 
         var command = new UpdateUserAvatarCommand(
-            adminId,
+            userId,
             new MemoryStream(new byte[] { 1, 2, 3 }),
             "avatar.png"
         );

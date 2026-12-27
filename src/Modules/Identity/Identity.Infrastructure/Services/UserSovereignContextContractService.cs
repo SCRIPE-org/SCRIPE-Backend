@@ -21,14 +21,14 @@ public sealed class UserSovereignContextContractService : IUserSovereignContextC
 
     /// <inheritdoc />
     public async Task<UserSovereignContextDto?> GetUserContextAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
-        var admin = await _dbContext
+        var user = await _dbContext
             .Users.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(a => a.Id == adminId && !a.IsDeleted)
+            .Where(a => a.Id == userId && !a.IsDeleted)
             .Select(a => new
             {
                 a.Id,
@@ -43,28 +43,28 @@ public sealed class UserSovereignContextContractService : IUserSovereignContextC
             })
             .FirstOrDefaultAsync(ct);
 
-        if (admin is null)
+        if (user is null)
             return null;
 
         var pref = await _dbContext
             .UserPreferences.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(p => p.UserId == adminId && !p.IsDeleted)
+            .Where(p => p.UserId == userId && !p.IsDeleted)
             .Select(p => new { p.OperatingTimezone, p.LanguageCode })
             .FirstOrDefaultAsync(ct);
 
-        var fullName = $"{admin.FirstName} {admin.LastName}".Trim();
+        var fullName = $"{user.FirstName} {user.LastName}".Trim();
         if (string.IsNullOrWhiteSpace(fullName))
-            fullName = admin.Username;
+            fullName = user.Username;
 
         return new UserSovereignContextDto(
-            admin.Id,
-            admin.TenantId,
+            user.Id,
+            user.TenantId,
             fullName,
-            admin.Email,
-            admin.StaffCode,
-            admin.ActiveBranchName,
-            admin.IsAvailableForOperations,
+            user.Email,
+            user.StaffCode,
+            user.ActiveBranchName,
+            user.IsAvailableForOperations,
             pref?.OperatingTimezone ?? "Africa/Cairo",
             pref?.LanguageCode ?? "en"
         );

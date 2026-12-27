@@ -9,27 +9,27 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 public partial class UserGroupRepository
 {
     /// <summary>
-    /// Idempotently adds administrator memberships to the specified user group.
+    /// Idempotently adds operator memberships to the specified user group.
     /// </summary>
     public async Task AddMembersAsync(
         Guid groupId,
-        IEnumerable<Guid> adminIds,
+        IEnumerable<Guid> userIds,
         CancellationToken ct = default
     )
     {
         var context = (IdentityDbContext)Context;
 
-        var existingAdminIds = await context
+        var existingUserIds = await context
             .UserGroupMemberships.Where(aug => aug.UserGroupId == groupId)
             .Select(aug => aug.UserId)
             .ToListAsync(ct);
 
-        var newMembers = adminIds
-            .Where(id => !existingAdminIds.Contains(id))
-            .Select(adminId => new UserGroupMembership
+        var newMembers = userIds
+            .Where(id => !existingUserIds.Contains(id))
+            .Select(userId => new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 UserGroupId = groupId,
             })
             .ToList();
@@ -42,17 +42,17 @@ public partial class UserGroupRepository
     }
 
     /// <summary>
-    /// Removes an administrator membership from a user group if present.
+    /// Removes an operator membership from a user group if present.
     /// </summary>
     public async Task<bool> RemoveMemberAsync(
         Guid groupId,
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
         var context = (IdentityDbContext)Context;
         var membership = await context.UserGroupMemberships.FirstOrDefaultAsync(
-            aug => aug.UserGroupId == groupId && aug.UserId == adminId,
+            aug => aug.UserGroupId == groupId && aug.UserId == userId,
             ct
         );
 

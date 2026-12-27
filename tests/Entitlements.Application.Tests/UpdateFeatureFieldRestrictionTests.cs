@@ -58,7 +58,7 @@ public sealed class UpdateFeatureFieldRestrictionTests
         _feature = new Feature
         {
             Id = FeatureId,
-            Name = "Identity.MaxAdminsPerTenant",
+            Name = "Identity.MaxUsersPerTenant",
             DisplayNameEn = OriginalDisplayNameEn,
             ValueType = FeatureValueType.Numeric,
             DefaultValue = "5",
@@ -86,7 +86,7 @@ public sealed class UpdateFeatureFieldRestrictionTests
     private static UpdateFeatureCommand BuildCommand(string displayNameEn = "New Display Name") =>
         new(
             EncodedFeatureId,
-            "Identity.MaxAdminsPerTenant",
+            "Identity.MaxUsersPerTenant",
             "Numeric",
             "5",
             "Identity",

@@ -51,20 +51,20 @@ public sealed class TenantKindContractTests
         guidMembers
             .Should()
             .BeEmpty(
-                "production internal tenant and admin identifiers must be generated dynamically rather than hardcoded"
+                "production internal tenant and user identifiers must be generated dynamically rather than hardcoded"
             );
         InternalTenantConstants.ScripeTenantCode.Should().Be("SCRIPE");
         InternalTenantConstants.ScripeTenantName.Should().Be("SCRIPE");
-        InternalTenantConstants.ScripeTenantSuperAdminRoleCode.Should().Be("T_SCRIPE_SA");
-        InternalTenantConstants.ScripeTenantAdminUsername.Should().Be("scripeadmin");
-        InternalTenantConstants.PlatformSuperAdminUsername.Should().Be("superadmin");
+        InternalTenantConstants.ScripeTenantSuperUserRoleCode.Should().Be("T_SCRIPE_SA");
+        InternalTenantConstants.ScripeTenantUsername.Should().Be("scripe_admin");
+        InternalTenantConstants.PlatformSuperUsername.Should().Be("superadmin");
         InternalTenantConstants.ScripePrimarySubdomain.Should().Be("scripe.admin.scripe.org");
         InternalTenantConstants.ScripeInternalEditionName.Should().Be("scripe-internal");
-        InternalTenantConstants.DefaultScripeTenantAdminEmail.Should().Be("seif@scripe.org");
-        InternalTenantConstants.PlatformSuperAdminEmail.Should().Be("admin-seif@scripe.org");
+        InternalTenantConstants.DefaultScripeTenantUserEmail.Should().Be("seif@scripe.org");
+        InternalTenantConstants.PlatformSuperUserEmail.Should().Be("admin-seif@scripe.org");
         InternalTenantConstants
-            .DefaultScripeTenantAdminEmail.Should()
-            .NotBe(InternalTenantConstants.PlatformSuperAdminEmail);
+            .DefaultScripeTenantUserEmail.Should()
+            .NotBe(InternalTenantConstants.PlatformSuperUserEmail);
         InternalTenantConstants.ScripeCountryCode.Should().Be("EG");
         InternalTenantConstants.ScripeTimeZone.Should().Be("Africa/Cairo");
         InternalTenantConstants.ScripeCurrencyCode.Should().Be("EGP");

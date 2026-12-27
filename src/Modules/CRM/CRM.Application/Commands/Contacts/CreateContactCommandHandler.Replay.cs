@@ -70,8 +70,8 @@ public sealed partial class CreateContactCommandHandler
     }
 
     private async Task<CrmContactDto> MapContactToDtoAsync(
-        CrmContactPartyRef contact,
-        CrmAccountPartyRef? linkedAccountRef,
+        CrmPersonContactRef contact,
+        CrmAccountContactRef? linkedAccountRef,
         CreateContactCommand request,
         bool isReplay,
         CancellationToken ct
@@ -83,9 +83,9 @@ public sealed partial class CreateContactCommandHandler
         string? phone = request.Phone?.Trim();
         try
         {
-            personSummary = await _partyReadService.GetContactSummaryAsync(contact.PersonPartyId, ct);
-            var contactPoints = await _partyReadService.GetContactPointsAsync(
-                contact.PersonPartyId,
+            personSummary = await _contactReadService.GetContactSummaryAsync(contact.PersonContactId, ct);
+            var contactPoints = await _contactReadService.GetContactPointsAsync(
+                contact.PersonContactId,
                 ct
             );
             email = contactPoints
@@ -103,7 +103,7 @@ public sealed partial class CreateContactCommandHandler
                     ?? await _accountRepository.GetByIdAsync(contact.PrimaryAccountId.Value, ct);
                 if (acc != null)
                 {
-                    accountSummary = await _partyReadService.GetContactSummaryAsync(acc.PartyId, ct);
+                    accountSummary = await _contactReadService.GetContactSummaryAsync(acc.CanonicalContactId, ct);
                 }
             }
         }
@@ -115,7 +115,7 @@ public sealed partial class CreateContactCommandHandler
         if (personSummary == null && !string.IsNullOrWhiteSpace(request.FullNameEn))
         {
             personSummary = new CrmContactMaskedSummaryDto(
-                contact.PersonPartyId,
+                contact.PersonContactId,
                 request.FullNameEn.Trim(),
                 request.FullNameAr?.Trim(),
                 "Person",

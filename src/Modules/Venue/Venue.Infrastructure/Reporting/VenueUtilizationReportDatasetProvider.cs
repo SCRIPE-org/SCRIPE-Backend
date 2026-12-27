@@ -134,14 +134,14 @@ public sealed partial class VenueUtilizationReportDatasetProvider : IReportDatas
         {
             if (!string.IsNullOrWhiteSpace(context.ScopeSummaryAr))
                 return context.ScopeSummaryAr;
-            return _currentUser.IsSystemProtectedAdmin
+            return _currentUser.IsSystemProtectedUser
                 ? "كافة منشآت المستأجر"
                 : "نطاق المنشآت المحدد";
         }
 
         if (!string.IsNullOrWhiteSpace(context.ScopeSummaryEn))
             return context.ScopeSummaryEn;
-        return _currentUser.IsSystemProtectedAdmin
+        return _currentUser.IsSystemProtectedUser
             ? "All Tenant Facilities"
             : "Scoped Venue Access";
     }

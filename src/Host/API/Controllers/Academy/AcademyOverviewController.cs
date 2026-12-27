@@ -23,7 +23,7 @@ namespace API.Controllers;
 [BelongsToModule("Academy")]
 [Resource("academy-overview")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademyOverviewController : ControllerBase
 {

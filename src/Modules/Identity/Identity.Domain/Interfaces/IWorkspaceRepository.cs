@@ -10,7 +10,7 @@ namespace Identity.Domain.Interfaces;
 public interface IWorkspaceRepository : IRepository<Workspace, Guid>
 {
     /// <summary>
-    /// Finds a workspace by its stable natural key (e.g. "admin", "crm").
+    /// Finds a workspace by its stable natural key (e.g. "user", "crm").
     /// Returns null if not found.
     /// </summary>
     Task<Workspace?> GetByKeyAsync(string key, CancellationToken cancellationToken = default);
@@ -22,7 +22,7 @@ public interface IWorkspaceRepository : IRepository<Workspace, Guid>
     Task<List<Workspace>> GetAllEnabledAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Returns all workspaces (including disabled) for the SuperAdmin management page.
+    /// Returns all workspaces (including disabled) for the SuperUser management page.
     /// </summary>
     new Task<List<Workspace>> GetAllAsync(CancellationToken cancellationToken = default);
 }

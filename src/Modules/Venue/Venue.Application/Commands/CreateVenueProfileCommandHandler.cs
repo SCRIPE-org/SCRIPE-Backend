@@ -55,7 +55,7 @@ public sealed class CreateVenueProfileCommandHandler
         CancellationToken ct
     )
     {
-        // Trusted tenant context only — EffectiveTenantId honours a system admin's
+        // Trusted tenant context only — EffectiveTenantId honours a system user's
         // X-Tenant-Context override; the raw TenantId claim does not. Fail closed
         // when no tenant context is present rather than defaulting or accepting one
         // from the request.

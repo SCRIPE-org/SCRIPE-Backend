@@ -24,7 +24,7 @@ namespace API.UnitTests.Security;
 
 /// <summary>
 /// Unit tests verifying:
-/// 1) Scoped <c>scr.oidc.session</c> cookie preservation on <c>/api/v1/auth/{admin,user}/2fa/verify</c>
+/// 1) Scoped <c>scr.oidc.session</c> cookie preservation on <c>/api/v1/auth/{user,user}/2fa/verify</c>
 ///    strictly for federated SSO pending-ticket flows (<c>IsExternalSsoFlow = true</c>).
 /// 2) <see cref="QrLoginController.CheckStatus"/> HMAC session relay header emission with zero
 ///    <c>Set-Cookie</c> headers and fail-closed rejection before consuming single-use QR sessions.
@@ -108,7 +108,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
     [InlineData(false, false)]
     [InlineData(false, true)]
     public async Task TwoFactorVerify_ClearsOidcSessionOnNativeOrMagicLink_AndPreservesStrictlyOnFederatedSso(
-        bool isAdminEndpoint,
+        bool isOperationalUserEndpoint,
         bool isExternalSsoFlow
     )
     {
@@ -116,7 +116,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
         env.EnvironmentName.Returns("Production");
         var branding = MsOptions.Create(new BrandingSettings());
         var mediator = Substitute.For<ISender>();
-        var path = isAdminEndpoint
+        var path = isOperationalUserEndpoint
             ? "/api/v1/auth/user/2fa/verify"
             : "/api/v1/auth/customer-account/2fa/verify";
 
@@ -124,7 +124,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
             async ctx =>
             {
                 IActionResult actionResult;
-                if (isAdminEndpoint)
+                if (isOperationalUserEndpoint)
                 {
                     mediator
                         .Send(Arg.Any<Verify2FACommand>(), Arg.Any<CancellationToken>())
@@ -144,7 +144,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
                         ControllerContext = new ControllerContext { HttpContext = ctx },
                     };
                     actionResult = await ctrl.Verify2FA(
-                        new Verify2FARequest("admin", "pw", "123456")
+                        new Verify2FARequest("user", "pw", "123456")
                     );
                 }
                 else
@@ -262,7 +262,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
                         "approved",
                         "qr-jwt",
                         DateTime.UtcNow.AddMinutes(15),
-                        "Admin",
+                        "User",
                         null,
                         "/dashboard",
                         RefreshToken: "qr-rt-1",
@@ -358,7 +358,7 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
     [InlineData("/api/v1/auth/passkeys/authentication/verify", "nonce-relay-route-0004", false)]
     [InlineData("/api/v1/auth/oidc/complete-workspace-selection", "nonce-relay-route-0005", true)]
     [InlineData("/api/v1/auth/user/force-change-password", "nonce-relay-route-0006", false)]
-    [InlineData("/api/v1/users/enc-admin-1/change-password", "nonce-relay-route-0007", true)]
+    [InlineData("/api/v1/users/enc-user-1/change-password", "nonce-relay-route-0007", true)]
     [InlineData("/api/v1/auth/user/impersonate/enc-target-1", "nonce-relay-route-0008", false)]
     [InlineData("/api/v1/auth/user/stop-impersonation", "nonce-relay-route-0009", true)]
     [InlineData("/api/v1/auth/signup/complete-session", "nonce-relay-route-0010", true)]

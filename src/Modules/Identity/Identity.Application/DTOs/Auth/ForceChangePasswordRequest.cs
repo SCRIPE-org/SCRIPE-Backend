@@ -1,8 +1,8 @@
 namespace Identity.Application.DTOs.Auth;
 
 /// <summary>
-/// Request payload for <c>POST /api/v1/auth/admin/force-change-password</c>
-/// allowing an admin authenticated with <c>MustChangePassword = true</c> (<c>mcp=true</c>)
+/// Request payload for <c>POST /api/v1/auth/user/force-change-password</c>
+/// allowing a user authenticated with <c>MustChangePassword = true</c> (<c>mcp=true</c>)
 /// to set a new password without submitting the temporary initial password again.
 /// </summary>
 /// <param name="NewPassword">Replacement password complying with tenant/platform policy.</param>

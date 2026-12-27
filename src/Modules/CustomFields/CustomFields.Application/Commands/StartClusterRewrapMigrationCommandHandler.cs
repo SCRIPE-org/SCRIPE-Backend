@@ -55,12 +55,12 @@ public sealed class StartClusterRewrapMigrationCommandHandler
         CancellationToken ct
     )
     {
-        if (!_currentUser.IsSuperAdmin)
+        if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
                 _l[
-                    "customFields.clusterRewrapSuperAdminOnly",
+                    "customFields.clusterRewrapSuperUserOnly",
                     "Cluster-wide rewrap migration requires Platform SuperAdmin privileges."
                 ]
             );

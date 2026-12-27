@@ -32,7 +32,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
     private readonly INotificationService? _notificationService;
-    private readonly IUserRepository? _adminRepository;
+    private readonly IUserRepository? _userRepository;
     private readonly IPermissionRepository? _permissionRepository;
     private readonly ITenantPermissionRepository? _tenantPermissionRepository;
     private readonly IFeatureChecker? _featureChecker;
@@ -50,7 +50,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
         IAuditService auditService,
         ILocalizer localizer,
         INotificationService? notificationService = null,
-        IUserRepository? adminRepository = null,
+        IUserRepository? userRepository = null,
         IPermissionRepository? permissionRepository = null,
         ITenantPermissionRepository? tenantPermissionRepository = null,
         IFeatureChecker? featureChecker = null,
@@ -65,7 +65,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
         _auditService = auditService;
         _l = localizer;
         _notificationService = notificationService;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _permissionRepository = permissionRepository;
         _tenantPermissionRepository = tenantPermissionRepository;
         _featureChecker = featureChecker;
@@ -81,7 +81,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         var p = request.Payload;
@@ -104,13 +104,13 @@ public sealed class CreateAccountIntegrationItemCommandHandler
             return cidrError!;
         }
 
-        var admin = _adminRepository is not null
-            ? await _adminRepository.GetWithRolesAsync(adminId, ct)
+        var user = _userRepository is not null
+            ? await _userRepository.GetWithRolesAsync(userId, ct)
             : null;
-        if (_adminRepository is not null && admin is null)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        if (_userRepository is not null && user is null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        var tenantId = admin?.TenantId ?? _currentUser.TenantId;
+        var tenantId = user?.TenantId ?? _currentUser.TenantId;
         if (tenantId is Guid tid && tid != Guid.Empty)
         {
             if (
@@ -154,7 +154,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
             {
                 var nowUtc = DateTime.UtcNow;
                 var existingPats = (
-                    await _sovereignRepository.GetPersonalAccessTokensAsync(adminId, ct)
+                    await _sovereignRepository.GetPersonalAccessTokensAsync(userId, ct)
                 ) ?? [];
                 var activePatCount = existingPats.Count(patItem =>
                     !patItem.IsDeleted
@@ -185,7 +185,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
         }
 
         var capability = await AccountScopePolicyHelper.ResolveCallerCapabilitiesAsync(
-            admin,
+            user,
             _currentUser,
             _permissionRepository,
             _tenantPermissionRepository,
@@ -219,7 +219,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
         var pat = new PersonalAccessToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             TenantId = tenantId,
             Name = p.Name.Trim(),
             Description = string.IsNullOrWhiteSpace(p.Description) ? null : p.Description.Trim(),
@@ -244,7 +244,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
             JsonSerializer.Serialize(
                 new
                 {
-                    AdminId = adminId,
+                    UserId = userId,
                     PatId = pat.Id,
                     pat.Name,
                     Scopes = scopes,
@@ -263,7 +263,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
                     $"A new API Personal Access Token '{pat.Name}' ({prefix}) was created on your account.",
                     NotificationType.Warning,
                     NotificationTarget.User,
-                    userId: adminId,
+                    userId: userId,
                     tenantId: _currentUser.TenantId,
                     category: NotificationCategory.Security,
                     actionUrl: "/account/integrations",
@@ -274,8 +274,8 @@ public sealed class CreateAccountIntegrationItemCommandHandler
             {
                 _logger?.LogWarning(
                     ex,
-                    "Post-commit PAT creation notification failed for admin {AdminId}.",
-                    adminId
+                    "Post-commit PAT creation notification failed for user {UserId}.",
+                    userId
                 );
             }
         }

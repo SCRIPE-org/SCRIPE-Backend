@@ -1,7 +1,7 @@
 namespace Core.Application.Abstractions;
 
 /// <summary>
-/// Resolves ad-hoc, per-admin scope-grant overrides (Wave 2A-02: Identity.Domain.Entities.ScopeGrant).
+/// Resolves ad-hoc, per-user scope-grant overrides (Wave 2A-02: Identity.Domain.Entities.ScopeGrant).
 /// Implemented in Identity.Infrastructure and consumed by Core.Infrastructure.Services.DataScopeService
 /// as an optional dependency — Core cannot reference Identity directly, so this abstraction lives
 /// in Core.Application and is satisfied by DI at the composition root.
@@ -9,12 +9,12 @@ namespace Core.Application.Abstractions;
 public interface IScopeGrantResolver
 {
     /// <summary>
-    /// Returns the active (non-revoked, non-expired) grant for this admin+permission,
+    /// Returns the active (non-revoked, non-expired) grant for this user+permission,
     /// including its expiry, or null if no grant exists. Takes priority over
     /// RolePermission.ScopeOverride when present.
     /// </summary>
     Task<ActiveScopeGrant?> GetActiveGrantAsync(
-        Guid adminId,
+        Guid userId,
         string permissionCode,
         CancellationToken ct = default
     );

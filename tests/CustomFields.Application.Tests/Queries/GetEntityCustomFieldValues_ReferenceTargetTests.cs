@@ -63,7 +63,7 @@ public sealed class GetEntityCustomFieldValues_ReferenceTargetTests
 
     public GetEntityCustomFieldValues_ReferenceTargetTests()
     {
-        _entityTypes.Register(OwnerTypeKey, "Contacts", "Party Person", "الشخص", "person-profiles");
+        _entityTypes.Register(OwnerTypeKey, "Contacts", "Contact Person", "الشخص", "person-profiles");
         _entityTypes.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
         _entityTypes.Register(
             UserKey,

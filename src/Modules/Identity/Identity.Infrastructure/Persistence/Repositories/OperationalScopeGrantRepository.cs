@@ -21,8 +21,8 @@ public sealed class OperationalScopeGrantRepository
         : base(context) { }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<OperationalScopeGrant>> GetActiveForAdminAndTenantAsync(
-        Guid adminId,
+    public async Task<IReadOnlyList<OperationalScopeGrant>> GetActiveForUserAndTenantAsync(
+        Guid userId,
         Guid tenantId,
         CancellationToken ct = default
     )
@@ -30,7 +30,7 @@ public sealed class OperationalScopeGrantRepository
         var now = DateTime.UtcNow;
         return await AsNoTracking()
             .Where(g =>
-                g.UserId == adminId
+                g.UserId == userId
                 && g.TenantId == tenantId
                 && !g.IsDeleted
                 && !g.IsRevoked
@@ -42,7 +42,7 @@ public sealed class OperationalScopeGrantRepository
 
     /// <inheritdoc />
     public async Task<bool> HasActiveTenantContextGrantAsync(
-        Guid adminId,
+        Guid userId,
         Guid tenantId,
         CancellationToken ct = default
     )
@@ -57,7 +57,7 @@ public sealed class OperationalScopeGrantRepository
             .AsNoTracking()
             .AnyAsync(
                 g =>
-                    g.UserId == adminId
+                    g.UserId == userId
                     && g.TenantId == tenantId
                     && g.TargetKind
                         == Identity.Domain.Enums.OperationalScopeTargetKind.TenantContext
@@ -76,7 +76,7 @@ public sealed class OperationalScopeGrantRepository
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> GetActiveTenantContextTargetIdsAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
@@ -89,7 +89,7 @@ public sealed class OperationalScopeGrantRepository
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(g =>
-                g.UserId == adminId
+                g.UserId == userId
                 && g.TargetKind == Identity.Domain.Enums.OperationalScopeTargetKind.TenantContext
                 && g.TargetId == g.TenantId
                 && !g.IsDeleted

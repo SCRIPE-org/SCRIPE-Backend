@@ -12,8 +12,8 @@ namespace CRM.Infrastructure.DataExchange;
 /// </summary>
 public sealed class CrmContactDataExchangeProvider(
     CRMDbContext db,
-    ICrmContactDirectoryReadService partyReadService,
-    ICrmContactDirectoryWriteFacade? partyWriteFacade = null,
+    ICrmContactDirectoryReadService contactReadService,
+    ICrmContactDirectoryWriteFacade? contactWriteFacade = null,
     ICurrentUser? currentUser = null,
     ICrmRecordVisibilityPolicy? visibilityPolicy = null,
     IRestrictedFieldsResolver? restrictedFieldsResolver = null
@@ -241,8 +241,8 @@ public sealed class CrmContactDataExchangeProvider(
     ) =>
         CrmContactImportChunkExecutor.ExecuteChunkAsync(
             db,
-            partyReadService,
-            partyWriteFacade,
+            contactReadService,
+            contactWriteFacade,
             EntityKey,
             rows,
             context,
@@ -257,7 +257,7 @@ public sealed class CrmContactDataExchangeProvider(
     ) =>
         CrmContactExportHelper.ExportRowsAsync(
             db,
-            partyReadService,
+            contactReadService,
             query,
             currentUser,
             visibilityPolicy,

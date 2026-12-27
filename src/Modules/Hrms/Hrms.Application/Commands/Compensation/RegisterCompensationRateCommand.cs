@@ -146,7 +146,7 @@ public sealed class RegisterCompensationRateCommandHandler
                 return Error.Forbidden(tenantError.Code, tenantError.Message);
             }
         }
-        else if (!_currentUser.IsSuperAdmin || _currentUser.IsPersonalAccessToken)
+        else if (!_currentUser.IsSuperUser || _currentUser.IsPersonalAccessToken)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }
@@ -231,7 +231,7 @@ public sealed class RegisterCompensationRateCommandHandler
         var response = savedRecord.ToResponse(_ids);
 
         var canViewSalary =
-            _currentUser.IsSuperAdmin
+            _currentUser.IsSuperUser
             || _currentUser.HasPermission("compensation.view")
             || _currentUser.HasPermission("employment-contracts.view-salary");
 

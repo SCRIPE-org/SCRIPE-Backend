@@ -90,7 +90,7 @@ public sealed partial class CrmActivityDataExchangeProvider
             var accountNames = needAccount
                 ? await CrmDataExchangeHelpers.BatchResolveAccountNamesAsync(
                     db,
-                    partyReadService,
+                    contactReadService,
                     query.TenantId,
                     page.Where(x => x.AccountId.HasValue).Select(x => x.AccountId!.Value),
                     ct

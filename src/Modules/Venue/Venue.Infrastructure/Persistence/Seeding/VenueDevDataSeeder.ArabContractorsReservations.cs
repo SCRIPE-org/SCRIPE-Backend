@@ -23,9 +23,9 @@ public partial class VenueDevDataSeeder
                 mainPitch.Id,
                 now.AddMinutes(-30),
                 now.AddMinutes(60),
-                DevSeedConstants.AcfcCoachAhmedHassanPartyId,
-                DevSeedConstants.AcfcCoachAhmedHassanPartyId,
-                DevSeedConstants.AcfcCoachAhmedHassanPartyId,
+                DevSeedConstants.AcfcCoachAhmedHassanContactId,
+                DevSeedConstants.AcfcCoachAhmedHassanContactId,
+                DevSeedConstants.AcfcCoachAhmedHassanContactId,
                 ReservationStatus.CheckedIn,
                 ct
             );
@@ -63,9 +63,9 @@ public partial class VenueDevDataSeeder
                 mainPitch.Id,
                 today.AddDays(-2).AddHours(18),
                 today.AddDays(-2).AddHours(20),
-                DevSeedConstants.AcfcCoachTarekPartyId,
-                DevSeedConstants.AcfcCoachTarekPartyId,
-                DevSeedConstants.AcfcCoachTarekPartyId,
+                DevSeedConstants.AcfcCoachTarekContactId,
+                DevSeedConstants.AcfcCoachTarekContactId,
+                DevSeedConstants.AcfcCoachTarekContactId,
                 ReservationStatus.Completed,
                 ct
             );
@@ -77,9 +77,9 @@ public partial class VenueDevDataSeeder
                 mainPitch.Id,
                 today.AddDays(3).AddHours(16),
                 today.AddDays(3).AddHours(18),
-                DevSeedConstants.AcfcCoachOmarPartyId,
-                DevSeedConstants.AcfcCoachOmarPartyId,
-                DevSeedConstants.AcfcCoachOmarPartyId,
+                DevSeedConstants.AcfcCoachOmarContactId,
+                DevSeedConstants.AcfcCoachOmarContactId,
+                DevSeedConstants.AcfcCoachOmarContactId,
                 ReservationStatus.Requested,
                 ct
             );
@@ -94,9 +94,9 @@ public partial class VenueDevDataSeeder
                 pitch7v7.Id,
                 today.AddDays(2).AddHours(19),
                 today.AddDays(2).AddHours(20).AddMinutes(30),
-                DevSeedConstants.AcfcCoachOmarPartyId,
-                DevSeedConstants.AcfcCoachOmarPartyId,
-                DevSeedConstants.AcfcCoachOmarPartyId,
+                DevSeedConstants.AcfcCoachOmarContactId,
+                DevSeedConstants.AcfcCoachOmarContactId,
+                DevSeedConstants.AcfcCoachOmarContactId,
                 "dev_hold_acfc_1005",
                 ct
             );
@@ -111,9 +111,9 @@ public partial class VenueDevDataSeeder
                 padel1.Id,
                 today.AddDays(1).AddHours(20),
                 today.AddDays(1).AddHours(21).AddMinutes(30),
-                DevSeedConstants.AcfcCoachKarimPartyId,
-                DevSeedConstants.AcfcCoachKarimPartyId,
-                DevSeedConstants.AcfcCoachKarimPartyId,
+                DevSeedConstants.AcfcCoachKarimContactId,
+                DevSeedConstants.AcfcCoachKarimContactId,
+                DevSeedConstants.AcfcCoachKarimContactId,
                 ReservationStatus.Confirmed,
                 ct
             );
@@ -125,9 +125,9 @@ public partial class VenueDevDataSeeder
                 padel1.Id,
                 today.AddDays(-1).AddHours(16),
                 today.AddDays(-1).AddHours(17).AddMinutes(30),
-                DevSeedConstants.AcfcCoachKarimPartyId,
-                DevSeedConstants.AcfcCoachKarimPartyId,
-                DevSeedConstants.AcfcCoachKarimPartyId,
+                DevSeedConstants.AcfcCoachKarimContactId,
+                DevSeedConstants.AcfcCoachKarimContactId,
+                DevSeedConstants.AcfcCoachKarimContactId,
                 ReservationStatus.Cancelled,
                 ct
             );

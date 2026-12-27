@@ -17,12 +17,12 @@ namespace AuthorizationGates.Tests;
 /// <summary>
 /// Refusal coverage for the null-tenant ownership guard on twelve CustomFields handlers that were
 /// touched by this morning's fix (splitting <c>TenantId.HasValue &amp;&amp; mismatch</c> into a real
-/// tenant-match branch and a separate <c>else if (!IsSuperAdmin)</c> branch for a caller with no
+/// tenant-match branch and a separate <c>else if (!IsSuperUser)</c> branch for a caller with no
 /// tenant claim at all).
 ///
 /// <para>
 /// <b>Every one of these is NotFound, not Forbidden, on purpose.</b> Each handler treats a
-/// platform-owned row a non-Super-Admin platform-context caller cannot touch the same way it treats a
+/// platform-owned row a non-Super-User platform-context caller cannot touch the same way it treats a
 /// row that does not exist -- a Forbidden would confirm the row exists. That is why none of these
 /// carry <c>[AuthorizationRefusal]</c>: <see cref="AuthorizationSurfaceScanner"/> only flags a type as
 /// <c>ProducesRefusal</c> when it calls <c>Error.Forbidden</c>/<c>Forbid()</c> directly, and these
@@ -33,7 +33,7 @@ namespace AuthorizationGates.Tests;
 ///
 /// <para>
 /// <b>Every guard is paired.</b> A refusal test alone cannot distinguish "the ownership guard fired"
-/// from "the handler refuses everything" -- so each negative test is paired with a Super Admin driving
+/// from "the handler refuses everything" -- so each negative test is paired with a Super User driving
 /// the exact same request all the way to <c>Result.Success</c>. Reaching success (rather than merely
 /// "some other error") is the point: it is the only way to know the guard, and nothing after it, is
 /// what stood in the way.
@@ -68,7 +68,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task DeleteFieldGroup_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task DeleteFieldGroup_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, groups, _, _) = BuildDeleteFieldGroup(FakeCurrentUser.Authenticated());
         var group = new FieldGroup
@@ -89,9 +89,9 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task DeleteFieldGroup_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task DeleteFieldGroup_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
-        var (handler, groups, definitions, _) = BuildDeleteFieldGroup(FakeCurrentUser.SuperAdmin());
+        var (handler, groups, definitions, _) = BuildDeleteFieldGroup(FakeCurrentUser.SuperUser());
         var group = new FieldGroup
         {
             Id = Guid.NewGuid(),
@@ -124,7 +124,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task ReorderFieldGroups_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task ReorderFieldGroups_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, groups, _) = BuildReorderFieldGroups(FakeCurrentUser.Authenticated());
         var group = new FieldGroup
@@ -147,9 +147,9 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task ReorderFieldGroups_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task ReorderFieldGroups_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
-        var (handler, groups, uow) = BuildReorderFieldGroups(FakeCurrentUser.SuperAdmin());
+        var (handler, groups, uow) = BuildReorderFieldGroups(FakeCurrentUser.SuperUser());
         var group = new FieldGroup
         {
             Id = Guid.NewGuid(),
@@ -186,7 +186,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task UpdateFieldGroup_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task UpdateFieldGroup_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, groups, _) = BuildUpdateFieldGroup(FakeCurrentUser.Authenticated());
         var group = new FieldGroup
@@ -207,9 +207,9 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task UpdateFieldGroup_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task UpdateFieldGroup_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
-        var (handler, groups, uow) = BuildUpdateFieldGroup(FakeCurrentUser.SuperAdmin());
+        var (handler, groups, uow) = BuildUpdateFieldGroup(FakeCurrentUser.SuperUser());
         var group = new FieldGroup
         {
             Id = Guid.NewGuid(),
@@ -255,7 +255,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task GetFieldVersions_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task GetFieldVersions_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, fields, _) = BuildGetFieldVersions(FakeCurrentUser.Authenticated());
         var field = new CustomField
@@ -277,9 +277,9 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task GetFieldVersions_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task GetFieldVersions_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
-        var (handler, fields, definitions) = BuildGetFieldVersions(FakeCurrentUser.SuperAdmin());
+        var (handler, fields, definitions) = BuildGetFieldVersions(FakeCurrentUser.SuperUser());
         var field = new CustomField
         {
             Id = Guid.NewGuid(),
@@ -328,7 +328,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task CreateOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task CreateOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, sets, _) = BuildCreateOptionSetVersion(FakeCurrentUser.Authenticated());
         var set = new OptionSet
@@ -352,9 +352,9 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task CreateOptionSetVersion_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task CreateOptionSetVersion_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
-        var (handler, sets, versions) = BuildCreateOptionSetVersion(FakeCurrentUser.SuperAdmin());
+        var (handler, sets, versions) = BuildCreateOptionSetVersion(FakeCurrentUser.SuperUser());
         var set = new OptionSet
         {
             Id = Guid.NewGuid(),
@@ -389,7 +389,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task DeleteOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task DeleteOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, sets, _) = BuildDeleteOptionSet(FakeCurrentUser.Authenticated());
         var set = new OptionSet
@@ -410,9 +410,9 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task DeleteOptionSet_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task DeleteOptionSet_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
-        var (handler, sets, versions) = BuildDeleteOptionSet(FakeCurrentUser.SuperAdmin());
+        var (handler, sets, versions) = BuildDeleteOptionSet(FakeCurrentUser.SuperUser());
         var set = new OptionSet
         {
             Id = Guid.NewGuid(),
@@ -447,7 +447,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task GetOptionSetById_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task GetOptionSetById_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, sets, _, _) = BuildGetOptionSetById(FakeCurrentUser.Authenticated());
         var set = new OptionSet
@@ -468,9 +468,9 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task GetOptionSetById_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task GetOptionSetById_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
-        var (handler, sets, versions, items) = BuildGetOptionSetById(FakeCurrentUser.SuperAdmin());
+        var (handler, sets, versions, items) = BuildGetOptionSetById(FakeCurrentUser.SuperUser());
         var set = new OptionSet
         {
             Id = Guid.NewGuid(),
@@ -509,7 +509,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task GetOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task GetOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, versions, _) = BuildGetOptionSetVersion(FakeCurrentUser.Authenticated());
         var version = new OptionSetVersion
@@ -531,9 +531,9 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task GetOptionSetVersion_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task GetOptionSetVersion_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
-        var (handler, versions, items) = BuildGetOptionSetVersion(FakeCurrentUser.SuperAdmin());
+        var (handler, versions, items) = BuildGetOptionSetVersion(FakeCurrentUser.SuperUser());
         var version = new OptionSetVersion
         {
             Id = Guid.NewGuid(),
@@ -580,7 +580,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task PublishOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task PublishOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, _, versions, _) = BuildPublishOptionSetVersion(
             FakeCurrentUser.Authenticated()
@@ -615,10 +615,10 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task PublishOptionSetVersion_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task PublishOptionSetVersion_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
         var (handler, sets, versions, items) = BuildPublishOptionSetVersion(
-            FakeCurrentUser.SuperAdmin()
+            FakeCurrentUser.SuperUser()
         );
         var set = new OptionSet
         {
@@ -685,7 +685,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task UnbindOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task UnbindOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, fieldVersions, _) = BuildUnbindOptionSet(FakeCurrentUser.Authenticated());
         var fieldVersion = new FieldVersion
@@ -710,10 +710,10 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task UnbindOptionSet_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task UnbindOptionSet_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
         var (handler, fieldVersions, fieldOptions) = BuildUnbindOptionSet(
-            FakeCurrentUser.SuperAdmin()
+            FakeCurrentUser.SuperUser()
         );
         var fieldVersion = new FieldVersion
         {
@@ -755,7 +755,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task UpdateOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task UpdateOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, sets) = BuildUpdateOptionSet(FakeCurrentUser.Authenticated());
         var set = new OptionSet
@@ -776,9 +776,9 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task UpdateOptionSet_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task UpdateOptionSet_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
-        var (handler, sets) = BuildUpdateOptionSet(FakeCurrentUser.SuperAdmin());
+        var (handler, sets) = BuildUpdateOptionSet(FakeCurrentUser.SuperUser());
         var set = new OptionSet
         {
             Id = Guid.NewGuid(),
@@ -820,7 +820,7 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task UpdateOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task UpdateOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, _, versions, _) = BuildUpdateOptionSetVersion(
             FakeCurrentUser.Authenticated()
@@ -856,10 +856,10 @@ public sealed class CustomFieldsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task UpdateOptionSetVersion_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task UpdateOptionSetVersion_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
         var (handler, sets, versions, items) = BuildUpdateOptionSetVersion(
-            FakeCurrentUser.SuperAdmin()
+            FakeCurrentUser.SuperUser()
         );
         var set = new OptionSet
         {

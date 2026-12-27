@@ -70,7 +70,7 @@ public sealed class SetPrimaryDomainCommandHandler
         var tenantId = tenantIdDecrypted.Value;
         var domainId = domainIdDecrypted.Value;
 
-        if (_currentUser != null && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser))
+        if (_currentUser != null && !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser))
         {
             if (_dataScopeService != null)
             {

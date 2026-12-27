@@ -170,9 +170,9 @@ public class FieldVisibilityRuleRepositoryTests
         // Pins the filter's shape in the OTHER direction, and pins the counter-intuitive half of it.
         // The filter is `TenantId == null || TenantId == CurrentTenantId`, so when CurrentTenantId is
         // itself null both sides collapse to "global only" -- BaseDbContext.cs:311-312 says exactly
-        // this: "System admins without drill-down context see only TenantId=null data."
+        // this: "System users without drill-down context see only TenantId=null data."
         //
-        // Asserted because the intuitive expectation is the opposite (a platform admin sees
+        // Asserted because the intuitive expectation is the opposite (a platform user sees
         // everything), and a future reader debugging "why can't I see the tenant's rule" needs this
         // written down. Seeing a tenant's rules requires drill-down context (the X-Tenant-Context
         // header), which makes CurrentTenantId return that tenant.

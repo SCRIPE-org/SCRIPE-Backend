@@ -263,9 +263,9 @@ internal static class AcademyWireMapping
     public static AthleteWireResponse MapAthlete(IIdEncryptionService codec, AthleteDto dto) =>
         new(
             EncryptReq(codec, dto.Id),
-            EncryptReq(codec, dto.PartyId),
+            EncryptReq(codec, dto.ContactId),
             EncryptReq(codec, dto.AthleteProfileId),
-            EncryptOpt(codec, dto.GuardianPartyId),
+            EncryptOpt(codec, dto.GuardianContactId),
             EncryptOpt(codec, dto.PrimaryBranchId),
             dto.MembershipNumber,
             dto.PhoneNumber,
@@ -295,7 +295,7 @@ internal static class AcademyWireMapping
         GuardianSummaryDto dto
     ) =>
         new(
-            EncryptReq(codec, dto.GuardianPartyId),
+            EncryptReq(codec, dto.GuardianContactId),
             dto.GuardianName,
             dto.GuardianPhone,
             dto.GuardianRelationship,
@@ -333,7 +333,7 @@ internal static class AcademyWireMapping
             dto.TechnicalScore,
             dto.TechnicalNotes,
             dto.EvaluatedAt,
-            dto.AdminDecisionNotes,
+            dto.UserDecisionNotes,
             EncryptOpt(codec, dto.DecidedBy),
             dto.DecidedAt,
             dto.AthleteDateOfBirth,
@@ -366,7 +366,7 @@ internal static class AcademyWireMapping
             dto.BillingStatus,
             dto.FinanceInvoiceReference,
             dto.Notes,
-            EncryptOpt(codec, dto.PayerPartyId),
+            EncryptOpt(codec, dto.PayerContactId),
             EncryptOpt(codec, dto.TrialId),
             dto.AthleteDateOfBirth,
             dto.AthleteExactAge,
@@ -409,7 +409,7 @@ internal static class AcademyWireMapping
                     item.DueAtUtc,
                     item.IsOverdue,
                     item.DaysOverdue,
-                    EncryptOpt(codec, item.PayerPartyId),
+                    EncryptOpt(codec, item.PayerContactId),
                     item.Notes,
                     item.Allocations.Select(a => new AcademyPaymentAllocationDto(
                             EncryptReq(codec, a.PaymentId),
@@ -842,9 +842,9 @@ public sealed record AthleteSportParticipationWireResponse(
 
 public sealed record AthleteWireResponse(
     string Id,
-    string PartyId,
+    string ContactId,
     string AthleteProfileId,
-    string? GuardianPartyId,
+    string? GuardianContactId,
     string? PrimaryBranchId,
     string MembershipNumber,
     [property: AstraSensitive] string? PhoneNumber,
@@ -870,7 +870,7 @@ public sealed record AthleteWireResponse(
 );
 
 public sealed record GuardianSummaryWireResponse(
-    string GuardianPartyId,
+    string GuardianContactId,
     string GuardianName,
     [property: AstraSensitive] string GuardianPhone,
     string GuardianRelationship,
@@ -894,7 +894,7 @@ public sealed record TrialWireResponse(
     int? TechnicalScore,
     string? TechnicalNotes,
     DateTimeOffset? EvaluatedAt,
-    string? AdminDecisionNotes,
+    string? UserDecisionNotes,
     string? DecidedBy,
     DateTimeOffset? DecidedAt,
     DateOnly? AthleteDateOfBirth,
@@ -923,7 +923,7 @@ public sealed record EnrollmentWireResponse(
     string BillingStatus,
     string? FinanceInvoiceReference,
     string? Notes,
-    string? PayerPartyId,
+    string? PayerContactId,
     string? TrialId,
     DateOnly? AthleteDateOfBirth,
     int? AthleteExactAge,
@@ -961,7 +961,7 @@ public sealed record AcademyFeeReceivableItemWireResponse(
     DateTime? DueAtUtc,
     bool IsOverdue,
     int DaysOverdue,
-    string? PayerPartyId,
+    string? PayerContactId,
     string? Notes,
     IReadOnlyList<AcademyPaymentAllocationDto> Allocations,
     CommercialSettlementMode SettlementMode = CommercialSettlementMode.NativeFinance,

@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
+using TestCommon.Authorization;
 
 namespace Communication.Application.Tests;
 
@@ -116,8 +117,8 @@ public sealed class SendManualEmailQuotaTests
     }
 
     [Theory]
-    [InlineData("Admin")]
-    [InlineData("aDmIn")]
+    [InlineData(RetiredIdentityContract.SubjectType)]
+    [InlineData(RetiredIdentityContract.MixedCaseSubjectType)]
     [InlineData("1")]
     [InlineData("99")]
     [InlineData("User, Custom")]

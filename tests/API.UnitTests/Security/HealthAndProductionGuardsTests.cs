@@ -22,7 +22,7 @@ namespace API.UnitTests.Security;
 
 /// <summary>
 /// Regression tests proving <c>/health</c> exposes only a minimal aggregate liveness payload
-/// (detailed diagnostics remain exclusively on <c>/health/deep</c> under <c>PlatformAdminPolicy</c>)
+/// (detailed diagnostics remain exclusively on <c>/health/deep</c> under <c>PlatformUserPolicy</c>)
 /// and that <see cref="PostBuildInitialization.ValidateRequiredRuntimeProviders"/> fails fast in
 /// Production when fail-open NoOp entitlements/signup providers are registered.
 /// </summary>
@@ -81,11 +81,11 @@ public sealed class HealthAndProductionGuardsTests
             doc.RootElement.ToString().Should().NotContainEquivalentOf("internal db hostname");
         }
 
-        // /health/deep must require PlatformAdminPolicy and serve detailed check diagnostics
+        // /health/deep must require PlatformUserPolicy and serve detailed check diagnostics
         endpoints["/health/deep"].Metadata.GetMetadata<IAllowAnonymous>().Should().BeNull();
         var deepAuth = endpoints["/health/deep"].Metadata.GetMetadata<IAuthorizeData>();
         deepAuth.Should().NotBeNull();
-        deepAuth!.Policy.Should().Be("PlatformAdminPolicy");
+        deepAuth!.Policy.Should().Be("PlatformUserPolicy");
 
         var deepContext = new DefaultHttpContext { RequestServices = app.Services };
         using var deepBody = new MemoryStream();

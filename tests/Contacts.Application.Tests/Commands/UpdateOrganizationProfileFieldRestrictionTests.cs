@@ -35,7 +35,7 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
 {
     private readonly IOrganizationProfileRepository _repository =
         Substitute.For<IOrganizationProfileRepository>();
-    private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contactRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
@@ -49,7 +49,7 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
-    private readonly Guid _partyId = Guid.NewGuid();
+    private readonly Guid _contactId = Guid.NewGuid();
     private const string OriginalLegalName = "Old Legal Name";
     private const string OriginalTaxId = "EG-0000000";
 
@@ -62,18 +62,18 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
         _entity = new Entity
         {
             Id = _id,
-            ContactId = _partyId,
+            ContactId = _contactId,
             LegalName = OriginalLegalName,
             TaxId = OriginalTaxId,
         };
         _repository.GetByIdAsync(_id, Arg.Any<CancellationToken>()).Returns(_entity);
-        _partyRepository
-            .GetByIdAsync(_partyId, Arg.Any<CancellationToken>())
-            .Returns(new Contact { Id = _partyId, Type = ContactType.Organization });
+        _contactRepository
+            .GetByIdAsync(_contactId, Arg.Any<CancellationToken>())
+            .Returns(new Contact { Id = _contactId, Type = ContactType.Organization });
 
         _handler = new UpdateOrganizationProfileCommandHandler(
             _repository,
-            _partyRepository,
+            _contactRepository,
             _unitOfWork,
             _localizer
         );
@@ -107,7 +107,7 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
 
         var command = new UpdateOrganizationProfileCommand(
             _id,
-            _partyId,
+            _contactId,
             "New Legal Name",
             OriginalTaxId
         );
@@ -127,7 +127,7 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
 
         var command = new UpdateOrganizationProfileCommand(
             _id,
-            _partyId,
+            _contactId,
             "Attacker LLC",
             OriginalTaxId
         );
@@ -160,7 +160,7 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
 
         var command = new UpdateOrganizationProfileCommand(
             _id,
-            _partyId,
+            _contactId,
             "New Legal Name",
             OriginalTaxId
         );
@@ -181,7 +181,7 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
 
         var command = new UpdateOrganizationProfileCommand(
             _id,
-            _partyId,
+            _contactId,
             OriginalLegalName,
             "EG-9999999"
         );
@@ -203,7 +203,7 @@ public sealed class UpdateOrganizationProfileFieldRestrictionTests
     {
         SetRestrictedFields("organization-profiles", "TaxId");
 
-        var command = new UpdateOrganizationProfileCommand(_id, _partyId, OriginalLegalName, null);
+        var command = new UpdateOrganizationProfileCommand(_id, _contactId, OriginalLegalName, null);
 
         var result = await RunThroughBehavior(command);
 

@@ -5,15 +5,15 @@ namespace Integrations.Infrastructure.Providers;
 /// <summary>
 /// Integrations module menu provider.
 ///
-/// Contributes the "Integrations" navigation group to the shared "admin"
+/// Contributes the "Integrations" navigation group to the shared "user"
 /// workspace (deduplicated deterministically by WorkspaceSeeder using
 /// IdentityMenuProvider as the primary owner).
 ///
-/// WORKSPACE KEY: "admin"  |  GROUP SORT ORDER: 6
+/// WORKSPACE KEY: "user"  |  GROUP SORT ORDER: 6
 ///
 /// MENU SMART-SYNC: The MenuItemSeeder uses Slug as the natural sync key.
 /// New items are inserted; existing items update metadata but preserve
-/// admin-set overrides (IsSystem = false on the MenuItem entity).
+/// user-set overrides (IsSystem = false on the MenuItem entity).
 /// </summary>
 public sealed class IntegrationsMenuProvider : IModuleMenuProvider
 {
@@ -21,8 +21,8 @@ public sealed class IntegrationsMenuProvider : IModuleMenuProvider
 
     public WorkspaceDefinition Workspace =>
         new(
-            Key: "admin",
-            NameEn: "Administration",
+            Key: "user",
+            NameEn: "Management",
             NameAr: "الإدارة",
             Icon: "ShieldCheck",
             SortOrder: 1,

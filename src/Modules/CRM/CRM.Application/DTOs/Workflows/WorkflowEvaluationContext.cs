@@ -13,7 +13,7 @@ public sealed record WorkflowEvaluationContext(
     bool IsSystemOrApiTrigger = false,
     bool HasManagerApproval = false,
     bool AllActivitiesCompleted = true,
-    bool HasVerifiedParty = false,
+    bool HasVerifiedContact = false,
     bool HasActiveQuote = false,
     decimal? EstimatedAmount = null,
     DateTime? TargetCloseDate = null,

@@ -305,7 +305,7 @@ public class PayrollFinalizationTests
     }
 
     [Fact]
-    public async Task Payslip_SelfServiceStaffMember_AccessesOwnPayslipWithoutAdminPermissions()
+    public async Task Payslip_SelfServiceStaffMember_AccessesOwnPayslipWithoutUserPermissions()
     {
         var resultId = Guid.NewGuid();
         var encResultId = "enc-res-self";
@@ -316,7 +316,7 @@ public class PayrollFinalizationTests
         var selfUserId = Guid.NewGuid();
         _currentUser.Id.Returns(selfUserId);
         _currentUser.IsAuthenticated.Returns(true);
-        _currentUser.IsAdmin.Returns(true);
+        _currentUser.IsOperationalUser.Returns(true);
         _currentUser.GetClaim("principal_type").Returns("user");
         _currentUser.HasPermission("payroll.view").Returns(false);
         _currentUser.HasPermission("payroll.view-sensitive").Returns(false);
@@ -368,7 +368,7 @@ public class PayrollFinalizationTests
         _idEncryption.TryDecrypt(encResultId).Returns(resultId);
         _currentUser.Id.Returns(actorUserId);
         _currentUser.IsAuthenticated.Returns(true);
-        _currentUser.IsAdmin.Returns(true);
+        _currentUser.IsOperationalUser.Returns(true);
         _currentUser.GetClaim("principal_type").Returns("user");
         _currentUser.HasPermission("payroll.view").Returns(false);
         _currentUser.HasPermission("payroll.view-sensitive").Returns(false);

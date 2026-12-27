@@ -7,34 +7,37 @@ using Identity.Domain.Enums;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// End-user password mutation, initial history recording, and validation guards
+/// Customer account password mutation, initial history recording, and validation guards
 /// for <see cref="PasswordMutationService"/>.
 /// </summary>
 public sealed partial class PasswordMutationService
 {
     /// <inheritdoc />
     public async Task<Result<PasswordMutationOutcome>> MutateCustomerAccountPasswordAsync(
-        CustomerAccount user,
+        CustomerAccount customerAccount,
         string newPassword,
         PasswordMutationOptions options,
         CancellationToken ct = default
     )
     {
-        var guardError = CheckImpersonationAndCurrentPassword(user.PasswordHash, options);
+        var guardError = CheckImpersonationAndCurrentPassword(
+            customerAccount.PasswordHash,
+            options
+        );
         if (guardError is not null)
         {
             return guardError;
         }
 
-        var effectiveTenantId = options.ValidationContext?.TenantId ?? user.TenantId;
+        var effectiveTenantId = options.ValidationContext?.TenantId ?? customerAccount.TenantId;
         var validationContext = BuildCustomerAccountValidationContext(
-            user,
+            customerAccount,
             options.ValidationContext
         );
         var candidateResult = await ValidatePasswordCandidateAsync(
             PasswordPrincipalType.CustomerAccount,
-            user.Id,
-            user.PasswordHash,
+            customerAccount.Id,
+            customerAccount.PasswordHash,
             newPassword,
             effectiveTenantId,
             validationContext,
@@ -47,36 +50,36 @@ public sealed partial class PasswordMutationService
         }
 
         var now = DateTime.UtcNow;
-        var previousHash = user.PasswordHash;
+        var previousHash = customerAccount.PasswordHash;
         var newHash = _passwordHasher.Hash(newPassword);
-        var recipientEmail = user.Email;
-        var displayName = user.FirstName ?? user.Username;
-        var username = user.Username;
+        var recipientEmail = customerAccount.Email;
+        var displayName = customerAccount.FirstName ?? customerAccount.Username;
+        var username = customerAccount.Username;
 
-        user.PasswordHash = newHash;
-        user.PasswordLastChanged = now;
+        customerAccount.PasswordHash = newHash;
+        customerAccount.PasswordLastChanged = now;
         if (options.SetMustChangePassword)
         {
-            user.MustChangePassword = true;
+            customerAccount.MustChangePassword = true;
         }
         else if (options.ClearMustChangePassword)
         {
-            user.MustChangePassword = false;
+            customerAccount.MustChangePassword = false;
         }
 
         if (options.UnlockAccount)
         {
-            user.FailedLoginAttempts = 0;
-            user.LockoutEnd = null;
+            customerAccount.FailedLoginAttempts = 0;
+            customerAccount.LockoutEnd = null;
         }
 
-        _customerAccountRepository.MarkPasswordCredentialsUpdated(user);
+        _customerAccountRepository.MarkPasswordCredentialsUpdated(customerAccount);
 
         if (options.RecordHistory)
         {
             await AppendPasswordHistoryAsync(
                 PasswordPrincipalType.CustomerAccount,
-                user.Id,
+                customerAccount.Id,
                 previousHash,
                 newHash,
                 effectiveTenantId,
@@ -91,7 +94,7 @@ public sealed partial class PasswordMutationService
         if (options.RevokeAllSessions)
         {
             await _refreshTokenRepository.RevokeAllForCustomerAccountAsync(
-                user.Id,
+                customerAccount.Id,
                 ResolveRevocationReason(options),
                 ct
             );
@@ -103,7 +106,7 @@ public sealed partial class PasswordMutationService
             await _unitOfWork.SaveChangesAsync(ct);
             revocationCutoff = await PublishPasswordChangedSideEffectsAsync(
                 PasswordPrincipalType.CustomerAccount,
-                user.Id,
+                customerAccount.Id,
                 recipientEmail,
                 displayName,
                 username,
@@ -116,7 +119,7 @@ public sealed partial class PasswordMutationService
         }
 
         return new PasswordMutationOutcome(
-            user.Id,
+            customerAccount.Id,
             PasswordPrincipalType.CustomerAccount,
             now,
             revocationCutoff
@@ -184,18 +187,18 @@ public sealed partial class PasswordMutationService
         return null;
     }
 
-    private static PasswordValidationContext BuildAdminValidationContext(
-        global::Identity.Domain.Entities.User admin,
+    private static PasswordValidationContext BuildUserValidationContext(
+        global::Identity.Domain.Entities.User user,
         PasswordValidationContext? overrideContext
     ) =>
         new(
-            TenantId: overrideContext?.TenantId ?? admin.TenantId,
-            Email: overrideContext?.Email ?? admin.Email,
-            Username: overrideContext?.Username ?? admin.Username,
-            FirstName: overrideContext?.FirstName ?? admin.FirstName,
-            LastName: overrideContext?.LastName ?? admin.LastName,
-            TenantName: overrideContext?.TenantName ?? admin.Tenant?.Name,
-            TenantCode: overrideContext?.TenantCode ?? admin.Tenant?.Code
+            TenantId: overrideContext?.TenantId ?? user.TenantId,
+            Email: overrideContext?.Email ?? user.Email,
+            Username: overrideContext?.Username ?? user.Username,
+            FirstName: overrideContext?.FirstName ?? user.FirstName,
+            LastName: overrideContext?.LastName ?? user.LastName,
+            TenantName: overrideContext?.TenantName ?? user.Tenant?.Name,
+            TenantCode: overrideContext?.TenantCode ?? user.Tenant?.Code
         );
 
     private IDisposable? BeginPreAuthScopeIfUnauthenticated(string operation) =>
@@ -207,16 +210,16 @@ public sealed partial class PasswordMutationService
             );
 
     private static PasswordValidationContext BuildCustomerAccountValidationContext(
-        CustomerAccount user,
+        CustomerAccount customerAccount,
         PasswordValidationContext? overrideContext
     ) =>
         new(
-            TenantId: overrideContext?.TenantId ?? user.TenantId,
-            Email: overrideContext?.Email ?? user.Email,
-            Username: overrideContext?.Username ?? user.Username,
-            FirstName: overrideContext?.FirstName ?? user.FirstName,
-            LastName: overrideContext?.LastName ?? user.LastName,
-            TenantName: overrideContext?.TenantName ?? user.Tenant?.Name,
-            TenantCode: overrideContext?.TenantCode ?? user.Tenant?.Code
+            TenantId: overrideContext?.TenantId ?? customerAccount.TenantId,
+            Email: overrideContext?.Email ?? customerAccount.Email,
+            Username: overrideContext?.Username ?? customerAccount.Username,
+            FirstName: overrideContext?.FirstName ?? customerAccount.FirstName,
+            LastName: overrideContext?.LastName ?? customerAccount.LastName,
+            TenantName: overrideContext?.TenantName ?? customerAccount.Tenant?.Name,
+            TenantCode: overrideContext?.TenantCode ?? customerAccount.Tenant?.Code
         );
 }

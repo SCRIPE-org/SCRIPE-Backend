@@ -99,7 +99,7 @@ public sealed partial class ChangeFieldTypeCommandHandler
     /// <para>
     /// Skipped rather than failed when no twin or no published version exists, matching what
     /// <c>UpdateCustomFieldCommandHandler</c> already does for the same situation: a twin-less field is
-    /// a repair concern, and refusing the type change would leave the admin unable to fix anything.
+    /// a repair concern, and refusing the type change would leave the user unable to fix anything.
     /// </para>
     /// </summary>
     private async Task ApplyToTwinAsync(

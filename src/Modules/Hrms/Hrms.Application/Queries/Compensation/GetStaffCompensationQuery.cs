@@ -74,7 +74,7 @@ public sealed class GetStaffCompensationQueryHandler
                     "Cross-tenant access forbidden."
                 );
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }
@@ -152,7 +152,7 @@ public sealed class GetStaffCompensationQueryHandler
 
         // Enforce strict confidentiality rules (strip rates server-side if caller lacks view rights)
         var canViewSalary =
-            _currentUser.IsSuperAdmin
+            _currentUser.IsSuperUser
             || _currentUser.HasPermission("compensation.view")
             || _currentUser.HasPermission("employment-contracts.view-salary");
 

@@ -12,10 +12,10 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
     private AuthorizedNavigationResponse BuildBootstrapResponse(
         MenuAccessEvaluationResult evaluation,
         IReadOnlyDictionary<Guid, int> pinDict,
-        HashSet<string> adminPermissions,
+        HashSet<string> userPermissions,
         bool bypassesPbac,
         Guid? effectiveTenantId,
-        bool isSuperAdminImmune,
+        bool isSuperUserImmune,
         UserLandingResolutionService resolver,
         LandingResolutionDto? landing
     )
@@ -26,7 +26,7 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         var defaultWorkspace =
             included.FirstOrDefault(w =>
                 !w.IsLocked
-                && w.Workspace.Type == WorkspaceType.Admin
+                && w.Workspace.Type == WorkspaceType.User
                 && string.IsNullOrEmpty(w.Workspace.FeatureFlag)
             ) ?? included.FirstOrDefault(w => !w.IsLocked);
 
@@ -49,7 +49,7 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         if (hydratedWorkspace is not null)
         {
             var rawItems = hydratedWorkspace.SidebarVisibleItems.Select(e => e.Item).ToList();
-            var tree = BuildTree(rawItems, null, adminPermissions, bypassesPbac);
+            var tree = BuildTree(rawItems, null, userPermissions, bypassesPbac);
             hydratedPruned = PruneEmptyParents(tree);
             hydratedRoutes = ExtractRoutes(hydratedPruned);
         }
@@ -65,9 +65,9 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
                 wsEval,
                 evaluation,
                 hasTenantContext,
-                isSuperAdminImmune,
+                isSuperUserImmune,
                 includeCandidateTrace: false,
-                adminId: _currentUser.Id,
+                userId: _currentUser.Id,
                 effectiveTenantId: effectiveTenantId,
                 isImpersonating: _currentUser.IsImpersonating,
                 recordTelemetry: true

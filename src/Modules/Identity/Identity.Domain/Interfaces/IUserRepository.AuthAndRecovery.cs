@@ -7,7 +7,7 @@ namespace Identity.Domain.Interfaces;
 /// </summary>
 public partial interface IUserRepository
 {
-    /// <summary>Looks up an admin by username or email for login within the requested tenant context.</summary>
+    /// <summary>Looks up a user by username or email for login within the requested tenant context.</summary>
     Task<global::Identity.Domain.Entities.User?> GetByIdentifierForLoginAsync(
         string identifier,
         Guid? tenantId,
@@ -15,22 +15,22 @@ public partial interface IUserRepository
     );
 
     /// <summary>
-    /// Get an admin by ID for account setup operations, bypassing global tenant query filters
+    /// Get a user by ID for account setup operations, bypassing global tenant query filters
     /// and eagerly loading Tenant information.
     /// Tracked by change tracker so setup token updates can be saved.
     /// </summary>
     Task<global::Identity.Domain.Entities.User?> GetByIdForAccountSetupAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
-    /// Get an admin by their account setup token hash.
+    /// Get a user by their account setup token hash.
     /// Used for the token-based account activation flow.
     /// </summary>
     Task<global::Identity.Domain.Entities.User?> GetBySetupTokenHashAsync(string tokenHash, CancellationToken ct = default);
 
     /// <summary>
-    /// Find all admin records with the given email across ALL tenants (including platform).
+    /// Find all user records with the given email across ALL tenants (including platform).
     /// Used by the credentials-first workspace discovery flow.
-    /// Returns active, non-deleted admins ordered: platform admin first, then tenant admins.
+    /// Returns active, non-deleted users ordered: platform user first, then tenant users.
     /// </summary>
     Task<IReadOnlyList<global::Identity.Domain.Entities.User>> FindByEmailAcrossTenantsAsync(
         string email,
@@ -38,9 +38,9 @@ public partial interface IUserRepository
     );
 
     /// <summary>
-    /// Find all admin records matching an email across all tenants and validate their password.
+    /// Find all user records matching an email across all tenants and validate their password.
     /// Used for the multi-workspace login flow: validate creds → return workspace list.
-    /// Returns all admins whose password hash matches (not locked out, active, activated).
+    /// Returns all users whose password hash matches (not locked out, active, activated).
     /// </summary>
     Task<IReadOnlyList<global::Identity.Domain.Entities.User>> GetAllByEmailForLoginDiscoveryAsync(
         string email,
@@ -48,15 +48,15 @@ public partial interface IUserRepository
     );
 
     /// <summary>
-    /// Get an admin by their passwordless magic-link login token hash.
+    /// Get a user by their passwordless magic-link login token hash.
     /// Includes Tenant navigation for suspension checks.
     /// Returns null if not found, expired, or already consumed.
     /// </summary>
     Task<global::Identity.Domain.Entities.User?> GetByMagicLinkTokenHashAsync(string tokenHash, CancellationToken ct = default);
 
     /// <summary>
-    /// Get ALL admins that share the same magic-link token hash.
-    /// Used for multi-workspace magic-link: one token is stored on every admin record
+    /// Get ALL users that share the same magic-link token hash.
+    /// Used for multi-workspace magic-link: one token is stored on every user record
     /// for the email. Returns all non-expired records so the verify handler can decide
     /// whether to issue JWT directly (single) or show workspace picker (multiple).
     /// Includes Tenant and Settings navigation properties.
@@ -67,10 +67,10 @@ public partial interface IUserRepository
     );
 
     /// <summary>
-    /// Find all admin records matching an identifier (email, username, or phone)
+    /// Find all user records matching an identifier (email, username, or phone)
     /// across ALL tenants. Used by phone OTP and other passwordless flows to discover
     /// workspaces when no tenantId is specified in the request.
-    /// Returns active, non-deleted admins ordered: platform admin first, then tenant admins.
+    /// Returns active, non-deleted users ordered: platform user first, then tenant users.
     /// Includes Tenant and Tenant.Settings navigation for workspace picker display.
     /// </summary>
     Task<IReadOnlyList<global::Identity.Domain.Entities.User>> FindByIdentifierAcrossTenantsAsync(
@@ -79,11 +79,11 @@ public partial interface IUserRepository
     );
 
     /// <summary>
-    /// Get a single admin by email, bypassing the global tenant query filter.
+    /// Get a single user by email, bypassing the global tenant query filter.
     /// Used for anonymous flows (password reset, account recovery) where CurrentTenantId is null
-    /// and the normal tenant filter would hide tenant admins.
-    /// When tenantId is provided: returns the admin for that specific tenant.
-    /// When tenantId is null: returns platform admin first, then any match.
+    /// and the normal tenant filter would hide tenant users.
+    /// When tenantId is provided: returns the user for that specific tenant.
+    /// When tenantId is null: returns platform user first, then any match.
     /// Returns a tracked entity so modifications can be saved via UnitOfWork.
     /// </summary>
     Task<global::Identity.Domain.Entities.User?> GetByEmailForPasswordResetAsync(
@@ -93,9 +93,9 @@ public partial interface IUserRepository
     );
 
     /// <summary>
-    /// Get ALL admins matching an email across ALL tenants, bypassing the global tenant query filter.
+    /// Get ALL users matching an email across ALL tenants, bypassing the global tenant query filter.
     /// Returns tracked entities (no AsNoTracking) so they can be modified and saved.
-    /// Used for multi-workspace password reset where multiple admin records must be updated.
+    /// Used for multi-workspace password reset where multiple user records must be updated.
     /// Includes Tenant navigation for display and scope validation.
     /// </summary>
     Task<IReadOnlyList<global::Identity.Domain.Entities.User>> GetAllByEmailForPasswordResetAsync(
@@ -104,8 +104,8 @@ public partial interface IUserRepository
     );
 
     /// <summary>
-    /// Loads untracked, non-deleted admins by id (ambient tenant filters bypassed) with tenant and tenant settings.
-    /// Platform admin first, then ordered by tenant name. Used by the SSO workspace picker.
+    /// Loads untracked, non-deleted users by id (ambient tenant filters bypassed) with tenant and tenant settings.
+    /// Platform user first, then ordered by tenant name. Used by the SSO workspace picker.
     /// </summary>
     Task<IReadOnlyList<global::Identity.Domain.Entities.User>> GetByIdsWithTenantAsync(
         IReadOnlyCollection<Guid> ids,
@@ -113,7 +113,7 @@ public partial interface IUserRepository
     );
 
     /// <summary>
-    /// Loads a tracked, non-deleted admin with its tenant by ID, bypassing ambient tenant query filters.
+    /// Loads a tracked, non-deleted user with its tenant by ID, bypassing ambient tenant query filters.
     /// </summary>
     Task<global::Identity.Domain.Entities.User?> GetByIdTrackedWithTenantAsync(Guid id, CancellationToken ct = default);
 
@@ -124,42 +124,42 @@ public partial interface IUserRepository
     Task<int> TryConsumeMagicLinkTokenAsync(string tokenHash, CancellationToken ct = default);
 
     /// <summary>
-    /// Directly updates MagicLinkTokenHash and MagicLinkTokenExpiry for a set of admin IDs
+    /// Directly updates MagicLinkTokenHash and MagicLinkTokenExpiry for a set of user IDs
     /// via a single SQL UPDATE, bypassing EF change tracking.
     /// Required because FindByEmailAcrossTenantsAsync returns AsNoTracking entities;
     /// modifying them and calling SaveChanges silently writes nothing.
     /// </summary>
     Task UpdateMagicLinkTokenAsync(
-        IReadOnlyList<Guid> adminIds,
+        IReadOnlyList<Guid> userIds,
         string tokenHash,
         DateTime expiry,
         CancellationToken ct = default
     );
 
     /// <summary>
-    /// Atomically increments <see cref="Admin.AccountSetupTokenFailedAttempts"/> while below
+    /// Atomically increments <see cref="User.AccountSetupTokenFailedAttempts"/> while below
     /// <paramref name="maxAttempts"/> and returns true when incremented.
     /// </summary>
     Task<bool> TryIncrementSetupTokenFailedAttemptsAsync(
-        Guid adminId,
+        Guid userId,
         int maxAttempts = 5,
         CancellationToken ct = default
     );
 
     /// <summary>
-    /// Atomically consumes a valid unactivated <see cref="Admin.AccountSetupTokenHash"/> in SQL,
+    /// Atomically consumes a valid unactivated <see cref="User.AccountSetupTokenHash"/> in SQL,
     /// clearing the hash, expiry, and attempt counter. Returns false if already consumed, expired, or locked.
     /// </summary>
     Task<bool> TryConsumeSetupTokenAsync(
-        Guid adminId,
+        Guid userId,
         string expectedTokenHash,
         DateTime utcNow,
         CancellationToken ct = default
     );
 
     /// <summary>
-    /// Safely attaches a detached <see cref="Admin"/> without clearing tracked navigations or colliding with tracked
+    /// Safely attaches a detached <see cref="User"/> without clearing tracked navigations or colliding with tracked
     /// related entities, marking only mutated password/lockout scalar fields as modified.
     /// </summary>
-    void MarkPasswordCredentialsUpdated(global::Identity.Domain.Entities.User admin);
+    void MarkPasswordCredentialsUpdated(global::Identity.Domain.Entities.User user);
 }

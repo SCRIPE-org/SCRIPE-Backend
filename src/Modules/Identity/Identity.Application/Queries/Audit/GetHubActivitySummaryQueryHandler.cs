@@ -45,7 +45,7 @@ public sealed class GetHubActivitySummaryQueryHandler
         CancellationToken ct
     )
     {
-        // Scope to current admin's accessible tenants (same as audit.view)
+        // Scope to current user's accessible tenants (same as audit.view)
         var tenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("audit.view", ct);
 
         var todayUtc = DateTime.UtcNow.Date;

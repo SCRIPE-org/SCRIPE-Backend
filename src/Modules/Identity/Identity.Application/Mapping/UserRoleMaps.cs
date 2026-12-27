@@ -5,12 +5,12 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Mapping;
 
 /// <summary>
-/// Compile-time source-generated mapper for <see cref="AdminRole"/> using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated mapper for <see cref="UserRole"/> using AstraFlow 2.4.7 Roslyn generator.
 /// </summary>
 public static partial class UserRoleMaps
 {
     /// <summary>
-    /// Maps an <see cref="UserRoleMapModel"/> to an <see cref="AdminRoleMapDto"/> at compile time.
+    /// Maps an <see cref="UserRoleMapModel"/> to an <see cref="UserRoleMapDto"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
     public static partial UserRoleMapDto ToDto(this UserRoleMapModel model);
@@ -21,7 +21,7 @@ public static partial class UserRoleMaps
     public static DateTime? IdentityNullableDateTime(DateTime? value) => value;
 
     /// <summary>
-    /// Converts a domain <see cref="AdminRole"/> entity into a flat <see cref="UserRoleMapModel"/>.
+    /// Converts a domain <see cref="UserRole"/> entity into a flat <see cref="UserRoleMapModel"/>.
     /// </summary>
     public static UserRoleMapModel ToModel(this UserRole entity, SecureIdMapper ids)
     {
@@ -38,14 +38,14 @@ public static partial class UserRoleMaps
             TenantName = entity.Tenant?.Name,
             InheritToChildren = entity.InheritToChildren,
             ExpiresAt = entity.ExpiresAt,
-            IsTenantSuperAdmin = entity.Role?.IsTenantSuperAdmin ?? false,
+            IsTenantSuperUser = entity.Role?.IsTenantSuperUser ?? false,
             Priority = entity.Role?.Priority ?? 0,
             IsPermissionLocked = entity.Role?.IsPermissionLocked ?? false,
         };
     }
 
     /// <summary>
-    /// Maps a domain <see cref="AdminRole"/> entity to <see cref="AdminRoleResponse"/> via <see cref="ToDto"/>.
+    /// Maps a domain <see cref="UserRole"/> entity to <see cref="UserRoleResponse"/> via <see cref="ToDto"/>.
     /// </summary>
     public static UserRoleResponse ToResponse(this UserRole entity, SecureIdMapper ids)
     {
@@ -59,7 +59,7 @@ public static partial class UserRoleMaps
             dto.TenantName,
             dto.InheritToChildren,
             dto.ExpiresAt,
-            dto.IsTenantSuperAdmin,
+            dto.IsTenantSuperUser,
             dto.Priority,
             dto.IsPermissionLocked
         );

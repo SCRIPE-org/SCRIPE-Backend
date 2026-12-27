@@ -17,7 +17,7 @@ namespace Entitlements.Application.Commands.Onboarding.UpdateAnswerOption;
 /// Accepted limitation: <c>SublabelEn</c>/<c>SublabelAr</c> are nullable and
 /// <c>UpdateAnswerOptionCommandHandler</c> assigns them unconditionally with no <c>!= null</c>
 /// guard, so a caller restricted from writing either can still send <c>null</c> to silently clear
-/// it -- indistinguishable from ordinary omission. Same trade-off <c>UpdateAdminCommand</c>
+/// it -- indistinguishable from ordinary omission. Same trade-off <c>UpdateUserCommand</c>
 /// documents for its own patch-safe fields.
 /// </remarks>
 /// <summary>

@@ -48,7 +48,7 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
     }
 
     /// <summary>
-    /// Updates configuration and branding settings for the current administrator's tenant or system defaults.
+    /// Updates configuration and branding settings for the current operator's tenant or system defaults.
     /// </summary>
     public async Task<Result> Handle(
         UpdateCurrentTenantSettingsCommand request,
@@ -59,7 +59,7 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
-                "Tenant or system customization settings cannot be modified while impersonating another administrator."
+                "Tenant or system customization settings cannot be modified while impersonating another operator."
             );
         }
 
@@ -68,7 +68,7 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         {
             if (
                 _currentUser.ContextTenantId.HasValue
-                || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                || !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
                 || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.update")
             )
             {
@@ -83,7 +83,7 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
                 );
             }
 
-            // System admin → route saves to system settings
+            // System user → route saves to system settings
             return await HandleSystemSettingsUpdate(request, ct);
         }
 
@@ -125,7 +125,7 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         if (
             TenantSettingsSelfEditGuard.ChangesPlatformOwnedFields(
                 tenant.Settings,
-                request.MaxAdmins,
+                request.MaxUsers,
                 request.MaxRoles,
                 request.MaxSubTenants,
                 request.AuditEnabled,
@@ -135,7 +135,7 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Quota and audit settings can only be changed by a platform administrator or a parent tenant."
+                "Quota and audit settings can only be changed by a platform operator or a parent tenant."
             );
         }
 
@@ -143,8 +143,8 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         var settings = tenant.Settings
             ?? new Identity.Domain.Entities.TenantSettings { TenantId = tenantId.Value };
 
-        if (request.MaxAdmins.HasValue)
-            settings.MaxAdmins = request.MaxAdmins.Value;
+        if (request.MaxUsers.HasValue)
+            settings.MaxUsers = request.MaxUsers.Value;
         if (request.MaxRoles.HasValue)
             settings.MaxRoles = request.MaxRoles.Value;
         if (request.MaxSubTenants.HasValue)
@@ -174,8 +174,8 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
                 request.LoginBrandingJson,
                 request.DashboardThemeJson,
                 request.AllowedLayoutsJson,
-                request.AllowAdminThemeOverride,
-                request.AllowedAdminSettingsJson,
+                request.AllowUserThemeOverride,
+                request.AllowedUserSettingsJson,
                 request.DraftBrandingJson,
                 request.DraftDashboardThemeJson,
                 request.LoginTextOverridesJson,

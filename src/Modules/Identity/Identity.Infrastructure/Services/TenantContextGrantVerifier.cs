@@ -4,48 +4,48 @@ using Identity.Domain.Interfaces;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Verifies current protected-admin state and the exact active Identity grant for a tenant context.
+/// Verifies current protected-user state and the exact active Identity grant for a tenant context.
 /// </summary>
 public sealed class TenantContextGrantVerifier : ITenantContextGrantVerifier
 {
-    private readonly IUserRepository _admins;
+    private readonly IUserRepository _users;
     private readonly IOperationalScopeGrantRepository _grants;
 
     /// <summary>
     /// Initializes a new instance of <see cref="TenantContextGrantVerifier"/>.
     /// </summary>
     public TenantContextGrantVerifier(
-        IUserRepository admins,
+        IUserRepository users,
         IOperationalScopeGrantRepository grants
     )
     {
-        _admins = admins;
+        _users = users;
         _grants = grants;
     }
 
     /// <inheritdoc />
     public async Task<bool> HasActiveGrantAsync(
-        Guid adminId,
+        Guid userId,
         Guid targetTenantId,
         CancellationToken ct = default
     )
     {
-        if (adminId == Guid.Empty || targetTenantId == Guid.Empty)
+        if (userId == Guid.Empty || targetTenantId == Guid.Empty)
             return false;
 
-        var admin = await _admins.GetByIdIgnoreFiltersAsync(adminId, ct);
+        var user = await _users.GetByIdIgnoreFiltersAsync(userId, ct);
         if (
-            admin is null
-            || admin.IsDeleted
-            || !admin.IsActive
-            || !admin.IsProtected
-            || !admin.IsSuperAdmin
-            || admin.TenantId.HasValue
+            user is null
+            || user.IsDeleted
+            || !user.IsActive
+            || !user.IsProtected
+            || !user.IsSuperUser
+            || user.TenantId.HasValue
         )
         {
             return false;
         }
 
-        return await _grants.HasActiveTenantContextGrantAsync(adminId, targetTenantId, ct);
+        return await _grants.HasActiveTenantContextGrantAsync(userId, targetTenantId, ct);
     }
 }

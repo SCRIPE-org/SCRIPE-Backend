@@ -6,13 +6,13 @@ namespace Marketplace.Application.Commands;
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  PAYOUT COMMANDS
-//  All payout commands are platform-admin operations (AdminOnly).
+//  All payout commands are platform-user operations (OperationalUserOnly).
 // ═══════════════════════════════════════════════════════════════════════════════
 
 /// <summary>
 /// Triggers payout processing for a specific developer payout record.
 /// Transitions the payout from Pending → Processing → Completed.
-/// This is a platform-admin action — not exposed to developer self-service.
+/// This is a platform-user action — not exposed to developer self-service.
 /// </summary>
 public sealed record ProcessPayoutCommand(
     /// <summary>The unique identifier of the DeveloperPayout to process.</summary>
@@ -40,7 +40,7 @@ public sealed record ProcessPayoutCommand(
     /// used by <c>DeveloperPayoutDto</c>) so
     /// <see cref="Core.Application.Behaviors.FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/>'s
     /// per-property reflection -- which matches purely by property name against the resolved
-    /// resource's restricted-field set -- can see this write under the same name an admin would
+    /// resource's restricted-field set -- can see this write under the same name a user would
     /// configure a restriction against. Purely additive: the wire-level parameter/property name
     /// (<see cref="ExternalReference"/>) is unchanged, and <see cref="PayoutSettlementExecutor"/>'s
     /// own <c>!string.IsNullOrWhiteSpace(externalReference)</c> guard (already patch-safe, already

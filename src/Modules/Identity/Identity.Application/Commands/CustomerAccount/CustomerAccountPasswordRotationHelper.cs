@@ -18,34 +18,34 @@ namespace Identity.Application.Commands.CustomerAccount;
 /// </summary>
 internal static class CustomerAccountPasswordRotationHelper
 {
-    public static Error? ValidateCustomerAccountHealth(CustomerAccountEntity user, ILocalizer l)
+    public static Error? ValidateCustomerAccountHealth(CustomerAccountEntity customerAccount, ILocalizer l)
     {
-        if (user.Tenant is { IsSuspended: true })
+        if (customerAccount.Tenant is { IsSuspended: true })
         {
             var locKey =
-                user.Tenant.SuspensionType == "Canceled"
+                customerAccount.Tenant.SuspensionType == "Canceled"
                     ? "auth.tenantCanceled"
                     : "auth.tenantSuspended";
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, l[locKey]);
         }
 
-        if (user.Tenant is { IsActive: false } or { IsDeleted: true })
+        if (customerAccount.Tenant is { IsActive: false } or { IsDeleted: true })
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, l["auth.tenantDeactivated"]);
 
-        if (!user.IsActive)
+        if (!customerAccount.IsActive)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, l["auth.accountDeactivated"]);
 
-        if (!user.IsAccountActivated)
+        if (!customerAccount.IsAccountActivated)
             return Error.Unauthorized(
                 ErrorCodes.AccountNotActivated,
                 l["auth.accountNotActivated"]
             );
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+        if (customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow)
         {
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(l, user.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(l, customerAccount.LockoutEnd)
             );
         }
 
@@ -53,7 +53,7 @@ internal static class CustomerAccountPasswordRotationHelper
     }
 
     public static async Task<Result<TokenResponse>> MutateAndRotateSessionAsync(
-        CustomerAccountEntity user,
+        CustomerAccountEntity customerAccount,
         string newPassword,
         PasswordMutationKind kind,
         string? rawRefreshToken,
@@ -67,21 +67,21 @@ internal static class CustomerAccountPasswordRotationHelper
         CancellationToken ct
     )
     {
-        var policyTenantId = user.TenantId != Guid.Empty ? user.TenantId : (Guid?)null;
+        var policyTenantId = customerAccount.TenantId != Guid.Empty ? customerAccount.TenantId : (Guid?)null;
         var validationContext = new PasswordValidationContext(
             TenantId: policyTenantId,
-            Email: user.Email,
-            Username: user.Username,
-            FirstName: user.FirstName,
-            LastName: user.LastName,
-            TenantName: user.Tenant?.Name,
-            TenantCode: user.Tenant?.Code
+            Email: customerAccount.Email,
+            Username: customerAccount.Username,
+            FirstName: customerAccount.FirstName,
+            LastName: customerAccount.LastName,
+            TenantName: customerAccount.Tenant?.Name,
+            TenantCode: customerAccount.Tenant?.Code
         );
 
         var candidateCheck = await passwordMutationService.ValidatePasswordCandidateAsync(
             PasswordPrincipalType.CustomerAccount,
-            user.Id,
-            user.PasswordHash,
+            customerAccount.Id,
+            customerAccount.PasswordHash,
             newPassword,
             policyTenantId,
             validationContext,
@@ -97,7 +97,7 @@ internal static class CustomerAccountPasswordRotationHelper
         if (!string.IsNullOrWhiteSpace(rawRefreshToken))
         {
             var candidate = await refreshTokenRepository.GetByTokenAsync(rawRefreshToken, ct);
-            if (candidate is null || candidate.CustomerAccountId != user.Id || !candidate.IsActive)
+            if (candidate is null || candidate.CustomerAccountId != customerAccount.Id || !candidate.IsActive)
             {
                 return Error.Unauthorized(ErrorCodes.SessionRevoked, l["session.revoked"]);
             }
@@ -109,7 +109,7 @@ internal static class CustomerAccountPasswordRotationHelper
             async txCt =>
             {
                 var mutation = await passwordMutationService.MutateCustomerAccountPasswordAsync(
-                    user,
+                    customerAccount,
                     newPassword,
                     new PasswordMutationOptions(
                         Kind: kind,
@@ -144,7 +144,7 @@ internal static class CustomerAccountPasswordRotationHelper
                 }
 
                 await refreshTokenRepository.RevokeAllForCustomerAccountAsync(
-                    user.Id,
+                    customerAccount.Id,
                     "Password changed — prior sessions revoked (OWASP V3.3.3)",
                     txCt
                 );
@@ -161,18 +161,18 @@ internal static class CustomerAccountPasswordRotationHelper
         var auditDetail = JsonSerializer.Serialize(
             new
             {
-                UserId = user.Id,
-                Username = user.Username,
+                CustomerAccountId = customerAccount.Id,
+                Username = customerAccount.Username,
                 Method = kind.ToString(),
             }
         );
-        var displayName = $"{user.FirstName} {user.LastName}".Trim();
+        var displayName = $"{customerAccount.FirstName} {customerAccount.LastName}".Trim();
         var revokedAt = await passwordMutationService.PublishPasswordChangedSideEffectsAsync(
             PasswordPrincipalType.CustomerAccount,
-            user.Id,
-            user.Email,
-            string.IsNullOrWhiteSpace(displayName) ? user.Username : displayName,
-            user.Username,
+            customerAccount.Id,
+            customerAccount.Email,
+            string.IsNullOrWhiteSpace(displayName) ? customerAccount.Username : displayName,
+            customerAccount.Username,
             kind,
             markRevocationCache: true,
             sendNotificationEmail: true,
@@ -182,7 +182,7 @@ internal static class CustomerAccountPasswordRotationHelper
 
         var session = await sessionIssuerService.IssueCustomerAccountSessionAsync(
             new CustomerAccountSessionIssueRequest(
-                CustomerAccount: user,
+                CustomerAccount: customerAccount,
                 StaySignedIn: existingToken?.StaySignedIn ?? false,
                 DeviceInfo: deviceInfo ?? existingToken?.DeviceInfo,
                 IpAddress: ipAddress ?? existingToken?.IpAddress,

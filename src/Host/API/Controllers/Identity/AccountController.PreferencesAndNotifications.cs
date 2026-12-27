@@ -91,13 +91,13 @@ public sealed partial class AccountController
         );
 
     /// <summary>
-    /// Marks a specific notification entry as read for the current administrator.
+    /// Marks a specific notification entry as read for the current operator.
     /// </summary>
     [HttpPatch("notifications/{id}/read")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> MarkNotificationAsRead(string id, CancellationToken ct)
     {
-        if (!TryGetAdminId(out var userId))
+        if (!TryGetUserId(out var userId))
             return Unauthorized();
 
         var result = await _sender.Send(
@@ -114,13 +114,13 @@ public sealed partial class AccountController
     }
 
     /// <summary>
-    /// Marks all notifications as read for the current administrator.
+    /// Marks all notifications as read for the current operator.
     /// </summary>
     [HttpPatch("notifications/read-all")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> MarkAllNotificationsAsRead(CancellationToken ct)
     {
-        if (!TryGetAdminId(out var userId))
+        if (!TryGetUserId(out var userId))
             return Unauthorized();
 
         var result = await _sender.Send(
@@ -137,13 +137,13 @@ public sealed partial class AccountController
     }
 
     /// <summary>
-    /// Deletes a specific notification item owned by the current administrator.
+    /// Deletes a specific notification item owned by the current operator.
     /// </summary>
     [HttpDelete("notifications/{id}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteNotificationItem(string id, CancellationToken ct)
     {
-        if (!TryGetAdminId(out var userId))
+        if (!TryGetUserId(out var userId))
             return Unauthorized();
 
         var result = await _sender.Send(

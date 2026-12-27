@@ -9,7 +9,7 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Connect.GetConnectAccounts;
 
 /// <summary>
-/// Returns paginated list of all Connect accounts (platform admin view).
+/// Returns paginated list of all Connect accounts (platform user view).
 /// </summary>
 public sealed class GetConnectAccountsQueryHandler
     : IRequestHandler<GetConnectAccountsQuery, Result<PagedResult<ConnectAccountListResponse>>>

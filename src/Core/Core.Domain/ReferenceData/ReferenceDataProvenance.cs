@@ -6,8 +6,8 @@ namespace Core.Domain.ReferenceData;
 ///
 /// <para>
 /// <b>Constants rather than prose, because two things read them.</b> The seeder writes the
-/// revision string into each platform option set's <c>Description</c>, so an administrator looking
-/// at a country list in the admin surface can see which CLDR release produced it without opening
+/// revision string into each platform option set's <c>Description</c>, so an operator looking
+/// at a country list in the user surface can see which CLDR release produced it without opening
 /// the repository. And the integrity tests assert against these values, so bumping a catalog
 /// without bumping its revision fails the build rather than shipping a list that lies about its
 /// own provenance.
