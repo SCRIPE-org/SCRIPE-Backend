@@ -1,10 +1,10 @@
 namespace Entitlements.Application.DTOs.Onboarding;
 
 /// <summary>
-/// Admin-facing list-item response DTO for a RecommendationRule.
+/// User-facing list-item response DTO for a RecommendationRule.
 /// Used in paginated list responses.
 /// </summary>
-public sealed record AdminRecommendationRuleListResponse(
+public sealed record UserRecommendationRuleListResponse(
     string Id,
     string Name,
     string? EditionCategoryId,

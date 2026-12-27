@@ -1,10 +1,10 @@
 namespace Entitlements.Application.DTOs.Onboarding;
 
 /// <summary>
-/// Admin-facing full-detail response DTO for an OnboardingQuestion.
+/// User-facing full-detail response DTO for an OnboardingQuestion.
 /// Includes all fields and the full list of answer options.
 /// </summary>
-public sealed record AdminOnboardingQuestionResponse(
+public sealed record UserOnboardingQuestionResponse(
     string Id,
     string Key,
     string? EditionCategoryId,
@@ -24,5 +24,5 @@ public sealed record AdminOnboardingQuestionResponse(
     bool IsActive,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
-    IReadOnlyList<AdminAnswerOptionResponse> Options
+    IReadOnlyList<UserAnswerOptionResponse> Options
 );

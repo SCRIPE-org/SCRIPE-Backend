@@ -15,7 +15,7 @@ namespace Entitlements.Application.Commands.Subscriptions.ResyncTenantPermission
 
 /// <summary>
 /// Handler for ResyncTenantPermissionsCommand — re-publishes SubscriptionChangedEvent
-/// to force Identity module to resync TenantPermissions and super admin role permissions.
+/// to force Identity module to resync TenantPermissions and super user role permissions.
 /// Used for data backfill on older tenants that were created before the permission sync fix.
 /// </summary>
 public sealed class ResyncTenantPermissionsCommandHandler
@@ -99,7 +99,7 @@ public sealed class ResyncTenantPermissionsCommandHandler
             _featureRepo,
             _featureCache,
             _publisher,
-            assignedByAdminId: _currentUser.Id ?? Guid.Empty,
+            assignedByUserId: _currentUser.Id ?? Guid.Empty,
             updatedEdition: edition,
             fallbackSubscription: subscription,
             ct: ct

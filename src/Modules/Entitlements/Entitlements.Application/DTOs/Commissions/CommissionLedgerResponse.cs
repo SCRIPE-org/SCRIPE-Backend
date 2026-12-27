@@ -11,7 +11,7 @@ public record CommissionLedgerResponse(
     Guid Id,
     Guid TenantId,
     // Only present for post-billing (PayPal/Paymob) entries
-    Guid? UserSubscriptionId,
+    Guid? CustomerAccountSubscriptionId,
     Guid? PaymentTransactionId,
     Guid? CommissionInvoiceId,
     // Gateway identification

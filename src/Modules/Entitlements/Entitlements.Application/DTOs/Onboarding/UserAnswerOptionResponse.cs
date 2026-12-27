@@ -1,10 +1,10 @@
 namespace Entitlements.Application.DTOs.Onboarding;
 
 /// <summary>
-/// Admin-facing response DTO for an OnboardingAnswerOption.
-/// Returned as part of the AdminOnboardingQuestionResponse.
+/// User-facing response DTO for an OnboardingAnswerOption.
+/// Returned as part of the UserOnboardingQuestionResponse.
 /// </summary>
-public sealed record AdminAnswerOptionResponse(
+public sealed record UserAnswerOptionResponse(
     string Id,
     string Value,
     string LabelEn,

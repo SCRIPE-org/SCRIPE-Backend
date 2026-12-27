@@ -1,9 +1,9 @@
 namespace Entitlements.Application.DTOs.Onboarding;
 
 /// <summary>
-/// Request DTO for an answer option submitted by an admin when creating or updating an OnboardingQuestion.
+/// Request DTO for an answer option submitted by a user when creating or updating an OnboardingQuestion.
 /// </summary>
-public sealed record AdminAnswerOptionRequest(
+public sealed record UserAnswerOptionRequest(
     string Value,
     string LabelEn,
     string LabelAr,

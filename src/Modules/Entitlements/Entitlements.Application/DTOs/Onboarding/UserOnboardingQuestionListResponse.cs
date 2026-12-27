@@ -1,10 +1,10 @@
 namespace Entitlements.Application.DTOs.Onboarding;
 
 /// <summary>
-/// Admin-facing list-item response DTO for an OnboardingQuestion.
+/// User-facing list-item response DTO for an OnboardingQuestion.
 /// Used in paginated list responses — does not include the full options list.
 /// </summary>
-public sealed record AdminOnboardingQuestionListResponse(
+public sealed record UserOnboardingQuestionListResponse(
     string Id,
     string Key,
     string? EditionCategoryId,
