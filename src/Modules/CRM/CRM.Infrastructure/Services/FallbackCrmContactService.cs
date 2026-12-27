@@ -4,12 +4,12 @@ namespace CRM.Infrastructure.Services;
 
 /// <summary>
 /// Safe fallback stub for ICrmContactDirectoryReadService and ICrmContactDirectoryWriteFacade when running
-/// CRM in isolated unit testing environments where PartyKernel is not registered.
+/// CRM in isolated unit testing environments where Contacts is not registered.
 /// </summary>
-public sealed class FallbackCrmPartyService : ICrmContactDirectoryReadService, ICrmContactDirectoryWriteFacade
+public sealed class FallbackCrmContactService : ICrmContactDirectoryReadService, ICrmContactDirectoryWriteFacade
 {
     public Task<CrmContactMaskedSummaryDto?> GetContactSummaryAsync(
-        Guid partyId,
+        Guid canonicalContactId,
         CancellationToken cancellationToken = default
     )
     {
@@ -17,7 +17,7 @@ public sealed class FallbackCrmPartyService : ICrmContactDirectoryReadService, I
     }
 
     public Task<IReadOnlyList<CrmContactPointDto>> GetContactPointsAsync(
-        Guid partyId,
+        Guid canonicalContactId,
         CancellationToken cancellationToken = default
     )
     {
@@ -27,7 +27,7 @@ public sealed class FallbackCrmPartyService : ICrmContactDirectoryReadService, I
     }
 
     public Task<IReadOnlyList<CrmContactDatedRelationshipDto>> GetContactRelationshipsAsync(
-        Guid partyId,
+        Guid canonicalContactId,
         CancellationToken cancellationToken = default
     )
     {
@@ -66,7 +66,7 @@ public sealed class FallbackCrmPartyService : ICrmContactDirectoryReadService, I
     }
 
     public Task EnsureContactPointAsync(
-        Guid partyId,
+        Guid canonicalContactId,
         string kind,
         string value,
         bool isPrimary,
@@ -77,8 +77,8 @@ public sealed class FallbackCrmPartyService : ICrmContactDirectoryReadService, I
     }
 
     public Task EnsureRelationshipAsync(
-        Guid sourcePartyId,
-        Guid targetPartyId,
+        Guid sourceContactId,
+        Guid targetContactId,
         string relationshipKind,
         CancellationToken cancellationToken = default
     )
@@ -99,12 +99,12 @@ public sealed class FallbackCrmPartyService : ICrmContactDirectoryReadService, I
     }
 
     public Task<IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto>> GetContactSummariesAsync(
-        IReadOnlyCollection<Guid> partyIds,
+        IReadOnlyCollection<Guid> canonicalContactIds,
         CancellationToken cancellationToken = default
-    ) => GetContactSummariesBatchAsync(partyIds, cancellationToken);
+    ) => GetContactSummariesBatchAsync(canonicalContactIds, cancellationToken);
 
     public Task<IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto>> GetContactSummariesBatchAsync(
-        IReadOnlyCollection<Guid> partyIds,
+        IReadOnlyCollection<Guid> canonicalContactIds,
         CancellationToken cancellationToken = default
     ) =>
         Task.FromResult<IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto>>(
@@ -114,11 +114,11 @@ public sealed class FallbackCrmPartyService : ICrmContactDirectoryReadService, I
     public Task<
         IReadOnlyDictionary<Guid, IReadOnlyList<CrmContactPointDto>>
     > GetContactPointsBatchAsync(
-        IReadOnlyCollection<Guid> partyIds,
+        IReadOnlyCollection<Guid> canonicalContactIds,
         CancellationToken cancellationToken = default
     )
     {
-        IReadOnlyDictionary<Guid, IReadOnlyList<CrmContactPointDto>> result = partyIds
+        IReadOnlyDictionary<Guid, IReadOnlyList<CrmContactPointDto>> result = canonicalContactIds
             .Where(id => id != Guid.Empty)
             .Distinct()
             .ToDictionary(
@@ -130,7 +130,7 @@ public sealed class FallbackCrmPartyService : ICrmContactDirectoryReadService, I
 
     public Task<IReadOnlyList<Guid>> SearchContactIdsAsync(
         string searchTerm,
-        string? partyKind = null,
+        string? canonicalContactKind = null,
         bool includeDisplayName = true,
         bool includeEmail = true,
         bool includePhone = true,
@@ -149,7 +149,7 @@ public sealed class FallbackCrmPartyService : ICrmContactDirectoryReadService, I
     ) => Task.CompletedTask;
 
     public Task<CrmContactBatchMatchResult?> ResolveContactIdsBatchAsync(
-        string partyKind,
+        string canonicalContactKind,
         IReadOnlyCollection<string> names,
         IReadOnlyCollection<string> emails,
         CancellationToken cancellationToken = default
