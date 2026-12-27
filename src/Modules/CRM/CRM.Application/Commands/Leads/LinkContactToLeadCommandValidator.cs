@@ -3,11 +3,11 @@ using FluentValidation;
 namespace CRM.Application.Commands.Leads;
 
 /// <summary>
-/// FluentValidation validator for <see cref="LinkPartyToLeadCommand"/>.
+/// FluentValidation validator for <see cref="LinkContactToLeadCommand"/>.
 /// </summary>
-public sealed class LinkPartyToLeadCommandValidator : AbstractValidator<LinkPartyToLeadCommand>
+public sealed class LinkContactToLeadCommandValidator : AbstractValidator<LinkContactToLeadCommand>
 {
-    public LinkPartyToLeadCommandValidator()
+    public LinkContactToLeadCommandValidator()
     {
         RuleFor(x => x.LeadId).NotEmpty().WithMessage("Lead ID is required.");
 

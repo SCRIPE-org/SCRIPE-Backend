@@ -14,45 +14,45 @@ using CRM.Domain.Interfaces;
 namespace CRM.Application.Commands.Leads;
 
 /// <summary>
-/// Handler for <see cref="LinkPartyToLeadCommand"/> that links canonical PartyKernel organization and person records to a CRM lead.
+/// Handler for <see cref="LinkContactToLeadCommand"/> that links canonical Contacts organization and person records to a CRM lead.
 /// </summary>
-public sealed partial class LinkPartyToLeadCommandHandler
-    : IRequestHandler<LinkPartyToLeadCommand, Result<CrmLeadDto>>
+public sealed partial class LinkContactToLeadCommandHandler
+    : IRequestHandler<LinkContactToLeadCommand, Result<CrmLeadDto>>
 {
     private readonly ICrmLeadRepository _leadRepository;
-    private readonly ICrmAccountPartyRefRepository _accountPartyRefRepository;
-    private readonly ICrmContactPartyRefRepository _contactPartyRefRepository;
-    private readonly ICrmPartyOperationCorrelationRepository _correlationRepository;
+    private readonly ICrmAccountContactRefRepository _accountContactRefRepository;
+    private readonly ICrmPersonContactRefRepository _personContactRefRepository;
+    private readonly ICrmContactOperationCorrelationRepository _correlationRepository;
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICrmIdempotencyStore _idempotencyStore;
     private readonly ICurrentUser _currentUser;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
-    private readonly ICrmContactDirectoryReadService _partyReadService;
-    private readonly ICrmContactDirectoryWriteFacade _partyWriteFacade;
+    private readonly ICrmContactDirectoryReadService _contactReadService;
+    private readonly ICrmContactDirectoryWriteFacade _contactWriteFacade;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="LinkPartyToLeadCommandHandler"/> class.
+    /// Initializes a new instance of the <see cref="LinkContactToLeadCommandHandler"/> class.
     /// </summary>
-    public LinkPartyToLeadCommandHandler(
+    public LinkContactToLeadCommandHandler(
         ICrmLeadRepository leadRepository,
-        ICrmAccountPartyRefRepository accountPartyRefRepository,
-        ICrmContactPartyRefRepository contactPartyRefRepository,
-        ICrmPartyOperationCorrelationRepository correlationRepository,
+        ICrmAccountContactRefRepository accountContactRefRepository,
+        ICrmPersonContactRefRepository personContactRefRepository,
+        ICrmContactOperationCorrelationRepository correlationRepository,
         ICRMUnitOfWork unitOfWork,
         ICrmIdempotencyStore idempotencyStore,
         ICurrentUser currentUser,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
-        ICrmContactDirectoryReadService partyReadService,
-        ICrmContactDirectoryWriteFacade partyWriteFacade
+        ICrmContactDirectoryReadService contactReadService,
+        ICrmContactDirectoryWriteFacade contactWriteFacade
     )
     {
         _leadRepository = leadRepository;
-        _accountPartyRefRepository = accountPartyRefRepository;
-        _contactPartyRefRepository = contactPartyRefRepository;
+        _accountContactRefRepository = accountContactRefRepository;
+        _personContactRefRepository = personContactRefRepository;
         _correlationRepository = correlationRepository;
         _unitOfWork = unitOfWork;
         _idempotencyStore = idempotencyStore;
@@ -60,15 +60,15 @@ public sealed partial class LinkPartyToLeadCommandHandler
         _visibilityPolicy = visibilityPolicy;
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
-        _partyReadService = partyReadService;
-        _partyWriteFacade = partyWriteFacade;
+        _contactReadService = contactReadService;
+        _contactWriteFacade = contactWriteFacade;
     }
 
     /// <summary>
-    /// Executes the party linkage workflow with optimistic concurrency and idempotency protection.
+    /// Executes the contact linkage workflow with optimistic concurrency and idempotency protection.
     /// </summary>
     public async Task<Result<CrmLeadDto>> Handle(
-        LinkPartyToLeadCommand request,
+        LinkContactToLeadCommand request,
         CancellationToken ct
     )
     {
@@ -91,7 +91,7 @@ public sealed partial class LinkPartyToLeadCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.leads.qualify")
+            !_currentUser.IsSystemProtectedUser && !_currentUser.HasPermission("crm.leads.qualify")
         )
         {
             return Error.Forbidden(
@@ -127,7 +127,7 @@ public sealed partial class LinkPartyToLeadCommandHandler
 
         var existingReceipt = await _idempotencyStore.GetReceiptAsync(
             tenantId.Value,
-            "crm.leads.link-party",
+            "crm.leads.link-contact",
             idempotencyKeyHash,
             ct
         );
@@ -208,11 +208,11 @@ public sealed partial class LinkPartyToLeadCommandHandler
             }
         }
 
-        var (partyResolveError, organizationPartyId, personPartyId) =
-            await ResolveAndCreatePartiesIfRequestedAsync(lead, request, ct);
-        if (partyResolveError is not null)
+        var (contactResolveError, organizationContactId, personContactId) =
+            await ResolveAndCreateContactsIfRequestedAsync(lead, request, ct);
+        if (contactResolveError is not null)
         {
-            return partyResolveError;
+            return contactResolveError;
         }
 
         Guid? accountId = null;
@@ -231,7 +231,7 @@ public sealed partial class LinkPartyToLeadCommandHandler
                 await CRM.Application.Common.CrmReferenceValidationHelper.ResolveTenantAccountAsync(
                     tenantId.Value,
                     decryptedAcc.Value,
-                    _accountPartyRefRepository,
+                    _accountContactRefRepository,
                     ct
                 );
             if (verifiedAccount.IsFailure)
@@ -241,17 +241,17 @@ public sealed partial class LinkPartyToLeadCommandHandler
             accountId = verifiedAccount.Value.AccountId;
         }
 
-        accountId = await EnsurePartyRefsAndCorrelationsAsync(
+        accountId = await EnsureContactRefsAndCorrelationsAsync(
             lead,
-            organizationPartyId,
-            personPartyId,
+            organizationContactId,
+            personContactId,
             accountId,
             tenantId.Value,
             callerUserId.Value,
             ct
         );
 
-        lead.LinkParty(organizationPartyId, personPartyId, accountId ?? lead.AccountId);
+        lead.LinkContact(organizationContactId, personContactId, accountId ?? lead.AccountId);
 
         var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
             "crm.leads",
@@ -263,7 +263,7 @@ public sealed partial class LinkPartyToLeadCommandHandler
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId.Value,
-            OperationKey = "crm.leads.link-party",
+            OperationKey = "crm.leads.link-contact",
             IdempotencyKeyHash = idempotencyKeyHash,
             PayloadHash = payloadHash,
             TargetEntityId = lead.Id,
@@ -281,7 +281,7 @@ public sealed partial class LinkPartyToLeadCommandHandler
                 _unitOfWork,
                 _idempotencyStore,
                 tenantId.Value,
-                "crm.leads.link-party",
+                "crm.leads.link-contact",
                 idempotencyKeyHash,
                 payloadHash,
                 ct

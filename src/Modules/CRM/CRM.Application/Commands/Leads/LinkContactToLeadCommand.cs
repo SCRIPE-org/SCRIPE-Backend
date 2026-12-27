@@ -5,14 +5,14 @@ using CRM.Application.DTOs.Leads;
 namespace CRM.Application.Commands.Leads;
 
 /// <summary>
-/// Command to link a PartyKernel party (Person and/or Organization) to a CRM Lead.
+/// Command to link a Contacts contact (Person and/or Organization) to a CRM Lead.
 /// </summary>
-public sealed record LinkPartyToLeadCommand(
+public sealed record LinkContactToLeadCommand(
     string LeadId,
-    string? OrganizationPartyId = null,
-    string? PersonPartyId = null,
+    string? OrganizationContactId = null,
+    string? PersonContactId = null,
     string? AccountId = null,
-    bool CreateMissingParties = true,
+    bool CreateMissingContacts = true,
     string ExpectedRowVersion = "",
     string IdempotencyKey = ""
 )

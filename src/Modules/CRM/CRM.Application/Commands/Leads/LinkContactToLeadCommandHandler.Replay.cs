@@ -10,9 +10,9 @@ using CRM.Domain.Enums;
 namespace CRM.Application.Commands.Leads;
 
 /// <summary>
-/// Replay and payload hashing helpers for <see cref="LinkPartyToLeadCommandHandler"/>.
+/// Replay and payload hashing helpers for <see cref="LinkContactToLeadCommandHandler"/>.
 /// </summary>
-public sealed partial class LinkPartyToLeadCommandHandler
+public sealed partial class LinkContactToLeadCommandHandler
 {
     private async Task<Result<CrmLeadDto>> BuildReplayResponseAsync(
         CrmIdempotencyReceipt existingReceipt,
@@ -56,15 +56,15 @@ public sealed partial class LinkPartyToLeadCommandHandler
         );
     }
 
-    private static string ComputePayloadHash(LinkPartyToLeadCommand request)
+    private static string ComputePayloadHash(LinkContactToLeadCommand request)
     {
         var canonical = new
         {
             request.LeadId,
-            request.OrganizationPartyId,
-            request.PersonPartyId,
+            request.OrganizationContactId,
+            request.PersonContactId,
             request.AccountId,
-            request.CreateMissingParties,
+            request.CreateMissingContacts,
         };
         var json = JsonSerializer.Serialize(canonical);
         return ComputeSha256(json);

@@ -10,29 +10,29 @@ using CRM.Domain.Enums;
 namespace CRM.Application.Commands.Leads;
 
 /// <summary>
-/// Party resolution, correlation tracking, idempotent replay, and payload hashing helpers for <see cref="LinkPartyToLeadCommandHandler"/>.
+/// Contact resolution, correlation tracking, idempotent replay, and payload hashing helpers for <see cref="LinkContactToLeadCommandHandler"/>.
 /// </summary>
-public sealed partial class LinkPartyToLeadCommandHandler
+public sealed partial class LinkContactToLeadCommandHandler
 {
     private async Task<(
         Error? Error,
-        Guid? OrganizationPartyId,
-        Guid? PersonPartyId
-    )> ResolveAndCreatePartiesIfRequestedAsync(
+        Guid? OrganizationContactId,
+        Guid? PersonContactId
+    )> ResolveAndCreateContactsIfRequestedAsync(
         CrmLead lead,
-        LinkPartyToLeadCommand request,
+        LinkContactToLeadCommand request,
         CancellationToken ct
     )
     {
-        Guid? organizationPartyId = null;
-        Guid? personPartyId = null;
+        Guid? organizationContactId = null;
+        Guid? personContactId = null;
 
-        if (!string.IsNullOrWhiteSpace(request.OrganizationPartyId))
+        if (!string.IsNullOrWhiteSpace(request.OrganizationContactId))
         {
-            var decryptedOrg = _idEncryption.TryDecrypt(request.OrganizationPartyId);
+            var decryptedOrg = _idEncryption.TryDecrypt(request.OrganizationContactId);
             if (decryptedOrg.HasValue && decryptedOrg.Value != Guid.Empty)
             {
-                var summary = await _partyReadService.GetContactSummaryAsync(decryptedOrg.Value, ct);
+                var summary = await _contactReadService.GetContactSummaryAsync(decryptedOrg.Value, ct);
                 if (summary == null)
                 {
                     return (
@@ -44,16 +44,16 @@ public sealed partial class LinkPartyToLeadCommandHandler
                         null
                     );
                 }
-                organizationPartyId = decryptedOrg.Value;
+                organizationContactId = decryptedOrg.Value;
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(request.PersonPartyId))
+        if (!string.IsNullOrWhiteSpace(request.PersonContactId))
         {
-            var decryptedPerson = _idEncryption.TryDecrypt(request.PersonPartyId);
+            var decryptedPerson = _idEncryption.TryDecrypt(request.PersonContactId);
             if (decryptedPerson.HasValue && decryptedPerson.Value != Guid.Empty)
             {
-                var summary = await _partyReadService.GetContactSummaryAsync(
+                var summary = await _contactReadService.GetContactSummaryAsync(
                     decryptedPerson.Value,
                     ct
                 );
@@ -68,11 +68,11 @@ public sealed partial class LinkPartyToLeadCommandHandler
                         null
                     );
                 }
-                personPartyId = decryptedPerson.Value;
+                personContactId = decryptedPerson.Value;
             }
         }
 
-        if (request.CreateMissingParties)
+        if (request.CreateMissingContacts)
         {
             var orgName =
                 !string.IsNullOrWhiteSpace(lead.SubmissionCompanyName)
@@ -88,31 +88,31 @@ public sealed partial class LinkPartyToLeadCommandHandler
                     ? $"{lead.FirstName} {lead.LastName}".Trim()
                 : null;
 
-            if (!organizationPartyId.HasValue && !string.IsNullOrWhiteSpace(orgName))
+            if (!organizationContactId.HasValue && !string.IsNullOrWhiteSpace(orgName))
             {
-                organizationPartyId = await _partyWriteFacade.EnsureOrganizationContactAsync(
+                organizationContactId = await _contactWriteFacade.EnsureOrganizationContactAsync(
                     orgName,
                     null,
                     ct
                 );
             }
 
-            if (!personPartyId.HasValue && !string.IsNullOrWhiteSpace(personName))
+            if (!personContactId.HasValue && !string.IsNullOrWhiteSpace(personName))
             {
-                personPartyId = await _partyWriteFacade.EnsurePersonContactAsync(
+                personContactId = await _contactWriteFacade.EnsurePersonContactAsync(
                     personName,
                     null,
                     ct
                 );
             }
 
-            var targetPartyId = personPartyId ?? organizationPartyId;
-            if (targetPartyId.HasValue)
+            var targetContactId = personContactId ?? organizationContactId;
+            if (targetContactId.HasValue)
             {
                 if (!string.IsNullOrWhiteSpace(lead.Email))
                 {
-                    await _partyWriteFacade.EnsureContactPointAsync(
-                        targetPartyId.Value,
+                    await _contactWriteFacade.EnsureContactPointAsync(
+                        targetContactId.Value,
                         "Email",
                         lead.Email,
                         true,
@@ -121,8 +121,8 @@ public sealed partial class LinkPartyToLeadCommandHandler
                 }
                 if (!string.IsNullOrWhiteSpace(lead.Phone))
                 {
-                    await _partyWriteFacade.EnsureContactPointAsync(
-                        targetPartyId.Value,
+                    await _contactWriteFacade.EnsureContactPointAsync(
+                        targetContactId.Value,
                         "Phone",
                         lead.Phone,
                         false,
@@ -131,36 +131,36 @@ public sealed partial class LinkPartyToLeadCommandHandler
                 }
             }
 
-            if (organizationPartyId.HasValue && personPartyId.HasValue)
+            if (organizationContactId.HasValue && personContactId.HasValue)
             {
-                await _partyWriteFacade.EnsureRelationshipAsync(
-                    personPartyId.Value,
-                    organizationPartyId.Value,
+                await _contactWriteFacade.EnsureRelationshipAsync(
+                    personContactId.Value,
+                    organizationContactId.Value,
                     "PrimaryContact",
                     ct
                 );
             }
         }
 
-        return (null, organizationPartyId, personPartyId);
+        return (null, organizationContactId, personContactId);
     }
 
-    private async Task<Guid?> EnsurePartyRefsAndCorrelationsAsync(
+    private async Task<Guid?> EnsureContactRefsAndCorrelationsAsync(
         CrmLead lead,
-        Guid? organizationPartyId,
-        Guid? personPartyId,
+        Guid? organizationContactId,
+        Guid? personContactId,
         Guid? accountId,
         Guid tenantId,
         Guid callerUserId,
         CancellationToken ct
     )
     {
-        if (organizationPartyId.HasValue)
+        if (organizationContactId.HasValue)
         {
             if (!accountId.HasValue)
             {
-                var existingAccount = await _accountPartyRefRepository.GetByPartyIdAsync(
-                    organizationPartyId.Value,
+                var existingAccount = await _accountContactRefRepository.GetByContactIdAsync(
+                    organizationContactId.Value,
                     ct
                 );
                 if (existingAccount != null)
@@ -169,16 +169,16 @@ public sealed partial class LinkPartyToLeadCommandHandler
                 }
                 else
                 {
-                    var newAccount = new CrmAccountPartyRef
+                    var newAccount = new CrmAccountContactRef
                     {
                         Id = Guid.NewGuid(),
                         TenantId = tenantId,
-                        PartyId = organizationPartyId.Value,
-                        PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                        CanonicalContactId = organizationContactId.Value,
+                        ContactTypeSnapshot = ContactTypeSnapshot.Organization,
                         OwnerUserId = lead.OwnerUserId ?? callerUserId,
                         OwnerTeamId = lead.OwnerTeamId,
                     };
-                    await _accountPartyRefRepository.AddAsync(newAccount, ct);
+                    await _accountContactRefRepository.AddAsync(newAccount, ct);
                     accountId = newAccount.Id;
                 }
             }
@@ -186,31 +186,31 @@ public sealed partial class LinkPartyToLeadCommandHandler
             var hasOrgCorrelation = await _correlationRepository.ExistsAsync(
                 "crm.lead",
                 lead.Id,
-                organizationPartyId.Value,
-                "OrganizationPartyLink",
+                organizationContactId.Value,
+                "OrganizationContactLink",
                 ct
             );
 
             if (!hasOrgCorrelation)
             {
-                var orgCorrelation = new CrmPartyOperationCorrelation
+                var orgCorrelation = new CrmContactOperationCorrelation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     CrmEntityType = "crm.lead",
                     CrmEntityId = lead.Id,
-                    PartyId = organizationPartyId.Value,
-                    CorrelationKind = "OrganizationPartyLink",
+                    CanonicalContactId = organizationContactId.Value,
+                    CorrelationKind = "OrganizationContactLink",
                     CorrelatedAtUtc = DateTime.UtcNow,
                 };
                 await _correlationRepository.AddAsync(orgCorrelation, ct);
             }
         }
 
-        if (personPartyId.HasValue)
+        if (personContactId.HasValue)
         {
-            var existingContact = await _contactPartyRefRepository.GetByPersonPartyIdAsync(
-                personPartyId.Value,
+            var existingContact = await _personContactRefRepository.GetByPersonContactIdAsync(
+                personContactId.Value,
                 ct
             );
             if (existingContact != null)
@@ -219,38 +219,38 @@ public sealed partial class LinkPartyToLeadCommandHandler
             }
             else
             {
-                var newContact = new CrmContactPartyRef
+                var newContact = new CrmPersonContactRef
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PersonPartyId = personPartyId.Value,
+                    PersonContactId = personContactId.Value,
                     PrimaryAccountId = accountId ?? lead.AccountId,
                     JobTitleSnapshot = null,
                     OwnerUserId = lead.OwnerUserId ?? callerUserId,
                     OwnerTeamId = lead.OwnerTeamId,
                 };
-                await _contactPartyRefRepository.AddAsync(newContact, ct);
+                await _personContactRefRepository.AddAsync(newContact, ct);
                 lead.ConvertedContactId = newContact.Id;
             }
 
             var hasPersonCorrelation = await _correlationRepository.ExistsAsync(
                 "crm.lead",
                 lead.Id,
-                personPartyId.Value,
-                "PersonPartyLink",
+                personContactId.Value,
+                "PersonContactLink",
                 ct
             );
 
             if (!hasPersonCorrelation)
             {
-                var personCorrelation = new CrmPartyOperationCorrelation
+                var personCorrelation = new CrmContactOperationCorrelation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     CrmEntityType = "crm.lead",
                     CrmEntityId = lead.Id,
-                    PartyId = personPartyId.Value,
-                    CorrelationKind = "PersonPartyLink",
+                    CanonicalContactId = personContactId.Value,
+                    CorrelationKind = "PersonContactLink",
                     CorrelatedAtUtc = DateTime.UtcNow,
                 };
                 await _correlationRepository.AddAsync(personCorrelation, ct);

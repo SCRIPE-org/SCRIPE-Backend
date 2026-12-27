@@ -10,7 +10,7 @@ namespace CRM.Application.Commands.Leads;
 /// <summary>
 /// Owner/team validation, entity construction, and quota reservation helper for <see cref="CreateLeadCommandHandler"/>.
 /// </summary>
-internal static class CreateLeadPartyResolutionHelper
+internal static class CreateLeadContactResolutionHelper
 {
     public static async Task<
         Result<(Guid OwnerUserId, Guid? OwnerTeamId)>
@@ -37,7 +37,7 @@ internal static class CreateLeadPartyResolutionHelper
 
             if (
                 decryptedOwner.Value != callerUserId
-                && !currentUser.IsSystemProtectedAdmin
+                && !currentUser.IsSystemProtectedUser
                 && !currentUser.HasPermission("crm.records.assign")
             )
             {

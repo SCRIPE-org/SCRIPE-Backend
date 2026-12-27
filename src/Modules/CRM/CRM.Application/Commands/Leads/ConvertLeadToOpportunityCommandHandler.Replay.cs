@@ -36,7 +36,7 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.opportunities.create")
         )
         {

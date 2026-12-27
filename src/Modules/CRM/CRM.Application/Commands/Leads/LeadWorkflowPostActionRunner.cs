@@ -245,7 +245,7 @@ internal static class LeadWorkflowPostActionRunner
                 LeadId = lead.Id,
                 OpportunityId = lead.ConvertedOpportunityId,
                 AccountId = lead.AccountId,
-                PartyId = lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId,
+                CanonicalContactId = lead.VerifiedContactId ?? lead.OrganizationContactId ?? lead.PersonContactId,
                 ActivityKind = SalesActivityKind.FollowUpLinked,
                 Summary = taskSubject,
                 BodyText = activityBody,
@@ -321,7 +321,7 @@ internal static class LeadWorkflowPostActionRunner
                 LeadId = lead.Id,
                 OpportunityId = lead.ConvertedOpportunityId,
                 AccountId = lead.AccountId,
-                PartyId = lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId,
+                CanonicalContactId = lead.VerifiedContactId ?? lead.OrganizationContactId ?? lead.PersonContactId,
                 ActivityKind = SalesActivityKind.StageMoved,
                 Summary = $"Workflow event emitted: {evalResult.DomainEventToEmit}",
                 BodyText =
