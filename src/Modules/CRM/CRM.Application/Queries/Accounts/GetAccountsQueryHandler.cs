@@ -15,28 +15,28 @@ using CRM.Domain.Interfaces;
 namespace CRM.Application.Queries.Accounts;
 
 /// <summary>
-/// Handles <see cref="GetAccountsQuery"/> with D4 visibility filtering and PartyKernel summary hydration.
+/// Handles <see cref="GetAccountsQuery"/> with D4 visibility filtering and Contacts summary hydration.
 /// </summary>
 public sealed class GetAccountsQueryHandler
     : IRequestHandler<GetAccountsQuery, Result<PagedResult<CrmAccountDto>>>
 {
-    private readonly ICrmAccountPartyRefRepository _accountRepository;
-    private readonly ICrmContactPartyRefRepository _contactRepository;
+    private readonly ICrmAccountContactRefRepository _accountRepository;
+    private readonly ICrmPersonContactRefRepository _contactRepository;
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICrmContactDirectoryReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _contactReadService;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetAccountsQueryHandler(
-        ICrmAccountPartyRefRepository accountRepository,
-        ICrmContactPartyRefRepository contactRepository,
+        ICrmAccountContactRefRepository accountRepository,
+        ICrmPersonContactRefRepository contactRepository,
         ICrmOpportunityRepository opportunityRepository,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmContactDirectoryReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
@@ -46,7 +46,7 @@ public sealed class GetAccountsQueryHandler
         _visibilityPolicy = visibilityPolicy;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
-        _partyReadService = partyReadService;
+        _contactReadService = contactReadService;
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
@@ -74,7 +74,7 @@ public sealed class GetAccountsQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.accounts.read")
+            !_currentUser.IsSystemProtectedUser && !_currentUser.HasPermission("crm.accounts.read")
         )
         {
             return Error.Forbidden(
@@ -93,7 +93,7 @@ public sealed class GetAccountsQueryHandler
             ct
         );
 
-        var visibilityPredicate = _visibilityPolicy.BuildVisibilityPredicate<CrmAccountPartyRef>(
+        var visibilityPredicate = _visibilityPolicy.BuildVisibilityPredicate<CrmAccountContactRef>(
             tenantId.Value,
             callerUserId.Value,
             callerTeamIds,
@@ -120,7 +120,7 @@ public sealed class GetAccountsQueryHandler
             CrmGrantEntityType.Contact,
             ct
         ) ?? activeGrants;
-        var contactVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmContactPartyRef>(
+        var contactVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmPersonContactRef>(
             tenantId.Value,
             callerUserId.Value,
             callerTeamIds,
@@ -141,7 +141,7 @@ public sealed class GetAccountsQueryHandler
             oppGrants
         );
 
-        Expression<Func<CrmContactPartyRef, bool>> baseContactFilter = c =>
+        Expression<Func<CrmPersonContactRef, bool>> baseContactFilter = c =>
             c.TenantId == tenantId.Value && !c.IsDeleted;
         var combinedContactFilter = CrmDisplayNameResolutionHelper.CombineAnd(
             baseContactFilter,
@@ -156,7 +156,7 @@ public sealed class GetAccountsQueryHandler
         );
 
         var restrictedFields =
-            _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedAdmin
+            _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedUser
                 ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.accounts", ct)
                 : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var flsFlags = CrmAccountFlsHelper.ResolveFlags(restrictedFields);
@@ -166,19 +166,19 @@ public sealed class GetAccountsQueryHandler
             return new PagedResult<CrmAccountDto>(Array.Empty<CrmAccountDto>(), 0, page, pageSize);
         }
 
-        IReadOnlyCollection<Guid>? matchedPartyIds = null;
+        IReadOnlyCollection<Guid>? matchedContactIds = null;
         var includeDisplayNameInSearch = !flsFlags.MaskNameEn && !flsFlags.MaskNameAr;
         var includeEmailInSearch = !flsFlags.MaskEmail;
         var includePhoneInSearch = !flsFlags.MaskPhone;
         if (
             !string.IsNullOrWhiteSpace(request.Search)
-            && _partyReadService is not null
+            && _contactReadService is not null
             && (includeDisplayNameInSearch || includeEmailInSearch || includePhoneInSearch)
         )
         {
             try
             {
-                matchedPartyIds = await _partyReadService.SearchContactIdsAsync(
+                matchedContactIds = await _contactReadService.SearchContactIdsAsync(
                     request.Search.Trim(),
                     "Organization",
                     includeDisplayName: includeDisplayNameInSearch,
@@ -190,7 +190,7 @@ public sealed class GetAccountsQueryHandler
             }
             catch
             {
-                // Graceful fallback to CRM attribute search if PartyKernel lookup fails
+                // Graceful fallback to CRM attribute search if Contacts lookup fails
             }
         }
 
@@ -199,7 +199,7 @@ public sealed class GetAccountsQueryHandler
         var includeCurrencyInSearch = !flsFlags.MaskCurrency;
         if (
             !string.IsNullOrWhiteSpace(request.Search)
-            && matchedPartyIds is not { Count: > 0 }
+            && matchedContactIds is not { Count: > 0 }
             && !includeTierInSearch
             && !includeNotesInSearch
             && !includeCurrencyInSearch
@@ -210,7 +210,7 @@ public sealed class GetAccountsQueryHandler
 
         var effectiveSortBy = CrmAccountFlsHelper.NeutralizeSortBy(request.SortBy, flsFlags);
 
-        IReadOnlyList<CrmAccountPartyRef> items;
+        IReadOnlyList<CrmAccountContactRef> items;
         int totalCount;
         IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto>? preResolvedSummaries = null;
         IReadOnlyDictionary<Guid, int>? preComputedContactCounts = null;
@@ -228,7 +228,7 @@ public sealed class GetAccountsQueryHandler
                     visibilityPredicate,
                     request.Search,
                     request.TierCode,
-                    matchedPartyIds,
+                    matchedContactIds,
                     combinedContactFilter,
                     combinedOppFilter,
                     effectiveSortBy,
@@ -242,15 +242,15 @@ public sealed class GetAccountsQueryHandler
         else
         {
             (items, totalCount, preResolvedSummaries) =
-                await CrmPartyNameSortingHelper.FetchAccountsPageAsync(
+                await CrmContactNameSortingHelper.FetchAccountsPageAsync(
                     _accountRepository,
-                    _partyReadService,
+                    _contactReadService,
                     page,
                     pageSize,
                     visibilityPredicate,
                     request.Search,
                     request.TierCode,
-                    matchedPartyIds,
+                    matchedContactIds,
                     effectiveSortBy,
                     request.SortDirection,
                     ct,
@@ -260,26 +260,26 @@ public sealed class GetAccountsQueryHandler
                 );
         }
 
-        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> partySummaries = preResolvedSummaries
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> contactSummaries = preResolvedSummaries
             ?? new Dictionary<Guid, CrmContactMaskedSummaryDto>();
         if (preResolvedSummaries == null)
         {
-            var partyIds = items
-                .Where(a => a.PartyId != Guid.Empty)
-                .Select(a => a.PartyId)
+            var canonicalContactIds = items
+                .Where(a => a.CanonicalContactId != Guid.Empty)
+                .Select(a => a.CanonicalContactId)
                 .Distinct()
                 .ToList();
             try
             {
-                partySummaries = await CrmDisplayNameResolutionHelper.BatchResolvePartiesAsync(
-                    _partyReadService,
-                    partyIds,
+                contactSummaries = await CrmDisplayNameResolutionHelper.BatchResolveContactsAsync(
+                    _contactReadService,
+                    canonicalContactIds,
                     ct
                 );
             }
             catch
             {
-                // Graceful fallback if PartyKernel service is unavailable
+                // Graceful fallback if Contacts service is unavailable
             }
         }
 
@@ -313,7 +313,7 @@ public sealed class GetAccountsQueryHandler
         var dtos = new List<CrmAccountDto>(items.Count);
         foreach (var account in items)
         {
-            partySummaries.TryGetValue(account.PartyId, out var partySummary);
+            contactSummaries.TryGetValue(account.CanonicalContactId, out var contactSummary);
             var contactCount = contactCountsByAccount.GetValueOrDefault(account.Id);
             var oppCount = oppCountsByAccount.GetValueOrDefault(account.Id);
 
@@ -321,7 +321,7 @@ public sealed class GetAccountsQueryHandler
                 CrmAccountDtoMapper.MapToDto(
                     account,
                     _idEncryption,
-                    partySummary,
+                    contactSummary,
                     contactCount,
                     oppCount,
                     isReplay: false,

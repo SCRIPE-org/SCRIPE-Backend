@@ -7,34 +7,34 @@ using CRM.Application.DTOs.Accounts;
 namespace CRM.Application.Queries.Accounts;
 
 /// <summary>
-/// Handles <see cref="LookupCandidatePartiesQuery"/> against the PartyKernel read facade.
+/// Handles <see cref="LookupCandidateContactsQuery"/> against the Contacts read facade.
 /// </summary>
-public sealed class LookupCandidatePartiesQueryHandler
+public sealed class LookupCandidateContactsQueryHandler
     : IRequestHandler<
-        LookupCandidatePartiesQuery,
-        Result<IReadOnlyList<CrmCandidatePartyLookupDto>>
+        LookupCandidateContactsQuery,
+        Result<IReadOnlyList<CrmCandidateContactLookupDto>>
     >
 {
-    private readonly ICrmContactDirectoryReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _contactReadService;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
-    public LookupCandidatePartiesQueryHandler(
-        ICrmContactDirectoryReadService partyReadService,
+    public LookupCandidateContactsQueryHandler(
+        ICrmContactDirectoryReadService contactReadService,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
-        _partyReadService = partyReadService;
+        _contactReadService = contactReadService;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
-    public async Task<Result<IReadOnlyList<CrmCandidatePartyLookupDto>>> Handle(
-        LookupCandidatePartiesQuery request,
+    public async Task<Result<IReadOnlyList<CrmCandidateContactLookupDto>>> Handle(
+        LookupCandidateContactsQuery request,
         CancellationToken ct
     )
     {
@@ -48,7 +48,7 @@ public sealed class LookupCandidatePartiesQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.accounts.read")
             && !_currentUser.HasPermission("crm.contacts.read")
             && !_currentUser.HasPermission("crm.leads.read")
@@ -64,9 +64,9 @@ public sealed class LookupCandidatePartiesQueryHandler
             );
         }
 
-        var rawKind = string.IsNullOrWhiteSpace(request.PartyKind)
+        var rawKind = string.IsNullOrWhiteSpace(request.CanonicalContactKind)
             ? "all"
-            : request.PartyKind.Trim().ToLowerInvariant();
+            : request.CanonicalContactKind.Trim().ToLowerInvariant();
 
         string? normalizedFilterKind = rawKind switch
         {
@@ -79,8 +79,8 @@ public sealed class LookupCandidatePartiesQueryHandler
         if (normalizedFilterKind == "__invalid__")
         {
             return Error.Validation(
-                "CRM_INVALID_PARTY_KIND",
-                "Party kind must be 'all', 'account', 'contact', 'Organization', or 'Person'."
+                "CRM_INVALID_CONTACT_KIND",
+                "Contact kind must be 'all', 'account', 'contact', 'Organization', or 'Person'."
             );
         }
 
@@ -102,7 +102,7 @@ public sealed class LookupCandidatePartiesQueryHandler
             string.Equals(f, "phone", StringComparison.OrdinalIgnoreCase)
         );
 
-        var candidates = await _partyReadService.FindCandidateContactsAsync(
+        var candidates = await _contactReadService.FindCandidateContactsAsync(
             request.Search?.Trim() ?? string.Empty,
             purpose,
             normalizedFilterKind,
@@ -134,11 +134,11 @@ public sealed class LookupCandidatePartiesQueryHandler
                     subtitleParts.Add(phone);
                 }
 
-                return new CrmCandidatePartyLookupDto(
-                    PartyId: _idEncryption.Encrypt(c.ContactId),
+                return new CrmCandidateContactLookupDto(
+                    CanonicalContactId: _idEncryption.Encrypt(c.ContactId),
                     LegalNameEn: c.LegalNameEn,
                     LegalNameAr: c.LegalNameAr,
-                    PartyKind: c.ContactKind,
+                    CanonicalContactKind: c.ContactKind,
                     IsVerified: c.IsActive,
                     Subtitle: string.Join(" · ", subtitleParts),
                     Email: email,

@@ -10,7 +10,7 @@ public class CrmOpportunityModel
     public string Title { get; set; } = string.Empty;
     public string? LeadId { get; set; }
     public string? AccountId { get; set; }
-    public string? PartyId { get; set; }
+    public string? CanonicalContactId { get; set; }
     public string PipelineId { get; set; } = string.Empty;
     public string StageId { get; set; } = string.Empty;
     public string StageKey { get; set; } = string.Empty;

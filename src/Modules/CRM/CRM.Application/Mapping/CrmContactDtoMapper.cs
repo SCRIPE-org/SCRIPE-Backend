@@ -7,7 +7,7 @@ using CRM.Domain.Entities;
 namespace CRM.Application.Mapping;
 
 /// <summary>
-/// Maps <see cref="CrmContactPartyRef"/> entities to <see cref="CrmContactDto"/> projections
+/// Maps <see cref="CrmPersonContactRef"/> entities to <see cref="CrmContactDto"/> projections
 /// via AstraFlow 2.4.7 compile-time <see cref="ToDtoProjection"/>.
 /// </summary>
 public static partial class CrmContactDtoMapper
@@ -25,7 +25,7 @@ public static partial class CrmContactDtoMapper
     public static DateTime? IdentityNullableDateTime(DateTime? value) => value;
 
     public static CrmContactDto MapToDto(
-        CrmContactPartyRef contact,
+        CrmPersonContactRef contact,
         IIdEncryptionService idEncryption,
         CrmContactMaskedSummaryDto? personSummary = null,
         CrmContactMaskedSummaryDto? accountSummary = null,
@@ -39,7 +39,7 @@ public static partial class CrmContactDtoMapper
         var dto = new CrmContactDtoModel
         {
             Id = baseModel.Id,
-            PersonPartyId = baseModel.PersonPartyId,
+            PersonContactId = baseModel.PersonContactId,
             PrimaryAccountId = baseModel.PrimaryAccountId,
             PrimaryAccountNameEn = baseModel.PrimaryAccountNameEn,
             PrimaryAccountNameAr = baseModel.PrimaryAccountNameAr,
@@ -60,7 +60,7 @@ public static partial class CrmContactDtoMapper
 
         return new CrmContactDto(
             Id: dto.Id,
-            PersonPartyId: dto.PersonPartyId,
+            PersonContactId: dto.PersonContactId,
             PrimaryAccountId: dto.PrimaryAccountId,
             PrimaryAccountNameEn: dto.PrimaryAccountNameEn,
             PrimaryAccountNameAr: dto.PrimaryAccountNameAr,

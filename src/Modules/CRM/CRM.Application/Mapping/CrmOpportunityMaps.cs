@@ -47,8 +47,8 @@ public static partial class CrmOpportunityMaps
             AccountId = opportunity.AccountId.HasValue
                 ? idEncryption.Encrypt(opportunity.AccountId.Value)
                 : null,
-            PartyId = opportunity.PartyId.HasValue
-                ? idEncryption.Encrypt(opportunity.PartyId.Value)
+            CanonicalContactId = opportunity.CanonicalContactId.HasValue
+                ? idEncryption.Encrypt(opportunity.CanonicalContactId.Value)
                 : null,
             PipelineId = idEncryption.Encrypt(opportunity.PipelineId),
             StageId = idEncryption.Encrypt(opportunity.StageId),

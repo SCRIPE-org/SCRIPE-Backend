@@ -19,23 +19,23 @@ namespace CRM.Application.Queries.Contacts;
 public sealed class GetContactByIdQueryHandler
     : IRequestHandler<GetContactByIdQuery, Result<CrmContactContextDto>>
 {
-    private readonly ICrmContactPartyRefRepository _contactRepository;
-    private readonly ICrmAccountPartyRefRepository _accountRepository;
+    private readonly ICrmPersonContactRefRepository _contactRepository;
+    private readonly ICrmAccountContactRefRepository _accountRepository;
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICrmContactDirectoryReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _contactReadService;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
 
     public GetContactByIdQueryHandler(
-        ICrmContactPartyRefRepository contactRepository,
-        ICrmAccountPartyRefRepository accountRepository,
+        ICrmPersonContactRefRepository contactRepository,
+        ICrmAccountContactRefRepository accountRepository,
         ICrmOpportunityRepository opportunityRepository,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmContactDirectoryReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         IRestrictedFieldsResolver restrictedFieldsResolver
     )
     {
@@ -45,7 +45,7 @@ public sealed class GetContactByIdQueryHandler
         _visibilityPolicy = visibilityPolicy;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
-        _partyReadService = partyReadService;
+        _contactReadService = contactReadService;
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
@@ -73,7 +73,7 @@ public sealed class GetContactByIdQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.contacts.read")
+            !_currentUser.IsSystemProtectedUser && !_currentUser.HasPermission("crm.contacts.read")
         )
         {
             return Error.Forbidden(
@@ -155,11 +155,11 @@ public sealed class GetContactByIdQueryHandler
 
         try
         {
-            personSummary = await _partyReadService.GetContactSummaryAsync(contact.PersonPartyId, ct);
+            personSummary = await _contactReadService.GetContactSummaryAsync(contact.PersonContactId, ct);
             if (!(isEmailRestricted && isPhoneRestricted))
             {
-                var contactPoints = await _partyReadService.GetContactPointsAsync(
-                    contact.PersonPartyId,
+                var contactPoints = await _contactReadService.GetContactPointsAsync(
+                    contact.PersonContactId,
                     ct
                 );
                 if (!isEmailRestricted)
@@ -185,7 +185,7 @@ public sealed class GetContactByIdQueryHandler
                 var acc = await _accountRepository.GetByIdAsync(contact.PrimaryAccountId.Value, ct);
                 if (acc != null && acc.TenantId == tenantId.Value && !acc.IsDeleted)
                 {
-                    accountSummary = await _partyReadService.GetContactSummaryAsync(acc.PartyId, ct);
+                    accountSummary = await _contactReadService.GetContactSummaryAsync(acc.CanonicalContactId, ct);
                 }
             }
         }
@@ -222,7 +222,7 @@ public sealed class GetContactByIdQueryHandler
             && !o.IsDeleted
             && (
                 (contact.PrimaryAccountId.HasValue && o.AccountId == contact.PrimaryAccountId.Value)
-                || o.PartyId == contact.PersonPartyId
+                || o.CanonicalContactId == contact.PersonContactId
             );
         var combinedOppPred = CrmDisplayNameResolutionHelper.CombineAnd(
             baseOppPred,
@@ -259,7 +259,7 @@ public sealed class GetContactByIdQueryHandler
 
         var dto = new CrmContactContextDto(
             Id: _idEncryption.Encrypt(contact.Id),
-            PersonPartyId: _idEncryption.Encrypt(contact.PersonPartyId),
+            PersonContactId: _idEncryption.Encrypt(contact.PersonContactId),
             PrimaryAccountId: contact.PrimaryAccountId.HasValue
                 ? _idEncryption.Encrypt(contact.PrimaryAccountId.Value)
                 : null,
