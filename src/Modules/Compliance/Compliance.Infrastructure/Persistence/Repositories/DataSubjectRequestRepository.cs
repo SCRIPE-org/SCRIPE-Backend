@@ -11,7 +11,7 @@ namespace Compliance.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// Repository managing lifecycle, execution queueing, and SLA deadline queries for Data Subject Requests.
-/// Supports cross-tenant administrative operations and background job processing.
+/// Supports cross-tenant operational operations and background job processing.
 /// </summary>
 /// <param name="context">The compliance module database context.</param>
 /// <summary>
