@@ -16,7 +16,7 @@ public sealed partial class CreateRoleCommandHandler
     : IRequestHandler<CreateRoleCommand, Result<string>>
 {
     private readonly IRoleRepository _roleRepository;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -29,7 +29,7 @@ public sealed partial class CreateRoleCommandHandler
     private readonly ITenantPermissionRepository? _tenantPermissionRepository;
     private readonly ICustomFieldRequiredFieldsQuery? _requiredFields;
     private readonly IRoleAuditService? _roleAuditService;
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserPermissionCache? _permissionCache;
     private readonly ICacheService? _cacheService;
     private readonly INavigationCacheStampService? _navCacheStampService;
     private readonly ISudoService? _sudoService;
@@ -39,7 +39,7 @@ public sealed partial class CreateRoleCommandHandler
     /// </summary>
     public CreateRoleCommandHandler(
         IRoleRepository roleRepository,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
@@ -52,14 +52,14 @@ public sealed partial class CreateRoleCommandHandler
         ITenantPermissionRepository? tenantPermissionRepository = null,
         ICustomFieldRequiredFieldsQuery? requiredFields = null,
         IRoleAuditService? roleAuditService = null,
-        IAdminPermissionCache? permissionCache = null,
+        IUserPermissionCache? permissionCache = null,
         ICacheService? cacheService = null,
         INavigationCacheStampService? navCacheStampService = null,
         ISudoService? sudoService = null
     )
     {
         _roleRepository = roleRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
@@ -133,7 +133,7 @@ public sealed partial class CreateRoleCommandHandler
 
         // Priority validation runs AFTER tenant/scope/permission gates to avoid leaking authority details.
         var priorityResult = await RolePriorityPolicyHelper.ValidateRequestedPriorityAsync(
-            _adminRepository,
+            _userRepository,
             _roleRepository,
             _currentUser,
             request.Priority,

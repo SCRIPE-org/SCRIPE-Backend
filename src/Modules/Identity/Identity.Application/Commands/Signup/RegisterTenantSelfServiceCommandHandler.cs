@@ -28,9 +28,9 @@ namespace Identity.Application.Commands.Signup;
 ///   2. Validate subdomain (format + reserved + uniqueness)
 ///   3. Hash password (SHA-256 pre-hash + BCrypt)
 ///   4. Create Tenant + TenantSettings (eager — GAP-C3)
-///   5. Create Super Admin role (0 permissions — populated by edition bridge)
+///   5. Create Super User role (0 permissions — populated by edition bridge)
 ///   6. Create Default role (0 permissions)
-///   7. Create Admin (owner) with activated account
+///   7. Create User (owner) with activated account
 ///   8a. FREE edition  → issue JWT immediately; Mode = "active"
 ///   8b. TRIAL/PAID    → create SignupSession (AwaitingPayment); Mode = "checkout"
 ///       Host controller dispatches AssignEditionSelfServiceCommand (Entitlements)
@@ -47,7 +47,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly ISignupSessionRepository _signupSessionRepository;
     private readonly IJwtService _jwtService;
@@ -55,8 +55,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     private readonly ITenantPasswordValidator _passwordValidator;
     private readonly IPasswordMutationService _passwordMutationService;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IUserSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserSecurityService _userSecurityService;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEmailSender _emailSender;
     private readonly IAuditService _auditService;
@@ -77,7 +77,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     public RegisterTenantSelfServiceCommandHandler(
         ITenantRepository tenantRepository,
         IRoleRepository roleRepository,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         ISignupSessionRepository signupSessionRepository,
         IJwtService jwtService,
@@ -85,8 +85,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         ITenantPasswordValidator passwordValidator,
         IPasswordMutationService passwordMutationService,
         IIdentityUnitOfWork unitOfWork,
-        IUserSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
+        IUserSecurityService userSecurityService,
+        IUserPermissionCache permissionCache,
         IIdEncryptionService idEncryption,
         IEmailSender emailSender,
         IAuditService auditService,
@@ -104,7 +104,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     {
         _tenantRepository = tenantRepository;
         _roleRepository = roleRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _signupSessionRepository = signupSessionRepository;
         _jwtService = jwtService;
@@ -112,7 +112,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         _passwordValidator = passwordValidator;
         _passwordMutationService = passwordMutationService;
         _unitOfWork = unitOfWork;
-        _adminSecurityService = adminSecurityService;
+        _userSecurityService = userSecurityService;
         _permissionCache = permissionCache;
         _idEncryption = idEncryption;
         _emailSender = emailSender;
@@ -224,7 +224,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         var nameParts = request
             .FullName.Trim()
             .Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-        var firstName = nameParts.Length > 0 ? nameParts[0] : "Admin";
+        var firstName = nameParts.Length > 0 ? nameParts[0] : "User";
         var lastName = nameParts.Length > 1 ? nameParts[1] : string.Empty;
         var provisionResult = await ProvisionTenantWorkspaceAsync(
             request,
@@ -251,7 +251,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
                 jwtSecret,
                 provisioned.TenantId,
                 provisioned.TenantCode,
-                provisioned.AdminId,
+                provisioned.UserId,
                 ct
             );
         }
@@ -263,8 +263,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
             firstName,
             provisioned.TenantId,
             provisioned.TenantCode,
-            provisioned.AdminId,
-            provisioned.SuperAdminUser,
+            provisioned.UserId,
+            provisioned.SuperUser,
             ct
         );
     }
