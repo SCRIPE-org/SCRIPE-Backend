@@ -10,7 +10,7 @@ public sealed partial class RecordedPaymentRepository
         int page,
         int pageSize,
         Guid? reservationId = null,
-        Guid? payerPartyId = null,
+        Guid? payerContactId = null,
         IReadOnlyCollection<Guid>? accessibleFacilityResourceProfileIds = null,
         CancellationToken ct = default
     ) =>
@@ -18,7 +18,7 @@ public sealed partial class RecordedPaymentRepository
             page,
             pageSize,
             reservationId,
-            payerPartyId,
+            payerContactId,
             accessibleFacilityResourceProfileIds,
             sortBy: null,
             sortDirection: null,
@@ -29,7 +29,7 @@ public sealed partial class RecordedPaymentRepository
         int page,
         int pageSize,
         Guid? reservationId,
-        Guid? payerPartyId,
+        Guid? payerContactId,
         IReadOnlyCollection<Guid>? accessibleFacilityResourceProfileIds,
         string? sortBy,
         string? sortDirection,
@@ -39,7 +39,7 @@ public sealed partial class RecordedPaymentRepository
             page,
             pageSize,
             reservationId,
-            payerPartyId,
+            payerContactId,
             ToLegacyScopeFilter(accessibleFacilityResourceProfileIds),
             sortBy,
             sortDirection,
@@ -48,14 +48,14 @@ public sealed partial class RecordedPaymentRepository
 
     public Task<IReadOnlyList<RecordedPayment>> GetBoundedMatchingAsync(
         Guid? reservationId,
-        Guid? payerPartyId,
+        Guid? payerContactId,
         IReadOnlyCollection<Guid>? accessibleFacilityResourceProfileIds,
         int maxRows,
         CancellationToken ct = default
     ) =>
         GetScopedBoundedMatchingAsync(
             reservationId,
-            payerPartyId,
+            payerContactId,
             ToLegacyScopeFilter(accessibleFacilityResourceProfileIds),
             maxRows,
             ct
@@ -65,14 +65,14 @@ public sealed partial class RecordedPaymentRepository
         int page,
         int pageSize,
         Guid? reservationId,
-        Guid? payerPartyId,
+        Guid? payerContactId,
         FinanceScopeQueryFilter scope,
         string? sortBy,
         string? sortDirection,
         CancellationToken ct = default
     )
     {
-        var query = BuildScopedQuery(reservationId, payerPartyId, scope);
+        var query = BuildScopedQuery(reservationId, payerContactId, scope);
         var total = await query.CountAsync(ct);
         var normalizedPage = Math.Max(page, 1);
         var normalizedPageSize = Math.Clamp(pageSize, 1, 100);
@@ -90,14 +90,14 @@ public sealed partial class RecordedPaymentRepository
 
     public async Task<IReadOnlyList<RecordedPayment>> GetScopedBoundedMatchingAsync(
         Guid? reservationId,
-        Guid? payerPartyId,
+        Guid? payerContactId,
         FinanceScopeQueryFilter scope,
         int maxRows,
         CancellationToken ct = default
     )
     {
         var boundedMax = Math.Clamp(maxRows, 1, 1000);
-        return await BuildScopedQuery(reservationId, payerPartyId, scope)
+        return await BuildScopedQuery(reservationId, payerContactId, scope)
             .OrderByDescending(e => e.RecordedAtUtc)
             .ThenByDescending(e => e.CreatedAt)
             .ThenBy(e => e.Id)
@@ -107,7 +107,7 @@ public sealed partial class RecordedPaymentRepository
 
     private IQueryable<RecordedPayment> BuildScopedQuery(
         Guid? reservationId,
-        Guid? payerPartyId,
+        Guid? payerContactId,
         FinanceScopeQueryFilter scope
     )
     {
@@ -116,8 +116,8 @@ public sealed partial class RecordedPaymentRepository
         if (reservationId.HasValue)
             query = query.Where(e => e.ReservationId == reservationId.Value);
 
-        if (payerPartyId.HasValue)
-            query = query.Where(e => e.PayerPartyId == payerPartyId.Value);
+        if (payerContactId.HasValue)
+            query = query.Where(e => e.PayerContactId == payerContactId.Value);
 
         return query.ApplyPaymentScope(scope);
     }

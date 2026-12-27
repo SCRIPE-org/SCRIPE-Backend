@@ -47,8 +47,8 @@ public sealed partial class FinanceContract : IFinanceContract
     public async Task<Result<FinanceInvoiceSummaryDto>> CreateEnrollmentInvoiceAsync(
         Guid tenantId,
         Guid enrollmentId,
-        Guid customerPartyId,
-        Guid payerPartyId,
+        Guid customerContactId,
+        Guid payerContactId,
         decimal amount,
         string currencyCode,
         string description,
@@ -105,8 +105,8 @@ public sealed partial class FinanceContract : IFinanceContract
             TenantId = tenantId,
             InvoiceNumber = invoiceNumber,
             Status = InvoiceStatus.Issued,
-            CustomerPartyId = customerPartyId,
-            PayerPartyId = payerPartyId,
+            CustomerContactId = customerContactId,
+            PayerContactId = payerContactId,
             ScopeLevel = OperationalScopeLevel.Tenant,
             SourceEntityTypeKey = sourceEntityKey,
             SourceEntityId = enrollmentId,
@@ -204,8 +204,8 @@ public sealed partial class FinanceContract : IFinanceContract
             invoice.Status.ToString(),
             invoice.TotalAmount,
             invoice.CurrencyCode,
-            invoice.CustomerPartyId,
-            invoice.PayerPartyId,
+            invoice.CustomerContactId,
+            invoice.PayerContactId,
             invoice.SourceReference,
             invoice.CreatedAt
         );
