@@ -8,7 +8,7 @@ namespace Marketplace.Application.Commands.UpdateMarketplaceCommissionRate;
 /// Update the platform-wide default marketplace commission rate.
 /// Per-edition and per-developer overrides still take priority over this value -- see
 /// MarketplaceCommissionRateResolver's resolution chain. Requires <c>Marketplace.Enabled</c>
-/// (platform super-admins operating without a tenant context bypass tenant feature gates in
+/// (platform super-users operating without a tenant context bypass tenant feature gates in
 /// <c>FeatureCheckBehavior</c>, matching <see cref="RetryFailedPayoutCommand"/>).
 /// </summary>
 /// <remarks>

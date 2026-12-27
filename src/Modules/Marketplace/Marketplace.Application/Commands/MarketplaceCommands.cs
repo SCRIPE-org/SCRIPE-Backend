@@ -62,7 +62,7 @@ public sealed record UpdateDeveloperProfileCommand(
     public string RestrictableResource => "developerprofile";
 }
 
-/// <summary>Admin-only command that marks a developer as verified, enabling paid app publishing.</summary>
+/// <summary>User-only command that marks a developer as verified, enabling paid app publishing.</summary>
 /// <summary>
 /// Represents the VerifyDeveloperCommand type.
 /// </summary>
@@ -270,7 +270,7 @@ public sealed record SubmitAppForReviewCommand(
     public string RequiredFeatureName => "Marketplace.SubmitApps";
 }
 
-/// <summary>Admin approves a submission, auto-publishing the listing to the storefront.</summary>
+/// <summary>User approves a submission, auto-publishing the listing to the storefront.</summary>
 /// <summary>
 /// Represents the ApproveSubmissionCommand type.
 /// </summary>
@@ -281,7 +281,7 @@ public sealed record ApproveSubmissionCommand(Guid SubmissionId, string Feedback
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-/// <summary>Admin rejects a submission with feedback — developer must fix and resubmit.</summary>
+/// <summary>User rejects a submission with feedback — developer must fix and resubmit.</summary>
 /// <summary>
 /// Represents the RejectSubmissionCommand type.
 /// </summary>
@@ -292,7 +292,7 @@ public sealed record RejectSubmissionCommand(Guid SubmissionId, string Feedback)
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-/// <summary>Admin requests specific revisions before re-evaluation of the submission.</summary>
+/// <summary>User requests specific revisions before re-evaluation of the submission.</summary>
 /// <summary>
 /// Represents the RequestRevisionsCommand type.
 /// </summary>
@@ -334,7 +334,7 @@ public sealed record CreateAppReviewCommand(
     public string RequiredFeatureName => "Marketplace.Reviews";
 }
 
-/// <summary>Admin-moderates (soft-deletes) an inappropriate app review.</summary>
+/// <summary>User-moderates (soft-deletes) an inappropriate app review.</summary>
 /// <summary>
 /// Represents the DeleteAppReviewCommand type.
 /// </summary>
