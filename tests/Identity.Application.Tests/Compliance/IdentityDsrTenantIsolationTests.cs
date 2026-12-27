@@ -167,6 +167,77 @@ public sealed class IdentityDsrTenantIsolationTests
     }
 
     [Fact]
+    public async Task GlobalErasure_RechecksProtectionForLinkedRecords()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        await using var db = new SqlServerIdentityDbContext(
+            options,
+            new DatabaseOptions { Provider = "SqlServer" },
+            Substitute.For<ICurrentUser>()
+        );
+        await db.Database.EnsureCreatedAsync();
+        var id = Guid.NewGuid();
+        db.Users.Add(
+            new global::Identity.Domain.Entities.User
+            {
+                Id = id,
+                Username = "operator",
+                Email = "test@example.test",
+                PasswordHash = "hash",
+            }
+        );
+        db.RefreshTokens.Add(
+            new RefreshToken
+            {
+                Id = Guid.NewGuid(),
+                UserId = id,
+                Token = "synthetic",
+                IpAddress = "198.51.100.10",
+                ExpiresAt = DateTime.UtcNow.AddDays(1),
+            }
+        );
+        db.ExternalLogins.Add(
+            new ExternalLogin
+            {
+                Id = Guid.NewGuid(),
+                UserId = id,
+                ProviderName = "test",
+                ProviderKey = "synthetic",
+            }
+        );
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        // Change protection between the profile write and the two linked mutations.
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TRIGGER protect_after_profile AFTER UPDATE OF Email ON Users
+            BEGIN
+                UPDATE Users SET IsProtected = 1 WHERE Id = NEW.Id;
+            END;
+            """
+        );
+        var service = new IdentityUserDataAnonymizer(
+            db,
+            NullLogger<IdentityUserDataAnonymizer>.Instance
+        );
+        var result = await service.AnonymizeUserDataAsync(
+            id,
+            SubjectType.User,
+            "ANONYMIZED-subject",
+            tenantId: null
+        );
+        Assert.True((await db.Users.IgnoreQueryFilters().SingleAsync()).IsProtected);
+        Assert.Null((await db.RefreshTokens.IgnoreQueryFilters().SingleAsync()).RevokedAt);
+        Assert.Single(await db.ExternalLogins.IgnoreQueryFilters().ToListAsync());
+        Assert.False(result.Success);
+    }
+
+    [Fact]
     public async Task OwnershipVerifier_ShouldReturnHomeTenantAndProtectedFlag_IgnoringGuestMembership()
     {
         var tenantA = Guid.NewGuid();

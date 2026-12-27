@@ -44,12 +44,13 @@ public class IdentityUserDataAnonymizer(
         {
             if (subjectType == SubjectType.User)
             {
-                var targetUser = await context
+                var targets = context
                     .Users.AsNoTracking()
                     .IgnoreQueryFilters()
                     .Where(a =>
                         a.Id == subjectId && (!tenantId.HasValue || a.TenantId == tenantId.Value)
-                    )
+                    );
+                var targetUser = await targets
                     .Select(a => new { a.IsProtected })
                     .FirstOrDefaultAsync(ct);
 
@@ -98,14 +99,9 @@ public class IdentityUserDataAnonymizer(
                     .RefreshTokens.IgnoreQueryFilters()
                     .Where(t =>
                         t.UserId == subjectId
-                        && (
-                            !tenantId.HasValue
-                            || (
-                                t.User != null
-                                && t.User.TenantId == tenantId.Value
-                                && !t.User.IsProtected
-                            )
-                        )
+                        && t.User != null
+                        && !t.User.IsProtected
+                        && (!tenantId.HasValue || t.User.TenantId == tenantId.Value)
                         && (
                             (t.IpAddress != null && !t.IpAddress.StartsWith("ANONYMIZED"))
                             || t.RevokedAt == null
@@ -125,18 +121,20 @@ public class IdentityUserDataAnonymizer(
                     .ExternalLogins.IgnoreQueryFilters()
                     .Where(e =>
                         e.UserId == subjectId
-                        && (
-                            !tenantId.HasValue
-                            || (
-                                e.User != null
-                                && e.User.TenantId == tenantId.Value
-                                && !e.User.IsProtected
-                            )
-                        )
+                        && e.User != null
+                        && !e.User.IsProtected
+                        && (!tenantId.HasValue || e.User.TenantId == tenantId.Value)
                     )
                     .ExecuteDeleteAsync(ct);
 
                 fieldsAnonymized += externalDeleted;
+                if (!await targets.AnyAsync(a => !a.IsProtected, ct))
+                    return new AnonymizationResult(
+                        ModuleName,
+                        fieldsAnonymized,
+                        Success: false,
+                        Error: "Operator protection or tenant scope changed during erasure."
+                    );
             }
             else
             {
@@ -206,21 +204,8 @@ public class IdentityUserDataAnonymizer(
     /// <summary>
     /// Enforces one retention category over Identity's own tables.
     ///
-    /// <para>
-    /// <b>Categories this module holds no data for are DECLINED, not answered with zero.</b> The
-    /// <c>LoginHistory</c> branch previously returned a hardcoded <c>100</c> with the comment
-    /// <c>// Simulated</c> and a log line stating a deletion had occurred. Nothing was deleted, and
-    /// that number was written verbatim onto a persisted <c>RetentionExecution</c> row as
-    /// <c>RecordsDeleted</c> and served to operators as evidence the obligation was met. A
-    /// missing feature leaves a gap; a placeholder count manufactures a compliance record.
-    /// </para>
-    ///
-    /// <para>
-    /// Identity has no login-history table. Login and failed-login events are <c>AuditLog</c> rows,
-    /// which belong to the <c>AuditLogs</c> category and to whichever component owns audit retention
-    /// — not here. So this declines the category and says why, which surfaces the misconfigured
-    /// policy instead of hiding it behind a plausible number.
-    /// </para>
+    /// Decline categories owned elsewhere. In particular, reporting a fabricated count
+    /// for LoginHistory would create a false retention receipt for audit data.
     /// </summary>
     public async Task<RetentionEnforcementOutcome> EnforceRetentionPolicyAsync(
         Guid tenantId,
