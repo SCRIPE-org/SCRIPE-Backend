@@ -53,7 +53,7 @@ public sealed class AcademyEntityExistenceChecker(
 
         var normalizedKey = entityTypeKey.Trim().ToLowerInvariant();
         var effectiveTenant = tenantId ?? currentUser.TenantId;
-        if (tenantId is null && effectiveTenant is null && !currentUser.IsSystemProtectedAdmin)
+        if (tenantId is null && effectiveTenant is null && !currentUser.IsSystemProtectedUser)
             return false;
 
         return normalizedKey switch
@@ -86,7 +86,7 @@ public sealed class AcademyEntityExistenceChecker(
         if (idSet.Count == 0)
             return new HashSet<Guid>();
 
-        if (tenantId is null && currentUser.TenantId is null && !currentUser.IsSystemProtectedAdmin)
+        if (tenantId is null && currentUser.TenantId is null && !currentUser.IsSystemProtectedUser)
             return new HashSet<Guid>();
 
         var normalizedKey = entityTypeKey.Trim().ToLowerInvariant();
@@ -124,7 +124,7 @@ public sealed class AcademyEntityExistenceChecker(
     )
     {
         if (branchId is not { } validBranch || validBranch == Guid.Empty)
-            return currentUser.IsSystemProtectedAdmin
+            return currentUser.IsSystemProtectedUser
                 || currentUser.HasPermissionForTenant(BranchOverridePermission, entityTenantId);
 
         return await scopeAccessResolver.CanAccessBranchAsync(
@@ -442,7 +442,7 @@ public sealed class AcademyEntityExistenceChecker(
                 .ToList();
 
             var allowUnassignedBranch =
-                currentUser.IsSystemProtectedAdmin
+                currentUser.IsSystemProtectedUser
                 || currentUser.HasPermissionForTenant(BranchOverridePermission, tenantId);
             var allowedBranches = await ResolveAccessibleBranchesAsync(tenantId, branchIds, ct);
             foreach (var item in tenantGroup)

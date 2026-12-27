@@ -44,7 +44,7 @@ public sealed partial class TrainingSessionService(
                 ? await ActorStaffIdAsync(tenant, ct)
                 : null;
         IReadOnlyCollection<Guid>? allowedBranches = null;
-        if (!user.IsSystemProtectedAdmin)
+        if (!user.IsSystemProtectedUser)
         {
             var distinctBranches = await store.ListDistinctBranchIdsAsync(tenant, ct);
             allowedBranches =
@@ -89,7 +89,7 @@ public sealed partial class TrainingSessionService(
 
         var branchId = target.Value.Offering.BranchId;
         if (
-            !user.IsSystemProtectedAdmin
+            !user.IsSystemProtectedUser
             && !await scopeResolver.CanAccessBranchAsync(
                 tenant,
                 branchId,
@@ -244,7 +244,7 @@ public sealed partial class TrainingSessionService(
         if (scope.AssignmentOnly && !assigned)
             return Missing();
         if (
-            !user.IsSystemProtectedAdmin
+            !user.IsSystemProtectedUser
             && !(scope.AssignmentGrantsBranch && assigned)
             && !await scopeResolver.CanAccessBranchAsync(
                 tenant,
@@ -293,7 +293,7 @@ public sealed partial class TrainingSessionService(
 
         var scope = SessionAccessPolicy.GetScope(user, permission);
         if (
-            !user.IsSystemProtectedAdmin
+            !user.IsSystemProtectedUser
             && !(scope.AssignmentGrantsBranch && assigned)
             && !await scopeResolver.CanAccessBranchAsync(
                 tenant,
