@@ -46,7 +46,7 @@ public sealed class GetAllSubscriptionsQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("subscriptions.view")
         )
         {
@@ -64,7 +64,7 @@ public sealed class GetAllSubscriptionsQueryHandler
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Listing all tenant subscriptions requires a platform-scoped administrator context."
+                "Listing all tenant subscriptions requires a platform-scoped operator context."
             );
         }
 

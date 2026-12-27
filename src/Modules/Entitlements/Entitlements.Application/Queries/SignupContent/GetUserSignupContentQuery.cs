@@ -4,25 +4,25 @@ using Core.Application.Common;
 namespace Entitlements.Application.Queries.SignupContent;
 
 /// <summary>
-/// Returns the full admin-facing signup content payload:
+/// Returns the full user-facing signup content payload:
 /// current content mode, welcome content, trust marks, and customer logos.
 /// </summary>
-public sealed record GetAdminSignupContentQuery : IQuery<Result<AdminSignupContentDto>>;
+public sealed record GetUserSignupContentQuery : IQuery<Result<UserSignupContentDto>>;
 
 /// <summary>
-/// Represents the AdminSignupContentDto type.
+/// Represents the UserSignupContentDto type.
 /// </summary>
-public sealed record AdminSignupContentDto(
+public sealed record UserSignupContentDto(
     string ContentMode,
-    AdminWelcomeContentDto WelcomeContent,
-    IReadOnlyList<AdminTrustMarkDto> TrustMarks,
-    IReadOnlyList<AdminCustomerLogoDto> CustomerLogos
+    UserWelcomeContentDto WelcomeContent,
+    IReadOnlyList<UserTrustMarkDto> TrustMarks,
+    IReadOnlyList<UserCustomerLogoDto> CustomerLogos
 );
 
 /// <summary>
-/// Defines utility methods and parameters for the Admin Welcome Content Dto component within the identity, billing, or system layers.
+/// Defines utility methods and parameters for the User Welcome Content Dto component within the identity, billing, or system layers.
 /// </summary>
-public sealed record AdminWelcomeContentDto(
+public sealed record UserWelcomeContentDto(
     string Id,
     string Key,
     string HeadlineEn,
@@ -38,9 +38,9 @@ public sealed record AdminWelcomeContentDto(
 );
 
 /// <summary>
-/// Defines utility methods and parameters for the Admin Trust Mark Dto component within the identity, billing, or system layers.
+/// Defines utility methods and parameters for the User Trust Mark Dto component within the identity, billing, or system layers.
 /// </summary>
-public sealed record AdminTrustMarkDto(
+public sealed record UserTrustMarkDto(
     string Id,
     string Key,
     string Kind,
@@ -54,9 +54,9 @@ public sealed record AdminTrustMarkDto(
 );
 
 /// <summary>
-/// Defines utility methods and parameters for the Admin Customer Logo Dto component within the identity, billing, or system layers.
+/// Defines utility methods and parameters for the User Customer Logo Dto component within the identity, billing, or system layers.
 /// </summary>
-public sealed record AdminCustomerLogoDto(
+public sealed record UserCustomerLogoDto(
     string Id,
     string Key,
     string Name,

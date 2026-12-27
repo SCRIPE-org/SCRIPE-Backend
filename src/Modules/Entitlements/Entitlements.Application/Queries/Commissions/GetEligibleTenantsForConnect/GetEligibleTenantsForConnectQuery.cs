@@ -8,7 +8,7 @@ namespace Entitlements.Application.Queries.Commissions.GetEligibleTenantsForConn
 
 /// <summary>
 /// Get tenants eligible for Stripe Connect onboarding (excludes the System/root tenant).
-/// Used by the platform admin UI to populate the tenant picker when creating a Connect account.
+/// Used by the platform user UI to populate the tenant picker when creating a Connect account.
 /// </summary>
 public sealed record GetEligibleTenantsForConnectQuery(string? Search = null)
     : IQuery<Result<IReadOnlyList<EligibleTenantItem>>>,

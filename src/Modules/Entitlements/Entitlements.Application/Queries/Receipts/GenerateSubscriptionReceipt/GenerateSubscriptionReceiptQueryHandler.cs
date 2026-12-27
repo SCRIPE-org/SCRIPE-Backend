@@ -68,7 +68,7 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         if (
             _currentUser.IsMembershipContext
             || (
-                !_currentUser.IsSystemProtectedAdmin
+                !_currentUser.IsSystemProtectedUser
                 && !_currentUser.HasPermission("subscriptions.view")
             )
         )
@@ -112,7 +112,7 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
             );
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             var internalIds = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
             if (internalIds.Contains(tenantId))

@@ -6,11 +6,11 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.SignupContent;
 
 /// <summary>
-/// Executes read operations to resolve the <see cref="GetAdminSignupContent"/> query.
+/// Executes read operations to resolve the <see cref="GetUserSignupContent"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
-public sealed class GetAdminSignupContentQueryHandler
-    : IRequestHandler<GetAdminSignupContentQuery, Result<AdminSignupContentDto>>
+public sealed class GetUserSignupContentQueryHandler
+    : IRequestHandler<GetUserSignupContentQuery, Result<UserSignupContentDto>>
 {
     private readonly ISignupContentSettingsRepository _settingsRepo;
     private readonly ISignupWelcomeContentRepository _welcomeRepo;
@@ -18,7 +18,7 @@ public sealed class GetAdminSignupContentQueryHandler
     private readonly ISignupCustomerLogoRepository _logoRepo;
     private readonly IIdEncryptionService _idEncryption;
 
-    public GetAdminSignupContentQueryHandler(
+    public GetUserSignupContentQueryHandler(
         ISignupContentSettingsRepository settingsRepo,
         ISignupWelcomeContentRepository welcomeRepo,
         ISignupTrustMarkRepository trustMarkRepo,
@@ -33,8 +33,8 @@ public sealed class GetAdminSignupContentQueryHandler
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<AdminSignupContentDto>> Handle(
-        GetAdminSignupContentQuery request,
+    public async Task<Result<UserSignupContentDto>> Handle(
+        GetUserSignupContentQuery request,
         CancellationToken ct
     )
     {
@@ -42,14 +42,14 @@ public sealed class GetAdminSignupContentQueryHandler
         var mode = settings?.ContentMode ?? "Seeded";
 
         var welcome = await _welcomeRepo.GetActiveAsync(ct);
-        // Admin sees all marks/logos regardless of mode; realDataOnly=false
+        // User sees all marks/logos regardless of mode; realDataOnly=false
         var trustMarks = await _trustMarkRepo.GetActiveAsync(realDataOnly: false, ct);
         var logos = await _logoRepo.GetActiveAsync(realDataOnly: false, ct);
 
-        AdminWelcomeContentDto? welcomeDto = null;
+        UserWelcomeContentDto? welcomeDto = null;
         if (welcome is not null)
         {
-            welcomeDto = new AdminWelcomeContentDto(
+            welcomeDto = new UserWelcomeContentDto(
                 Id: _idEncryption.Encrypt(welcome.Id),
                 Key: welcome.Key,
                 HeadlineEn: welcome.HeadlineEn,
@@ -66,7 +66,7 @@ public sealed class GetAdminSignupContentQueryHandler
         }
 
         var trustMarkDtos = trustMarks
-            .Select(t => new AdminTrustMarkDto(
+            .Select(t => new UserTrustMarkDto(
                 Id: _idEncryption.Encrypt(t.Id),
                 Key: t.Key,
                 Kind: t.Kind.ToString(),
@@ -81,7 +81,7 @@ public sealed class GetAdminSignupContentQueryHandler
             .ToList();
 
         var logoDtos = logos
-            .Select(l => new AdminCustomerLogoDto(
+            .Select(l => new UserCustomerLogoDto(
                 Id: _idEncryption.Encrypt(l.Id),
                 Key: l.Key,
                 Name: l.Name,
@@ -92,11 +92,11 @@ public sealed class GetAdminSignupContentQueryHandler
             ))
             .ToList();
 
-        return Result<AdminSignupContentDto>.Success(
-            new AdminSignupContentDto(
+        return Result<UserSignupContentDto>.Success(
+            new UserSignupContentDto(
                 ContentMode: mode,
                 WelcomeContent: welcomeDto
-                    ?? new AdminWelcomeContentDto(
+                    ?? new UserWelcomeContentDto(
                         string.Empty,
                         "default",
                         string.Empty,
