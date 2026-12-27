@@ -10,34 +10,34 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.User;
 
 /// <summary>
-/// Handler for GetAdminRolesQuery
+/// Handler for GetUserRolesQuery
 /// </summary>
 public sealed class GetUserRolesQueryHandler
     : IRequestHandler<GetUserRolesQuery, Result<List<UserRoleResponse>>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="GetAdminRolesQueryHandler"/>.
+    /// Initializes a new instance of <see cref="GetUserRolesQueryHandler"/>.
     /// </summary>
-    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="userRepository">Repository for querying operator entities.</param>
     /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetUserRolesQueryHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
         IMapper mapper,
         ILocalizer localizer
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
         _mapper = mapper;
@@ -45,7 +45,7 @@ public sealed class GetUserRolesQueryHandler
     }
 
     /// <summary>
-    /// Handles <see cref="GetAdminRolesQuery"/> and returns the query output.
+    /// Handles <see cref="GetUserRolesQuery"/> and returns the query output.
     /// </summary>
     /// <param name="request">The query request parameters.</param>
     /// <param name="ct">A token to cancel the asynchronous operation.</param>
@@ -55,25 +55,25 @@ public sealed class GetUserRolesQueryHandler
         CancellationToken ct
     )
     {
-        var idDecrypted = _idEncryption.TryDecrypt(request.AdminId);
+        var idDecrypted = _idEncryption.TryDecrypt(request.UserId);
         if (idDecrypted is null || idDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+                _l["entity.invalidId", new { entity = _l.Entity("user") }]
             );
         }
         var id = idDecrypted.Value;
 
-        var admin = await _adminRepository.GetWithRolesAsync(id, ct);
-        if (admin == null)
+        var user = await _userRepository.GetWithRolesAsync(id, ct);
+        if (user == null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
-        // Data-scope check — mirrors GetAdminByIdQueryHandler (same "users.view" permission,
-        // same controller). GetWithRolesAsync uses IgnoreQueryFilters, so without this an admin
-        // holding the ordinary admins.view permission could enumerate another tenant's admin's
+        // Data-scope check — mirrors GetUserByIdQueryHandler (same "users.view" permission,
+        // same controller). GetWithRolesAsync uses IgnoreQueryFilters, so without this a user
+        // holding the ordinary users.view permission could enumerate another tenant's user's
         // full role list by ID. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-5.
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "users.view",
@@ -83,24 +83,24 @@ public sealed class GetUserRolesQueryHandler
         {
             if (accessibleTenantIds.Count == 0)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
             }
 
-            var adminTenantIds = admin
+            var userTenantIds = user
                 .UserRoles.Where(ar => !ar.IsDeleted && ar.TenantId.HasValue)
                 .Select(ar => ar.TenantId!.Value)
                 .ToList();
 
             if (
-                adminTenantIds.Count == 0
-                || !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
+                userTenantIds.Count == 0
+                || !userTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
             )
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
             }
         }
 
-        var activeRoles = admin
+        var activeRoles = user
             .UserRoles.Where(ar =>
                 !ar.IsDeleted
                 && (

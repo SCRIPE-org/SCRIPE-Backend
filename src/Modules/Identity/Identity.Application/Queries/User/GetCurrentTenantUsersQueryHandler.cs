@@ -8,35 +8,35 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.User;
 
 /// <summary>
-/// Handler for GetCurrentTenantAdminsQuery - returns admins for current user's tenant
-/// If user is a super admin (TenantId = null), returns only system/super admins
+/// Handler for GetCurrentTenantUsersQuery - returns users for current user's tenant
+/// If user is a super user (TenantId = null), returns only system/super users
 /// </summary>
 public sealed class GetCurrentTenantUsersQueryHandler
     : IRequestHandler<GetCurrentTenantUsersQuery, Result<PagedResult<UserListResponse>>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="GetCurrentTenantAdminsQueryHandler"/>.
+    /// Initializes a new instance of <see cref="GetCurrentTenantUsersQueryHandler"/>.
     /// </summary>
-    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="userRepository">Repository for querying operator entities.</param>
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     public GetCurrentTenantUsersQueryHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ICurrentUser currentUser,
         IMapper mapper
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _currentUser = currentUser;
         _mapper = mapper;
     }
 
     /// <summary>
-    /// Handles <see cref="GetCurrentTenantAdminsQuery"/> and returns the query output.
+    /// Handles <see cref="GetCurrentTenantUsersQuery"/> and returns the query output.
     /// </summary>
     /// <param name="request">The query request parameters.</param>
     /// <param name="ct">A token to cancel the asynchronous operation.</param>
@@ -53,44 +53,44 @@ public sealed class GetCurrentTenantUsersQueryHandler
 
         if (tenantId == null)
         {
-            // System admin (no tenant) - return only super admins
-            result = await _adminRepository.GetPagedAsync(
+            // System user (no tenant) - return only super users
+            result = await _userRepository.GetPagedAsync(
                 request.Page,
                 request.PageSize,
                 request.Search,
                 request.IsActive,
                 accessibleTenantIds: null,
-                systemAdminsOnly: true, // Only return IsSuperAdmin=true AND TenantId=null
+                systemUsersOnly: true, // Only return IsSuperUser=true AND TenantId=null
                 ct
             );
         }
         else
         {
-            // Tenant admin - filter by current user's tenant only
-            result = await _adminRepository.GetPagedAsync(
+            // Tenant user - filter by current user's tenant only
+            result = await _userRepository.GetPagedAsync(
                 request.Page,
                 request.PageSize,
                 request.Search,
                 request.IsActive,
                 accessibleTenantIds: new[] { tenantId.Value },
-                systemAdminsOnly: false,
+                systemUsersOnly: false,
                 ct
             );
         }
 
         var dtos = _mapper.Map<List<UserListResponse>>(result.Items);
 
-        // Compute CanModify for each admin
+        // Compute CanModify for each user
         int scopeCount;
         if (tenantId == null)
         {
-            // System scope — count system admins
-            scopeCount = await _adminRepository.CountSystemAdminsAsync(ct);
+            // System scope — count system users
+            scopeCount = await _userRepository.CountSystemUsersAsync(ct);
         }
         else
         {
-            // Tenant scope — count tenant admins
-            scopeCount = await _adminRepository.CountByTenantIdAsync(tenantId.Value, ct);
+            // Tenant scope — count tenant users
+            scopeCount = await _userRepository.CountByTenantIdAsync(tenantId.Value, ct);
         }
 
         for (var i = 0; i < dtos.Count; i++)

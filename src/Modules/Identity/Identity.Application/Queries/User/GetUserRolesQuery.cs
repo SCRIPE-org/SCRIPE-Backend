@@ -4,6 +4,6 @@ using Identity.Application.DTOs.User;
 namespace Identity.Application.Queries.User;
 
 /// <summary>
-/// Get admin's assigned roles
+/// Get user's assigned roles
 /// </summary>
-public sealed record GetUserRolesQuery(string AdminId) : IQuery<Result<List<UserRoleResponse>>>;
+public sealed record GetUserRolesQuery(string UserId) : IQuery<Result<List<UserRoleResponse>>>;

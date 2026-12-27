@@ -8,34 +8,34 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.User;
 
 /// <summary>
-/// Handler for GetAdminsQuery - returns admins based on user's data scope
+/// Handler for GetUsersQuery - returns users based on user's data scope
 /// </summary>
 public sealed class GetUsersQueryHandler
     : IRequestHandler<GetUsersQuery, Result<PagedResult<UserListResponse>>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IDataScopeService _dataScopeService;
     private readonly IMapper _mapper;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="GetAdminsQueryHandler"/>.
+    /// Initializes a new instance of <see cref="GetUsersQueryHandler"/>.
     /// </summary>
-    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="userRepository">Repository for querying operator entities.</param>
     /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     public GetUsersQueryHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IDataScopeService dataScopeService,
         IMapper mapper
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _dataScopeService = dataScopeService;
         _mapper = mapper;
     }
 
     /// <summary>
-    /// Handles <see cref="GetAdminsQuery"/> and returns the query output.
+    /// Handles <see cref="GetUsersQuery"/> and returns the query output.
     /// </summary>
     /// <param name="request">The query request parameters.</param>
     /// <param name="ct">A token to cancel the asynchronous operation.</param>
@@ -51,19 +51,19 @@ public sealed class GetUsersQueryHandler
             ct
         );
 
-        var result = await _adminRepository.GetPagedAsync(
+        var result = await _userRepository.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
             request.IsActive,
             accessibleTenantIds,
-            systemAdminsOnly: false,
+            systemUsersOnly: false,
             ct
         );
 
         var dtos = _mapper.Map<List<UserListResponse>>(result.Items);
 
-        // Compute CanModify for each admin
+        // Compute CanModify for each user
         await ComputeCanModify(dtos, result.Items, ct);
 
         return new PagedResult<UserListResponse>(
@@ -82,34 +82,34 @@ public sealed class GetUsersQueryHandler
     {
         // Pre-fetch counts by tenant to avoid N+1 queries
         var tenantCounts = new Dictionary<Guid, int>();
-        int? systemAdminCount = null;
+        int? systemUserCount = null;
 
         for (var i = 0; i < dtos.Count; i++)
         {
             var entity = entities[i];
 
-            // Protected admins cannot be modified
+            // Protected users cannot be modified
             if (entity.IsProtected)
             {
                 dtos[i] = dtos[i] with { CanModify = false };
                 continue;
             }
 
-            // Check if this is the last admin in their scope
+            // Check if this is the last user in their scope
             bool isLastInScope;
 
             if (entity.TenantId == null)
             {
-                // System super admin — check system super admin count
-                systemAdminCount ??= await _adminRepository.CountSystemAdminsAsync(ct);
-                isLastInScope = entity.IsSuperAdmin && systemAdminCount <= 1;
+                // System super user — check system super user count
+                systemUserCount ??= await _userRepository.CountSystemUsersAsync(ct);
+                isLastInScope = entity.IsSuperUser && systemUserCount <= 1;
             }
             else
             {
-                // Tenant admin — check tenant admin count
+                // Tenant user — check tenant user count
                 if (!tenantCounts.TryGetValue(entity.TenantId.Value, out var count))
                 {
-                    count = await _adminRepository.CountByTenantIdAsync(entity.TenantId.Value, ct);
+                    count = await _userRepository.CountByTenantIdAsync(entity.TenantId.Value, ct);
                     tenantCounts[entity.TenantId.Value] = count;
                 }
                 isLastInScope = count <= 1;

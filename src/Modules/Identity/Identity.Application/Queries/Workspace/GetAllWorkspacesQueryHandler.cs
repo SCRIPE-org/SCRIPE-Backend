@@ -57,8 +57,8 @@ public sealed class GetAllWorkspacesQueryHandler
         if (
             !_currentUser.IsAuthenticated
             || (
-                !_currentUser.IsSuperAdmin
-                && !_currentUser.IsSystemProtectedAdmin
+                !_currentUser.IsSuperUser
+                && !_currentUser.IsSystemProtectedUser
                 && !_currentUser.HasPermission("menus.view")
             )
         )
@@ -66,9 +66,9 @@ public sealed class GetAllWorkspacesQueryHandler
             return Error.Forbidden(ErrorCodes.Forbidden, _l?["auth.forbidden"] ?? "auth.forbidden");
         }
 
-        // Only privileged SuperAdmins / system-protected platform admins may enumerate disabled
+        // Only privileged SuperUsers / system-protected platform users may enumerate disabled
         // workspaces and inactive menu item counts — never grant that via `|| request.IncludeDisabled`.
-        var canIncludeDisabled = _currentUser.IsSuperAdmin || _currentUser.IsSystemProtectedAdmin;
+        var canIncludeDisabled = _currentUser.IsSuperUser || _currentUser.IsSystemProtectedUser;
         var includeDisabled = request.IncludeDisabled && canIncludeDisabled;
 
         var workspaces = includeDisabled
