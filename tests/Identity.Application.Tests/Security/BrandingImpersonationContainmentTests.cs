@@ -11,27 +11,27 @@ using NSubstitute;
 namespace Identity.Application.Tests.Security;
 
 /// <summary>
-/// Regression tests verifying that impersonated administrator sessions cannot publish, discard,
+/// Regression tests verifying that impersonated operator sessions cannot publish, discard,
 /// reset, roll back, or mutate tenant or global system branding/customization settings or Safe Mode.
 /// Every guarded handler must fail closed with <see cref="ErrorCodes.ImpersonationWriteForbidden"/>
 /// before loading entities, decrypting target identifiers, or persisting state.
 /// </summary>
 public sealed class BrandingImpersonationContainmentTests
 {
-    private static readonly Guid AdminId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid UserId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid TenantId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 
-    private static ICurrentUser CreateImpersonatingCaller(Guid? tenantId, bool isSystemAdmin)
+    private static ICurrentUser CreateImpersonatingCaller(Guid? tenantId, bool isSystemUser)
     {
         var caller = Substitute.For<ICurrentUser>();
         caller.IsAuthenticated.Returns(true);
-        caller.IsAdmin.Returns(true);
+        caller.IsOperationalUser.Returns(true);
         caller.IsImpersonating.Returns(true);
-        caller.Id.Returns(AdminId);
+        caller.Id.Returns(UserId);
         caller.TenantId.Returns(tenantId);
         caller.EffectiveTenantId.Returns(tenantId);
         caller.ContextTenantId.Returns((Guid?)null);
-        caller.IsSystemProtectedAdmin.Returns(isSystemAdmin);
+        caller.IsSystemProtectedUser.Returns(isSystemUser);
         caller.HasPermission(Arg.Any<string>()).Returns(true);
         caller.CanAccessTenant(Arg.Any<Guid>()).Returns(true);
         return caller;
@@ -64,7 +64,7 @@ public sealed class BrandingImpersonationContainmentTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var caller = CreateImpersonatingCaller(
             isTenantScoped ? TenantId : null,
-            isSystemAdmin: !isTenantScoped
+            isSystemUser: !isTenantScoped
         );
 
         var result = await new PublishTenantBrandingCommandHandler(
@@ -96,7 +96,7 @@ public sealed class BrandingImpersonationContainmentTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var caller = CreateImpersonatingCaller(
             isTenantScoped ? TenantId : null,
-            isSystemAdmin: !isTenantScoped
+            isSystemUser: !isTenantScoped
         );
 
         var result = await new DiscardDraftBrandingCommandHandler(
@@ -128,7 +128,7 @@ public sealed class BrandingImpersonationContainmentTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var caller = CreateImpersonatingCaller(
             isTenantScoped ? TenantId : null,
-            isSystemAdmin: !isTenantScoped
+            isSystemUser: !isTenantScoped
         );
 
         var result = await new RollbackTenantSettingsCommandHandler(
@@ -163,7 +163,7 @@ public sealed class BrandingImpersonationContainmentTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var caller = CreateImpersonatingCaller(
             isTenantScoped ? TenantId : null,
-            isSystemAdmin: !isTenantScoped
+            isSystemUser: !isTenantScoped
         );
 
         var result = await new UpdateCurrentTenantSettingsCommandHandler(
@@ -200,7 +200,7 @@ public sealed class BrandingImpersonationContainmentTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var caller = CreateImpersonatingCaller(
             isTenantScoped ? TenantId : null,
-            isSystemAdmin: !isTenantScoped
+            isSystemUser: !isTenantScoped
         );
 
         var result = await new ResetBrandingToDefaultCommandHandler(
@@ -224,7 +224,7 @@ public sealed class BrandingImpersonationContainmentTests
         var customRepo = Substitute.For<ICustomizationRepository>();
         var idEncryption = Substitute.For<IIdEncryptionService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
-        var caller = CreateImpersonatingCaller(tenantId: null, isSystemAdmin: true);
+        var caller = CreateImpersonatingCaller(tenantId: null, isSystemUser: true);
 
         var result = await new ToggleSafeModeCommandHandler(
             tenantRepo,
@@ -251,7 +251,7 @@ public sealed class BrandingImpersonationContainmentTests
     {
         var customRepo = Substitute.For<ICustomizationRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
-        var caller = CreateImpersonatingCaller(tenantId: null, isSystemAdmin: true);
+        var caller = CreateImpersonatingCaller(tenantId: null, isSystemUser: true);
 
         var result = await new UpdateSystemSettingsCommandHandler(customRepo, uow, caller).Handle(
             new UpdateSystemSettingsCommand(DefaultCompanyName: "Impersonated Platform"),

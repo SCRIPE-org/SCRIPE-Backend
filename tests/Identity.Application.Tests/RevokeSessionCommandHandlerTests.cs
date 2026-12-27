@@ -23,7 +23,7 @@ public sealed class RevokeSessionCommandHandlerTests
         Substitute.For<IAuditHubSubscriptionRegistry>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly RevokeSessionCommandHandler _handler;
-    private readonly Guid _adminId = Guid.NewGuid();
+    private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _tokenId = Guid.NewGuid();
 
     public RevokeSessionCommandHandlerTests()
@@ -50,7 +50,7 @@ public sealed class RevokeSessionCommandHandlerTests
         var token = new RefreshToken
         {
             Id = _tokenId,
-            UserId = _adminId,
+            UserId = _userId,
             Token = "t",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
         };
@@ -60,7 +60,7 @@ public sealed class RevokeSessionCommandHandlerTests
             .Returns("jti-session-1");
 
         var result = await _handler.Handle(
-            new RevokeSessionCommand(_adminId, "encrypted-token-id"),
+            new RevokeSessionCommand(_userId, "encrypted-token-id"),
             CancellationToken.None
         );
 
@@ -76,7 +76,7 @@ public sealed class RevokeSessionCommandHandlerTests
         await _revocationCache
             .DidNotReceiveWithAnyArgs()
             .MarkRevokedAtAsync(default, default, default);
-        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
+        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestUserRevocation(default);
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class RevokeSessionCommandHandlerTests
         var token = new RefreshToken
         {
             Id = _tokenId,
-            UserId = _adminId,
+            UserId = _userId,
             Token = "t",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
             RevokedAt = DateTime.UtcNow.AddMinutes(-1),
@@ -100,7 +100,7 @@ public sealed class RevokeSessionCommandHandlerTests
             .Returns(false);
 
         var result = await _handler.Handle(
-            new RevokeSessionCommand(_adminId, "encrypted-token-id"),
+            new RevokeSessionCommand(_userId, "encrypted-token-id"),
             CancellationToken.None
         );
 
@@ -115,7 +115,7 @@ public sealed class RevokeSessionCommandHandlerTests
         await _revocationCache
             .DidNotReceiveWithAnyArgs()
             .MarkRevokedAtAsync(default, default, default);
-        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
+        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestUserRevocation(default);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -125,7 +125,7 @@ public sealed class RevokeSessionCommandHandlerTests
         var token = new RefreshToken
         {
             Id = _tokenId,
-            UserId = _adminId,
+            UserId = _userId,
             Token = "t",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
             RevokedAt = DateTime.UtcNow.AddMinutes(-1),
@@ -140,7 +140,7 @@ public sealed class RevokeSessionCommandHandlerTests
             .Returns(true);
 
         var result = await _handler.Handle(
-            new RevokeSessionCommand(_adminId, "encrypted-token-id"),
+            new RevokeSessionCommand(_userId, "encrypted-token-id"),
             CancellationToken.None
         );
 
@@ -151,11 +151,11 @@ public sealed class RevokeSessionCommandHandlerTests
         await _revocationCache
             .DidNotReceiveWithAnyArgs()
             .MarkRevokedAtAsync(default, default, default);
-        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
+        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestUserRevocation(default);
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_AndNeverMarkRevoked_WhenTokenBelongsToAnotherAdmin()
+    public async Task Handle_ShouldReturnNotFound_AndNeverMarkRevoked_WhenTokenBelongsToAnotherUser()
     {
         var token = new RefreshToken
         {
@@ -168,7 +168,7 @@ public sealed class RevokeSessionCommandHandlerTests
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(
-            new RevokeSessionCommand(_adminId, "encrypted-token-id"),
+            new RevokeSessionCommand(_userId, "encrypted-token-id"),
             CancellationToken.None
         );
 
@@ -177,7 +177,7 @@ public sealed class RevokeSessionCommandHandlerTests
             .DidNotReceiveWithAnyArgs()
             .MarkJtiRevokedAsync(default!, default, default);
         await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
-        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
+        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestUserRevocation(default);
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public sealed class RevokeSessionCommandHandlerTests
         var token = new RefreshToken
         {
             Id = _tokenId,
-            UserId = _adminId,
+            UserId = _userId,
             Token = "t",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
         };
@@ -200,13 +200,13 @@ public sealed class RevokeSessionCommandHandlerTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             _handler.Handle(
-                new RevokeSessionCommand(_adminId, "encrypted-token-id"),
+                new RevokeSessionCommand(_userId, "encrypted-token-id"),
                 CancellationToken.None
             )
         );
 
         token.RevokedAt.Should().NotBeNull();
-        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
+        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestUserRevocation(default);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

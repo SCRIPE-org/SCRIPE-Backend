@@ -91,7 +91,7 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
     /// <summary>
     /// Regression test for SF-4: a successful password reset via OTP must revoke all of the
     /// user's existing sessions (OWASP ASVS V3.3.3) — mirroring
-    /// AdminResetPasswordWithOtpCommandHandler — and must mark the account in the revocation
+    /// UserResetPasswordWithOtpCommandHandler — and must mark the account in the revocation
     /// cache so any already-issued access token is rejected on its very next request too, not
     /// just future refreshes.
     /// </summary>

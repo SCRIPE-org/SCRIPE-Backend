@@ -18,7 +18,7 @@ namespace Identity.Application.Tests;
 
 /// <summary>
 /// Regression suite for fail-closed role priority enforcement, cloning overflow protection,
-/// validator bounds, soft-deleted restriction filtering, and UserGroupRepository.GetGroupsForAdminAsync.
+/// validator bounds, soft-deleted restriction filtering, and UserGroupRepository.GetGroupsForUserAsync.
 /// </summary>
 public sealed class RolePriorityAndUserGroupSelfEvasionTests
 {
@@ -47,9 +47,9 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
         return enc;
     }
 
-    private static User AdminWithRoles(params UserRole[] roles)
+    private static User UserWithRoles(params UserRole[] roles)
     {
-        var admin = new User
+        var operationalUser = new User
         {
             Id = CallerId,
             TenantId = TenantA,
@@ -57,8 +57,8 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             Email = "caller@example.test",
         };
         foreach (var r in roles)
-            admin.UserRoles.Add(r);
-        return admin;
+            operationalUser.UserRoles.Add(r);
+        return operationalUser;
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     public async Task CreateRole_FailsClosed_WhenCallerHasOnlyZeroOrExpiredOrInactiveRoles()
     {
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var quota = Substitute.For<ITenantQuotaService>();
@@ -99,7 +99,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             .GetAccessibleTenantIdsAsync("roles.create", Arg.Any<CancellationToken>())
             .Returns([TenantA]);
 
-        var expiredAndInactive = AdminWithRoles(
+        var expiredAndInactive = UserWithRoles(
             new UserRole
             {
                 Id = Guid.NewGuid(),
@@ -138,18 +138,18 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                 },
             }
         );
-        adminRepo
+        userRepo
             .GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>())
             .Returns(expiredAndInactive);
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(CallerId);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.HasPermissionForTenant("roles.create", TenantA).Returns(true);
 
         var handler = new CreateRoleCommandHandler(
             roleRepo,
-            adminRepo,
+            userRepo,
             tenantRepo,
             CreateEncryption(),
             uow,
@@ -175,7 +175,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     public async Task CreateRole_ForeignTenantWithPriorityZero_StillReturnsNotFound_WithoutAuthorityLeak()
     {
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var quota = Substitute.For<ITenantQuotaService>();
@@ -186,12 +186,12 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(CallerId);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.HasPermissionForTenant("roles.create", TenantB).Returns(false);
 
         var handler = new CreateRoleCommandHandler(
             roleRepo,
-            adminRepo,
+            userRepo,
             tenantRepo,
             CreateEncryption(),
             uow,
@@ -208,16 +208,16 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
 
         res.IsFailure.Should().BeTrue();
         res.Error.Type.Should().Be(ErrorType.NotFound);
-        await adminRepo
+        await userRepo
             .DidNotReceive()
             .GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task CreateRole_SystemProtectedAdmin_CanCreatePriorityZeroRole()
+    public async Task CreateRole_SystemProtectedUser_CanCreatePriorityZeroRole()
     {
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         uow.ExecuteInTransactionAsync(
@@ -249,12 +249,12 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(CallerId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermissionForTenant("roles.create", TenantA).Returns(true);
 
         var handler = new CreateRoleCommandHandler(
             roleRepo,
-            adminRepo,
+            userRepo,
             tenantRepo,
             CreateEncryption(),
             uow,
@@ -279,7 +279,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     {
         var sourceRoleId = Guid.NewGuid();
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         uow.ExecuteInTransactionAsync(
                 Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
@@ -303,10 +303,10 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                     RolePermissions = [],
                 }
             );
-        adminRepo
+        userRepo
             .GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>())
             .Returns(
-                AdminWithRoles(
+                UserWithRoles(
                     new UserRole
                     {
                         Id = Guid.NewGuid(),
@@ -326,7 +326,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(CallerId);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.HasPermissionForTenant("roles.create", TenantA).Returns(true);
         currentUser.Permissions.Returns([]);
 
@@ -334,7 +334,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             roleRepo,
             currentUser,
             CreateLocalizer(),
-            adminRepo,
+            userRepo,
             unitOfWork: uow
         );
 
@@ -353,7 +353,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     {
         var groupId = Guid.NewGuid();
         var repo = Substitute.For<IUserGroupRepository>();
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var group = new UserGroupEntity
         {
             Id = groupId,
@@ -376,7 +376,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
         repo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
         repo.GetByIdWithDetailsAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
         repo.RemoveMemberAsync(groupId, CallerId, Arg.Any<CancellationToken>()).Returns(true);
-        adminRepo
+        userRepo
             .GetExistingIdsIgnoreFiltersAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 TenantA,
@@ -390,7 +390,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
 
         var handler = new RemoveMemberFromGroupCommandHandler(
             repo,
-            adminRepo,
+            userRepo,
             currentUser,
             CreateEncryption(groupId),
             CreateLocalizer()
@@ -400,7 +400,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
         enc.TryDecrypt(CallerId.ToString()).Returns(CallerId);
         handler = new RemoveMemberFromGroupCommandHandler(
             repo,
-            adminRepo,
+            userRepo,
             currentUser,
             enc,
             CreateLocalizer()
@@ -416,7 +416,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     }
 
     [Fact]
-    public async Task UserGroupRepository_GetGroupsForAdminAsync_LoadsRestrictionsAndExcludesDeletedLinks()
+    public async Task UserGroupRepository_GetGroupsForUserAsync_LoadsRestrictionsAndExcludesDeletedLinks()
     {
         var dbName = Guid.NewGuid().ToString("N");
         var childGroupId = Guid.NewGuid();
@@ -499,14 +499,14 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             await seeder.SaveChangesAsync();
         }
 
-        // Caller's ambient context is TenantA, yet GetGroupsForAdminAsync still discovers TenantB group.
+        // Caller's ambient context is TenantA, yet GetGroupsForUserAsync still discovers TenantB group.
         using var context = IdentityTestDbContextFactory.Create(
             tenantId: TenantA,
             databaseName: dbName
         );
         var repository = new UserGroupRepository(context);
 
-        var groups = await repository.GetGroupsForAdminAsync(CallerId, CancellationToken.None);
+        var groups = await repository.GetGroupsForUserAsync(CallerId, CancellationToken.None);
 
         groups.Should().ContainSingle(g => g.Id == childGroupId);
         groups[0]
@@ -519,7 +519,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     {
         var sourceRoleId = Guid.NewGuid();
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         uow.ExecuteInTransactionAsync(
                 Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
@@ -543,15 +543,15 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                     RolePermissions = [],
                 }
             );
-        adminRepo
+        userRepo
             .GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>())
-            .Returns(AdminWithRoles());
+            .Returns(UserWithRoles());
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(CallerId);
         currentUser.TenantId.Returns(TenantA);
         currentUser.EffectiveTenantId.Returns(TenantA);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.HasPermissionForTenant("roles.create", TenantA).Returns(true);
         currentUser.Permissions.Returns([]);
 
@@ -559,7 +559,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             roleRepo,
             currentUser,
             CreateLocalizer(),
-            adminRepo,
+            userRepo,
             unitOfWork: uow
         );
 
@@ -595,7 +595,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
         };
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         uow.ExecuteInTransactionAsync(
                 Arg.Any<Func<CancellationToken, Task<Result<Guid>>>>(),
@@ -635,10 +635,10 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                     ],
                 }
             );
-        adminRepo
+        userRepo
             .GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>())
             .Returns(
-                AdminWithRoles(
+                UserWithRoles(
                     new UserRole
                     {
                         Id = Guid.NewGuid(),
@@ -664,7 +664,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
         currentUser.Id.Returns(CallerId);
         currentUser.TenantId.Returns(TenantA);
         currentUser.EffectiveTenantId.Returns(TenantA);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.HasPermissionForTenant("roles.create", TenantA).Returns(true);
         currentUser.Permissions.Returns(["roles.view", "roles.delete"]);
 
@@ -672,7 +672,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             roleRepo,
             currentUser,
             CreateLocalizer(),
-            adminRepo,
+            userRepo,
             unitOfWork: uow
         );
 
@@ -689,7 +689,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
     [Fact]
     public void RolePriorityPolicyHelper_NonMembershipCaller_IgnoresForeignNonInheritingTenantRole()
     {
-        var admin = AdminWithRoles(
+        var operationalUser = UserWithRoles(
             new UserRole
             {
                 Id = Guid.NewGuid(),
@@ -722,17 +722,17 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
 
         var priority =
             Identity.Application.Services.RolePriorityPolicyHelper.GetCallerMinActiveRolePriority(
-                admin,
+                operationalUser,
                 DateTime.UtcNow,
                 activeTenantId: TenantB,
-                isSystemProtectedAdmin: false
+                isSystemProtectedUser: false
             );
 
         priority.Should().Be(50);
     }
 
     [Fact]
-    public async Task BulkDeleteUserGroups_CascadeUsers_FailsClosed_WhenCallerAdminRecordMissing()
+    public async Task BulkDeleteUserGroups_CascadeUsers_FailsClosed_WhenCallerUserRecordMissing()
     {
         var groupId = Guid.NewGuid();
         var memberId = Guid.NewGuid();
@@ -771,14 +771,14 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
                 }
             );
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>()).Returns((User?)null);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>()).Returns((User?)null);
 
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(CallerId);
         user.TenantId.Returns(TenantA);
         user.EffectiveTenantId.Returns(TenantA);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.HasPermissionForTenant("user_groups.delete", TenantA).Returns(true);
         user.HasPermissionForTenant("users.delete", TenantA).Returns(true);
 
@@ -788,7 +788,7 @@ public sealed class RolePriorityAndUserGroupSelfEvasionTests
             featureChecker,
             user,
             CreateLocalizer(),
-            adminRepo,
+            userRepo,
             dataScopeService: dataScope
         );
 
