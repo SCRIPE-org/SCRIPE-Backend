@@ -57,7 +57,7 @@ public sealed class DefinitionExportWriterTests
             definitions,
             entityTypeKey: null,
             locale: "en",
-            actorDisplay: "test-admin",
+            actorDisplay: "test-user",
             format: CoreDocumentFormat.Xlsx
         );
         var rendered = await _renderer.RenderReportAsync(

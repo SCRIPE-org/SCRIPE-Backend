@@ -280,7 +280,7 @@ public class EntityReferenceValueTypeHandlerTests
     [Fact]
     public async Task ValidateReferenceAsync_ShouldRejectATargetTheCallerCannotRead()
     {
-        // THE CHECK THIS WHOLE FEATURE HANGS ON. Without it, a caller who may edit an Admin but may
+        // THE CHECK THIS WHOLE FEATURE HANGS ON. Without it, a caller who may edit an User but may
         // not read Employees could store an arbitrary Employee id and read the name back through the
         // resolve endpoint. Storing a pointer to data is a deferred read of that data.
         var id = Guid.NewGuid();

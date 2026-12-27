@@ -42,7 +42,7 @@ public class ChangeFieldTypeCommandHandlerTests
 
     public ChangeFieldTypeCommandHandlerTests()
     {
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns(TenantId);
         _enc.TryDecrypt(EncryptedFieldId).Returns(_fieldId);
         _clock.UtcNow.Returns(new DateTime(2026, 8, 21, 12, 0, 0, DateTimeKind.Utc));
@@ -191,9 +191,9 @@ public class ChangeFieldTypeCommandHandlerTests
     // ── Authority and classification gates ───────────────────────────────────────────────────
 
     [Fact]
-    public async Task A_non_super_admin_is_refused()
+    public async Task A_non_super_user_is_refused()
     {
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         SeedField(CustomFieldValueType.Text);
 
         var result = await Handler().Handle(Change(CustomFieldValueType.LongText), default);
@@ -608,13 +608,13 @@ public class ChangeFieldTypeCommandHandlerTests
     }
 
     [Fact]
-    public async Task A_non_super_admin_cannot_roll_back()
+    public async Task A_non_super_user_cannot_roll_back()
     {
         SeedField(CustomFieldValueType.Text);
         SeedValue(v => v.ValueText = "hello");
         var change = await Handler().Handle(Change(CustomFieldValueType.LongText), default);
 
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         var undo = await Rollback()
             .Handle(new RollbackFieldTypeChangeCommand(change.Value!.JobRunId), default);

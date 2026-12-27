@@ -36,7 +36,7 @@ namespace CustomFields.Application.Tests.ValueTypes;
 /// WHY PINNING <see cref="FileValueTypeHandler.AllowedTargetKeys"/> AS A LIST IS THE MOST IMPORTANT
 /// ASSERTION IN THIS FILE. <see cref="UserReferenceValueTypeHandler"/>'s doc comment argues at length
 /// that a reference type's target allowlist is a SECURITY decision and therefore has to be owned by
-/// code rather than by configuration an admin types — and that each key admitted to such a list is a
+/// code rather than by configuration a user types — and that each key admitted to such a list is a
 /// key whose tenant-scoping guarantees somebody checked. That argument is prose. A test that pins the
 /// list is what makes it enforceable: adding a second key here is a one-line diff that looks like a
 /// feature and is in fact a new claim about another entity type's tenancy, and it must not pass
@@ -121,10 +121,10 @@ public sealed class FileValueTypeHandlerTests
     [Fact]
     public void NormalizeTargetEntityTypeKey_ShouldApplyTheSameAllowlistAtConfigurationTime()
     {
-        // The allowlist's OTHER end. An admin pinning a File definition goes through this method, and
+        // The allowlist's OTHER end. A user pinning a File definition goes through this method, and
         // if it did not enforce the same list, a definition could be pinned to a target every value
         // written against it would then be refused for -- a field that is impossible to fill in, with
-        // the failure surfacing to an operator rather than to the admin who caused it.
+        // the failure surfacing to an operator rather than to the user who caused it.
         var handler = Handler();
 
         handler.NormalizeTargetEntityTypeKey("MEDIA.FILE").Value.Should().Be("media.file");
@@ -179,7 +179,7 @@ public sealed class FileValueTypeHandlerTests
         // HasPlaceholder false is where this Descriptor departs from the reference family it inherits
         // from -- EntityReference and UserReference say true because their control genuinely is a
         // search box. A media control has no free-text input for a placeholder to prompt in, so true
-        // would put a field in the admin catalog that nothing consumes.
+        // would put a field in the user catalog that nothing consumes.
         descriptor.HasPlaceholder.Should().BeFalse();
     }
 

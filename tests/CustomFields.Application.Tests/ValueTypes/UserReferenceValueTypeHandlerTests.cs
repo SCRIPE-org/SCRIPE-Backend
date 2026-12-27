@@ -31,8 +31,8 @@ public sealed class UserReferenceValueTypeHandlerTests : EntityReferenceValueTyp
     {
         // Pinned as a LIST, not just "contains identity.customer-account". Every key admitted here is a key whose
         // tenant-scoping guarantees have to have been checked, and the three deliberately excluded
-        // ones each fail that check for a documented reason -- identity.admin most sharply, because
-        // Admin.TenantId is nullable and a super admin sits outside every tenant filter. A one-line
+        // ones each fail that check for a documented reason -- identity.user most sharply, because
+        // User.TenantId is nullable and a super user sits outside every tenant filter. A one-line
         // addition to this list is exactly the change that must not pass unnoticed.
         UserReferenceValueTypeHandler
             .AllowedTargetKeys.Should()
