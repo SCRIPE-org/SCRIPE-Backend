@@ -340,8 +340,8 @@ public partial class PreserveContactsIdentityGrants : Migration
 
             IF EXISTS (
                 SELECT 1 FROM [identity].[Permissions] p
-                CROSS APPLY (SELECT LOWER(REPLACE(TRANSLATE(ISNULL(p.Resource,N''),@spaces,REPLICATE(N' ',LEN(@spaces))),N' ',N''))) nr(t)
-                CROSS APPLY (SELECT LOWER(REPLACE(TRANSLATE(ISNULL(p.RequiredModule,N''),@spaces,REPLICATE(N' ',LEN(@spaces))),N' ',N''))) nm(t)
+                CROSS APPLY (SELECT LOWER(REPLACE(TRANSLATE(ISNULL(p.Resource COLLATE Latin1_General_100_BIN2,N''),@spaces,REPLICATE(N' ',LEN(@spaces))),N' ',N''))) nr(t)
+                CROSS APPLY (SELECT LOWER(REPLACE(TRANSLATE(ISNULL(p.RequiredModule COLLATE Latin1_General_100_BIN2,N''),@spaces,REPLICATE(N' ',LEN(@spaces))),N' ',N''))) nm(t)
                 WHERE ((EXISTS (SELECT 1 FROM @resMap m WHERE LOWER(m.src COLLATE Latin1_General_100_BIN2) = nr.t OR LOWER(m.dst COLLATE Latin1_General_100_BIN2) = nr.t))
                        AND NOT (EXISTS (SELECT 1 FROM @codeMap c WHERE c.src+N'!' = p.Resource COLLATE Latin1_General_100_BIN2+N'.'+p.[Action] COLLATE Latin1_General_100_BIN2+N'!')
                                 AND p.RequiredModule COLLATE Latin1_General_100_BIN2+N'!' = @srcMod+N'!'))
@@ -435,9 +435,9 @@ public partial class PreserveContactsIdentityGrants : Migration
 
             IF EXISTS (
                 SELECT 1 FROM (
-                    SELECT 'B' AS kind, PermissionCode AS token FROM [identity].[UserGroupRestrictions]
-                    UNION ALL SELECT 'C', RequiredPermission FROM [identity].[Workspaces]
-                    UNION ALL SELECT 'C', code FROM @entries
+                    SELECT 'B' AS kind, PermissionCode COLLATE Latin1_General_100_BIN2 AS token FROM [identity].[UserGroupRestrictions]
+                    UNION ALL SELECT 'C', RequiredPermission COLLATE Latin1_General_100_BIN2 FROM [identity].[Workspaces]
+                    UNION ALL SELECT 'C', code COLLATE Latin1_General_100_BIN2 FROM @entries
                 ) k
                 CROSS APPLY (SELECT LOWER(REPLACE(TRANSLATE(ISNULL(k.token,N''),@spaces,REPLICATE(N' ',LEN(@spaces))),N' ',N''))) norm(t)
                 CROSS APPLY (SELECT LEFT(norm.t,CHARINDEX(N'.',norm.t+N'.')-1)) parts(prefix)

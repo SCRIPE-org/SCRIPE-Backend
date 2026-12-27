@@ -213,6 +213,58 @@ public sealed class ContactsMigrationContractTests
         }
     }
 
+    [Theory]
+    [InlineData(
+        false,
+        "partykernel",
+        "PartyTenantUsages",
+        "CK_party_tenant_usages_used_nonnegative"
+    )]
+    [InlineData(
+        true,
+        "contacts",
+        "ContactTenantUsages",
+        "CK_contact_tenant_usages_used_nonnegative"
+    )]
+    public void SqlServer_Cutover_Allows_Only_The_Trusted_Local_Usage_Check(
+        bool rollback,
+        string schema,
+        string table,
+        string constraint
+    )
+    {
+        var options = CreateOptions(DatabaseProvider.SqlServer);
+        using var context = new SqlServerContactsDbContext(
+            new DbContextOptionsBuilder<SqlServerContactsDbContext>()
+                .UseSqlServer(options.ConnectionString)
+                .Options,
+            options
+        );
+        const string previous = "20261222193338_PreserveOperationalUserLink";
+        const string cutover = "20261226000105_RenamePartyKernelToContacts";
+        var sql = context
+            .GetService<IMigrator>()
+            .GenerateScript(rollback ? cutover : previous, rollback ? previous : cutover);
+
+        var start = sql.IndexOf("FROM sys.sql_expression_dependencies", StringComparison.Ordinal);
+        var end = sql.IndexOf("THROW 51202", StringComparison.Ordinal);
+        (start >= 0 && end > start).Should().BeTrue("expected the schema binding guard");
+        var guard = sql[start..end];
+        guard.Should().Contain("INNER JOIN sys.objects AS tgt ON d.referenced_id = tgt.object_id");
+        guard.Should().Contain($"SCHEMA_ID(N'{schema}')");
+        guard.Should().Contain("AND NOT EXISTS");
+        guard.Should().Contain("FROM sys.check_constraints AS ck");
+        guard.Should().Contain("ck.object_id = d.referencing_id");
+        guard.Should().Contain("ck.parent_object_id = tgt.object_id");
+        guard.Should().Contain($"tgt.name = N'{table}'");
+        guard.Should().Contain($"ck.name = N'{constraint}'");
+        guard
+            .Should()
+            .Contain("d.referenced_minor_id = COLUMNPROPERTY(tgt.object_id, N'Used', 'ColumnId')");
+        guard.Should().Contain("ck.is_disabled = 0");
+        guard.Should().Contain("ck.is_not_trusted = 0");
+    }
+
     [Fact]
     public void SqlServer_Rename_Migration_Fails_Closed_Without_Dropping_Security_Policies()
     {
