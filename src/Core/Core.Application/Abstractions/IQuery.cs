@@ -11,8 +11,8 @@ namespace Core.Application.Abstractions;
 /// <para>
 /// Usage:
 /// <code>
-/// public sealed record GetAdminByIdQuery(string Id) : IQuery&lt;AdminResponse?&gt;;
-/// public sealed record GetAdminsQuery(int Page, int PageSize) : IQuery&lt;PagedResult&lt;AdminListResponse&gt;&gt;;
+/// public sealed record GetUserByIdQuery(string Id) : IQuery&lt;UserResponse?&gt;;
+/// public sealed record GetUsersQuery(int Page, int PageSize) : IQuery&lt;PagedResult&lt;UserListResponse&gt;&gt;;
 /// </code>
 /// </para>
 ///

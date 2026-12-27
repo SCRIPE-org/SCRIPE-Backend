@@ -1,7 +1,7 @@
 ﻿namespace Core.Application.Abstractions;
 
 /// <summary>
-/// Cross-module contract for provisioning a new tenant and its first admin user.
+/// Cross-module contract for provisioning a new tenant and its first operational user.
 /// Implemented by Identity.Infrastructure and consumed by Entitlements.Application
 /// (via DI) to avoid a direct project reference.
 ///
@@ -11,11 +11,11 @@
 public interface ITenantProvisioner
 {
     /// <summary>
-    /// Create a new tenant, its default admin user, and assign the given edition.
+    /// Create a new tenant, its default operational user, and assign the given edition.
     /// </summary>
     /// <param name="name">Display name of the tenant (e.g. "Acme Inc").</param>
     /// <param name="code">Short slug (e.g. "acme"). Auto-generated if null or empty.</param>
-    /// <param name="adminEmail">Email address for the tenant's first admin user.</param>
+    /// <param name="userEmail">Email address for the tenant's first operational user.</param>
     /// <param name="encryptedEditionId">
     ///   Encrypted edition ID to subscribe to.  Required — even for free editions.
     /// </param>
@@ -29,7 +29,7 @@ public interface ITenantProvisioner
     Task<TenantProvisionResult> ProvisionAsync(
         string name,
         string? code,
-        string adminEmail,
+        string userEmail,
         string encryptedEditionId,
         string? subscriptionType = null,
         string? currency = null,
@@ -48,16 +48,16 @@ public interface ITenantProvisioner
 public sealed record TenantProvisionResult(
     /// <summary>Encrypted tenant ID.</summary>
     string TenantId,
-    /// <summary>Encrypted admin user ID.</summary>
-    string AdminId,
-    /// <summary>Generated or provided admin username.</summary>
-    string AdminUsername,
-    /// <summary>Admin email address.</summary>
-    string AdminEmail,
-    /// <summary>One-time password-setup URL for the admin.</summary>
+    /// <summary>Encrypted operational user ID.</summary>
+    string UserId,
+    /// <summary>Generated or provided operational username.</summary>
+    string OperationalUsername,
+    /// <summary>User email address.</summary>
+    string UserEmail,
+    /// <summary>One-time password-setup URL for the user.</summary>
     string AccountSetupUrl,
     /// <summary>Encrypted subscription ID (null only when edition assignment failed).</summary>
     string? SubscriptionId,
-    /// <summary>Non-null when edition assignment failed (non-fatal — admin can retry).</summary>
+    /// <summary>Non-null when edition assignment failed (non-fatal — user can retry).</summary>
     string? EditionAssignmentError = null
 );
