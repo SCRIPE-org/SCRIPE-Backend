@@ -12,41 +12,41 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Handler for remove role from admin command
+/// Handler for remove role from user command
 /// </summary>
 public sealed class RemoveRoleFromUserCommandHandler
     : IRequestHandler<RemoveRoleFromUserCommand, Result<bool>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly IDataScopeService _dataScopeService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ILocalizer _l;
     private readonly INavigationCacheStampService? _navCacheStampService;
     private readonly ILogger<RemoveRoleFromUserCommandHandler>? _logger;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="RemoveRoleFromAdminCommandHandler"/> class.
+    /// Initializes a new instance of the <see cref="RemoveRoleFromUserCommandHandler"/> class.
     /// </summary>
     public RemoveRoleFromUserCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IDataScopeService dataScopeService,
         IIdentityUnitOfWork unitOfWork,
         IRoleAuditService auditService,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         ILocalizer localizer,
         INavigationCacheStampService? navCacheStampService = null,
         ILogger<RemoveRoleFromUserCommandHandler>? logger = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
@@ -60,11 +60,11 @@ public sealed class RemoveRoleFromUserCommandHandler
     }
 
     /// <summary>
-    /// Handles the remove role from admin operation.
+    /// Handles the remove role from user operation.
     /// </summary>
     public async Task<Result<bool>> Handle(RemoveRoleFromUserCommand request, CancellationToken ct)
     {
-        var adminId = _idEncryption.TryDecrypt(request.AdminId);
+        var userId = _idEncryption.TryDecrypt(request.UserId);
         var roleId = _idEncryption.TryDecrypt(request.RoleId);
         Guid? tenantId = null;
         if (!string.IsNullOrEmpty(request.TenantId))
@@ -81,30 +81,30 @@ public sealed class RemoveRoleFromUserCommandHandler
             tenantId = decryptedTenantId.Value;
         }
 
-        if (!adminId.HasValue || !roleId.HasValue)
+        if (!userId.HasValue || !roleId.HasValue)
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+                _l["entity.invalidId", new { entity = _l.Entity("user") }]
             );
 
-        var admin = await _adminRepository.GetWithRolesAsync(adminId.Value, ct);
-        if (admin == null)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var user = await _userRepository.GetWithRolesAsync(userId.Value, ct);
+        if (user == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        // GetWithRolesAsync uses IgnoreQueryFilters — without this check, any admin holding the
-        // ordinary admins.assign_roles permission could remove another tenant's admin's role
-        // assignment. Mirrors TransferAdminCommandHandler's "Security: Prevent accessing admins
+        // GetWithRolesAsync uses IgnoreQueryFilters — without this check, any user holding the
+        // ordinary users.assign_roles permission could remove another tenant's user's role
+        // assignment. Mirrors TransferUserCommandHandler's "Security: Prevent accessing users
         // from other tenants" check. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-6.
         if (_currentUser.TenantId.HasValue)
         {
-            if (admin.TenantId != _currentUser.TenantId)
+            if (user.TenantId != _currentUser.TenantId)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
             }
         }
-        else if (!_currentUser.IsSystemProtectedAdmin)
+        else if (!_currentUser.IsSystemProtectedUser)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
@@ -118,16 +118,16 @@ public sealed class RemoveRoleFromUserCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
         }
 
-        var assignment = admin.UserRoles.FirstOrDefault(ar =>
+        var assignment = user.UserRoles.FirstOrDefault(ar =>
             ar.RoleId == roleId.Value && ar.TenantId == tenantId
         );
         if (assignment == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
 
-        if (admin.IsProtected && !_currentUser.IsSystemProtectedAdmin)
+        if (user.IsProtected && !_currentUser.IsSystemProtectedUser)
             return AccountScopePolicyHelper.Forbidden(_l);
 
-        // Last SuperAdmin protection & caller privilege validation
+        // Last SuperUser protection & caller privilege validation
         var role =
             await _roleRepository.GetByIdAsync(roleId.Value, ct)
             ?? await _roleRepository.GetByIdIgnoringFiltersAsync(roleId.Value, ct);
@@ -135,7 +135,7 @@ public sealed class RemoveRoleFromUserCommandHandler
         {
             var guardResult = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
                 _roleRepository,
-                _adminRepository,
+                _userRepository,
                 _currentUser,
                 [role],
                 _l,
@@ -147,13 +147,13 @@ public sealed class RemoveRoleFromUserCommandHandler
             }
         }
 
-        if (role != null && role.Code.EndsWith("_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase))
+        if (role != null && role.Code.EndsWith("_SUPER_USER", StringComparison.OrdinalIgnoreCase))
         {
-            // Count other admins with this role (excluding current admin being modified)
-            var roleAdminCount = await _roleRepository.CountAdminsWithRoleAsync(roleId.Value, ct);
+            // Count other users with this role (excluding current user being modified)
+            var roleUserCount = await _roleRepository.CountUsersWithRoleAsync(roleId.Value, ct);
 
-            // If only 1 admin has this role and we're removing it, block
-            if (roleAdminCount <= 1)
+            // If only 1 user has this role and we're removing it, block
+            if (roleUserCount <= 1)
             {
                 return Error.Validation(
                     ErrorCodes.RoleSystemProtected,
@@ -162,13 +162,13 @@ public sealed class RemoveRoleFromUserCommandHandler
             }
         }
 
-        admin.UserRoles.Remove(assignment);
+        user.UserRoles.Remove(assignment);
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Audit log the role removal
         await _auditService.LogRoleRemovalAsync(
             new RoleRemovalAuditEvent(
-                AdminId: adminId.Value,
+                UserId: userId.Value,
                 RoleId: roleId.Value,
                 TenantId: tenantId,
                 RemovedBy: _currentUser.Id,
@@ -177,11 +177,11 @@ public sealed class RemoveRoleFromUserCommandHandler
             ct
         );
 
-        // Invalidate the admin's permission cache and personal navigation stamp across child scopes
-        _permissionCache.InvalidateAdmin(adminId.Value);
+        // Invalidate the user's permission cache and personal navigation stamp across child scopes
+        _permissionCache.InvalidateUser(userId.Value);
         await WorkspaceEntryPolicySecurityHelper.TryBumpPersonalNavigationCacheAsync(
             _navCacheStampService,
-            adminId.Value,
+            userId.Value,
             _logger
         );
 

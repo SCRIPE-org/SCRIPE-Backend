@@ -9,10 +9,10 @@ using Identity.Application.DTOs.Auth;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Authenticated self-service administrator password change command returning rotated session tokens.
+/// Authenticated self-service operator password change command returning rotated session tokens.
 /// </summary>
 public sealed record ChangeUserPasswordCommand(
-    string AdminId,
+    string UserId,
     string? CurrentPassword,
     string NewPassword,
     string? TwoFactorCode = null,
@@ -33,15 +33,15 @@ public sealed record ChangeUserPasswordCommand(
     /// <inheritdoc />
     public bool EnforceStrictStepUp => true;
 
-    /// <summary>Gets or sets the optimistic concurrency token for the administrator record.</summary>
+    /// <summary>Gets or sets the optimistic concurrency token for the operator record.</summary>
     public byte[]? RowVersion { get; set; }
 
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when an administrator password changes.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when an operator password changes.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Admin:", "AccountDossier:", "Auth:", "AuthorizedNavigation:"];
+        ["User:", "AccountDossier:", "Auth:", "AuthorizedNavigation:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "security.password_changed";

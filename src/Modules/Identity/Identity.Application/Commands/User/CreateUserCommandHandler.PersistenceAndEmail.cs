@@ -18,20 +18,20 @@ using Microsoft.Extensions.Options;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Partial implementation of <see cref="CreateAdminCommandHandler"/>.
+/// Partial implementation of <see cref="CreateUserCommandHandler"/>.
 /// </summary>
 public sealed partial class CreateUserCommandHandler
 {
     /// <summary>
-    /// Re-verifies tenant quota inside a transaction and persists the new admin with roles and groups.
+    /// Re-verifies tenant quota inside a transaction and persists the new user with roles and groups.
     /// </summary>
     private async Task<
         Result<(
-            string EncryptedAdminId,
-            Identity.Domain.Entities.User Admin,
+            string EncryptedUserId,
+            Identity.Domain.Entities.User User,
             string RawSetupToken
         )>
-    > PersistAdminInTransactionAsync(
+    > PersistUserInTransactionAsync(
         CreateUserCommand request,
         List<Guid> roleIds,
         List<Guid> groupIds,
@@ -39,16 +39,16 @@ public sealed partial class CreateUserCommandHandler
         CancellationToken ct
     )
     {
-        Identity.Domain.Entities.User admin = null!;
+        Identity.Domain.Entities.User user = null!;
         string rawSetupToken = null!;
 
         var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(
             async (cancellationToken) =>
             {
-                // 2. Re-check admin quota inside the transaction
+                // 2. Re-check user quota inside the transaction
                 if (request.TenantId.HasValue)
                 {
-                    var quotaResult = await _quotaService.CanCreateAdminAsync(
+                    var quotaResult = await _quotaService.CanCreateUserAsync(
                         request.TenantId.Value,
                         cancellationToken
                     );
@@ -58,7 +58,7 @@ public sealed partial class CreateUserCommandHandler
                     }
                 }
 
-                // ===== CREATE ADMIN (INVITATION-ONLY) =====
+                // ===== CREATE USER (INVITATION-ONLY) =====
                 // Generate an unknowable random password hash (blocks password login until setup).
                 var randomPassword = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
                 var passwordHash = _passwordHasher.Hash(randomPassword);
@@ -66,7 +66,7 @@ public sealed partial class CreateUserCommandHandler
                 var setupTokenHash = HashToken(rawSetupToken);
                 var setupTokenExpiry = DateTime.UtcNow.AddHours(24);
 
-                admin = new Identity.Domain.Entities.User
+                user = new Identity.Domain.Entities.User
                 {
                     Id = Guid.NewGuid(),
                     Username = username, // Already prefixed with tenant code
@@ -79,7 +79,7 @@ public sealed partial class CreateUserCommandHandler
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,
                     TenantId = request.TenantId,
-                    IsSuperAdmin = request.TenantId == null, // System admin if no tenant
+                    IsSuperUser = request.TenantId == null, // System user if no tenant
                     PasswordLastChanged = null,
                     IsAccountActivated = false,
                     MustChangePassword = false,
@@ -91,11 +91,11 @@ public sealed partial class CreateUserCommandHandler
 
                 foreach (var roleId in roleIds)
                 {
-                    admin.UserRoles.Add(
+                    user.UserRoles.Add(
                         new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            UserId = admin.Id,
+                            UserId = user.Id,
                             RoleId = roleId,
                             TenantId = request.TenantId, // Critical: scopes the role to the tenant
                             InheritToChildren = true,
@@ -108,11 +108,11 @@ public sealed partial class CreateUserCommandHandler
                 // ===== ASSIGN ALL GROUPS =====
                 foreach (var groupId in groupIds)
                 {
-                    admin.UserGroupMemberships.Add(
+                    user.UserGroupMemberships.Add(
                         new UserGroupMembership
                         {
                             Id = Guid.NewGuid(),
-                            UserId = admin.Id,
+                            UserId = user.Id,
                             UserGroupId = groupId,
                             IsActive = true,
                             CreatedAt = DateTime.UtcNow,
@@ -120,10 +120,10 @@ public sealed partial class CreateUserCommandHandler
                     );
                 }
 
-                await _adminRepository.AddAsync(admin, cancellationToken);
+                await _userRepository.AddAsync(user, cancellationToken);
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-                return _idEncryption.Encrypt(admin.Id);
+                return _idEncryption.Encrypt(user.Id);
             },
             ct
         );
@@ -131,7 +131,7 @@ public sealed partial class CreateUserCommandHandler
         if (txResult.IsFailure)
             return txResult.Error;
 
-        return (txResult.Value, admin, rawSetupToken);
+        return (txResult.Value, user, rawSetupToken);
     }
 
     /// <summary>
@@ -140,7 +140,7 @@ public sealed partial class CreateUserCommandHandler
     private async Task QueueSetupEmailAsync(
         string email,
         string username,
-        Guid adminId,
+        Guid userId,
         string rawSetupToken,
         Identity.Domain.Entities.Tenant? resolvedTenant,
         CancellationToken ct
@@ -174,7 +174,7 @@ public sealed partial class CreateUserCommandHandler
                 await _emailQueue.QueueEmailAsync(
                     new EmailMessage(
                         To: normalizedEmail,
-                        Subject: "Set up your SCRIPE admin account",
+                        Subject: "Set up your SCRIPE user account",
                         Body: string.Empty,
                         TemplateName: "AccountSetup",
                         TemplateData: templateData,
@@ -191,8 +191,8 @@ public sealed partial class CreateUserCommandHandler
             }
 
             _logger.LogInformation(
-                "Queued account setup email for admin {AdminId} ({MaskedEmail})",
-                adminId,
+                "Queued account setup email for user {UserId} ({MaskedEmail})",
+                userId,
                 LogPiiMasker.MaskEmail(normalizedEmail)
             );
         }
@@ -200,8 +200,8 @@ public sealed partial class CreateUserCommandHandler
         {
             _logger.LogWarning(
                 ex,
-                "Failed to queue account setup email for admin {AdminId}",
-                adminId
+                "Failed to queue account setup email for user {UserId}",
+                userId
             );
         }
     }

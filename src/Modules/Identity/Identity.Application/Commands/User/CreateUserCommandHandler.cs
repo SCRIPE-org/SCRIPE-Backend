@@ -17,14 +17,14 @@ using Microsoft.Extensions.Options;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Handler for <see cref="CreateAdminCommand"/> implementing invitation-only administrator onboarding.
+/// Handler for <see cref="CreateUserCommand"/> implementing invitation-only operator onboarding.
 /// Generates a cryptographically strong setup token, dispatches an activation link via email, and keeps
 /// login blocked until the invitee sets their own credentials.
 /// </summary>
 public sealed partial class CreateUserCommandHandler
     : IRequestHandler<CreateUserCommand, Result<string>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IUserGroupRepository _userGroupRepository;
     private readonly ITenantRepository _tenantRepository;
@@ -44,10 +44,10 @@ public sealed partial class CreateUserCommandHandler
     private readonly IEmailQueue? _emailQueue;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="CreateAdminCommandHandler"/> class.
+    /// Initializes a new instance of the <see cref="CreateUserCommandHandler"/> class.
     /// </summary>
     public CreateUserCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IRoleRepository roleRepository,
         IUserGroupRepository userGroupRepository,
         ITenantRepository tenantRepository,
@@ -67,7 +67,7 @@ public sealed partial class CreateUserCommandHandler
         IEmailQueue? emailQueue = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _roleRepository = roleRepository;
         _userGroupRepository = userGroupRepository;
         _tenantRepository = tenantRepository;
@@ -88,7 +88,7 @@ public sealed partial class CreateUserCommandHandler
     }
 
     /// <summary>
-    /// Validates inputs, enforces scope and role/group guards, provisions the admin, and schedules a setup email.
+    /// Validates inputs, enforces scope and role/group guards, provisions the user, and schedules a setup email.
     /// </summary>
     public async Task<Result<string>> Handle(CreateUserCommand request, CancellationToken ct)
     {
@@ -118,7 +118,7 @@ public sealed partial class CreateUserCommandHandler
 
         var (roleIds, groupIds, username, resolvedTenant) = validationResult.Value;
 
-        var persistResult = await PersistAdminInTransactionAsync(
+        var persistResult = await PersistUserInTransactionAsync(
             request,
             roleIds,
             groupIds,
@@ -128,9 +128,9 @@ public sealed partial class CreateUserCommandHandler
         if (persistResult.IsFailure)
             return persistResult.Error;
 
-        var (encryptedAdminId, admin, rawSetupToken) = persistResult.Value;
+        var (encryptedUserId, user, rawSetupToken) = persistResult.Value;
 
-        // Notify quota counter system of the new admin (outside transaction, after commit)
+        // Notify quota counter system of the new user (outside transaction, after commit)
         if (request.TenantId.HasValue)
             await _quotaService.OnResourceCreatedAsync(request.TenantId.Value, "user", ct);
 
@@ -139,13 +139,13 @@ public sealed partial class CreateUserCommandHandler
             await QueueSetupEmailAsync(
                 request.Email,
                 username,
-                admin.Id,
+                user.Id,
                 rawSetupToken,
                 resolvedTenant,
                 ct
             );
         }
 
-        return encryptedAdminId;
+        return encryptedUserId;
     }
 }

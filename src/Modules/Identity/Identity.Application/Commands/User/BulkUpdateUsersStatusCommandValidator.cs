@@ -3,13 +3,13 @@ using FluentValidation;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Validator for BulkUpdateAdminsStatusCommand.
+/// Validator for BulkUpdateUsersStatusCommand.
 /// </summary>
 public sealed class BulkUpdateUsersStatusCommandValidator
     : AbstractValidator<BulkUpdateUsersStatusCommand>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="BulkUpdateAdminsStatusCommandValidator"/> class.
+    /// Initializes a new instance of the <see cref="BulkUpdateUsersStatusCommandValidator"/> class.
     /// </summary>
     public BulkUpdateUsersStatusCommandValidator()
     {

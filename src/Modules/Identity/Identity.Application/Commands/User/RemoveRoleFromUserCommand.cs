@@ -6,9 +6,9 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Remove role from admin command.
+/// Remove role from user command.
 /// </summary>
-public sealed record RemoveRoleFromUserCommand(string AdminId, string RoleId, string? TenantId)
+public sealed record RemoveRoleFromUserCommand(string UserId, string RoleId, string? TenantId)
     : ICommand<bool>,
         IInvalidatesCache,
         IIdempotentCommand
@@ -16,7 +16,7 @@ public sealed record RemoveRoleFromUserCommand(string AdminId, string RoleId, st
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when a role is removed from an administrator.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when a role is removed from an operator.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Admin:", "Roles:", "Permissions:", "AuthorizedNavigation:"];
+        ["User:", "Roles:", "Permissions:", "AuthorizedNavigation:"];
 }
