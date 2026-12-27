@@ -28,12 +28,12 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
 {
     private readonly IUserGroupRepository _repo;
     private readonly IRoleRepository _roleRepository;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserPermissionCache? _permissionCache;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateUserGroupCommandHandler"/>.
@@ -41,17 +41,17 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
     public UpdateUserGroupCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
-        IAdminPermissionCache? permissionCache = null
+        IUserPermissionCache? permissionCache = null
     )
     {
         _repo = repo;
         _roleRepository = roleRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
@@ -105,7 +105,7 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
 
         if (
             !request.IsActive
-            && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            && !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
             && _currentUser.Id is Guid callerId
             && callerId != Guid.Empty
         )
@@ -135,7 +135,7 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
 
             var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
                 _roleRepository,
-                _adminRepository,
+                _userRepository,
                 _currentUser,
                 roleIds,
                 group.TenantId,
@@ -190,7 +190,7 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
             {
                 foreach (var member in details.UserGroupMemberships)
                 {
-                    _permissionCache.InvalidateAdmin(member.UserId);
+                    _permissionCache.InvalidateUser(member.UserId);
                 }
             }
             else
