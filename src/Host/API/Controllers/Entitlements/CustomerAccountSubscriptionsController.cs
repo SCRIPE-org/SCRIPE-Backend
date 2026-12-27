@@ -6,15 +6,15 @@ using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
-using Entitlements.Application.Commands.UserSubscriptions.CancelUserSubscription;
-using Entitlements.Application.Commands.UserSubscriptions.ChangeUserPlan;
-using Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
-using Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscription;
-using Entitlements.Application.Commands.UserSubscriptions.SelfServiceSubscribe;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions.CancelCustomerAccountSubscription;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions.ChangeCustomerAccountPlan;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions.CreateCustomerAccountSubscription;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions.RenewCustomerAccountSubscription;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions.SelfServiceSubscribe;
 using Entitlements.Application.DTOs;
-using Entitlements.Application.Queries.UserSubscriptions.GetCurrentUserSubscription;
-using Entitlements.Application.Queries.UserSubscriptions.GetUserSubscriptionById;
-using Entitlements.Application.Queries.UserSubscriptions.GetUserSubscriptions;
+using Entitlements.Application.Queries.CustomerAccountSubscriptions.GetCurrentCustomerAccountSubscription;
+using Entitlements.Application.Queries.CustomerAccountSubscriptions.GetCustomerAccountSubscriptionById;
+using Entitlements.Application.Queries.CustomerAccountSubscriptions.GetCustomerAccountSubscriptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -22,25 +22,25 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// User Subscription management — assign, cancel, and renew user subscriptions to tenant plans (Tier 2).
+/// Customer Account Subscription management — assign, cancel, and renew customer account subscriptions to tenant plans (Tier 2).
 /// Also exposes the /current endpoint for end-users to check their own subscription.
 /// TenantId is resolved from the JWT context (ICurrentUser), not from query params.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
-[Route("api/v{version:apiVersion}/user-subscriptions")]
+[Route("api/v{version:apiVersion}/customer-account-subscriptions")]
 [BelongsToModule("Entitlements")]
-[API.Filters.Resource("user_subscriptions")]
+[API.Filters.Resource("customer_account_subscriptions")]
 [Authorize]
 [EnableRateLimiting("per-user")]
-public class UserSubscriptionsController : ControllerBase
+public class CustomerAccountSubscriptionsController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _enc;
 
-    public UserSubscriptionsController(
+    public CustomerAccountSubscriptionsController(
         ISender mediator,
         ILocalizer localizer,
         ICurrentUser currentUser,
@@ -100,7 +100,7 @@ public class UserSubscriptionsController : ControllerBase
             return this.ErrorResult(result.Error);
 
         return Created(
-            $"/api/v1/user-subscriptions/{result.Value}",
+            $"/api/v1/customer-account-subscriptions/{result.Value}",
             new { id = result.Value, status = "PendingPayment" }
         );
     }
@@ -116,13 +116,13 @@ public class UserSubscriptionsController : ControllerBase
     /// </summary>
     [HttpGet("current")]
     [CustomerAccountOnly]
-    [ProducesResponseType(typeof(UserSubscriptionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(CustomerAccountSubscriptionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetCurrentSubscription(CancellationToken ct = default)
     {
-        var query = new GetCurrentUserSubscriptionQuery(GetEncryptedTenantId());
+        var query = new GetCurrentCustomerAccountSubscriptionQuery(GetEncryptedTenantId());
         var result = await _mediator.Send(query, ct);
 
         if (!result.IsSuccess)
@@ -149,7 +149,7 @@ public class UserSubscriptionsController : ControllerBase
         var encryptedTenantId = GetEncryptedTenantId();
 
         var currentResult = await _mediator.Send(
-            new GetCurrentUserSubscriptionQuery(encryptedTenantId),
+            new GetCurrentCustomerAccountSubscriptionQuery(encryptedTenantId),
             ct
         );
         if (!currentResult.IsSuccess)
@@ -157,7 +157,7 @@ public class UserSubscriptionsController : ControllerBase
         if (currentResult.Value is null)
             return this.NotFoundError(_l.NotFound("subscription"));
 
-        var command = new CancelUserSubscriptionCommand(
+        var command = new CancelCustomerAccountSubscriptionCommand(
             currentResult.Value.Id,
             encryptedTenantId,
             null
@@ -171,15 +171,15 @@ public class UserSubscriptionsController : ControllerBase
     }
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-    // ADMIN: GET LIST
+    // USER: GET LIST
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-    /// <summary>Get all user subscriptions for a tenant (admin view, paginated).</summary>
+    /// <summary>Get all customer account subscriptions for a tenant (user view, paginated).</summary>
     [HttpGet]
-    [AdminOnly]
-    [PermissionRequired("user_subscriptions.view")]
+    [OperationalUserOnly]
+    [PermissionRequired("customer_account_subscriptions.view")]
     [ProducesResponseType(
-        typeof(PagedResult<UserSubscriptionListResponse>),
+        typeof(PagedResult<CustomerAccountSubscriptionListResponse>),
         StatusCodes.Status200OK
     )]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
@@ -193,7 +193,7 @@ public class UserSubscriptionsController : ControllerBase
     )
     {
         pageSize = Math.Min(pageSize, 100);
-        var query = new GetUserSubscriptionsQuery(
+        var query = new GetCustomerAccountSubscriptionsQuery(
             GetEncryptedTenantId(),
             page,
             pageSize,
@@ -206,43 +206,43 @@ public class UserSubscriptionsController : ControllerBase
     }
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-    // ADMIN: GET BY ID
+    // USER: GET BY ID
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-    /// <summary>Get a specific user subscription by ID.</summary>
+    /// <summary>Get a specific customer account subscription by ID.</summary>
     [HttpGet("{id}")]
-    [AdminOnly]
-    [PermissionRequired("user_subscriptions.view")]
-    [ProducesResponseType(typeof(UserSubscriptionResponse), StatusCodes.Status200OK)]
+    [OperationalUserOnly]
+    [PermissionRequired("customer_account_subscriptions.view")]
+    [ProducesResponseType(typeof(CustomerAccountSubscriptionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetById(string id, CancellationToken ct = default)
     {
-        var query = new GetUserSubscriptionByIdQuery(id, GetEncryptedTenantId());
+        var query = new GetCustomerAccountSubscriptionByIdQuery(id, GetEncryptedTenantId());
         var result = await _mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-    // ADMIN: ASSIGN (Create)
+    // USER: ASSIGN (Create)
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Assign a user to a tenant plan (creates a subscription).</summary>
     [HttpPost]
-    [AdminOnly]
-    [PermissionRequired("user_subscriptions.create")]
+    [OperationalUserOnly]
+    [PermissionRequired("customer_account_subscriptions.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Assign(
-        [FromBody] CreateUserSubscriptionRequest request,
+        [FromBody] CreateCustomerAccountSubscriptionRequest request,
         CancellationToken ct = default
     )
     {
         var encTenantId = GetEncryptedTenantId();
-        var command = new CreateUserSubscriptionCommand(
+        var command = new CreateCustomerAccountSubscriptionCommand(
             encTenantId,
-            request.UserId,
+            request.CustomerAccountId,
             request.TenantPlanId,
             request.BillingCycle,
             request.IsAutoRenew,
@@ -254,28 +254,28 @@ public class UserSubscriptionsController : ControllerBase
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
-        return Created($"/api/v1/user-subscriptions/{result.Value}", new { id = result.Value });
+        return Created($"/api/v1/customer-account-subscriptions/{result.Value}", new { id = result.Value });
     }
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-    // ADMIN: CANCEL
+    // USER: CANCEL
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-    /// <summary>Cancel a user subscription.</summary>
+    /// <summary>Cancel a customer account subscription.</summary>
     [HttpPost("{id}/cancel")]
-    [AdminOnly]
-    [PermissionRequired("user_subscriptions.update")]
+    [OperationalUserOnly]
+    [PermissionRequired("customer_account_subscriptions.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Cancel(
         string id,
-        [FromBody] CancelUserSubscriptionBodyRequest? request = null,
+        [FromBody] CancelCustomerAccountSubscriptionBodyRequest? request = null,
         CancellationToken ct = default
     )
     {
-        var command = new CancelUserSubscriptionCommand(
+        var command = new CancelCustomerAccountSubscriptionCommand(
             id,
             GetEncryptedTenantId(),
             request?.Reason
@@ -289,19 +289,19 @@ public class UserSubscriptionsController : ControllerBase
     }
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-    // ADMIN: RENEW (Manual)
+    // USER: RENEW (Manual)
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-    /// <summary>Manually renew a user subscription for one more billing cycle.</summary>
+    /// <summary>Manually renew a customer account subscription for one more billing cycle.</summary>
     [HttpPost("{id}/renew")]
-    [AdminOnly]
-    [PermissionRequired("user_subscriptions.update")]
+    [OperationalUserOnly]
+    [PermissionRequired("customer_account_subscriptions.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Renew(string id, CancellationToken ct = default)
     {
-        var command = new RenewUserSubscriptionCommand(id, GetEncryptedTenantId());
+        var command = new RenewCustomerAccountSubscriptionCommand(id, GetEncryptedTenantId());
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
@@ -311,24 +311,24 @@ public class UserSubscriptionsController : ControllerBase
     }
 
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-    // ADMIN: CHANGE PLAN (Upgrade / Downgrade)
+    // USER: CHANGE PLAN (Upgrade / Downgrade)
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
     /// <summary>Change a user's plan (upgrade or downgrade). Cancels old subscription and creates a new one.</summary>
     [HttpPost("{id}/change-plan")]
-    [AdminOnly]
-    [PermissionRequired("user_subscriptions.update")]
+    [OperationalUserOnly]
+    [PermissionRequired("customer_account_subscriptions.update")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ChangePlan(
         string id,
-        [FromBody] ChangeUserPlanBodyRequest body,
+        [FromBody] ChangeCustomerAccountPlanBodyRequest body,
         CancellationToken ct = default
     )
     {
-        var command = new ChangeUserPlanCommand(
+        var command = new ChangeCustomerAccountPlanCommand(
             CurrentSubscriptionId: id,
             TenantId: GetEncryptedTenantId(),
             NewTenantPlanId: body.NewTenantPlanId,
@@ -346,15 +346,15 @@ public class UserSubscriptionsController : ControllerBase
 
 /// <summary>Optional body for cancel endpoint (reason is optional).</summary>
 /// <summary>
-/// Represents the CancelUserSubscriptionBodyRequest type.
+/// Represents the CancelCustomerAccountSubscriptionBodyRequest type.
 /// </summary>
-public sealed record CancelUserSubscriptionBodyRequest(string? Reason);
+public sealed record CancelCustomerAccountSubscriptionBodyRequest(string? Reason);
 
 /// <summary>Body for change-plan endpoint.</summary>
 /// <summary>
-/// Represents the ChangeUserPlanBodyRequest type.
+/// Represents the ChangeCustomerAccountPlanBodyRequest type.
 /// </summary>
-public sealed record ChangeUserPlanBodyRequest(
+public sealed record ChangeCustomerAccountPlanBodyRequest(
     string NewTenantPlanId,
     string BillingCycle,
     string? Reason = null
