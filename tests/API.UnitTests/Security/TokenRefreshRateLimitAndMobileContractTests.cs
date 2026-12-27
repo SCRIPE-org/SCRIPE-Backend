@@ -473,7 +473,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
                 mismatchReq.Headers.Add("X-Forwarded-For", ip);
                 mismatchReq.Headers.Add("Cookie", "scripe_refresh_token=decoy-cookie");
                 mismatchReq.Content = JsonContent.Create(
-                    new { refreshToken = "victim-admin-token" }
+                    new { refreshToken = "victim-user-token" }
                 );
                 var mismatchResp = await ctrlClient.SendAsync(mismatchReq);
                 mismatchResp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -497,7 +497,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
                 req.Headers.Add("X-Forwarded-For", ip);
                 req.Headers.Add("X-Test-Simulate-Cookie-Consumed", "true");
                 req.Headers.Add("Cookie", $"unrecognized_cookie=decoy-{i}");
-                req.Content = JsonContent.Create(new { refreshToken = "victim-admin-token" });
+                req.Content = JsonContent.Create(new { refreshToken = "victim-user-token" });
                 (await ctrlClient.SendAsync(req)).StatusCode.Should().Be(HttpStatusCode.OK);
             }
 
@@ -508,7 +508,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             throttled.Headers.Add("X-Forwarded-For", ip);
             throttled.Headers.Add("X-Test-Simulate-Cookie-Consumed", "true");
             throttled.Headers.Add("Cookie", "unrecognized_cookie=decoy-99");
-            throttled.Content = JsonContent.Create(new { refreshToken = "victim-admin-token" });
+            throttled.Content = JsonContent.Create(new { refreshToken = "victim-user-token" });
             var throttledResp = await ctrlClient.SendAsync(throttled);
             throttledResp.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
             var throttledJson = JsonDocument.Parse(await throttledResp.Content.ReadAsStringAsync());
@@ -757,8 +757,8 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
                 resp3.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
             }
 
-            // Verify rate-admin-after: 2 admin cookie requests early in minute bucket + 3rd throttled ->
-            // advancing clock by 60s MUST immediately allow the untouched admin cookie again.
+            // Verify rate-user-after: 2 user cookie requests early in minute bucket + 3rd throttled ->
+            // advancing clock by 60s MUST immediately allow the untouched user cookie again.
             for (var i = 0; i < 2; i++)
             {
                 using var req = new HttpRequestMessage(
@@ -766,7 +766,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
                     "/api/v1/auth/user/refresh"
                 );
                 req.Headers.Add("X-Forwarded-For", "198.51.100.97");
-                req.Headers.Add("Cookie", "scripe_refresh_token=admin-cookie-window");
+                req.Headers.Add("Cookie", "scripe_refresh_token=user-cookie-window");
                 req.Content = JsonContent.Create(new { });
                 (await client.SendAsync(req)).StatusCode.Should().Be(HttpStatusCode.OK);
             }
@@ -776,7 +776,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             )
             {
                 blocked.Headers.Add("X-Forwarded-For", "198.51.100.97");
-                blocked.Headers.Add("Cookie", "scripe_refresh_token=admin-cookie-window");
+                blocked.Headers.Add("Cookie", "scripe_refresh_token=user-cookie-window");
                 blocked.Content = JsonContent.Create(new { });
                 (await client.SendAsync(blocked))
                     .StatusCode.Should()
@@ -793,7 +793,7 @@ public sealed class TokenRefreshRateLimitAndMobileContractTests
             )
             {
                 afterWindow.Headers.Add("X-Forwarded-For", "198.51.100.97");
-                afterWindow.Headers.Add("Cookie", "scripe_refresh_token=admin-cookie-window");
+                afterWindow.Headers.Add("Cookie", "scripe_refresh_token=user-cookie-window");
                 afterWindow.Content = JsonContent.Create(new { });
                 (await client.SendAsync(afterWindow)).StatusCode.Should().Be(HttpStatusCode.OK);
             }

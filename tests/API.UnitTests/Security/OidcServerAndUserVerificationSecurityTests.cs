@@ -49,7 +49,7 @@ public sealed class OidcServerAndUserVerificationSecurityTests
         var mediator = Substitute.For<ISender>();
         mediator
             .Send(Arg.Any<GetOidcIdentityQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new OidcIdentityDto(userId, "admin1", true, tenantId)));
+            .Returns(Result.Success(new OidcIdentityDto(userId, "user1", true, tenantId)));
         mediator
             .Send(Arg.Any<GetOAuthApplicationByClientIdQuery>(), Arg.Any<CancellationToken>())
             .Returns(
@@ -70,9 +70,9 @@ public sealed class OidcServerAndUserVerificationSecurityTests
             new ClaimsIdentity(
                 [
                     new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
-                    new Claim(ClaimTypes.Name, "admin1"),
+                    new Claim(ClaimTypes.Name, "user1"),
                     new Claim("principal_type", "user"),
-                    new Claim("admin", "true"),
+                    new Claim("operational_user", "true"),
                     new Claim("tenantId", tenantId.ToString()),
                 ],
                 "OidcSession"
@@ -141,7 +141,7 @@ public sealed class OidcServerAndUserVerificationSecurityTests
                 [
                     new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                     new Claim("principal_type", "customer_account"),
-                    new Claim("admin", "false"),
+                    new Claim("operational_user", "false"),
                 ],
                 "OidcSession"
             )
@@ -176,7 +176,7 @@ public sealed class OidcServerAndUserVerificationSecurityTests
         mediator
             .Send(
                 Arg.Is<ValidateOidcTokenPrincipalQuery>(q =>
-                    q.SubjectId == subjectId && q.IsAdmin && q.ClientId == "partner-app"
+                    q.SubjectId == subjectId && q.IsOperationalUser && q.ClientId == "partner-app"
                 ),
                 Arg.Any<CancellationToken>()
             )
@@ -186,7 +186,7 @@ public sealed class OidcServerAndUserVerificationSecurityTests
             new ClaimsIdentity(
                 [
                     new Claim(OpenIddictConstants.Claims.Subject, subjectId.ToString()),
-                    new Claim("admin", "true"),
+                    new Claim("operational_user", "true"),
                 ],
                 OpenIddictServerAspNetCoreDefaults.AuthenticationScheme
             )
