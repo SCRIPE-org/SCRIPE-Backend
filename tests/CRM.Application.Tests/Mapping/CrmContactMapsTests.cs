@@ -33,7 +33,7 @@ public class CrmContactMapsTests
         var model = new CrmContactModel
         {
             Id = "enc-cnt-201",
-            PersonPartyId = "enc-party-201",
+            PersonContactId = "enc-contact-201",
             PrimaryAccountId = "enc-acc-101",
             PrimaryAccountNameEn = "Al-Ahly SC",
             PrimaryAccountNameAr = "النادي الأهلي",
@@ -55,7 +55,7 @@ public class CrmContactMapsTests
         // Assert
         response.Should().NotBeNull();
         response.Id.Should().Be("enc-cnt-201");
-        response.PersonPartyId.Should().Be("enc-party-201");
+        response.PersonContactId.Should().Be("enc-contact-201");
         response.PrimaryAccountId.Should().Be("enc-acc-101");
         response.PrimaryAccountNameEn.Should().Be("Al-Ahly SC");
         response.PrimaryAccountNameAr.Should().Be("النادي الأهلي");
@@ -123,12 +123,12 @@ public class CrmContactMapsTests
     {
         // Arrange
         var contactId = Guid.NewGuid();
-        var personPartyId = Guid.NewGuid();
+        var personContactId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
-        var entity = new CrmContactPartyRef
+        var entity = new CrmPersonContactRef
         {
             Id = contactId,
-            PersonPartyId = personPartyId,
+            PersonContactId = personContactId,
             PrimaryAccountId = accountId,
             JobTitleSnapshot = "Academy Ambassador",
             DepartmentName = "Youth Development",
@@ -137,7 +137,7 @@ public class CrmContactMapsTests
         };
 
         var personSummary = new CrmContactMaskedSummaryDto(
-            personPartyId,
+            personContactId,
             "Ali Maaloul",
             "علي معلول",
             "Person",
@@ -164,7 +164,7 @@ public class CrmContactMapsTests
         // Assert
         model.Should().NotBeNull();
         model.Id.Should().Be($"enc-{contactId:N}");
-        model.PersonPartyId.Should().Be($"enc-{personPartyId:N}");
+        model.PersonContactId.Should().Be($"enc-{personContactId:N}");
         model.PrimaryAccountId.Should().Be($"enc-{accountId:N}");
         model.PrimaryAccountNameEn.Should().Be("Al-Ahly SC");
         model.PersonLegalNameEn.Should().Be("Ali Maaloul");
@@ -182,16 +182,16 @@ public class CrmContactMapsTests
     {
         // Arrange
         var contactId = Guid.NewGuid();
-        var personPartyId = Guid.NewGuid();
-        var entity = new CrmContactPartyRef
+        var personContactId = Guid.NewGuid();
+        var entity = new CrmPersonContactRef
         {
             Id = contactId,
-            PersonPartyId = personPartyId,
+            PersonContactId = personContactId,
             JobTitleSnapshot = "Liaison Officer",
         };
 
         var personSummary = new CrmContactMaskedSummaryDto(
-            personPartyId,
+            personContactId,
             "Percy Tau",
             null,
             "Person",
@@ -221,16 +221,16 @@ public class CrmContactMapsTests
     {
         // Arrange
         var contactId = Guid.NewGuid();
-        var personPartyId = Guid.NewGuid();
-        var entity = new CrmContactPartyRef
+        var personContactId = Guid.NewGuid();
+        var entity = new CrmPersonContactRef
         {
             Id = contactId,
-            PersonPartyId = personPartyId,
+            PersonContactId = personContactId,
             JobTitleSnapshot = "Commercial Representative",
         };
 
         var personSummary = new CrmContactMaskedSummaryDto(
-            personPartyId,
+            personContactId,
             "Emam Ashour",
             null,
             "Person",

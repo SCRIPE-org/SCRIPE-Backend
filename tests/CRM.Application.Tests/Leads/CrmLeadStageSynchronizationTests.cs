@@ -25,9 +25,9 @@ public sealed class CrmLeadStageSynchronizationTests
     private readonly ICrmLeadRepository _leadRepository;
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmPipelineRepository _pipelineRepository;
-    private readonly ICrmAccountPartyRefRepository _accountPartyRefRepository;
-    private readonly ICrmContactPartyRefRepository _contactPartyRefRepository;
-    private readonly ICrmPartyOperationCorrelationRepository _correlationRepository;
+    private readonly ICrmAccountContactRefRepository _accountContactRefRepository;
+    private readonly ICrmPersonContactRefRepository _personContactRefRepository;
+    private readonly ICrmContactOperationCorrelationRepository _correlationRepository;
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICrmIdempotencyStore _idempotencyStore;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
@@ -46,9 +46,9 @@ public sealed class CrmLeadStageSynchronizationTests
         _leadRepository = Substitute.For<ICrmLeadRepository>();
         _opportunityRepository = Substitute.For<ICrmOpportunityRepository>();
         _pipelineRepository = Substitute.For<ICrmPipelineRepository>();
-        _accountPartyRefRepository = Substitute.For<ICrmAccountPartyRefRepository>();
-        _contactPartyRefRepository = Substitute.For<ICrmContactPartyRefRepository>();
-        _correlationRepository = Substitute.For<ICrmPartyOperationCorrelationRepository>();
+        _accountContactRefRepository = Substitute.For<ICrmAccountContactRefRepository>();
+        _personContactRefRepository = Substitute.For<ICrmPersonContactRefRepository>();
+        _correlationRepository = Substitute.For<ICrmContactOperationCorrelationRepository>();
         _unitOfWork = Substitute.For<ICRMUnitOfWork>();
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
         _idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
@@ -315,7 +315,7 @@ public sealed class CrmLeadStageSynchronizationTests
             pipelineId: leadPipeline.Id,
             stageId: leadPipeline.Stages.Single(s => s.StageKey == "lead.new").Id
         );
-        lead.VerifiedPartyId = Guid.NewGuid();
+        lead.VerifiedContactId = Guid.NewGuid();
 
         _leadRepository
             .GetByIdWithTrackingAsync(lead.Id, Arg.Any<CancellationToken>())
@@ -334,8 +334,8 @@ public sealed class CrmLeadStageSynchronizationTests
             _leadRepository,
             _opportunityRepository,
             _pipelineRepository,
-            _accountPartyRefRepository,
-            _contactPartyRefRepository,
+            _accountContactRefRepository,
+            _personContactRefRepository,
             _correlationRepository,
             _unitOfWork,
             _idempotencyStore,

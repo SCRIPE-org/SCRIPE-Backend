@@ -25,7 +25,7 @@ public sealed class CrmActionScopeAndOrgExpansionTests
         dbUser.ContextTenantId.Returns(tenantId);
         dbUser.EffectiveTenantId.Returns(tenantId);
         dbUser.IsAuthenticated.Returns(true);
-        dbUser.IsSuperAdmin.Returns(true);
+        dbUser.IsSuperUser.Returns(true);
 
         var options = new DbContextOptionsBuilder<PostgreSqlCRMDbContext>()
             .UseInMemoryDatabase("crm-action-scope-" + Guid.NewGuid().ToString("N"))
@@ -66,8 +66,8 @@ public sealed class CrmActionScopeAndOrgExpansionTests
         user.TenantId.Returns(tenantId);
         user.ContextTenantId.Returns(tenantId);
         user.EffectiveTenantId.Returns(tenantId);
-        user.IsSystemProtectedAdmin.Returns(false);
-        user.IsSuperAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
+        user.IsSuperUser.Returns(false);
         user.BoundGrants.Returns(grants);
         user.PermissionRecordScopes.Returns(new Dictionary<string, string>());
         user.HasPermission(Arg.Any<string>())

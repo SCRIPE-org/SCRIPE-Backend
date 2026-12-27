@@ -38,7 +38,7 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
         dbUser.ContextTenantId.Returns(tenantId);
         dbUser.EffectiveTenantId.Returns(tenantId);
         dbUser.IsAuthenticated.Returns(true);
-        dbUser.IsSuperAdmin.Returns(true);
+        dbUser.IsSuperUser.Returns(true);
 
         var options = new DbContextOptionsBuilder<PostgreSqlCRMDbContext>()
             .UseInMemoryDatabase("crm-hardening-" + Guid.NewGuid().ToString("N"))
@@ -155,7 +155,7 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
                 AutoConvertAmountsToBase: true,
                 ShowDualCurrencyBadges: false,
                 StageGateStrictness: "strict",
-                RequireVerifiedPartyOnProposal: true,
+                RequireVerifiedContactOnProposal: true,
                 RequireCloseNotesOnWin: true,
                 DefaultLeadSource: "Inbound",
                 SlaLeadResponseHours: 24,
@@ -174,7 +174,7 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
                 AutoConvertAmountsToBase: true,
                 ShowDualCurrencyBadges: false,
                 StageGateStrictness: "strict",
-                RequireVerifiedPartyOnProposal: true,
+                RequireVerifiedContactOnProposal: true,
                 RequireCloseNotesOnWin: true,
                 DefaultLeadSource: "Inbound",
                 SlaLeadResponseHours: 24,
@@ -375,12 +375,12 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
 
         await using var db = CreateCrmDb(tenantId);
 
-        db.AccountPartyRefs.Add(
-            new CrmAccountPartyRef
+        db.AccountContactRefs.Add(
+            new CrmAccountContactRef
             {
                 Id = sharedAccountId,
                 TenantId = tenantId,
-                PartyId = Guid.NewGuid(),
+                CanonicalContactId = Guid.NewGuid(),
                 OwnerUserId = repId,
             }
         );
@@ -484,7 +484,7 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
         var handler = new GetSalesActivitiesQueryHandler(
             activityRepo,
             new CrmLeadRepository(db),
-            new CrmAccountPartyRefRepository(db),
+            new CrmAccountContactRefRepository(db),
             new CrmOpportunityRepository(db),
             policy,
             Substitute.For<ICrmFollowUpTaskService>(),
@@ -517,21 +517,21 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
         var contactId = Guid.NewGuid();
         await using var db = CreateCrmDb(tenantId);
 
-        db.AccountPartyRefs.Add(
-            new CrmAccountPartyRef
+        db.AccountContactRefs.Add(
+            new CrmAccountContactRef
             {
                 Id = accountId,
                 TenantId = tenantId,
-                PartyId = Guid.NewGuid(),
+                CanonicalContactId = Guid.NewGuid(),
                 OwnerUserId = otherUserId,
             }
         );
-        db.ContactPartyRefs.Add(
-            new CrmContactPartyRef
+        db.PersonContactRefs.Add(
+            new CrmPersonContactRef
             {
                 Id = contactId,
                 TenantId = tenantId,
-                PersonPartyId = Guid.NewGuid(),
+                PersonContactId = Guid.NewGuid(),
                 OwnerUserId = otherUserId,
             }
         );
@@ -550,9 +550,9 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
         var policy = new CrmRecordVisibilityPolicy(db, caller, new BoundGrantEvaluator());
         var enc = CreatePassthroughEncryption();
         var fls = Substitute.For<IRestrictedFieldsResolver>();
-        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
-        var accRepo = new CrmAccountPartyRefRepository(db);
-        var contactRepo = new CrmContactPartyRefRepository(db);
+        var contactRead = Substitute.For<ICrmContactDirectoryReadService>();
+        var accRepo = new CrmAccountContactRefRepository(db);
+        var contactRepo = new CrmPersonContactRefRepository(db);
         var oppRepo = new CrmOpportunityRepository(db);
 
         var accHandler = new GetAccountByIdQueryHandler(
@@ -562,7 +562,7 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
             policy,
             caller,
             enc,
-            partyRead,
+            contactRead,
             fls
         );
         var accResult = await accHandler.Handle(
@@ -579,7 +579,7 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
             policy,
             caller,
             enc,
-            partyRead,
+            contactRead,
             fls
         );
         var contactResult = await contactHandler.Handle(
@@ -591,7 +591,7 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
     }
 
     [Fact]
-    public async Task GetContacts_RestrictedEmailPhone_DisablesEmailAndPhonePartySearch()
+    public async Task GetContacts_RestrictedEmailPhone_DisablesEmailAndPhoneContactSearch()
     {
         var tenantId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
@@ -603,8 +603,8 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
             [MakeGrant("crm.contacts.read", tenantId, RecordScopeKind.TenantAll)],
             "crm.contacts.read"
         );
-        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
-        partyRead
+        var contactRead = Substitute.For<ICrmContactDirectoryReadService>();
+        contactRead
             .SearchContactIdsAsync(
                 Arg.Any<string>(),
                 Arg.Any<string?>(),
@@ -620,12 +620,12 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
             .Returns(new HashSet<string>(["email", "phone"], StringComparer.OrdinalIgnoreCase));
 
         var handler = new GetContactsQueryHandler(
-            new CrmContactPartyRefRepository(db),
-            new CrmAccountPartyRefRepository(db),
+            new CrmPersonContactRefRepository(db),
+            new CrmAccountContactRefRepository(db),
             new CrmRecordVisibilityPolicy(db, caller, new BoundGrantEvaluator()),
             caller,
             CreatePassthroughEncryption(),
-            partyRead,
+            contactRead,
             fls
         );
 
@@ -634,7 +634,7 @@ public sealed class CrmBoundGrantAndVisibilityHardeningTests
             CancellationToken.None
         );
         res.IsSuccess.Should().BeTrue();
-        await partyRead
+        await contactRead
             .Received(1)
             .SearchContactIdsAsync(
                 "vip@example.com",
