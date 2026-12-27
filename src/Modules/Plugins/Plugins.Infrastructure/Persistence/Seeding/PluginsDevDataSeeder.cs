@@ -189,7 +189,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                         TenantId = DevSeedConstants.AhlyTenantId,
                         Status = InstallationStatus.Active,
                         InstalledAt = DateTime.UtcNow.AddDays(-20),
-                        InstalledByUserId = DevSeedConstants.AhlySuperAdminId,
+                        InstalledByUserId = DevSeedConstants.AhlySuperUserId,
                         HealthCheckPassing = true,
                         LastHealthCheckAt = (DateTime?)DateTime.UtcNow.AddHours(-1),
                         SettingsJson = "{\"trackingFrequency\":\"10Hz\",\"pitchOverlay\":\"NaturalTurf\"}",
@@ -201,7 +201,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                         TenantId = DevSeedConstants.FalconTenantId,
                         Status = InstallationStatus.Active,
                         InstalledAt = DateTime.UtcNow.AddDays(-15),
-                        InstalledByUserId = DevSeedConstants.FalconSuperAdminId,
+                        InstalledByUserId = DevSeedConstants.FalconSuperUserId,
                         HealthCheckPassing = true,
                         LastHealthCheckAt = (DateTime?)DateTime.UtcNow.AddHours(-2),
                         SettingsJson = "{\"courtView\":\"Panoramic\",\"exportFormat\":\"PDF\"}",
@@ -213,7 +213,7 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                         TenantId = DevSeedConstants.ArabContractorsTenantId,
                         Status = InstallationStatus.Active,
                         InstalledAt = DateTime.UtcNow.AddDays(-10),
-                        InstalledByUserId = DevSeedConstants.ArabContractorsSuperAdminId,
+                        InstalledByUserId = DevSeedConstants.ArabContractorsSuperUserId,
                         HealthCheckPassing = true,
                         LastHealthCheckAt = (DateTime?)DateTime.UtcNow.AddHours(-1),
                         SettingsJson = "{\"trackingFrequency\":\"10Hz\",\"pitchOverlay\":\"OthmanStadium\"}",
@@ -278,21 +278,21 @@ public class PluginsDevDataSeeder : IModuleDevDataSeeder
                             PluginInstallationId = ahlyInst.Id,
                             TenantId = DevSeedConstants.AhlyTenantId,
                             Permission = "tactics.read",
-                            GrantedByUserId = DevSeedConstants.AhlySuperAdminId,
+                            GrantedByUserId = DevSeedConstants.AhlySuperUserId,
                         },
                         new
                         {
                             PluginInstallationId = ahlyInst.Id,
                             TenantId = DevSeedConstants.AhlyTenantId,
                             Permission = "venue.read",
-                            GrantedByUserId = DevSeedConstants.AhlySuperAdminId,
+                            GrantedByUserId = DevSeedConstants.AhlySuperUserId,
                         },
                         new
                         {
                             PluginInstallationId = falconInst.Id,
                             TenantId = DevSeedConstants.FalconTenantId,
                             Permission = "tactics.manage",
-                            GrantedByUserId = DevSeedConstants.FalconSuperAdminId,
+                            GrantedByUserId = DevSeedConstants.FalconSuperUserId,
                         },
                     };
 
