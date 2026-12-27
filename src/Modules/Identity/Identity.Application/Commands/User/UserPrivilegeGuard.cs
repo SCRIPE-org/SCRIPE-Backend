@@ -10,8 +10,8 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Shared privilege-ceiling enforcement for sensitive administrative operations against
-/// another administrator account (impersonation, admin-initiated password reset, and MFA reset).
+/// Shared privilege-ceiling enforcement for sensitive operational operations against
+/// another operator account (impersonation, user-initiated password reset, and MFA reset).
 /// Prevents lateral or upward privilege escalation across roles, permissions, field restrictions,
 /// permission data scopes, hierarchy depth, and protected accounts.
 /// </summary>
@@ -31,18 +31,18 @@ internal static class UserPrivilegeGuard
         string? errorKeyOverride = null
     )
     {
-        var errorKey = errorKeyOverride ?? "admin.cannotImpersonateHigherPrivilege";
+        var errorKey = errorKeyOverride ?? "user.cannotImpersonateHigherPrivilege";
 
         if (blockProtectedTarget && target.IsProtected)
         {
             return Error.Forbidden(
-                ErrorCodes.AdminProtected,
-                localizer["admin.cannotModifyProtected"]
+                ErrorCodes.UserProtected,
+                localizer["user.cannotModifyProtected"]
             );
         }
 
-        // (1) Non-super-admin cannot target a super-admin or system-protected admin.
-        if (tokenData.IsSystemProtectedAdmin || (target.IsSuperAdmin && !caller.IsSuperAdmin))
+        // (1) Non-super-user cannot target a super-user or system-protected user.
+        if (tokenData.IsSystemProtectedUser || (target.IsSuperUser && !caller.IsSuperUser))
         {
             return Error.Forbidden(ErrorCodes.PermissionEscalation, localizer[errorKey]);
         }
@@ -80,7 +80,7 @@ internal static class UserPrivilegeGuard
         }
 
         // (4) Hierarchy traversal and permission data-scope rank ceiling.
-        var isPlatformSystemProtected = !caller.TenantId.HasValue && caller.IsSystemProtectedAdmin;
+        var isPlatformSystemProtected = !caller.TenantId.HasValue && caller.IsSystemProtectedUser;
         if (!isPlatformSystemProtected && !string.IsNullOrEmpty(tokenData.HierarchyPath))
         {
             if (string.IsNullOrEmpty(caller.TenantHierarchyPath))
@@ -136,12 +136,12 @@ internal static class UserPrivilegeGuard
     /// Enforces caller non-impersonation, active tenant scope, protected-account defense, and
     /// target privilege ceiling via <see cref="IUserSecurityService"/>.
     /// </summary>
-    internal static async Task<Error?> ValidateAdminControlActionAsync(
+    internal static async Task<Error?> ValidateUserControlActionAsync(
         ICurrentUser? caller,
-        IUserSecurityService adminSecurityService,
+        IUserSecurityService userSecurityService,
         IDataScopeService dataScopeService,
         IAuditService auditService,
-        Identity.Domain.Entities.User targetAdminWithRoles,
+        Identity.Domain.Entities.User targetUserWithRoles,
         string permissionCode,
         ILocalizer localizer,
         CancellationToken ct,
@@ -160,9 +160,9 @@ internal static class UserPrivilegeGuard
             permissionCode,
             ct
         );
-        if (!UserMutationScopeGuard.CanMutateAccount(targetAdminWithRoles, accessibleTenantIds))
+        if (!UserMutationScopeGuard.CanMutateAccount(targetUserWithRoles, accessibleTenantIds))
         {
-            return Error.NotFound(ErrorCodes.NotFound, localizer.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, localizer.NotFound("user"));
         }
 
         if (caller is null || !caller.Id.HasValue || caller.Id.Value == Guid.Empty)
@@ -170,23 +170,23 @@ internal static class UserPrivilegeGuard
             return Error.Forbidden(ErrorCodes.Forbidden, localizer["auth.forbidden"]);
         }
 
-        if (targetAdminWithRoles.IsProtected)
+        if (targetUserWithRoles.IsProtected)
         {
             await auditService.LogSecurityEventAsync(
                 AuditEventTypes.PrivilegeEscalationAttempt,
-                $"Caller '{caller.Id}' attempted '{permissionCode}' against protected admin '{targetAdminWithRoles.Id}'.",
+                $"Caller '{caller.Id}' attempted '{permissionCode}' against protected user '{targetUserWithRoles.Id}'.",
                 ct
             );
             return Error.Forbidden(
-                ErrorCodes.AdminProtected,
-                localizer["admin.cannotModifyProtected"]
+                ErrorCodes.UserProtected,
+                localizer["user.cannotModifyProtected"]
             );
         }
 
-        var targetTokenData = adminSecurityService.ExtractTokenData(targetAdminWithRoles);
+        var targetTokenData = userSecurityService.ExtractTokenData(targetUserWithRoles);
         var ceilingError = CheckTargetPrivilegeCeiling(
             caller,
-            targetAdminWithRoles,
+            targetUserWithRoles,
             targetTokenData,
             localizer,
             blockProtectedTarget: true,
@@ -196,7 +196,7 @@ internal static class UserPrivilegeGuard
         {
             await auditService.LogSecurityEventAsync(
                 AuditEventTypes.PrivilegeEscalationAttempt,
-                $"Caller '{caller.Id}' blocked by privilege ceiling on '{permissionCode}' for admin '{targetAdminWithRoles.Id}'.",
+                $"Caller '{caller.Id}' blocked by privilege ceiling on '{permissionCode}' for user '{targetUserWithRoles.Id}'.",
                 ct
             );
             return ceilingError;

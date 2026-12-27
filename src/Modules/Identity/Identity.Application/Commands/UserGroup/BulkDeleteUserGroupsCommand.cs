@@ -17,5 +17,5 @@ public sealed record BulkDeleteUserGroupsCommand(List<string> Ids, bool CascadeU
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated by bulk user group deletion.</summary>
-    public string[] CachePrefixesToInvalidate => ["UserGroup:", "Admin:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate => ["UserGroup:", "User:", "AuthorizedNavigation:"];
 }

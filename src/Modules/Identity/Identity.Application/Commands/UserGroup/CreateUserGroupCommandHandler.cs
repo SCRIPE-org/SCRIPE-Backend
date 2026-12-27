@@ -23,7 +23,7 @@ public sealed class CreateUserGroupCommandHandler
 {
     private readonly IUserGroupRepository _repo;
     private readonly IRoleRepository _roleRepository;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ITenantQuotaService _quotaService;
     private readonly IDataScopeService _dataScopeService;
@@ -37,7 +37,7 @@ public sealed class CreateUserGroupCommandHandler
     public CreateUserGroupCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IIdentityUnitOfWork unitOfWork,
         ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,
@@ -48,7 +48,7 @@ public sealed class CreateUserGroupCommandHandler
     {
         _repo = repo;
         _roleRepository = roleRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _quotaService = quotaService;
         _dataScopeService = dataScopeService;
@@ -74,7 +74,7 @@ public sealed class CreateUserGroupCommandHandler
 
         // Data-scope guard: this endpoint accepts an explicit client-supplied TenantId (unlike
         // the safer current-tenant sibling, which always uses the caller's own ambient
-        // tenant) -- without this check, any admin holding the ordinary user_groups.create
+        // tenant) -- without this check, any user holding the ordinary user_groups.create
         // permission could create a group under ANY tenant, or a global (TenantId=null) group
         // even without unrestricted scope.
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
@@ -123,7 +123,7 @@ public sealed class CreateUserGroupCommandHandler
 
         var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
             _roleRepository,
-            _adminRepository,
+            _userRepository,
             _currentUser,
             roleIds,
             tenantId,
