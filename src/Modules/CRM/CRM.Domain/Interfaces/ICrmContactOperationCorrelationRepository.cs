@@ -4,12 +4,12 @@ using CRM.Domain.Entities;
 namespace CRM.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for CRM party operation correlation audits (D1=B recoverable cross-module linkage).
+/// Repository interface for CRM contact operation correlation audits (D1=B recoverable cross-module linkage).
 /// </summary>
-public interface ICrmPartyOperationCorrelationRepository
-    : IRepository<CrmPartyOperationCorrelation, Guid>
+public interface ICrmContactOperationCorrelationRepository
+    : IRepository<CrmContactOperationCorrelation, Guid>
 {
-    Task<IReadOnlyList<CrmPartyOperationCorrelation>> GetByEntityAsync(
+    Task<IReadOnlyList<CrmContactOperationCorrelation>> GetByEntityAsync(
         string crmEntityType,
         Guid crmEntityId,
         CancellationToken ct = default
@@ -18,7 +18,7 @@ public interface ICrmPartyOperationCorrelationRepository
     Task<bool> ExistsAsync(
         string crmEntityType,
         Guid crmEntityId,
-        Guid partyId,
+        Guid canonicalContactId,
         string correlationKind,
         CancellationToken ct = default
     );

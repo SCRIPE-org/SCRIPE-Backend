@@ -5,19 +5,19 @@ using CRM.Domain.Entities;
 namespace CRM.Domain.Interfaces;
 
 /// <summary>
-/// Repository interface for CRM Contact Party Reference projections.
-/// Manages stakeholder and individual contacts mapped to PartyKernel Person entities under D4/B visibility.
+/// Repository interface for CRM Contact Contact Reference projections.
+/// Manages stakeholder and individual contacts mapped to Contacts Person entities under D4/B visibility.
 /// </summary>
-public interface ICrmContactPartyRefRepository : IRepository<CrmContactPartyRef, Guid>
+public interface ICrmPersonContactRefRepository : IRepository<CrmPersonContactRef, Guid>
 {
     /// <summary>
-    /// Retrieves a commercial contact projection by its underlying canonical PersonPartyId.
+    /// Retrieves a commercial contact projection by its underlying canonical PersonContactId.
     /// </summary>
-    /// <param name="personPartyId">PartyKernel person party identifier.</param>
+    /// <param name="personContactId">Contacts person contact identifier.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Contact reference projection or null if unmapped.</returns>
-    Task<CrmContactPartyRef?> GetByPersonPartyIdAsync(
-        Guid personPartyId,
+    Task<CrmPersonContactRef?> GetByPersonContactIdAsync(
+        Guid personContactId,
         CancellationToken ct = default
     );
 
@@ -27,7 +27,7 @@ public interface ICrmContactPartyRefRepository : IRepository<CrmContactPartyRef,
     /// <param name="id">CRM contact identifier.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Tracked contact reference entity or null if not found.</returns>
-    Task<CrmContactPartyRef?> GetByIdWithTrackingAsync(Guid id, CancellationToken ct = default);
+    Task<CrmPersonContactRef?> GetByIdWithTrackingAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
     /// Gets a paged list of contacts filtered by D4/B visibility predicate, search string, and parent account ID.
@@ -39,10 +39,10 @@ public interface ICrmContactPartyRefRepository : IRepository<CrmContactPartyRef,
     /// <param name="primaryAccountId">Optional parent Commercial Account identifier filter.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Paged tuple containing matched contacts and total record count.</returns>
-    Task<(IReadOnlyList<CrmContactPartyRef> Items, int TotalCount)> GetPagedAsync(
+    Task<(IReadOnlyList<CrmPersonContactRef> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
-        Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter = null,
+        Expression<Func<CrmPersonContactRef, bool>>? visibilityFilter = null,
         string? search = null,
         Guid? primaryAccountId = null,
         CancellationToken ct = default
@@ -51,10 +51,10 @@ public interface ICrmContactPartyRefRepository : IRepository<CrmContactPartyRef,
     /// <summary>
     /// Gets a paged list of contacts with allowlisted server-side sorting.
     /// </summary>
-    Task<(IReadOnlyList<CrmContactPartyRef> Items, int TotalCount)> GetPagedAsync(
+    Task<(IReadOnlyList<CrmPersonContactRef> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
-        Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter,
+        Expression<Func<CrmPersonContactRef, bool>>? visibilityFilter,
         string? search,
         Guid? primaryAccountId,
         string? sortBy,
@@ -63,59 +63,59 @@ public interface ICrmContactPartyRefRepository : IRepository<CrmContactPartyRef,
     ) => GetPagedAsync(page, pageSize, visibilityFilter, search, primaryAccountId, ct);
 
     /// <summary>
-    /// Gets a paged list of contacts matching resolved canonical PartyKernel Person IDs or CRM attributes.
+    /// Gets a paged list of contacts matching resolved canonical Contacts Person IDs or CRM attributes.
     /// </summary>
-    Task<(IReadOnlyList<CrmContactPartyRef> Items, int TotalCount)> GetPagedMatchingPartyIdsAsync(
+    Task<(IReadOnlyList<CrmPersonContactRef> Items, int TotalCount)> GetPagedMatchingContactIdsAsync(
         int page,
         int pageSize,
-        Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter,
+        Expression<Func<CrmPersonContactRef, bool>>? visibilityFilter,
         string? search,
         Guid? primaryAccountId,
-        IReadOnlyCollection<Guid>? matchedPersonPartyIds,
+        IReadOnlyCollection<Guid>? matchedPersonContactIds,
         CancellationToken ct = default
     ) => GetPagedAsync(page, pageSize, visibilityFilter, search, primaryAccountId, ct);
 
     /// <summary>
-    /// Gets a paged list of contacts matching PartyKernel IDs with allowlisted server-side sorting.
+    /// Gets a paged list of contacts matching Contacts IDs with allowlisted server-side sorting.
     /// </summary>
-    Task<(IReadOnlyList<CrmContactPartyRef> Items, int TotalCount)> GetPagedMatchingPartyIdsAsync(
+    Task<(IReadOnlyList<CrmPersonContactRef> Items, int TotalCount)> GetPagedMatchingContactIdsAsync(
         int page,
         int pageSize,
-        Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter,
+        Expression<Func<CrmPersonContactRef, bool>>? visibilityFilter,
         string? search,
         Guid? primaryAccountId,
-        IReadOnlyCollection<Guid>? matchedPersonPartyIds,
+        IReadOnlyCollection<Guid>? matchedPersonContactIds,
         string? sortBy,
         string? sortDirection,
         CancellationToken ct = default
     ) =>
-        GetPagedMatchingPartyIdsAsync(
+        GetPagedMatchingContactIdsAsync(
             page,
             pageSize,
             visibilityFilter,
             search,
             primaryAccountId,
-            matchedPersonPartyIds,
+            matchedPersonContactIds,
             ct
         );
 
-    Task<IReadOnlyDictionary<Guid, CrmContactPartyRef>> GetByIdsAsync(
+    Task<IReadOnlyDictionary<Guid, CrmPersonContactRef>> GetByIdsAsync(
         IReadOnlyCollection<Guid> ids,
         CancellationToken ct = default
     ) =>
-        Task.FromResult<IReadOnlyDictionary<Guid, CrmContactPartyRef>>(
-            new Dictionary<Guid, CrmContactPartyRef>()
+        Task.FromResult<IReadOnlyDictionary<Guid, CrmPersonContactRef>>(
+            new Dictionary<Guid, CrmPersonContactRef>()
         );
 
     /// <summary>
-    /// Batch-retrieves commercial contact projections keyed by canonical <c>PersonPartyId</c>.
+    /// Batch-retrieves commercial contact projections keyed by canonical <c>PersonContactId</c>.
     /// </summary>
-    Task<IReadOnlyDictionary<Guid, CrmContactPartyRef>> GetByPersonPartyIdsAsync(
-        IReadOnlyCollection<Guid> personPartyIds,
+    Task<IReadOnlyDictionary<Guid, CrmPersonContactRef>> GetByPersonContactIdsAsync(
+        IReadOnlyCollection<Guid> personContactIds,
         CancellationToken ct = default
     ) =>
-        Task.FromResult<IReadOnlyDictionary<Guid, CrmContactPartyRef>>(
-            new Dictionary<Guid, CrmContactPartyRef>()
+        Task.FromResult<IReadOnlyDictionary<Guid, CrmPersonContactRef>>(
+            new Dictionary<Guid, CrmPersonContactRef>()
         );
 
     /// <summary>
@@ -123,7 +123,7 @@ public interface ICrmContactPartyRefRepository : IRepository<CrmContactPartyRef,
     /// </summary>
     async Task<IReadOnlyDictionary<Guid, int>> CountByAccountIdsAsync(
         IReadOnlyCollection<Guid> accountIds,
-        Expression<Func<CrmContactPartyRef, bool>>? visibilityFilter = null,
+        Expression<Func<CrmPersonContactRef, bool>>? visibilityFilter = null,
         CancellationToken ct = default
     )
     {

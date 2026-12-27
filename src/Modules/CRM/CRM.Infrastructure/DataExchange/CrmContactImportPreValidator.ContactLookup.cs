@@ -7,11 +7,11 @@ using Microsoft.EntityFrameworkCore;
 namespace CRM.Infrastructure.DataExchange;
 
 /// <summary>
-/// Existing contact ID and PartyKernel Person batch lookup helpers for <see cref="CrmContactImportPreValidator"/>.
+/// Existing contact ID and Contacts Person batch lookup helpers for <see cref="CrmContactImportPreValidator"/>.
 /// </summary>
 internal static partial class CrmContactImportPreValidator
 {
-    private static async Task<Dictionary<Guid, CrmContactPartyRef>> LoadExistingByContactIdAsync(
+    private static async Task<Dictionary<Guid, CrmPersonContactRef>> LoadExistingByContactIdAsync(
         CRMDbContext db,
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context
@@ -30,12 +30,12 @@ internal static partial class CrmContactImportPreValidator
                 directTargetIds.Add(rawId);
         }
 
-        var existingByContactId = new Dictionary<Guid, CrmContactPartyRef>();
+        var existingByContactId = new Dictionary<Guid, CrmPersonContactRef>();
         foreach (var chunk in directTargetIds.Chunk(200))
         {
             foreach (
                 var c in await db
-                    .ContactPartyRefs.Where(x =>
+                    .PersonContactRefs.Where(x =>
                         !x.IsDeleted && x.TenantId == context.TenantId && chunk.Contains(x.Id)
                     )
                     .ToListAsync(context.CancellationToken)
@@ -47,11 +47,11 @@ internal static partial class CrmContactImportPreValidator
     }
 
     private static async Task<(
-        Dictionary<Guid, CrmContactPartyRef> PreExistingByPersonId,
+        Dictionary<Guid, CrmPersonContactRef> PreExistingByPersonId,
         List<BatchContactEnsureRequestItem> BatchItems
-    )> ResolveContactPartyBatchItemsAsync(
+    )> ResolveContactContactBatchItemsAsync(
         CRMDbContext db,
-        ICrmContactDirectoryReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context,
         string entityKey,
@@ -81,9 +81,9 @@ internal static partial class CrmContactImportPreValidator
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        CrmContactBatchMatchResult? partyLookup =
+        CrmContactBatchMatchResult? contactLookup =
             (names.Count > 0 || emails.Count > 0)
-                ? await partyReadService.ResolveContactIdsBatchAsync(
+                ? await contactReadService.ResolveContactIdsBatchAsync(
                     "Person",
                     names,
                     emails,
@@ -91,26 +91,26 @@ internal static partial class CrmContactImportPreValidator
                 )
                 : null;
 
-        var preExistingByPersonId = new Dictionary<Guid, CrmContactPartyRef>();
-        if (partyLookup is not null)
+        var preExistingByPersonId = new Dictionary<Guid, CrmPersonContactRef>();
+        if (contactLookup is not null)
         {
             foreach (
-                var chunk in partyLookup
-                    .ByEmail.Values.Concat(partyLookup.ByName.Values)
+                var chunk in contactLookup
+                    .ByEmail.Values.Concat(contactLookup.ByName.Values)
                     .Distinct()
                     .Chunk(200)
             )
             {
                 foreach (
                     var c in await db
-                        .ContactPartyRefs.Where(x =>
+                        .PersonContactRefs.Where(x =>
                             !x.IsDeleted
                             && x.TenantId == context.TenantId
-                            && chunk.Contains(x.PersonPartyId)
+                            && chunk.Contains(x.PersonContactId)
                         )
                         .ToListAsync(context.CancellationToken)
                 )
-                    preExistingByPersonId[c.PersonPartyId] = c;
+                    preExistingByPersonId[c.PersonContactId] = c;
             }
         }
 
@@ -127,18 +127,18 @@ internal static partial class CrmContactImportPreValidator
             var normalizedEmail = CrmDataExchangeHelpers.NormalizeEmail(
                 CrmDataExchangeHelpers.GetValue(row.Values, "Email")
             );
-            CrmContactPartyRef? preMatched = null;
-            if (partyLookup is not null)
+            CrmPersonContactRef? preMatched = null;
+            if (contactLookup is not null)
             {
                 Guid? matchedPid = null;
                 if (
                     normalizedEmail is not null
-                    && partyLookup.ByEmail.TryGetValue(normalizedEmail, out var byEm)
+                    && contactLookup.ByEmail.TryGetValue(normalizedEmail, out var byEm)
                 )
                     matchedPid = byEm;
                 else if (
                     !string.IsNullOrWhiteSpace(valid.FullNameEn)
-                    && partyLookup.ByName.TryGetValue(valid.FullNameEn, out var byNm)
+                    && contactLookup.ByName.TryGetValue(valid.FullNameEn, out var byNm)
                 )
                     matchedPid = byNm;
 

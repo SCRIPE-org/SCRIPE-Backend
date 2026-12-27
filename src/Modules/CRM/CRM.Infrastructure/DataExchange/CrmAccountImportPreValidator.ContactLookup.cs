@@ -7,11 +7,11 @@ using Microsoft.EntityFrameworkCore;
 namespace CRM.Infrastructure.DataExchange;
 
 /// <summary>
-/// Existing account ID and PartyKernel Organization batch lookup helpers for <see cref="CrmAccountImportPreValidator"/>.
+/// Existing account ID and Contacts Organization batch lookup helpers for <see cref="CrmAccountImportPreValidator"/>.
 /// </summary>
 internal static partial class CrmAccountImportPreValidator
 {
-    private static async Task<Dictionary<Guid, CrmAccountPartyRef>> LoadExistingByAccountIdAsync(
+    private static async Task<Dictionary<Guid, CrmAccountContactRef>> LoadExistingByAccountIdAsync(
         CRMDbContext db,
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context
@@ -30,12 +30,12 @@ internal static partial class CrmAccountImportPreValidator
                 directTargetIds.Add(rawId);
         }
 
-        var existingByAccountId = new Dictionary<Guid, CrmAccountPartyRef>();
+        var existingByAccountId = new Dictionary<Guid, CrmAccountContactRef>();
         foreach (var chunk in directTargetIds.Chunk(200))
         {
             foreach (
                 var acc in await db
-                    .AccountPartyRefs.Where(x =>
+                    .AccountContactRefs.Where(x =>
                         !x.IsDeleted && x.TenantId == context.TenantId && chunk.Contains(x.Id)
                     )
                     .ToListAsync(context.CancellationToken)
@@ -47,11 +47,11 @@ internal static partial class CrmAccountImportPreValidator
     }
 
     private static async Task<(
-        Dictionary<Guid, CrmAccountPartyRef> PreExistingByPartyId,
+        Dictionary<Guid, CrmAccountContactRef> PreExistingByContactId,
         List<BatchContactEnsureRequestItem> BatchItems
-    )> ResolveAccountPartyBatchItemsAsync(
+    )> ResolveAccountContactBatchItemsAsync(
         CRMDbContext db,
-        ICrmContactDirectoryReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context,
         string entityKey,
@@ -68,9 +68,9 @@ internal static partial class CrmAccountImportPreValidator
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        CrmContactBatchMatchResult? partyLookup =
+        CrmContactBatchMatchResult? contactLookup =
             candidateOrgNames.Count > 0
-                ? await partyReadService.ResolveContactIdsBatchAsync(
+                ? await contactReadService.ResolveContactIdsBatchAsync(
                     "Organization",
                     candidateOrgNames,
                     Array.Empty<string>(),
@@ -78,21 +78,21 @@ internal static partial class CrmAccountImportPreValidator
                 )
                 : null;
 
-        var preExistingByPartyId = new Dictionary<Guid, CrmAccountPartyRef>();
-        if (partyLookup is { ByName.Count: > 0 })
+        var preExistingByContactId = new Dictionary<Guid, CrmAccountContactRef>();
+        if (contactLookup is { ByName.Count: > 0 })
         {
-            foreach (var chunk in partyLookup.ByName.Values.Distinct().Chunk(200))
+            foreach (var chunk in contactLookup.ByName.Values.Distinct().Chunk(200))
             {
                 foreach (
                     var acc in await db
-                        .AccountPartyRefs.Where(x =>
+                        .AccountContactRefs.Where(x =>
                             !x.IsDeleted
                             && x.TenantId == context.TenantId
-                            && chunk.Contains(x.PartyId)
+                            && chunk.Contains(x.CanonicalContactId)
                         )
                         .ToListAsync(context.CancellationToken)
                 )
-                    preExistingByPartyId[acc.PartyId] = acc;
+                    preExistingByContactId[acc.CanonicalContactId] = acc;
             }
         }
 
@@ -106,12 +106,12 @@ internal static partial class CrmAccountImportPreValidator
             )
                 continue;
 
-            CrmAccountPartyRef? existingByName = null;
+            CrmAccountContactRef? existingByName = null;
             if (
-                partyLookup is not null
+                contactLookup is not null
                 && !string.IsNullOrWhiteSpace(valid.OrgNameEn)
-                && partyLookup.ByName.TryGetValue(valid.OrgNameEn, out var existingPartyId)
-                && preExistingByPartyId.TryGetValue(existingPartyId, out var matchedAcc)
+                && contactLookup.ByName.TryGetValue(valid.OrgNameEn, out var existingContactId)
+                && preExistingByContactId.TryGetValue(existingContactId, out var matchedAcc)
             )
             {
                 existingByName = matchedAcc;
@@ -189,6 +189,6 @@ internal static partial class CrmAccountImportPreValidator
             }
         }
 
-        return (preExistingByPartyId, batchItems);
+        return (preExistingByContactId, batchItems);
     }
 }
