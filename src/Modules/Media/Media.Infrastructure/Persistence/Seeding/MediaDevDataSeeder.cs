@@ -280,7 +280,7 @@ public class MediaDevDataSeeder : IModuleDevDataSeeder
                 {
                     MediaFileId = tarekContractFile.Id,
                     TenantId = DevSeedConstants.AhlyTenantId,
-                    GrantedToUserId = DevSeedConstants.AhlySuperAdminId,
+                    GrantedToUserId = DevSeedConstants.AhlySuperUserId,
                     ExpiresAt = (DateTime?)DateTime.UtcNow.AddYears(1),
                 },
             };
