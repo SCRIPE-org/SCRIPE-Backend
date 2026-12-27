@@ -20,7 +20,7 @@ public sealed class IdentityWebhookCatalogCutoverTests
     }
 
     [Fact]
-    public void Catalog_RegistersSixCanonicalUserEvents_AndZeroLegacyAdminEvents()
+    public void Catalog_RegistersSixCanonicalUserEvents_AndZeroRetiredEvents()
     {
         var registry = new RecordingRegistry();
         new IdentityWebhookEventCatalog().Register(registry);

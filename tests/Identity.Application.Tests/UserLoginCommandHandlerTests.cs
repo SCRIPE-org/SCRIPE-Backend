@@ -21,23 +21,23 @@ using TestCommon.Helpers;
 namespace Identity.Application.Tests;
 
 /// <summary>
-/// Tests for AdminLoginCommandHandler covering all login scenarios.
+/// Tests for UserLoginCommandHandler covering all login scenarios.
 /// </summary>
 public class UserLoginCommandHandlerTests
 {
     // ──────────────────────────────────────────────
     // Mocks
     // ──────────────────────────────────────────────
-    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepo =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-    private readonly IUserSecurityService _adminSecurityService =
+    private readonly IUserSecurityService _userSecurityService =
         Substitute.For<IUserSecurityService>();
-    private readonly IAdminPermissionCache _permissionCache =
-        Substitute.For<IAdminPermissionCache>();
+    private readonly IUserPermissionCache _permissionCache =
+        Substitute.For<IUserPermissionCache>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider =
@@ -83,12 +83,12 @@ public class UserLoginCommandHandlerTests
             .Returns([]);
 
         _sut = new UserLoginCommandHandler(
-            _adminRepo,
+            _userRepo,
             _refreshTokenRepo,
             _jwtService,
             _passwordHasher,
             _unitOfWork,
-            _adminSecurityService,
+            _userSecurityService,
             _permissionCache,
             _idEncryption,
             options,
@@ -107,7 +107,7 @@ public class UserLoginCommandHandlerTests
     }
 
     private UserLoginCommand CreateCommand(
-        string username = "testadmin",
+        string username = "testuser",
         string password = "Password@123",
         bool staySignedIn = false
     ) => new(username, password, null, "TestDevice", "127.0.0.1", false, staySignedIn);
@@ -119,7 +119,7 @@ public class UserLoginCommandHandlerTests
         List<string>? roles = null,
         List<string>? permissions = null,
         Guid? tenantId = null,
-        bool isSystemProtectedAdmin = false
+        bool isSystemProtectedUser = false
     ) =>
         new(
             Roles: roles ?? [],
@@ -128,31 +128,31 @@ public class UserLoginCommandHandlerTests
             HierarchyPath: "/",
             RestrictedFields: new Dictionary<string, List<string>>(),
             PermissionScopes: new Dictionary<string, string>(),
-            IsSystemProtectedAdmin: isSystemProtectedAdmin
+            IsSystemProtectedUser: isSystemProtectedUser
         );
 
     /// <summary>
     /// Sets up mocks for a successful login flow.
     /// </summary>
     private void SetupSuccessfulLogin(
-        global::Identity.Domain.Entities.User admin,
+        global::Identity.Domain.Entities.User user,
         TokenGenerationModel? tokenData = null
     )
     {
-        _adminRepo
+        _userRepo
             .GetByIdentifierForLoginAsync(
-                admin.Username,
+                user.Username,
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(admin);
-        _passwordHasher.Verify(Arg.Any<string>(), admin.PasswordHash).Returns(true);
-        _adminRepo.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
-        _adminSecurityService
-            .ExtractTokenData(admin)
-            .Returns(tokenData ?? CreateTokenData(tenantId: admin.TenantId));
+            .Returns(user);
+        _passwordHasher.Verify(Arg.Any<string>(), user.PasswordHash).Returns(true);
+        _userRepo.GetWithRolesAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _userSecurityService
+            .ExtractTokenData(user)
+            .Returns(tokenData ?? CreateTokenData(tenantId: user.TenantId));
         _jwtService
-            .GenerateAdminToken(
+            .GenerateUserToken(
                 Arg.Any<Guid>(),
                 Arg.Any<string>(),
                 Arg.Any<Guid?>(),
@@ -161,29 +161,29 @@ public class UserLoginCommandHandlerTests
             .Returns("jwt-access-token");
         _jwtService.GenerateRefreshToken().Returns("jwt-refresh-token");
 
-        // Configure IMapper to return a stub AdminResponse for any Admin source.
+        // Configure IMapper to return a stub UserResponse for any User source.
         // This test is about login flow correctness, not mapping fidelity —
         // the real mapping is validated by the object-mapper tests in Core.Application.Tests.
         _mapper
             .Map<UserResponse>(Arg.Any<global::Identity.Domain.Entities.User>())
             .Returns(_ => new UserResponse(
                 Id: "stub-encrypted-id",
-                Username: admin.Username ?? "test",
-                FirstName: admin.FirstName,
-                LastName: admin.LastName,
+                Username: user.Username ?? "test",
+                FirstName: user.FirstName,
+                LastName: user.LastName,
                 PhoneNumber: null,
-                Email: admin.Email,
+                Email: user.Email,
                 ProfileImageUrl: null,
-                IsActive: admin.IsActive,
-                LastLoginAt: admin.LastLoginAt,
-                CreatedAt: admin.CreatedAt,
+                IsActive: user.IsActive,
+                LastLoginAt: user.LastLoginAt,
+                CreatedAt: user.CreatedAt,
                 ModifiedAt: null,
                 Notes: null,
                 Roles: [],
                 Permissions: [],
                 TenantId: null,
                 TenantName: null,
-                IsSuperAdmin: admin.IsSuperAdmin,
+                IsSuperUser: user.IsSuperUser,
                 IsProtected: false,
                 IsAccountActivated: true,
                 MustChangePassword: false,
@@ -198,7 +198,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_UserNotFound_ReturnsUnauthorized()
     {
-        _adminRepo
+        _userRepo
             .GetByIdentifierForLoginAsync("unknown", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns((global::Identity.Domain.Entities.User?)null);
 
@@ -211,7 +211,7 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_UserNotFound_AuditsFailedLoginAttempt()
     {
-        _adminRepo
+        _userRepo
             .GetByIdentifierForLoginAsync("unknown", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns((global::Identity.Domain.Entities.User?)null);
 
@@ -223,7 +223,7 @@ public class UserLoginCommandHandlerTests
                 "unknown",
                 false,
                 true,
-                "Platform admin not found by username — use email or log in via tenant domain",
+                "Platform user not found by username — use email or log in via tenant domain",
                 Arg.Any<CancellationToken>()
             );
     }
@@ -235,10 +235,10 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_DeactivatedAccount_ReturnsUnauthorized()
     {
-        var admin = new UserBuilder().WithUsername("blocked").Blocked().Build();
-        _adminRepo
+        var user = new UserBuilder().WithUsername("blocked").Blocked().Build();
+        _userRepo
             .GetByIdentifierForLoginAsync("blocked", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(admin);
+            .Returns(user);
 
         var result = await _sut.Handle(CreateCommand("blocked"), CancellationToken.None);
 
@@ -252,13 +252,13 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_LockedOutAccount_ReturnsUnauthorized()
     {
-        var admin = new UserBuilder()
+        var user = new UserBuilder()
             .WithUsername("locked")
             .LockedOut(DateTime.UtcNow.AddMinutes(10))
             .Build();
-        _adminRepo
+        _userRepo
             .GetByIdentifierForLoginAsync("locked", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(admin);
+            .Returns(user);
 
         var result = await _sut.Handle(CreateCommand("locked"), CancellationToken.None);
 
@@ -268,18 +268,18 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_ExpiredLockout_ProceedsWithPasswordCheck()
     {
-        var admin = new UserBuilder()
+        var user = new UserBuilder()
             .WithUsername("expired-lock")
             .LockedOut(DateTime.UtcNow.AddMinutes(-1)) // Lockout expired
             .Build();
-        _adminRepo
+        _userRepo
             .GetByIdentifierForLoginAsync(
                 "expired-lock",
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(admin);
-        _passwordHasher.Verify("Password@123", admin.PasswordHash).Returns(false);
+            .Returns(user);
+        _passwordHasher.Verify("Password@123", user.PasswordHash).Returns(false);
 
         var result = await _sut.Handle(CreateCommand("expired-lock"), CancellationToken.None);
 
@@ -294,13 +294,13 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_InvalidPassword_ReturnsUnauthorized()
     {
-        var admin = new UserBuilder().WithUsername("admin1").Build();
-        _adminRepo
-            .GetByIdentifierForLoginAsync("admin1", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(admin);
-        _passwordHasher.Verify("wrong", admin.PasswordHash).Returns(false);
+        var user = new UserBuilder().WithUsername("user1").Build();
+        _userRepo
+            .GetByIdentifierForLoginAsync("user1", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(user);
+        _passwordHasher.Verify("wrong", user.PasswordHash).Returns(false);
 
-        var result = await _sut.Handle(CreateCommand("admin1", "wrong"), CancellationToken.None);
+        var result = await _sut.Handle(CreateCommand("user1", "wrong"), CancellationToken.None);
 
         result.ShouldBeFailure(ErrorCodes.InvalidCredentials);
     }
@@ -308,34 +308,34 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_InvalidPassword_IncrementsFailedAttempts()
     {
-        var admin = new UserBuilder().WithUsername("admin1").WithFailedAttempts(0).Build();
-        _adminRepo
-            .GetByIdentifierForLoginAsync("admin1", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(admin);
-        _passwordHasher.Verify("wrong", admin.PasswordHash).Returns(false);
+        var user = new UserBuilder().WithUsername("user1").WithFailedAttempts(0).Build();
+        _userRepo
+            .GetByIdentifierForLoginAsync("user1", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(user);
+        _passwordHasher.Verify("wrong", user.PasswordHash).Returns(false);
 
-        await _sut.Handle(CreateCommand("admin1", "wrong"), CancellationToken.None);
+        await _sut.Handle(CreateCommand("user1", "wrong"), CancellationToken.None);
 
-        admin.FailedLoginAttempts.Should().Be(1);
+        user.FailedLoginAttempts.Should().Be(1);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_MaxFailedAttempts_LocksAccount()
     {
-        var admin = new UserBuilder()
-            .WithUsername("admin1")
+        var user = new UserBuilder()
+            .WithUsername("user1")
             .WithFailedAttempts(_securityOptions.MaxFailedAttempts - 1)
             .Build();
-        _adminRepo
-            .GetByIdentifierForLoginAsync("admin1", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(admin);
-        _passwordHasher.Verify("wrong", admin.PasswordHash).Returns(false);
+        _userRepo
+            .GetByIdentifierForLoginAsync("user1", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(user);
+        _passwordHasher.Verify("wrong", user.PasswordHash).Returns(false);
 
-        await _sut.Handle(CreateCommand("admin1", "wrong"), CancellationToken.None);
+        await _sut.Handle(CreateCommand("user1", "wrong"), CancellationToken.None);
 
-        admin.LockoutEnd.Should().NotBeNull();
-        admin.LockoutEnd.Should().BeAfter(DateTime.UtcNow);
+        user.LockoutEnd.Should().NotBeNull();
+        user.LockoutEnd.Should().BeAfter(DateTime.UtcNow);
     }
 
     // ──────────────────────────────────────────────
@@ -345,17 +345,17 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_TwoFactorEnabled_ReturnsChallengeResponse()
     {
-        var admin = new UserBuilder().WithUsername("admin2fa").With2FA().Build();
-        _adminRepo
+        var user = new UserBuilder().WithUsername("user2fa").With2FA().Build();
+        _userRepo
             .GetByIdentifierForLoginAsync(
-                "admin2fa",
+                "user2fa",
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(admin);
-        _passwordHasher.Verify("Password@123", admin.PasswordHash).Returns(true);
+            .Returns(user);
+        _passwordHasher.Verify("Password@123", user.PasswordHash).Returns(true);
 
-        var result = await _sut.Handle(CreateCommand("admin2fa"), CancellationToken.None);
+        var result = await _sut.Handle(CreateCommand("user2fa"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Requires2FA.Should().BeTrue();
@@ -369,10 +369,10 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_ValidCredentials_ReturnsTokens()
     {
-        var admin = new UserBuilder().WithUsername("goodadmin").Build();
-        SetupSuccessfulLogin(admin);
+        var user = new UserBuilder().WithUsername("gooduser").Build();
+        SetupSuccessfulLogin(user);
 
-        var result = await _sut.Handle(CreateCommand("goodadmin"), CancellationToken.None);
+        var result = await _sut.Handle(CreateCommand("gooduser"), CancellationToken.None);
 
         result.ShouldBeSuccess();
         result.Value.AccessToken.Should().Be("jwt-access-token");
@@ -383,28 +383,28 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_ValidCredentials_ResetsFailedAttempts()
     {
-        var admin = new UserBuilder().WithUsername("goodadmin").WithFailedAttempts(3).Build();
-        SetupSuccessfulLogin(admin);
+        var user = new UserBuilder().WithUsername("gooduser").WithFailedAttempts(3).Build();
+        SetupSuccessfulLogin(user);
 
-        await _sut.Handle(CreateCommand("goodadmin"), CancellationToken.None);
+        await _sut.Handle(CreateCommand("gooduser"), CancellationToken.None);
 
-        admin.FailedLoginAttempts.Should().Be(0);
-        admin.LastLoginAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
+        user.FailedLoginAttempts.Should().Be(0);
+        user.LastLoginAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
     }
 
     [Fact]
     public async Task Handle_ValidCredentials_StoresRefreshToken()
     {
-        var admin = new UserBuilder().WithUsername("goodadmin").Build();
-        SetupSuccessfulLogin(admin);
+        var user = new UserBuilder().WithUsername("gooduser").Build();
+        SetupSuccessfulLogin(user);
 
-        await _sut.Handle(CreateCommand("goodadmin"), CancellationToken.None);
+        await _sut.Handle(CreateCommand("gooduser"), CancellationToken.None);
 
         await _refreshTokenRepo
             .Received(1)
             .AddAsync(
                 Arg.Is<RefreshToken>(rt =>
-                    rt.Token == "jwt-refresh-token" && rt.UserId == admin.Id
+                    rt.Token == "jwt-refresh-token" && rt.UserId == user.Id
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -413,9 +413,9 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_ValidCredentials_WithOversizedDeviceInfo_StillIssuesSession()
     {
-        var admin = new UserBuilder().WithUsername("goodadmin").Build();
-        SetupSuccessfulLogin(admin);
-        var command = CreateCommand("goodadmin") with { DeviceInfo = new string('x', 501) };
+        var user = new UserBuilder().WithUsername("gooduser").Build();
+        SetupSuccessfulLogin(user);
+        var command = CreateCommand("gooduser") with { DeviceInfo = new string('x', 501) };
 
         var result = await _sut.Handle(command, CancellationToken.None);
 
@@ -423,7 +423,7 @@ public class UserLoginCommandHandlerTests
         await _refreshTokenRepo
             .Received(1)
             .AddAsync(
-                Arg.Is<RefreshToken>(rt => rt.UserId == admin.Id && rt.DeviceInfo == null),
+                Arg.Is<RefreshToken>(rt => rt.UserId == user.Id && rt.DeviceInfo == null),
                 Arg.Any<CancellationToken>()
             );
     }
@@ -431,21 +431,21 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_ValidCredentials_PrimesPermissionCache()
     {
-        var admin = new UserBuilder().WithUsername("goodadmin").Build();
+        var user = new UserBuilder().WithUsername("gooduser").Build();
         var tokenData = CreateTokenData(
-            roles: ["Admin"],
+            roles: ["User"],
             permissions: ["users.view"],
-            tenantId: admin.TenantId
+            tenantId: user.TenantId
         );
-        SetupSuccessfulLogin(admin, tokenData);
+        SetupSuccessfulLogin(user, tokenData);
 
-        await _sut.Handle(CreateCommand("goodadmin"), CancellationToken.None);
+        await _sut.Handle(CreateCommand("gooduser"), CancellationToken.None);
 
         _permissionCache
             .Received(1)
             .PrimeCache(
-                admin.Id,
-                Arg.Is<IReadOnlyList<string>>(r => r.Contains("Admin")),
+                user.Id,
+                Arg.Is<IReadOnlyList<string>>(r => r.Contains("User")),
                 Arg.Is<IReadOnlyList<string>>(p => p.Contains("users.view")),
                 Arg.Any<IReadOnlyDictionary<string, List<string>>?>(),
                 Arg.Any<IReadOnlyDictionary<string, string>?>(),
@@ -456,9 +456,9 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_StaySignedInTrue_Sets7DaysExpiration()
     {
-        var admin = new UserBuilder().WithUsername("goodadmin").Build();
-        SetupSuccessfulLogin(admin);
-        var command = CreateCommand("goodadmin", "Password@123", true);
+        var user = new UserBuilder().WithUsername("gooduser").Build();
+        SetupSuccessfulLogin(user);
+        var command = CreateCommand("gooduser", "Password@123", true);
 
         var result = await _sut.Handle(command, CancellationToken.None);
 
@@ -479,9 +479,9 @@ public class UserLoginCommandHandlerTests
     [Fact]
     public async Task Handle_StaySignedInFalse_Sets24HoursExpiration()
     {
-        var admin = new UserBuilder().WithUsername("goodadmin").Build();
-        SetupSuccessfulLogin(admin);
-        var command = CreateCommand("goodadmin", "Password@123", false);
+        var user = new UserBuilder().WithUsername("gooduser").Build();
+        SetupSuccessfulLogin(user);
+        var command = CreateCommand("gooduser", "Password@123", false);
 
         var result = await _sut.Handle(command, CancellationToken.None);
 

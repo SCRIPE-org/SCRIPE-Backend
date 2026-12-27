@@ -70,7 +70,7 @@ public sealed class UserRoleMutationScopeGuardTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(callerId);
         currentUser.TenantId.Returns(tenantA);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.CanAccessTenant(tenantB).Returns(true);
 
         var target = new global::Identity.Domain.Entities.User
@@ -91,9 +91,9 @@ public sealed class UserRoleMutationScopeGuardTests
         };
         var role = new Role { Id = roleId, Priority = 10 };
 
-        var adminRepository = Substitute.For<IUserRepository>();
-        adminRepository.GetByIdAsync(targetId, Arg.Any<CancellationToken>()).Returns(target);
-        adminRepository.GetWithRolesAsync(callerId, Arg.Any<CancellationToken>()).Returns(caller);
+        var userRepository = Substitute.For<IUserRepository>();
+        userRepository.GetByIdAsync(targetId, Arg.Any<CancellationToken>()).Returns(target);
+        userRepository.GetWithRolesAsync(callerId, Arg.Any<CancellationToken>()).Returns(caller);
         var roleRepository = Substitute.For<IRoleRepository>();
         roleRepository.GetByIdAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
         roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
@@ -112,7 +112,7 @@ public sealed class UserRoleMutationScopeGuardTests
         encryption.TryDecrypt("tenant-b").Returns(tenantB);
 
         var handler = new AssignRoleToUserCommandHandler(
-            adminRepository,
+            userRepository,
             roleRepository,
             tenantRepository,
             encryption,
@@ -120,7 +120,7 @@ public sealed class UserRoleMutationScopeGuardTests
             dataScope,
             unitOfWork,
             Substitute.For<IRoleAuditService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<ILocalizer>()
         );
 
