@@ -32,7 +32,7 @@ public class EmploymentLifecycleChange : AuditableEntity<Guid>, ITenantAwareEnti
     public string? Reason { get; set; }
 
     /// <summary>
-    /// Contextual notes or administrative remarks.
+    /// Contextual notes or operational remarks.
     /// </summary>
     public string? Notes { get; set; }
 

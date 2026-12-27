@@ -14,6 +14,6 @@ public enum CompensationComponentCategory
     /// <summary>Sales, production, or KPI-driven commission.</summary>
     Commission = 3,
 
-    /// <summary>Explicit administrative deduction (advance recovery, equipment, loan repayment).</summary>
+    /// <summary>Explicit operational deduction (advance recovery, equipment, loan repayment).</summary>
     Deduction = 4,
 }
