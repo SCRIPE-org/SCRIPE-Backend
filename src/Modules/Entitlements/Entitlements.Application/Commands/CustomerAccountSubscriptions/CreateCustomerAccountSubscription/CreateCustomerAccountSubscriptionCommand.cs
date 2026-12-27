@@ -1,4 +1,4 @@
-﻿using AstraFlow.Mediator;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -8,10 +8,10 @@ using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Commands.CustomerAccountSubscriptions.CreateCustomerAccountSubscription;
 
-/// <summary>Assign a customer account to a tenant plan (creates a new subscription).</summary>
 /// <summary>
-/// CustomerAccountId carries the customer account ID. The customer_account_subscription.created webhook
-/// publishes this property by name, so the existing wire name must remain stable.
+/// Assign a customer account to a tenant plan. The current webhook reflects
+/// CustomerAccountId as customerAccountId. Retained subscriptions require a
+/// coordinated selector and payload cutover before switching to this contract.
 /// </summary>
 public sealed record CreateCustomerAccountSubscriptionCommand(
     string TenantId,

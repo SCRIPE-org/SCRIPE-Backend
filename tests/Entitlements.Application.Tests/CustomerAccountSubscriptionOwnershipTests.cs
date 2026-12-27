@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Entitlements.Application.Abstractions;
@@ -196,10 +197,53 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
     }
 
     [Fact]
-    public void AssignmentWebhookKeepsItsReflectedUserIdField()
+    public async Task AssignmentWebhook_UsesOnlyTheCustomerAccountKey_AndDispatchesOnce()
     {
-        var command = typeof(CreateCustomerAccountSubscriptionCommand);
-        Assert.NotNull(command.GetProperty("UserId"));
-        Assert.Null(command.GetProperty("CustomerAccountId"));
+        var service = Substitute.For<IWebhookService>();
+        var services = Substitute.For<IServiceProvider>();
+        services.GetService(typeof(IWebhookService)).Returns(service);
+        var behavior = new WebhookDispatchBehavior<
+            CreateCustomerAccountSubscriptionCommand,
+            Result<string>
+        >(
+            services,
+            _actor,
+            _ids,
+            NullLogger<
+                WebhookDispatchBehavior<CreateCustomerAccountSubscriptionCommand, Result<string>>
+            >.Instance
+        );
+        var command = new CreateCustomerAccountSubscriptionCommand(
+            "tenant",
+            "customer",
+            "plan",
+            "Monthly",
+            false,
+            null,
+            null
+        );
+        Result<string> success = "subscription";
+        using var cancellation = new CancellationTokenSource();
+        await behavior.Handle(command, () => Task.FromResult(success), cancellation.Token);
+        await behavior.Handle(
+            command,
+            () => Task.FromResult(success.WithIdempotentReplay()),
+            cancellation.Token
+        );
+        Result<string> rejected = Error.NotFound("account", "Account not found");
+        await behavior.Handle(command, () => Task.FromResult(rejected), cancellation.Token);
+
+        var call = Assert.Single(service.ReceivedCalls());
+        Assert.Equal(nameof(IWebhookService.DispatchAsync), call.GetMethodInfo().Name);
+        var args = call.GetArguments();
+        Assert.Equal("customer_account_subscription.created", args[0]);
+        var payload = Assert.IsType<Dictionary<string, object?>>(args[1]);
+        Assert.Equal(args[0], payload["event"]);
+        Assert.Equal("customer", payload["customerAccountId"]);
+        Assert.DoesNotContain("userId", payload.Keys, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal("subscription", payload["resultId"]);
+        Assert.Equal(_tenant.ToString(), payload["tenantId"]);
+        Assert.Equal(_tenant, args[2]);
+        Assert.Equal(cancellation.Token, args[3]);
     }
 }
