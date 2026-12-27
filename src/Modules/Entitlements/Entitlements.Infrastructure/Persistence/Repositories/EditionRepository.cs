@@ -37,12 +37,12 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         {
             if (excludeSystemEditions)
             {
-                // Tenant admin: own retail editions only (no system editions)
+                // Tenant user: own retail editions only (no system editions)
                 query = query.Where(e => e.CreatedByTenantId == visibleToTenantId.Value);
             }
             else
             {
-                // Super admin drill-down: system editions + that tenant's retail editions
+                // Super user drill-down: system editions + that tenant's retail editions
                 query = query.Where(e =>
                     e.CreatedByTenantId == null || e.CreatedByTenantId == visibleToTenantId.Value
                 );
@@ -50,7 +50,7 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
         }
         else
         {
-            // No context → super admin sees system editions only
+            // No context → super user sees system editions only
             query = query.Where(e => e.CreatedByTenantId == null);
         }
 

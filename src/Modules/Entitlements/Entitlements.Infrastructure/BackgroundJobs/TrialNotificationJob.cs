@@ -69,7 +69,7 @@ public sealed class TrialNotificationJob : IAutoRegisteredJob
 
         // 1. Process active trialing subscriptions
         var activeTrials = await subscriptionRepo.GetTrialSubscriptionsAsync(ct);
-        var contactResolver = scope.ServiceProvider.GetRequiredService<ITenantAdminEmailResolver>();
+        var contactResolver = scope.ServiceProvider.GetRequiredService<ITenantUserEmailResolver>();
         var now = DateTime.UtcNow;
         var sentCount = 0;
 
@@ -119,7 +119,7 @@ public sealed class TrialNotificationJob : IAutoRegisteredJob
         DateTime now,
         ITrialNotificationRepository notificationRepo,
         IEmailSender emailSender,
-        ITenantAdminEmailResolver contactResolver,
+        ITenantUserEmailResolver contactResolver,
         bool isActiveTrialing,
         CancellationToken ct
     )
@@ -127,8 +127,8 @@ public sealed class TrialNotificationJob : IAutoRegisteredJob
         var daysSinceStart = (int)(now - sub.StartDate).TotalDays;
         var sentCount = 0;
 
-        // Resolve admin email once per subscription (not per stage)
-        string? adminEmail = null;
+        // Resolve user email once per subscription (not per stage)
+        string? userEmail = null;
 
         foreach (var (stage, triggerDay, requiresActive) in Stages)
         {
@@ -151,19 +151,19 @@ public sealed class TrialNotificationJob : IAutoRegisteredJob
 
             try
             {
-                // Lazy-resolve admin email on first needed stage
-                if (adminEmail == null)
+                // Lazy-resolve user email on first needed stage
+                if (userEmail == null)
                 {
                     var contact = await contactResolver.ResolveAsync(sub.TenantId, ct);
                     if (contact == null)
                     {
                         _logger.LogWarning(
-                            "No protected admin email found for tenant {TenantId}, skipping all trial notifications",
+                            "No protected user email found for tenant {TenantId}, skipping all trial notifications",
                             sub.TenantId
                         );
                         return 0; // No point trying other stages
                     }
-                    adminEmail = contact.Email;
+                    userEmail = contact.Email;
                 }
 
                 var templateName = GetEmailTemplate(stage);
@@ -172,7 +172,7 @@ public sealed class TrialNotificationJob : IAutoRegisteredJob
                 await emailSender
                     .ForRole(resolvedRole)
                     .SendTemplatedEmailAsync(
-                        adminEmail,
+                        userEmail,
                         templateName,
                         new Dictionary<string, string>
                         {
@@ -198,7 +198,7 @@ public sealed class TrialNotificationJob : IAutoRegisteredJob
                     TenantId = sub.TenantId,
                     Stage = stage,
                     SentAt = now,
-                    SentToEmail = adminEmail,
+                    SentToEmail = userEmail,
                 };
                 await notificationRepo.AddAsync(notification, ct);
                 sentCount++;

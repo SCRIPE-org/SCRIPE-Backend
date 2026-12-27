@@ -14,7 +14,7 @@ public interface IRecommendationRuleRepository : IRepository<RecommendationRule,
         CancellationToken ct = default
     );
 
-    /// <summary>Get a paginated list of recommendation rules for admin management with optional search, category filter, and inactive inclusion.</summary>
+    /// <summary>Get a paginated list of recommendation rules for user management with optional search, category filter, and inactive inclusion.</summary>
     Task<(IReadOnlyList<RecommendationRule> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
@@ -24,8 +24,8 @@ public interface IRecommendationRuleRepository : IRepository<RecommendationRule,
         CancellationToken ct = default
     );
 
-    /// <summary>Get a paginated list of recommendation rules for admin management ordered by ascending priority, including inactive rules.</summary>
-    Task<(IReadOnlyList<RecommendationRule> Items, int TotalCount)> GetAdminPagedAsync(
+    /// <summary>Get a paginated list of recommendation rules for user management ordered by ascending priority, including inactive rules.</summary>
+    Task<(IReadOnlyList<RecommendationRule> Items, int TotalCount)> GetUserPagedAsync(
         int page,
         int pageSize,
         string? search = null,

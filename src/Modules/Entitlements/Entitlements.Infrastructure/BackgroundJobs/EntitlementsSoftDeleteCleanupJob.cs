@@ -177,7 +177,7 @@ public class EntitlementsSoftDeleteCleanupJob : SoftDeleteCleanupJob<Entitlement
             return (IQueryable<TEntity>)tpQ.Where(x => !internalIds.Contains(x.TenantId));
         if (query is IQueryable<TenantPlanPromotion> tppQ)
             return (IQueryable<TEntity>)tppQ.Where(x => !internalIds.Contains(x.TenantId));
-        if (query is IQueryable<UserSubscription> usQ)
+        if (query is IQueryable<CustomerAccountSubscription> usQ)
             return (IQueryable<TEntity>)usQ.Where(x => !internalIds.Contains(x.TenantId));
 
         if (query is IQueryable<TenantPlanFeature> tpfQ)

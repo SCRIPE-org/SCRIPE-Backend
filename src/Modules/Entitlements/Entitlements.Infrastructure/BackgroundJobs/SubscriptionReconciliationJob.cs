@@ -80,7 +80,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 scope.ServiceProvider.GetRequiredService<Persistence.EntitlementsDbContext>();
             var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
             var contactResolver =
-                scope.ServiceProvider.GetRequiredService<ITenantAdminEmailResolver>();
+                scope.ServiceProvider.GetRequiredService<ITenantUserEmailResolver>();
             var urlResolver = scope.ServiceProvider.GetRequiredService<ITenantUrlResolver>();
             var dunningRepo =
                 scope.ServiceProvider.GetRequiredService<IDunningNotificationRepository>();
@@ -271,7 +271,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         ISubscriptionPricingService pricingService,
         Persistence.EntitlementsDbContext dbContext,
         IEmailSender emailSender,
-        ITenantAdminEmailResolver contactResolver,
+        ITenantUserEmailResolver contactResolver,
         ITenantUrlResolver urlResolver,
         IDunningNotificationRepository dunningRepo,
         CancellationToken ct
@@ -545,7 +545,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         TenantSubscription sub,
         string? fallbackEditionName,
         IEmailSender emailSender,
-        ITenantAdminEmailResolver contactResolver,
+        ITenantUserEmailResolver contactResolver,
         ITenantUrlResolver urlResolver,
         IDunningNotificationRepository dunningRepo,
         CancellationToken ct
@@ -622,7 +622,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
     }
 
     private static string BuildExpiredEmailBody(
-        string adminName,
+        string userName,
         string tenantName,
         string editionName,
         string? fallbackEditionName,
@@ -650,7 +650,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         var ctaText = isDowngrade ? "Upgrade Your Plan →" : "Reactivate Account →";
 
         var content =
-            P($"Hi {Strong(adminName)},")
+            P($"Hi {Strong(userName)},")
             + P(
                 $"The grace period for your {Em(editionName)} subscription for {Strong(tenantName)} has ended."
             )

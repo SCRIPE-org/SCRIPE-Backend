@@ -20,7 +20,7 @@ public interface IGatewayPriceMappingRepository
         CancellationToken ct = default
     );
 
-    /// <summary>Get all active mappings for a gateway (for admin/audit view).</summary>
+    /// <summary>Get all active mappings for a gateway (for user/audit view).</summary>
     Task<IReadOnlyList<GatewayPriceMapping>> GetAllByGatewayAsync(
         PaymentGatewayType gateway,
         CancellationToken ct = default

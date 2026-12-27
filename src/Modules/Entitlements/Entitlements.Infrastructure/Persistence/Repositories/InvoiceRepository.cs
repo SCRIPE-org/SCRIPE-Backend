@@ -17,7 +17,7 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// query filter installed by <c>BaseDbContext.ApplyTenantFilters</c>
 /// (<c>TenantId == null || TenantId == CurrentTenantId</c>). That filter is the
 /// tenant boundary, and it is deliberately absolute: as the base context states,
-/// there is no bypass for any admin — a system admin must drill down to reach a
+/// there is no bypass for any user — a system user must drill down to reach a
 /// tenant's rows.
 /// </para>
 /// <para>
