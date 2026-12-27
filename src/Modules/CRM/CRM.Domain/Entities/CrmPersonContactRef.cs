@@ -1,15 +1,14 @@
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
-using CRM.Domain.Enums;
 using CRM.Domain.Interfaces;
 
 namespace CRM.Domain.Entities;
 
 /// <summary>
-/// Commercial account projection referencing a canonical PartyKernel Party (D1=B).
+/// Commercial contact projection referencing a canonical Contacts Person contact (D1=B).
 /// Governed by D4/B row-level security.
 /// </summary>
-public class CrmAccountPartyRef
+public class CrmPersonContactRef
     : AuditableEntity<Guid>,
         ITenantAwareEntity,
         ICrmScopedRecord,
@@ -21,27 +20,27 @@ public class CrmAccountPartyRef
     public Guid? TenantId { get; set; }
 
     /// <summary>
-    /// Canonical Party ID in PartyKernel.
+    /// Canonical Person Contact ID in Contacts.
     /// </summary>
-    public Guid PartyId { get; set; }
+    public Guid PersonContactId { get; set; }
 
     /// <summary>
-    /// Party type snapshot (Organization=0, Person=1 per D1/B; no dummy companies).
+    /// Optional primary account reference (CrmAccountContactRef).
     /// </summary>
-    public PartyTypeSnapshot PartyTypeSnapshot { get; set; } = PartyTypeSnapshot.Organization;
+    public Guid? PrimaryAccountId { get; set; }
 
     /// <summary>
-    /// Commercial tier or account classification code (e.g. "Enterprise", "MidMarket").
+    /// Professional job title or designation at the commercial organization.
     /// </summary>
-    public string? CommercialTierCode { get; set; }
+    public string? JobTitleSnapshot { get; set; }
 
     /// <summary>
-    /// Preferred billing currency for opportunities and quotes.
+    /// Department name within the prospective organization.
     /// </summary>
-    public string? PreferredCurrencyCode { get; set; }
+    public string? DepartmentName { get; set; }
 
     /// <summary>
-    /// Assigned account manager user ID under D4/B row-level security.
+    /// Assigned contact relationship owner user ID under D4/B row-level security.
     /// </summary>
     public Guid? OwnerUserId { get; set; }
 
@@ -51,7 +50,7 @@ public class CrmAccountPartyRef
     public Guid? OwnerTeamId { get; set; }
 
     /// <summary>
-    /// General commercial account background and relationship notes.
+    /// Commercial relationship notes and context.
     /// </summary>
     [AuditRedacted]
     public string? CommercialNotes { get; set; }
@@ -62,7 +61,7 @@ public class CrmAccountPartyRef
     public byte[]? RowVersion { get; set; } = Guid.NewGuid().ToByteArray();
 
     /// <summary>
-    /// Advances concurrency token on account updates.
+    /// Advances concurrency token on contact updates.
     /// </summary>
     public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

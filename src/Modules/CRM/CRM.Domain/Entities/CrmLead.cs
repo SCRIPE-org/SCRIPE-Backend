@@ -216,14 +216,14 @@ public partial class CrmLead
     public QualificationDecision? QualificationDecision { get; set; }
 
     /// <summary>
-    /// Optional linked Organization party from PartyKernel.
+    /// Optional linked Organization contact from Contacts.
     /// </summary>
-    public Guid? OrganizationPartyId { get; set; }
+    public Guid? OrganizationContactId { get; set; }
 
     /// <summary>
-    /// Optional linked Person party from PartyKernel.
+    /// Optional linked Person contact from Contacts.
     /// </summary>
-    public Guid? PersonPartyId { get; set; }
+    public Guid? PersonContactId { get; set; }
 
     /// <summary>
     /// Linked Account ID upon conversion (synced with ConvertedAccountId).
@@ -255,9 +255,9 @@ public partial class CrmLead
     public DateTime? ConvertedAtUtc { get; set; }
 
     /// <summary>
-    /// Optional reference to Party Person/Organization once verified (never auto-created).
+    /// Optional reference to Contact Person/Organization once verified (never auto-created).
     /// </summary>
-    public Guid? VerifiedPartyId { get; set; }
+    public Guid? VerifiedContactId { get; set; }
 
     /// <summary>
     /// Optional Lead workflow pipeline identifier (`SCRIPE-752`).

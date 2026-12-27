@@ -85,7 +85,7 @@ public static partial class CrmWorkflowRoleActionExecutor
                 OpportunityId = opportunity.Id,
                 AccountId = opportunity.AccountId,
                 LeadId = opportunity.LeadId,
-                PartyId = opportunity.PartyId,
+                CanonicalContactId = opportunity.CanonicalContactId,
                 ActivityKind = SalesActivityKind.FollowUpLinked,
                 Summary = actionTitle,
                 BodyText =
@@ -197,7 +197,7 @@ public static partial class CrmWorkflowRoleActionExecutor
                     opportunity.Id,
                     opportunity.LeadId,
                     opportunity.AccountId,
-                    opportunity.PartyId,
+                    opportunity.CanonicalContactId,
                     previousOwnerId,
                     newOwnerId,
                     opportunity.OwnerTeamId,

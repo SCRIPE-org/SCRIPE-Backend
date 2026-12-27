@@ -23,8 +23,8 @@ public enum SalesActivityKind
     /// <summary>System-generated event recording lead qualification decision.</summary>
     Qualified = 5,
 
-    /// <summary>System-generated event recording party verification linkage.</summary>
-    PartyLinked = 6,
+    /// <summary>System-generated event recording contact verification linkage.</summary>
+    ContactLinked = 6,
 
     /// <summary>System-generated event capturing deal closed won outcome.</summary>
     ClosedWon = 7,

@@ -4,10 +4,10 @@ using Core.Domain.Primitives;
 namespace CRM.Domain.Entities;
 
 /// <summary>
-/// Correlation audit linking CRM domain transactions to PartyKernel aggregate records.
+/// Correlation audit linking CRM domain transactions to Contacts aggregate records.
 /// Enforces cross-module traceability without physical foreign key constraints (D5/B).
 /// </summary>
-public class CrmPartyOperationCorrelation : AuditableEntity<Guid>, ITenantAwareEntity
+public class CrmContactOperationCorrelation : AuditableEntity<Guid>, ITenantAwareEntity
 {
     /// <summary>
     /// Tenant identifier for multi-tenant data isolation.
@@ -25,12 +25,12 @@ public class CrmPartyOperationCorrelation : AuditableEntity<Guid>, ITenantAwareE
     public Guid CrmEntityId { get; set; }
 
     /// <summary>
-    /// Logical identifier of the canonical PartyKernel party entity.
+    /// Logical identifier of the canonical Contacts contact entity.
     /// </summary>
-    public Guid PartyId { get; set; }
+    public Guid CanonicalContactId { get; set; }
 
     /// <summary>
-    /// Relationship semantic kind (e.g. "AccountOrganization", "ContactPerson", "OpportunityPartyGate").
+    /// Relationship semantic kind (e.g. "AccountOrganization", "ContactPerson", "OpportunityContactGate").
     /// </summary>
     public string CorrelationKind { get; set; } = null!;
 

@@ -82,7 +82,7 @@ public static partial class CrmWorkflowTransitionGuard
             );
 
         bool hasOverrideAuthority =
-            currentUser.IsSystemProtectedAdmin
+            currentUser.IsSystemProtectedUser
             || currentUser.HasPermission("crm.opportunities.stage.override");
 
         var (hasPersistedApproval, persistedApprovedRoles) =
@@ -119,7 +119,7 @@ public static partial class CrmWorkflowTransitionGuard
             deps?.CatalogQuoteLookupReader is not null
             && await deps.CatalogQuoteLookupReader.HasActiveQuoteAsync(
                 tenantId,
-                opportunity.PartyId,
+                opportunity.CanonicalContactId,
                 opportunity.Id,
                 DateTime.UtcNow,
                 ct
@@ -130,10 +130,10 @@ public static partial class CrmWorkflowTransitionGuard
             TargetStageKey: targetStageKey,
             ActorUserId: currentUser.Id,
             LastTransitionActorUserId: opportunity.ModifiedBy,
-            IsSystemOrApiTrigger: currentUser.IsSystemProtectedAdmin,
+            IsSystemOrApiTrigger: currentUser.IsSystemProtectedUser,
             HasManagerApproval: hasOverrideAuthority || hasPersistedApproval,
             AllActivitiesCompleted: allActivitiesCompleted,
-            HasVerifiedParty: opportunity.PartyId.HasValue,
+            HasVerifiedContact: opportunity.CanonicalContactId.HasValue,
             HasActiveQuote: hasActiveQuote,
             EstimatedAmount: opportunity.EstimatedAmount,
             TargetCloseDate: opportunity.TargetCloseDate,
@@ -241,20 +241,20 @@ public static partial class CrmWorkflowTransitionGuard
             isPipelineManager
         );
 
-        var hasVerifiedParty =
-            lead.VerifiedPartyId.HasValue
-            || lead.OrganizationPartyId.HasValue
-            || lead.PersonPartyId.HasValue
+        var hasVerifiedContact =
+            lead.VerifiedContactId.HasValue
+            || lead.OrganizationContactId.HasValue
+            || lead.PersonContactId.HasValue
             || lead.AccountId.HasValue;
 
-        var partyIdForQuote = lead.VerifiedPartyId
-            ?? lead.OrganizationPartyId
-            ?? lead.PersonPartyId;
+        var canonicalContactIdForQuote = lead.VerifiedContactId
+            ?? lead.OrganizationContactId
+            ?? lead.PersonContactId;
         var hasActiveQuote =
             deps?.CatalogQuoteLookupReader is not null
             && await deps.CatalogQuoteLookupReader.HasActiveQuoteAsync(
                 tenantId,
-                partyIdForQuote,
+                canonicalContactIdForQuote,
                 lead.Id,
                 DateTime.UtcNow,
                 ct
@@ -265,10 +265,10 @@ public static partial class CrmWorkflowTransitionGuard
             TargetStageKey: targetStageKey,
             ActorUserId: currentUser.Id,
             LastTransitionActorUserId: lead.ModifiedBy ?? lead.QualifiedByUserId,
-            IsSystemOrApiTrigger: currentUser.IsSystemProtectedAdmin,
+            IsSystemOrApiTrigger: currentUser.IsSystemProtectedUser,
             HasManagerApproval: hasManagerApproval,
             AllActivitiesCompleted: allActivitiesCompleted,
-            HasVerifiedParty: hasVerifiedParty,
+            HasVerifiedContact: hasVerifiedContact,
             HasActiveQuote: hasActiveQuote,
             EstimatedAmount: lead.EstimatedValue,
             Reason: reason,
