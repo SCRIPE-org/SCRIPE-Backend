@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 
 namespace Core.Infrastructure.Services;
 
@@ -64,17 +65,44 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         CancellationToken ct = default
     )
     {
+        const string unavailable = "Field restriction service unavailable.";
         try
         {
+            ct.ThrowIfCancellationRequested();
             var response = await _httpClient.GetFromJsonAsync<Dictionary<string, List<string>>>(
                 $"api/v1/Permissions/internal/user/{adminId}/restricted-fields",
                 ct
             );
-            return response ?? new Dictionary<string, List<string>>();
+            // Only an actual empty object means the actor has no field masks.
+            if (
+                response is null
+                || response.Any(entry =>
+                    string.IsNullOrWhiteSpace(entry.Key)
+                    || entry.Value is null
+                    || entry.Value.Any(string.IsNullOrWhiteSpace)
+                )
+            )
+                throw new ServiceUnavailableException(unavailable);
+            return response;
         }
-        catch
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            return new Dictionary<string, List<string>>();
+            throw;
+        }
+        catch (Exception ex)
+            when (ex
+                    is HttpRequestException
+                        or System.Text.Json.JsonException
+                        or IOException
+                        or OperationCanceledException
+                        or TimeoutException
+                        or Polly.ExecutionRejectedException
+            )
+        {
+            // A transport timeout is not a client disconnect. The global handler
+            // treats nested cancellation exceptions as an aborted request.
+            ct.ThrowIfCancellationRequested();
+            throw new ServiceUnavailableException(unavailable);
         }
     }
 
