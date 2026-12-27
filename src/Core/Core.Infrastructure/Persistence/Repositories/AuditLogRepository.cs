@@ -300,7 +300,11 @@ public sealed partial class AuditLogRepository : IAuditLogRepository
 
         return await _context
             .AuditLogs.AsNoTracking()
-            .Where(a => a.UserId == userId && securityEventTypes.Contains(a.EventType))
+            .Where(a =>
+                a.IsOperationalUser
+                && a.UserId == userId
+                && securityEventTypes.Contains(a.EventType)
+            )
             .OrderByDescending(a => a.Timestamp)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
