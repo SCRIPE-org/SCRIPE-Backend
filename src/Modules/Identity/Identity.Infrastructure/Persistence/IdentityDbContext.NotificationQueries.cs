@@ -16,19 +16,19 @@ public abstract partial class IdentityDbContext
     {
         return await (
             from assignment in UserRoles.IgnoreQueryFilters().AsNoTracking()
-            join admin in Users.IgnoreQueryFilters().AsNoTracking()
-                on assignment.UserId equals admin.Id
+            join user in Users.IgnoreQueryFilters().AsNoTracking()
+                on assignment.UserId equals user.Id
             join role in Roles.IgnoreQueryFilters().AsNoTracking()
                 on assignment.RoleId equals role.Id
             where
                 assignment.RoleId == roleId
                 && !assignment.IsDeleted
-                && !admin.IsDeleted
-                && admin.TenantId == tenantId
+                && !user.IsDeleted
+                && user.TenantId == tenantId
                 && !role.IsDeleted
                 && (role.TenantId == null || role.TenantId == tenantId)
                 && (assignment.TenantId == null || assignment.TenantId == tenantId)
-            select admin.Id
+            select user.Id
         )
             .Distinct()
             .ToListAsync(ct);
@@ -44,7 +44,7 @@ public abstract partial class IdentityDbContext
             .IgnoreQueryFilters()
             .AsNoTracking()
             .AnyAsync(
-                admin => admin.Id == recipientId && !admin.IsDeleted && admin.TenantId == tenantId,
+                user => user.Id == recipientId && !user.IsDeleted && user.TenantId == tenantId,
                 ct
             );
 

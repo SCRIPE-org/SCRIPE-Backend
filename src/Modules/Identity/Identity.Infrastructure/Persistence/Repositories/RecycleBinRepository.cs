@@ -34,7 +34,7 @@ public partial class RecycleBinRepository : IRecycleBinRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<global::Identity.Domain.Entities.User>> GetDeletedAdminsAsync(
+    public async Task<IReadOnlyList<global::Identity.Domain.Entities.User>> GetDeletedUsersAsync(
         Guid? tenantId = null,
         CancellationToken ct = default
     )
