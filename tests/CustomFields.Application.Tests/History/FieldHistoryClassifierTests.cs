@@ -247,7 +247,7 @@ public sealed class FieldHistoryClassifierTests
     [InlineData("FieldVersion", "Version")]
     [InlineData("FieldOption", "Option")]
     [InlineData("FieldVisibilityRule", "VisibilityRule")]
-    public void PartFor_ShouldNameTheConceptAnAdminRecognises(string entityType, string expected)
+    public void PartFor_ShouldNameTheConceptAnUserRecognises(string entityType, string expected)
     {
         FieldHistoryClassifier.PartFor(entityType).Should().Be(expected);
     }

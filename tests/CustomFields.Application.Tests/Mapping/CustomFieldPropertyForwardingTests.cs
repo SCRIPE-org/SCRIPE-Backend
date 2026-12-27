@@ -25,7 +25,7 @@ namespace CustomFields.Application.Tests.Mapping;
 /// <b><c>CustomFieldMappingRule</c> stopped at <c>ValidatorParam</c>.</b> Any response property after
 /// it took its DEFAULT rather than the stored value. For a nullable that reads as "not set"; for
 /// <c>IsExportable</c>, whose default is <c>true</c>, it would have reported every field as
-/// exportable regardless of what an admin configured — and because the update command replaces every
+/// exportable regardless of what a user configured — and because the update command replaces every
 /// property, the next save would have written that fiction back as truth.
 /// </item>
 /// </list>
@@ -201,7 +201,7 @@ public sealed class CustomFieldPropertyForwardingTests
         // Named explicitly rather than left to the reflection sweep above, for the reason that sweep's
         // own doc comment gives: a trailing optional positional parameter compiles everywhere, so the
         // compiler never points at the hop that was missed. The failure here would be quiet and
-        // specific -- an admin pins a field to Employee, the pin is dropped somewhere between the
+        // specific -- a user pins a field to Employee, the pin is dropped somewhere between the
         // request and the column, and the field silently keeps accepting references to anything.
         foreach (
             var type in new[]
@@ -280,7 +280,7 @@ public sealed class CustomFieldPropertyForwardingTests
     public void Sensitivity_ShouldDefaultToNone()
     {
         // Nothing is classified until someone classifies it. A non-None default would silently label
-        // every existing field, and any masking built on it would then behave as though an admin had
+        // every existing field, and any masking built on it would then behave as though a user had
         // made a decision they never made.
         new CustomField()
             .Sensitivity.Should()

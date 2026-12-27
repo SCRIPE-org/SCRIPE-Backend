@@ -27,9 +27,9 @@ namespace CustomFields.Application.Tests.OptionSets;
 ///
 /// <para>
 /// <c>OptionSetMutationGuardTests</c> already covers the system-managed refusal on all five mutating
-/// paths for a TENANT principal. What is added here is the Super Admin case -- the one principal the
+/// paths for a TENANT principal. What is added here is the Super User case -- the one principal the
 /// ownership guard lets straight through, so <c>IsSystemManaged</c> is the only thing standing
-/// between a Super Admin and an ISO country list.
+/// between a Super User and an ISO country list.
 /// </para>
 /// </summary>
 public class PlatformOptionSetOwnershipTests
@@ -90,7 +90,7 @@ public class PlatformOptionSetOwnershipTests
                 PlatformOptionSetCatalog.LanguagesStableKey
             );
 
-        // Reported to the client as platform-owned and system-managed, so the admin UI can render the
+        // Reported to the client as platform-owned and system-managed, so the user UI can render the
         // set as read-only rather than offering an edit that the API would refuse.
         result.Value.Should().OnlyContain(s => s.IsPlatformOwned);
         result.Value.Should().OnlyContain(s => s.IsSystemManaged);
@@ -143,15 +143,15 @@ public class PlatformOptionSetOwnershipTests
         version.Value.Items.Should().Contain(i => i.Key == "EG");
     }
 
-    // ── Nobody can WRITE, Super Admin included ──────────────────────────────────────────────────
+    // ── Nobody can WRITE, Super User included ──────────────────────────────────────────────────
 
     [Fact]
-    public async Task ASuperAdminCannotEditASystemManagedPlatformSetsMetadata()
+    public async Task ASuperUserCannotEditASystemManagedPlatformSetsMetadata()
     {
-        // The Super Admin case is the one that matters. The ownership guard is "_currentUser.TenantId
-        // .HasValue && ..." -- a Super Admin's ambient tenant is null, so that guard does not fire at
+        // The Super User case is the one that matters. The ownership guard is "_currentUser.TenantId
+        // .HasValue && ..." -- a Super User's ambient tenant is null, so that guard does not fire at
         // all and IsSystemManaged is the entire defence.
-        var fixture = new SuperAdminFixture();
+        var fixture = new SuperUserFixture();
 
         var result = await fixture
             .UpdateSet()
@@ -166,9 +166,9 @@ public class PlatformOptionSetOwnershipTests
     }
 
     [Fact]
-    public async Task ASuperAdminCannotDeleteASystemManagedPlatformSet()
+    public async Task ASuperUserCannotDeleteASystemManagedPlatformSet()
     {
-        var fixture = new SuperAdminFixture();
+        var fixture = new SuperUserFixture();
 
         var result = await fixture
             .DeleteSet()
@@ -180,12 +180,12 @@ public class PlatformOptionSetOwnershipTests
     }
 
     [Fact]
-    public async Task ASuperAdminCannotAddAVersionToASystemManagedPlatformSet()
+    public async Task ASuperUserCannotAddAVersionToASystemManagedPlatformSet()
     {
         // Adding a version IS editing the list -- it is how a set's contents change. Allowing it
-        // would let a Super Admin publish a country list the code that maps those keys has never
+        // would let a Super User publish a country list the code that maps those keys has never
         // seen.
-        var fixture = new SuperAdminFixture();
+        var fixture = new SuperUserFixture();
 
         var result = await fixture
             .AddVersion()
@@ -203,9 +203,9 @@ public class PlatformOptionSetOwnershipTests
     }
 
     [Fact]
-    public async Task ASuperAdminCannotEditTheItemsOfASystemManagedPlatformSet()
+    public async Task ASuperUserCannotEditTheItemsOfASystemManagedPlatformSet()
     {
-        var fixture = new SuperAdminFixture();
+        var fixture = new SuperUserFixture();
         fixture.GivenPlatformVersion();
 
         var result = await fixture
@@ -224,9 +224,9 @@ public class PlatformOptionSetOwnershipTests
     }
 
     [Fact]
-    public async Task ASuperAdminCannotPublishAVersionOfASystemManagedPlatformSet()
+    public async Task ASuperUserCannotPublishAVersionOfASystemManagedPlatformSet()
     {
-        var fixture = new SuperAdminFixture();
+        var fixture = new SuperUserFixture();
         fixture.GivenPlatformVersion();
 
         var result = await fixture
@@ -240,19 +240,19 @@ public class PlatformOptionSetOwnershipTests
 
     // ── Helpers ─────────────────────────────────────────────────────────────────────────────────
 
-    private static ICurrentUser CurrentUser(Guid? tenantId, bool superAdmin = false)
+    private static ICurrentUser CurrentUser(Guid? tenantId, bool superUser = false)
     {
         var user = Substitute.For<ICurrentUser>();
         user.TenantId.Returns(tenantId);
-        user.IsSuperAdmin.Returns(superAdmin);
+        user.IsSuperUser.Returns(superUser);
         return user;
     }
 
     /// <summary>
-    /// A platform-owned, system-managed set as a Super Admin sees it: ambient tenant null, so the
+    /// A platform-owned, system-managed set as a Super User sees it: ambient tenant null, so the
     /// ownership guard is inert by design and only <c>IsSystemManaged</c> refuses.
     /// </summary>
-    private sealed class SuperAdminFixture
+    private sealed class SuperUserFixture
     {
         private static readonly Guid SetId = Guid.NewGuid();
         private static readonly Guid VersionId = Guid.NewGuid();
@@ -263,13 +263,13 @@ public class PlatformOptionSetOwnershipTests
         private readonly IOptionSetItemRepository _items =
             Substitute.For<IOptionSetItemRepository>();
         private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
-        private readonly ICurrentUser _currentUser = CurrentUser(null, superAdmin: true);
+        private readonly ICurrentUser _currentUser = CurrentUser(null, superUser: true);
         private readonly IDateTimeProvider _clock = Substitute.For<IDateTimeProvider>();
         private readonly ILocalizer _l = Substitute.For<ILocalizer>();
 
         public ICustomFieldsUnitOfWork Uow { get; } = Substitute.For<ICustomFieldsUnitOfWork>();
 
-        public SuperAdminFixture()
+        public SuperUserFixture()
         {
             _enc.TryDecrypt("set").Returns(SetId);
             _enc.TryDecrypt("version").Returns(VersionId);

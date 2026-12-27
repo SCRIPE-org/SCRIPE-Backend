@@ -38,7 +38,7 @@ public class VendoredDataConsumerBoundaryTests
     /// <summary>
     /// <b>The Wave 2.5 correction, pinned.</b> The UAE has no national postal-code system, so the
     /// PostalCode validator dropped AE after implementation: validating nothing while implying to an
-    /// admin that something was validated is worse than the option not existing.
+    /// user that something was validated is worse than the option not existing.
     ///
     /// <para>
     /// AE is a fully assigned ISO 3166-1 country and one of this product's primary markets, so it
