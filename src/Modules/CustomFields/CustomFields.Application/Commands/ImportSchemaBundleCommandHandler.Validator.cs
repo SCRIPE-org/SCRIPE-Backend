@@ -211,9 +211,9 @@ internal sealed class ImportSchemaBundleValidator
                 return (_l["customFields.groups.entityTypeMismatch"], []);
             }
 
-            if (def.IsGlobal && (!isPlatformAuthoringContext || !_currentUser.IsSuperAdmin))
+            if (def.IsGlobal && (!isPlatformAuthoringContext || !_currentUser.IsSuperUser))
             {
-                return (_l["customFields.globalRequiresSuperAdmin"], []);
+                return (_l["customFields.globalRequiresSuperUser"], []);
             }
 
             var fieldTenantId = isPlatformAuthoringContext ? null : _currentUser.TenantId;

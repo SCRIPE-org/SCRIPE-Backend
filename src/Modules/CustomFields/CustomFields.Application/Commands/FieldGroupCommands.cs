@@ -20,7 +20,7 @@ public sealed record CreateFieldGroupCommand(
     int SortOrder,
     // Same shape as CreateCustomFieldCommand.IsGlobal: explicit override to force
     // TenantId = null (platform-owned, inherited by every tenant). The handler
-    // independently re-checks IsSuperAdmin before honoring this -- never trust it
+    // independently re-checks IsSuperUser before honoring this -- never trust it
     // on its own, it arrives from the client.
     bool IsGlobal = false
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand

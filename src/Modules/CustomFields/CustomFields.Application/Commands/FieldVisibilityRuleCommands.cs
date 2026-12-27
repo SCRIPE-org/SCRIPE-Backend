@@ -22,7 +22,7 @@ public sealed record CreateFieldVisibilityRuleCommand(
     int Priority,
     /// <summary>
     /// Accepted and then REFUSED for anything but <c>Context</c> (ruling R1), rather than omitted from
-    /// the command entirely. Omitting it would leave an administrator who expects role-based hiding
+    /// the command entirely. Omitting it would leave an operator who expects role-based hiding
     /// with no way to discover where that lives; refusing it explains that field-level security owns
     /// that question.
     /// </summary>
