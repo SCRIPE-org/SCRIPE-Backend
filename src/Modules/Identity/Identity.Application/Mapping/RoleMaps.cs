@@ -120,7 +120,7 @@ public static partial class RoleMaps
             DefaultLandingTarget = entity.DefaultLandingTarget,
             IsLandingEnforced = entity.IsLandingEnforced,
             RowVersion = entity.RowVersion,
-            IsTenantSuperAdmin = entity.IsTenantSuperAdmin,
+            IsTenantSuperUser = entity.IsTenantSuperUser,
             IsPermissionLocked = entity.IsPermissionLocked,
         };
     }
@@ -150,7 +150,7 @@ public static partial class RoleMaps
             dto.DefaultLandingTarget,
             dto.IsLandingEnforced,
             dto.RowVersion,
-            dto.IsTenantSuperAdmin,
+            dto.IsTenantSuperUser,
             dto.IsPermissionLocked
         );
     }
