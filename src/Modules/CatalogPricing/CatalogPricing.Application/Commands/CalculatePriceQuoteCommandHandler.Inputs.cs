@@ -15,7 +15,7 @@ public sealed partial class CalculatePriceQuoteCommandHandler
         error = null;
 
         var offeringId = Decrypt(request.OfferingId);
-        var partyId = Decrypt(request.PartyId);
+        var contactId = Decrypt(request.ContactId);
         var resourceId = DecryptOptional(request.SchedulableResourceId, out var invalidResource);
         var branchId = DecryptOptional(request.BranchId, out var invalidBranch);
         var siteId = DecryptOptional(request.SiteId, out var invalidSite);
@@ -26,8 +26,8 @@ public sealed partial class CalculatePriceQuoteCommandHandler
         if (
             !offeringId.HasValue
             || offeringId.Value == Guid.Empty
-            || !partyId.HasValue
-            || partyId.Value == Guid.Empty
+            || !contactId.HasValue
+            || contactId.Value == Guid.Empty
             || invalidResource
             || invalidBranch
             || invalidSite
@@ -85,7 +85,7 @@ public sealed partial class CalculatePriceQuoteCommandHandler
         parsed = new ParsedQuoteInputs(
             offeringId.Value,
             resourceId,
-            partyId.Value,
+            contactId.Value,
             currency,
             branchId,
             siteId,
