@@ -87,7 +87,7 @@ public sealed class UpdateCrmUserPreferencesCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.overview.read")
             && !_currentUser.HasPermission("crm.settings.manage")
         )
@@ -147,7 +147,7 @@ public sealed class UpdateCrmUserPreferencesCommandHandler
         {
             return Error.Forbidden(
                 "CRM_CURRENCY_OVERRIDE_LOCKED",
-                "Personal display currency override is locked by the tenant administrator."
+                "Personal display currency override is locked by the tenant operator."
             );
         }
 

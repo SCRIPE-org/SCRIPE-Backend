@@ -3,15 +3,15 @@ using Core.Application.Abstractions.Crm;
 namespace CRM.Application.Common;
 
 /// <summary>
-/// Batched PartyKernel legal-name collection and deterministic sorting helpers for <see cref="CrmPartyNameSortingHelper"/>.
+/// Batched Contacts legal-name collection and deterministic sorting helpers for <see cref="CrmContactNameSortingHelper"/>.
 /// </summary>
-internal static partial class CrmPartyNameSortingHelper
+internal static partial class CrmContactNameSortingHelper
 {
     private static async Task<(
         IReadOnlyList<T> Items,
         int TotalCount,
         IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> Summaries
-    )> CollectAndSortByPartyNameAsync<T>(
+    )> CollectAndSortByContactNameAsync<T>(
         int page,
         int pageSize,
         bool preferArabic,
@@ -22,9 +22,9 @@ internal static partial class CrmPartyNameSortingHelper
             CancellationToken,
             Task<(IReadOnlyList<T> Items, int TotalCount)>
         > fetchBatchAsync,
-        Func<T, Guid> partyIdSelector,
+        Func<T, Guid> canonicalContactIdSelector,
         Func<T, Guid> idSelector,
-        ICrmContactDirectoryReadService? partyReadService,
+        ICrmContactDirectoryReadService? contactReadService,
         CancellationToken ct
     )
     {
@@ -50,27 +50,27 @@ internal static partial class CrmPartyNameSortingHelper
             currentBatchPage++;
         }
 
-        var partyIds = buffered
-            .Select(partyIdSelector)
+        var canonicalContactIds = buffered
+            .Select(canonicalContactIdSelector)
             .Where(id => id != Guid.Empty)
             .Distinct()
             .ToList();
 
         IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> summaries =
             new Dictionary<Guid, CrmContactMaskedSummaryDto>();
-        if (partyIds.Count > 0)
+        if (canonicalContactIds.Count > 0)
         {
             try
             {
-                summaries = await CrmDisplayNameResolutionHelper.BatchResolvePartiesAsync(
-                    partyReadService,
-                    partyIds,
+                summaries = await CrmDisplayNameResolutionHelper.BatchResolveContactsAsync(
+                    contactReadService,
+                    canonicalContactIds,
                     ct
                 );
             }
             catch
             {
-                // Graceful fallback if PartyKernel service is unavailable
+                // Graceful fallback if Contacts service is unavailable
             }
         }
 
@@ -82,13 +82,13 @@ internal static partial class CrmPartyNameSortingHelper
         var ordered = descending
             ? buffered
                 .OrderByDescending(
-                    x => ResolvePartyName(summaries, partyIdSelector(x), preferArabic),
+                    x => ResolveContactName(summaries, canonicalContactIdSelector(x), preferArabic),
                     StringComparer.OrdinalIgnoreCase
                 )
                 .ThenBy(idSelector)
             : buffered
                 .OrderBy(
-                    x => ResolvePartyName(summaries, partyIdSelector(x), preferArabic),
+                    x => ResolveContactName(summaries, canonicalContactIdSelector(x), preferArabic),
                     StringComparer.OrdinalIgnoreCase
                 )
                 .ThenBy(idSelector);
@@ -97,13 +97,13 @@ internal static partial class CrmPartyNameSortingHelper
         return (paged, totalCount, summaries);
     }
 
-    private static string ResolvePartyName(
+    private static string ResolveContactName(
         IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> summaries,
-        Guid partyId,
+        Guid canonicalContactId,
         bool preferArabic
     )
     {
-        if (partyId == Guid.Empty || !summaries.TryGetValue(partyId, out var summary))
+        if (canonicalContactId == Guid.Empty || !summaries.TryGetValue(canonicalContactId, out var summary))
         {
             return string.Empty;
         }

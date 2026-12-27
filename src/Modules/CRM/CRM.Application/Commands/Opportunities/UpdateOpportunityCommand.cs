@@ -17,7 +17,7 @@ public sealed record UpdateOpportunityCommand(
     [property: RestrictableFieldAlias("ExpectedCloseDate")] DateTime? TargetCloseDate = null,
     DealKind? DealKind = null,
     string? AccountId = null,
-    string? PartyId = null,
+    string? CanonicalContactId = null,
     string ExpectedRowVersion = "",
     string IdempotencyKey = ""
 )

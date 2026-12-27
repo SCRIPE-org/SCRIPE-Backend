@@ -6,27 +6,27 @@ using CRM.Domain.Interfaces;
 namespace CRM.Application.Common;
 
 /// <summary>
-/// Resolves CRM list paging and cross-module PartyKernel legal-name sorting for Accounts and Contacts
+/// Resolves CRM list paging and cross-module Contacts legal-name sorting for Accounts and Contacts
 /// while preserving SQL-native sorting for CRM-owned columns and backward-compatible repository overloads.
 /// </summary>
-internal static partial class CrmPartyNameSortingHelper
+internal static partial class CrmContactNameSortingHelper
 {
     private const int BatchPageSize = 100;
     private const int MaxBufferedRecords = 2000;
 
     public static async Task<(
-        IReadOnlyList<CrmAccountPartyRef> Items,
+        IReadOnlyList<CrmAccountContactRef> Items,
         int TotalCount,
         IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto>? PreResolvedSummaries
     )> FetchAccountsPageAsync(
-        ICrmAccountPartyRefRepository accountRepository,
-        ICrmContactDirectoryReadService? partyReadService,
+        ICrmAccountContactRefRepository accountRepository,
+        ICrmContactDirectoryReadService? contactReadService,
         int page,
         int pageSize,
-        Expression<Func<CrmAccountPartyRef, bool>> visibilityPredicate,
+        Expression<Func<CrmAccountContactRef, bool>> visibilityPredicate,
         string? search,
         string? tierCode,
-        IReadOnlyCollection<Guid>? matchedPartyIds,
+        IReadOnlyCollection<Guid>? matchedContactIds,
         string? sortBy,
         string? sortDirection,
         CancellationToken ct,
@@ -40,22 +40,22 @@ internal static partial class CrmPartyNameSortingHelper
             !string.IsNullOrWhiteSpace(search)
             && (!includeTierInSearch || !includeNotesInSearch || !includeCurrencyInSearch);
 
-        if (normalizedKey is "partylegalnameen" or "partylegalnamear")
+        if (normalizedKey is "contactlegalnameen" or "contactlegalnamear")
         {
-            var (items, totalCount, summaries) = await CollectAndSortByPartyNameAsync(
+            var (items, totalCount, summaries) = await CollectAndSortByContactNameAsync(
                 page,
                 pageSize,
-                preferArabic: normalizedKey == "partylegalnamear",
+                preferArabic: normalizedKey == "contactlegalnamear",
                 sortDirection: sortDirection,
                 fetchBatchAsync: (batchPage, batchSize, token) =>
                     restrictCrmSearch
-                        ? accountRepository.GetPagedMatchingPartyIdsAsync(
+                        ? accountRepository.GetPagedMatchingContactIdsAsync(
                             batchPage,
                             batchSize,
                             visibilityPredicate,
                             search,
                             tierCode,
-                            matchedPartyIds,
+                            matchedContactIds,
                             null,
                             null,
                             includeTierInSearch,
@@ -63,14 +63,14 @@ internal static partial class CrmPartyNameSortingHelper
                             includeCurrencyInSearch,
                             token
                         )
-                    : matchedPartyIds is { Count: > 0 }
-                        ? accountRepository.GetPagedMatchingPartyIdsAsync(
+                    : matchedContactIds is { Count: > 0 }
+                        ? accountRepository.GetPagedMatchingContactIdsAsync(
                             batchPage,
                             batchSize,
                             visibilityPredicate,
                             search,
                             tierCode,
-                            matchedPartyIds,
+                            matchedContactIds,
                             token
                         )
                     : accountRepository.GetPagedAsync(
@@ -81,9 +81,9 @@ internal static partial class CrmPartyNameSortingHelper
                         tierCode,
                         token
                     ),
-                partyIdSelector: a => a.PartyId,
+                canonicalContactIdSelector: a => a.CanonicalContactId,
                 idSelector: a => a.Id,
-                partyReadService: partyReadService,
+                contactReadService: contactReadService,
                 ct: ct
             );
             return (items, totalCount, summaries);
@@ -94,13 +94,13 @@ internal static partial class CrmPartyNameSortingHelper
 
         var (pagedItems, count) =
             restrictCrmSearch
-                ? await accountRepository.GetPagedMatchingPartyIdsAsync(
+                ? await accountRepository.GetPagedMatchingContactIdsAsync(
                     page,
                     pageSize,
                     visibilityPredicate,
                     search,
                     tierCode,
-                    matchedPartyIds,
+                    matchedContactIds,
                     sortBy,
                     sortDirection,
                     includeTierInSearch,
@@ -108,27 +108,27 @@ internal static partial class CrmPartyNameSortingHelper
                     includeCurrencyInSearch,
                     ct
                 )
-            : matchedPartyIds is { Count: > 0 }
+            : matchedContactIds is { Count: > 0 }
                 ? (
                     hasSortParams
-                        ? await accountRepository.GetPagedMatchingPartyIdsAsync(
+                        ? await accountRepository.GetPagedMatchingContactIdsAsync(
                             page,
                             pageSize,
                             visibilityPredicate,
                             search,
                             tierCode,
-                            matchedPartyIds,
+                            matchedContactIds,
                             sortBy,
                             sortDirection,
                             ct
                         )
-                        : await accountRepository.GetPagedMatchingPartyIdsAsync(
+                        : await accountRepository.GetPagedMatchingContactIdsAsync(
                             page,
                             pageSize,
                             visibilityPredicate,
                             search,
                             tierCode,
-                            matchedPartyIds,
+                            matchedContactIds,
                             ct
                         )
                 )
@@ -158,17 +158,17 @@ internal static partial class CrmPartyNameSortingHelper
     }
 
     public static async Task<(
-        IReadOnlyList<CrmContactPartyRef> Items,
+        IReadOnlyList<CrmPersonContactRef> Items,
         int TotalCount
     )> FetchContactsPageAsync(
-        ICrmContactPartyRefRepository contactRepository,
-        ICrmContactDirectoryReadService? partyReadService,
+        ICrmPersonContactRefRepository contactRepository,
+        ICrmContactDirectoryReadService? contactReadService,
         int page,
         int pageSize,
-        Expression<Func<CrmContactPartyRef, bool>> visibilityPredicate,
+        Expression<Func<CrmPersonContactRef, bool>> visibilityPredicate,
         string? search,
         Guid? primaryAccountId,
-        IReadOnlyCollection<Guid>? matchedPartyIds,
+        IReadOnlyCollection<Guid>? matchedContactIds,
         string? sortBy,
         string? sortDirection,
         CancellationToken ct
@@ -177,20 +177,20 @@ internal static partial class CrmPartyNameSortingHelper
         var normalizedKey = sortBy?.Trim().ToLowerInvariant();
         if (normalizedKey is "personlegalnameen" or "personlegalnamear")
         {
-            var (items, totalCount, _) = await CollectAndSortByPartyNameAsync(
+            var (items, totalCount, _) = await CollectAndSortByContactNameAsync(
                 page,
                 pageSize,
                 preferArabic: normalizedKey == "personlegalnamear",
                 sortDirection: sortDirection,
                 fetchBatchAsync: (batchPage, batchSize, token) =>
-                    matchedPartyIds is { Count: > 0 }
-                        ? contactRepository.GetPagedMatchingPartyIdsAsync(
+                    matchedContactIds is { Count: > 0 }
+                        ? contactRepository.GetPagedMatchingContactIdsAsync(
                             batchPage,
                             batchSize,
                             visibilityPredicate,
                             search,
                             primaryAccountId,
-                            matchedPartyIds,
+                            matchedContactIds,
                             token
                         )
                         : contactRepository.GetPagedAsync(
@@ -201,9 +201,9 @@ internal static partial class CrmPartyNameSortingHelper
                             primaryAccountId,
                             token
                         ),
-                partyIdSelector: c => c.PersonPartyId,
+                canonicalContactIdSelector: c => c.PersonContactId,
                 idSelector: c => c.Id,
-                partyReadService: partyReadService,
+                contactReadService: contactReadService,
                 ct: ct
             );
             return (items, totalCount);
@@ -212,27 +212,27 @@ internal static partial class CrmPartyNameSortingHelper
         var hasSortParams =
             !string.IsNullOrWhiteSpace(sortBy) || !string.IsNullOrWhiteSpace(sortDirection);
 
-        return matchedPartyIds is { Count: > 0 }
+        return matchedContactIds is { Count: > 0 }
             ? (
                 hasSortParams
-                    ? await contactRepository.GetPagedMatchingPartyIdsAsync(
+                    ? await contactRepository.GetPagedMatchingContactIdsAsync(
                         page,
                         pageSize,
                         visibilityPredicate,
                         search,
                         primaryAccountId,
-                        matchedPartyIds,
+                        matchedContactIds,
                         sortBy,
                         sortDirection,
                         ct
                     )
-                    : await contactRepository.GetPagedMatchingPartyIdsAsync(
+                    : await contactRepository.GetPagedMatchingContactIdsAsync(
                         page,
                         pageSize,
                         visibilityPredicate,
                         search,
                         primaryAccountId,
-                        matchedPartyIds,
+                        matchedContactIds,
                         ct
                     )
             )
