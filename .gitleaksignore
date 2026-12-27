@@ -28,5 +28,7 @@
 # Synthetic test-fixture relay nonces next to "change-password" route strings in SessionRelayParityAndScopedOidcCookieTests (0e3f6b4dd)
 0e3f6b4dd5e4c95e34ed116c09beb0d67649b6c1:tests/API.UnitTests/Security/SessionRelayParityAndScopedOidcCookieTests.cs:generic-api-key:360
 0e3f6b4dd5e4c95e34ed116c09beb0d67649b6c1:tests/API.UnitTests/Security/SessionRelayParityAndScopedOidcCookieTests.cs:generic-api-key:361
+# Same synthetic relay nonce as above, only the adjacent test route ID changed.
+e3bd5da86228846a452f2e00c3033e311ca5b417:tests/API.UnitTests/Security/SessionRelayParityAndScopedOidcCookieTests.cs:generic-api-key:361
 
 
