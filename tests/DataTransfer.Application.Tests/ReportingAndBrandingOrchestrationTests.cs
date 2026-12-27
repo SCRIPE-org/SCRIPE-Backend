@@ -274,8 +274,8 @@ public sealed class ReportingAndBrandingOrchestrationTests
             "Subscription Invoice",
             "EGP",
             DateTime.UtcNow,
-            new TransactionalPartyBlock("Al-Ahly SC"),
-            new TransactionalPartyBlock("Athlete #1"),
+            new TransactionalContactBlock("Al-Ahly SC"),
+            new TransactionalContactBlock("Athlete #1"),
             [new TransactionalLineItem("Monthly Training", 1, 1500m, 1500m)],
             1500m,
             1500m
@@ -597,8 +597,8 @@ public sealed class ReportingAndBrandingOrchestrationTests
             .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var adminInfo = Substitute.For<IUserInfoResolver>();
-        adminInfo.IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+        var userInfo = Substitute.For<IUserInfoResolver>();
+        userInfo.IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
 
         var revCache = Substitute.For<IAccountRevocationCache>();
         revCache
@@ -610,7 +610,7 @@ public sealed class ReportingAndBrandingOrchestrationTests
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(ci => new TenantBasicInfo(ci.ArgAt<Guid>(0), "Test", "TST", IsActive: true));
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
             .GetPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(user.Permissions, StringComparer.OrdinalIgnoreCase));
@@ -627,8 +627,8 @@ public sealed class ReportingAndBrandingOrchestrationTests
             NullLogger<ReportOrchestrator>.Instance,
             Options.Create(options),
             wakeupSignal: wakeup,
-            adminInfoResolver: adminInfo,
-            adminPermissionCache: permCache,
+            userInfoResolver: userInfo,
+            userPermissionCache: permCache,
             tenantInfoResolver: tenantResolver,
             accountRevocationCache: revCache
         );
@@ -705,16 +705,16 @@ public sealed class ReportingAndBrandingOrchestrationTests
         public Guid? Id { get; } = Guid.NewGuid();
         public string? Username => "report-tester";
         public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => true;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public Guid? TenantId => tenantId;
         public Guid? ClaimTenantId => tenantId;
         public string? TenantHierarchyPath => $"/{tenantId}/";
         public bool IncludeChildTenants => false;
         public Guid? ContextTenantId => null;
         public Guid? EffectiveTenantId => tenantId;
-        public IEnumerable<string> Roles => ["Admin"];
+        public IEnumerable<string> Roles => ["User"];
         public IEnumerable<string> Permissions => _perms;
         public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
             new Dictionary<string, List<string>>();
@@ -731,7 +731,7 @@ public sealed class ReportingAndBrandingOrchestrationTests
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
 
         public bool HasRole(string role) =>
-            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+            role.Equals("User", StringComparison.OrdinalIgnoreCase);
 
         public string? GetClaim(string claimType) => null;
     }
