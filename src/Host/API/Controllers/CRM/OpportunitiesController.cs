@@ -90,7 +90,7 @@ public partial class OpportunitiesController : ControllerBase
     }
 
     /// <summary>
-    /// Creates a new CRM Opportunity (direct create D2=B or linked to party/account/lead).
+    /// Creates a new CRM Opportunity (direct create D2=B or linked to contact/account/lead).
     /// </summary>
     [HttpPost]
     [PermissionRequired("crm.opportunities.create")]
@@ -106,7 +106,7 @@ public partial class OpportunitiesController : ControllerBase
             TargetStageKey: request.TargetStageKey,
             TargetCloseDate: request.TargetCloseDate,
             DealKind: request.DealKind,
-            PartyId: request.PartyId,
+            CanonicalContactId: request.CanonicalContactId,
             AccountId: request.AccountId,
             LeadId: request.LeadId,
             OwnerUserId: request.OwnerUserId,
@@ -144,7 +144,7 @@ public partial class OpportunitiesController : ControllerBase
             TargetCloseDate: request.TargetCloseDate,
             DealKind: request.DealKind,
             AccountId: request.AccountId,
-            PartyId: request.PartyId,
+            CanonicalContactId: request.CanonicalContactId,
             ExpectedRowVersion: request.ExpectedRowVersion
         );
 
@@ -191,7 +191,7 @@ public partial class OpportunitiesController : ControllerBase
             TargetStageKey: request.TargetStageKey,
             Reason: request.Reason,
             ExpectedRowVersion: request.ExpectedRowVersion,
-            PartyId: request.PartyId,
+            CanonicalContactId: request.CanonicalContactId,
             AccountId: request.AccountId,
             EstimatedAmount: request.EstimatedAmount,
             TargetCloseDate: request.TargetCloseDate,
@@ -239,7 +239,7 @@ public partial class OpportunitiesController : ControllerBase
             ExpectedRowVersion: request.ExpectedRowVersion,
             ProvisioningTenantName: request.ProvisioningTenantName,
             ProvisioningTenantCode: request.ProvisioningTenantCode,
-            ProvisioningAdminEmail: request.ProvisioningAdminEmail,
+            ProvisioningUserEmail: request.ProvisioningUserEmail,
             ProvisioningEditionId: request.ProvisioningEditionId,
             ProvisioningSubscriptionType: request.ProvisioningSubscriptionType
         );

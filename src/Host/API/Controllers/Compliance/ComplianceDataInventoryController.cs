@@ -17,7 +17,7 @@ namespace API.Controllers;
 /// <summary>
 /// Compliance Data Inventory endpoints — GDPR Article 30 Records of Processing Activities (RoPA).
 /// Tenant-scoped: each tenant manages their own processing activities register.
-/// Only accessible to admin users.
+/// Only accessible to operational users.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -25,7 +25,7 @@ namespace API.Controllers;
 [BelongsToModule("Compliance")]
 [API.Filters.Resource("compliance_data_inventory")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class ComplianceDataInventoryController(
     ISender mediator,

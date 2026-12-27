@@ -21,7 +21,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 [BelongsToModule("Communication")]
 public sealed class NotificationsController : ControllerBase
@@ -116,7 +116,7 @@ public sealed class NotificationsController : ControllerBase
     // ─── Commands ─────────────────────────────────────────────────
 
     /// <summary>
-    /// Searches admins and roles for the notification sender target autocomplete.
+    /// Searches users and roles for the notification sender target autocomplete.
     /// </summary>
     /// <param name="search">The search text query.</param>
     /// <returns>A list of matching notification target recipients.</returns>
