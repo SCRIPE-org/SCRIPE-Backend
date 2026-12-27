@@ -64,8 +64,8 @@ public sealed class GetCustomerAccountByIdQueryHandler
         }
         var id = idDecrypted.Value;
 
-        var user = await _customerAccountRepository.GetByIdAsync(id, ct);
-        if (user == null || user.IsDeleted)
+        var customerAccount = await _customerAccountRepository.GetByIdAsync(id, ct);
+        if (customerAccount == null || customerAccount.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
         }
@@ -77,12 +77,12 @@ public sealed class GetCustomerAccountByIdQueryHandler
         );
         if (accessibleTenantIds != null)
         {
-            if (!accessibleTenantIds.Contains(user.TenantId))
+            if (!accessibleTenantIds.Contains(customerAccount.TenantId))
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
             }
         }
 
-        return _mapper.Map<CustomerAccountResponse>(user);
+        return _mapper.Map<CustomerAccountResponse>(customerAccount);
     }
 }

@@ -16,16 +16,16 @@ public sealed partial class SessionIssuerService
         CancellationToken ct = default
     )
     {
-        var user = request.CustomerAccount;
+        var customerAccount = request.CustomerAccount;
 
         if (
             request.EnforceMfaChallenge
-            && user.IsTwoFactorEnabled
+            && customerAccount.IsTwoFactorEnabled
             && !(request.TrustIdpMfa || request.MfaSatisfied)
         )
         {
             var pendingToken = await _twoFactorTickets.IssueForCustomerAccountAsync(
-                user.Id,
+                customerAccount.Id,
                 request.TwoFactorSource,
                 request.StaySignedIn,
                 ct
@@ -33,7 +33,7 @@ public sealed partial class SessionIssuerService
             return new SessionIssueResult(
                 Tokens: TokenResponse.TwoFactorChallenge(pendingToken, request.StaySignedIn),
                 IssuedRefreshToken: null,
-                AdminTokenData: null,
+                UserTokenData: null,
                 UsedPendingTicketChallenge: true
             );
         }
@@ -41,7 +41,7 @@ public sealed partial class SessionIssuerService
         using var rlsScope = BeginPreAuthScope(
             "SessionIssuerService.IssueCustomerAccountSessionAsync"
         );
-        var policyTenantId = user.TenantId != Guid.Empty ? user.TenantId : (Guid?)null;
+        var policyTenantId = customerAccount.TenantId != Guid.Empty ? customerAccount.TenantId : (Guid?)null;
         var policy = await _securityPolicyService.GetEffectivePolicyAsync(policyTenantId, ct);
         var issuedAtOffset = request.IssuedAtUtc ?? DateTimeOffset.UtcNow;
         var now = issuedAtOffset.UtcDateTime;
@@ -64,15 +64,15 @@ public sealed partial class SessionIssuerService
         var (refreshExpiresAt, absoluteExpiresAt) = refreshWindowResult.Value;
         var mustChangePassword = request.ForceMustChangePasswordFalse
             ? false
-            : user.MustChangePassword;
+            : customerAccount.MustChangePassword;
         var passwordNewlyExpired = false;
 
         if (
             !mustChangePassword
             && request.CheckPasswordExpiry
             && policy.Password.ExpiryDays is > 0
-            && user.PasswordLastChanged.HasValue
-            && now > user.PasswordLastChanged.Value.AddDays(policy.Password.ExpiryDays.Value)
+            && customerAccount.PasswordLastChanged.HasValue
+            && now > customerAccount.PasswordLastChanged.Value.AddDays(policy.Password.ExpiryDays.Value)
         )
         {
             mustChangePassword = true;
@@ -81,13 +81,13 @@ public sealed partial class SessionIssuerService
 
         // Strict ordering: MustChangePassword completes before RequireMfaEnrollment wall activates.
         var requireMfaEnrollment =
-            !mustChangePassword && !user.IsTwoFactorEnabled && policy.Mfa.Require2FA;
+            !mustChangePassword && !customerAccount.IsTwoFactorEnabled && policy.Mfa.Require2FA;
 
         var accessMinutes = ResolveAccessTokenMinutes(policy.Session);
         var accessToken = _jwtService.GenerateCustomerAccountToken(
-            user.Id,
-            user.Username,
-            user.TenantId,
+            customerAccount.Id,
+            customerAccount.Username,
+            customerAccount.TenantId,
             mustChangePassword,
             requireMfaEnrollment,
             issuedAtOffset,
@@ -99,8 +99,8 @@ public sealed partial class SessionIssuerService
         var newRefreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            CustomerAccountId = user.Id,
-            TenantId = user.TenantId,
+            CustomerAccountId = customerAccount.Id,
+            TenantId = customerAccount.TenantId,
             Token = refreshTokenValue,
             CreatedAt = now,
             ExpiresAt = refreshExpiresAt,
@@ -118,7 +118,7 @@ public sealed partial class SessionIssuerService
                 ? async txCt =>
                 {
                     await _customerAccountRepository.RecordSuccessfulSessionAsync(
-                        user.Id,
+                        customerAccount.Id,
                         now,
                         request.RecordLoginActivity,
                         passwordNewlyExpired,
@@ -128,7 +128,7 @@ public sealed partial class SessionIssuerService
                 : null,
             pruneConcurrentAsync: txCt =>
                 PruneConcurrentCustomerAccountSessionsAsync(
-                    user.Id,
+                    customerAccount.Id,
                     policy.Session,
                     request.ReplaceRefreshToken is not null,
                     request.EnforceConcurrentSessionLimit,
@@ -156,7 +156,7 @@ public sealed partial class SessionIssuerService
         {
             await _auditService.LogSecurityEventAsync(
                 AuditEventTypes.PasswordExpired,
-                $"Password expired for customer account '{user.Username}' — forcing change",
+                $"Password expired for customer account '{customerAccount.Username}' — forcing change",
                 ct
             );
         }
@@ -168,7 +168,7 @@ public sealed partial class SessionIssuerService
 
         _logger.LogDebug(
             "Issued customer account session for {CustomerAccountId} (Mcp={Mcp}, MfaEnroll={MfaEnroll}, StaySignedIn={Stay})",
-            user.Id,
+            customerAccount.Id,
             mustChangePassword,
             requireMfaEnrollment,
             effectiveStaySignedIn
@@ -190,7 +190,7 @@ public sealed partial class SessionIssuerService
         return new SessionIssueResult(
             Tokens: response,
             IssuedRefreshToken: newRefreshToken,
-            AdminTokenData: null,
+            UserTokenData: null,
             UsedPendingTicketChallenge: false
         );
     }

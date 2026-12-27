@@ -30,7 +30,7 @@ public partial class CustomerAccountRepository
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
         var query = AsNoTrackingIgnoreFilters()
-            .Where(user => !user.IsDeleted && accessibleTenantIds.Contains(user.TenantId));
+            .Where(customerAccount => !customerAccount.IsDeleted && accessibleTenantIds.Contains(customerAccount.TenantId));
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -45,8 +45,8 @@ public partial class CustomerAccountRepository
         }
 
         var items = await query
-            .OrderByDescending(user => user.CreatedAt)
-            .ThenBy(user => user.Id)
+            .OrderByDescending(customerAccount => customerAccount.CreatedAt)
+            .ThenBy(customerAccount => customerAccount.Id)
             .Skip((int)offset)
             .Take(pageSize)
             .ToListAsync(ct);
@@ -58,7 +58,7 @@ public partial class CustomerAccountRepository
     /// Retrieves a single user for cross-module lookup within the accessible tenant scope.
     /// </summary>
     public async Task<CustomerAccount?> GetLookupByIdAsync(
-        Guid userId,
+        Guid customerAccountId,
         IReadOnlyList<Guid>? accessibleTenantIds,
         CancellationToken ct = default
     )
@@ -69,8 +69,8 @@ public partial class CustomerAccountRepository
         }
 
         return await AsNoTrackingIgnoreFilters()
-            .Where(user => !user.IsDeleted && accessibleTenantIds.Contains(user.TenantId))
-            .FirstOrDefaultAsync(user => user.Id == userId, ct);
+            .Where(customerAccount => !customerAccount.IsDeleted && accessibleTenantIds.Contains(customerAccount.TenantId))
+            .FirstOrDefaultAsync(customerAccount => customerAccount.Id == customerAccountId, ct);
     }
 
     /// <summary>
@@ -99,12 +99,12 @@ public partial class CustomerAccountRepository
         }
 
         return await AsNoTrackingIgnoreFilters()
-            .Where(user =>
-                !user.IsDeleted
-                && accessibleTenantIds.Contains(user.TenantId)
+            .Where(customerAccount =>
+                !customerAccount.IsDeleted
+                && accessibleTenantIds.Contains(customerAccount.TenantId)
                 && (
-                    (user.Email != null && lowered.Contains(user.Email.ToLower()))
-                    || lowered.Contains(user.Username.ToLower())
+                    (customerAccount.Email != null && lowered.Contains(customerAccount.Email.ToLower()))
+                    || lowered.Contains(customerAccount.Username.ToLower())
                 )
             )
             .ToListAsync(ct);
