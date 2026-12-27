@@ -23,7 +23,7 @@ public sealed class HrmsAttendanceCsvFormulaGuardTests
         actor.TenantId.Returns(tenantId);
         actor.EffectiveTenantId.Returns(tenantId);
         actor.IsAuthenticated.Returns(true);
-        actor.IsSystemProtectedAdmin.Returns(true);
+        actor.IsSystemProtectedUser.Returns(true);
         actor.CanAccessTenant(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>() == tenantId);
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();

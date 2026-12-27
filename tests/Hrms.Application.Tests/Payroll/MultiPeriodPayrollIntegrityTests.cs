@@ -335,8 +335,8 @@ public class MultiPeriodPayrollIntegrityTests
 
         _runRepository.GetByIdAsync(_runId, Arg.Any<CancellationToken>()).Returns(finalizedRun);
 
-        _currentUser.IsSuperAdmin.Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
         scopeResolver

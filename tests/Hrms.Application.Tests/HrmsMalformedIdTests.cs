@@ -14,7 +14,7 @@ namespace Hrms.Application.Tests;
 
 /// <summary>
 /// Encrypted-id boundary regression coverage for Hrms (recovery Batch 2).
-/// Same defect class as Media/Identity/OrganizationCore/PartyKernel: every id-taking
+/// Same defect class as Media/Identity/OrganizationCore/Contacts: every id-taking
 /// handler calls the THROWING <see cref="IIdEncryptionService.Decrypt"/> on the entity's
 /// OWN id (request.Id), so malformed/tampered/stale input produces an uncontrolled HTTP
 /// 500 instead of the typed NotFound the handler already intends. Uses the REAL
