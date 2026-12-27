@@ -6,7 +6,7 @@ AstraFlow CQRS commands, queries, workflow transition engine, record-visibility/
 ## Interface
 - **DI Registration (`./DependencyInjection.cs`)**: `AddCRMApplication` (registers `IEntityTypeCatalog` -> `CrmEntityTypeCatalog`, `IEntityExistenceChecker` -> `CrmEntityExistenceChecker`, `IWorkflowEngine` -> `UniversalWorkflowEngine`, `ICrmTenantReferenceGuard` -> `CrmTenantReferenceGuard`), `GetAssembly()`
 - **Abstractions (`./Abstractions/`)**: `ICRMUnitOfWork`, `ICrmIdempotencyStore`, `ICrmRecordVisibilityPolicy`, `ICrmSportsContract`, `ICrmTenantReferenceGuard`, `IWorkflowEngine`
-- **Commands & Queries (`./Commands/`, `./Queries/`)**: 142 command files and 38 query files covering leads, opportunities, accounts/contacts party refs, pipelines/stages/rules/transitions, sales activities, manager grants, settings, overview, and reporting
+- **Commands & Queries (`./Commands/`, `./Queries/`)**: 142 command files and 38 query files covering leads, opportunities, accounts/contacts contact refs, pipelines/stages/rules/transitions, sales activities, manager grants, settings, overview, and reporting
 - **Workflow & Services (`./Services/`, `./Authorization/`, `./Common/`)**: `UniversalWorkflowEngine` (`ValidateTransition`, `EvaluateSingle`, `FieldValueRules`, `PlaybookRules`, `PrincipalRules`, `RestrictRules`), `CrmTenantReferenceGuard`, `CrmWriteFlsGuard`, `CrmActiveGrants`, `CrmGovernanceCatalog`, `CrmIdempotencyHelper`, `CrmReferenceValidationHelper`, `PermittedExitFieldKeys`
 - **DTOs & Mapping (`./DTOs/`, `./Mapping/`)**: 81 DTO files and 28 mapping files
 
