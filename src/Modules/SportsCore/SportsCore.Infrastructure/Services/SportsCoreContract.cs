@@ -27,7 +27,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
     private bool TryAuthorizeTenantContext(Guid tenantId, out Error error)
     {
         // The caller-provided tenant ID is never authority for tenant data. The
-        // effective tenant includes an authorized platform-admin drill-down.
+        // effective tenant includes an authorized platform-user drill-down.
         if (
             tenantId != Guid.Empty
             && _currentUser?.IsAuthenticated == true
@@ -171,7 +171,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
 
     public async Task<Result<AthleteProfileDto>> GetOrCreateAthleteProfileAsync(
         Guid tenantId,
-        Guid partyId,
+        Guid contactId,
         CancellationToken ct = default
     )
     {
@@ -180,10 +180,10 @@ public sealed class SportsCoreContract : ISportsCoreContract
             return Result.Failure<AthleteProfileDto>(error);
         }
 
-        if (partyId == Guid.Empty)
+        if (contactId == Guid.Empty)
         {
             return Result.Failure<AthleteProfileDto>(
-                Error.Validation("SportsCore.PartyId.Required", "PartyId is required.")
+                Error.Validation("SportsCore.ContactId.Required", "ContactId is required.")
             );
         }
 
@@ -195,7 +195,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
             .Include(p => p.Participations.Where(part => !part.IsDeleted && part.IsActive))
                 .ThenInclude(part => part.Discipline)
             .FirstOrDefaultAsync(
-                p => p.TenantId == tenantId && p.PartyId == partyId && !p.IsDeleted,
+                p => p.TenantId == tenantId && p.ContactId == contactId && !p.IsDeleted,
                 ct
             );
 
@@ -205,7 +205,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                PartyId = partyId,
+                ContactId = contactId,
                 IsActive = true,
             };
 
@@ -239,7 +239,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
         return Result<AthleteProfileDto>.Success(
             new AthleteProfileDto(
                 profile.Id,
-                profile.PartyId,
+                profile.ContactId,
                 profile.TenantId,
                 profile.IsActive,
                 participationDtos

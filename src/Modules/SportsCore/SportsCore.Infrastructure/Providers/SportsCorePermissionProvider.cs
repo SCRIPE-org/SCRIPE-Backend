@@ -12,20 +12,20 @@ public sealed class SportsCorePermissionProvider : IModulePermissionProvider
     private static readonly string[] DefaultSportReaderRoles =
     [
         "TENANT_OWNER",
-        "TENANT_ADMIN",
+        "TENANT_USER",
         "ACADEMY_DIRECTOR",
-        "ACADEMY_ADMIN",
+        "ACADEMY_USER",
         "HEAD_COACH",
         "COACH",
         "SPECIALIST_STAFF",
         "FINANCE_OPERATOR",
         "CRM_SALES_REP",
         "CRM_SALES_MANAGER",
-        "CRM_SALES_OPS_ADMIN",
+        "CRM_SALES_OPS_USER",
         "CRM_MANAGER",
     ];
 
-    private static readonly string[] DefaultSportAdminRoles = ["TENANT_OWNER", "TENANT_ADMIN"];
+    private static readonly string[] DefaultSportUserRoles = ["TENANT_OWNER", "TENANT_USER"];
 
     /// <inheritdoc />
     public string ModuleName => "SportsCore";
@@ -55,7 +55,7 @@ public sealed class SportsCorePermissionProvider : IModulePermissionProvider
                 Category: "Sports Core",
                 RequiredModule: "SportsCore",
                 RequiredFeature: "SportsCore.Enabled",
-                DefaultRoles: DefaultSportAdminRoles
+                DefaultRoles: DefaultSportUserRoles
             ),
         ];
 }
