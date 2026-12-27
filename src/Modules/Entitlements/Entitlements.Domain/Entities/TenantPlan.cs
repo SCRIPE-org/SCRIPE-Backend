@@ -159,9 +159,9 @@ public class TenantPlan : AuditableEntity<Guid>
     public virtual ICollection<TenantPlanPromotion> Promotions { get; set; } =
         new List<TenantPlanPromotion>();
 
-    /// <summary>All user subscriptions to this plan.</summary>
-    public virtual ICollection<UserSubscription> Subscriptions { get; set; } =
-        new List<UserSubscription>();
+    /// <summary>All customer account subscriptions to this plan.</summary>
+    public virtual ICollection<CustomerAccountSubscription> Subscriptions { get; set; } =
+        new List<CustomerAccountSubscription>();
 
     /// <summary>Self-referencing fallback plan.</summary>
     public virtual TenantPlan? FallbackPlan { get; set; }

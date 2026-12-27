@@ -8,7 +8,7 @@ namespace Entitlements.Domain.Entities;
 /// Mirrors <see cref="EditionVersion"/> from Tier 1.
 ///
 /// Used for grandfathering: when a plan is updated, existing subscribers
-/// remain on their pinned version (via UserSubscription.TenantPlanVersionNumber)
+/// remain on their pinned version (via CustomerAccountSubscription.TenantPlanVersionNumber)
 /// while new subscribers get the latest version.
 ///
 /// The JSON snapshots capture the exact feature values and pricing at publish time.
@@ -45,7 +45,7 @@ public class TenantPlanVersion : AuditableEntity<Guid>
     /// <summary>When this version was published (null if still draft).</summary>
     public DateTime? PublishedAt { get; set; }
 
-    /// <summary>Admin who published this version.</summary>
+    /// <summary>User who published this version.</summary>
     public Guid? PublishedBy { get; set; }
 
     /// <summary>When this version was archived (superseded by a newer version).</summary>

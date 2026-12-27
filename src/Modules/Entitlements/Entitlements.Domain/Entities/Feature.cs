@@ -4,17 +4,17 @@ namespace Entitlements.Domain.Entities;
 
 /// <summary>
 /// Defines a controllable platform feature (boolean toggle, numeric quota, or string config).
-/// Name is the stable SYSTEM KEY (e.g. "Identity.MaxAdminsPerTenant").
+/// Name is the stable SYSTEM KEY (e.g. "Identity.MaxUsersPerTenant").
 /// DisplayNameEn/Ar are user-facing labels for the UI.
 /// </summary>
 public class Feature : AuditableEntity<Guid>
 {
-    /// <summary>Stable system key, e.g. "Identity.MaxAdminsPerTenant". Never changes.</summary>
+    /// <summary>Stable system key, e.g. "Identity.MaxUsersPerTenant". Never changes.</summary>
     [Required]
     [MaxLength(200)]
     public string Name { get; set; } = null!;
 
-    /// <summary>User-facing label in English, e.g. "Max Admins Per Tenant".</summary>
+    /// <summary>User-facing label in English, e.g. "Max Users Per Tenant".</summary>
     [MaxLength(300)]
     public string? DisplayNameEn { get; set; }
 
