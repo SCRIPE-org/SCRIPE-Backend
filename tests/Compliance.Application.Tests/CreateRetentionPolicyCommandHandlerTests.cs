@@ -16,7 +16,7 @@ namespace Compliance.Application.Tests;
 /// to have its no-tenant case coalesced to a fake Guid.Empty "tenant" at the controller boundary,
 /// then checked Compliance.Regulations.MaxPerTenant against THAT fake tenant -- so every
 /// no-tenant caller platform-wide shared one fake quota bucket of size 1: the first-ever global
-/// create succeeded, every subsequent one from any admin failed. Worse, the persisted row got
+/// create succeeded, every subsequent one from any user failed. Worse, the persisted row got
 /// TenantId = Guid.Empty instead of a genuine null, violating the entity's own "global" contract.
 /// The quota now only applies when there IS a real tenant (mirrors CreateCustomFieldCommandHandler),
 /// and a null TenantId flows all the way through, unmodified, to the persisted entity.

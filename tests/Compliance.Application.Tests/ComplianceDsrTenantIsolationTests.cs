@@ -22,7 +22,7 @@ namespace Compliance.Application.Tests;
 
 /// <summary>
 /// Verifies Compliance DSR tenant isolation, cross-tenant submission/execution refusal,
-/// protected-administrator erasure/restriction blocks, and Compliance provider scoping.
+/// protected-operator erasure/restriction blocks, and Compliance provider scoping.
 /// </summary>
 public sealed class ComplianceDsrTenantIsolationTests
 {
@@ -78,7 +78,7 @@ public sealed class ComplianceDsrTenantIsolationTests
                 new DsrSubjectOwnershipResult(
                     Exists: true,
                     HomeTenantId: tenantB,
-                    IsProtectedAdmin: false
+                    IsProtectedUser: false
                 )
             );
 
@@ -104,17 +104,17 @@ public sealed class ComplianceDsrTenantIsolationTests
     }
 
     [Fact]
-    public async Task SubmitDsr_ShouldRejectPlatformAdminSubject_WhenRequestedByTenantCaller()
+    public async Task SubmitDsr_ShouldRejectPlatformUserSubject_WhenRequestedByTenantCaller()
     {
         var tenantA = Guid.NewGuid();
-        var platformAdminId = Guid.NewGuid();
+        var platformUserId = Guid.NewGuid();
         _ownershipVerifier
-            .VerifySubjectAsync(platformAdminId, CoreSubjectType.User, Arg.Any<CancellationToken>())
+            .VerifySubjectAsync(platformUserId, CoreSubjectType.User, Arg.Any<CancellationToken>())
             .Returns(
                 new DsrSubjectOwnershipResult(
                     Exists: true,
                     HomeTenantId: null,
-                    IsProtectedAdmin: true
+                    IsProtectedUser: true
                 )
             );
 
@@ -123,7 +123,7 @@ public sealed class ComplianceDsrTenantIsolationTests
                 new SubmitDsrCommand(
                     tenantA,
                     SubjectType.User,
-                    platformAdminId,
+                    platformUserId,
                     "root@scripe.org",
                     DsrRequestType.Export,
                     "GDPR",
@@ -139,14 +139,14 @@ public sealed class ComplianceDsrTenantIsolationTests
     [Theory]
     [InlineData(DsrRequestType.Erasure)]
     [InlineData(DsrRequestType.Restriction)]
-    public async Task SubmitDsr_ShouldForbidProtectedAdminErasureOrRestriction_EvenForPlatformCaller(
+    public async Task SubmitDsr_ShouldForbidProtectedUserErasureOrRestriction_EvenForPlatformCaller(
         DsrRequestType requestType
     )
     {
-        var protectedAdminId = Guid.NewGuid();
+        var protectedUserId = Guid.NewGuid();
         _ownershipVerifier
             .VerifySubjectAsync(
-                protectedAdminId,
+                protectedUserId,
                 CoreSubjectType.User,
                 Arg.Any<CancellationToken>()
             )
@@ -154,7 +154,7 @@ public sealed class ComplianceDsrTenantIsolationTests
                 new DsrSubjectOwnershipResult(
                     Exists: true,
                     HomeTenantId: null,
-                    IsProtectedAdmin: true
+                    IsProtectedUser: true
                 )
             );
 
@@ -163,7 +163,7 @@ public sealed class ComplianceDsrTenantIsolationTests
                 new SubmitDsrCommand(
                     null,
                     SubjectType.User,
-                    protectedAdminId,
+                    protectedUserId,
                     "root@scripe.org",
                     requestType,
                     "GDPR",
@@ -187,8 +187,8 @@ public sealed class ComplianceDsrTenantIsolationTests
         currentUser.TenantId.Returns((Guid?)null);
         currentUser.EffectiveTenantId.Returns((Guid?)null);
         currentUser.ClaimTenantId.Returns((Guid?)null);
-        currentUser.IsSuperAdmin.Returns(false);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSuperUser.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
 
         _dsrRepo
             .GetWithHistoryForUpdateAsync(dsrId, Arg.Any<CancellationToken>())

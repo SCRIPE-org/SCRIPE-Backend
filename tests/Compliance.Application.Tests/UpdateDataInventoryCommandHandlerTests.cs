@@ -12,7 +12,7 @@ namespace Compliance.Application.Tests;
 /// <summary>
 /// DataInventoryItem.TenantId is nullable -- a null row is shared/global reference data,
 /// visible (and, before this fix, writable) by every tenant since the global query filter is
-/// "TenantId == null OR TenantId == CurrentTenantId". Any tenant admin holding the ordinary
+/// "TenantId == null OR TenantId == CurrentTenantId". Any tenant user holding the ordinary
 /// compliance_data_inventory.manage permission could silently overwrite platform-global rows.
 /// </summary>
 public sealed class UpdateDataInventoryCommandHandlerTests
@@ -76,7 +76,7 @@ public sealed class UpdateDataInventoryCommandHandlerTests
     public async Task Handle_GlobalRow_AllowedForPlatformLevelCaller()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         var item = new DataInventoryItem
         {
             Id = ItemId,
