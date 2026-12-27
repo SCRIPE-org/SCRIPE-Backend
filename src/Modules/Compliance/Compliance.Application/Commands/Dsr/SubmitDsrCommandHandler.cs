@@ -12,7 +12,7 @@ namespace Compliance.Application.Commands.Dsr;
 /// <summary>
 /// Executes the business operations for processing the <see cref="SubmitDsr"/> command.
 /// Enforces tenant quota limits, cross-tenant subject ownership verification, and
-/// protected-administrator safeguards before persisting a Data Subject Request.
+/// protected-operator safeguards before persisting a Data Subject Request.
 /// </summary>
 public sealed class SubmitDsrCommandHandler(
     IDataSubjectRequestRepository dsrRepo,
@@ -56,14 +56,14 @@ public sealed class SubmitDsrCommandHandler(
         }
 
         if (
-            ownership.IsProtectedAdmin
+            ownership.IsProtectedUser
             && request.RequestType is DsrRequestType.Erasure or DsrRequestType.Restriction
         )
         {
             return Result.Failure<string>(
                 Error.Forbidden(
                     ErrorCodes.Forbidden,
-                    "Protected administrators cannot be erased or restricted via DSR."
+                    "Protected operators cannot be erased or restricted via DSR."
                 )
             );
         }

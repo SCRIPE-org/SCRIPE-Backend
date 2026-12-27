@@ -29,7 +29,7 @@ public sealed class GetDsrByIdQueryHandler(
             !currentUser.ClaimTenantId.HasValue
             && !currentUser.EffectiveTenantId.HasValue
             && !currentUser.IsMembershipContext
-            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+            && (currentUser.IsSystemProtectedUser || currentUser.IsSuperUser);
         using var rlsScope = isPlatformCaller
             ? rlsElevation?.Begin(RlsElevationReason.ComplianceDsr, "GetDsrById.PlatformCaller")
             : null;

@@ -28,7 +28,7 @@ public sealed class GetComplianceReportsQueryHandler(
             );
 
         if (
-            !currentUser.IsSystemProtectedAdmin
+            !currentUser.IsSystemProtectedUser
             && !currentUser.HasPermission("compliance_reports.view")
         )
         {
@@ -44,7 +44,7 @@ public sealed class GetComplianceReportsQueryHandler(
             !currentUser.ClaimTenantId.HasValue
             && !currentUser.EffectiveTenantId.HasValue
             && !currentUser.IsMembershipContext
-            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+            && (currentUser.IsSystemProtectedUser || currentUser.IsSuperUser);
 
         IReadOnlyList<Compliance.Domain.Entities.ComplianceReport> all;
         if (isPlatformCaller)

@@ -18,7 +18,7 @@ namespace Compliance.Application.Queries.Dsr;
 /// <summary>
 /// Serves decrypted DSR export bundles from <see cref="IArtifactStorageService"/> (with fallback
 /// read of legacy <c>DataSubjectRequest.ExportDataJson</c> rows). Allows both
-/// <c>compliance_dsr.view</c> administrators and verified self-service DSR owners to download
+/// <c>compliance_dsr.view</c> operators and verified self-service DSR owners to download
 /// their export cleanly within tenant boundaries.
 /// </summary>
 public sealed class GetDsrExportDownloadQueryHandler(
@@ -41,7 +41,7 @@ public sealed class GetDsrExportDownloadQueryHandler(
             !currentUser.ClaimTenantId.HasValue
             && !currentUser.EffectiveTenantId.HasValue
             && !currentUser.IsMembershipContext
-            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+            && (currentUser.IsSystemProtectedUser || currentUser.IsSuperUser);
         using var rlsScope = isPlatformCaller
             ? rlsElevation?.Begin(
                 RlsElevationReason.ComplianceDsr,
@@ -73,12 +73,12 @@ public sealed class GetDsrExportDownloadQueryHandler(
             return Result.Failure<ReportFileDownload>(Error.NotFound("DSR not found"));
         }
 
-        var hasAdminPermission =
-            currentUser.IsSystemProtectedAdmin || currentUser.HasPermission("compliance_dsr.view");
+        var hasUserPermission =
+            currentUser.IsSystemProtectedUser || currentUser.HasPermission("compliance_dsr.view");
 
         var isVerifiedSubjectOwner = false;
         if (
-            !hasAdminPermission
+            !hasUserPermission
             && currentUser.IsAuthenticated
             && currentUser.Id is { } callerUserId
             && callerUserId != Guid.Empty
@@ -103,7 +103,7 @@ public sealed class GetDsrExportDownloadQueryHandler(
             }
         }
 
-        if (!hasAdminPermission && !isVerifiedSubjectOwner)
+        if (!hasUserPermission && !isVerifiedSubjectOwner)
         {
             return Result.Failure<ReportFileDownload>(
                 Error.Forbidden(
@@ -177,6 +177,6 @@ public sealed class GetDsrExportDownloadQueryHandler(
         ICurrentUser user,
         DomainSubjectType subjectType
     ) =>
-        (user.IsAdmin && subjectType == DomainSubjectType.User)
-        || (!user.IsAdmin && subjectType == DomainSubjectType.CustomerAccount);
+        (user.IsOperationalUser && subjectType == DomainSubjectType.User)
+        || (!user.IsOperationalUser && subjectType == DomainSubjectType.CustomerAccount);
 }
