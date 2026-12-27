@@ -43,7 +43,7 @@ public sealed partial class UpdateStaffMemberCommandHandler
 
             if (
                 !await IdentityUserReferenceValidator.ExistsInExactlyOneFamilyAsync(
-                    _adminReader,
+                    _userReader,
                     _customerAccountReader,
                     entity.TenantId.Value,
                     decryptedIdentityUserId.Value,

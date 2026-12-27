@@ -31,7 +31,7 @@ public sealed partial class HrmsEntityExistenceChecker
             return new HashSet<Guid>();
         }
 
-        if (tenantId is null && currentUser.TenantId is null && !currentUser.IsSystemProtectedAdmin)
+        if (tenantId is null && currentUser.TenantId is null && !currentUser.IsSystemProtectedUser)
         {
             return new HashSet<Guid>();
         }
