@@ -153,7 +153,7 @@ public sealed class AuditRedactionAndTelemetryPrivacyTests
         maskedEmail.Should().NotContain("\r");
         maskedEmail.Should().NotContain("\n");
 
-        var maskedPhone = LogPiiMasker.MaskPhone("+201012345678\r\nForgedLogLine: admin");
+        var maskedPhone = LogPiiMasker.MaskPhone("+201012345678\r\nForgedLogLine: user");
         maskedPhone.Should().Be("+20***78");
         maskedPhone.Should().NotContain("123456");
         maskedPhone.Should().NotContain("ForgedLogLine");

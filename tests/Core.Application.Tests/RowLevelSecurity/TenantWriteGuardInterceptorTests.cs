@@ -153,9 +153,9 @@ public sealed class TenantWriteGuardInterceptorTests
     [Fact]
     public async Task PlatformSentinelInfrastructureEntities_RequirePlatformScopeOrBypass_AndBlockTenantEmptyGuidForgery()
     {
-        // 1. Platform-scoped admin CAN insert and update Guid.Empty platform sentinel rows
+        // 1. Platform-scoped user CAN insert and update Guid.Empty platform sentinel rows
         await using var platformHarness = await CreateHarnessAsync(
-            FakeCurrentUser.SystemProtectedAdmin(),
+            FakeCurrentUser.SystemProtectedUser(),
             RlsEnforcementMode.Enforce
         );
 
@@ -336,7 +336,7 @@ public sealed class TenantWriteGuardInterceptorTests
         using (
             elevation.Begin(
                 RlsElevationReason.PlatformCrossTenant,
-                "Verified cross-tenant admin transfer"
+                "Verified cross-tenant user transfer"
             )
         )
         {
@@ -425,7 +425,7 @@ public sealed class TenantWriteGuardInterceptorTests
     {
         await using var seedContext = CreateContext(
             connection,
-            FakeCurrentUser.SystemProtectedAdmin(),
+            FakeCurrentUser.SystemProtectedUser(),
             RlsEnforcementMode.Off
         );
         await seedContext.Database.EnsureCreatedAsync();

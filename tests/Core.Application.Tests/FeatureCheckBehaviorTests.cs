@@ -11,31 +11,31 @@ using WorkManagement.Application.Queries;
 namespace Core.Application.Tests;
 
 /// <summary>
-/// Regression tests verifying delegated tenantless Platform Admin access on
+/// Regression tests verifying delegated tenantless Platform User access on
 /// <c>Marketplace.Enabled</c> singleton operations while preserving strict tenant feature
 /// enforcement under <c>X-Tenant-Context</c> and for non-platform features (SCRIPE-832).
 /// </summary>
 public sealed class FeatureCheckBehaviorTests
 {
-    private static ICurrentUser CreateDelegatedPlatformAdmin(Guid? contextTenantId = null)
+    private static ICurrentUser CreateDelegatedPlatformUser(Guid? contextTenantId = null)
     {
         var user = Substitute.For<ICurrentUser>();
         user.ClaimTenantId.Returns((Guid?)null);
         user.TenantId.Returns(contextTenantId);
         user.IsMembershipContext.Returns(false);
         user.IsAuthenticated.Returns(true);
-        user.IsAdmin.Returns(true);
-        user.IsSuperAdmin.Returns(false);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsOperationalUser.Returns(true);
+        user.IsSuperUser.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         return user;
     }
 
     [Fact]
-    public async Task DelegatedTenantlessPlatformAdmin_ShouldBypassMarketplaceEnabled_ForCommissionCommandAndQuery()
+    public async Task DelegatedTenantlessPlatformUser_ShouldBypassMarketplaceEnabled_ForCommissionCommandAndQuery()
     {
         var featureChecker = Substitute.For<IFeatureChecker>();
         var localizer = Substitute.For<ILocalizer>();
-        var currentUser = CreateDelegatedPlatformAdmin(contextTenantId: null);
+        var currentUser = CreateDelegatedPlatformUser(contextTenantId: null);
 
         var cmdBehavior = new FeatureCheckBehavior<UpdateMarketplaceCommissionRateCommand, Result>(
             featureChecker,
@@ -66,7 +66,7 @@ public sealed class FeatureCheckBehaviorTests
     }
 
     [Fact]
-    public async Task DelegatedPlatformAdmin_WithTenantContext_ShouldStillEnforceMarketplaceEnabled()
+    public async Task DelegatedPlatformUser_WithTenantContext_ShouldStillEnforceMarketplaceEnabled()
     {
         var tenantId = Guid.NewGuid();
         var featureChecker = Substitute.For<IFeatureChecker>();
@@ -75,7 +75,7 @@ public sealed class FeatureCheckBehaviorTests
             .Returns(false);
         var localizer = Substitute.For<ILocalizer>();
         localizer["feature.notAvailable"].Returns("Feature unavailable");
-        var currentUser = CreateDelegatedPlatformAdmin(contextTenantId: tenantId);
+        var currentUser = CreateDelegatedPlatformUser(contextTenantId: tenantId);
 
         var behavior = new FeatureCheckBehavior<UpdateMarketplaceCommissionRateCommand, Result>(
             featureChecker,
@@ -96,11 +96,11 @@ public sealed class FeatureCheckBehaviorTests
     }
 
     [Fact]
-    public async Task DelegatedTenantlessPlatformAdmin_ShouldRemainBlocked_ForTenantScopedModuleFeatures()
+    public async Task DelegatedTenantlessPlatformUser_ShouldRemainBlocked_ForTenantScopedModuleFeatures()
     {
         var featureChecker = Substitute.For<IFeatureChecker>();
         var localizer = Substitute.For<ILocalizer>();
-        var currentUser = CreateDelegatedPlatformAdmin(contextTenantId: null);
+        var currentUser = CreateDelegatedPlatformUser(contextTenantId: null);
 
         var behavior = new FeatureCheckBehavior<
             GetWorkItemByIdQuery,
@@ -120,7 +120,7 @@ public sealed class FeatureCheckBehaviorTests
     }
 
     [Fact]
-    public async Task TenantBoundAdmin_WithoutTenantContext_ShouldRemainBlocked_ForMarketplaceEnabled()
+    public async Task TenantBoundUser_WithoutTenantContext_ShouldRemainBlocked_ForMarketplaceEnabled()
     {
         var featureChecker = Substitute.For<IFeatureChecker>();
         var localizer = Substitute.For<ILocalizer>();
@@ -129,9 +129,9 @@ public sealed class FeatureCheckBehaviorTests
         user.TenantId.Returns((Guid?)null);
         user.IsMembershipContext.Returns(false);
         user.IsAuthenticated.Returns(true);
-        user.IsAdmin.Returns(true);
-        user.IsSuperAdmin.Returns(false);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsOperationalUser.Returns(true);
+        user.IsSuperUser.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
 
         var behavior = new FeatureCheckBehavior<UpdateMarketplaceCommissionRateCommand, Result>(
             featureChecker,
