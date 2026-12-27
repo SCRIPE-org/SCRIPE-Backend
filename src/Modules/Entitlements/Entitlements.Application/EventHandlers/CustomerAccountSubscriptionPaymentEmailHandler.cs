@@ -16,15 +16,15 @@ using Microsoft.Extensions.Logging;
 namespace Entitlements.Application.EventHandlers;
 
 /// <summary>
-/// Handles <see cref="UserSubscriptionActivatedByPaymentEvent"/>: sends a tenant-branded payment
+/// Handles <see cref="CustomerAccountSubscriptionActivatedByPaymentEvent"/>: sends a tenant-branded payment
 /// confirmation email with a synchronous PDF receipt generated via <see cref="IDocumentGenerationService"/>
 /// to the end user who subscribed.
 ///
 /// This email is sent FROM the tenant TO their end user; all branding comes from tenant settings
 /// with zero platform references for non-internal tenants. Failures are logged and never crash the payment flow.
 /// </summary>
-public sealed partial class UserSubscriptionPaymentEmailHandler
-    : IDomainEventHandler<UserSubscriptionActivatedByPaymentEvent>
+public sealed partial class CustomerAccountSubscriptionPaymentEmailHandler
+    : IDomainEventHandler<CustomerAccountSubscriptionActivatedByPaymentEvent>
 {
     private const string DefaultPrimary = "#C6FF00";
     private const string DefaultSecondary = "#3F4347";
@@ -35,30 +35,30 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
 
     private static readonly double InkLuminance = RelativeLuminance(0x0D, 0x0D, 0x0E);
 
-    private readonly ICustomerAccountInfoResolver _userInfoResolver;
+    private readonly ICustomerAccountInfoResolver _customerAccountInfoResolver;
     private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly ITenantPlanRepository _planRepo;
     private readonly IEmailSender _emailSender;
     private readonly ITenantUrlResolver _urlResolver;
     private readonly ICurrentUser _currentUser;
     private readonly IDocumentGenerationService _documentGenerationService;
-    private readonly ILogger<UserSubscriptionPaymentEmailHandler> _logger;
+    private readonly ILogger<CustomerAccountSubscriptionPaymentEmailHandler> _logger;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="UserSubscriptionPaymentEmailHandler"/>.
+    /// Initializes a new instance of <see cref="CustomerAccountSubscriptionPaymentEmailHandler"/>.
     /// </summary>
-    public UserSubscriptionPaymentEmailHandler(
-        ICustomerAccountInfoResolver userInfoResolver,
+    public CustomerAccountSubscriptionPaymentEmailHandler(
+        ICustomerAccountInfoResolver customerAccountInfoResolver,
         ITenantInfoResolver tenantInfoResolver,
         ITenantPlanRepository planRepo,
         IEmailSender emailSender,
         ITenantUrlResolver urlResolver,
         ICurrentUser currentUser,
         IDocumentGenerationService documentGenerationService,
-        ILogger<UserSubscriptionPaymentEmailHandler> logger
+        ILogger<CustomerAccountSubscriptionPaymentEmailHandler> logger
     )
     {
-        _userInfoResolver = userInfoResolver;
+        _customerAccountInfoResolver = customerAccountInfoResolver;
         _tenantInfoResolver = tenantInfoResolver;
         _planRepo = planRepo;
         _emailSender = emailSender;
@@ -70,7 +70,7 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
 
     /// <inheritdoc />
     public async Task Handle(
-        DomainEventNotification<UserSubscriptionActivatedByPaymentEvent> notification,
+        DomainEventNotification<CustomerAccountSubscriptionActivatedByPaymentEvent> notification,
         CancellationToken ct
     )
     {
@@ -79,16 +79,16 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
         try
         {
             _logger.LogInformation(
-                "Processing subscription email for Sub {SubId} (User: {UserId}, Tenant: {TenantId})",
-                @event.UserSubscriptionId,
-                @event.UserId,
+                "Processing subscription email for Sub {SubId} (CustomerAccount: {CustomerAccountId}, Tenant: {TenantId})",
+                @event.CustomerAccountSubscriptionId,
+                @event.CustomerAccountId,
                 @event.TenantId
             );
 
-            var userInfo = await _userInfoResolver.GetByIdAsync(@event.UserId, ct);
-            if (userInfo == null || string.IsNullOrWhiteSpace(userInfo.Email))
+            var customerAccountInfo = await _customerAccountInfoResolver.GetByIdAsync(@event.CustomerAccountId, ct);
+            if (customerAccountInfo == null || string.IsNullOrWhiteSpace(customerAccountInfo.Email))
             {
-                _logger.LogWarning("No email for User {UserId}, skipping", @event.UserId);
+                _logger.LogWarning("No email for CustomerAccount {CustomerAccountId}, skipping", @event.CustomerAccountId);
                 return;
             }
 
@@ -118,7 +118,7 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
             );
 
             var receiptNumber =
-                $"RCT-{DateTime.UtcNow:yyyyMMdd}-{@event.UserSubscriptionId.ToString()[..8].ToUpperInvariant()}";
+                $"RCT-{DateTime.UtcNow:yyyyMMdd}-{@event.CustomerAccountSubscriptionId.ToString()[..8].ToUpperInvariant()}";
             var currency = @event.Currency.ToUpperInvariant();
             var amountFormatted = $"{@event.AmountPaid:N2}";
             var paymentDate = DateTime.UtcNow;
@@ -153,8 +153,8 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
                 var receiptModel = EntitlementsTransactionalDocumentMapper.BuildPaymentReceiptModel(
                     receiptNumber: receiptNumber,
                     paymentDateUtc: paymentDate,
-                    userName: userInfo.Name,
-                    userEmail: userInfo.Email,
+                    userName: customerAccountInfo.Name,
+                    userEmail: customerAccountInfo.Email,
                     issuerBrandName: brandName,
                     tenantCode: tenantCode,
                     tenantCountryCode: tenantInfo?.CountryCode,
@@ -188,7 +188,7 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
                 {
                     _logger.LogWarning(
                         "PDF generation failed for Sub {SubId}: {ErrorCode} - {ErrorMessage}",
-                        @event.UserSubscriptionId,
+                        @event.CustomerAccountSubscriptionId,
                         pdfResult.Error.Code,
                         pdfResult.Error.Message
                     );
@@ -199,7 +199,7 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
                 _logger.LogWarning(
                     pdfEx,
                     "PDF generation failed for Sub {SubId}",
-                    @event.UserSubscriptionId
+                    @event.CustomerAccountSubscriptionId
                 );
             }
 
@@ -216,7 +216,7 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
             );
 
             var body = BuildConfirmationEmail(
-                userInfo.Name,
+                customerAccountInfo.Name,
                 brand,
                 planName,
                 billingCycleDisplay,
@@ -237,7 +237,7 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
             await _emailSender
                 .ForRole(EmailSenderRole.Billing)
                 .SendEmailAsync(
-                    recipient: userInfo.Email,
+                    recipient: customerAccountInfo.Email,
                     subject: subject,
                     body: body,
                     cc: null,
@@ -248,7 +248,7 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
 
             _logger.LogInformation(
                 "Subscription email sent for subscription {SubscriptionId} (Receipt: {Receipt})",
-                @event.UserSubscriptionId,
+                @event.CustomerAccountSubscriptionId,
                 receiptNumber
             );
         }
@@ -257,7 +257,7 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
             _logger.LogError(
                 ex,
                 "Failed subscription email for Sub {SubId}",
-                @event.UserSubscriptionId
+                @event.CustomerAccountSubscriptionId
             );
         }
     }

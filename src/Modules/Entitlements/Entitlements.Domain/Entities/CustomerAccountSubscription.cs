@@ -6,14 +6,14 @@ namespace Entitlements.Domain.Entities;
 /// <summary>
 /// A customer account's subscription to a Tenant-defined plan (Tier 2).
 ///
-/// Module boundary rule: UserId is a plain Guid (no navigation property to Identity.CustomerAccount).
+/// Module boundary rule: CustomerAccountId is a plain Guid (no navigation property to Identity.CustomerAccount).
 /// The Entitlements module NEVER references Identity entities directly —
 /// cross-module data flows through Core interfaces only.
 /// Same pattern as how TenantSubscription holds Guid TenantId without a FK nav prop.
 /// </summary>
 /// <remarks>
-/// <strong>Intentional Immutability:</strong> UserSubscriptions are immutable after creation.
-/// Admins Cancel the existing record and Create a new one (Cancel + Replace flow).
+/// <strong>Intentional Immutability:</strong> CustomerAccountSubscriptions are immutable after creation.
+/// Users Cancel the existing record and Create a new one (Cancel + Replace flow).
 /// This preserves a clean audit trail, avoids mid-cycle plan/pricing confusion,
 /// and aligns with external payment processor billing semantics.
 /// The frontend therefore shows only View / Cancel / Renew actions — no Edit form.
@@ -25,28 +25,28 @@ namespace Entitlements.Domain.Entities;
 /// dedicated Finance module.
 /// </remarks>
 /// <summary>
-/// Represents the UserSubscription type.
+/// Represents the CustomerAccountSubscription type.
 /// </summary>
-public class UserSubscription : AuditableEntity<Guid>
+public class CustomerAccountSubscription : AuditableEntity<Guid>
 {
     /// <summary>
-    /// Identity.CustomerAccount.Id. D5 retains the commercial UserSubscription aggregate and
-    /// its persisted UserId column until a separate commercial migration is authorized.
+    /// Identity.CustomerAccount.Id identifies the billing subject.
+    /// The operational user is never the subscription owner.
     /// Plain Guid — no EF navigation property to preserve module boundary.
     /// </summary>
-    public Guid UserId { get; set; }
+    public Guid CustomerAccountId { get; set; }
 
     /// <summary>
-    /// The tenant whose plan the user subscribed to.
+    /// The tenant whose plan the customer account subscribed to.
     /// Used for tenant-scoped queries and data isolation.
     /// </summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>The plan the user is subscribed to.</summary>
+    /// <summary>The plan the customer account is subscribed to.</summary>
     public Guid TenantPlanId { get; set; }
 
     /// <summary>Current lifecycle status of this subscription.</summary>
-    public UserSubscriptionStatus Status { get; set; } = UserSubscriptionStatus.Active;
+    public CustomerAccountSubscriptionStatus Status { get; set; } = CustomerAccountSubscriptionStatus.Active;
 
     /// <summary>When the subscription became active (after trial if applicable).</summary>
     public DateTime StartedAt { get; set; } = DateTime.UtcNow;
@@ -74,7 +74,7 @@ public class UserSubscription : AuditableEntity<Guid>
     [MaxLength(255)]
     public string? ExternalRef { get; set; }
 
-    /// <summary>Admin notes about this subscription (internal only).</summary>
+    /// <summary>User notes about this subscription (internal only).</summary>
     [MaxLength(1000)]
     public new string? Notes { get; set; }
 
@@ -124,7 +124,7 @@ public class UserSubscription : AuditableEntity<Guid>
 
     // â”€â”€ Self-Service â”€â”€
 
-    /// <summary>Whether this subscription was created via self-service (true) or admin assignment (false).</summary>
+    /// <summary>Whether this subscription was created via self-service (true) or user assignment (false).</summary>
     public bool IsSelfService { get; set; }
 
     // â”€â”€ Navigation â”€â”€
@@ -138,9 +138,9 @@ public class UserSubscription : AuditableEntity<Guid>
 
     /// <summary>True if subscription status is Active, Trial, or Free.</summary>
     public new bool IsActive =>
-        Status == UserSubscriptionStatus.Active
-        || Status == UserSubscriptionStatus.Trial
-        || Status == UserSubscriptionStatus.Free;
+        Status == CustomerAccountSubscriptionStatus.Active
+        || Status == CustomerAccountSubscriptionStatus.Trial
+        || Status == CustomerAccountSubscriptionStatus.Free;
 
     /// <summary>True if subscription expires within the next 7 days.</summary>
     public bool IsExpiringSoon =>

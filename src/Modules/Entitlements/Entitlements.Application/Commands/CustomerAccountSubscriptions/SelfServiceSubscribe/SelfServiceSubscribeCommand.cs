@@ -3,10 +3,10 @@ using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
-using Entitlements.Application.Commands.UserSubscriptions.SelfServiceSubscribe;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions.SelfServiceSubscribe;
 using Entitlements.Application.DTOs;
 
-namespace Entitlements.Application.Commands.UserSubscriptions.SelfServiceSubscribe;
+namespace Entitlements.Application.Commands.CustomerAccountSubscriptions.SelfServiceSubscribe;
 
 /// <summary>
 /// Self-service subscription: end-user subscribes to a tenant plan via Stripe Connect checkout.
@@ -21,5 +21,5 @@ public sealed record SelfServiceSubscribeCommand(
 ) : ICommand<string>, IInvalidatesCache, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
-    public string[] CachePrefixesToInvalidate => ["UserSubscriptions:"];
+    public string[] CachePrefixesToInvalidate => ["CustomerAccountSubscriptions:"];
 }

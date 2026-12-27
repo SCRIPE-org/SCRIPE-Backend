@@ -4,16 +4,16 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
-using Entitlements.Application.Commands.UserSubscriptions.SelfServiceSubscribe;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions.SelfServiceSubscribe;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
-namespace Entitlements.Application.Commands.UserSubscriptions.SelfServiceSubscribe;
+namespace Entitlements.Application.Commands.CustomerAccountSubscriptions.SelfServiceSubscribe;
 
 /// <summary>
 /// Self-service subscribe handler: end-user subscribes to a tenant plan.
-/// Creates a UserSubscription in PendingPayment status.
+/// Creates a CustomerAccountSubscription in PendingPayment status.
 /// The subscription is activated by the Connect webhook handler after Stripe payment succeeds.
 ///
 /// Flow:
@@ -26,7 +26,7 @@ public sealed class SelfServiceSubscribeCommandHandler
     : IRequestHandler<SelfServiceSubscribeCommand, Result<string>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IUserSubscriptionRepository _subs;
+    private readonly ICustomerAccountSubscriptionRepository _subs;
     private readonly ITenantPlanRepository _plans;
     private readonly IIdEncryptionService _enc;
     private readonly IEntitlementsUnitOfWork _uow;
@@ -35,7 +35,7 @@ public sealed class SelfServiceSubscribeCommandHandler
 
     public SelfServiceSubscribeCommandHandler(
         ICurrentUser currentUser,
-        IUserSubscriptionRepository subs,
+        ICustomerAccountSubscriptionRepository subs,
         ITenantPlanRepository plans,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork uow,
@@ -108,7 +108,7 @@ public sealed class SelfServiceSubscribeCommandHandler
         {
             if (
                 pendingExisting.TenantId != request.TenantId
-                || pendingExisting.UserId != request.CustomerAccountId
+                || pendingExisting.CustomerAccountId != request.CustomerAccountId
             )
                 return Error.Unauthorized(ErrorCodes.Unauthorized, "Invalid subscription owner.");
 
@@ -143,14 +143,14 @@ public sealed class SelfServiceSubscribeCommandHandler
 
         var now = DateTime.UtcNow;
 
-        var sub = new UserSubscription
+        var sub = new CustomerAccountSubscription
         {
             Id = Guid.NewGuid(),
-            UserId = request.CustomerAccountId,
+            CustomerAccountId = request.CustomerAccountId,
             TenantId = request.TenantId,
             TenantPlanId = plan.Id,
             TenantPlanVersionNumber = plan.CurrentVersion > 0 ? plan.CurrentVersion : null,
-            Status = UserSubscriptionStatus.PendingPayment,
+            Status = CustomerAccountSubscriptionStatus.PendingPayment,
             StartedAt = now,
             ExpiresAt = null, // Set on activation by webhook
             IsAutoRenew =
@@ -164,7 +164,7 @@ public sealed class SelfServiceSubscribeCommandHandler
         await _uow.SaveChangesAsync(ct);
 
         _logger.LogInformation(
-            "UserSubscription {Id} created with PendingPayment status for customer account {CustomerAccountId} on Plan {PlanName} ({BillingCycle})",
+            "CustomerAccountSubscription {Id} created with PendingPayment status for customer account {CustomerAccountId} on Plan {PlanName} ({BillingCycle})",
             sub.Id,
             request.CustomerAccountId,
             request.PlanName,

@@ -3,36 +3,36 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Entitlements.Application.DTOs;
-using Entitlements.Application.Queries.UserSubscriptions.GetUserSubscriptions;
+using Entitlements.Application.Queries.CustomerAccountSubscriptions.GetCustomerAccountSubscriptions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
-namespace Entitlements.Application.Queries.UserSubscriptions.GetUserSubscriptions;
+namespace Entitlements.Application.Queries.CustomerAccountSubscriptions.GetCustomerAccountSubscriptions;
 
 /// <summary>
-/// Executes read operations to resolve the <see cref="GetUserSubscriptions"/> query.
+/// Executes read operations to resolve the <see cref="GetCustomerAccountSubscriptions"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
-public sealed class GetUserSubscriptionsQueryHandler
-    : IRequestHandler<GetUserSubscriptionsQuery, Result<PagedResult<UserSubscriptionListResponse>>>
+public sealed class GetCustomerAccountSubscriptionsQueryHandler
+    : IRequestHandler<GetCustomerAccountSubscriptionsQuery, Result<PagedResult<CustomerAccountSubscriptionListResponse>>>
 {
-    private readonly IUserSubscriptionRepository _subs;
+    private readonly ICustomerAccountSubscriptionRepository _subs;
     private readonly IIdEncryptionService _enc;
-    private readonly ICustomerAccountInfoResolver _userInfo;
+    private readonly ICustomerAccountInfoResolver _customerAccountInfo;
 
-    public GetUserSubscriptionsQueryHandler(
-        IUserSubscriptionRepository subs,
+    public GetCustomerAccountSubscriptionsQueryHandler(
+        ICustomerAccountSubscriptionRepository subs,
         IIdEncryptionService enc,
-        ICustomerAccountInfoResolver userInfo
+        ICustomerAccountInfoResolver customerAccountInfo
     )
     {
         _subs = subs;
         _enc = enc;
-        _userInfo = userInfo;
+        _customerAccountInfo = customerAccountInfo;
     }
 
-    public async Task<Result<PagedResult<UserSubscriptionListResponse>>> Handle(
-        GetUserSubscriptionsQuery request,
+    public async Task<Result<PagedResult<CustomerAccountSubscriptionListResponse>>> Handle(
+        GetCustomerAccountSubscriptionsQuery request,
         CancellationToken ct
     )
     {
@@ -42,10 +42,10 @@ public sealed class GetUserSubscriptionsQueryHandler
         var tenantId = decryptedTenantId.Value;
         var pageSize = Math.Min(request.PageSize, 100);
 
-        UserSubscriptionStatus? statusFilter = null;
+        CustomerAccountSubscriptionStatus? statusFilter = null;
         if (
             !string.IsNullOrWhiteSpace(request.Status)
-            && Enum.TryParse<UserSubscriptionStatus>(request.Status, true, out var parsed)
+            && Enum.TryParse<CustomerAccountSubscriptionStatus>(request.Status, true, out var parsed)
         )
             statusFilter = parsed;
 
@@ -69,18 +69,18 @@ public sealed class GetUserSubscriptionsQueryHandler
         );
 
         // Batch-resolve user display names (avoids N+1 queries)
-        var userIds = items.Select(s => s.UserId).Distinct();
-        var userInfoMap = await _userInfo.GetByIdsAsync(userIds, ct);
+        var customerAccountIds = items.Select(s => s.CustomerAccountId).Distinct();
+        var customerAccountInfoMap = await _customerAccountInfo.GetByIdsAsync(customerAccountIds, ct);
 
         var responses = items
             .Select(s =>
             {
-                userInfoMap.TryGetValue(s.UserId, out var userInfo);
-                return new UserSubscriptionListResponse(
+                customerAccountInfoMap.TryGetValue(s.CustomerAccountId, out var customerAccountInfo);
+                return new CustomerAccountSubscriptionListResponse(
                     Id: _enc.Encrypt(s.Id),
-                    UserId: _enc.Encrypt(s.UserId),
-                    UserName: userInfo?.Name,
-                    UserEmail: userInfo?.Email,
+                    CustomerAccountId: _enc.Encrypt(s.CustomerAccountId),
+                    CustomerAccountName: customerAccountInfo?.Name,
+                    CustomerAccountEmail: customerAccountInfo?.Email,
                     TenantPlanId: _enc.Encrypt(s.TenantPlanId),
                     PlanName: s.TenantPlan?.Name ?? string.Empty,
                     Status: s.Status.ToString(),
@@ -96,7 +96,7 @@ public sealed class GetUserSubscriptionsQueryHandler
             })
             .ToList();
 
-        return new PagedResult<UserSubscriptionListResponse>(
+        return new PagedResult<CustomerAccountSubscriptionListResponse>(
             responses,
             total,
             request.Page,

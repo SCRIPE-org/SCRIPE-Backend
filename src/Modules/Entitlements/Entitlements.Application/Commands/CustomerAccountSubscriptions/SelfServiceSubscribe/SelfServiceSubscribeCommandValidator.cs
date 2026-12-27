@@ -1,6 +1,6 @@
 using FluentValidation;
 
-namespace Entitlements.Application.Commands.UserSubscriptions.SelfServiceSubscribe;
+namespace Entitlements.Application.Commands.CustomerAccountSubscriptions.SelfServiceSubscribe;
 
 /// <summary>
 /// Validator for SelfServiceSubscribeCommand.

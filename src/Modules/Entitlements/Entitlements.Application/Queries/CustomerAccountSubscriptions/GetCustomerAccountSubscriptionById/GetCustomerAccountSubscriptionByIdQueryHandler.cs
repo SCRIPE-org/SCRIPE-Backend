@@ -3,39 +3,39 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Entitlements.Application.DTOs;
-using Entitlements.Application.Queries.UserSubscriptions.GetUserSubscriptionById;
+using Entitlements.Application.Queries.CustomerAccountSubscriptions.GetCustomerAccountSubscriptionById;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
-namespace Entitlements.Application.Queries.UserSubscriptions.GetUserSubscriptionById;
+namespace Entitlements.Application.Queries.CustomerAccountSubscriptions.GetCustomerAccountSubscriptionById;
 
 /// <summary>
-/// Executes read operations to resolve the <see cref="GetUserSubscriptionById"/> query.
+/// Executes read operations to resolve the <see cref="GetCustomerAccountSubscriptionById"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
-public sealed class GetUserSubscriptionByIdQueryHandler
-    : IRequestHandler<GetUserSubscriptionByIdQuery, Result<UserSubscriptionResponse>>
+public sealed class GetCustomerAccountSubscriptionByIdQueryHandler
+    : IRequestHandler<GetCustomerAccountSubscriptionByIdQuery, Result<CustomerAccountSubscriptionResponse>>
 {
-    private readonly IUserSubscriptionRepository _subs;
+    private readonly ICustomerAccountSubscriptionRepository _subs;
     private readonly IIdEncryptionService _enc;
     private readonly ILocalizer _l;
-    private readonly ICustomerAccountInfoResolver _userInfo;
+    private readonly ICustomerAccountInfoResolver _customerAccountInfo;
 
-    public GetUserSubscriptionByIdQueryHandler(
-        IUserSubscriptionRepository subs,
+    public GetCustomerAccountSubscriptionByIdQueryHandler(
+        ICustomerAccountSubscriptionRepository subs,
         IIdEncryptionService enc,
         ILocalizer localizer,
-        ICustomerAccountInfoResolver userInfo
+        ICustomerAccountInfoResolver customerAccountInfo
     )
     {
         _subs = subs;
         _enc = enc;
         _l = localizer;
-        _userInfo = userInfo;
+        _customerAccountInfo = customerAccountInfo;
     }
 
-    public async Task<Result<UserSubscriptionResponse>> Handle(
-        GetUserSubscriptionByIdQuery request,
+    public async Task<Result<CustomerAccountSubscriptionResponse>> Handle(
+        GetCustomerAccountSubscriptionByIdQuery request,
         CancellationToken ct
     )
     {
@@ -56,20 +56,20 @@ public sealed class GetUserSubscriptionByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("subscription"));
 
         // Resolve user display name
-        var userBasicInfo = await _userInfo.GetByIdAsync(sub.UserId, ct);
+        var customerAccountBasicInfo = await _customerAccountInfo.GetByIdAsync(sub.CustomerAccountId, ct);
 
-        return MapToResponse(sub, userBasicInfo);
+        return MapToResponse(sub, customerAccountBasicInfo);
     }
 
-    private UserSubscriptionResponse MapToResponse(
-        UserSubscription sub,
-        CustomerAccountBasicInfo? userInfo
+    private CustomerAccountSubscriptionResponse MapToResponse(
+        CustomerAccountSubscription sub,
+        CustomerAccountBasicInfo? customerAccountInfo
     ) =>
         new(
             Id: _enc.Encrypt(sub.Id),
-            UserId: _enc.Encrypt(sub.UserId),
-            UserName: userInfo?.Name,
-            UserEmail: userInfo?.Email,
+            CustomerAccountId: _enc.Encrypt(sub.CustomerAccountId),
+            CustomerAccountName: customerAccountInfo?.Name,
+            CustomerAccountEmail: customerAccountInfo?.Email,
             TenantId: _enc.Encrypt(sub.TenantId),
             TenantPlanId: _enc.Encrypt(sub.TenantPlanId),
             PlanName: sub.TenantPlan?.Name ?? string.Empty,

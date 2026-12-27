@@ -2,41 +2,41 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Entitlements.Application.Commands.UserSubscriptions;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions;
 using Entitlements.Application.DTOs;
-using Entitlements.Application.Queries.UserSubscriptions.GetCurrentUserSubscription;
+using Entitlements.Application.Queries.CustomerAccountSubscriptions.GetCurrentCustomerAccountSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
-namespace Entitlements.Application.Queries.UserSubscriptions.GetCurrentUserSubscription;
+namespace Entitlements.Application.Queries.CustomerAccountSubscriptions.GetCurrentCustomerAccountSubscription;
 
 /// <summary>
-/// Executes read operations to resolve the <see cref="GetCurrentUserSubscriptionQuery"/> query.
+/// Executes read operations to resolve the <see cref="GetCurrentCustomerAccountSubscriptionQuery"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
-public sealed class GetCurrentUserSubscriptionQueryHandler
-    : IRequestHandler<GetCurrentUserSubscriptionQuery, Result<UserSubscriptionResponse?>>
+public sealed class GetCurrentCustomerAccountSubscriptionQueryHandler
+    : IRequestHandler<GetCurrentCustomerAccountSubscriptionQuery, Result<CustomerAccountSubscriptionResponse?>>
 {
-    private readonly IUserSubscriptionRepository _subs;
+    private readonly ICustomerAccountSubscriptionRepository _subs;
     private readonly IIdEncryptionService _enc;
     private readonly ICurrentUser _currentUser;
-    private readonly ICustomerAccountInfoResolver _userInfo;
+    private readonly ICustomerAccountInfoResolver _customerAccountInfo;
 
-    public GetCurrentUserSubscriptionQueryHandler(
-        IUserSubscriptionRepository subs,
+    public GetCurrentCustomerAccountSubscriptionQueryHandler(
+        ICustomerAccountSubscriptionRepository subs,
         IIdEncryptionService enc,
         ICurrentUser currentUser,
-        ICustomerAccountInfoResolver userInfo
+        ICustomerAccountInfoResolver customerAccountInfo
     )
     {
         _subs = subs;
         _enc = enc;
         _currentUser = currentUser;
-        _userInfo = userInfo;
+        _customerAccountInfo = customerAccountInfo;
     }
 
-    public async Task<Result<UserSubscriptionResponse?>> Handle(
-        GetCurrentUserSubscriptionQuery request,
+    public async Task<Result<CustomerAccountSubscriptionResponse?>> Handle(
+        GetCurrentCustomerAccountSubscriptionQuery request,
         CancellationToken ct
     )
     {
@@ -52,23 +52,23 @@ public sealed class GetCurrentUserSubscriptionQueryHandler
         var sub = await _subs.GetActiveForCustomerAccountAsync(customerAccountId, tenantId, ct);
 
         // Fallback: show PendingPayment subscription if no active one exists
-        // This gives the user immediate visibility after checkout while waiting for webhook
+        // This gives the customer immediate visibility after checkout while waiting for webhook
         sub ??= await _subs.GetPendingForCustomerAccountAsync(customerAccountId, tenantId, ct);
 
         if (sub == null)
-            return (UserSubscriptionResponse?)null;
+            return (CustomerAccountSubscriptionResponse?)null;
 
-        if (sub.TenantId != tenantId || sub.UserId != customerAccountId)
+        if (sub.TenantId != tenantId || sub.CustomerAccountId != customerAccountId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, "Invalid subscription owner.");
 
         // Resolve the customer account display name only after verifying ownership.
-        var userBasicInfo = await _userInfo.GetByIdAsync(sub.UserId, ct);
+        var customerAccountBasicInfo = await _customerAccountInfo.GetByIdAsync(sub.CustomerAccountId, ct);
 
-        return new UserSubscriptionResponse(
+        return new CustomerAccountSubscriptionResponse(
             Id: _enc.Encrypt(sub.Id),
-            UserId: _enc.Encrypt(sub.UserId),
-            UserName: userBasicInfo?.Name,
-            UserEmail: userBasicInfo?.Email,
+            CustomerAccountId: _enc.Encrypt(sub.CustomerAccountId),
+            CustomerAccountName: customerAccountBasicInfo?.Name,
+            CustomerAccountEmail: customerAccountBasicInfo?.Email,
             TenantId: _enc.Encrypt(sub.TenantId),
             TenantPlanId: _enc.Encrypt(sub.TenantPlanId),
             PlanName: sub.TenantPlan?.Name ?? string.Empty,
