@@ -17,7 +17,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     private sealed record GlobalSamlResolution(
         bool Handled,
         Result<SamlAuthResult>? ImmediateResult = null,
-        Guid? AdminId = null,
+        Guid? UserId = null,
         ExternalLogin? MatchedLogin = null,
         bool NeedsLink = false
     );
@@ -32,7 +32,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     {
         if (
             matchedLogin is not null
-            && provider.EnabledForAdmins
+            && provider.EnabledForOperationalUsers
             && _cache is not null
             && _idEncryption is not null
         )
@@ -42,17 +42,17 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 request.Subject,
                 ct
             );
-            var adminIds = prelinked
+            var userIds = prelinked
                 .Where(r => r.UserId.HasValue)
                 .Select(r => r.UserId!.Value)
                 .Distinct()
                 .ToList();
 
-            if (adminIds.Count > 1)
+            if (userIds.Count > 1)
             {
-                var admins = await _adminRepository.GetByIdsWithTenantAsync(adminIds, ct);
-                var active = await FilterAllowedWorkspaceAdminsAsync(
-                    admins,
+                var users = await _userRepository.GetByIdsWithTenantAsync(userIds, ct);
+                var active = await FilterAllowedWorkspaceUsersAsync(
+                    users,
                     provider.TenantId,
                     provider.Slug,
                     request.TargetTenantId,
@@ -64,7 +64,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                     var chosenLogin = prelinked.First(r => r.UserId == chosen.Id);
                     return new GlobalSamlResolution(
                         true,
-                        AdminId: chosen.Id,
+                        UserId: chosen.Id,
                         MatchedLogin: chosenLogin
                     );
                 }
@@ -82,7 +82,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                     return new GlobalSamlResolution(true, ImmediateResult: selection);
                 }
 
-                if (admins.Any(a => a.IsActive && a.IsAccountActivated && !a.IsDeleted))
+                if (users.Any(a => a.IsActive && a.IsAccountActivated && !a.IsDeleted))
                 {
                     return new GlobalSamlResolution(
                         true,
@@ -96,39 +96,39 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             return new GlobalSamlResolution(false);
         }
 
-        if (matchedLogin is not null || !provider.EnabledForAdmins)
+        if (matchedLogin is not null || !provider.EnabledForOperationalUsers)
             return new GlobalSamlResolution(false);
 
         if (request.TargetTenantId.HasValue)
         {
-            var scopedAdmin = await _adminRepository.GetByEmailAsync(
+            var scopedUser = await _userRepository.GetByEmailAsync(
                 email,
                 request.TargetTenantId.Value,
                 ct
             );
-            if (scopedAdmin is null)
+            if (scopedUser is null)
                 return new GlobalSamlResolution(false);
 
-            return await EvaluateCandidateAsync(provider, request, email, scopedAdmin, ct);
+            return await EvaluateCandidateAsync(provider, request, email, scopedUser, ct);
         }
 
-        var crossTenant = await _adminRepository.FindByEmailAcrossTenantsAsync(email, ct);
+        var crossTenant = await _userRepository.FindByEmailAcrossTenantsAsync(email, ct);
         if (crossTenant.Count == 0)
         {
-            // Fallback preserves platform-admin lookups when FindByEmailAcrossTenantsAsync is unstubbed.
-            var platformAdmin = await _adminRepository.GetByEmailAsync(email, null, ct);
-            if (platformAdmin is null)
+            // Fallback preserves platform-user lookups when FindByEmailAcrossTenantsAsync is unstubbed.
+            var platformUser = await _userRepository.GetByEmailAsync(email, null, ct);
+            if (platformUser is null)
                 return new GlobalSamlResolution(false);
 
-            return await EvaluateCandidateAsync(provider, request, email, platformAdmin, ct);
+            return await EvaluateCandidateAsync(provider, request, email, platformUser, ct);
         }
 
-        var trusted = new List<(DomainUser Admin, ExternalLogin? Login, bool NeedsLink)>();
+        var trusted = new List<(DomainUser User, ExternalLogin? Login, bool NeedsLink)>();
         var sawSubjectMismatch = false;
 
         foreach (var candidate in crossTenant.Where(a => !a.IsDeleted))
         {
-            var existing = await FindAdminLoginAsync(candidate.Id, provider, ct);
+            var existing = await FindUserLoginAsync(candidate.Id, provider, ct);
             if (
                 existing is not null
                 && !string.Equals(existing.ProviderKey, request.Subject, StringComparison.Ordinal)
@@ -165,14 +165,14 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             var single = trusted[0];
             return new GlobalSamlResolution(
                 true,
-                AdminId: single.Admin.Id,
+                UserId: single.User.Id,
                 MatchedLogin: single.Login,
                 NeedsLink: single.NeedsLink
             );
         }
 
-        var activeMulti = await FilterAllowedWorkspaceAdminsAsync(
-            trusted.Select(t => t.Admin),
+        var activeMulti = await FilterAllowedWorkspaceUsersAsync(
+            trusted.Select(t => t.User),
             provider.TenantId,
             provider.Slug,
             targetTenantId: null,
@@ -190,10 +190,10 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
 
         if (activeMulti.Count == 1)
         {
-            var chosen = trusted.First(t => t.Admin.Id == activeMulti[0].Id);
+            var chosen = trusted.First(t => t.User.Id == activeMulti[0].Id);
             return new GlobalSamlResolution(
                 true,
-                AdminId: chosen.Admin.Id,
+                UserId: chosen.User.Id,
                 MatchedLogin: chosen.Login,
                 NeedsLink: chosen.NeedsLink
             );
@@ -238,7 +238,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        var existing = await FindAdminLoginAsync(candidate.Id, provider, ct);
+        var existing = await FindUserLoginAsync(candidate.Id, provider, ct);
         if (
             existing is not null
             && !string.Equals(existing.ProviderKey, request.Subject, StringComparison.Ordinal)
@@ -260,7 +260,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
 
         return new GlobalSamlResolution(
             true,
-            AdminId: candidate.Id,
+            UserId: candidate.Id,
             MatchedLogin: existing,
             NeedsLink: existing is null
         );

@@ -19,10 +19,10 @@ namespace Identity.Application.Commands.Auth;
 /// <c>(IdentityProviderId, ProviderKey)</c> (with a tenant-scoped legacy fallback for pre-migration rows); an account that
 /// already has a login for this provider with a different NameID is rejected (blocks subject-swap takeover).</item>
 /// <item>E-mail auto-linking is tenant-scoped (<c>IUserRepository.GetByEmailAsync(email, tenantId)</c>) and never sets both
-/// <c>AdminId</c> and <c>UserId</c>.</item>
-/// <item>Admin lockout, suspension, deactivation, hybrid IdP MFA trust and set-based <c>LastLoginAt</c> updates delegate to
+/// <c>UserId</c> and <c>UserId</c>.</item>
+/// <item>User lockout, suspension, deactivation, hybrid IdP MFA trust and set-based <c>LastLoginAt</c> updates delegate to
 /// the shared <see cref="IExternalUserSessionService"/> so SAML and OIDC security rules never drift.</item>
-/// <item><see cref="ExternalAuthPurposes.Link"/> attaches the identity to the admin recorded in the server-side ticket and
+/// <item><see cref="ExternalAuthPurposes.Link"/> attaches the identity to the user recorded in the server-side ticket and
 /// issues no tokens.</item>
 /// </list>
 /// </remarks>
@@ -32,11 +32,11 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     private const string TwoFactorSource = "saml";
 
     private readonly IExternalLoginRepository _externalLoginRepository;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
-    private readonly IExternalUserSessionService _adminSessionService;
+    private readonly IExternalUserSessionService _userSessionService;
     private readonly ITwoFactorPendingTicketService _twoFactorTickets;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdentityProviderRepository _idpRepository;
@@ -53,11 +53,11 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     /// </summary>
     public AuthenticateExternalSamlUserCommandHandler(
         IExternalLoginRepository externalLoginRepository,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
-        IExternalUserSessionService adminSessionService,
+        IExternalUserSessionService userSessionService,
         ITwoFactorPendingTicketService twoFactorTickets,
         IIdentityUnitOfWork unitOfWork,
         IIdentityProviderRepository idpRepository,
@@ -71,11 +71,11 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     )
     {
         _externalLoginRepository = externalLoginRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _customerAccountRepository = customerAccountRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
-        _adminSessionService = adminSessionService;
+        _userSessionService = userSessionService;
         _twoFactorTickets = twoFactorTickets;
         _unitOfWork = unitOfWork;
         _idpRepository = idpRepository;
@@ -109,7 +109,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         if (string.Equals(request.Purpose, ExternalAuthPurposes.Link, StringComparison.Ordinal))
             return await LinkAsync(provider, request, email, ct);
 
-        if (!provider.EnabledForAdmins && !provider.EnabledForCustomerAccounts)
+        if (!provider.EnabledForOperationalUsers && !provider.EnabledForCustomerAccounts)
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
@@ -136,8 +136,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        Guid? adminId = matchedLogin?.UserId;
-        Guid? userId = matchedLogin?.CustomerAccountId;
+        Guid? userId = matchedLogin?.UserId;
+        Guid? customerAccountId = matchedLogin?.CustomerAccountId;
         var needsLink = false;
 
         if (provider.TenantId is null)
@@ -157,29 +157,29 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
 
             if (globalResolution.Handled)
             {
-                adminId = globalResolution.AdminId;
+                userId = globalResolution.UserId;
                 matchedLogin = globalResolution.MatchedLogin;
                 needsLink = globalResolution.NeedsLink;
             }
         }
 
         // 2. Signature-validated, tenant-scoped e-mail auto-link when no subject link exists yet.
-        if (matchedLogin is null && !adminId.HasValue)
+        if (matchedLogin is null && !userId.HasValue)
         {
             if (email is null)
                 return NoLinkedAccount();
 
-            var existingAdmin =
-                provider.EnabledForAdmins && provider.TenantId.HasValue
-                    ? await _adminRepository.GetByEmailAsync(email, provider.TenantId, ct)
+            var existingUser =
+                provider.EnabledForOperationalUsers && provider.TenantId.HasValue
+                    ? await _userRepository.GetByEmailAsync(email, provider.TenantId, ct)
                     : null;
-            if (existingAdmin is not null)
+            if (existingUser is not null)
             {
-                var existingForAdmin = await FindAdminLoginAsync(existingAdmin.Id, provider, ct);
+                var existingForUser = await FindUserLoginAsync(existingUser.Id, provider, ct);
                 if (
-                    existingForAdmin is not null
+                    existingForUser is not null
                     && !string.Equals(
-                        existingForAdmin.ProviderKey,
+                        existingForUser.ProviderKey,
                         request.Subject,
                         StringComparison.Ordinal
                     )
@@ -191,13 +191,13 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                     );
                 }
 
-                adminId = existingAdmin.Id;
-                needsLink = existingForAdmin is null;
-                matchedLogin = existingForAdmin;
+                userId = existingUser.Id;
+                needsLink = existingForUser is null;
+                matchedLogin = existingForUser;
             }
             else if (provider.EnabledForCustomerAccounts)
             {
-                var (existingUser, userLookupError) =
+                var (existingCustomerAccount, userLookupError) =
                     await ExternalProviderTenantPolicy.ResolveCustomerAccountForAutoLinkAsync(
                         _customerAccountRepository,
                         _tenantRepository,
@@ -211,11 +211,11 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                     );
                 if (userLookupError is not null)
                     return Result.Failure<SamlAuthResult>(userLookupError);
-                if (existingUser is null)
+                if (existingCustomerAccount is null)
                     return NoLinkedAccount();
 
                 var existingForUser = await FindCustomerAccountLoginAsync(
-                    existingUser.Id,
+                    existingCustomerAccount.Id,
                     provider,
                     ct
                 );
@@ -233,7 +233,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                     );
                 }
 
-                userId = existingUser.Id;
+                customerAccountId = existingCustomerAccount.Id;
                 needsLink = existingForUser is null;
                 matchedLogin = existingForUser;
             }
@@ -247,8 +247,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             provider,
             request,
             email,
-            adminId,
             userId,
+            customerAccountId,
             matchedLogin,
             needsLink,
             ct

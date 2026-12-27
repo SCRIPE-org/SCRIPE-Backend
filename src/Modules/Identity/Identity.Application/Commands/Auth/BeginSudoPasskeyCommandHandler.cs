@@ -9,7 +9,7 @@ using Identity.Application.Services;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handles <see cref="BeginSudoPasskeyCommand"/> by issuing an admin-bound <c>"sudo"</c> WebAuthn challenge.
+/// Handles <see cref="BeginSudoPasskeyCommand"/> by issuing a user-bound <c>"sudo"</c> WebAuthn challenge.
 /// </summary>
 public sealed class BeginSudoPasskeyCommandHandler
     : IRequestHandler<BeginSudoPasskeyCommand, Result<PasskeyAuthenticationOptions>>
@@ -33,25 +33,25 @@ public sealed class BeginSudoPasskeyCommandHandler
     }
 
     /// <summary>
-    /// Creates an authenticated <c>"sudo"</c> passkey assertion challenge for the current admin.
+    /// Creates an authenticated <c>"sudo"</c> passkey assertion challenge for the current user.
     /// </summary>
     public async Task<Result<PasskeyAuthenticationOptions>> Handle(
         BeginSudoPasskeyCommand request,
         CancellationToken cancellationToken
     )
     {
-        if (!_currentUser.IsAdmin || _currentUser.Id is not Guid adminId || adminId == Guid.Empty)
+        if (!_currentUser.IsOperationalUser || _currentUser.Id is not Guid userId || userId == Guid.Empty)
         {
             return Error.Unauthorized(
                 ErrorCodes.NotAuthenticated,
                 IdentityLocalizationFallback.Get(
                     _l,
-                    "sudo.adminAuthRequired",
-                    "Administrator authentication is required."
+                    "sudo.userAuthRequired",
+                    "Operator authentication is required."
                 )
             );
         }
 
-        return await _sudoService.BeginPasskeyChallengeAsync(adminId, cancellationToken);
+        return await _sudoService.BeginPasskeyChallengeAsync(userId, cancellationToken);
     }
 }

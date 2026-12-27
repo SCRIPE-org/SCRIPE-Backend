@@ -25,5 +25,5 @@ public sealed record CompleteOidcWorkspaceSelectionCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when OIDC workspace selection completes.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate => ["Auth:", "User:", "AuthorizedNavigation:"];
 }

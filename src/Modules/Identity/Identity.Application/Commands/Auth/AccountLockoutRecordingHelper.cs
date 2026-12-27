@@ -42,8 +42,8 @@ internal static class AccountLockoutRecordingHelper
         return $"Account is locked due to multiple failed login attempts. Please try again after {minutes} minutes";
     }
 
-    public static async Task RecordAdminFailureAsync(
-        DomainUser admin,
+    public static async Task RecordUserFailureAsync(
+        DomainUser user,
         Guid? policyTenantId,
         string reason,
         ISecurityPolicyService? securityPolicyService,
@@ -62,26 +62,26 @@ internal static class AccountLockoutRecordingHelper
             ct
         );
 
-        var wasLocked = admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow;
-        admin.RecordFailedAttempt(maxAttempts, lockoutMinutes);
+        var wasLocked = user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow;
+        user.RecordFailedAttempt(maxAttempts, lockoutMinutes);
         await unitOfWork.SaveChangesAsync(ct);
 
         if (auditService is not null)
         {
-            var isLockedNow = admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow;
+            var isLockedNow = user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow;
             if (isLockedNow && !wasLocked)
             {
                 await auditService.LogSecurityEventAsync(
                     AuditEventTypes.AccountLocked,
-                    $"Admin '{admin.Username}' locked after {admin.FailedLoginAttempts} failed verification attempts",
+                    $"User '{user.Username}' locked after {user.FailedLoginAttempts} failed verification attempts",
                     ct
                 );
             }
 
             await auditService.LogLoginAttemptAsync(
-                admin.Username,
+                user.Username,
                 isSuccess: false,
-                isAdmin: true,
+                isOperationalUser: true,
                 errorMessage: isLockedNow ? "Account locked" : reason,
                 ct: ct
             );
@@ -127,7 +127,7 @@ internal static class AccountLockoutRecordingHelper
             await auditService.LogLoginAttemptAsync(
                 user.Username,
                 isSuccess: false,
-                isAdmin: false,
+                isOperationalUser: false,
                 errorMessage: isLockedNow ? "Account locked" : reason,
                 ct: ct
             );

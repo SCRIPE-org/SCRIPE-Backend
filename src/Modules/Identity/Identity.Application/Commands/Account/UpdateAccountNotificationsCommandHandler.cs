@@ -51,7 +51,7 @@ public sealed class UpdateAccountNotificationsCommandHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         if (_currentUser.IsImpersonating)
@@ -61,13 +61,13 @@ public sealed class UpdateAccountNotificationsCommandHandler
                 ErrorCodes.ImpersonationWriteForbidden,
                 string.IsNullOrWhiteSpace(msg)
                 || string.Equals(msg, "auth.impersonationWriteForbidden", StringComparison.Ordinal)
-                    ? "Account notification preferences cannot be modified while impersonating another admin."
+                    ? "Account notification preferences cannot be modified while impersonating another user."
                     : msg
             );
         }
 
         var p = request.Payload;
-        var existingPrefs = (await _prefRepository.GetByUserIdAsync(adminId, ct)) ?? [];
+        var existingPrefs = (await _prefRepository.GetByUserIdAsync(userId, ct)) ?? [];
 
         var expectedRowVersion = p.RowVersion ?? request.RowVersion;
         if (expectedRowVersion is { Length: > 0 })
@@ -88,7 +88,7 @@ public sealed class UpdateAccountNotificationsCommandHandler
         {
             await ApplyCategoryRulesAsync(
                 existingPrefs,
-                adminId,
+                userId,
                 p.CategoryRules,
                 quietStart,
                 quietEnd,
@@ -109,7 +109,7 @@ public sealed class UpdateAccountNotificationsCommandHandler
         {
             await UpsertChannelPrefAsync(
                 existingPrefs,
-                adminId,
+                userId,
                 NotificationCategory.Security,
                 NotificationChannel.InApp,
                 true,
@@ -159,7 +159,7 @@ public sealed class UpdateAccountNotificationsCommandHandler
 
     private async Task ApplyCategoryRulesAsync(
         IReadOnlyList<NotificationPreference> existingPrefs,
-        Guid adminId,
+        Guid userId,
         IReadOnlyList<AccountNotificationCategoryRuleDto> rules,
         TimeSpan? quietStart,
         TimeSpan? quietEnd,
@@ -174,7 +174,7 @@ public sealed class UpdateAccountNotificationsCommandHandler
             var isSecurity = cat == NotificationCategory.Security;
             await UpsertChannelPrefAsync(
                 existingPrefs,
-                adminId,
+                userId,
                 cat,
                 NotificationChannel.InApp,
                 isSecurity || rule.InAppEnabled,
@@ -184,7 +184,7 @@ public sealed class UpdateAccountNotificationsCommandHandler
             );
             await UpsertChannelPrefAsync(
                 existingPrefs,
-                adminId,
+                userId,
                 cat,
                 NotificationChannel.Email,
                 isSecurity || rule.EmailEnabled,
@@ -194,7 +194,7 @@ public sealed class UpdateAccountNotificationsCommandHandler
             );
             await UpsertChannelPrefAsync(
                 existingPrefs,
-                adminId,
+                userId,
                 cat,
                 NotificationChannel.SMS,
                 rule.SmsEnabled,
@@ -204,7 +204,7 @@ public sealed class UpdateAccountNotificationsCommandHandler
             );
             await UpsertChannelPrefAsync(
                 existingPrefs,
-                adminId,
+                userId,
                 cat,
                 NotificationChannel.Push,
                 rule.PushEnabled,
