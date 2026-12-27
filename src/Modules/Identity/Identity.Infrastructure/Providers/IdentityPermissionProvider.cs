@@ -18,7 +18,7 @@ public sealed partial class IdentityPermissionProvider : IModulePermissionProvid
     /// <returns>A read-only list of permission definitions.</returns>
     public IReadOnlyList<PermissionDefinition> GetPermissions() =>
         [
-            .. GetAdminAndRolePermissions(),
+            .. GetUserAndRolePermissions(),
             .. GetGroupAndTenantPermissions(),
             .. GetMenuAuditAnalyticsPermissions(),
             .. GetSystemAndAuthPermissions(),
