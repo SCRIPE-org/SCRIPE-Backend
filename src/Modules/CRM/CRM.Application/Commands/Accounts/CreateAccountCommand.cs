@@ -7,10 +7,10 @@ using CRM.Application.DTOs.Accounts;
 namespace CRM.Application.Commands.Accounts;
 
 /// <summary>
-/// Command to create a new commercial CRM Account linked to a PartyKernel organization.
+/// Command to create a new commercial CRM Account linked to a Contacts organization.
 /// </summary>
 public sealed record CreateAccountCommand(
-    string? PartyId,
+    string? CanonicalContactId,
     string? CommercialTierCode = null,
     string? PreferredCurrencyCode = null,
     string? CommercialNotes = null,

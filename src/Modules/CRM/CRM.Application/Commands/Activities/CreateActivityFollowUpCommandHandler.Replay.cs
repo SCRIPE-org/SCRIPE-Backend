@@ -108,7 +108,7 @@ public sealed partial class CreateActivityFollowUpCommandHandler
             LeadId: model.LeadId,
             AccountId: model.AccountId,
             OpportunityId: model.OpportunityId,
-            PartyId: model.PartyId,
+            CanonicalContactId: model.CanonicalContactId,
             ActivityKind: followUpActivity.ActivityKind,
             Summary: model.Summary,
             BodyText: model.BodyText,

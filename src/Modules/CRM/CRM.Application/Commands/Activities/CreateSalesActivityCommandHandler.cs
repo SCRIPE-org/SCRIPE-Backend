@@ -22,7 +22,7 @@ public sealed partial class CreateSalesActivityCommandHandler
 
     private readonly ICrmSalesActivityRepository _activityRepository;
     private readonly ICrmLeadRepository _leadRepository;
-    private readonly ICrmAccountPartyRefRepository _accountRepository;
+    private readonly ICrmAccountContactRefRepository _accountRepository;
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICRMUnitOfWork _unitOfWork;
@@ -37,7 +37,7 @@ public sealed partial class CreateSalesActivityCommandHandler
     public CreateSalesActivityCommandHandler(
         ICrmSalesActivityRepository activityRepository,
         ICrmLeadRepository leadRepository,
-        ICrmAccountPartyRefRepository accountRepository,
+        ICrmAccountContactRefRepository accountRepository,
         ICrmOpportunityRepository opportunityRepository,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICRMUnitOfWork unitOfWork,
@@ -86,7 +86,7 @@ public sealed partial class CreateSalesActivityCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.activities.create")
         )
         {
@@ -203,7 +203,7 @@ public sealed partial class CreateSalesActivityCommandHandler
             return flsErr;
         }
 
-        var (parentLeadId, parentAccountId, parentOppId, linkedPartyId) = parentsResult.Value;
+        var (parentLeadId, parentAccountId, parentOppId, linkedContactId) = parentsResult.Value;
 
         var actorDisplayName = _currentUser.Username ?? "CRM User";
         var utcNow = DateTime.UtcNow;
@@ -216,7 +216,7 @@ public sealed partial class CreateSalesActivityCommandHandler
             LeadId = parentLeadId,
             AccountId = parentAccountId,
             OpportunityId = parentOppId,
-            PartyId = linkedPartyId,
+            CanonicalContactId = linkedContactId,
             ActivityKind = kind,
             Summary = request.Summary.Trim(),
             BodyText = request.BodyText?.Trim(),
