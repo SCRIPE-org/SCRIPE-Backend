@@ -3,24 +3,24 @@ using Core.Application.Abstractions;
 namespace Core.Infrastructure.Services;
 
 /// <summary>
-/// No-op implementation of <see cref="IAdminPermissionCache"/> for non-Identity containers.
+/// No-op implementation of <see cref="IUserPermissionCache"/> for non-Identity containers.
 /// All methods return empty results — the permission system is only meaningful
-/// in the Identity module where the real <c>AdminPermissionCache</c> replaces this.
+/// in the Identity module where the real <c>UserPermissionCache</c> replaces this.
 /// </summary>
-public sealed class NullAdminPermissionCache : IAdminPermissionCache
+public sealed class NullUserPermissionCache : IUserPermissionCache
 {
     public Task<HashSet<string>> GetPermissionsAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     ) => Task.FromResult(new HashSet<string>());
 
     public Task<IReadOnlyList<string>> GetRolesAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     ) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
 
     public Task<IReadOnlyDictionary<string, List<string>>> GetRestrictedFieldsAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     ) =>
         Task.FromResult<IReadOnlyDictionary<string, List<string>>>(
@@ -28,12 +28,12 @@ public sealed class NullAdminPermissionCache : IAdminPermissionCache
         );
 
     public Task<IReadOnlyDictionary<string, string>> GetPermissionScopesAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     ) => Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
 
-    public Task<bool> GetIsSystemProtectedAdminAsync(
-        Guid adminId,
+    public Task<bool> GetIsSystemProtectedUserAsync(
+        Guid userId,
         CancellationToken ct = default
     ) => Task.FromResult(false);
 
@@ -44,19 +44,19 @@ public sealed class NullAdminPermissionCache : IAdminPermissionCache
     public Task<Guid?> GetDefaultTenantIdAsync(CancellationToken ct = default) =>
         Task.FromResult<Guid?>(null);
 
-    public bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions)
+    public bool TryGetCachedPermissions(Guid userId, out HashSet<string>? permissions)
     {
         permissions = null;
         return false;
     }
 
-    public bool TryGetCachedRoles(Guid adminId, out IReadOnlyList<string>? roles)
+    public bool TryGetCachedRoles(Guid userId, out IReadOnlyList<string>? roles)
     {
         roles = null;
         return false;
     }
 
-    public bool TryGetCachedIsSystemProtectedAdmin(Guid adminId, out bool isSystemProtected)
+    public bool TryGetCachedIsSystemProtectedUser(Guid userId, out bool isSystemProtected)
     {
         isSystemProtected = false;
         return false;
@@ -69,15 +69,15 @@ public sealed class NullAdminPermissionCache : IAdminPermissionCache
     }
 
     public void PrimeCache(
-        Guid adminId,
+        Guid userId,
         IReadOnlyList<string> roles,
         IReadOnlyList<string> permissions,
         IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
         IReadOnlyDictionary<string, string>? permissionScopes = null,
-        bool isSystemProtectedAdmin = false
+        bool isSystemProtectedUser = false
     ) { }
 
-    public void InvalidateAdmin(Guid adminId) { }
+    public void InvalidateUser(Guid userId) { }
 
     public void InvalidateByRole(Guid roleId) { }
 
