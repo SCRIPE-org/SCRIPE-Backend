@@ -113,8 +113,8 @@ public sealed class GetReservationOperationalDetailQueryHandler
                 reservation.RequestedStartUtc,
                 reservation.RequestedEndUtc,
                 reservation.Quantity,
-                _ids.Encrypt(reservation.CustomerPartyId),
-                _ids.Encrypt(reservation.PayerPartyId),
+                _ids.Encrypt(reservation.CustomerContactId),
+                _ids.Encrypt(reservation.PayerContactId),
                 reservation.PriceSnapshotId.HasValue
                     ? _ids.Encrypt(reservation.PriceSnapshotId.Value)
                     : null,

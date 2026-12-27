@@ -8,26 +8,26 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// T01 — creates the single <see cref="Venue.Domain.Entities.Reservation"/>
 /// row for a booking's entire lifecycle, in <see cref="Venue.Domain.Entities.ReservationStatus.Draft"/>
-/// (Decision Register D-01, 2026-08-07 changelog entry). <paramref name="BookerPartyId"/>/
-/// <paramref name="PayerPartyId"/> default to <paramref name="CustomerPartyId"/> when omitted —
+/// (Decision Register D-01, 2026-08-07 changelog entry). <paramref name="BookerContactId"/>/
+/// <paramref name="PayerContactId"/> default to <paramref name="CustomerContactId"/> when omitted —
 /// the common case where the customer books and pays for themself; pass them explicitly when the
-/// booker or payer is a distinct Party (Release 1 mandatory scenario: guardian and payer as
-/// different parties). When supplied, <paramref name="IdempotencyKey"/> binds this draft intent
+/// booker or payer is a distinct Contact (Release 1 mandatory scenario: guardian and payer as
+/// different contacts). When supplied, <paramref name="IdempotencyKey"/> binds this draft intent
 /// to one durable Venue receipt; reusing it with different draft data returns a conflict.
 /// </summary>
 /// <param name="ResourceId">Encrypted target resource identifier.</param>
-/// <param name="CustomerPartyId">Encrypted customer party identifier.</param>
-/// <param name="BookerPartyId">Optional encrypted booker party identifier; defaults to customer.</param>
-/// <param name="PayerPartyId">Optional encrypted payer party identifier; defaults to customer.</param>
+/// <param name="CustomerContactId">Encrypted customer contact identifier.</param>
+/// <param name="BookerContactId">Optional encrypted booker contact identifier; defaults to customer.</param>
+/// <param name="PayerContactId">Optional encrypted payer contact identifier; defaults to customer.</param>
 /// <param name="RequestedStartUtc">Requested reservation start timestamp in UTC.</param>
 /// <param name="RequestedEndUtc">Requested reservation end timestamp in UTC.</param>
 /// <param name="Quantity">Requested capacity quantity.</param>
 /// <param name="IdempotencyKey">Optional client idempotency key.</param>
 public sealed record CreateBookingDraftCommand(
     string ResourceId,
-    string CustomerPartyId,
-    string? BookerPartyId,
-    string? PayerPartyId,
+    string CustomerContactId,
+    string? BookerContactId,
+    string? PayerContactId,
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
     int Quantity,

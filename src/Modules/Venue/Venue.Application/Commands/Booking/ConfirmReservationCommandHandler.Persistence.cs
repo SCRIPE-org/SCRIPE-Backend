@@ -60,7 +60,7 @@ public sealed partial class ConfirmReservationCommandHandler
                             plan.PriceQuoteId.Value,
                             reservation.Id,
                             reservation.ResourceId,
-                            reservation.PayerPartyId,
+                            reservation.PayerContactId,
                             reservation.Quantity,
                             reservation.RequestedStartUtc,
                             reservation.RequestedEndUtc,

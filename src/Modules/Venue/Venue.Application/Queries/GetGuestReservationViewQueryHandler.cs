@@ -24,7 +24,7 @@ public sealed class GetGuestReservationViewQueryHandler
     private readonly IFacilityResourceProfileReader _profileReader;
     private readonly IFacilityRepository _facilityRepository;
     private readonly IVenueProfileRepository _venueProfileRepository;
-    private readonly IContactReader _partyReader;
+    private readonly IContactReader _contactReader;
     private readonly IFinanceReservationSummaryReader? _financeReader;
     private readonly ICommercialCapabilityResolver? _capabilityResolver;
     private readonly IFeatureChecker? _featureChecker;
@@ -40,7 +40,7 @@ public sealed class GetGuestReservationViewQueryHandler
         IFacilityResourceProfileReader profileReader,
         IFacilityRepository facilityRepository,
         IVenueProfileRepository venueProfileRepository,
-        IContactReader partyReader,
+        IContactReader contactReader,
         ILogger<GetGuestReservationViewQueryHandler> logger,
         ILocalizer localizer,
         IFinanceReservationSummaryReader? financeReader = null,
@@ -54,7 +54,7 @@ public sealed class GetGuestReservationViewQueryHandler
         _profileReader = profileReader;
         _facilityRepository = facilityRepository;
         _venueProfileRepository = venueProfileRepository;
-        _partyReader = partyReader;
+        _contactReader = contactReader;
         _financeReader = financeReader;
         _capabilityResolver = capabilityResolver;
         _featureChecker = featureChecker;
@@ -70,7 +70,7 @@ public sealed class GetGuestReservationViewQueryHandler
         IFacilityResourceProfileReader profileReader,
         IFacilityRepository facilityRepository,
         IVenueProfileRepository venueProfileRepository,
-        IContactReader partyReader,
+        IContactReader contactReader,
         IFinanceReservationSummaryReader? financeReader,
         ILogger<GetGuestReservationViewQueryHandler> logger,
         ILocalizer localizer
@@ -82,7 +82,7 @@ public sealed class GetGuestReservationViewQueryHandler
             profileReader,
             facilityRepository,
             venueProfileRepository,
-            partyReader,
+            contactReader,
             logger,
             localizer,
             financeReader
@@ -164,12 +164,12 @@ public sealed class GetGuestReservationViewQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l["guest.linkNotFoundOrExpired"]);
         }
 
-        var partyResult = await _partyReader.GetByIdAsync(
+        var contactResult = await _contactReader.GetByIdAsync(
             session.TenantId,
-            reservation.CustomerPartyId,
+            reservation.CustomerContactId,
             ct
         );
-        var customerName = partyResult.IsSuccess ? partyResult.Value.DisplayName : null;
+        var customerName = contactResult.IsSuccess ? contactResult.Value.DisplayName : null;
 
         var financialSummary = await GuestFinancialSummaryResolver.ResolveAsync(
             session.TenantId,

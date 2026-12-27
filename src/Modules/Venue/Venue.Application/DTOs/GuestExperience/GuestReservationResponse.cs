@@ -3,7 +3,7 @@ namespace Venue.Application.DTOs;
 /// <summary>
 /// Public guest reservation view response.
 /// Contains only customer-permitted operational and presentation data.
-/// Strictly excludes tenant internal IDs, party IDs, staff notes, and pricing rules.
+/// Strictly excludes tenant internal IDs, contact IDs, staff notes, and pricing rules.
 /// </summary>
 public sealed record GuestReservationResponse(
     string ReservationNumber,
