@@ -15,7 +15,7 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="ConfirmCustomerAccount2FACommand"/> command.
-/// Enforces feature gates, account lockout/replay/time-step guards, per-user concurrency locking,
+/// Enforces feature gates, account lockout/replay/time-step guards, per-account concurrency locking,
 /// and security audit logging aligned with <see cref="Confirm2FACommandHandler"/>.
 /// </summary>
 public sealed class ConfirmCustomerAccount2FACommandHandler
@@ -64,7 +64,7 @@ public sealed class ConfirmCustomerAccount2FACommandHandler
     }
 
     /// <summary>
-    /// Handles confirming user two-factor authentication enrollment.
+    /// Confirms two-factor authentication enrollment for a customer account.
     /// </summary>
     public async Task<Result<bool>> Handle(
         ConfirmCustomerAccount2FACommand request,
@@ -201,7 +201,7 @@ public sealed class ConfirmCustomerAccount2FACommandHandler
                 JsonSerializer.Serialize(
                     new
                     {
-                        UserId = customerAccount.Id,
+                        CustomerAccountId = customerAccount.Id,
                         Username = customerAccount.Username,
                         Stage = "Confirmed",
                     }

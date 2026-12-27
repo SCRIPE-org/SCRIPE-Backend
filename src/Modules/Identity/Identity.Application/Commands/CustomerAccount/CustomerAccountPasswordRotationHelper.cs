@@ -161,7 +161,7 @@ internal static class CustomerAccountPasswordRotationHelper
         var auditDetail = JsonSerializer.Serialize(
             new
             {
-                UserId = customerAccount.Id,
+                CustomerAccountId = customerAccount.Id,
                 Username = customerAccount.Username,
                 Method = kind.ToString(),
             }

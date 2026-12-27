@@ -151,7 +151,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
         var auditDetail = JsonSerializer.Serialize(
             new
             {
-                UserId = customerAccount.Id,
+                CustomerAccountId = customerAccount.Id,
                 TenantId = customerAccount.TenantId,
                 Method = "otp",
             }

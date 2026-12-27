@@ -267,12 +267,12 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
     }
 
     [Fact]
-    public async Task ChangeAndForceUserPassword_ShouldEnforceLockoutAndRotateIntoMfaEnroll()
+    public async Task ChangeAndForceCustomerAccountPassword_ShouldEnforceLockoutAndRotateIntoMfaEnroll()
     {
         SetupCommonDefaults();
         var customerAccountId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = customerAccountId,
             TenantId = tenantId,
@@ -285,7 +285,9 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             Tenant = new Tenant { Id = tenantId, IsActive = true },
         };
         _currentUser.Id.Returns(customerAccountId);
-        _customerAccountRepo.GetByIdTrackedWithTenantAsync(customerAccountId, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepo
+            .GetByIdTrackedWithTenantAsync(customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
         _hasher.Verify("bad-pw", "uh").Returns(false);
 
         var changeHandler = new ChangeCustomerAccountPasswordCommandHandler(
@@ -308,7 +310,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
         );
         badPw.IsFailure.Should().BeTrue();
         badPw.Error.Code.Should().Be(ErrorCodes.PasswordIncorrect);
-        user.FailedLoginAttempts.Should().Be(1);
+        customerAccount.FailedLoginAttempts.Should().Be(1);
 
         _hasher.Verify("NewUsr!9", "uh").Returns(false);
         _mutationSvc
@@ -325,7 +327,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             .Returns(Result.Success());
         _mutationSvc
             .MutateCustomerAccountPasswordAsync(
-                user,
+                customerAccount,
                 "NewUsr!9",
                 Arg.Any<PasswordMutationOptions>(),
                 Arg.Any<CancellationToken>()
@@ -393,6 +395,22 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
         );
         forceOk.IsSuccess.Should().BeTrue();
         forceOk.Value.RequireMfaEnrollment.Should().BeTrue();
+        await _mutationSvc
+            .Received(1)
+            .PublishPasswordChangedSideEffectsAsync(
+                PasswordPrincipalType.CustomerAccount,
+                customerAccountId,
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                PasswordMutationKind.ForceChange,
+                true,
+                true,
+                Arg.Is<string>(json =>
+                    CustomerAccountAuditDetails.Identifies(json, customerAccountId)
+                ),
+                Arg.Any<CancellationToken>()
+            );
         await _sessionSvc
             .Received(1)
             .IssueCustomerAccountSessionAsync(
@@ -404,7 +422,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
     }
 
     [Fact]
-    public async Task DisableUserAndUser2FA_ShouldBlockWhenMfaPolicyRequired_AndRevokeSessionsOnSuccess()
+    public async Task DisableUserAndCustomerAccount2FA_ShouldBlockWhenMfaPolicyRequired_AndRevokeSessionsOnSuccess()
     {
         SetupCommonDefaults();
         var tenantId = Guid.NewGuid();
@@ -500,7 +518,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
         crossUser.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
         var customerAccountId = Guid.NewGuid();
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = customerAccountId,
             TenantId = tenantId,
@@ -513,7 +531,9 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
         };
         _currentUser.Id.Returns(customerAccountId);
         _currentUser.IsImpersonating.Returns(false);
-        _customerAccountRepo.GetByIdTrackedWithTenantAsync(customerAccountId, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepo
+            .GetByIdTrackedWithTenantAsync(customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
         _hasher.Verify("upw", "uh").Returns(true);
 
         var failClosedDisable = new DisableCustomerAccount2FACommandHandler(
@@ -531,7 +551,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             CancellationToken.None
         );
         failClosed.IsFailure.Should().BeTrue();
-        user.IsTwoFactorEnabled.Should().BeTrue();
+        customerAccount.IsTwoFactorEnabled.Should().BeTrue();
 
         var customerAccountDisable = new DisableCustomerAccount2FACommandHandler(
             _customerAccountRepo,
@@ -577,14 +597,14 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
                 )
             );
 
-        user.IsAccountActivated = false;
+        customerAccount.IsAccountActivated = false;
         var unactivated = await customerAccountDisable.Handle(
             new DisableCustomerAccount2FACommand(customerAccountId, "upw", "654321"),
             CancellationToken.None
         );
         unactivated.IsFailure.Should().BeTrue();
         unactivated.Error.Code.Should().Be(ErrorCodes.NotFound);
-        user.IsAccountActivated = true;
+        customerAccount.IsAccountActivated = true;
 
         var missingCode = await customerAccountDisable.Handle(
             new DisableCustomerAccount2FACommand(customerAccountId, "upw", null),
@@ -600,7 +620,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             CancellationToken.None
         );
         userDisabled.IsSuccess.Should().BeTrue();
-        user.IsTwoFactorEnabled.Should().BeFalse();
+        customerAccount.IsTwoFactorEnabled.Should().BeFalse();
         await _refreshRepo
             .Received(1)
             .RevokeAllForCustomerAccountAsync(
@@ -613,7 +633,9 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
             .Received(1)
             .LogSecurityEventAsync(
                 AuditEventTypes.TwoFactorDisabled,
-                Arg.Any<string>(),
+                Arg.Is<string>(json =>
+                    CustomerAccountAuditDetails.Identifies(json, customerAccountId)
+                ),
                 Arg.Any<CancellationToken>()
             );
     }

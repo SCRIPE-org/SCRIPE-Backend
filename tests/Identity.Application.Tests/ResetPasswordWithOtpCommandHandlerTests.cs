@@ -25,6 +25,7 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
         Substitute.For<IRefreshTokenRepository>();
     private readonly IAccountRevocationCache _revocationCache =
         Substitute.For<IAccountRevocationCache>();
+    private readonly IAuditService _audit = Substitute.For<IAuditService>();
     private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
@@ -63,7 +64,7 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
             _unitOfWork,
             _revocationCache,
             Substitute.For<IAuditHubSubscriptionRegistry>(),
-            Substitute.For<IAuditService>(),
+            _audit,
             _emailSender,
             Substitute.For<ICurrentUser>(),
             _localizer,
@@ -98,11 +99,11 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldRevokeAllSessions_AndMarkAccountRevoked_OnSuccessfulReset()
     {
-        var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         var otpId = Guid.NewGuid();
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
-            Id = userId,
+            Id = customerAccountId,
             Username = "someuser",
             Email = "someuser@example.test",
             PasswordHash = "old-hash",
@@ -132,7 +133,7 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
                 null,
                 Arg.Any<CancellationToken>()
             )
-            .Returns(user);
+            .Returns(customerAccount);
         _passwordHasher.Hash("NewPassword@123").Returns("new-hash");
 
         var result = await _handler.Handle(
@@ -141,19 +142,28 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        user.PasswordHash.Should().Be("new-hash");
-        user.FailedLoginAttempts.Should().Be(0);
-        user.LockoutEnd.Should().BeNull();
+        customerAccount.PasswordHash.Should().Be("new-hash");
+        customerAccount.FailedLoginAttempts.Should().Be(0);
+        customerAccount.LockoutEnd.Should().BeNull();
 
         await _refreshTokenRepository
             .Received(1)
             .RevokeAllForCustomerAccountAsync(
-                userId,
+                customerAccountId,
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
             );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _revocationCache.Received(1).MarkRevokedAsync(userId);
+        await _revocationCache.Received(1).MarkRevokedAsync(customerAccountId);
+        await _audit
+            .Received(1)
+            .LogSecurityEventAsync(
+                Core.Domain.Entities.AuditEventTypes.PasswordReset,
+                Arg.Is<string>(json =>
+                    CustomerAccountAuditDetails.Identifies(json, customerAccountId)
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
