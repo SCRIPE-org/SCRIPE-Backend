@@ -28,7 +28,7 @@ public sealed class CreateOptionSetRequest
     public string? Description { get; set; }
 
     /// <summary>
-    /// Force platform ownership (<c>TenantId = null</c>). Re-checked against <c>IsSuperAdmin</c>
+    /// Force platform ownership (<c>TenantId = null</c>). Re-checked against <c>IsSuperUser</c>
     /// server-side -- it arrives from the client and is never trusted on its own.
     /// </summary>
     public bool IsGlobal { get; set; }

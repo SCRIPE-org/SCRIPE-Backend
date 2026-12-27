@@ -69,14 +69,14 @@ public sealed class ReconcileEntityFieldValuesQueryHandler
     {
         if (
             !(
-                _currentUser.IsSystemProtectedAdmin
-                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                _currentUser.IsSystemProtectedUser
+                || (_currentUser.IsSuperUser && _currentUser.ClaimTenantId is null)
             )
         )
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                _l["customFields.backfill.forbiddenNotSuperAdmin"]
+                _l["customFields.backfill.forbiddenNotSuperUser"]
             );
         }
 

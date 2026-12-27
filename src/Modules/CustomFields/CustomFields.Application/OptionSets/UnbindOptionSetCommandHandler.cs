@@ -15,7 +15,7 @@ namespace CustomFields.Application.OptionSets;
 /// provenance included. Deactivating the set-owned rows would silently empty the field's picker while
 /// every stored value remains perfectly valid; adopting them instead -- clearing
 /// <c>OptionSetItemId</c> so they become hand-authored -- would make a later rebind collide with
-/// itself on every key, turning a reversible administrative choice into a one-way door. Leaving them
+/// itself on every key, turning a reversible operational choice into a one-way door. Leaving them
 /// is the only behaviour that neither loses data nor blocks a rebind.
 /// </para>
 ///
@@ -88,7 +88,7 @@ public sealed class UnbindOptionSetCommandHandler
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound(
                 ErrorCodes.NotFound,
@@ -134,7 +134,7 @@ public sealed class UnbindOptionSetCommandHandler
 
         // Every previously set-owned row is reported as Untouched, because that is literally what
         // happened to it -- the counts say "nothing was written to your options", which is the fact an
-        // admin needs to know after unbinding.
+        // user needs to know after unbinding.
         return new OptionSetBindingResult(0, 0, 0, setOwned, local);
     }
 }

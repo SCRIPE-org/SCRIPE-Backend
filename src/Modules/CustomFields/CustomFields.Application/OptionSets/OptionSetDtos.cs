@@ -3,7 +3,7 @@
 namespace CustomFields.Application.OptionSets;
 
 /// <summary>
-/// One shared option set, as an admin list row.
+/// One shared option set, as a user list row.
 /// </summary>
 /// <param name="Id">Encrypted external id, same convention as every other DTO in this module.</param>
 /// <param name="IsPlatformOwned">
@@ -13,7 +13,7 @@ namespace CustomFields.Application.OptionSets;
 /// </param>
 /// <param name="IsSystemManaged">
 /// True for a set the platform's own code maintains. Not editable through this API by anyone,
-/// including a Super Admin -- the one fact <c>TenantId</c> cannot express.
+/// including a Super User -- the one fact <c>TenantId</c> cannot express.
 /// </param>
 /// <param name="PublishedVersionId">
 /// The single Published version, or null when the set has none yet. Null is a normal, usable state:

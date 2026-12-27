@@ -17,7 +17,7 @@ namespace CustomFields.Application.Queries;
 /// </para>
 ///
 /// <para>
-/// Not <c>ICacheable</c>. An export is a point-in-time snapshot an admin may be about to act on or
+/// Not <c>ICacheable</c>. An export is a point-in-time snapshot a user may be about to act on or
 /// hand to someone else; serving a cached workbook would silently date it.
 /// </para>
 /// </summary>

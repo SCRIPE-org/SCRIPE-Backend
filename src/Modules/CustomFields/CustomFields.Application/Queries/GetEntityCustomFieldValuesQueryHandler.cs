@@ -130,7 +130,7 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
         // clear (slice 2).
         var restrictedKeys = _restrictions.GetRestrictedKeys(entityType!.PermissionResource);
         var canViewSensitive =
-            _currentUser.IsSystemProtectedAdmin
+            _currentUser.IsSystemProtectedUser
             || _currentUser.HasPermission("custom-fields.view-sensitive");
         IReadOnlyList<CustomField> definitions = allDefinitions
             .Where(d =>

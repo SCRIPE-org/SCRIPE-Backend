@@ -22,7 +22,7 @@ namespace CustomFields.Application.Queries;
 /// field in use" — it would ship unprovable, because no integration test in any module currently
 /// exercises the ASP.NET authorization pipeline. As a data-integrity refusal — "this definition holds
 /// 4,102 values across 3 entity types; delete anyway?" — it is testable, cheap, and answers the
-/// question an admin actually has. This is the second one. An implementer must not drift into the
+/// question a user actually has. This is the second one. An implementer must not drift into the
 /// first because the word "gated" suggested it.
 ///
 /// WHY THE COUNTS COME FROM A SHARED PROBE
@@ -35,7 +35,7 @@ namespace CustomFields.Application.Queries;
 /// ---------------------------------------------------------------
 /// A platform-owned field is inherited by every tenant, so its values belong to tenants while the
 /// definition belongs to nobody. A tenant-scoped count therefore returns roughly zero while thousands
-/// of rows exist. Only a Super Admin gets the platform-wide figure; a tenant admin gets their own
+/// of rows exist. Only a Super User gets the platform-wide figure; a tenant user gets their own
 /// tenant's count, correctly labelled as such, because "how many of MY records use this field" is a
 /// legitimate question and the answer must not be mistaken for a total.
 /// </summary>
@@ -89,17 +89,17 @@ public sealed class GetFieldUsageQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customField"));
         }
 
-        // Platform-wide only for a Super Admin. Note this is NOT the history endpoint's rule: there,
+        // Platform-wide only for a Super User. Note this is NOT the history endpoint's rule: there,
         // a platform field's history is refused outright because it discloses platform-operator
-        // activity. Here a tenant admin gets a real, useful, correctly-labelled answer about their
+        // activity. Here a tenant user gets a real, useful, correctly-labelled answer about their
         // own data -- a count of their own rows discloses nothing about anyone else.
-        var usePlatformWide = field.TenantId is null && _currentUser.IsSuperAdmin;
+        var usePlatformWide = field.TenantId is null && _currentUser.IsSuperUser;
         using var rlsScope =
             usePlatformWide
             && !_currentUser.TenantId.HasValue
             && (
-                _currentUser.IsSystemProtectedAdmin
-                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                _currentUser.IsSystemProtectedUser
+                || (_currentUser.IsSuperUser && _currentUser.ClaimTenantId is null)
             )
                 ? _rlsElevation?.Begin(
                     RlsElevationReason.PlatformCrossTenant,
@@ -164,7 +164,7 @@ public sealed class GetFieldUsageQueryHandler
         );
 
         // Distinct TARGET keys, not rule count: two rules hiding the same field are one field that
-        // would disappear, and an admin is deciding about fields, not rows.
+        // would disappear, and a user is deciding about fields, not rows.
         var dependents = rules
             .Where(r =>
                 FieldVisibilityExpression.TryParse(r.ExpressionJson, out var expression, out _)

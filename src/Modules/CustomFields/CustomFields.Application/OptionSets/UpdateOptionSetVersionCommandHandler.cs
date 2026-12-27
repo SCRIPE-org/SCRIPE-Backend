@@ -89,7 +89,7 @@ public sealed class UpdateOptionSetVersionCommandHandler
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound(
                 ErrorCodes.NotFound,

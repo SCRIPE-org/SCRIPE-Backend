@@ -30,7 +30,7 @@ namespace CustomFields.Application.OptionSets;
 ///
 /// <para>
 /// <b>Publishing moves NOTHING that is already bound.</b> No FieldVersion is touched by this handler.
-/// A field bound to v1 stays on v1 until an admin explicitly rebinds it -- auto-following the newest
+/// A field bound to v1 stays on v1 until a user explicitly rebinds it -- auto-following the newest
 /// version would retroactively change what already-stored values mean, which is the exact failure the
 /// version chain exists to prevent.
 /// </para>
@@ -99,7 +99,7 @@ public sealed class PublishOptionSetVersionCommandHandler
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound(
                 ErrorCodes.NotFound,

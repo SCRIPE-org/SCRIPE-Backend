@@ -10,7 +10,7 @@ using CustomFields.Domain.Interfaces;
 namespace CustomFields.Application.Queries;
 
 /// <summary>
-/// Handler for <see cref="GetFieldVisibilityRulesQuery"/> — Wave 5 row 5.3's administration read.
+/// Handler for <see cref="GetFieldVisibilityRulesQuery"/> — Wave 5 row 5.3's management read.
 ///
 /// Hand-projected rather than declared as an <c>IObjectMappingRule</c>, unlike FieldGroup's response.
 /// The reason is concrete rather than stylistic: two of the fields are DERIVED by parsing
@@ -21,7 +21,7 @@ namespace CustomFields.Application.Queries;
 public sealed class GetFieldVisibilityRulesQueryHandler
     : IRequestHandler<
         GetFieldVisibilityRulesQuery,
-        Result<IReadOnlyList<FieldVisibilityRuleAdminResponse>>
+        Result<IReadOnlyList<FieldVisibilityRuleUserResponse>>
     >
 {
     private readonly ICustomFieldRepository _definitions;
@@ -45,7 +45,7 @@ public sealed class GetFieldVisibilityRulesQueryHandler
         _l = localizer;
     }
 
-    public async Task<Result<IReadOnlyList<FieldVisibilityRuleAdminResponse>>> Handle(
+    public async Task<Result<IReadOnlyList<FieldVisibilityRuleUserResponse>>> Handle(
         GetFieldVisibilityRulesQuery request,
         CancellationToken ct
     )
@@ -76,7 +76,7 @@ public sealed class GetFieldVisibilityRulesQueryHandler
         {
             // No twin means no rules can exist (ruling R2a refuses creating any), so an empty list is
             // the truthful answer here -- unlike the unknown-field case above.
-            return new List<FieldVisibilityRuleAdminResponse>();
+            return new List<FieldVisibilityRuleUserResponse>();
         }
 
         var rules = await _rules.GetByVersionIdAsync(published.Id, ct);
@@ -84,7 +84,7 @@ public sealed class GetFieldVisibilityRulesQueryHandler
         return rules.Select(ToResponse).ToList();
     }
 
-    private FieldVisibilityRuleAdminResponse ToResponse(
+    private FieldVisibilityRuleUserResponse ToResponse(
         CustomFields.Domain.Entities.FieldVisibilityRule rule
     )
     {
@@ -95,7 +95,7 @@ public sealed class GetFieldVisibilityRulesQueryHandler
             rule.RuleType == FieldVisibilityRuleType.Context
             && FieldVisibilityExpression.TryParse(rule.ExpressionJson, out expression, out _);
 
-        return new FieldVisibilityRuleAdminResponse(
+        return new FieldVisibilityRuleUserResponse(
             _idEncryption.Encrypt(rule.Id),
             rule.ExpressionJson,
             readable ? expression!.VisibleWhen.FieldKey : null,
@@ -104,7 +104,7 @@ public sealed class GetFieldVisibilityRulesQueryHandler
                 : null,
             rule.Priority,
             // A non-Context type counts as unreadable HERE deliberately: it is a row this build will
-            // not evaluate as written, and it hides its field at runtime, so an administrator hunting a
+            // not evaluate as written, and it hides its field at runtime, so an operator hunting a
             // missing field must see it flagged rather than listed as if it were ordinary.
             !readable
         );
