@@ -19,11 +19,11 @@ public partial class IdentityDevDataSeeder
 
     private static readonly IReadOnlyList<ScripeWorkspaceEntrySpec> ScripeWorkspaceEntrySpecs =
     [
-        new("T_SCRIPE_DATA_INT", "admin", "data-transfer-entities", false),
+        new("T_SCRIPE_DATA_INT", "user", "data-transfer-entities", false),
         new("T_SCRIPE_FIN_CTRL", "venue", "venue-money", true),
         new("T_SCRIPE_FIN_ACCT", "venue", "venue-payments", true),
         new("T_SCRIPE_CRM_SDR", "crm", "crm-leads", true),
-        new("T_SCRIPE_AUDITOR", "admin", "audit", true),
+        new("T_SCRIPE_AUDITOR", "user", "audit", true),
     ];
 
     private static async Task SeedScripeInternalWorkspaceEntryPoliciesAsync(

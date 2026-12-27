@@ -20,8 +20,8 @@ public partial class IdentityDevDataSeeder
             finance.receivables.view legal-entities.view notifications.view contacts.view
             organization-profiles.view person-profiles.view permissions.view reservations.view
             roles.view security.view staff-members.view teams.view tenant_plans.view
-            tenants.view_admins tenants.view_details tenants.view_roles
-            tenants.view_subTenants user_groups.view user_subscriptions.view
+            tenants.view_users tenants.view_details tenants.view_roles
+            tenants.view_subTenants user_groups.view customer_account_subscriptions.view
             venue-dashboard.view venue-reports.view work-items.create work-items.update
             work-items.view
             """,
@@ -65,9 +65,9 @@ public partial class IdentityDevDataSeeder
             staff-assignments.view staff-availabilities.view staff-competencies.view
             staff-members.view teams.view tenant_feature_definitions.view
             tenant_payment_gateways.view tenant_plan_promotions.view tenant_plans.view
-            tenant_settings.view tenant_stripe_connect.view tenants.view tenants.view_admins
+            tenant_settings.view tenant_stripe_connect.view tenants.view tenants.view_users
             tenants.view_details tenants.view_roles tenants.view_subTenants user_groups.view
-            user_subscriptions.view customer-accounts.view venue-attention.view venue-dashboard.view
+            customer_account_subscriptions.view customer-accounts.view venue-attention.view venue-dashboard.view
             venue-profiles.view venue-reports.view webhooks.view work-items.view
             """,
             (

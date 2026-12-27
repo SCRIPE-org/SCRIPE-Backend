@@ -7,14 +7,14 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// <summary>
 /// Provider-agnostic EF Core LINQ seeder that idempotently backfills denormalized
 /// <c>TenantId</c> values on Identity Tier C sovereign child tables from parent
-/// <c>Admins</c> and <c>Users</c>.
+/// <c>Users</c> and <c>CustomerAccounts</c>.
 /// </summary>
 public static partial class IdentityTenantBackfillSeeder
 {
     private const int BatchSize = 500;
 
     /// <summary>
-    /// Backfills missing <c>TenantId</c> values on <c>ScopeGrants</c>, <c>AdminPasskeys</c>,
+    /// Backfills missing <c>TenantId</c> values on <c>ScopeGrants</c>, <c>UserPasskeys</c>,
     /// <c>RefreshTokens</c>, <c>OtpCodes</c>, and <c>DeviceRegistrations</c>.
     /// </summary>
     public static async Task EnsureAsync(
@@ -45,7 +45,7 @@ public static partial class IdentityTenantBackfillSeeder
             ct
         );
 
-        var adminPasskeys = await BackfillBatchAsync(
+        var userPasskeys = await BackfillBatchAsync(
             context,
             context
                 .UserPasskeys.IgnoreQueryFilters()
@@ -148,16 +148,16 @@ public static partial class IdentityTenantBackfillSeeder
 
         if (
             scopeGrants > 0
-            || adminPasskeys > 0
+            || userPasskeys > 0
             || refreshTokens > 0
             || otpCodes > 0
             || deviceRegistrations > 0
         )
         {
             logger.LogInformation(
-                "Backfilled Tier C TenantId values for Identity ({ScopeGrants} ScopeGrants, {AdminPasskeys} AdminPasskeys, {RefreshTokens} RefreshTokens, {OtpCodes} OtpCodes, {DeviceRegistrations} DeviceRegistrations).",
+                "Backfilled Tier C TenantId values for Identity ({ScopeGrants} ScopeGrants, {UserPasskeys} UserPasskeys, {RefreshTokens} RefreshTokens, {OtpCodes} OtpCodes, {DeviceRegistrations} DeviceRegistrations).",
                 scopeGrants,
-                adminPasskeys,
+                userPasskeys,
                 refreshTokens,
                 otpCodes,
                 deviceRegistrations
@@ -170,8 +170,8 @@ public static partial class IdentityTenantBackfillSeeder
     private static async Task<int> BackfillBatchAsync<TEntity>(
         IdentityDbContext context,
         IQueryable<TEntity> pendingQuery,
-        Func<TEntity, Guid?> getAdminId,
         Func<TEntity, Guid?> getUserId,
+        Func<TEntity, Guid?> getCustomerAccountId,
         Action<TEntity, Guid> setTenantId,
         CancellationToken ct
     )
@@ -187,40 +187,40 @@ public static partial class IdentityTenantBackfillSeeder
                 break;
             }
 
-            var adminIds = batch
-                .Select(getAdminId)
-                .Where(id => id.HasValue)
-                .Select(id => id!.Value)
-                .Distinct()
-                .ToList();
             var userIds = batch
                 .Select(getUserId)
                 .Where(id => id.HasValue)
                 .Select(id => id!.Value)
                 .Distinct()
                 .ToList();
+            var customerAccountIds = batch
+                .Select(getCustomerAccountId)
+                .Where(id => id.HasValue)
+                .Select(id => id!.Value)
+                .Distinct()
+                .ToList();
 
-            var adminTenants = await LoadAdminTenantsAsync(context, adminIds, ct);
             var userTenants = await LoadUserTenantsAsync(context, userIds, ct);
+            var customerAccountTenants = await LoadCustomerAccountTenantsAsync(context, customerAccountIds, ct);
 
             var batchUpdated = 0;
             foreach (var row in batch)
             {
-                var adminId = getAdminId(row);
+                var userId = getUserId(row);
                 if (
-                    adminId.HasValue
-                    && adminTenants.TryGetValue(adminId.Value, out var adminTenantId)
+                    userId.HasValue
+                    && userTenants.TryGetValue(userId.Value, out var userTenantId)
                 )
                 {
-                    setTenantId(row, adminTenantId);
+                    setTenantId(row, userTenantId);
                     batchUpdated++;
                     continue;
                 }
 
-                var userId = getUserId(row);
-                if (userId.HasValue && userTenants.TryGetValue(userId.Value, out var userTenantId))
+                var customerAccountId = getCustomerAccountId(row);
+                if (customerAccountId.HasValue && customerAccountTenants.TryGetValue(customerAccountId.Value, out var customerAccountTenantId))
                 {
-                    setTenantId(row, userTenantId);
+                    setTenantId(row, customerAccountTenantId);
                     batchUpdated++;
                 }
             }
@@ -237,24 +237,6 @@ public static partial class IdentityTenantBackfillSeeder
         return totalUpdated;
     }
 
-    private static async Task<Dictionary<Guid, Guid>> LoadAdminTenantsAsync(
-        IdentityDbContext context,
-        IReadOnlyCollection<Guid> adminIds,
-        CancellationToken ct
-    )
-    {
-        if (adminIds.Count == 0)
-        {
-            return [];
-        }
-
-        return await context
-            .Users.IgnoreQueryFilters()
-            .Where(a => adminIds.Contains(a.Id) && a.TenantId != null)
-            .Select(a => new { a.Id, TenantId = a.TenantId!.Value })
-            .ToDictionaryAsync(a => a.Id, a => a.TenantId, ct);
-    }
-
     private static async Task<Dictionary<Guid, Guid>> LoadUserTenantsAsync(
         IdentityDbContext context,
         IReadOnlyCollection<Guid> userIds,
@@ -267,8 +249,26 @@ public static partial class IdentityTenantBackfillSeeder
         }
 
         return await context
+            .Users.IgnoreQueryFilters()
+            .Where(a => userIds.Contains(a.Id) && a.TenantId != null)
+            .Select(a => new { a.Id, TenantId = a.TenantId!.Value })
+            .ToDictionaryAsync(a => a.Id, a => a.TenantId, ct);
+    }
+
+    private static async Task<Dictionary<Guid, Guid>> LoadCustomerAccountTenantsAsync(
+        IdentityDbContext context,
+        IReadOnlyCollection<Guid> customerAccountIds,
+        CancellationToken ct
+    )
+    {
+        if (customerAccountIds.Count == 0)
+        {
+            return [];
+        }
+
+        return await context
             .CustomerAccounts.IgnoreQueryFilters()
-            .Where(u => userIds.Contains(u.Id) && u.TenantId != Guid.Empty)
+            .Where(u => customerAccountIds.Contains(u.Id) && u.TenantId != Guid.Empty)
             .Select(u => new { u.Id, u.TenantId })
             .ToDictionaryAsync(u => u.Id, u => u.TenantId, ct);
     }
