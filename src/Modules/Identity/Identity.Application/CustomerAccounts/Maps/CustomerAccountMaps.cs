@@ -13,7 +13,7 @@ public static partial class CustomerAccountMaps
     /// Maps a flat <see cref="CustomerAccount"/> model to <see cref="CustomerAccountDto"/>.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial CustomerAccountDto ToDto(this CustomerAccount user);
+    public static partial CustomerAccountDto ToDto(this CustomerAccount customerAccount);
 
     /// <summary>
     /// Query mapping helper for in-memory list consumption from domain entities.

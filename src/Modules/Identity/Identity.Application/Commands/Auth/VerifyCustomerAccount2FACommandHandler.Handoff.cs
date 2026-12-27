@@ -19,7 +19,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         VerifyCustomerAccount2FACommand request,
         bool isPendingPath,
         TwoFactorPendingTicket? ticket,
-        CustomerAccountEntity user,
+        CustomerAccountEntity customerAccount,
         CancellationToken ct
     )
     {
@@ -28,8 +28,8 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             var originError =
                 await _authOriginPolicyEvaluator.ValidateCustomerAccountLoginOriginAsync(
                     request.RequestOrigin,
-                    user.TenantId,
-                    user.Tenant?.Code,
+                    customerAccount.TenantId,
+                    customerAccount.Tenant?.Code,
                     ct
                 );
             if (originError is not null)
@@ -40,8 +40,8 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             request.ReturnOrigin,
             request.ReturnPath,
             isPendingPath,
-            user.TenantId,
-            user.Tenant?.Code,
+            customerAccount.TenantId,
+            customerAccount.Tenant?.Code,
             _federationOptions?.Value,
             _handoffStore,
             _redirectUriValidator,
@@ -54,7 +54,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
 
     private async Task<TokenResponse> FinalizeCustomerAccount2FAResultAsync(
         TokenResponse directResult,
-        CustomerAccountEntity user,
+        CustomerAccountEntity customerAccount,
         TwoFactorPendingTicket? ticket,
         PostMfaHandoffHelper.ValidatedHandoffOrigin? handoffOrigin,
         CancellationToken ct
@@ -69,9 +69,9 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             new PostMfaHandoffHelper.HandoffSessionPayload(
                 Protocol: ticket?.Source ?? "oidc",
                 PrincipalType: AccountPrincipalTypes.CustomerAccount,
-                TenantId: user.TenantId,
-                TenantCode: user.Tenant?.Code,
-                Email: user.Email,
+                TenantId: customerAccount.TenantId,
+                TenantCode: customerAccount.Tenant?.Code,
+                Email: customerAccount.Email,
                 AccessToken: directResult.AccessToken,
                 RefreshToken: directResult.RefreshToken,
                 ExpiresAt: directResult.ExpiresAt,
@@ -94,28 +94,28 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         };
     }
 
-    private Error? ValidateCustomerAccountEligibility(CustomerAccountEntity user)
+    private Error? ValidateCustomerAccountEligibility(CustomerAccountEntity customerAccount)
     {
-        if (user.Tenant is not null && user.Tenant.IsSuspended)
+        if (customerAccount.Tenant is not null && customerAccount.Tenant.IsSuspended)
         {
             var locKey =
-                user.Tenant.SuspensionType == "Canceled"
+                customerAccount.Tenant.SuspensionType == "Canceled"
                     ? "auth.tenantCanceled"
                     : "auth.tenantSuspended";
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
         }
 
-        if (user.Tenant is not null && (!user.Tenant.IsActive || user.Tenant.IsDeleted))
+        if (customerAccount.Tenant is not null && (!customerAccount.Tenant.IsActive || customerAccount.Tenant.IsDeleted))
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
 
-        if (!user.IsActive || !user.IsAccountActivated)
+        if (!customerAccount.IsActive || !customerAccount.IsAccountActivated)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+        if (customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow)
         {
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, customerAccount.LockoutEnd)
             );
         }
 
@@ -123,19 +123,19 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
     }
 
     private static void SyncFreshCustomerAccountState(
-        CustomerAccountEntity user,
+        CustomerAccountEntity customerAccount,
         CustomerAccountEntity? freshUser
     )
     {
-        if (freshUser is null || ReferenceEquals(freshUser, user))
+        if (freshUser is null || ReferenceEquals(freshUser, customerAccount))
             return;
 
-        user.IsTwoFactorEnabled = freshUser.IsTwoFactorEnabled;
-        user.TwoFactorSecret = freshUser.TwoFactorSecret;
-        user.BackupCodesJson = freshUser.BackupCodesJson;
-        user.LastTwoFactorCodeUsed = freshUser.LastTwoFactorCodeUsed;
-        user.LastTwoFactorCodeUsedAt = freshUser.LastTwoFactorCodeUsedAt;
-        user.FailedLoginAttempts = freshUser.FailedLoginAttempts;
-        user.LockoutEnd = freshUser.LockoutEnd;
+        customerAccount.IsTwoFactorEnabled = freshUser.IsTwoFactorEnabled;
+        customerAccount.TwoFactorSecret = freshUser.TwoFactorSecret;
+        customerAccount.BackupCodesJson = freshUser.BackupCodesJson;
+        customerAccount.LastTwoFactorCodeUsed = freshUser.LastTwoFactorCodeUsed;
+        customerAccount.LastTwoFactorCodeUsedAt = freshUser.LastTwoFactorCodeUsedAt;
+        customerAccount.FailedLoginAttempts = freshUser.FailedLoginAttempts;
+        customerAccount.LockoutEnd = freshUser.LockoutEnd;
     }
 }

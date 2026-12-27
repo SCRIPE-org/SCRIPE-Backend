@@ -122,7 +122,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         }
 
         TwoFactorPendingTicket? ticket = null;
-        Identity.Domain.Entities.CustomerAccount? user;
+        Identity.Domain.Entities.CustomerAccount? customerAccount;
 
         if (isPendingPath)
         {
@@ -137,12 +137,12 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             }
 
             ticket = await _pendingTickets.PeekAsync(pendingToken!, ct);
-            // Cross-account guard: user redemption MUST reject tickets without a UserId or bound to an Admin.
+            // Cross-account guard: user redemption MUST reject tickets without a UserId or bound to an User.
             if (
                 ticket is null
                 || ticket.CustomerAccountId is null
                 || ticket.CustomerAccountId == Guid.Empty
-                || ticket.AdminId != Guid.Empty
+                || ticket.UserId != Guid.Empty
             )
             {
                 return Result.Failure<TokenResponse>(
@@ -150,19 +150,19 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
                 );
             }
 
-            user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(
+            customerAccount = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(
                 ticket.CustomerAccountId.Value,
                 ct
             );
             if (
-                user is not null
+                customerAccount is not null
                 && !string.IsNullOrWhiteSpace(request.Username)
                 && !string.Equals(
                     request.Username,
-                    user.Username,
+                    customerAccount.Username,
                     StringComparison.OrdinalIgnoreCase
                 )
-                && !string.Equals(request.Username, user.Email, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(request.Username, customerAccount.Email, StringComparison.OrdinalIgnoreCase)
             )
             {
                 return Result.Failure<TokenResponse>(
@@ -172,10 +172,10 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         }
         else
         {
-            user = await _customerAccountRepository.GetByUsernameOrEmailAsync(request.Username, ct);
+            customerAccount = await _customerAccountRepository.GetByUsernameOrEmailAsync(request.Username, ct);
         }
 
-        if (user is null || user.IsDeleted)
+        if (customerAccount is null || customerAccount.IsDeleted)
         {
             return Result.Failure<TokenResponse>(
                 Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"])
@@ -184,17 +184,17 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
             "customer_account",
-            user.Id,
+            customerAccount.Id,
             _distributedLock,
             ct
         );
-        user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(user.Id, ct) ?? user;
+        customerAccount = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(customerAccount.Id, ct) ?? customerAccount;
         SyncFreshCustomerAccountState(
-            user,
-            await _customerAccountRepository.GetByIdIgnoreFiltersAsync(user.Id, ct)
+            customerAccount,
+            await _customerAccountRepository.GetByIdIgnoreFiltersAsync(customerAccount.Id, ct)
         );
 
-        var eligibilityError = ValidateCustomerAccountEligibility(user);
+        var eligibilityError = ValidateCustomerAccountEligibility(customerAccount);
         if (eligibilityError is not null)
             return Result.Failure<TokenResponse>(eligibilityError);
 
@@ -202,7 +202,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             request,
             isPendingPath,
             ticket,
-            user,
+            customerAccount,
             ct
         );
         if (handoffOriginResult.IsFailure)
@@ -214,17 +214,17 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             !isPendingPath
             && (
                 string.IsNullOrEmpty(request.Password)
-                || !_passwordHasher.Verify(request.Password, user.PasswordHash)
+                || !_passwordHasher.Verify(request.Password, customerAccount.PasswordHash)
             )
         )
         {
-            await RecordCustomerAccount2FAFailureAsync(user, "Invalid password during 2FA", ct);
+            await RecordCustomerAccount2FAFailureAsync(customerAccount, "Invalid password during 2FA", ct);
             return Result.Failure<TokenResponse>(
                 Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"])
             );
         }
 
-        if (!user.IsTwoFactorEnabled || string.IsNullOrEmpty(user.TwoFactorSecret))
+        if (!customerAccount.IsTwoFactorEnabled || string.IsNullOrEmpty(customerAccount.TwoFactorSecret))
         {
             return Result.Failure<TokenResponse>(
                 Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"])
@@ -233,7 +233,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
 
         // 5. Verify TOTP or Backup Code and prevent TOTP replay across steps/pods
         var totpStatus = await TotpVerificationGuard.VerifyAndTrackCustomerAccountTotpAsync(
-            user,
+            customerAccount,
             request.Code,
             _tfaService,
             _distributedCache,
@@ -242,7 +242,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         if (totpStatus == TotpVerificationStatus.Replayed)
         {
             await LogCustomerAccountLoginAttemptAsync(
-                user.Username,
+                customerAccount.Username,
                 false,
                 "2FA TOTP replay rejected",
                 ct
@@ -257,10 +257,10 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
 
         if (
             totpStatus != TotpVerificationStatus.Valid
-            && !user.VerifyAndConsumeBackupCode(request.Code, _tfaService.HashBackupCode)
+            && !customerAccount.VerifyAndConsumeBackupCode(request.Code, _tfaService.HashBackupCode)
         )
         {
-            await RecordCustomerAccount2FAFailureAsync(user, "Invalid 2FA code", ct);
+            await RecordCustomerAccount2FAFailureAsync(customerAccount, "Invalid 2FA code", ct);
             if (isPendingPath)
             {
                 await _pendingTickets.RecordFailureAsync(pendingToken!, ct);
@@ -283,7 +283,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         var isExternalSsoFlow =
             isPendingPath && Services.PostMfaHandoffHelper.IsFederatedSsoSource(ticket?.Source);
         return await CompleteVerifiedCustomerAccount2FASessionAsync(
-            user,
+            customerAccount,
             staySignedIn,
             isExternalSsoFlow,
             ticket,

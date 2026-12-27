@@ -50,25 +50,25 @@ public sealed class LinkCustomerAccountExternalAccountCommandHandler(
 
         if (userRepo is not null)
         {
-            var user =
+            var customerAccount =
                 await userRepo.GetByIdTrackedWithTenantAsync(request.CustomerAccountId, ct)
                 ?? await userRepo.GetByIdAsync(request.CustomerAccountId, ct);
             if (idp.TenantId.HasValue)
             {
-                if (user is null)
+                if (customerAccount is null)
                     return Error.NotFound("Customer account not found");
 
-                if (user.TenantId != idp.TenantId.Value)
+                if (customerAccount.TenantId != idp.TenantId.Value)
                     return Error.Forbidden(
                         "Cannot link an identity provider belonging to another tenant"
                     );
             }
             else if (
-                user is not null
+                customerAccount is not null
                 && !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
                     providerTenantId: null,
-                    user.TenantId,
-                    user.Tenant,
+                    customerAccount.TenantId,
+                    customerAccount.Tenant,
                     tenantRepository,
                     ct,
                     idp.Slug,

@@ -64,7 +64,7 @@ public sealed class ForceCustomerAccountChangePasswordCommandHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not { } userId || userId == Guid.Empty)
+        if (_currentUser.Id is not { } customerAccountId || customerAccountId == Guid.Empty)
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
 
         if (_currentUser.IsImpersonating)
@@ -83,18 +83,18 @@ public sealed class ForceCustomerAccountChangePasswordCommandHandler
             );
         }
 
-        var user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(userId, ct);
-        if (user is null || user.IsDeleted)
+        var customerAccount = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(customerAccountId, ct);
+        if (customerAccount is null || customerAccount.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
 
         var healthError = CustomerAccountPasswordRotationHelper.ValidateCustomerAccountHealth(
-            user,
+            customerAccount,
             _l
         );
         if (healthError is not null)
             return healthError;
 
-        if (!user.MustChangePassword)
+        if (!customerAccount.MustChangePassword)
         {
             return Error.Forbidden(
                 "Identity.MustChangePasswordNotRequired",
@@ -104,8 +104,8 @@ public sealed class ForceCustomerAccountChangePasswordCommandHandler
 
         if (
             await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
-                user.Tenant,
-                user.TenantId,
+                customerAccount.Tenant,
+                customerAccount.TenantId,
                 _securityPolicyService,
                 _tenantRepository,
                 ct
@@ -119,15 +119,15 @@ public sealed class ForceCustomerAccountChangePasswordCommandHandler
         }
 
         if (
-            !string.IsNullOrEmpty(user.PasswordHash)
-            && _passwordHasher.Verify(request.NewPassword, user.PasswordHash)
+            !string.IsNullOrEmpty(customerAccount.PasswordHash)
+            && _passwordHasher.Verify(request.NewPassword, customerAccount.PasswordHash)
         )
         {
             return Error.Validation(ErrorCodes.PasswordHistoryReuse, _l["password.sameAsCurrent"]);
         }
 
         return await CustomerAccountPasswordRotationHelper.MutateAndRotateSessionAsync(
-            user,
+            customerAccount,
             request.NewPassword,
             PasswordMutationKind.ForceChange,
             request.RefreshToken,

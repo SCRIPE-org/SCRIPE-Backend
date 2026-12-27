@@ -69,16 +69,16 @@ public sealed class EnableCustomerAccount2FACommandHandler
                 );
         }
 
-        var user = await _customerAccountRepository.GetByIdAsync(request.CustomerAccountId, ct);
-        if (user == null)
+        var customerAccount = await _customerAccountRepository.GetByIdAsync(request.CustomerAccountId, ct);
+        if (customerAccount == null)
         {
             return Result.Failure<Enable2FAResult>(
                 Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"))
             );
         }
 
-        // Validate Access: Self or Admin
-        if (user.Id != _currentUser.Id)
+        // Validate Access: Self or User
+        if (customerAccount.Id != _currentUser.Id)
         {
             // If acting on another user, must have permission and scope access
             var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
@@ -87,7 +87,7 @@ public sealed class EnableCustomerAccount2FACommandHandler
             );
             if (accessibleTenantIds != null)
             {
-                if (!accessibleTenantIds.Contains(user.TenantId))
+                if (!accessibleTenantIds.Contains(customerAccount.TenantId))
                 {
                     return Result.Failure<Enable2FAResult>(
                         Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"))
@@ -96,7 +96,7 @@ public sealed class EnableCustomerAccount2FACommandHandler
             }
         }
 
-        if (user.IsTwoFactorEnabled)
+        if (customerAccount.IsTwoFactorEnabled)
         {
             return Result.Failure<Enable2FAResult>(
                 Error.Conflict(ErrorCodes.TwoFactorAlreadyEnabled, _l["twoFactor.alreadyEnabled"])
@@ -104,7 +104,7 @@ public sealed class EnableCustomerAccount2FACommandHandler
         }
 
         // 1. Generate Setup Info (Secret + QR Code)
-        var setupInfo = _tfaService.GenerateSetupInfo(user.Email ?? user.Username);
+        var setupInfo = _tfaService.GenerateSetupInfo(customerAccount.Email ?? customerAccount.Username);
 
         // 2. Generate Backup Codes
         var backupCodes = _tfaService.GenerateBackupCodes();
@@ -116,11 +116,11 @@ public sealed class EnableCustomerAccount2FACommandHandler
         var persistedSecret = _tfaService.ProtectSecret(setupInfo.Secret);
         if (string.IsNullOrEmpty(persistedSecret))
             persistedSecret = setupInfo.Secret;
-        user.TwoFactorSecret = persistedSecret; // Plaintext QR/ManualEntryKey returned below
-        user.BackupCodesJson = JsonSerializer.Serialize(hashedBackupCodes);
+        customerAccount.TwoFactorSecret = persistedSecret; // Plaintext QR/ManualEntryKey returned below
+        customerAccount.BackupCodesJson = JsonSerializer.Serialize(hashedBackupCodes);
         // Note: IsTwoFactorEnabled remains false until user confirms with ConfirmCustomerAccount2FACommand
 
-        _customerAccountRepository.Update(user);
+        _customerAccountRepository.Update(customerAccount);
         await _unitOfWork.SaveChangesAsync(ct);
 
         return new Enable2FAResult(

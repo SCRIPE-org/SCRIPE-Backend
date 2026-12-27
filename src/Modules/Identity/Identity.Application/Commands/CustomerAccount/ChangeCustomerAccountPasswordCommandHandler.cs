@@ -79,7 +79,7 @@ public sealed class ChangeCustomerAccountPasswordCommandHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not { } userId || userId == Guid.Empty)
+        if (_currentUser.Id is not { } customerAccountId || customerAccountId == Guid.Empty)
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
 
         if (_currentUser.IsImpersonating)
@@ -107,17 +107,17 @@ public sealed class ChangeCustomerAccountPasswordCommandHandler
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
             "customer_account",
-            userId,
+            customerAccountId,
             _distributedLock,
             ct
         );
 
-        var user = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(userId, ct);
-        if (user is null || user.IsDeleted)
+        var customerAccount = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(customerAccountId, ct);
+        if (customerAccount is null || customerAccount.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
 
         var healthError = CustomerAccountPasswordRotationHelper.ValidateCustomerAccountHealth(
-            user,
+            customerAccount,
             _l
         );
         if (healthError is not null)
@@ -125,8 +125,8 @@ public sealed class ChangeCustomerAccountPasswordCommandHandler
 
         if (
             await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
-                user.Tenant,
-                user.TenantId,
+                customerAccount.Tenant,
+                customerAccount.TenantId,
                 _securityPolicyService,
                 _tenantRepository,
                 ct
@@ -139,10 +139,10 @@ public sealed class ChangeCustomerAccountPasswordCommandHandler
             );
         }
 
-        if (!_passwordHasher.Verify(request.CurrentPassword, user.PasswordHash))
+        if (!_passwordHasher.Verify(request.CurrentPassword, customerAccount.PasswordHash))
         {
             await AccountLockoutRecordingHelper.RecordCustomerAccountFailureAsync(
-                user,
+                customerAccount,
                 "Invalid current password on password change",
                 _securityPolicyService,
                 _unitOfWork,
@@ -152,7 +152,7 @@ public sealed class ChangeCustomerAccountPasswordCommandHandler
             return Error.Validation(ErrorCodes.PasswordIncorrect, _l["password.incorrect"]);
         }
 
-        if (user.IsTwoFactorEnabled)
+        if (customerAccount.IsTwoFactorEnabled)
         {
             var code = request.TwoFactorCode?.Trim();
             if (string.IsNullOrWhiteSpace(code))
@@ -164,7 +164,7 @@ public sealed class ChangeCustomerAccountPasswordCommandHandler
             }
 
             var totpStatus = await TotpVerificationGuard.VerifyAndTrackCustomerAccountTotpAsync(
-                user,
+                customerAccount,
                 code,
                 _tfaService,
                 _distributedCache,
@@ -179,11 +179,11 @@ public sealed class ChangeCustomerAccountPasswordCommandHandler
             }
             else if (
                 totpStatus != TotpVerificationStatus.Valid
-                && !user.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode)
+                && !customerAccount.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode)
             )
             {
                 await AccountLockoutRecordingHelper.RecordCustomerAccountFailureAsync(
-                    user,
+                    customerAccount,
                     "Invalid 2FA code on password change",
                     _securityPolicyService,
                     _unitOfWork,
@@ -198,7 +198,7 @@ public sealed class ChangeCustomerAccountPasswordCommandHandler
         }
 
         return await CustomerAccountPasswordRotationHelper.MutateAndRotateSessionAsync(
-            user,
+            customerAccount,
             request.NewPassword,
             PasswordMutationKind.SelfChange,
             request.RefreshToken,
