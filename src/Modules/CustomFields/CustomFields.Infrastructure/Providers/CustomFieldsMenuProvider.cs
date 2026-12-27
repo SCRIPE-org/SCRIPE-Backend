@@ -5,9 +5,9 @@ namespace CustomFields.Infrastructure.Providers;
 /// <summary>
 /// CustomFields module menu provider.
 ///
-/// MERGED INTO ADMIN WORKSPACE (was a standalone "custom-fields" workspace with
+/// MERGED INTO USER WORKSPACE (was a standalone "custom-fields" workspace with
 /// a single menu item). It now contributes a "CustomFields" group to the shared
-/// "admin" workspace, positioned near the System Settings group, carrying FIVE
+/// "user" workspace, positioned near the System Settings group, carrying FIVE
 /// children -- Fields, Field Groups, Option Sets, Entity Types, Value Types.
 /// Four of those arrived in Wave 5 row 5.3's follow-up, because rows 5.2/5.4/5.5
 /// had shipped their pages without ever adding the navigation; Option Sets
@@ -22,20 +22,20 @@ namespace CustomFields.Infrastructure.Providers;
 /// providers by Key and keeps only the FIRST-registered one's fields (see
 /// WorkspaceSeeder.SyncAsync, GroupBy(w => w.Key).Select(g => g.First())).
 /// Identity registers before CustomFields in ModuleRegistration.cs, so
-/// IdentityMenuProvider's admin definition always wins; this record mirrors it
+/// IdentityMenuProvider's user definition always wins; this record mirrors it
 /// exactly (byte-for-byte) so the shared upsert is a safe no-op regardless of
 /// provider registration order.
 ///
 /// The real "CustomFields.Access" edition feature flag (see
 /// CustomFieldsFeatureProvider, actively enforced by EditionSeeder) moved from
 /// the workspace level down to this group's MenuItemDefinition.FeatureFlag —
-/// the admin workspace itself is not feature-gated, but GetAuthorizedNavigationQueryHandler
+/// the user workspace itself is not feature-gated, but GetAuthorizedNavigationQueryHandler
 /// still enforces per-item FeatureFlag (IsVisible), so entitlement gating is
 /// preserved.
 ///
 /// MENU SMART-SYNC: The MenuItemSeeder uses Slug as the natural sync key.
 /// New items are inserted; existing items update metadata but preserve
-/// admin-set overrides (IsSystem = false on the MenuItem entity).
+/// user-set overrides (IsSystem = false on the MenuItem entity).
 /// </summary>
 public sealed class CustomFieldsMenuProvider : IModuleMenuProvider
 {
@@ -43,8 +43,8 @@ public sealed class CustomFieldsMenuProvider : IModuleMenuProvider
 
     public WorkspaceDefinition Workspace =>
         new(
-            Key: "admin",
-            NameEn: "Administration",
+            Key: "user",
+            NameEn: "Management",
             NameAr: "الإدارة",
             Icon: "ShieldCheck",
             SortOrder: 1,
@@ -57,7 +57,7 @@ public sealed class CustomFieldsMenuProvider : IModuleMenuProvider
         new List<MenuItemDefinition>
         {
             // ═══════════════════════════════════════════════════
-            //  GROUP: CustomField Management (nests near admin's
+            //  GROUP: CustomField Management (nests near user's
             //  System Settings group, in the free slot before Media Library)
             // ═══════════════════════════════════════════════════
             new(
@@ -72,7 +72,7 @@ public sealed class CustomFieldsMenuProvider : IModuleMenuProvider
                     // Renamed from "CustomFields" to "Fields": the group above is already called
                     // CustomFields, so the old name rendered as "CustomFields > CustomFields". The
                     // seeder syncs by Slug, so this updates the label of the existing row rather than
-                    // creating a second one -- and it leaves any admin-set override alone.
+                    // creating a second one -- and it leaves any user-set override alone.
                     new(
                         Slug: "custom-fields",
                         NameEn: "Fields",
