@@ -163,10 +163,10 @@ public sealed partial class OidcClientController
         var pendingExternalLink =
             isLink
             && authResult.DeferExternalLinkCommit
-            && authResult.ExpectedLinkAdminId.HasValue
+            && authResult.ExpectedLinkUserId.HasValue
             && authResult.RawIdentityProviderId.HasValue
                 ? new ExternalAuthPendingLinkData(
-                    authResult.ExpectedLinkAdminId.Value,
+                    authResult.ExpectedLinkUserId.Value,
                     authResult.RawIdentityProviderId.Value,
                     authResult.ProviderName ?? string.Empty,
                     authResult.ProviderKey ?? string.Empty,
@@ -190,7 +190,7 @@ public sealed partial class OidcClientController
                 TargetTenantCode = authResult.TargetTenantCode,
                 StaySignedIn = authResult.StaySignedIn,
                 PrincipalType = authResult.Type,
-                ExpectedLinkAdminId = isLink ? authResult.ExpectedLinkAdminId : null,
+                ExpectedLinkUserId = isLink ? authResult.ExpectedLinkUserId : null,
                 Linked = isLink,
                 PendingExternalLink = pendingExternalLink,
                 ProviderName = authResult.ProviderName,

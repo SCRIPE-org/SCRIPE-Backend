@@ -153,7 +153,7 @@ public sealed partial class SamlClientController : ControllerBase
     /// <summary>
     /// Assertion Consumer Service (ACS) Endpoint.
     /// The external IdP posts the XML SAML Assertion (and the RelayState ticket handle) here after the user authenticates.
-    /// Validates the assertion, then either logs in / auto-links (login) or links the identity to the admin recorded in
+    /// Validates the assertion, then either logs in / auto-links (login) or links the identity to the user recorded in
     /// the ticket (link) and 302-redirects the browser to the validated frontend origin:
     /// <list type="bullet">
     /// <item>login success: <c>{origin}/sso/saml/callback?code=…&amp;state=…</c> (exchange via <c>POST callback</c>)</item>
@@ -216,7 +216,7 @@ public sealed partial class SamlClientController : ControllerBase
                 MfaSatisfied: validation.MfaSatisfied,
                 Purpose: ticket.Purpose,
                 // Link target comes ONLY from the server-side ticket.
-                LinkAdminId: isLink ? ticket.LinkAdminId : null,
+                LinkUserId: isLink ? ticket.LinkUserId : null,
                 LinkTenantId: isLink ? ticket.LinkTenantId : null,
                 StaySignedIn: ticket.StaySignedIn,
                 TargetTenantId: ticket.TargetTenantId,

@@ -21,16 +21,16 @@ public sealed partial class UserAuthController
     #region External Account Linking
 
     /// <summary>
-    /// List all external accounts linked to the current admin.
+    /// List all external accounts linked to the current user.
     /// </summary>
     [HttpGet("external-logins")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(IReadOnlyList<ExternalLoginItemDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetExternalLogins(CancellationToken ct = default)
     {
-        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
             return Unauthorized();
 
         var result = await _mediator.Send(new GetUserExternalLoginsQuery(id), ct);
@@ -38,12 +38,12 @@ public sealed partial class UserAuthController
     }
 
     /// <summary>
-    /// Starts a Sudo-gated federated link flow (OIDC / OAuth2 / SAML) for the current admin.
+    /// Starts a Sudo-gated federated link flow (OIDC / OAuth2 / SAML) for the current user.
     /// The IdP callback binds the external subject to a server-signed <c>purpose = link</c> state
-    /// ticket carrying the caller's AdminId and TenantId; the client can never assert an identity.
+    /// ticket carrying the caller's UserId and TenantId; the client can never assert an identity.
     /// </summary>
     [HttpPost("external-logins/initiate-link")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("per-user")]
     [ProducesResponseType(typeof(InitiateExternalLinkResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -54,8 +54,8 @@ public sealed partial class UserAuthController
         CancellationToken ct = default
     )
     {
-        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out _))
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out _))
             return Unauthorized();
 
         var defaultCallback = $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
@@ -78,7 +78,7 @@ public sealed partial class UserAuthController
     /// (a caller could claim any external subject). Use <c>external-logins/initiate-link</c>.
     /// </summary>
     [HttpPost("external-logins/link")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [ApiExplorerSettings(IgnoreApi = true)]
     [ProducesResponseType(StatusCodes.Status410Gone)]
     public IActionResult LinkExternalAccountRemoved() =>
@@ -92,11 +92,11 @@ public sealed partial class UserAuthController
         );
 
     /// <summary>
-    /// Unlink an external identity provider from the current admin account (Sudo-gated; refused when it
+    /// Unlink an external identity provider from the current user account (Sudo-gated; refused when it
     /// is the account's only remaining sign-in method).
     /// </summary>
     [HttpDelete("external-logins/{externalLoginId}")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -105,8 +105,8 @@ public sealed partial class UserAuthController
         CancellationToken ct = default
     )
     {
-        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
             return Unauthorized();
 
         var result = await _mediator.Send(
@@ -118,10 +118,10 @@ public sealed partial class UserAuthController
 
     #endregion
 
-    #region Admin Password Reset
+    #region User Password Reset
 
     /// <summary>
-    /// Resolve effective password policy rules for pre-authentication admin recovery/setup flows.
+    /// Resolve effective password policy rules for pre-authentication user recovery/setup flows.
     /// Returns system default policy when tenant hints are absent, invalid, or inactive.
     /// </summary>
     [HttpGet("password-policy")]
@@ -144,7 +144,7 @@ public sealed partial class UserAuthController
     /// <summary>
     /// Request password reset via email OTP or magic link.
     /// Always returns a uniform 202 Accepted response to prevent account or cooldown enumeration.
-    /// Targets the Admins table — separate from /auth/customer-account/request-password-reset.
+    /// Targets the Users table — separate from /auth/customer-account/request-password-reset.
     /// </summary>
     [HttpPost("request-password-reset")]
     [AllowAnonymous]
@@ -170,7 +170,7 @@ public sealed partial class UserAuthController
     }
 
     /// <summary>
-    /// Verify OTP code or magic-link reset token during admin password reset (step 2 of 3).
+    /// Verify OTP code or magic-link reset token during user password reset (step 2 of 3).
     /// Returns authorized workspaces, strict effective password policy, and a single-use reset grant token.
     /// Does NOT consume the OTP — the final reset step does that atomically after password validation.
     /// </summary>
@@ -189,8 +189,8 @@ public sealed partial class UserAuthController
     }
 
     /// <summary>
-    /// Reset Admin password using a verified OTP code, magic-link token, or single-use reset grant token.
-    /// Targets the Admins table — separate from /auth/customer-account/reset-password.
+    /// Reset User password using a verified OTP code, magic-link token, or single-use reset grant token.
+    /// Targets the Users table — separate from /auth/customer-account/reset-password.
     /// </summary>
     [HttpPost("reset-password")]
     [AllowAnonymous]

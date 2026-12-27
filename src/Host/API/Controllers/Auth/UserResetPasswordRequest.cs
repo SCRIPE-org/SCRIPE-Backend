@@ -1,7 +1,7 @@
 namespace API.Controllers;
 
 /// <summary>
-/// Request to reset admin password using OTP code.
+/// Request to reset user password using OTP code.
 /// TenantIds (encrypted): null/empty resets all workspaces; populated resets selected workspaces only.
 /// </summary>
 public sealed record UserResetPasswordRequest(
