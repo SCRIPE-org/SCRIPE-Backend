@@ -77,23 +77,29 @@ public sealed class SendPhoneVerificationCommandHandler
         }
 
         var phoneNumber = request.PhoneNumber.Trim();
-        var user = await _customerAccountRepository.GetByPhoneForVerificationAsync(
+        var customerAccount = await _customerAccountRepository.GetByPhoneForVerificationAsync(
             phoneNumber,
             activeTenantId,
             ct
         ) ?? await _customerAccountRepository.GetByPhoneNumberAsync(phoneNumber, ct);
 
-        if (activeTenantId.HasValue && user is not null && user.TenantId != activeTenantId.Value)
+        if (
+            activeTenantId.HasValue
+            && customerAccount is not null
+            && customerAccount.TenantId != activeTenantId.Value
+        )
         {
-            user = null;
+            customerAccount = null;
         }
 
         if (
-            !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
-                user,
+            customerAccount is null
+            || !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
+                customerAccount,
                 _tenantRepository,
                 ct
-            ) || user.IsPhoneVerified
+            )
+            || customerAccount.IsPhoneVerified
         )
         {
             return new OtpSendResponse(true, null, null);
@@ -110,7 +116,7 @@ public sealed class SendPhoneVerificationCommandHandler
         }
 
         var code = await _otpService.GenerateOtpAsync(
-            user.Id,
+            customerAccount.Id,
             null,
             phoneNumber,
             phoneNumber,
@@ -118,7 +124,7 @@ public sealed class SendPhoneVerificationCommandHandler
             ct
         );
 
-        var policy = await _securityPolicyService.GetEffectivePolicyAsync(user.TenantId, ct);
+        var policy = await _securityPolicyService.GetEffectivePolicyAsync(customerAccount.TenantId, ct);
         var expiryMinutes = Math.Max(1, policy?.Verification.OtpExpirationMinutes ?? 10);
 
         try

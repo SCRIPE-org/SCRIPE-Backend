@@ -6,9 +6,9 @@ using Identity.Application.Behaviors;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command to unlink an external identity provider from an admin account.
+/// Command to unlink an external identity provider from a user account.
 /// </summary>
-public sealed record UnlinkUserExternalAccountCommand(Guid AdminId, Guid ExternalLoginId)
+public sealed record UnlinkUserExternalAccountCommand(Guid UserId, Guid ExternalLoginId)
     : ICommand,
         IInvalidatesCache,
         IIdempotentCommand,
@@ -23,6 +23,6 @@ public sealed record UnlinkUserExternalAccountCommand(Guid AdminId, Guid Externa
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when an admin external login is unlinked.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "AccountDossier:"];
+    /// <summary>Gets the cache key prefixes invalidated when a user external login is unlinked.</summary>
+    public string[] CachePrefixesToInvalidate => ["Auth:", "User:", "AccountDossier:"];
 }
