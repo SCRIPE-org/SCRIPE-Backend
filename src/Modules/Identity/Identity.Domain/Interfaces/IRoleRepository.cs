@@ -17,13 +17,13 @@ public interface IRoleRepository : IRepository<Role, Guid>
     /// <summary>Lists all roles belonging to the specified tenant or platform scope.</summary>
     Task<IReadOnlyList<Role>> GetByTenantAsync(Guid? tenantId, CancellationToken ct = default);
 
-    /// <summary>Gets the super-admin role configured for the specified tenant or platform scope.</summary>
-    Task<Role?> GetTenantSuperAdminRoleAsync(Guid? tenantId, CancellationToken ct = default);
+    /// <summary>Gets the super-user role configured for the specified tenant or platform scope.</summary>
+    Task<Role?> GetTenantSuperUserRoleAsync(Guid? tenantId, CancellationToken ct = default);
 
     /// <summary>
     /// Gets a role by ID bypassing tenant isolation filters.
     /// Used by system-level event handlers (e.g. SubscriptionChangedEventHandler) that
-    /// operate on tenant data from a system admin context (CurrentTenantId = null).
+    /// operate on tenant data from a system user context (CurrentTenantId = null).
     /// </summary>
     Task<Role?> GetByIdIgnoringFiltersAsync(Guid id, CancellationToken ct = default);
 
@@ -97,9 +97,9 @@ public interface IRoleRepository : IRepository<Role, Guid>
         );
 
     /// <summary>
-    /// Count how many admins have this role assigned
+    /// Count how many users have this role assigned
     /// </summary>
-    Task<int> CountAdminsWithRoleAsync(Guid roleId, CancellationToken ct = default);
+    Task<int> CountUsersWithRoleAsync(Guid roleId, CancellationToken ct = default);
 
     /// <summary>
     /// Bulk soft delete all roles belonging to the specified tenant IDs.
@@ -112,10 +112,10 @@ public interface IRoleRepository : IRepository<Role, Guid>
     );
 
     /// <summary>
-    /// Get all admin IDs that have this role assigned.
+    /// Get all user IDs that have this role assigned.
     /// Used for role deletion with fallback.
     /// </summary>
-    Task<IReadOnlyList<Guid>> GetAdminIdsByRoleIdAsync(Guid roleId, CancellationToken ct = default);
+    Task<IReadOnlyList<Guid>> GetUserIdsByRoleIdAsync(Guid roleId, CancellationToken ct = default);
 
     /// <summary>
     /// Count roles belonging to a specific tenant.

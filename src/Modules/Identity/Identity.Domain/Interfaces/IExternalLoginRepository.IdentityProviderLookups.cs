@@ -10,7 +10,7 @@ namespace Identity.Domain.Interfaces;
 public partial interface IExternalLoginRepository
 {
     /// <summary>
-    /// Lists the external logins (one per linked admin workspace/user) whose provider is exactly <paramref name="identityProviderId"/> and whose
+    /// Lists the external logins (one per linked user workspace/user) whose provider is exactly <paramref name="identityProviderId"/> and whose
     /// <c>ProviderKey</c> (the IdP's stable subject) equals <paramref name="providerKey"/>. Untracked.
     /// </summary>
     Task<IReadOnlyList<ExternalLogin>> ListByIdentityProviderAndKeyAsync(
@@ -30,11 +30,11 @@ public partial interface IExternalLoginRepository
     );
 
     /// <summary>
-    /// Finds the admin's login for this provider (by <paramref name="identityProviderId"/>, or legacy slug match).
+    /// Finds the user's login for this provider (by <paramref name="identityProviderId"/>, or legacy slug match).
     /// Used to detect an already-linked, possibly different, external subject (subject-swap guard). Untracked.
     /// </summary>
-    Task<ExternalLogin?> GetByAdminAndIdentityProviderAsync(
-        Guid adminId,
+    Task<ExternalLogin?> GetByUserAndIdentityProviderAsync(
+        Guid userId,
         Guid identityProviderId,
         string providerName,
         CancellationToken ct = default
@@ -44,7 +44,7 @@ public partial interface IExternalLoginRepository
     /// Finds the user's login for this provider (by <paramref name="identityProviderId"/>, or legacy slug match). Untracked.
     /// </summary>
     Task<ExternalLogin?> GetByCustomerAccountAndIdentityProviderAsync(
-        Guid userId,
+        Guid customerAccountId,
         Guid identityProviderId,
         string providerName,
         CancellationToken ct = default
