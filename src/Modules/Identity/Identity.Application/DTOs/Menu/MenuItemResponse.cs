@@ -15,7 +15,7 @@ namespace Identity.Application.DTOs.Menu;
 /// <param name="Children">Nested child menu items.</param>
 /// <param name="IsActive">True if the menu item is active.</param>
 /// <param name="RequiresTenantContext">True if the item requires an active tenant context.</param>
-/// <param name="UserOverride">Administrator-specific override metadata, if present.</param>
+/// <param name="UserOverride">Operator-specific override metadata, if present.</param>
 /// <param name="TenantOverride">Tenant-level override metadata, if present.</param>
 /// <param name="WorkspaceId">Encrypted Workspace DB Id. Null = item appears in all workspaces (legacy/global).</param>
 /// <param name="IsSystem">True when seeded by a module provider — protects against accidental destructive edits.</param>

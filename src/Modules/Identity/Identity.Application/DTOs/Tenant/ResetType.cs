@@ -8,9 +8,9 @@ public enum ResetType
     /// <summary>Revert draft to the currently published (live) branding.</summary>
     Published = 0,
 
-    /// <summary>Revert draft to the system global defaults (tenant admin only).</summary>
+    /// <summary>Revert draft to the system global defaults (tenant user only).</summary>
     GlobalDefault = 1,
 
-    /// <summary>Revert draft to the factory-shipped SCRIPE Default theme (system admin only).</summary>
+    /// <summary>Revert draft to the factory-shipped SCRIPE Default theme (system user only).</summary>
     FactoryDefault = 2,
 }

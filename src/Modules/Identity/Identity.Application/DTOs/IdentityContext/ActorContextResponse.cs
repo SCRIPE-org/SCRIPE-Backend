@@ -7,7 +7,7 @@ public sealed record ActorContextResponse(
     string UserId,
     string? HomeTenantId,
     string? EffectiveTenantId,
-    bool IsSystemProtectedAdmin,
-    bool IsSuperAdmin,
+    bool IsSystemProtectedUser,
+    bool IsSuperUser,
     string? TenantHierarchyPath
 );
