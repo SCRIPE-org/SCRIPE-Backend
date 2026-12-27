@@ -160,7 +160,7 @@ public static partial class CrmPipelineSeedCatalog
                             || tr.fromKey == "lead.deal",
                         promptForComment = isDisqualify || isReopen,
                         promptFields = promptFields,
-                        requireVerifiedParty = false,
+                        requireVerifiedContact = false,
                         requireEstimatedAmountPositive = false,
                         requireTargetCloseDate = false,
                         requiredFieldKeys = reqFieldKeys,

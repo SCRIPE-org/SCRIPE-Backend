@@ -19,7 +19,7 @@ public partial class CRMDevDataSeeder
     )
     {
         var tenantId = DevSeedConstants.CommunityTenantId;
-        var adminUserId = DevSeedConstants.CommunitySuperAdminId;
+        var userId = DevSeedConstants.CommunitySuperUserId;
         var utcNow = DateTime.UtcNow;
 
         var pipeline = await context
@@ -34,32 +34,32 @@ public partial class CRMDevDataSeeder
         if (discoveryStage == null)
             return;
 
-        // 0. Commercial Account (PartyKernel Projections)
+        // 0. Commercial Account (Contacts Projections)
         var account1Id = DevSeedConstants.CreateDeterministicGuid(
             tenantId,
-            "CrmAccountPartyRef",
+            "CrmAccountContactRef",
             1
         );
         if (
             !await context
-                .AccountPartyRefs.IgnoreQueryFilters()
+                .AccountContactRefs.IgnoreQueryFilters()
                 .AnyAsync(a => a.Id == account1Id, ct)
         )
         {
-            var account1 = new CrmAccountPartyRef
+            var account1 = new CrmAccountContactRef
             {
                 Id = account1Id,
                 TenantId = tenantId,
-                PartyId = DevSeedConstants.VendorProSportPartyId,
-                PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                CanonicalContactId = DevSeedConstants.VendorProSportContactId,
+                ContactTypeSnapshot = ContactTypeSnapshot.Organization,
                 CommercialTierCode = "Community",
                 PreferredCurrencyCode = "EGP",
-                OwnerUserId = adminUserId,
+                OwnerUserId = userId,
                 CommercialNotes = "Community equipment supplier and sports apparel vendor partner.",
                 CreatedAt = utcNow.AddMonths(-2),
                 ModifiedAt = utcNow.AddMonths(-1),
             };
-            await context.AccountPartyRefs.AddAsync(account1, ct);
+            await context.AccountContactRefs.AddAsync(account1, ct);
         }
 
         // 1. Leads
@@ -84,7 +84,7 @@ public partial class CRMDevDataSeeder
                     Notes =
                         "Local bakery interested in sponsoring medals and trophies for community youth tournament.",
                     Status = LeadStatus.New,
-                    OwnerUserId = adminUserId,
+                    OwnerUserId = userId,
                     CreatedAt = utcNow.AddDays(-3),
                     ModifiedAt = utcNow.AddDays(-3),
                 },
@@ -112,11 +112,11 @@ public partial class CRMDevDataSeeder
                 Notes =
                     "Providing branded water stations and event hydration for the community fitness weekend.",
                 Status = LeadStatus.Qualified,
-                OwnerUserId = adminUserId,
+                OwnerUserId = userId,
                 CreatedAt = utcNow.AddDays(-5),
                 ModifiedAt = utcNow.AddDays(-1),
             };
-            lead2.Qualify(adminUserId, "Confirmed event date and logistical delivery plan.");
+            lead2.Qualify(userId, "Confirmed event date and logistical delivery plan.");
             await context.Leads.AddAsync(lead2, ct);
         }
 
@@ -140,7 +140,7 @@ public partial class CRMDevDataSeeder
                 EstimatedAmount = 12000m,
                 CurrencyCode = "EGP",
                 TargetCloseDate = utcNow.AddDays(25),
-                OwnerUserId = adminUserId,
+                OwnerUserId = userId,
                 CreatedAt = utcNow.AddDays(-4),
                 ModifiedAt = utcNow.AddDays(-4),
             };
@@ -162,8 +162,8 @@ public partial class CRMDevDataSeeder
                     BodyText =
                         "Discussed tournament timeline and trophy branding requirements. Hassan will review options with his partner.",
                     ContainsPii = false,
-                    ActorUserId = adminUserId,
-                    ActorDisplaySnapshot = "Community Admin",
+                    ActorUserId = userId,
+                    ActorDisplaySnapshot = "Community User",
                     OccurredAtUtc = utcNow.AddDays(-2),
                     IsActive = true,
                 },

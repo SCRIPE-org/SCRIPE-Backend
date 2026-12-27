@@ -169,7 +169,7 @@ public static class CrmSettingsSeeder
                             AutoConvertAmountsToBase = true,
                             ShowDualCurrencyBadges = true,
                             StageGateStrictness = "strict",
-                            RequireVerifiedPartyOnProposal = true,
+                            RequireVerifiedContactOnProposal = true,
                             RequireCloseNotesOnWin = true,
                             DefaultLeadSource = "Inbound",
                             SlaLeadResponseHours = 4,

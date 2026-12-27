@@ -75,7 +75,7 @@ public sealed class CrmSportsContract : ICrmSportsContract
     /// <inheritdoc />
     public async Task<Result<AthleteProfileDto>> GetOrCreateAthleteProfileAsync(
         Guid tenantId,
-        Guid partyId,
+        Guid canonicalContactId,
         CancellationToken ct = default
     )
     {
@@ -84,7 +84,7 @@ public sealed class CrmSportsContract : ICrmSportsContract
             return SportsDisabledError();
         }
 
-        return await _sportsCoreContract!.GetOrCreateAthleteProfileAsync(tenantId, partyId, ct);
+        return await _sportsCoreContract!.GetOrCreateAthleteProfileAsync(tenantId, canonicalContactId, ct);
     }
 
     /// <inheritdoc />
