@@ -27,6 +27,17 @@ public class IdentityUserDataAnonymizer(
         CancellationToken ct = default
     )
     {
+        if (subjectType is not (SubjectType.User or SubjectType.CustomerAccount))
+        {
+            return new AnonymizationResult(
+                ModuleName,
+                0,
+                Success: false,
+                Error: "Unknown subject type."
+            );
+        }
+
+        var maskedEmail = $"{anonymizedToken}@anonymized.invalid";
         var fieldsAnonymized = 0;
 
         try
@@ -63,13 +74,18 @@ public class IdentityUserDataAnonymizer(
                         a.Id == subjectId
                         && !a.IsProtected
                         && (!tenantId.HasValue || a.TenantId == tenantId.Value)
-                        && !a.Email.StartsWith("ANONYMIZED-")
+                        && (
+                            a.FirstName != anonymizedToken
+                            || a.LastName != anonymizedToken
+                            || a.Email != maskedEmail
+                            || a.PhoneNumber != null
+                        )
                     )
                     .ExecuteUpdateAsync(
                         s =>
                             s.SetProperty(a => a.FirstName, anonymizedToken)
                                 .SetProperty(a => a.LastName, anonymizedToken)
-                                .SetProperty(a => a.Email, $"{anonymizedToken}@anonymized.invalid")
+                                .SetProperty(a => a.Email, maskedEmail)
                                 .SetProperty(a => a.PhoneNumber, (string?)null),
                         ct
                     );
@@ -129,21 +145,25 @@ public class IdentityUserDataAnonymizer(
                     .Where(u =>
                         u.Id == subjectId
                         && (!tenantId.HasValue || u.TenantId == tenantId.Value)
-                        && u.Email != null
-                        && !u.Email.StartsWith("ANONYMIZED-")
+                        && (
+                            u.FirstName != anonymizedToken
+                            || u.LastName != anonymizedToken
+                            || u.Email != maskedEmail
+                            || u.PhoneNumber != null
+                        )
                     )
                     .ExecuteUpdateAsync(
                         s =>
                             s.SetProperty(u => u.FirstName, anonymizedToken)
                                 .SetProperty(u => u.LastName, anonymizedToken)
-                                .SetProperty(u => u.Email, $"{anonymizedToken}@anonymized.invalid")
+                                .SetProperty(u => u.Email, maskedEmail)
                                 .SetProperty(u => u.PhoneNumber, (string?)null),
                         ct
                     );
 
                 fieldsAnonymized += updated * 4;
 
-                var userExternalDeleted = await context
+                var customerAccountExternalDeleted = await context
                     .ExternalLogins.IgnoreQueryFilters()
                     .Where(e =>
                         e.CustomerAccountId == subjectId
@@ -157,7 +177,7 @@ public class IdentityUserDataAnonymizer(
                     )
                     .ExecuteDeleteAsync(ct);
 
-                fieldsAnonymized += userExternalDeleted;
+                fieldsAnonymized += customerAccountExternalDeleted;
             }
 
             logger.LogInformation(
@@ -167,6 +187,10 @@ public class IdentityUserDataAnonymizer(
             );
 
             return new AnonymizationResult(ModuleName, fieldsAnonymized, Success: true);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -221,40 +245,44 @@ public class IdentityUserDataAnonymizer(
             );
         }
 
+        if (!expiryAction.Equals("Anonymize", StringComparison.OrdinalIgnoreCase))
+        {
+            return RetentionEnforcementOutcome.Processed(0);
+        }
+
         try
         {
+            // An optional email or a copied mask cannot prove this account was erased.
+            var expired = context
+                .CustomerAccounts.IgnoreQueryFilters()
+                .AsTracking()
+                .Where(a => a.TenantId == tenantId && a.IsDeleted && a.DeletedAt < cutoffDate);
+
+            await foreach (var account in expired.AsAsyncEnumerable().WithCancellation(ct))
             {
-                // Soft deleted users past retention period
-                var deletedUsers = await context
-                    .CustomerAccounts.IgnoreQueryFilters()
-                    .Where(u =>
-                        u.TenantId == tenantId
-                        && u.IsDeleted
-                        && u.DeletedAt < cutoffDate
-                        && u.Email != null
-                        && !u.Email.StartsWith("ANONYMIZED-")
-                    )
-                    .ToListAsync(ct);
-
-                if (deletedUsers.Count != 0)
+                var token =
+                    $"ANONYMIZED-{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(account.Id.ToByteArray())).ToLowerInvariant()[..16]}";
+                var email = $"{token}@anonymized.invalid";
+                if (
+                    account.FirstName == token
+                    && account.LastName == token
+                    && account.Email == email
+                    && account.PhoneNumber == null
+                )
                 {
-                    if (expiryAction.Equals("Anonymize", StringComparison.OrdinalIgnoreCase))
-                    {
-                        foreach (var user in deletedUsers)
-                        {
-                            var token =
-                                $"ANONYMIZED-{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(user.Id.ToByteArray())).ToLowerInvariant()[..16]}";
-                            user.FirstName = token;
-                            user.LastName = token;
-                            user.Email = $"{token}@anonymized.invalid";
-                            user.PhoneNumber = null;
-                        }
-
-                        context.UpdateRange(deletedUsers);
-                        await context.SaveChangesAsync(ct);
-                        recordsProcessed = deletedUsers.Count;
-                    }
+                    continue;
                 }
+
+                account.FirstName = token;
+                account.LastName = token;
+                account.Email = email;
+                account.PhoneNumber = null;
+                recordsProcessed++;
+            }
+
+            if (recordsProcessed > 0)
+            {
+                await context.SaveChangesAsync(ct);
             }
         }
         catch (Exception ex)
