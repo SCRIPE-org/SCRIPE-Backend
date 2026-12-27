@@ -1,6 +1,7 @@
 using Core.Application.Abstractions.Compliance;
 using CustomFields.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 
 namespace CustomFields.Infrastructure.Compliance;
@@ -51,61 +52,31 @@ public sealed class CustomFieldsUserDataAnonymizer(
         CancellationToken ct = default
     )
     {
+        ct.ThrowIfCancellationRequested();
         try
         {
-            // Child option rows first. EntityFieldValueOption FKs to EntityFieldValue, and the
-            // configured delete behaviour is not a cascade on every provider -- deleting the parent
-            // first would either fail or orphan the children depending on provider.
-            var ownedValueIds = await context
-                .EntityFieldValues.AsNoTracking()
-                .IgnoreQueryFilters()
-                .Where(v =>
-                    v.OwnerEntityId == subjectId
-                    && (!tenantId.HasValue || v.TenantId == tenantId.Value)
-                )
-                .Select(v => v.Id)
-                .ToListAsync(ct);
+            var owner = new DsrFieldOwner(context, subjectId, subjectType, tenantId);
+            if (context.Database.CurrentTransaction is { } currentTransaction)
+                return await EraseWithSavepointAsync(owner, currentTransaction, ct);
 
-            var optionsDeleted =
-                ownedValueIds.Count == 0
-                    ? 0
-                    : await context
-                        .EntityFieldValueOptions.IgnoreQueryFilters()
-                        .Where(o => ownedValueIds.Contains(o.EntityFieldValueId))
-                        .ExecuteDeleteAsync(ct);
-
-            var valuesDeleted = await context
-                .EntityFieldValues.IgnoreQueryFilters()
-                .Where(v =>
-                    v.OwnerEntityId == subjectId
-                    && (!tenantId.HasValue || v.TenantId == tenantId.Value)
-                )
-                .ExecuteDeleteAsync(ct);
-
-            // The legacy table is still dual-written, so a subject's data can live in
-            // either or both. Erasing one and not the other leaves the data recoverable.
-            var legacyDeleted = await context
-                .CustomFieldValues.IgnoreQueryFilters()
-                .Where(v =>
-                    v.OwnerEntityId == subjectId
-                    && (!tenantId.HasValue || v.TenantId == tenantId.Value)
-                )
-                .ExecuteDeleteAsync(ct);
-
-            var total = optionsDeleted + valuesDeleted + legacyDeleted;
-
-            logger.LogInformation(
-                "[CustomFields] Erased {Total} custom-field rows for subject {SubjectId} ({SubjectType}): "
-                    + "{Values} values, {Options} option selections, {Legacy} legacy values",
-                total,
-                subjectId,
-                subjectType,
-                valuesDeleted,
-                optionsDeleted,
-                legacyDeleted
+            var strategy = context.Database.CreateExecutionStrategy();
+            return await strategy.ExecuteAsync(
+                async token =>
+                {
+                    await using var transaction = await context.Database.BeginTransactionAsync(
+                        token
+                    );
+                    var result = await EraseAsync(owner, token);
+                    if (result.Success)
+                        await transaction.CommitAsync(token);
+                    return result;
+                },
+                ct
             );
-
-            return new AnonymizationResult(ModuleName, total, Success: true);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -113,6 +84,88 @@ public sealed class CustomFieldsUserDataAnonymizer(
             return new AnonymizationResult(ModuleName, 0, Success: false, Error: ex.Message);
         }
     }
+
+    private async Task<AnonymizationResult> EraseWithSavepointAsync(
+        DsrFieldOwner owner,
+        IDbContextTransaction transaction,
+        CancellationToken ct
+    )
+    {
+        // A caller may continue its transaction after erasure fails. Never leave it with
+        // only the option rows removed, even when the request token has been cancelled.
+        if (!transaction.SupportsSavepoints)
+            return new AnonymizationResult(
+                ModuleName,
+                0,
+                Success: false,
+                Error: "Custom-field erasure requires a savepoint in the current transaction."
+            );
+
+        var savepoint = "cf_" + Guid.NewGuid().ToString("N")[..24];
+        await transaction.CreateSavepointAsync(savepoint, ct);
+        var completed = false;
+        try
+        {
+            var result = await EraseAsync(owner, ct);
+            ct.ThrowIfCancellationRequested();
+            completed = result.Success;
+            return result;
+        }
+        finally
+        {
+            if (!completed)
+                await transaction.RollbackToSavepointAsync(savepoint, CancellationToken.None);
+            await transaction.ReleaseSavepointAsync(savepoint, CancellationToken.None);
+        }
+    }
+
+    private async Task<AnonymizationResult> EraseAsync(DsrFieldOwner owner, CancellationToken ct)
+    {
+        // The FK cascades. A child whose tenant disagrees with its parent must stop erasure
+        // before deleting that parent. Keep ownership checks in SQL at mutation time.
+        var options = context.EntityFieldValueOptions.IgnoreQueryFilters();
+        if (
+            await options.AnyAsync(
+                o =>
+                    owner.Values.Any(v => v.Id == o.EntityFieldValueId && v.TenantId != o.TenantId),
+                ct
+            )
+        )
+            return InconsistentOwner();
+
+        var optionsDeleted = await options
+            .Where(o =>
+                owner.Values.Any(v => v.Id == o.EntityFieldValueId && v.TenantId == o.TenantId)
+            )
+            .ExecuteDeleteAsync(ct);
+        var valuesDeleted = await owner
+            .Values.Where(v => !options.Any(o => o.EntityFieldValueId == v.Id))
+            .ExecuteDeleteAsync(ct);
+        if (await owner.Values.AnyAsync(ct))
+            return InconsistentOwner();
+
+        var legacyDeleted = await owner.LegacyValues.ExecuteDeleteAsync(ct);
+        var total = optionsDeleted + valuesDeleted + legacyDeleted;
+        logger.LogInformation(
+            "[CustomFields] Erased {Total} custom-field rows for {EntityType}: "
+                + "{Values} values, {Options} option selections, {Legacy} legacy values",
+            total,
+            owner.EntityTypeKey,
+            valuesDeleted,
+            optionsDeleted,
+            legacyDeleted
+        );
+
+        return new AnonymizationResult(ModuleName, total, Success: true);
+    }
+
+    private AnonymizationResult InconsistentOwner() =>
+        new(
+            ModuleName,
+            0,
+            Success: false,
+            Error: "Custom-field ownership changed or is inconsistent."
+        );
 
     /// <summary>
     /// CustomFields enforces no retention category of its own.
