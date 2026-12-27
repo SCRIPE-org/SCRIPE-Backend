@@ -3,7 +3,7 @@
 namespace CustomFields.Application.DTOs;
 
 /// <summary>
-/// One visibility rule as the ADMINISTRATION surface sees it — Wave 5 row 5.3.
+/// One visibility rule as the MANAGEMENT surface sees it — Wave 5 row 5.3.
 ///
 /// Distinct from <see cref="FieldVisibilityRuleDescriptor"/>, which is what a data form receives. The
 /// two differ on purpose: this one carries the rule's own encrypted id (so it can be edited or deleted)
@@ -19,13 +19,13 @@ namespace CustomFields.Application.DTOs;
 /// <param name="Priority">Evaluation order, for determinism and diagnostics only — not precedence.</param>
 /// <param name="IsUnreadable">
 /// True when the stored expression fails to parse. Surfaced rather than hidden because such a rule
-/// HIDES its target field at runtime (the evaluator's fail-closed policy), so an administrator looking
+/// HIDES its target field at runtime (the evaluator's fail-closed policy), so an operator looking
 /// for "why is this field missing" needs to see it here.
 /// </param>
 /// <summary>
-/// Represents the FieldVisibilityRuleAdminResponse type.
+/// Represents the FieldVisibilityRuleUserResponse type.
 /// </summary>
-public sealed record FieldVisibilityRuleAdminResponse(
+public sealed record FieldVisibilityRuleUserResponse(
     string Id,
     string ExpressionJson,
     string? OperandFieldKey,

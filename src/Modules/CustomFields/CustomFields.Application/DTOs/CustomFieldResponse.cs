@@ -55,7 +55,7 @@ public sealed record CustomFieldResponse(
     /// Whether this field appears in exports (capability C08). Same full-replace reasoning as
     /// <c>Sensitivity</c> — and here the silent reset would be worse, because the default is
     /// <c>true</c>: a form that could not read this back would silently re-enable export on a field
-    /// an admin had deliberately excluded.
+    /// a user had deliberately excluded.
     /// </summary>
     bool IsExportable = true,
     /// <summary>

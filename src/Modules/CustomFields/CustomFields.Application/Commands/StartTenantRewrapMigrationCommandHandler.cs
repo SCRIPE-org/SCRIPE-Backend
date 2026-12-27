@@ -64,7 +64,7 @@ public sealed class StartTenantRewrapMigrationCommandHandler
 
         if (tenant is null)
         {
-            if (_currentUser.IsSuperAdmin)
+            if (_currentUser.IsSuperUser)
             {
                 var clusterCmd = new StartClusterRewrapMigrationCommand(
                     null,
