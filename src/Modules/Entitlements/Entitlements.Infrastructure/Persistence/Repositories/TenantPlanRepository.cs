@@ -102,14 +102,14 @@ public sealed class TenantPlanRepository : Repository<Entity, Guid>, ITenantPlan
     public async Task<int> CountActiveSubscribersAsync(Guid planId, CancellationToken ct = default)
     {
         return await Context
-            .Set<UserSubscription>()
+            .Set<CustomerAccountSubscription>()
             .CountAsync(
                 s =>
                     s.TenantPlanId == planId
                     && !s.IsDeleted
                     && (
-                        s.Status == UserSubscriptionStatus.Active
-                        || s.Status == UserSubscriptionStatus.Trial
+                        s.Status == CustomerAccountSubscriptionStatus.Active
+                        || s.Status == CustomerAccountSubscriptionStatus.Trial
                     ),
                 ct
             );

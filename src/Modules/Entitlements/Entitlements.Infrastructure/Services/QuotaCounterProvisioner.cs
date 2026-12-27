@@ -9,7 +9,7 @@ namespace Entitlements.Infrastructure.Services;
 
 /// <summary>
 /// Provisions QuotaCounter rows when a subscription is assigned or changed.
-/// Reads edition features (MaxAdmins, TotalAdminPool, AdminPoolMode, etc.)
+/// Reads edition features (MaxUsers, TotalUserPool, UserPoolMode, etc.)
 /// and upserts QuotaCounter rows with the correct Max, PoolRootTenantId, and PoolMax.
 /// </summary>
 public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
@@ -49,7 +49,7 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
     // Pool feature names → resource type (lowercase!)
     private static readonly Dictionary<string, string> PoolFeatureMap = new()
     {
-        ["Identity.TotalAdminPool"] = "user",
+        ["Identity.TotalUserPool"] = "user",
         ["Identity.TotalTenantPool"] = "subtenant",
     };
 
@@ -78,9 +78,9 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
             using var scope = _serviceProvider.CreateScope();
             var repo = scope.ServiceProvider.GetRequiredService<IQuotaCounterRepository>();
 
-            // Resolve AdminPoolMode
-            var adminPoolMode = effectiveFeatures.GetValueOrDefault(
-                "Identity.AdminPoolMode",
+            // Resolve UserPoolMode
+            var userPoolMode = effectiveFeatures.GetValueOrDefault(
+                "Identity.UserPoolMode",
                 "per_child"
             );
 
@@ -105,8 +105,8 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
                     PoolMax = -1,
                 };
 
-                // Apply pool mode for Admin and SubTenant resource types
-                ApplyPoolMode(limits, adminPoolMode, tenantId, parentTenantId, effectiveFeatures);
+                // Apply pool mode for User and SubTenant resource types
+                ApplyPoolMode(limits, userPoolMode, tenantId, parentTenantId, effectiveFeatures);
 
                 await repo.UpsertLimitsAsync(
                     tenantId,
@@ -128,10 +128,10 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
             }
 
             _logger.LogInformation(
-                "QuotaCounterProvisioner: Provisioned {Count} counters for Tenant {TenantId} with AdminPoolMode={Mode}",
+                "QuotaCounterProvisioner: Provisioned {Count} counters for Tenant {TenantId} with UserPoolMode={Mode}",
                 QuotaFeatureMap.Count,
                 tenantId,
-                adminPoolMode
+                userPoolMode
             );
         }
         catch (Exception ex)
@@ -175,23 +175,23 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
     }
 
     /// <summary>
-    /// Applies AdminPoolMode logic to a QuotaCounter:
+    /// Applies UserPoolMode logic to a QuotaCounter:
     /// - shared: parent+children share pool → PoolRootTenantId = root ancestor
     /// - separate: parent independent, children share pool → PoolRootTenantId set only for children
     /// - per_child: no pool, each gets own Max
     /// </summary>
     private void ApplyPoolMode(
         QuotaCounter counter,
-        string adminPoolMode,
+        string userPoolMode,
         Guid tenantId,
         Guid? parentTenantId,
         Dictionary<string, string> effectiveFeatures
     )
     {
-        // Only apply pooling for admin and subtenant resource types
+        // Only apply pooling for user and subtenant resource types
         var poolFeatureName = counter.ResourceType switch
         {
-            "user" => "Identity.TotalAdminPool",
+            "user" => "Identity.TotalUserPool",
             "subtenant" => "Identity.TotalTenantPool",
             _ => null,
         };
@@ -206,7 +206,7 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
         )
             return;
 
-        switch (adminPoolMode)
+        switch (userPoolMode)
         {
             case "shared":
                 // Parent+children all share the same pool

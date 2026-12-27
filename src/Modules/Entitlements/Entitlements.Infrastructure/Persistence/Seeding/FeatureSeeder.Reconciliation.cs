@@ -16,8 +16,8 @@ public static partial class FeatureSeeder
     }
 
     private static bool IsInternalUiHidden(string key) =>
-        key == "Identity.AdminPoolMode"
-        || key == "Identity.TotalAdminPool"
+        key == "Identity.UserPoolMode"
+        || key == "Identity.TotalUserPool"
         || key == "Identity.TotalTenantPool"
         || key.StartsWith("Entitlements.", StringComparison.OrdinalIgnoreCase);
 
