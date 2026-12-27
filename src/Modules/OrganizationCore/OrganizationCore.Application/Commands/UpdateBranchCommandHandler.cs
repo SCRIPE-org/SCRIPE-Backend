@@ -81,7 +81,7 @@ public sealed class UpdateBranchCommandHandler : IRequestHandler<UpdateBranchCom
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,

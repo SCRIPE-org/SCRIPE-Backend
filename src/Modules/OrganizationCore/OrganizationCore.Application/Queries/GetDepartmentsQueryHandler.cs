@@ -64,7 +64,7 @@ public sealed class GetDepartmentsQueryHandler
                 _currentUser is null
                 || (
                     !OrganizationBranchScopeHelper.ResolveEffectiveTenantId(_currentUser).HasValue
-                    && !_currentUser.IsSystemProtectedAdmin
+                    && !_currentUser.IsSystemProtectedUser
                 )
                 || !await OrganizationBranchScopeHelper.CanAccessBranchAsync(
                     _scopeResolver,
