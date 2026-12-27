@@ -25,12 +25,12 @@ public interface IJwtService
     );
 
     /// <summary>
-    /// Generate a lean access token for admin.
-    /// Contains only identity claims: adminId, username, admin flag, tenantId, hierarchyPath.
+    /// Generate a lean access token for user.
+    /// Contains only identity claims: userId, username, user flag, tenantId, hierarchyPath.
     /// Authorization data (permissions, roles, FLS, scopes) is in the server-side cache.
     /// </summary>
-    string GenerateAdminToken(
-        Guid adminId,
+    string GenerateUserToken(
+        Guid userId,
         string username,
         Guid? tenantId,
         string? hierarchyPath = null,

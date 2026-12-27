@@ -10,8 +10,8 @@ public interface IOtpService
     /// <summary>
     /// Generate and store a new OTP code for a user.
     /// </summary>
-    /// <param name="customerAccountId">Customer account ID (null for admin).</param>
-    /// <param name="adminId">Admin ID (null for user).</param>
+    /// <param name="customerAccountId">Customer account ID (null for user).</param>
+    /// <param name="userId">User ID (null for user).</param>
     /// <param name="email">Email address associated with OTP.</param>
     /// <param name="phoneNumber">Phone number (optional).</param>
     /// <param name="purpose">OTP purpose type.</param>
@@ -19,7 +19,7 @@ public interface IOtpService
     /// <returns>Generated OTP code.</returns>
     Task<string> GenerateOtpAsync(
         Guid? customerAccountId,
-        Guid? adminId,
+        Guid? userId,
         string email,
         string? phoneNumber,
         OtpPurpose purpose,
@@ -31,7 +31,7 @@ public interface IOtpService
     /// </summary>
     Task<OtpIssueResult> GenerateOtpWithMetadataAsync(
         Guid? customerAccountId,
-        Guid? adminId,
+        Guid? userId,
         string email,
         string? phoneNumber,
         OtpPurpose purpose,

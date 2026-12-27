@@ -33,17 +33,17 @@ public sealed class ExternalAuthHandoffTicket
     /// <summary>True when the user opted into persistent session lifetime.</summary>
     public bool StaySignedIn { get; init; }
 
-    /// <summary>Principal type when known (<c>admin</c>, <c>user</c>, or <c>unknown</c>).</summary>
+    /// <summary>Principal type when known (<c>user</c>, <c>user</c>, or <c>unknown</c>).</summary>
     public string? PrincipalType { get; init; }
 
     /// <summary>Optional authenticated principal identifier bound to this handoff ticket.</summary>
     public Guid? PrincipalId { get; init; }
 
     /// <summary>
-    /// Administrator ID captured at link initiation; redemption MUST reject callers whose
+    /// Operator ID captured at link initiation; redemption MUST reject callers whose
     /// authenticated user ID does not match when <see cref="Purpose"/> is <c>link</c>.
     /// </summary>
-    public Guid? ExpectedLinkAdminId { get; init; }
+    public Guid? ExpectedLinkUserId { get; init; }
 
     /// <summary>True when external account linking succeeded (zero session tokens minted).</summary>
     public bool Linked { get; init; }
