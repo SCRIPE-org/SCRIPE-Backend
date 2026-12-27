@@ -26,7 +26,7 @@ public class NotificationDispatchRecord
     [MaxLength(200)]
     public string DispatchKey { get; set; } = null!;
 
-    /// <summary>Gets or sets the resolved recipient user/admin identifier.</summary>
+    /// <summary>Gets or sets the resolved recipient principal identifier.</summary>
     public Guid TargetUserId { get; set; }
 
     /// <summary>Gets or sets the logical target mode of the originating notification request.</summary>

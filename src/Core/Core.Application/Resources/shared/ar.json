@@ -45,7 +45,7 @@
     "accountLocked": "الحساب مقفل بسبب تجاوز عدد محاولات الدخول الخاطئة. يرجى المحاولة بعد {minutes} دقائق",
     "accountDeactivated": "الحساب معطل",
     "accountNotActivated": "لم يتم تفعيل حسابك بعد. يرجى التحقق من بريدك الإلكتروني للحصول على رابط الإعداد أو التواصل مع المسؤول",
-    "platformAdministration": "إدارة المنصة",
+    "platformManagement": "إدارة المنصة",
     "unauthorized": "ليس لديك صلاحية للوصول إلى هذا المورد",
     "notAuthenticated": "المصادقة مطلوبة للوصول إلى هذا المورد",
     "tokenExpired": "انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى",
@@ -161,7 +161,6 @@
     "unblocked": "غير محظور"
   },
   "entities": {
-    "admin": "المشرف",
     "role": "الدور",
     "tenant": "المستأجر",
     "subTenant": "المستأجر الفرعي",
@@ -291,13 +290,13 @@
     "permissionEscalation": "لا يمكن تعيين الصلاحية '{permission}' التي لا تملكها",
     "platformOnlyPermissionOnTenantRole": "لا يمكن تعيين الصلاحية '{permission}' الخاصة بالمنصة فقط لدور مرتبط بمستأجر",
     "fallbackMustBeSameTenant": "الدور البديل يجب أن يكون في نفس المستأجر",
-    "cannotDeleteWithAdmins": "لا يمكن حذف الدور مع وجود {count} مشرف(ين) مُعيَّن(ين). حدد دوراً بديلاً لنقل المشرفين قبل الحذف",
-    "protectedRoleExclusive": "دور SYSTEM_SUPER_ADMIN يمكن تعيينه فقط لمدير النظام المحمي",
+    "cannotDeleteWithUsers": "لا يمكن حذف الدور مع وجود {count} مشرف(ين) مُعيَّن(ين). حدد دوراً بديلاً لنقل المشرفين قبل الحذف",
+    "protectedRoleExclusive": "دور SYSTEM_SUPER_USER يمكن تعيينه فقط لمدير النظام المحمي",
     "invalidLandingTarget": "وجهة البدء المحددة غير صالحة أو يتعذر الوصول إليها.",
     "landingEnforcedRequiresTarget": "يتطلب فرض وجهة البدء تحديد نظرة عامة أو مساحة عمل أو عنصر قائمة صالح.",
     "landingTargetContextMismatch": "وجهة البدء المحددة غير متاحة في سياق هذا الدور."
   },
-  "admin": {
+  "user": {
     "cannotImpersonateInactive": "لا يمكن انتحال شخصية مشرف غير نشط",
     "cannotImpersonateHigherPrivilege": "لا يمكنك انتحال صفة مشرف يملك صلاحيات لا تملكها أنت. اطلب ذلك من مدير المنصة إذا كنت بحاجة إليه.",
     "cannotDeactivateProtected": "لا يمكن تعطيل المشرف المحمي",
@@ -333,7 +332,7 @@
   "menu": {
     "slugAlreadyExists": "عنصر القائمة بالمعرف '{slug}' موجود بالفعل",
     "permissionRequired": "الصلاحية '{permission}' مطلوبة لنطاق {scope}",
-    "cannotDetermineAdminId": "لا يمكن تحديد هوية المشرف لنطاق المستخدم",
+    "cannotDetermineUserId": "لا يمكن تحديد هوية المشرف لنطاق المستخدم",
     "tenantRequired": "نطاق المؤسسة يتطلب مستأجراً. على مديري النظام تعديل القائمة الأساسية مباشرة",
     "invalidScope": "نطاق غير صالح: {scope}",
     "deleteOwnOverrides": "يمكنك فقط حذف تعديلات نطاق المستخدم الخاصة بك",

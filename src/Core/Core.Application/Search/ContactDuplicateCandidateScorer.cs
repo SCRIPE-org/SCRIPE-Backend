@@ -7,7 +7,7 @@ namespace Core.Application.Search;
 /// <remarks>
 /// The caller owns tenant, PBAC, FLS, field allowlist, query, persistence, candidate de-duplication,
 /// and disclosure policy. Candidate values are sensitive data and must never be logged. This
-/// contract contains no Party entity, repository, identifier, or merge policy.
+/// contract contains no Contact entity, repository, identifier, or merge policy.
 /// </remarks>
 public sealed record ContactDuplicateCandidateInput(
     NormalizedSearchText? Name,

@@ -10,7 +10,7 @@ namespace Core.Application.RowLevelSecurity;
 /// <param name="EffectiveTenantId">The active tenant identifier for tenant-scoped execution, or <c>null</c> when operating outside a tenant.</param>
 /// <param name="HomeTenantId">The authenticated actor's immutable home tenant identifier from JWT claims, if any.</param>
 /// <param name="AllowedTenantIds">Optional sorted set of additional tenant identifiers permitted for hierarchy reads.</param>
-/// <param name="IsPlatformScope">True only for authenticated platform administrators operating in platform scope without tenant drill-down.</param>
+/// <param name="IsPlatformScope">True only for authenticated platform operators operating in platform scope without tenant drill-down.</param>
 /// <param name="ElevationReason">Active audited elevation reason, or <see cref="RlsElevationReason.None"/> under standard isolation.</param>
 public sealed record RlsSessionContextSnapshot(
     Guid? EffectiveTenantId,

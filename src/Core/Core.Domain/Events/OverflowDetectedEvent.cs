@@ -7,7 +7,7 @@
 /// Consumers can use this to:
 /// - Block creation of new resources (enforced via quota checks)
 /// - Log an audit warning
-/// - Notify tenant administrators about the overflow
+/// - Notify tenant operators about the overflow
 /// </summary>
 public sealed record OverflowDetectedEvent(
     /// <summary>The tenant affected.</summary>

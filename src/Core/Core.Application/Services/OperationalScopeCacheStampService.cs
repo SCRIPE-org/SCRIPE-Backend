@@ -19,20 +19,20 @@ public sealed class OperationalScopeCacheStampService : IOperationalScopeCacheSt
         _cache = cache;
     }
 
-    /// <summary>Builds the deterministic cache stamp key for an administrator within a tenant.</summary>
-    public static string StampKey(Guid tenantId, Guid adminId) =>
-        $"opscope:v:{tenantId:N}:{adminId:N}";
+    /// <summary>Builds the deterministic cache stamp key for an operator within a tenant.</summary>
+    public static string StampKey(Guid tenantId, Guid userId) =>
+        $"opscope:v:{tenantId:N}:{userId:N}";
 
     /// <inheritdoc />
     public async Task<long> GetStampAsync(
-        Guid? adminId,
+        Guid? userId,
         Guid? tenantId,
         CancellationToken ct = default
     )
     {
         if (
-            !adminId.HasValue
-            || adminId.Value == Guid.Empty
+            !userId.HasValue
+            || userId.Value == Guid.Empty
             || !tenantId.HasValue
             || tenantId.Value == Guid.Empty
         )
@@ -40,18 +40,18 @@ public sealed class OperationalScopeCacheStampService : IOperationalScopeCacheSt
             return 0L;
         }
 
-        return await _cache.GetLongAsync(StampKey(tenantId.Value, adminId.Value), ct) ?? 0L;
+        return await _cache.GetLongAsync(StampKey(tenantId.Value, userId.Value), ct) ?? 0L;
     }
 
     /// <inheritdoc />
-    public async Task BumpAsync(Guid adminId, Guid tenantId, CancellationToken ct = default)
+    public async Task BumpAsync(Guid userId, Guid tenantId, CancellationToken ct = default)
     {
-        if (adminId == Guid.Empty || tenantId == Guid.Empty)
+        if (userId == Guid.Empty || tenantId == Guid.Empty)
         {
             return;
         }
 
-        var key = StampKey(tenantId, adminId);
+        var key = StampKey(tenantId, userId);
         var current = await _cache.GetLongAsync(key, ct) ?? 0L;
         var candidate = Math.Max(current + 1L, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         await _cache.SetMaxAsync(key, candidate, StampTtl, ct);
