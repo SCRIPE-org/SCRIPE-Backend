@@ -21,7 +21,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/finance/analytics")]
 [BelongsToModule("Finance")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [PermissionRequired("finance.receivables.view")]
 [PermissionRequired("finance.payments.view")]
 [EnableRateLimiting("per-user")]

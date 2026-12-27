@@ -21,10 +21,10 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Admin API for managing the signup welcome screen content and trust signals.
+/// User API for managing the signup welcome screen content and trust signals.
 ///
 /// Endpoints:
-///   GET    /api/v1/signup/content                 â†’ Full admin content payload
+///   GET    /api/v1/signup/content                 â†’ Full user content payload
 ///   PUT    /api/v1/signup/content/mode            â†’ Set content mode (Seeded|Live)
 ///   PUT    /api/v1/signup/content/welcome         â†’ Upsert welcome copy
 ///   POST   /api/v1/signup/content/trust-marks     â†’ Create trust mark
@@ -40,7 +40,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/signup/content")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 [BelongsToModule("Entitlements")]
 public class SignupContentController : ControllerBase
@@ -51,12 +51,12 @@ public class SignupContentController : ControllerBase
 
     // â”€â”€ Read â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-    /// <summary>Get the full admin signup content payload (mode + all content rows).</summary>
+    /// <summary>Get the full user signup content payload (mode + all content rows).</summary>
     [HttpGet]
     [PermissionRequired("signup_content.view")]
     public async Task<IActionResult> GetContent(CancellationToken ct = default)
     {
-        var result = await _mediator.Send(new GetAdminSignupContentQuery(), ct);
+        var result = await _mediator.Send(new GetUserSignupContentQuery(), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

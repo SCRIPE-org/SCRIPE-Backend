@@ -13,8 +13,8 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Admin endpoint for querying and managing payment gateway configuration.
-/// Allows platform administrators to see which gateways are enabled,
+/// User endpoint for querying and managing payment gateway configuration.
+/// Allows platform operators to see which gateways are enabled,
 /// inspect toggle instructions, and verify live connectivity.
 /// </summary>
 [ApiController]
@@ -23,7 +23,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [API.Filters.Resource("payment_gateways")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [PermissionRequired("payment_gateways.manage")]
 [EnableRateLimiting("per-user")]
 public class PaymentGatewaySettingsController(ISender mediator) : ControllerBase

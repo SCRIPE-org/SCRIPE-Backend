@@ -11,7 +11,7 @@ namespace API.Controllers;
 public sealed partial class AccountController
 {
     /// <summary>
-    /// Saves or updates the authenticated administrator's personal start-page override
+    /// Saves or updates the authenticated operator's personal start-page override
     /// for a single workspace within the current operating context.
     /// </summary>
     [HttpPut("preferences/workspace-entries/{workspaceKey}")]
@@ -25,7 +25,7 @@ public sealed partial class AccountController
         CancellationToken ct
     ) =>
         SendIdempotentResult(
-            new SetAdminWorkspaceEntryCommand(workspaceKey, request)
+            new SetUserWorkspaceEntryCommand(workspaceKey, request)
             {
                 RowVersion = request.RowVersion,
             },
@@ -33,7 +33,7 @@ public sealed partial class AccountController
         );
 
     /// <summary>
-    /// Clears the authenticated administrator's personal start-page override for a single
+    /// Clears the authenticated operator's personal start-page override for a single
     /// workspace within the current operating context.
     /// </summary>
     [HttpDelete("preferences/workspace-entries/{workspaceKey}")]
@@ -54,7 +54,7 @@ public sealed partial class AccountController
                 }
             );
 
-        var result = await _sender.Send(new ResetAdminWorkspaceEntryCommand(workspaceKey), ct);
+        var result = await _sender.Send(new ResetUserWorkspaceEntryCommand(workspaceKey), ct);
         if (result.IsFailure)
             return this.ErrorResult(result.Error);
 

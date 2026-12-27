@@ -14,7 +14,7 @@ namespace API.Controllers;
 /// <summary>
 /// Public client-facing endpoints for tenant storefronts.
 ///
-/// DESIGN DECISION: These endpoints are ISOLATED from admin endpoints.
+/// DESIGN DECISION: These endpoints are ISOLATED from user endpoints.
 ///   - No [Authorize] — anonymous access for plan browsing
 ///   - No encrypted tenant ID in URLs — uses public tenant code
 ///   - Minimal response surface — no internal IDs, no audit fields
