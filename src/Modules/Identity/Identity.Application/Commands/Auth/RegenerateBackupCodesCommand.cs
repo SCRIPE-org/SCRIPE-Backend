@@ -7,11 +7,11 @@ using Identity.Application.Behaviors;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Regenerate 2FA backup codes for the current admin.
+/// Regenerate 2FA backup codes for the current user.
 /// Requires cryptographic session-bound Sudo step-up verification and a valid 2FA code.
 /// Returns the new set of plain-text backup codes.
 /// </summary>
-public sealed record RegenerateBackupCodesCommand(Guid AdminId, string TwoFactorCode)
+public sealed record RegenerateBackupCodesCommand(Guid UserId, string TwoFactorCode)
     : ICommand<IReadOnlyList<string>>,
         IInvalidatesCache,
         IIdempotentCommand,
@@ -28,5 +28,5 @@ public sealed record RegenerateBackupCodesCommand(Guid AdminId, string TwoFactor
     public bool EnforceStrictStepUp => true;
 
     /// <summary>Gets the cache key prefixes invalidated when 2FA backup codes are regenerated.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "AccountDossier:"];
+    public string[] CachePrefixesToInvalidate => ["Auth:", "User:", "AccountDossier:"];
 }

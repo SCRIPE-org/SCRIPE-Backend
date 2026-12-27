@@ -12,13 +12,13 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Resends the account setup email to a tenant admin.
+/// Resends the account setup email to a tenant user.
 /// Validates hierarchy permissions, enforces cooldowns &amp; rate limits, and dispatches fresh credentials setup.
 /// </summary>
 public sealed class ResendAccountSetupEmailCommandHandler
     : IRequestHandler<ResendAccountSetupEmailCommand, Result>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly ITenantHierarchyService _tenantHierarchyService;
@@ -30,7 +30,7 @@ public sealed class ResendAccountSetupEmailCommandHandler
     /// Initializes a new instance of the <see cref="ResendAccountSetupEmailCommandHandler"/> class.
     /// </summary>
     public ResendAccountSetupEmailCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         ITenantHierarchyService tenantHierarchyService,
@@ -39,7 +39,7 @@ public sealed class ResendAccountSetupEmailCommandHandler
         IRlsElevationScope? rlsElevation = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _tenantHierarchyService = tenantHierarchyService;
@@ -61,63 +61,63 @@ public sealed class ResendAccountSetupEmailCommandHandler
             );
         }
 
-        var decryptedAdminId = _idEncryption.TryDecrypt(request.UserId);
-        if (decryptedAdminId is null)
+        var decryptedUserId = _idEncryption.TryDecrypt(request.UserId);
+        if (decryptedUserId is null)
         {
             return Result.Failure(Error.Validation(ErrorCodes.ValidationFailed, "Invalid user ID"));
         }
-        var adminId = decryptedAdminId.Value;
+        var userId = decryptedUserId.Value;
 
-        // === 2. LOAD ADMIN WITH TENANT (scoped lookup so hierarchy check can validate target tenant) ===
-        Identity.Domain.Entities.User? admin;
+        // === 2. LOAD USER WITH TENANT (scoped lookup so hierarchy check can validate target tenant) ===
+        Identity.Domain.Entities.User? user;
         using (
             var lookupScope = _rlsElevation?.Begin(
                 RlsElevationReason.IdentityResolution,
-                "ResendAccountSetupEmailCommandHandler.LoadTargetAdmin"
+                "ResendAccountSetupEmailCommandHandler.LoadTargetUser"
             )
         )
         {
-            admin = await _adminRepository.GetByIdForAccountSetupAsync(adminId, ct);
+            user = await _userRepository.GetByIdForAccountSetupAsync(userId, ct);
         }
-        if (admin == null)
+        if (user == null)
         {
-            return Result.Failure(Error.NotFound(ErrorCodes.NotFound, "Admin not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.NotFound, "User not found"));
         }
 
         // === 3. HIERARCHY & AUTHORIZATION SCOPE CHECK ===
-        // Platform admins (TenantId == null) can manage any admin across all tenants.
-        // Tenant admins can only manage admins belonging to their own tenant or descendant sub-tenants.
+        // Platform users (TenantId == null) can manage any user across all tenants.
+        // Tenant users can only manage users belonging to their own tenant or descendant sub-tenants.
         if (_currentUser.TenantId.HasValue)
         {
-            if (!admin.TenantId.HasValue)
+            if (!user.TenantId.HasValue)
             {
                 return Result.Failure(
                     Error.Forbidden(
                         ErrorCodes.Forbidden,
-                        "Tenant administrators cannot resend setup for platform administrators."
+                        "Tenant operators cannot resend setup for platform operators."
                     )
                 );
             }
 
             var isAllowed = await _tenantHierarchyService.IsDescendantOrSameAsync(
                 _currentUser.TenantId.Value,
-                admin.TenantId.Value,
+                user.TenantId.Value,
                 ct
             );
 
             if (!isAllowed)
             {
                 _logger.LogWarning(
-                    "Security: Tenant {CallerTenantId} attempted unauthorized resend for admin {TargetAdminId} in tenant {TargetTenantId}",
+                    "Security: Tenant {CallerTenantId} attempted unauthorized resend for user {TargetUserId} in tenant {TargetTenantId}",
                     _currentUser.TenantId.Value,
-                    admin.Id,
-                    admin.TenantId.Value
+                    user.Id,
+                    user.TenantId.Value
                 );
 
                 return Result.Failure(
                     Error.Forbidden(
                         ErrorCodes.Forbidden,
-                        "You do not have permission to manage administrators for this tenant."
+                        "You do not have permission to manage operators for this tenant."
                     )
                 );
             }
@@ -125,16 +125,16 @@ public sealed class ResendAccountSetupEmailCommandHandler
 
         // === 4. DELEGATE RESEND (enforcing cooldown, rate limits, and secure email dispatch) ===
         // After hierarchy/platform authorization above, elevate cross-tenant setup token persistence
-        // so parent-tenant admins resending for descendant-tenant admins pass RLS WITH CHECK.
+        // so parent-tenant users resending for descendant-tenant users pass RLS WITH CHECK.
         var needsCrossTenantWrite =
-            !_currentUser.TenantId.HasValue || admin.TenantId != _currentUser.EffectiveTenantId;
+            !_currentUser.TenantId.HasValue || user.TenantId != _currentUser.EffectiveTenantId;
         using var writeScope = needsCrossTenantWrite
             ? _rlsElevation?.Begin(
                 RlsElevationReason.PlatformCrossTenant,
                 "ResendAccountSetupEmailCommandHandler.AuthorizedResend"
             )
             : null;
-        var resendResult = await _accountSetupService.ResendSetupEmailAsync(admin, ct);
+        var resendResult = await _accountSetupService.ResendSetupEmailAsync(user, ct);
 
         if (!resendResult.Success || !resendResult.EmailSent)
         {
@@ -164,9 +164,9 @@ public sealed class ResendAccountSetupEmailCommandHandler
         }
 
         _logger.LogInformation(
-            "Successfully resent account setup email for admin {AdminId} ({MaskedEmail}) by caller {CallerId}",
-            admin.Id,
-            AccountSetupSecurityHelper.MaskEmail(admin.Email),
+            "Successfully resent account setup email for user {UserId} ({MaskedEmail}) by caller {CallerId}",
+            user.Id,
+            AccountSetupSecurityHelper.MaskEmail(user.Email),
             _currentUser.Id
         );
 

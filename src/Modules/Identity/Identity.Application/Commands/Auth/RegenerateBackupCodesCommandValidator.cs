@@ -13,7 +13,7 @@ public sealed class RegenerateBackupCodesCommandValidator
     /// </summary>
     public RegenerateBackupCodesCommandValidator()
     {
-        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
         RuleFor(v => v.TwoFactorCode).NotEmpty().MaximumLength(200);
     }
 }
