@@ -3,7 +3,7 @@
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // PUBLIC (CLIENT-FACING) TENANT PLAN DTOs
 //
-// Isolated from admin DTOs by design:
+// Isolated from user DTOs by design:
 //   - No encrypted IDs (uses plan Name as identifier for client apps)
 //   - No audit fields (CreatedAt, UpdatedAt)
 //   - No internal counts (ActiveSubscriberCount)

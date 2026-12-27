@@ -38,14 +38,14 @@ public sealed class GetTenantHealthScoresQueryHandler
     )
     {
         // This query has no tenant-scoping option at all — a ranked list across every tenant
-        // is inherently platform-wide. Platform-admin only. See
+        // is inherently platform-wide. Platform-user only. See
         // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
         if (_permissionChecker.GetCurrentTenantId().HasValue)
         {
             return Result.Failure<TenantHealthScoresPagedResponse>(
                 Error.Forbidden(
                     "Analytics.PlatformWideForbidden",
-                    "Platform-wide analytics require platform admin access."
+                    "Platform-wide analytics require platform user access."
                 )
             );
         }
@@ -102,7 +102,7 @@ public sealed class GetTenantHealthScoresQueryHandler
                         : "AtRisk",
                     CurrentMrr = s.MrrEnd,
                     ActiveSubscriptions = s.ActiveSubscriptions,
-                    AdminLoginCount = s.AdminLoginCount,
+                    UserLoginCount = s.UserLoginCount,
                     ActiveUserCount = s.ActiveUserCount,
                     TotalUserCount = s.TotalUserCount,
                     Currency = s.Currency,

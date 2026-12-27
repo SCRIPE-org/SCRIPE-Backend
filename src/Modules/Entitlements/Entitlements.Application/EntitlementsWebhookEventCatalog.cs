@@ -50,30 +50,30 @@ internal sealed class EntitlementsWebhookEventCatalog : IWebhookEventCatalog
         registry.Register("payout.paid", "Stripe Connect", "Payout to tenant successful");
         registry.Register("payout.failed", "Stripe Connect", "Payout to tenant failed");
 
-        // ─── Tier 2 User Subscriptions ─────────────────────────────
+        // ─── Tier 2 Customer Account Subscriptions ─────────────────────────────
         registry.Register(
-            "user_subscription.created",
-            "User Subscriptions",
-            "End-user subscription created"
+            "customer_account_subscription.created",
+            "Customer Account Subscriptions",
+            "End-customer account subscription created"
         );
         registry.Register(
-            "user_subscription.renewed",
-            "User Subscriptions",
-            "End-user subscription renewed"
+            "customer_account_subscription.renewed",
+            "Customer Account Subscriptions",
+            "End-customer account subscription renewed"
         );
         registry.Register(
-            "user_subscription.cancelled",
-            "User Subscriptions",
-            "End-user subscription cancelled"
+            "customer_account_subscription.cancelled",
+            "Customer Account Subscriptions",
+            "End-customer account subscription cancelled"
         );
         registry.Register(
-            "user_subscription.expired",
-            "User Subscriptions",
-            "End-user subscription expired"
+            "customer_account_subscription.expired",
+            "Customer Account Subscriptions",
+            "End-customer account subscription expired"
         );
         registry.Register(
-            "user_subscription.plan_changed",
-            "User Subscriptions",
+            "customer_account_subscription.plan_changed",
+            "Customer Account Subscriptions",
             "End-user switched to different plan"
         );
 

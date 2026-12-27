@@ -1,9 +1,9 @@
 namespace Entitlements.Application.DTOs.Onboarding;
 
 /// <summary>
-/// Admin-facing full-detail response DTO for a RecommendationRule.
+/// User-facing full-detail response DTO for a RecommendationRule.
 /// </summary>
-public sealed record AdminRecommendationRuleResponse(
+public sealed record UserRecommendationRuleResponse(
     string Id,
     string Name,
     string? EditionCategoryId,

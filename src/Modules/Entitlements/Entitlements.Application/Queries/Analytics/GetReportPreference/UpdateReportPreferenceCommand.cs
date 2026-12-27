@@ -7,7 +7,7 @@ using Entitlements.Application.Queries.Analytics.GetReportPreference;
 namespace Entitlements.Application.Queries.Analytics.GetReportPreference;
 
 /// <summary>
-/// Update admin's report preference.
+/// Update user's report preference.
 /// </summary>
 public sealed record UpdateReportPreferenceCommand(
     string Cadence,
