@@ -53,9 +53,9 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
         var invoiceBId = Guid.NewGuid();
         var lineItemAId = Guid.NewGuid();
         var lineItemBId = Guid.NewGuid();
-        var adminPlatformId = Guid.NewGuid();
-        var adminAId = Guid.NewGuid();
-        var adminBId = Guid.NewGuid();
+        var userPlatformId = Guid.NewGuid();
+        var userAId = Guid.NewGuid();
+        var userBId = Guid.NewGuid();
         var createdTempLeadIds = new ConcurrentBag<Guid>();
 
         var pooledConnStr = _fixture.BuildPooledAppConnectionString(maxPoolSize: 4, minPoolSize: 1);
@@ -156,7 +156,7 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                 idMig.Users.AddRange(
                     new global::Identity.Domain.Entities.User
                     {
-                        Id = adminAId,
+                        Id = userAId,
                         TenantId = tenantA,
                         Username = $"tor-adm-a-{suffix}",
                         Email = $"tor-adm-a-{suffix}@rls.test",
@@ -164,7 +164,7 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                     },
                     new global::Identity.Domain.Entities.User
                     {
-                        Id = adminBId,
+                        Id = userBId,
                         TenantId = tenantB,
                         Username = $"tor-adm-b-{suffix}",
                         Email = $"tor-adm-b-{suffix}@rls.test",
@@ -172,12 +172,12 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                     },
                     new global::Identity.Domain.Entities.User
                     {
-                        Id = adminPlatformId,
+                        Id = userPlatformId,
                         TenantId = null,
                         Username = $"tor-adm-p-{suffix}",
                         Email = $"tor-adm-p-{suffix}@rls.test",
                         PasswordHash = "hash",
-                        IsSuperAdmin = true,
+                        IsSuperUser = true,
                     }
                 );
                 await idMig.SaveChangesAsync();
@@ -192,7 +192,7 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                 .WithUsername("torture-b")
                 .ForTenant(tenantB);
             var platformUser = FakeCurrentUser
-                .SystemProtectedAdmin()
+                .SystemProtectedUser()
                 .WithUsername("torture-platform")
                 .ForTenant(null);
             var anonymousUser = FakeCurrentUser.Anonymous();
@@ -264,7 +264,7 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                                         }
                                         break;
                                     }
-                                    case 2: // Platform admin read on HybridStrict Identity.Admins
+                                    case 2: // Platform user read on HybridStrict Identity.Users
                                     {
                                         await using var ctx =
                                             _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(
@@ -275,15 +275,15 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
                                             .Users.IgnoreQueryFilters()
                                             .AsNoTracking()
                                             .Where(a =>
-                                                a.Id == adminAId
-                                                || a.Id == adminBId
-                                                || a.Id == adminPlatformId
+                                                a.Id == userAId
+                                                || a.Id == userBId
+                                                || a.Id == userPlatformId
                                             )
                                             .Select(a => new { a.Id, a.TenantId })
                                             .ToListAsync();
                                         if (
                                             rows.Count != 1
-                                            || rows[0].Id != adminPlatformId
+                                            || rows[0].Id != userPlatformId
                                             || rows[0].TenantId is not null
                                         )
                                         {
@@ -517,9 +517,9 @@ public sealed class RlsConnectionPoolPoisoningTortureTests
             cmd.Parameters.AddWithValue("liB", lineItemBId);
             cmd.Parameters.AddWithValue("invA", invoiceAId);
             cmd.Parameters.AddWithValue("invB", invoiceBId);
-            cmd.Parameters.AddWithValue("aA", adminAId);
-            cmd.Parameters.AddWithValue("aB", adminBId);
-            cmd.Parameters.AddWithValue("aP", adminPlatformId);
+            cmd.Parameters.AddWithValue("aA", userAId);
+            cmd.Parameters.AddWithValue("aB", userBId);
+            cmd.Parameters.AddWithValue("aP", userPlatformId);
             cmd.Parameters.AddWithValue("tA", tenantA);
             cmd.Parameters.AddWithValue("tB", tenantB);
             await cmd.ExecuteNonQueryAsync();

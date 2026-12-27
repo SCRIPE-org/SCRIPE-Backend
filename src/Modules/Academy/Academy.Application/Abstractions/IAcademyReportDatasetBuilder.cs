@@ -30,7 +30,7 @@ public interface IAcademyFeesReceivableReportDatasetBuilder
         Guid? branchId,
         Guid? programId,
         Guid? offeringId,
-        Guid? payerPartyId,
+        Guid? payerContactId,
         string? billingStatus,
         bool? overdueOnly,
         string? currencyCode,

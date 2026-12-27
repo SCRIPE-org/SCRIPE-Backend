@@ -47,7 +47,7 @@ public class CrmDynamicWorkflowParityTests
         _currentUser.EffectiveTenantId.Returns(_tenantId);
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.IsAuthenticated.Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.HasPermission("crm.opportunities.stage").Returns(true);
         _currentUser.HasPermission("crm.opportunities.stage.override").Returns(false);
 
@@ -107,7 +107,7 @@ public class CrmDynamicWorkflowParityTests
     private CrmOpportunity CreateOpportunity(
         CrmPipeline pipeline,
         string stageKey,
-        Guid? partyId = null,
+        Guid? canonicalContactId = null,
         decimal estimatedAmount = 125000m,
         bool solutionFitConfirmed = false
     )
@@ -125,7 +125,7 @@ public class CrmDynamicWorkflowParityTests
             StageKey = stage.StageKey,
             StageLabelEnSnapshot = stage.LabelEn,
             Status = OpportunityStatus.Open,
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             EstimatedAmount = estimatedAmount,
             SolutionFitConfirmed = solutionFitConfirmed,
             RowVersion = Guid.NewGuid().ToByteArray(),
@@ -191,7 +191,7 @@ public class CrmDynamicWorkflowParityTests
         var opp = CreateOpportunity(
             pipeline,
             DefaultStageKeys.SolutionFit,
-            partyId: Guid.NewGuid(),
+            canonicalContactId: Guid.NewGuid(),
             estimatedAmount: 150000m,
             solutionFitConfirmed: false
         );
@@ -212,7 +212,7 @@ public class CrmDynamicWorkflowParityTests
     }
 
     [Fact]
-    public async Task MoveOpportunityStage_ConfiguredSkipTransition_ShouldSkipIntermediateExitGatesAndSortOrderPartyFallback()
+    public async Task MoveOpportunityStage_ConfiguredSkipTransition_ShouldSkipIntermediateExitGatesAndSortOrderContactFallback()
     {
         var pipeline = CrmPipelineSeedCatalog.CreateDefaultDealPipeline(_tenantId);
         pipeline
@@ -262,7 +262,7 @@ public class CrmDynamicWorkflowParityTests
         var skipOpp = CreateOpportunity(
             pipeline,
             DefaultStageKeys.Discovery,
-            partyId: Guid.NewGuid(),
+            canonicalContactId: Guid.NewGuid(),
             estimatedAmount: 90000m,
             solutionFitConfirmed: false
         );
@@ -270,7 +270,7 @@ public class CrmDynamicWorkflowParityTests
         skipResult.IsSuccess.Should().BeTrue();
         skipResult.Value.StageKey.Should().Be(DefaultStageKeys.Proposal);
 
-        var customOpp = CreateOpportunity(pipeline, DefaultStageKeys.Discovery, partyId: null);
+        var customOpp = CreateOpportunity(pipeline, DefaultStageKeys.Discovery, canonicalContactId: null);
         var customResult = await MoveAsync(customOpp.Id, "custom.post_won_onboarding");
         customResult.IsSuccess.Should().BeTrue();
         customResult.Value.StageKey.Should().Be("custom.post_won_onboarding");

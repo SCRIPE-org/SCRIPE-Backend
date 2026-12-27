@@ -610,7 +610,7 @@ public sealed class ProcessStripeCheckoutCompletedCommandHandler
             provision = await _tenantProvisioner.ProvisionAsync(
                 name: _helper.ResolveTenantName(pendingSession),
                 code: _helper.ResolveDirectSignupCode(pendingSession.Id),
-                adminEmail: pendingSession.ContactEmail,
+                userEmail: pendingSession.ContactEmail,
                 encryptedEditionId: pendingSession.EditionId,
                 subscriptionType: _helper.ToSubscriptionType(billingCycle).ToString(),
                 currency: currency.ToString(),

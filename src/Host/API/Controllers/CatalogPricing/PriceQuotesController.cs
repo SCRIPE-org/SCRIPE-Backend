@@ -19,7 +19,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/catalog-pricing/price-quotes")]
 [BelongsToModule("CatalogPricing")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class PriceQuotesController(ISender mediator) : ControllerBase
 {
@@ -69,7 +69,7 @@ public sealed class PriceQuotesController(ISender mediator) : ControllerBase
             new CalculatePriceQuoteCommand(
                 request.OfferingId,
                 request.SchedulableResourceId,
-                request.PartyId,
+                request.ContactId,
                 request.Quantity,
                 request.RequestedStartUtc,
                 request.RequestedEndUtc,

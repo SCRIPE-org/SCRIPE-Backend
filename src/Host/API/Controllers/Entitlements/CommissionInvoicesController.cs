@@ -16,7 +16,7 @@ namespace API.Controllers;
 
 /// <summary>
 /// Controller for viewing and managing commission invoices.
-/// Tenant admins can view their own, super admins can view all and manage (waive/retry).
+/// Tenant users can view their own, super users can view all and manage (waive/retry).
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -36,7 +36,7 @@ public class CommissionInvoicesController : ControllerBase
 
     /// <summary>
     /// Get paginated list of commission invoices.
-    /// If user is TenantAdmin, tenantId is forced to their own context (handled via query or context).
+    /// If user is TenantUser, tenantId is forced to their own context (handled via query or context).
     /// </summary>
     [HttpGet]
     [PermissionRequired("commissions.view")]
@@ -67,10 +67,10 @@ public class CommissionInvoicesController : ControllerBase
 
     /// <summary>
     /// Retry auto-charge for a failed or pending commission invoice.
-    /// Admin only.
+    /// User only.
     /// </summary>
     [HttpPost("{id}/retry-charge")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("commissions.manage")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
@@ -87,10 +87,10 @@ public class CommissionInvoicesController : ControllerBase
 
     /// <summary>
     /// Waive a commission invoice and all associated ledger entries.
-    /// Admin only.
+    /// User only.
     /// </summary>
     [HttpPost("{id}/waive")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("commissions.waive")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

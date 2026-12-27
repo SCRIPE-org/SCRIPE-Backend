@@ -15,21 +15,21 @@ public sealed class UpdateContactRoleCommandHandler
     : IRequestHandler<UpdateContactRoleCommand, Result>
 {
     private readonly IContactRoleRepository _repository;
-    private readonly IContactRepository _partyRepository;
+    private readonly IContactRepository _contactRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
     public UpdateContactRoleCommandHandler(
         IContactRoleRepository repository,
-        IContactRepository partyRepository,
+        IContactRepository contactRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser
     )
     {
         _repository = repository;
-        _partyRepository = partyRepository;
+        _contactRepository = contactRepository;
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
@@ -58,10 +58,10 @@ public sealed class UpdateContactRoleCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contactRole"));
         }
 
-        var party = await _partyRepository.GetByIdAsync(request.ContactId, ct);
-        if (party == null || party.IsDeleted || party.TenantId != tenantId)
+        var contact = await _contactRepository.GetByIdAsync(request.ContactId, ct);
+        if (contact == null || contact.IsDeleted || contact.TenantId != tenantId)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contact"));
         }
 
         entity.ContactId = request.ContactId;

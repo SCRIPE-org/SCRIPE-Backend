@@ -33,7 +33,7 @@ namespace AuthorizationGates.Tests;
 ///
 /// <para>
 /// Every refusal here is paired with a positive control that grants the specific flag the handler
-/// actually reads (<c>IsSuperAdmin</c> for the three Compliance handlers, <c>IsSystemProtectedAdmin</c>
+/// actually reads (<c>IsSuperUser</c> for the three Compliance handlers, <c>IsSystemProtectedUser</c>
 /// for the Entitlements one) and drives the same call past the gate, so the refusal is attributable
 /// to this guard rather than to some other failure mode the handler happens to hit first.
 /// </para>
@@ -49,15 +49,15 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(DeleteDataInventoryCommandHandler),
-        "IsSuperAdmin gates deleting a shared/global (TenantId == null) data-inventory row for a caller with no ambient tenant claim"
+        "IsSuperUser gates deleting a shared/global (TenantId == null) data-inventory row for a caller with no ambient tenant claim"
     )]
-    public async Task DeleteDataInventory_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task DeleteDataInventory_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var unitOfWork = Substitute.For<IComplianceUnitOfWork>();
         var repository = Substitute.For<IDataInventoryRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns((Guid?)null);
-        currentUser.IsSuperAdmin.Returns(false);
+        currentUser.IsSuperUser.Returns(false);
 
         var item = new DataInventoryItem
         {
@@ -81,13 +81,13 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task DeleteDataInventory_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task DeleteDataInventory_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var unitOfWork = Substitute.For<IComplianceUnitOfWork>();
         var repository = Substitute.For<IDataInventoryRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns((Guid?)null);
-        currentUser.IsSuperAdmin.Returns(true);
+        currentUser.IsSuperUser.Returns(true);
 
         var item = new DataInventoryItem
         {
@@ -114,15 +114,15 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(UpdateDataInventoryCommandHandler),
-        "IsSuperAdmin gates updating a shared/global (TenantId == null) data-inventory row for a caller with no ambient tenant claim"
+        "IsSuperUser gates updating a shared/global (TenantId == null) data-inventory row for a caller with no ambient tenant claim"
     )]
-    public async Task UpdateDataInventory_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task UpdateDataInventory_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var unitOfWork = Substitute.For<IComplianceUnitOfWork>();
         var repository = Substitute.For<IDataInventoryRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns((Guid?)null);
-        currentUser.IsSuperAdmin.Returns(false);
+        currentUser.IsSuperUser.Returns(false);
 
         var item = new DataInventoryItem
         {
@@ -143,13 +143,13 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task UpdateDataInventory_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task UpdateDataInventory_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var unitOfWork = Substitute.For<IComplianceUnitOfWork>();
         var repository = Substitute.For<IDataInventoryRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns((Guid?)null);
-        currentUser.IsSuperAdmin.Returns(true);
+        currentUser.IsSuperUser.Returns(true);
 
         var item = new DataInventoryItem
         {
@@ -173,19 +173,19 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     // ── GetDsrByIdQueryHandler (NotFound surface -- scope-only) ─────────────────────
 
     [Fact]
-    public async Task GetDsrById_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task GetDsrById_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var dsrRepo = Substitute.For<IDataSubjectRequestRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSuperAdmin.Returns(false);
+        currentUser.IsSuperUser.Returns(false);
 
         var dsr = BuildDsr(tenantId: null);
         dsrRepo.GetWithHistoryAsync(DsrId, Arg.Any<CancellationToken>()).Returns(dsr);
 
         var handler = new GetDsrByIdQueryHandler(dsrRepo, enc, currentUser);
-        // request.TenantId null mirrors ComplianceDsrController's `IsSuperAdmin ? null : TenantId`
-        // collapse for a genuine platform-context (no ambient tenant) caller who is NOT super admin.
+        // request.TenantId null mirrors ComplianceDsrController's `IsSuperUser ? null : TenantId`
+        // collapse for a genuine platform-context (no ambient tenant) caller who is NOT super user.
         var result = await handler.Handle(new GetDsrByIdQuery(DsrId, null), CancellationToken.None);
 
         result.IsFailure.Should().BeTrue();
@@ -193,12 +193,12 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task GetDsrById_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task GetDsrById_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var dsrRepo = Substitute.For<IDataSubjectRequestRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSuperAdmin.Returns(true);
+        currentUser.IsSuperUser.Returns(true);
         enc.Encrypt(Arg.Any<Guid>()).Returns(ci => "enc-" + ci.Arg<Guid>());
 
         var dsr = BuildDsr(tenantId: null);
@@ -212,15 +212,15 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task GetDsrById_ShouldReturnNotFound_WhenCallerIsTenantScopedSuperAdminRequestingNullTenantScope()
+    public async Task GetDsrById_ShouldReturnNotFound_WhenCallerIsTenantScopedSuperUserRequestingNullTenantScope()
     {
         var dsrRepo = Substitute.For<IDataSubjectRequestRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
-        var tenantASuperAdmin = FakeCurrentUser.SuperAdmin().ForTenant(Guid.NewGuid());
+        var tenantASuperUser = FakeCurrentUser.SuperUser().ForTenant(Guid.NewGuid());
         var dsr = BuildDsr(tenantId: Guid.NewGuid());
         dsrRepo.GetWithHistoryAsync(DsrId, Arg.Any<CancellationToken>()).Returns(dsr);
 
-        var handler = new GetDsrByIdQueryHandler(dsrRepo, enc, tenantASuperAdmin);
+        var handler = new GetDsrByIdQueryHandler(dsrRepo, enc, tenantASuperUser);
         var result = await handler.Handle(new GetDsrByIdQuery(DsrId, null), CancellationToken.None);
 
         result.IsFailure.Should().BeTrue();
@@ -230,11 +230,11 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     // ── GetDsrExportDownloadQueryHandler (NotFound surface -- scope-only) ──────────
 
     [Fact]
-    public async Task GetDsrExportDownload_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task GetDsrExportDownload_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var dsrRepo = Substitute.For<IDataSubjectRequestRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSuperAdmin.Returns(false);
+        currentUser.IsSuperUser.Returns(false);
 
         var dsr = BuildDsr(tenantId: null);
         dsrRepo.GetByIdAsync(DsrId, Arg.Any<CancellationToken>()).Returns(dsr);
@@ -254,7 +254,7 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
         typeof(GetDsrExportDownloadQueryHandler),
         "compliance_dsr.view permission or verified self-service DSR subject ownership gates DSR export download"
     )]
-    public async Task GetDsrExportDownload_ShouldRefuse_WhenCallerIsNeitherDsrAdminNorVerifiedOwner()
+    public async Task GetDsrExportDownload_ShouldRefuse_WhenCallerIsNeitherDsrUserNorVerifiedOwner()
     {
         var tenantId = Guid.NewGuid();
         var subjectId = Guid.NewGuid();
@@ -280,12 +280,12 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task GetDsrExportDownload_ShouldReachPastTheGate_WhenCallerIsSuperAdmin()
+    public async Task GetDsrExportDownload_ShouldReachPastTheGate_WhenCallerIsSuperUser()
     {
         var dsrRepo = Substitute.For<IDataSubjectRequestRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.IsSuperAdmin.Returns(true);
+        currentUser.IsSuperUser.Returns(true);
         currentUser.HasPermission("compliance_dsr.view").Returns(true);
 
         var dsr = BuildDsr(tenantId: null);
@@ -303,15 +303,15 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task GetDsrExportDownload_ShouldReturnNotFound_WhenCallerIsTenantScopedSuperAdminRequestingNullTenantScope()
+    public async Task GetDsrExportDownload_ShouldReturnNotFound_WhenCallerIsTenantScopedSuperUserRequestingNullTenantScope()
     {
         var dsrRepo = Substitute.For<IDataSubjectRequestRepository>();
-        var tenantASuperAdmin = FakeCurrentUser.SuperAdmin().ForTenant(Guid.NewGuid());
+        var tenantASuperUser = FakeCurrentUser.SuperUser().ForTenant(Guid.NewGuid());
         var dsr = BuildDsr(tenantId: Guid.NewGuid());
         dsr.ExportDataJson = "{\"exported\":true}";
         dsrRepo.GetByIdAsync(DsrId, Arg.Any<CancellationToken>()).Returns(dsr);
 
-        var handler = new GetDsrExportDownloadQueryHandler(dsrRepo, tenantASuperAdmin);
+        var handler = new GetDsrExportDownloadQueryHandler(dsrRepo, tenantASuperUser);
         var result = await handler.Handle(
             new GetDsrExportDownloadQuery(DsrId, null),
             CancellationToken.None
@@ -337,7 +337,7 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     // ── RetryCommissionInvoiceChargeCommandHandler (NotFound surface -- scope-only) ─
 
     [Fact]
-    public async Task RetryCommissionInvoiceCharge_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtectedAdmin()
+    public async Task RetryCommissionInvoiceCharge_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtectedUser()
     {
         var invoices = Substitute.For<ICommissionInvoiceRepository>();
         var attempts = Substitute.For<ICommissionChargeAttemptRepository>();
@@ -347,7 +347,7 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
         var idEncryption = Substitute.For<IIdEncryptionService>();
 
         currentUser.TenantId.Returns((Guid?)null);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         idEncryption.TryDecrypt("enc-invoice").Returns(InvoiceId);
 
         var invoice = new CommissionInvoice
@@ -379,7 +379,7 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task RetryCommissionInvoiceCharge_ShouldReachPastTheGate_WhenCallerIsSystemProtectedAdmin()
+    public async Task RetryCommissionInvoiceCharge_ShouldReachPastTheGate_WhenCallerIsSystemProtectedUser()
     {
         var invoices = Substitute.For<ICommissionInvoiceRepository>();
         var attempts = Substitute.For<ICommissionChargeAttemptRepository>();
@@ -389,7 +389,7 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
         var idEncryption = Substitute.For<IIdEncryptionService>();
 
         currentUser.TenantId.Returns((Guid?)null);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         idEncryption.TryDecrypt("enc-invoice").Returns(InvoiceId);
         clock.UtcNow.Returns(new DateTime(2026, 8, 27, 0, 0, 0, DateTimeKind.Utc));
 
@@ -429,9 +429,9 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(WaiveCommissionInvoiceCommandHandler),
-        "IsAdmin and commissions.waive permission gate waiving commission invoices and cross-tenant RLS elevation"
+        "IsOperationalUser and commissions.waive permission gate waiving commission invoices and cross-tenant RLS elevation"
     )]
-    public async Task WaiveCommissionInvoice_ShouldRefuse_WhenAuthenticatedCallerIsNotAdminOrLacksWaivePermission()
+    public async Task WaiveCommissionInvoice_ShouldRefuse_WhenAuthenticatedCallerIsNotUserOrLacksWaivePermission()
     {
         var invoices = Substitute.For<ICommissionInvoiceRepository>();
         var ledgerRepo = Substitute.For<ICommissionLedgerRepository>();
@@ -443,7 +443,7 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
 
         var callerWithoutPermission = Substitute.For<ICurrentUser>();
         callerWithoutPermission.IsAuthenticated.Returns(true);
-        callerWithoutPermission.IsAdmin.Returns(true);
+        callerWithoutPermission.IsOperationalUser.Returns(true);
         callerWithoutPermission.HasPermission("commissions.waive").Returns(false);
 
         var handler = new WaiveCommissionInvoiceCommandHandler(
@@ -469,7 +469,7 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task WaiveCommissionInvoice_ShouldReachPastTheGate_WhenCallerIsAuthorizedPlatformAdmin()
+    public async Task WaiveCommissionInvoice_ShouldReachPastTheGate_WhenCallerIsAuthorizedPlatformUser()
     {
         var invoices = Substitute.For<ICommissionInvoiceRepository>();
         var ledgerRepo = Substitute.For<ICommissionLedgerRepository>();
@@ -479,11 +479,11 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
 
         idEncryption.TryDecrypt("enc-invoice").Returns(InvoiceId);
 
-        var platformAdmin = Substitute.For<ICurrentUser>();
-        platformAdmin.IsAuthenticated.Returns(true);
-        platformAdmin.IsAdmin.Returns(true);
-        platformAdmin.ClaimTenantId.Returns((Guid?)null);
-        platformAdmin.HasPermission("commissions.waive").Returns(true);
+        var platformUser = Substitute.For<ICurrentUser>();
+        platformUser.IsAuthenticated.Returns(true);
+        platformUser.IsOperationalUser.Returns(true);
+        platformUser.ClaimTenantId.Returns((Guid?)null);
+        platformUser.HasPermission("commissions.waive").Returns(true);
 
         var invoice = new CommissionInvoice
         {
@@ -501,7 +501,7 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
             ledgerRepo,
             unitOfWork,
             idEncryption,
-            platformAdmin,
+            platformUser,
             rlsElevation
         );
         var result = await handler.Handle(

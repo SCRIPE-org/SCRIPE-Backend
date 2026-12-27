@@ -160,7 +160,7 @@ public sealed class FieldProjectionMultiResourceFlsTests
         );
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.RestrictedFields.Returns(
             new Dictionary<string, List<string>>
             {

@@ -101,7 +101,7 @@ public sealed class OrganizationCoreOperationalScopeNegativeTests
         user.TenantId.Returns(_tenantId);
         user.EffectiveTenantId.Returns(_tenantId);
         user.IsAuthenticated.Returns(true);
-        user.IsSystemProtectedAdmin.Returns(isSystemProtected);
+        user.IsSystemProtectedUser.Returns(isSystemProtected);
         user.IsPersonalAccessToken.Returns(isPat);
         user.HasPermission(OrganizationBranchScopeHelper.BranchOverridePermission)
             .Returns(rawOverridePermission);
@@ -123,7 +123,7 @@ public sealed class OrganizationCoreOperationalScopeNegativeTests
         var rawPermCaller = BranchACaller(rawOverridePermission: true);
         var protectedPat = BranchACaller(isSystemProtected: true, isPat: true);
 
-        OrganizationBranchScopeHelper.IsInteractiveSystemAdmin(protectedPat).Should().BeFalse();
+        OrganizationBranchScopeHelper.IsInteractiveSystemUser(protectedPat).Should().BeFalse();
         (
             await OrganizationBranchScopeHelper.HasTenantWideScopeAsync(
                 _branchAResolver,
@@ -481,7 +481,7 @@ public sealed class OrganizationCoreOperationalScopeNegativeTests
         teams.Value.TotalCount.Should().Be(1);
         teams.Value.Items.Should().ContainSingle().Which.Name.Should().Be("Team A");
 
-        // PAT with IsSystemProtectedAdmin cannot bypass explicit branch restriction or by-id detail guard
+        // PAT with IsSystemProtectedUser cannot bypass explicit branch restriction or by-id detail guard
         var protectedPat = BranchACaller(isSystemProtected: true, isPat: true);
         var patListForbidden = await new GetDepartmentsQueryHandler(
             new DepartmentRepository(ctx),

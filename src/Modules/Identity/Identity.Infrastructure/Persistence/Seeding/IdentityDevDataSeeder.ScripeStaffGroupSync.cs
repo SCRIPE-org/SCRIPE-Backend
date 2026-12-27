@@ -11,9 +11,9 @@ public partial class IdentityDevDataSeeder
     private static async Task<int> SyncScripeStaffGroupMembershipsAsync(
         IdentityDbContext context,
         IReadOnlyList<ScripeInternalStaffAccountSpec> specs,
-        IReadOnlyDictionary<Guid, global::Identity.Domain.Entities.User> adminsBySpec,
+        IReadOnlyDictionary<Guid, global::Identity.Domain.Entities.User> usersBySpec,
         IReadOnlyDictionary<string, UserGroup> groupsByCode,
-        IReadOnlyList<Guid> trackedAdminIds,
+        IReadOnlyList<Guid> trackedUserIds,
         HashSet<Guid> managedGroupIds,
         DateTime utcNow,
         CancellationToken ct
@@ -21,21 +21,21 @@ public partial class IdentityDevDataSeeder
     {
         var existingMemberships = await context
             .UserGroupMemberships.IgnoreQueryFilters()
-            .Where(aug => trackedAdminIds.Contains(aug.UserId))
+            .Where(aug => trackedUserIds.Contains(aug.UserId))
             .ToListAsync(ct);
 
         var changes = 0;
         foreach (var spec in specs)
         {
-            var adminId = adminsBySpec[spec.AdminId].Id;
+            var userId = usersBySpec[spec.UserId].Id;
             var desiredGroupIds = spec
                 .GroupCodes.Where(groupsByCode.ContainsKey)
                 .Select(c => groupsByCode[c].Id)
                 .ToHashSet();
 
-            var adminLinks = existingMemberships.Where(m => m.UserId == adminId).ToList();
+            var userLinks = existingMemberships.Where(m => m.UserId == userId).ToList();
             foreach (
-                var stale in adminLinks.Where(m =>
+                var stale in userLinks.Where(m =>
                     managedGroupIds.Contains(m.UserGroupId)
                     && !desiredGroupIds.Contains(m.UserGroupId)
                 )
@@ -47,14 +47,14 @@ public partial class IdentityDevDataSeeder
 
             foreach (var groupId in desiredGroupIds)
             {
-                var match = adminLinks.FirstOrDefault(m => m.UserGroupId == groupId);
+                var match = userLinks.FirstOrDefault(m => m.UserGroupId == groupId);
                 if (match is null)
                 {
                     await context.UserGroupMemberships.AddAsync(
                         new UserGroupMembership
                         {
                             Id = Guid.NewGuid(),
-                            UserId = adminId,
+                            UserId = userId,
                             UserGroupId = groupId,
                             IsDeleted = false,
                             CreatedAt = utcNow.AddMonths(-6),

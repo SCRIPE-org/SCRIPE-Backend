@@ -18,13 +18,13 @@ internal sealed class ActorCurrentUserProxy(ICurrentUser inner, Guid actorUserId
     public bool IsAuthenticated => true;
 
     /// <inheritdoc />
-    public bool IsAdmin => inner.IsAdmin;
+    public bool IsOperationalUser => inner.IsOperationalUser;
 
     /// <inheritdoc />
-    public bool IsSuperAdmin => inner.IsSuperAdmin;
+    public bool IsSuperUser => inner.IsSuperUser;
 
     /// <inheritdoc />
-    public bool IsSystemProtectedAdmin => inner.IsSystemProtectedAdmin;
+    public bool IsSystemProtectedUser => inner.IsSystemProtectedUser;
 
     /// <inheritdoc />
     public Guid? TenantId => tenantId;

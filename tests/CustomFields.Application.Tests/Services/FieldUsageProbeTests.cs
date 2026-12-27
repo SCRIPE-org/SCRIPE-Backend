@@ -175,7 +175,7 @@ public sealed class FieldUsageProbeTests
     [InlineData(false)]
     public async Task IsPlatformOwned_ShouldReflectTheFieldNotTheScope(bool platformOwned)
     {
-        // Two independent facts. A tenant admin asking about a platform-owned field gets a
+        // Two independent facts. A tenant user asking about a platform-owned field gets a
         // caller-scoped count of a platform-owned field, and needs to be told both -- otherwise the
         // count reads as the whole picture.
         var field = Field(platformOwned ? null : TenantId);

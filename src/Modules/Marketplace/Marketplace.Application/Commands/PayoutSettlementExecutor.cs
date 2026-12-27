@@ -27,7 +27,7 @@ internal static class PayoutSettlementExecutor
     /// concurrency token (see <c>DeveloperPayoutConfiguration</c>) that is part of the WHERE
     /// clause EF Core generates for this UPDATE, so it only succeeds if the row is still at the
     /// stamp value the caller just read. A second, near-simultaneous caller that read the same
-    /// row (e.g. two admins retrying/processing at once) loses the race with an exception
+    /// row (e.g. two users retrying/processing at once) loses the race with an exception
     /// surfaced by EF Core as DbUpdateConcurrencyException instead of also driving the payout
     /// through to Paid.
     /// </summary>
@@ -54,7 +54,7 @@ internal static class PayoutSettlementExecutor
         }
         // Matched by type name (not a catch clause on the concrete EF Core type) because the
         // Application layer must not take a compile-time dependency on Microsoft.EntityFrameworkCore;
-        // see TransferAdminCommandHandler for the same convention elsewhere in this codebase.
+        // see TransferUserCommandHandler for the same convention elsewhere in this codebase.
         catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
         {
             logger.LogInformation(

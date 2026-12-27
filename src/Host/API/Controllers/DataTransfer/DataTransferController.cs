@@ -24,7 +24,7 @@ namespace API.Controllers.DataTransfer;
     BelongsToModule("DataTransfer"),
     API.Filters.Resource("datatransfer.jobs"),
     Authorize,
-    AdminOnly,
+    OperationalUserOnly,
     EnableRateLimiting("per-user")
 ]
 public sealed class DataTransferController(ISender mediator) : ControllerBase

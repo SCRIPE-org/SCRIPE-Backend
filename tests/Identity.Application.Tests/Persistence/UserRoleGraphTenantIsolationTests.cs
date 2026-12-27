@@ -8,16 +8,16 @@ using NSubstitute;
 namespace Identity.Application.Tests.Persistence;
 
 /// <summary>
-/// Verifies <see cref="AdminRepository.GetWithRolesAsync"/> enforces strict tenant isolation on
-/// <see cref="AdminUserGroup"/> role inheritance and <see cref="UserGroupRestriction"/> caps so
-/// foreign-tenant groups never leak roles or restrictions into an administrator's home graph.
+/// Verifies <see cref="UserRepository.GetWithRolesAsync"/> enforces strict tenant isolation on
+/// <see cref="UserGroup"/> role inheritance and <see cref="UserGroupRestriction"/> caps so
+/// foreign-tenant groups never leak roles or restrictions into an operator's home graph.
 /// </summary>
 public sealed class UserRoleGraphTenantIsolationTests
 {
     [Fact]
     public async Task GetWithRolesAsync_ExcludesForeignTenantUserGroupRolesAndRestrictions_WhilePreservingHomeAndGlobalGroups()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var foreignTenantId = Guid.NewGuid();
 
@@ -125,9 +125,9 @@ public sealed class UserRoleGraphTenantIsolationTests
         db.Users.Add(
             new global::Identity.Domain.Entities.User
             {
-                Id = adminId,
+                Id = userId,
                 TenantId = homeTenantId,
-                Username = "home.admin",
+                Username = "home.user",
                 Email = "home.admin@scripe.test",
                 PasswordHash = "test-hash",
                 IsActive = true,
@@ -207,26 +207,26 @@ public sealed class UserRoleGraphTenantIsolationTests
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 UserGroupId = homeGroup.Id,
             },
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 UserGroupId = globalGroup.Id,
             },
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 UserGroupId = foreignGroup.Id,
             }
         );
         await db.SaveChangesAsync();
 
         var repository = new UserRepository(db, Substitute.For<ICurrentUser>());
-        var loaded = await repository.GetWithRolesAsync(adminId);
+        var loaded = await repository.GetWithRolesAsync(userId);
 
         loaded.Should().NotBeNull();
         loaded!

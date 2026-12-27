@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Entitlements.Infrastructure.Services;
 
 /// <summary>
-/// Checks feature access for an end-user based on their active UserSubscription to a TenantPlan.
+/// Checks feature access for an end-user based on their active CustomerAccountSubscription to a TenantPlan.
 ///
 /// This replaces the Core no-op IUserFeatureChecker when the Entitlements module is loaded.
 /// Uses a lightweight per-request scoped DbContext query — no caching needed for user-level checks
@@ -41,17 +41,17 @@ public sealed class UserFeatureCheckerService : IUserFeatureChecker
         CancellationToken ct = default
     )
     {
-        // Single join query: UserSubscription → TenantPlan → TenantPlanFeature → TenantFeatureDefinition
-        return await _db.Set<UserSubscription>()
+        // Single join query: CustomerAccountSubscription → TenantPlan → TenantPlanFeature → TenantFeatureDefinition
+        return await _db.Set<CustomerAccountSubscription>()
             .AsNoTracking()
             .Where(s =>
-                s.UserId == customerAccountId
+                s.CustomerAccountId == customerAccountId
                 && s.TenantId == tenantId
                 && !s.IsDeleted
                 && (
-                    s.Status == UserSubscriptionStatus.Active
-                    || s.Status == UserSubscriptionStatus.Trial
-                    || s.Status == UserSubscriptionStatus.Free
+                    s.Status == CustomerAccountSubscriptionStatus.Active
+                    || s.Status == CustomerAccountSubscriptionStatus.Trial
+                    || s.Status == CustomerAccountSubscriptionStatus.Free
                 )
                 &&
                 // Runtime failsafe: deny access if subscription has passed ExpiresAt,

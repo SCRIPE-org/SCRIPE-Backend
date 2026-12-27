@@ -20,21 +20,21 @@ namespace Identity.Application.Tests.Persistence;
 public sealed class AssignRoleToUserPersistenceTests
 {
     [Fact]
-    public async Task Handle_ShouldPersistNewAdminRoleWithClientGuid_WithoutDbUpdateConcurrencyException()
+    public async Task Handle_ShouldPersistNewUserRoleWithClientGuid_WithoutDbUpdateConcurrencyException()
     {
         using var conn = new SqliteConnection("DataSource=:memory:");
         await conn.OpenAsync();
 
         var tenantId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(callerId);
         currentUser.TenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.CanAccessTenant(tenantId).Returns(true);
 
         var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
@@ -62,7 +62,7 @@ public sealed class AssignRoleToUserPersistenceTests
             seedDb.Users.Add(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
                     Username = "ahly_clerk",
                     Email = "clerk@ahly.test",
@@ -93,13 +93,13 @@ public sealed class AssignRoleToUserPersistenceTests
             )
         )
         {
-            var adminRepo = new UserRepository(db, currentUser);
+            var userRepo = new UserRepository(db, currentUser);
             var roleRepo = new RoleRepository(db);
             var tenantRepo = new TenantRepository(db);
             var unitOfWork = new IdentityUnitOfWork(db);
 
             var idEncryption = Substitute.For<IIdEncryptionService>();
-            idEncryption.TryDecrypt("enc-admin").Returns(adminId);
+            idEncryption.TryDecrypt("enc-user").Returns(userId);
             idEncryption.TryDecrypt("enc-role").Returns(roleId);
             idEncryption.TryDecrypt("enc-tenant").Returns(tenantId);
 
@@ -109,13 +109,13 @@ public sealed class AssignRoleToUserPersistenceTests
                 .Returns(Task.FromResult<IReadOnlyList<Guid>?>([tenantId]));
 
             var auditService = Substitute.For<IRoleAuditService>();
-            var permissionCache = Substitute.For<IAdminPermissionCache>();
+            var permissionCache = Substitute.For<IUserPermissionCache>();
             var localizer = Substitute.For<ILocalizer>();
             localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
             localizer.NotFound(Arg.Any<string>()).Returns(ci => $"{ci.Arg<string>()}.notFound");
 
             var handler = new AssignRoleToUserCommandHandler(
-                adminRepo,
+                userRepo,
                 roleRepo,
                 tenantRepo,
                 idEncryption,
@@ -130,7 +130,7 @@ public sealed class AssignRoleToUserPersistenceTests
             var expiresAt = DateTime.UtcNow.AddDays(7);
             var result = await handler.Handle(
                 new AssignRoleToUserCommand(
-                    "enc-admin",
+                    "enc-user",
                     "enc-role",
                     "enc-tenant",
                     InheritToChildren: true,
@@ -150,7 +150,7 @@ public sealed class AssignRoleToUserPersistenceTests
         );
         var persisted = await verifyDb
             .UserRoles.AsNoTracking()
-            .SingleAsync(ar => ar.UserId == adminId && ar.RoleId == roleId);
+            .SingleAsync(ar => ar.UserId == userId && ar.RoleId == roleId);
         persisted.Id.Should().NotBe(Guid.Empty);
         persisted.TenantId.Should().Be(tenantId);
         persisted.InheritToChildren.Should().BeTrue();
@@ -159,14 +159,14 @@ public sealed class AssignRoleToUserPersistenceTests
     }
 
     [Fact]
-    public async Task AdminDataExchangeUpdate_ShouldAddRoleAndGroupToTrackedAdmin_WithoutDbUpdateConcurrencyException()
+    public async Task UserDataExchangeUpdate_ShouldAddRoleAndGroupToTrackedUser_WithoutDbUpdateConcurrencyException()
     {
         using var conn = new SqliteConnection("DataSource=:memory:");
         await conn.OpenAsync();
 
         var tenantId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
         var groupId = Guid.NewGuid();
 
@@ -174,7 +174,7 @@ public sealed class AssignRoleToUserPersistenceTests
         currentUser.Id.Returns(actorId);
         currentUser.TenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
 
         var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
             .UseSqlite(conn)
@@ -207,11 +207,11 @@ public sealed class AssignRoleToUserPersistenceTests
                     Email = "actor@ahly.test",
                     PasswordHash = "HASH",
                     IsActive = true,
-                    IsSuperAdmin = true,
+                    IsSuperUser = true,
                 },
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
                     Username = "ahly_staff",
                     Email = "staff@ahly.test",
@@ -287,7 +287,7 @@ public sealed class AssignRoleToUserPersistenceTests
             );
 
             var row = new DataExchangeRowPayload(
-                "Admins",
+                "Users",
                 2,
                 null,
                 new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
@@ -311,14 +311,14 @@ public sealed class AssignRoleToUserPersistenceTests
         (
             await verifyDb
                 .UserRoles.AsNoTracking()
-                .AnyAsync(ar => ar.UserId == adminId && ar.RoleId == roleId)
+                .AnyAsync(ar => ar.UserId == userId && ar.RoleId == roleId)
         )
             .Should()
             .BeTrue();
         (
             await verifyDb
                 .UserGroupMemberships.AsNoTracking()
-                .AnyAsync(aug => aug.UserId == adminId && aug.UserGroupId == groupId)
+                .AnyAsync(aug => aug.UserId == userId && aug.UserGroupId == groupId)
         )
             .Should()
             .BeTrue();

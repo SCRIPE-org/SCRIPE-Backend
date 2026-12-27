@@ -29,38 +29,38 @@ namespace Identity.Application.Tests.Auth;
 public sealed class SudoSessionRecoveryCrossFlowTests
 {
     [Fact]
-    public async Task ChangeAdminPassword_ShouldInvalidateSudo_AndEnforcePasswordPolicy()
+    public async Task ChangeUserPassword_ShouldInvalidateSudo_AndEnforcePasswordPolicy()
     {
-        var adminId = Guid.NewGuid();
-        var admin = CreateActiveAdmin(adminId);
+        var userId = Guid.NewGuid();
+        var user = CreateActiveUser(userId);
         var revCache = new CrossFlowRevocationTestHarness();
-        var sudo = revCache.CreateSudoWithSession(adminId, admin, "sid-pw-1");
+        var sudo = revCache.CreateSudoWithSession(userId, user, "sid-pw-1");
 
         var elevated = await sudo.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("password", Password: "Old!Pass1")
         );
         elevated.IsSuccess.Should().BeTrue();
-        (await sudo.ValidateCurrentSessionElevationAsync(adminId, elevated.Value.SudoToken))
+        (await sudo.ValidateCurrentSessionElevationAsync(userId, elevated.Value.SudoToken))
             .IsValid.Should()
             .BeTrue();
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
         var idEnc = Substitute.For<IIdEncryptionService>();
-        idEnc.TryDecrypt("enc-admin").Returns(adminId);
+        idEnc.TryDecrypt("enc-user").Returns(userId);
         var hasher = Substitute.For<IPasswordHasher>();
-        hasher.Verify("Old!Pass1", admin.PasswordHash!).Returns(true);
+        hasher.Verify("Old!Pass1", user.PasswordHash!).Returns(true);
         hasher.Hash(Arg.Any<string>()).Returns("new-hash");
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
             .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         var l = Substitute.For<ILocalizer>();
         l[Arg.Any<string>()].Returns(c => (string)c[0]);
         var emailSender = Substitute.For<IEmailSender>();
@@ -68,7 +68,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
 
         var handler = new ChangeUserPasswordCommandHandler(
-            adminRepo,
+            userRepo,
             idEnc,
             hasher,
             Substitute.For<ITfaService>(),
@@ -86,31 +86,31 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         );
 
         var changeResult = await handler.Handle(
-            new ChangeUserPasswordCommand("enc-admin", "Old!Pass1", "New!StrongPass2"),
+            new ChangeUserPasswordCommand("enc-user", "Old!Pass1", "New!StrongPass2"),
             CancellationToken.None
         );
         changeResult.IsSuccess.Should().BeTrue();
 
         // Active Sudo ticket MUST be invalidated immediately after password change.
         var afterChange = await sudo.ValidateCurrentSessionElevationAsync(
-            adminId,
+            userId,
             elevated.Value.SudoToken
         );
         afterChange.IsValid.Should().BeFalse();
         afterChange.FailureCode.Should().Be("Identity.SudoRevokedOrExpired");
-        (await sudo.GetStatusAsync(adminId)).IsActive.Should().BeFalse();
+        (await sudo.GetStatusAsync(userId)).IsActive.Should().BeFalse();
     }
 
     [Fact]
     public async Task RefreshTokenReuse_AndPasswordResetRevocation_ShouldInvalidateActiveSudoTickets()
     {
-        var adminId = Guid.NewGuid();
-        var admin = CreateActiveAdmin(adminId);
+        var userId = Guid.NewGuid();
+        var user = CreateActiveUser(userId);
         var revCache = new CrossFlowRevocationTestHarness();
-        var sudo = revCache.CreateSudoWithSession(adminId, admin, "sid-reuse-1");
+        var sudo = revCache.CreateSudoWithSession(userId, user, "sid-reuse-1");
 
         var elevated = await sudo.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("password", Password: "Old!Pass1")
         );
         elevated.IsSuccess.Should().BeTrue();
@@ -119,7 +119,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         var reusedToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "hashed-old-rt",
             CreatedAt = DateTime.UtcNow.AddMinutes(-10),
             ExpiresAt = DateTime.UtcNow.AddHours(1),
@@ -146,7 +146,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
             Substitute.For<IJwtService>(),
             uow,
             Substitute.For<IUserSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             revCache,
             Substitute.For<ISubscriptionStatusProvider>(),
             l,
@@ -167,15 +167,15 @@ public sealed class SudoSessionRecoveryCrossFlowTests
 
         await refreshRepo
             .Received(1)
-            .RevokeAllForAdminAsync(
-                adminId,
+            .RevokeAllForUserAsync(
+                userId,
                 "Refresh token reuse detected",
                 Arg.Any<CancellationToken>()
             );
 
         // Sudo ticket issued before revocation cutoff MUST fail closed immediately.
         var sudoAfterReuse = await sudo.ValidateCurrentSessionElevationAsync(
-            adminId,
+            userId,
             elevated.Value.SudoToken
         );
         sudoAfterReuse.IsValid.Should().BeFalse();
@@ -185,32 +185,32 @@ public sealed class SudoSessionRecoveryCrossFlowTests
     [Fact]
     public async Task RevokeAllSessions_ExcludeCurrent_PreservesCallerSudo_AndRevokesSiblingSudo()
     {
-        var adminId = Guid.NewGuid();
-        var admin = CreateActiveAdmin(adminId);
+        var userId = Guid.NewGuid();
+        var user = CreateActiveUser(userId);
         var revCache = new CrossFlowRevocationTestHarness();
         var sharedDistCache = new MemoryDistributedCache(
             Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
         );
 
         var callerSudo = revCache.CreateSudoWithSession(
-            adminId,
-            admin,
+            userId,
+            user,
             "jti-caller",
             sharedDistCache
         );
         var siblingSudo = revCache.CreateSudoWithSession(
-            adminId,
-            admin,
+            userId,
+            user,
             "jti-sibling",
             sharedDistCache
         );
 
         var callerTicket = await callerSudo.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("password", Password: "Old!Pass1")
         );
         var siblingTicket = await siblingSudo.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("password", Password: "Old!Pass1")
         );
         callerTicket.IsSuccess.Should().BeTrue();
@@ -225,20 +225,20 @@ public sealed class SudoSessionRecoveryCrossFlowTests
 
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         refreshRepo
-            .GetActiveByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
+            .GetActiveByUserIdAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new List<RefreshToken>
                 {
                     new()
                     {
                         Id = Guid.NewGuid(),
-                        UserId = adminId,
+                        UserId = userId,
                         Token = currentRtHash,
                     },
                     new()
                     {
                         Id = siblingTokenId,
-                        UserId = adminId,
+                        UserId = userId,
                         Token = "sibling-hash",
                     },
                 }
@@ -253,7 +253,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         );
 
         var revokedCount = await handler.Handle(
-            new RevokeAllSessionsCommand(adminId, rawCurrentRt),
+            new RevokeAllSessionsCommand(userId, rawCurrentRt),
             CancellationToken.None
         );
         revokedCount.IsSuccess.Should().BeTrue();
@@ -262,14 +262,14 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         // Caller's session & Sudo survive; sibling's JTI is blacklisted so sibling's Sudo fails!
         (
             await callerSudo.ValidateCurrentSessionElevationAsync(
-                adminId,
+                userId,
                 callerTicket.Value.SudoToken
             )
         )
             .IsValid.Should()
             .BeTrue();
         var siblingAfter = await siblingSudo.ValidateCurrentSessionElevationAsync(
-            adminId,
+            userId,
             siblingTicket.Value.SudoToken
         );
         siblingAfter.IsValid.Should().BeFalse();
@@ -279,7 +279,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         var logoutToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = currentRtHash,
         };
         refreshRepo
@@ -303,7 +303,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         var logoutHandler = new RevokeRefreshTokenCommandHandler(
             refreshRepo,
             uow,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             revCache,
             sudoService: callerSudo
         );
@@ -314,7 +314,7 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         logoutResult.IsSuccess.Should().BeTrue();
         (
             await callerSudo.ValidateCurrentSessionElevationAsync(
-                adminId,
+                userId,
                 callerTicket.Value.SudoToken
             )
         )
@@ -322,10 +322,10 @@ public sealed class SudoSessionRecoveryCrossFlowTests
             .BeFalse();
     }
 
-    private static global::Identity.Domain.Entities.User CreateActiveAdmin(Guid adminId) =>
+    private static global::Identity.Domain.Entities.User CreateActiveUser(Guid userId) =>
         new()
         {
-            Id = adminId,
+            Id = userId,
             Username = "sudo.recovery",
             Email = "recovery@scripe.test",
             PasswordHash = "pw-hash",

@@ -9,11 +9,11 @@ namespace Identity.Domain.Interfaces;
 public partial interface IUserRepository
 {
     /// <summary>
-    /// Bulk update IsActive status for multiple admins
+    /// Bulk update IsActive status for multiple users
     /// </summary>
     /// <param name="ids">Specific IDs or null for all matching filter</param>
     /// <param name="isActive">Target status</param>
-    /// <param name="protectTenantGuardians">When true, skips protected tenant guardian admins.</param>
+    /// <param name="protectTenantGuardians">When true, skips protected tenant guardia users.</param>
     /// <param name="search">Optional search filter (when ids is null)</param>
     /// <param name="currentStatus">Optional current status filter (when ids is null)</param>
     /// <param name="deactivationReason">Reason for deactivation (if isActive is false)</param>
@@ -34,7 +34,7 @@ public partial interface IUserRepository
     );
 
     /// <summary>
-    /// Bulk soft delete admins
+    /// Bulk soft delete users
     /// </summary>
     /// <param name="ids">Specific IDs or null for all matching filter</param>
     /// <param name="search">Optional search filter (when ids is null)</param>
@@ -51,7 +51,7 @@ public partial interface IUserRepository
     );
 
     /// <summary>
-    /// Bulk soft delete all admins belonging to the specified tenant IDs.
+    /// Bulk soft delete all users belonging to the specified tenant IDs.
     /// Used for cascade tenant deletion.
     /// </summary>
     Task<int> BulkSoftDeleteByTenantIdsAsync(
@@ -61,65 +61,65 @@ public partial interface IUserRepository
     );
 
     /// <summary>
-    /// Transfer all admins from one role to another role.
+    /// Transfer all users from one role to another role.
     /// Used for role deletion with fallback.
     /// </summary>
-    /// <param name="fromRoleId">Role ID to transfer admins FROM</param>
-    /// <param name="toRoleId">Role ID to transfer admins TO</param>
+    /// <param name="fromRoleId">Role ID to transfer users FROM</param>
+    /// <param name="toRoleId">Role ID to transfer users TO</param>
     /// <param name="ct">Cancellation token</param>
-    /// <returns>Number of admin assignments transferred</returns>
-    Task<int> TransferAdminsFromRoleToRoleAsync(
+    /// <returns>Number of user assignments transferred</returns>
+    Task<int> TransferUsersFromRoleToRoleAsync(
         Guid fromRoleId,
         Guid toRoleId,
         CancellationToken ct = default
     );
 
     /// <summary>
-    /// Hard delete all roles for an admin.
+    /// Hard delete all roles for a user.
     /// Used during transfer to cleanly remove old assignments.
     /// </summary>
-    Task<int> RemoveAllRolesAsync(Guid adminId, CancellationToken ct = default);
+    Task<int> RemoveAllRolesAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>
-    /// Hard delete all user-group memberships for an admin.
+    /// Hard delete all user-group memberships for a user.
     /// Used during cross-tenant transfer so prior-tenant group roles and restrictions never leak.
     /// </summary>
-    Task<int> RemoveAllUserGroupsAsync(Guid adminId, CancellationToken ct = default) =>
+    Task<int> RemoveAllUserGroupsAsync(Guid userId, CancellationToken ct = default) =>
         Task.FromResult(0);
 
     /// <summary>
-    /// Directly updates TenantId, IsSuperAdmin, and Username for an admin, bypassing change tracking.
+    /// Directly updates TenantId, IsSuperUser, and Username for a user, bypassing change tracking.
     /// Essential for cross-tenant transfers where global filters might block updates.
     /// </summary>
     Task<int> UpdateDirectAsync(
-        Guid adminId,
+        Guid userId,
         Guid? newTenantId,
-        bool isSuperAdmin,
+        bool isSuperUser,
         string newUsername,
         CancellationToken ct = default
     );
 
     /// <summary>
-    /// Registers a new <see cref="AdminRole"/> assignment in the <c>Added</c> state so client-generated
+    /// Registers a new <see cref="UserRole"/> assignment in the <c>Added</c> state so client-generated
     /// identifiers generate <c>INSERT</c> statements instead of being misclassified as updates.
     /// </summary>
-    /// <param name="adminRole">The administrator role assignment entity to add.</param>
-    void AddAdminRole(UserRole adminRole);
+    /// <param name="userRole">The operator role assignment entity to add.</param>
+    void AddUserRole(UserRole userRole);
 
     /// <summary>
-    /// Directly inserts an AdminRole without going through the Admin entity's navigation property.
+    /// Directly inserts an UserRole without going through the User entity's navigation property.
     /// Essential for cross-tenant operations to avoid ChangeTracker issues.
     /// </summary>
     Task AddRoleDirectAsync(
-        Guid adminId,
+        Guid userId,
         Guid roleId,
         Guid? tenantId,
         CancellationToken ct = default
     );
 
     /// <summary>
-    /// Bulk insert multiple AdminRoles directly without going through navigation properties.
-    /// Used by SyncAdminRolesCommand for Nuke & Pave pattern.
+    /// Bulk insert multiple UserRoles directly without going through navigation properties.
+    /// Used by SyncUserRolesCommand for Nuke & Pave pattern.
     /// </summary>
     Task AddRolesDirectAsync(IEnumerable<UserRole> roles, CancellationToken ct = default);
 
@@ -127,23 +127,23 @@ public partial interface IUserRepository
     /// Remove roles matching a specific scope (TenantId).
     /// Used for scoped synchronization to avoid nuking cross-tenant roles.
     /// </summary>
-    /// <param name="adminId">Admin ID</param>
+    /// <param name="userId">User ID</param>
     /// <param name="scopeTenantId">The tenant ID to scope the delete to (null for Global/System only)</param>
     /// <param name="ct">Cancellation token</param>
     Task<int> RemoveRolesByScopeAsync(
-        Guid adminId,
+        Guid userId,
         Guid? scopeTenantId,
         CancellationToken ct = default
     );
 
     /// <summary>
-    /// Get only the role IDs assigned to an admin (lightweight, no entity graph loading).
+    /// Get only the role IDs assigned to a user (lightweight, no entity graph loading).
     /// Use this instead of GetWithRolesAsync when only role IDs are needed.
     /// </summary>
-    Task<List<Guid>> GetRoleIdsForAdminAsync(Guid adminId, CancellationToken ct = default);
+    Task<List<Guid>> GetRoleIdsForUserAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>
-    /// Gets active admin role assignments that expire within the requested window.
+    /// Gets active user role assignments that expire within the requested window.
     /// </summary>
     /// <param name="accessibleTenantIds">
     /// Tenant IDs the current caller may inspect, or null for unrestricted platform scope.

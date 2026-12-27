@@ -16,8 +16,8 @@ namespace Identity.Application.Tests.Seeding;
 /// its feature-flag gate entirely when <c>MenuItem.FeatureFlag</c> is null/empty
 /// (<c>!string.IsNullOrEmpty(item.FeatureFlag) &amp;&amp; ...</c>), so every menu item any provider
 /// declared a <c>FeatureFlag</c> on -- Plugins, WorkManagement, CatalogPricing, CustomFields,
-/// Analytics, Compliance, Hrms, PartyKernel, FacilityOperations, Marketplace, OrganizationCore, and
-/// ResourceSchedulingBooking, at the time this test was written -- showed to every admin holding the
+/// Analytics, Compliance, Hrms, Contacts, FacilityOperations, Marketplace, OrganizationCore, and
+/// ResourceSchedulingBooking, at the time this test was written -- showed to every user holding the
 /// underlying Resource permission regardless of whether the tenant had the feature enabled.
 /// </summary>
 public sealed class MenuItemSeederTests
@@ -104,15 +104,15 @@ public sealed class MenuItemSeederTests
             tenantId: null,
             databaseName: "dashboard-migration-test"
         );
-        var adminWorkspace = new Identity.Domain.Entities.Workspace
+        var userWorkspace = new Identity.Domain.Entities.Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Administration",
+            Key = "user",
+            NameEn = "Management",
             NameAr = "الإدارة",
             IsActive = true,
         };
-        await context.Workspaces.AddAsync(adminWorkspace);
+        await context.Workspaces.AddAsync(userWorkspace);
 
         var overviewItem = new Identity.Domain.Entities.MenuItem
         {
@@ -120,7 +120,7 @@ public sealed class MenuItemSeederTests
             Slug = "overview",
             NameEn = "Overview",
             NameAr = "نظرة عامة",
-            WorkspaceId = adminWorkspace.Id,
+            WorkspaceId = userWorkspace.Id,
             IsSystem = true,
             IsActive = true,
         };
@@ -130,7 +130,7 @@ public sealed class MenuItemSeederTests
             Slug = "dashboard",
             NameEn = "System Dashboard",
             NameAr = "لوحة مراقبة النظام",
-            WorkspaceId = adminWorkspace.Id,
+            WorkspaceId = userWorkspace.Id,
             IsSystem = true,
             IsActive = true,
         };
@@ -173,15 +173,15 @@ public sealed class MenuItemSeederTests
             tenantId: null,
             databaseName: "legacy-customization-retirement-test"
         );
-        var adminWorkspace = new Identity.Domain.Entities.Workspace
+        var userWorkspace = new Identity.Domain.Entities.Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Administration",
+            Key = "user",
+            NameEn = "Management",
             NameAr = "الإدارة",
             IsActive = true,
         };
-        await context.Workspaces.AddAsync(adminWorkspace);
+        await context.Workspaces.AddAsync(userWorkspace);
 
         var legacyItems = new[]
         {
@@ -192,7 +192,7 @@ public sealed class MenuItemSeederTests
                 NameEn = "Menus",
                 NameAr = "القوائم",
                 Href = "/customization/menus",
-                WorkspaceId = adminWorkspace.Id,
+                WorkspaceId = userWorkspace.Id,
                 IsSystem = true,
                 IsActive = true,
             },
@@ -203,7 +203,7 @@ public sealed class MenuItemSeederTests
                 NameEn = "Themes",
                 NameAr = "السمات",
                 Href = "/customization/themes",
-                WorkspaceId = adminWorkspace.Id,
+                WorkspaceId = userWorkspace.Id,
                 IsSystem = true,
                 IsActive = true,
             },
@@ -214,7 +214,7 @@ public sealed class MenuItemSeederTests
                 NameEn = "Theme Gallery",
                 NameAr = "معرض السمات",
                 Href = "/customization/gallery",
-                WorkspaceId = adminWorkspace.Id,
+                WorkspaceId = userWorkspace.Id,
                 IsSystem = true,
                 IsActive = true,
             },
@@ -225,7 +225,7 @@ public sealed class MenuItemSeederTests
                 NameEn = "Customizer Studio",
                 NameAr = "استوديو التخصيص",
                 Href = "/customizer",
-                WorkspaceId = adminWorkspace.Id,
+                WorkspaceId = userWorkspace.Id,
                 IsSystem = true,
                 IsActive = true,
             },
@@ -236,7 +236,7 @@ public sealed class MenuItemSeederTests
                 NameEn = "Custom Keep",
                 NameAr = "مخصص",
                 Href = "/custom/keep",
-                WorkspaceId = adminWorkspace.Id,
+                WorkspaceId = userWorkspace.Id,
                 IsSystem = false,
                 IsActive = true,
             },
@@ -394,15 +394,15 @@ public sealed class MenuItemSeederTests
             tenantId: null,
             databaseName: "legacy-media-placeholder-retirement-test"
         );
-        var adminWorkspace = new Identity.Domain.Entities.Workspace
+        var userWorkspace = new Identity.Domain.Entities.Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Administration",
+            Key = "user",
+            NameEn = "Management",
             NameAr = "الإدارة",
             IsActive = true,
         };
-        await context.Workspaces.AddAsync(adminWorkspace);
+        await context.Workspaces.AddAsync(userWorkspace);
 
         var mediaGroup = new Identity.Domain.Entities.MenuItem
         {
@@ -410,7 +410,7 @@ public sealed class MenuItemSeederTests
             Slug = "media-group",
             NameEn = "Media Library",
             NameAr = "مكتبة الوسائط",
-            WorkspaceId = adminWorkspace.Id,
+            WorkspaceId = userWorkspace.Id,
             IsSystem = true,
             IsActive = true,
         };
@@ -422,7 +422,7 @@ public sealed class MenuItemSeederTests
             NameAr = "مكتبة الوسائط",
             Href = "/media",
             ParentMenuItemId = mediaGroup.Id,
-            WorkspaceId = adminWorkspace.Id,
+            WorkspaceId = userWorkspace.Id,
             IsSystem = true,
             IsActive = true,
         };
@@ -433,7 +433,7 @@ public sealed class MenuItemSeederTests
             NameEn = "Custom Media Keep",
             NameAr = "وسائط مخصصة",
             Href = "/custom/media",
-            WorkspaceId = adminWorkspace.Id,
+            WorkspaceId = userWorkspace.Id,
             IsSystem = false,
             IsActive = true,
         };
@@ -488,15 +488,15 @@ public sealed class MenuItemSeederTests
             tenantId: null,
             databaseName: "legacy-media-reparent-and-custom-slug-test"
         );
-        var adminWorkspace = new Identity.Domain.Entities.Workspace
+        var userWorkspace = new Identity.Domain.Entities.Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Administration",
+            Key = "user",
+            NameEn = "Management",
             NameAr = "الإدارة",
             IsActive = true,
         };
-        await context.Workspaces.AddAsync(adminWorkspace);
+        await context.Workspaces.AddAsync(userWorkspace);
 
         var survivingParent = new Identity.Domain.Entities.MenuItem
         {
@@ -504,7 +504,7 @@ public sealed class MenuItemSeederTests
             Slug = "custom-root",
             NameEn = "Custom Root",
             NameAr = "جذر مخصص",
-            WorkspaceId = adminWorkspace.Id,
+            WorkspaceId = userWorkspace.Id,
             IsSystem = false,
             IsActive = true,
         };
@@ -514,7 +514,7 @@ public sealed class MenuItemSeederTests
             Slug = "media-group",
             NameEn = "Media Library",
             NameAr = "مكتبة الوسائط",
-            WorkspaceId = adminWorkspace.Id,
+            WorkspaceId = userWorkspace.Id,
             IsSystem = true,
             IsActive = true,
         };
@@ -526,7 +526,7 @@ public sealed class MenuItemSeederTests
             NameAr = "مكتبة الوسائط",
             Href = "/media",
             ParentMenuItemId = systemMediaGroup.Id,
-            WorkspaceId = adminWorkspace.Id,
+            WorkspaceId = userWorkspace.Id,
             IsSystem = true,
             IsActive = true,
         };
@@ -538,7 +538,7 @@ public sealed class MenuItemSeederTests
             NameAr = "عنصر وسائط مخصص",
             Href = "/custom/media-child",
             ParentMenuItemId = systemMediaLeaf.Id,
-            WorkspaceId = adminWorkspace.Id,
+            WorkspaceId = userWorkspace.Id,
             IsSystem = false,
             IsActive = true,
         };
@@ -550,7 +550,7 @@ public sealed class MenuItemSeederTests
             NameAr = "بوابة الوسائط المخصصة",
             Href = "/custom/media-portal",
             ParentMenuItemId = survivingParent.Id,
-            WorkspaceId = adminWorkspace.Id,
+            WorkspaceId = userWorkspace.Id,
             IsSystem = false,
             IsActive = true,
         };
@@ -625,15 +625,15 @@ public sealed class MenuItemSeederTests
             tenantId: null,
             databaseName: "sync-prune-customizer-studio-test"
         );
-        var adminWorkspace = new Identity.Domain.Entities.Workspace
+        var userWorkspace = new Identity.Domain.Entities.Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Administration",
+            Key = "user",
+            NameEn = "Management",
             NameAr = "الإدارة",
             IsActive = true,
         };
-        await context.Workspaces.AddAsync(adminWorkspace);
+        await context.Workspaces.AddAsync(userWorkspace);
 
         var systemGroup = new Identity.Domain.Entities.MenuItem
         {
@@ -641,7 +641,7 @@ public sealed class MenuItemSeederTests
             Slug = "system-group",
             NameEn = "System Settings",
             NameAr = "إعدادات النظام",
-            WorkspaceId = adminWorkspace.Id,
+            WorkspaceId = userWorkspace.Id,
             IsSystem = true,
             IsActive = true,
         };
@@ -653,7 +653,7 @@ public sealed class MenuItemSeederTests
             NameAr = "استوديو التخصيص",
             Href = "/customizer",
             ParentMenuItemId = systemGroup.Id,
-            WorkspaceId = adminWorkspace.Id,
+            WorkspaceId = userWorkspace.Id,
             Resource = "tenant_settings",
             FeatureFlag = "Tenancy.Settings.Enabled",
             RequiresTenantContext = true,
@@ -668,7 +668,7 @@ public sealed class MenuItemSeederTests
             NameAr = "إرشادات العلامة التجارية",
             Href = "/custom/brand-guidelines",
             ParentMenuItemId = legacyCustomizerStudio.Id,
-            WorkspaceId = adminWorkspace.Id,
+            WorkspaceId = userWorkspace.Id,
             IsSystem = false,
             IsActive = true,
         };
@@ -680,7 +680,7 @@ public sealed class MenuItemSeederTests
             NameAr = "معرض مخصص",
             Href = "/custom/theme-showcase",
             ParentMenuItemId = systemGroup.Id,
-            WorkspaceId = adminWorkspace.Id,
+            WorkspaceId = userWorkspace.Id,
             IsSystem = false,
             IsActive = true,
         };

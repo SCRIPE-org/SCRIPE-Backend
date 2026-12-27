@@ -29,7 +29,7 @@ internal static partial class RolePermissionAssignmentValidator
             effectiveRecordScope = trimmedRecordScope;
         }
 
-        if (!currentUser.IsSystemProtectedAdmin && !currentUser.IsSuperAdmin)
+        if (!currentUser.IsSystemProtectedUser && !currentUser.IsSuperUser)
         {
             if (
                 currentUser.PermissionRecordScopes.TryGetValue(

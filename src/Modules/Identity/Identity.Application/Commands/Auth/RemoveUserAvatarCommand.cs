@@ -6,9 +6,9 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Remove admin profile avatar.
+/// Remove user profile avatar.
 /// </summary>
-public sealed record RemoveUserAvatarCommand(Guid AdminId)
+public sealed record RemoveUserAvatarCommand(Guid UserId)
     : ICommand,
         IInvalidatesCache,
         IIdempotentCommand
@@ -16,6 +16,6 @@ public sealed record RemoveUserAvatarCommand(Guid AdminId)
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when an administrator avatar is removed.</summary>
-    public string[] CachePrefixesToInvalidate => ["AdminAvatar:", "AccountDossier:", "Admin:"];
+    /// <summary>Gets the cache key prefixes invalidated when an operator avatar is removed.</summary>
+    public string[] CachePrefixesToInvalidate => ["UserAvatar:", "AccountDossier:", "User:"];
 }

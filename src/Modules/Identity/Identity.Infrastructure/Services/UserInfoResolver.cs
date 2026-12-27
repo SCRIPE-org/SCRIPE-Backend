@@ -5,31 +5,31 @@ using Identity.Domain.Interfaces;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Resolves scoped admin contact information for cross-module workflows.
+/// Resolves scoped user contact information for cross-module workflows.
 /// </summary>
 public sealed class UserInfoResolver : IUserInfoResolver
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IDataScopeService _dataScopeService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UserInfoResolver"/>.
     /// </summary>
-    public UserInfoResolver(IUserRepository adminRepository, IDataScopeService dataScopeService)
+    public UserInfoResolver(IUserRepository userRepository, IDataScopeService dataScopeService)
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _dataScopeService = dataScopeService;
     }
 
     /// <inheritdoc />
     public async Task<UserBasicInfo?> GetAccessibleActiveUserAsync(
-        Guid adminId,
+        Guid userId,
         string permissionCode,
         CancellationToken ct = default
     )
     {
-        var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
-        if (admin is null || admin.IsDeleted || !admin.IsActive)
+        var user = await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct);
+        if (user is null || user.IsDeleted || !user.IsActive)
             return null;
 
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
@@ -37,55 +37,55 @@ public sealed class UserInfoResolver : IUserInfoResolver
             ct
         );
 
-        if (!CanAccessAdmin(admin, accessibleTenantIds))
+        if (!CanAccessUser(user, accessibleTenantIds))
             return null;
 
         return new UserBasicInfo(
-            admin.Id,
-            admin.Username,
-            BuildDisplayName(admin),
-            admin.Email,
-            admin.TenantId,
-            admin.Tenant?.Name,
-            admin.TenantId is null && admin.IsSuperAdmin
+            user.Id,
+            user.Username,
+            BuildDisplayName(user),
+            user.Email,
+            user.TenantId,
+            user.Tenant?.Name,
+            user.TenantId is null && user.IsSuperUser
         );
     }
 
-    private static bool CanAccessAdmin(
-        global::Identity.Domain.Entities.User admin,
+    private static bool CanAccessUser(
+        global::Identity.Domain.Entities.User user,
         IReadOnlyList<Guid>? accessibleTenantIds
     )
     {
-        // Null means true platform scope. Platform admins are visible only in this scope.
+        // Null means true platform scope. Platform users are visible only in this scope.
         if (accessibleTenantIds is null)
             return true;
 
-        if (!admin.TenantId.HasValue)
+        if (!user.TenantId.HasValue)
             return false;
 
-        return accessibleTenantIds.Contains(admin.TenantId.Value);
+        return accessibleTenantIds.Contains(user.TenantId.Value);
     }
 
-    private static string BuildDisplayName(global::Identity.Domain.Entities.User admin)
+    private static string BuildDisplayName(global::Identity.Domain.Entities.User user)
     {
-        var name = $"{admin.FirstName ?? string.Empty} {admin.LastName ?? string.Empty}".Trim();
-        return string.IsNullOrWhiteSpace(name) ? admin.Username : name;
+        var name = $"{user.FirstName ?? string.Empty} {user.LastName ?? string.Empty}".Trim();
+        return string.IsNullOrWhiteSpace(name) ? user.Username : name;
     }
 
     /// <inheritdoc />
-    public async Task<Guid?> GetPlatformSuperAdminIdAsync(CancellationToken ct = default)
+    public async Task<Guid?> GetPlatformSuperUserIdAsync(CancellationToken ct = default)
     {
-        var admin = await _adminRepository.GetProtectedAdminAsync(null, ct);
-        return admin is { IsSuperAdmin: true, IsDeleted: false } ? admin.Id : null;
+        var user = await _userRepository.GetProtectedUserAsync(null, ct);
+        return user is { IsSuperUser: true, IsDeleted: false } ? user.Id : null;
     }
 
     /// <inheritdoc />
-    public async Task<bool> IsActiveUserAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<bool> IsActiveUserAsync(Guid userId, CancellationToken ct = default)
     {
-        if (adminId == Guid.Empty)
+        if (userId == Guid.Empty)
             return false;
 
-        var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
-        return admin is { IsDeleted: false, IsActive: true };
+        var user = await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct);
+        return user is { IsDeleted: false, IsActive: true };
     }
 }

@@ -12,7 +12,7 @@ namespace Identity.Application.Queries.Dashboard;
 public sealed class GetDashboardSummaryQueryHandler
     : IRequestHandler<GetDashboardSummaryQuery, Result<DashboardSummaryResponse>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;
@@ -23,7 +23,7 @@ public sealed class GetDashboardSummaryQueryHandler
     /// <summary>
     /// Initializes a new instance of <see cref="GetDashboardSummaryQueryHandler"/>.
     /// </summary>
-    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="userRepository">Repository for querying operator entities.</param>
     /// <param name="customerAccountRepository">Repository for querying user entities.</param>
     /// <param name="tenantRepository">Repository for querying tenant aggregates and hierarchy relationships.</param>
     /// <param name="roleRepository">Repository for querying role and role-permission assignments.</param>
@@ -31,7 +31,7 @@ public sealed class GetDashboardSummaryQueryHandler
     /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
     /// <param name="subscriptionDashboard">Provider for subscription dashboard metrics and KPI summaries.</param>
     public GetDashboardSummaryQueryHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ICustomerAccountRepository customerAccountRepository,
         ITenantRepository tenantRepository,
         IRoleRepository roleRepository,
@@ -40,7 +40,7 @@ public sealed class GetDashboardSummaryQueryHandler
         ISubscriptionDashboardProvider subscriptionDashboard
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _customerAccountRepository = customerAccountRepository;
         _tenantRepository = tenantRepository;
         _roleRepository = roleRepository;
@@ -63,10 +63,10 @@ public sealed class GetDashboardSummaryQueryHandler
         var tenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("dashboard.view", ct);
 
         // ─── Lightweight counts (NO Include, NO entity loading) ──────
-        var totalAdmins = await _adminRepository.CountAsync(null, tenantIds, false, ct);
-        var activeAdmins = await _adminRepository.CountAsync(true, tenantIds, false, ct);
-        var totalUsers = await _customerAccountRepository.CountAsync(null, tenantIds, ct);
-        var activeUsers = await _customerAccountRepository.CountAsync(true, tenantIds, ct);
+        var totalUsers = await _userRepository.CountAsync(null, tenantIds, false, ct);
+        var activeUsers = await _userRepository.CountAsync(true, tenantIds, false, ct);
+        var totalCustomerAccounts = await _customerAccountRepository.CountAsync(null, tenantIds, ct);
+        var activeCustomerAccounts = await _customerAccountRepository.CountAsync(true, tenantIds, ct);
         var totalTenants =
             tenantIds == null
                 ? await _tenantRepository.CountCustomerTenantsAsync(null, false, ct)
@@ -90,10 +90,10 @@ public sealed class GetDashboardSummaryQueryHandler
         var subKpis = await _subscriptionDashboard.GetKpisAsync(tenantIds, ct);
 
         return new DashboardSummaryResponse(
-            TotalAdmins: totalAdmins,
-            ActiveAdmins: activeAdmins,
             TotalUsers: totalUsers,
             ActiveUsers: activeUsers,
+            TotalCustomerAccounts: totalCustomerAccounts,
+            ActiveCustomerAccounts: activeCustomerAccounts,
             TotalTenants: totalTenants,
             ActiveTenants: activeTenants,
             TotalRoles: totalRoles,

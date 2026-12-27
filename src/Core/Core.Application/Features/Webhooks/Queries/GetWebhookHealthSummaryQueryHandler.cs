@@ -34,16 +34,16 @@ public sealed class GetWebhookHealthSummaryQueryHandler
     {
         Guid? resolvedTenantId =
             Commands.CreateWebhookSubscriptionCommandHandler.ResolveEffectiveTenantId(_currentUser);
-        if (!_currentUser.IsSystemProtectedAdmin && !resolvedTenantId.HasValue)
+        if (!_currentUser.IsSystemProtectedUser && !resolvedTenantId.HasValue)
             return Result.Failure<WebhookHealthSummaryResponse>(
                 Error.Forbidden(
                     "Webhook.Unauthorized",
-                    "You must be a system protected admin or belong to a tenant to view webhook health."
+                    "You must be a system protected user or belong to a tenant to view webhook health."
                 )
             );
 
         Guid? scopeTenantId =
-            _currentUser.IsSystemProtectedAdmin && !resolvedTenantId.HasValue
+            _currentUser.IsSystemProtectedUser && !resolvedTenantId.HasValue
                 ? null
                 : resolvedTenantId;
 

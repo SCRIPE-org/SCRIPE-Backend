@@ -1,7 +1,7 @@
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Discriminator for structured administrator startup landing target tokens.
+/// Discriminator for structured operator startup landing target tokens.
 /// </summary>
 public enum LandingTargetKind
 {

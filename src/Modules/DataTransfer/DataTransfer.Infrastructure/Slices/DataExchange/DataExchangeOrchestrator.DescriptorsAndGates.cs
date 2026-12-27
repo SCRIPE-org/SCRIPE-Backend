@@ -535,14 +535,14 @@ public sealed partial class DataExchangeOrchestrator
 
         if (DataExchangeAmbientContext.Current is { } ambient)
         {
-            if (ambient.IsSystemProtectedAdmin && !ambient.IsMembershipContext)
+            if (ambient.IsSystemProtectedUser && !ambient.IsMembershipContext)
                 return true;
 
             var effectivePerms = ambient.EffectivePermissions ?? ambient.Permissions;
             return effectivePerms.Contains(permission);
         }
 
-        return _currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission(permission);
+        return _currentUser.IsSystemProtectedUser || _currentUser.HasPermission(permission);
     }
 
     private async Task<bool> IsFeatureEnabledAsync(
@@ -550,7 +550,7 @@ public sealed partial class DataExchangeOrchestrator
         string featureKey,
         CancellationToken ct
     ) =>
-        (tenantId == Guid.Empty && _currentUser.IsSystemProtectedAdmin)
+        (tenantId == Guid.Empty && _currentUser.IsSystemProtectedUser)
         || await _featureChecker.IsEnabledAsync(tenantId, featureKey, ct);
 
     private async Task<(
@@ -567,16 +567,16 @@ public sealed partial class DataExchangeOrchestrator
             return (false, snapshot, "Queued job is missing a valid initiating actor identity.");
 
         // Fail closed if required security resolvers are unavailable.
-        if (_adminInfoResolver is null)
+        if (_userInfoResolver is null)
         {
             return (
                 false,
                 snapshot,
-                "Active-admin resolver is unavailable; failing closed for queued job revalidation."
+                "Active-user resolver is unavailable; failing closed for queued job revalidation."
             );
         }
 
-        if (!await _adminInfoResolver.IsActiveUserAsync(snapshot.UserId, ct))
+        if (!await _userInfoResolver.IsActiveUserAsync(snapshot.UserId, ct))
             return (false, snapshot, "Initiating actor account is inactive or deleted.");
 
         if (_accountRevocationCache is null)
@@ -748,7 +748,7 @@ public sealed partial class DataExchangeOrchestrator
                     effectiveSnapshot.RestrictedFields,
                     membership.RestrictedFields
                 ),
-                IsSystemProtectedAdmin = false,
+                IsSystemProtectedUser = false,
                 CanViewSensitiveCustomFields = intersectedPerms.Contains(
                     "custom-fields.view-sensitive"
                 ),
@@ -757,46 +757,46 @@ public sealed partial class DataExchangeOrchestrator
             return (true, effectiveSnapshot, null);
         }
 
-        if (_adminPermissionCache is null)
+        if (_userPermissionCache is null)
         {
             return (
                 false,
                 snapshot,
-                "Admin permission cache is unavailable; failing closed for queued job revalidation."
+                "User permission cache is unavailable; failing closed for queued job revalidation."
             );
         }
 
-        var livePermsRaw = await _adminPermissionCache.GetPermissionsAsync(
+        var livePermsRaw = await _userPermissionCache.GetPermissionsAsync(
             effectiveSnapshot.UserId,
             ct
         );
-        var liveProtected = await _adminPermissionCache.GetIsSystemProtectedAdminAsync(
+        var liveProtected = await _userPermissionCache.GetIsSystemProtectedUserAsync(
             effectiveSnapshot.UserId,
             ct
         );
-        var liveRestricted = await _adminPermissionCache.GetRestrictedFieldsAsync(
+        var liveRestricted = await _userPermissionCache.GetRestrictedFieldsAsync(
             effectiveSnapshot.UserId,
             ct
         );
-        var liveScopes = await _adminPermissionCache.GetPermissionScopesAsync(
+        var liveScopes = await _userPermissionCache.GetPermissionScopesAsync(
             effectiveSnapshot.UserId,
             ct
         );
-        var liveRecordScopes = await _adminPermissionCache.GetPermissionRecordScopesAsync(
+        var liveRecordScopes = await _userPermissionCache.GetPermissionRecordScopesAsync(
             effectiveSnapshot.UserId,
             ct
         );
-        var liveBoundGrants = await _adminPermissionCache.GetBoundGrantsAsync(
+        var liveBoundGrants = await _userPermissionCache.GetBoundGrantsAsync(
             effectiveSnapshot.UserId,
             ct
         );
 
-        var adminSnapshotPerms = ToCaseInsensitiveSet(
+        var userSnapshotPerms = ToCaseInsensitiveSet(
             effectiveSnapshot.EffectivePermissions ?? effectiveSnapshot.Permissions
         );
-        var adminLivePerms = ToCaseInsensitiveSet(livePermsRaw);
-        var adminIntersectedPerms = IntersectPermissions(adminSnapshotPerms, adminLivePerms);
-        var stillProtected = effectiveSnapshot.IsSystemProtectedAdmin && liveProtected;
+        var userLivePerms = ToCaseInsensitiveSet(livePermsRaw);
+        var userIntersectedPerms = IntersectPermissions(userSnapshotPerms, userLivePerms);
+        var stillProtected = effectiveSnapshot.IsSystemProtectedUser && liveProtected;
 
         var refreshedScopes = IntersectPermissionScopes(
             effectiveSnapshot.PermissionScopes,
@@ -809,7 +809,7 @@ public sealed partial class DataExchangeOrchestrator
 
         if (_scopeGrantResolver is not null)
         {
-            foreach (var perm in adminIntersectedPerms)
+            foreach (var perm in userIntersectedPerms)
             {
                 var activeGrant = await _scopeGrantResolver.GetActiveGrantAsync(
                     effectiveSnapshot.UserId,
@@ -851,9 +851,9 @@ public sealed partial class DataExchangeOrchestrator
 
         effectiveSnapshot = effectiveSnapshot with
         {
-            IsSystemProtectedAdmin = stillProtected,
-            Permissions = adminIntersectedPerms,
-            EffectivePermissions = adminIntersectedPerms,
+            IsSystemProtectedUser = stillProtected,
+            Permissions = userIntersectedPerms,
+            EffectivePermissions = userIntersectedPerms,
             RestrictedFields = MergeRestrictedFields(
                 effectiveSnapshot.RestrictedFields,
                 liveRestricted
@@ -866,7 +866,7 @@ public sealed partial class DataExchangeOrchestrator
                 jobTenantId
             ),
             CanViewSensitiveCustomFields =
-                stillProtected || adminIntersectedPerms.Contains("custom-fields.view-sensitive"),
+                stillProtected || userIntersectedPerms.Contains("custom-fields.view-sensitive"),
         };
 
         return (true, effectiveSnapshot, null);

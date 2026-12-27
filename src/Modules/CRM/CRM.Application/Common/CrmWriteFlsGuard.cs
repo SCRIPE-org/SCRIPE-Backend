@@ -24,7 +24,7 @@ internal static class CrmWriteFlsGuard
         CancellationToken ct
     )
     {
-        if (restrictedFieldsResolver is null || currentUser.IsSystemProtectedAdmin)
+        if (restrictedFieldsResolver is null || currentUser.IsSystemProtectedUser)
             return null;
 
         var restrictedFields = await restrictedFieldsResolver.GetRestrictedFieldsAsync(
@@ -57,7 +57,7 @@ internal static class CrmWriteFlsGuard
         params (string FieldName, bool IsSupplied)[] fields
     )
     {
-        if (restrictedFieldsResolver is null || currentUser.IsSystemProtectedAdmin)
+        if (restrictedFieldsResolver is null || currentUser.IsSystemProtectedUser)
             return null;
 
         var anySupplied = false;

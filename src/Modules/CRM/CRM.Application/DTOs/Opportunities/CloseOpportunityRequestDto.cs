@@ -17,7 +17,7 @@ public sealed record CloseOpportunityRequestDto(
     string ExpectedRowVersion = "",
     string? ProvisioningTenantName = null,
     string? ProvisioningTenantCode = null,
-    string? ProvisioningAdminEmail = null,
+    string? ProvisioningUserEmail = null,
     string? ProvisioningEditionId = null,
     string? ProvisioningSubscriptionType = null
 );

@@ -34,7 +34,7 @@ public class ContactsController : ControllerBase
     }
 
     /// <summary>
-    /// Get paginated list of parties
+    /// Get paginated list of contacts
     /// </summary>
     [HttpGet]
     [PermissionRequired("contacts.view")]
@@ -60,20 +60,20 @@ public class ContactsController : ControllerBase
     /// authorization is enforced by the command handler; repeat until complete is true.
     /// </summary>
     [HttpPost("search-index/backfill")]
-    [AdminOnly]
+    [OperationalUserOnly]
     public async Task<IActionResult> BackfillSearchIndex(
         [FromQuery] int batchSize = 200,
         CancellationToken ct = default
     )
     {
-        var result = await _mediator.Send(new BackfillPartyLookupSearchTermsCommand(batchSize), ct);
+        var result = await _mediator.Send(new BackfillContactLookupSearchTermsCommand(batchSize), ct);
         return result.IsSuccess
             ? Ok(new { updated = result.Value, complete = result.Value == 0 })
             : this.ErrorResult(result.Error);
     }
 
     /// <summary>
-    /// Get party by ID
+    /// Get contact by ID
     /// </summary>
     [HttpGet("{id}")]
     [PermissionRequired("contacts.view")]
@@ -337,7 +337,7 @@ public class ContactsController : ControllerBase
     }
 
     /// <summary>
-    /// Delete a party (soft delete)
+    /// Delete a contact (soft delete)
     /// </summary>
     [HttpDelete("{id}")]
     [PermissionRequired("contacts.delete")]

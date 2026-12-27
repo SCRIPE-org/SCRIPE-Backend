@@ -7,37 +7,37 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Platform-level development administrator account provisioning and platform super-admin ID
+/// Platform-level development operator account provisioning and platform super-user ID
 /// resolution for development seeding.
 /// </summary>
 public partial class IdentityDevDataSeeder
 {
-    private static async Task SeedPlatformAdminsAsync(
+    private static async Task SeedPlatformUsersAsync(
         IdentityDbContext context,
         string hashedPassword,
         ILogger logger,
         CancellationToken ct
     )
     {
-        var (superAdminId, opsAdminId, auditorAdminId, supportAdminId) =
-            await EnsurePlatformAdminsAsync(context, hashedPassword, logger, ct);
+        var (superUserId, opsUserId, auditorUserId, supportUserId) =
+            await EnsurePlatformUsersAsync(context, hashedPassword, logger, ct);
         await AssignPlatformRolesAndGroupsAsync(
             context,
-            superAdminId,
-            opsAdminId,
-            auditorAdminId,
-            supportAdminId,
+            superUserId,
+            opsUserId,
+            auditorUserId,
+            supportUserId,
             ct
         );
-        await UnlockScripeBootstrapAdminInDevAsync(context, hashedPassword, logger, ct);
+        await UnlockScripeBootstrapUserInDevAsync(context, hashedPassword, logger, ct);
     }
 
     private static async Task<(
-        Guid SuperAdminId,
-        Guid OpsAdminId,
-        Guid AuditorAdminId,
-        Guid SupportAdminId
-    )> EnsurePlatformAdminsAsync(
+        Guid SuperUserId,
+        Guid OpsUserId,
+        Guid AuditorUserId,
+        Guid SupportUserId
+    )> EnsurePlatformUsersAsync(
         IdentityDbContext context,
         string hashedPassword,
         ILogger logger,
@@ -50,36 +50,36 @@ public partial class IdentityDevDataSeeder
                 a =>
                     a.TenantId == null
                     && (
-                        a.Username == InternalTenantConstants.PlatformSuperAdminUsername
-                        || a.Email == InternalTenantConstants.PlatformSuperAdminEmail
+                        a.Username == InternalTenantConstants.PlatformSuperUsername
+                        || a.Email == InternalTenantConstants.PlatformSuperUserEmail
                         || a.Email == "superadmin@scripe-dev.local"
-                        || (a.IsSuperAdmin && a.IsProtected)
+                        || (a.IsSuperUser && a.IsProtected)
                     ),
                 ct
             );
-        Guid superAdminId;
+        Guid superUserId;
         if (existingSuper == null)
         {
-            var superAdmin = new global::Identity.Domain.Entities.User
+            var superUser = new global::Identity.Domain.Entities.User
             {
                 Id = Guid.NewGuid(),
                 Username = "superadmin",
                 Email = "superadmin@scripe-dev.local",
                 FirstName = "Platform",
-                LastName = "SuperAdmin",
+                LastName = "SuperUser",
                 PhoneNumber = "+201000000001",
                 PasswordHash = hashedPassword,
                 MustChangePassword = false,
                 TenantId = null,
-                IsSuperAdmin = true,
+                IsSuperUser = true,
                 IsProtected = true,
                 IsActive = true,
                 IsAccountActivated = true,
                 CreatedAt = DateTime.UtcNow.AddMonths(-12),
             };
-            await context.Users.AddAsync(superAdmin, ct);
-            superAdminId = superAdmin.Id;
-            logger.LogInformation("Seeded Platform SuperAdmin (superadmin@scripe-dev.local)");
+            await context.Users.AddAsync(superUser, ct);
+            superUserId = superUser.Id;
+            logger.LogInformation("Seeded Platform SuperUser (superadmin@scripe-dev.local)");
         }
         else
         {
@@ -90,7 +90,7 @@ public partial class IdentityDevDataSeeder
             existingSuper.IsProtected = true;
             existingSuper.FailedLoginAttempts = 0;
             existingSuper.LockoutEnd = null;
-            superAdminId = existingSuper.Id;
+            superUserId = existingSuper.Id;
         }
 
         var existingOps = await context
@@ -99,19 +99,19 @@ public partial class IdentityDevDataSeeder
                 a =>
                     a.TenantId == null
                     && (
-                        a.Id == DevSeedConstants.PlatformOpsAdminId
-                        || a.Username == "opsadmin"
+                        a.Id == DevSeedConstants.PlatformOpsUserId
+                        || a.Username == "opsuser"
                         || a.Email == "opsadmin@scripe-dev.local"
                     ),
                 ct
             );
-        Guid opsAdminId;
+        Guid opsUserId;
         if (existingOps == null)
         {
-            var opsAdmin = new global::Identity.Domain.Entities.User
+            var opsUser = new global::Identity.Domain.Entities.User
             {
-                Id = DevSeedConstants.PlatformOpsAdminId,
-                Username = "opsadmin",
+                Id = DevSeedConstants.PlatformOpsUserId,
+                Username = "opsuser",
                 Email = "opsadmin@scripe-dev.local",
                 FirstName = "Platform",
                 LastName = "Operations",
@@ -119,15 +119,15 @@ public partial class IdentityDevDataSeeder
                 PasswordHash = hashedPassword,
                 MustChangePassword = false,
                 TenantId = null,
-                IsSuperAdmin = true,
+                IsSuperUser = true,
                 IsProtected = false,
                 IsActive = true,
                 IsAccountActivated = true,
                 CreatedAt = DateTime.UtcNow.AddMonths(-6),
             };
-            await context.Users.AddAsync(opsAdmin, ct);
-            opsAdminId = opsAdmin.Id;
-            logger.LogInformation("Seeded Platform OpsAdmin (opsadmin@scripe-dev.local)");
+            await context.Users.AddAsync(opsUser, ct);
+            opsUserId = opsUser.Id;
+            logger.LogInformation("Seeded Platform OpsUser (opsadmin@scripe-dev.local)");
         }
         else
         {
@@ -138,7 +138,7 @@ public partial class IdentityDevDataSeeder
             existingOps.IsProtected = false;
             existingOps.FailedLoginAttempts = 0;
             existingOps.LockoutEnd = null;
-            opsAdminId = existingOps.Id;
+            opsUserId = existingOps.Id;
         }
 
         var existingAuditor = await context
@@ -146,15 +146,15 @@ public partial class IdentityDevDataSeeder
             .FirstOrDefaultAsync(
                 a =>
                     a.TenantId == null
-                    && (a.Id == DevSeedConstants.PlatformAuditorAdminId || a.Username == "auditor"),
+                    && (a.Id == DevSeedConstants.PlatformAuditorUserId || a.Username == "auditor"),
                 ct
             );
-        Guid auditorAdminId;
+        Guid auditorUserId;
         if (existingAuditor == null)
         {
-            var auditorAdmin = new global::Identity.Domain.Entities.User
+            var auditorUser = new global::Identity.Domain.Entities.User
             {
-                Id = DevSeedConstants.PlatformAuditorAdminId,
+                Id = DevSeedConstants.PlatformAuditorUserId,
                 Username = "auditor",
                 Email = "auditor@scripe-dev.local",
                 FirstName = "Security",
@@ -163,14 +163,14 @@ public partial class IdentityDevDataSeeder
                 PasswordHash = hashedPassword,
                 MustChangePassword = false,
                 TenantId = null,
-                IsSuperAdmin = false,
+                IsSuperUser = false,
                 IsProtected = false,
                 IsActive = true,
                 IsAccountActivated = true,
                 CreatedAt = DateTime.UtcNow.AddMonths(-3),
             };
-            await context.Users.AddAsync(auditorAdmin, ct);
-            auditorAdminId = auditorAdmin.Id;
+            await context.Users.AddAsync(auditorUser, ct);
+            auditorUserId = auditorUser.Id;
             logger.LogInformation("Seeded Platform Auditor (auditor@scripe-dev.local)");
         }
         else
@@ -182,7 +182,7 @@ public partial class IdentityDevDataSeeder
             existingAuditor.IsProtected = false;
             existingAuditor.FailedLoginAttempts = 0;
             existingAuditor.LockoutEnd = null;
-            auditorAdminId = existingAuditor.Id;
+            auditorUserId = existingAuditor.Id;
         }
 
         var existingSupport = await context
@@ -191,17 +191,17 @@ public partial class IdentityDevDataSeeder
                 a =>
                     a.TenantId == null
                     && (
-                        a.Id == DevSeedConstants.PlatformSupportAdminId
+                        a.Id == DevSeedConstants.PlatformSupportUserId
                         || a.Username == "platformsupport"
                     ),
                 ct
             );
-        Guid supportAdminId;
+        Guid supportUserId;
         if (existingSupport == null)
         {
-            var supportAdmin = new global::Identity.Domain.Entities.User
+            var supportUser = new global::Identity.Domain.Entities.User
             {
-                Id = DevSeedConstants.PlatformSupportAdminId,
+                Id = DevSeedConstants.PlatformSupportUserId,
                 Username = "platformsupport",
                 Email = "platform.support@scripe-dev.local",
                 FirstName = "Layla",
@@ -210,14 +210,14 @@ public partial class IdentityDevDataSeeder
                 PasswordHash = hashedPassword,
                 MustChangePassword = false,
                 TenantId = null,
-                IsSuperAdmin = false,
+                IsSuperUser = false,
                 IsProtected = false,
                 IsActive = true,
                 IsAccountActivated = true,
                 CreatedAt = DateTime.UtcNow.AddMonths(-3),
             };
-            await context.Users.AddAsync(supportAdmin, ct);
-            supportAdminId = supportAdmin.Id;
+            await context.Users.AddAsync(supportUser, ct);
+            supportUserId = supportUser.Id;
             logger.LogInformation(
                 "Seeded Platform Support Specialist (platform.support@scripe-dev.local)"
             );
@@ -231,14 +231,14 @@ public partial class IdentityDevDataSeeder
             existingSupport.IsProtected = false;
             existingSupport.FailedLoginAttempts = 0;
             existingSupport.LockoutEnd = null;
-            supportAdminId = existingSupport.Id;
+            supportUserId = existingSupport.Id;
         }
 
         await context.SaveChangesAsync(ct);
-        return (superAdminId, opsAdminId, auditorAdminId, supportAdminId);
+        return (superUserId, opsUserId, auditorUserId, supportUserId);
     }
 
-    private static async Task<Guid> ResolvePlatformSuperAdminIdAsync(
+    private static async Task<Guid> ResolvePlatformSuperUserIdAsync(
         IdentityDbContext context,
         CancellationToken ct
     ) =>
@@ -249,10 +249,10 @@ public partial class IdentityDevDataSeeder
                 !a.IsDeleted
                 && a.TenantId == null
                 && (
-                    a.Username == InternalTenantConstants.PlatformSuperAdminUsername
-                    || a.Email == InternalTenantConstants.PlatformSuperAdminEmail
+                    a.Username == InternalTenantConstants.PlatformSuperUsername
+                    || a.Email == InternalTenantConstants.PlatformSuperUserEmail
                     || a.Email == "superadmin@scripe-dev.local"
-                    || (a.IsSuperAdmin && a.IsProtected)
+                    || (a.IsSuperUser && a.IsProtected)
                 )
             )
             .OrderBy(a => a.CreatedAt)

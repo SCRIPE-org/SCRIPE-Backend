@@ -216,7 +216,7 @@ public sealed class ReviewDsrFieldRestrictionTests
 
         (await RunThroughBehavior(Command("text"))).ShouldBeFailure(ErrorCodes.FieldRestricted);
         _restrictions["compliance_dsr"].Single().Should().Be("SubjectEmail");
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         (await RunThroughBehavior(Command("authorized"))).ShouldBeSuccess();
     }
 }

@@ -35,7 +35,7 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
         _currentUser.EffectiveTenantId.Returns(_tenantId);
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.IsAuthenticated.Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
 
         _idEncryption = Substitute.For<IIdEncryptionService>();
@@ -93,11 +93,11 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
     }
 
     [Fact]
-    public async Task LinkPartyToLead_WhenAutoCreatingOrgAndPerson_AttachesEmailAndPhoneToPersonPartyFirst()
+    public async Task LinkContactToLead_WhenAutoCreatingOrgAndPerson_AttachesEmailAndPhoneToPersonContactFirst()
     {
         var leadId = Guid.NewGuid();
-        var orgPartyId = Guid.NewGuid();
-        var personPartyId = Guid.NewGuid();
+        var orgContactId = Guid.NewGuid();
+        var personContactId = Guid.NewGuid();
 
         var lead = new CrmLead
         {
@@ -116,30 +116,30 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
         var leadRepo = Substitute.For<ICrmLeadRepository>();
         leadRepo.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
 
-        var accRepo = Substitute.For<ICrmAccountPartyRefRepository>();
-        var contactRepo = Substitute.For<ICrmContactPartyRefRepository>();
-        var corrRepo = Substitute.For<ICrmPartyOperationCorrelationRepository>();
+        var accRepo = Substitute.For<ICrmAccountContactRefRepository>();
+        var contactRepo = Substitute.For<ICrmPersonContactRefRepository>();
+        var corrRepo = Substitute.For<ICrmContactOperationCorrelationRepository>();
         var uow = Substitute.For<ICRMUnitOfWork>();
         var idem = Substitute.For<ICrmIdempotencyStore>();
-        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
-        var partyWrite = Substitute.For<ICrmContactDirectoryWriteFacade>();
+        var contactRead = Substitute.For<ICrmContactDirectoryReadService>();
+        var contactWrite = Substitute.For<ICrmContactDirectoryWriteFacade>();
 
-        partyWrite
+        contactWrite
             .EnsureOrganizationContactAsync(
                 Arg.Any<string>(),
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(orgPartyId);
-        partyWrite
+            .Returns(orgContactId);
+        contactWrite
             .EnsurePersonContactAsync(
                 Arg.Any<string>(),
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(personPartyId);
+            .Returns(personContactId);
 
-        var handler = new LinkPartyToLeadCommandHandler(
+        var handler = new LinkContactToLeadCommandHandler(
             leadRepo,
             accRepo,
             contactRepo,
@@ -150,16 +150,16 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
             _visibilityPolicy,
             _idEncryption,
             _restrictedFieldsResolver,
-            partyRead,
-            partyWrite
+            contactRead,
+            contactWrite
         );
 
-        var cmd = new LinkPartyToLeadCommand(
+        var cmd = new LinkContactToLeadCommand(
             LeadId: $"enc_{leadId:N}",
-            OrganizationPartyId: null,
-            PersonPartyId: null,
+            OrganizationContactId: null,
+            PersonContactId: null,
             AccountId: null,
-            CreateMissingParties: true,
+            CreateMissingContacts: true,
             ExpectedRowVersion: "",
             IdempotencyKey: Guid.NewGuid().ToString()
         );
@@ -167,28 +167,28 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
         var result = await handler.Handle(cmd, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await partyWrite
+        await contactWrite
             .Received(1)
             .EnsureContactPointAsync(
-                personPartyId,
+                personContactId,
                 "Email",
                 "sami@alnassr.example",
                 true,
                 Arg.Any<CancellationToken>()
             );
-        await partyWrite
+        await contactWrite
             .Received(1)
             .EnsureContactPointAsync(
-                personPartyId,
+                personContactId,
                 "Phone",
                 "+966500000001",
                 false,
                 Arg.Any<CancellationToken>()
             );
-        await partyWrite
+        await contactWrite
             .DidNotReceive()
             .EnsureContactPointAsync(
-                orgPartyId,
+                orgContactId,
                 Arg.Any<string>(),
                 Arg.Any<string>(),
                 Arg.Any<bool>(),
@@ -197,13 +197,13 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
     }
 
     [Fact]
-    public async Task LinkPartyToLead_WhenRelinkingAlreadyLinkedLead_UpdatesAccountIdAndConvertedContactId()
+    public async Task LinkContactToLead_WhenRelinkingAlreadyLinkedLead_UpdatesAccountIdAndConvertedContactId()
     {
         var leadId = Guid.NewGuid();
         var oldAccountId = Guid.NewGuid();
         var oldContactId = Guid.NewGuid();
-        var newOrgPartyId = Guid.NewGuid();
-        var newPersonPartyId = Guid.NewGuid();
+        var newOrgContactId = Guid.NewGuid();
+        var newPersonContactId = Guid.NewGuid();
         var newAccountRefId = Guid.NewGuid();
         var newContactRefId = Guid.NewGuid();
 
@@ -214,8 +214,8 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
             Title = "Relink Lead",
             AccountId = oldAccountId,
             ConvertedContactId = oldContactId,
-            OrganizationPartyId = Guid.NewGuid(),
-            PersonPartyId = Guid.NewGuid(),
+            OrganizationContactId = Guid.NewGuid(),
+            PersonContactId = Guid.NewGuid(),
             Status = LeadStatus.Working,
             RowVersion = new byte[] { 1, 2, 3 },
         };
@@ -223,63 +223,63 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
         var leadRepo = Substitute.For<ICrmLeadRepository>();
         leadRepo.GetByIdWithTrackingAsync(leadId, Arg.Any<CancellationToken>()).Returns(lead);
 
-        var accRepo = Substitute.For<ICrmAccountPartyRefRepository>();
+        var accRepo = Substitute.For<ICrmAccountContactRefRepository>();
         accRepo
-            .GetByPartyIdAsync(newOrgPartyId, Arg.Any<CancellationToken>())
+            .GetByContactIdAsync(newOrgContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmAccountPartyRef
+                new CrmAccountContactRef
                 {
                     Id = newAccountRefId,
                     TenantId = _tenantId,
-                    PartyId = newOrgPartyId,
+                    CanonicalContactId = newOrgContactId,
                 }
             );
 
-        var contactRepo = Substitute.For<ICrmContactPartyRefRepository>();
+        var contactRepo = Substitute.For<ICrmPersonContactRefRepository>();
         contactRepo
-            .GetByPersonPartyIdAsync(newPersonPartyId, Arg.Any<CancellationToken>())
+            .GetByPersonContactIdAsync(newPersonContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmContactPartyRef
+                new CrmPersonContactRef
                 {
                     Id = newContactRefId,
                     TenantId = _tenantId,
-                    PersonPartyId = newPersonPartyId,
+                    PersonContactId = newPersonContactId,
                 }
             );
 
-        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
-        partyRead
-            .GetContactSummaryAsync(newOrgPartyId, Arg.Any<CancellationToken>())
+        var contactRead = Substitute.For<ICrmContactDirectoryReadService>();
+        contactRead
+            .GetContactSummaryAsync(newOrgContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmContactMaskedSummaryDto(newOrgPartyId, "New Org", null, "Organization", true)
+                new CrmContactMaskedSummaryDto(newOrgContactId, "New Org", null, "Organization", true)
             );
-        partyRead
-            .GetContactSummaryAsync(newPersonPartyId, Arg.Any<CancellationToken>())
+        contactRead
+            .GetContactSummaryAsync(newPersonContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmContactMaskedSummaryDto(newPersonPartyId, "New Person", null, "Person", true)
+                new CrmContactMaskedSummaryDto(newPersonContactId, "New Person", null, "Person", true)
             );
 
-        var handler = new LinkPartyToLeadCommandHandler(
+        var handler = new LinkContactToLeadCommandHandler(
             leadRepo,
             accRepo,
             contactRepo,
-            Substitute.For<ICrmPartyOperationCorrelationRepository>(),
+            Substitute.For<ICrmContactOperationCorrelationRepository>(),
             Substitute.For<ICRMUnitOfWork>(),
             Substitute.For<ICrmIdempotencyStore>(),
             _currentUser,
             _visibilityPolicy,
             _idEncryption,
             _restrictedFieldsResolver,
-            partyRead,
+            contactRead,
             Substitute.For<ICrmContactDirectoryWriteFacade>()
         );
 
-        var cmd = new LinkPartyToLeadCommand(
+        var cmd = new LinkContactToLeadCommand(
             LeadId: $"enc_{leadId:N}",
-            OrganizationPartyId: $"enc_{newOrgPartyId:N}",
-            PersonPartyId: $"enc_{newPersonPartyId:N}",
+            OrganizationContactId: $"enc_{newOrgContactId:N}",
+            PersonContactId: $"enc_{newPersonContactId:N}",
             AccountId: null,
-            CreateMissingParties: false,
+            CreateMissingContacts: false,
             ExpectedRowVersion: "",
             IdempotencyKey: Guid.NewGuid().ToString()
         );
@@ -289,20 +289,20 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
         result.IsSuccess.Should().BeTrue();
         lead.AccountId.Should().Be(newAccountRefId);
         lead.ConvertedContactId.Should().Be(newContactRefId);
-        lead.OrganizationPartyId.Should().Be(newOrgPartyId);
-        lead.PersonPartyId.Should().Be(newPersonPartyId);
+        lead.OrganizationContactId.Should().Be(newOrgContactId);
+        lead.PersonContactId.Should().Be(newPersonContactId);
     }
 
     [Fact]
-    public async Task GetContactsAndGetAccounts_WhenSearchProvided_QueriesPartyReadServiceAndUsesMatchedIds()
+    public async Task GetContactsAndGetAccounts_WhenSearchProvided_QueriesContactReadServiceAndUsesMatchedIds()
     {
-        var personPartyId = Guid.NewGuid();
-        var orgPartyId = Guid.NewGuid();
+        var personContactId = Guid.NewGuid();
+        var orgContactId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
 
         _visibilityPolicy
-            .BuildVisibilityPredicate<CrmContactPartyRef>(
+            .BuildVisibilityPredicate<CrmPersonContactRef>(
                 Arg.Any<Guid>(),
                 Arg.Any<Guid>(),
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -310,7 +310,7 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
             )
             .Returns(_ => true);
         _visibilityPolicy
-            .BuildVisibilityPredicate<CrmAccountPartyRef>(
+            .BuildVisibilityPredicate<CrmAccountContactRef>(
                 Arg.Any<Guid>(),
                 Arg.Any<Guid>(),
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -326,8 +326,8 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
             )
             .Returns(_ => true);
 
-        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
-        partyRead
+        var contactRead = Substitute.For<ICrmContactDirectoryReadService>();
+        contactRead
             .SearchContactIdsAsync(
                 "Sami",
                 "Person",
@@ -337,8 +337,8 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
                 500,
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new[] { personPartyId });
-        partyRead
+            .Returns(new[] { personContactId });
+        contactRead
             .SearchContactIdsAsync(
                 "Nassr",
                 "Organization",
@@ -348,8 +348,8 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
                 500,
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new[] { orgPartyId });
-        partyRead
+            .Returns(new[] { orgContactId });
+        contactRead
             .GetContactSummariesAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
@@ -357,9 +357,9 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
             .Returns(
                 new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
-                    [personPartyId] = new(personPartyId, "Sami Al-Jaber", null, "Person", true),
-                    [orgPartyId] = new(
-                        orgPartyId,
+                    [personContactId] = new(personContactId, "Sami Al-Jaber", null, "Person", true),
+                    [orgContactId] = new(
+                        orgContactId,
                         "Al-Nassr Commercial",
                         null,
                         "Organization",
@@ -368,42 +368,42 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
                 }
             );
 
-        var contactRepo = Substitute.For<ICrmContactPartyRefRepository>();
-        var contactItem = new CrmContactPartyRef
+        var contactRepo = Substitute.For<ICrmPersonContactRefRepository>();
+        var contactItem = new CrmPersonContactRef
         {
             Id = contactId,
             TenantId = _tenantId,
-            PersonPartyId = personPartyId,
+            PersonContactId = personContactId,
             JobTitleSnapshot = "CEO",
         };
         contactRepo
-            .GetPagedMatchingPartyIdsAsync(
+            .GetPagedMatchingContactIdsAsync(
                 1,
                 20,
-                Arg.Any<Expression<Func<CrmContactPartyRef, bool>>?>(),
+                Arg.Any<Expression<Func<CrmPersonContactRef, bool>>?>(),
                 "Sami",
                 null,
-                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(personPartyId)),
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(personContactId)),
                 Arg.Any<CancellationToken>()
             )
             .Returns((new[] { contactItem }, 1));
 
-        var accRepo = Substitute.For<ICrmAccountPartyRefRepository>();
-        var accItem = new CrmAccountPartyRef
+        var accRepo = Substitute.For<ICrmAccountContactRefRepository>();
+        var accItem = new CrmAccountContactRef
         {
             Id = accountId,
             TenantId = _tenantId,
-            PartyId = orgPartyId,
+            CanonicalContactId = orgContactId,
             CommercialTierCode = "VIP",
         };
         accRepo
-            .GetPagedMatchingPartyIdsAsync(
+            .GetPagedMatchingContactIdsAsync(
                 1,
                 20,
-                Arg.Any<Expression<Func<CrmAccountPartyRef, bool>>?>(),
+                Arg.Any<Expression<Func<CrmAccountContactRef, bool>>?>(),
                 "Nassr",
                 null,
-                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(orgPartyId)),
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(orgContactId)),
                 Arg.Any<CancellationToken>()
             )
             .Returns((new[] { accItem }, 1));
@@ -412,7 +412,7 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
         contactRepo
             .CountByAccountIdsAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
-                Arg.Any<Expression<Func<CrmContactPartyRef, bool>>>(),
+                Arg.Any<Expression<Func<CrmPersonContactRef, bool>>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(new Dictionary<Guid, int>());
@@ -430,7 +430,7 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
             _visibilityPolicy,
             _currentUser,
             _idEncryption,
-            partyRead,
+            contactRead,
             _restrictedFieldsResolver
         );
         var contactsRes = await contactsHandler.Handle(
@@ -448,7 +448,7 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
             _visibilityPolicy,
             _currentUser,
             _idEncryption,
-            partyRead
+            contactRead
         );
         var accountsRes = await accountsHandler.Handle(
             new GetAccountsQuery(Search: "Nassr"),
@@ -458,7 +458,7 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
         accountsRes.IsSuccess.Should().BeTrue();
         accountsRes
             .Value.Items.Should()
-            .ContainSingle(a => a.PartyLegalNameEn == "Al-Nassr Commercial");
+            .ContainSingle(a => a.ContactLegalNameEn == "Al-Nassr Commercial");
     }
 
     [Fact]
@@ -610,7 +610,7 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
     {
         var pipelineId = Guid.NewGuid();
         var oppId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
 
         var pipeline = new CrmPipeline
         {
@@ -668,7 +668,7 @@ public sealed class CrmLinkSearchAndWorkflowParityTests
             PipelineId = pipelineId,
             StageKey = "default.proposal",
             Title = "Quote Gate Deal",
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             SolutionFitConfirmed = true, // Should NOT satisfy validate.active_quote!
             EstimatedAmount = 150000m,
             Status = OpportunityStatus.Open,

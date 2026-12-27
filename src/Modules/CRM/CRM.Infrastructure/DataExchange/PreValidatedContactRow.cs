@@ -10,5 +10,5 @@ internal sealed record PreValidatedContactRow(
     string? FullNameAr,
     Guid? PrimaryAccountId,
     bool? ParsedIsActive,
-    CrmContactPartyRef? DirectMatch
+    CrmPersonContactRef? DirectMatch
 );

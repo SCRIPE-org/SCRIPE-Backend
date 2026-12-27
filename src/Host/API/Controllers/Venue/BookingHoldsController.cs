@@ -26,7 +26,7 @@ namespace API.Controllers;
 [BelongsToModule("Venue")]
 [API.Filters.Resource("booking-holds")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class BookingHoldsController : ControllerBase
 {

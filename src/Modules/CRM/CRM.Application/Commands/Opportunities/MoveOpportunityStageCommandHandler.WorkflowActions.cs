@@ -171,7 +171,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
                         OpportunityId = opportunity.Id,
                         AccountId = opportunity.AccountId,
                         LeadId = opportunity.LeadId,
-                        PartyId = opportunity.PartyId,
+                        CanonicalContactId = opportunity.CanonicalContactId,
                         ActivityKind = SalesActivityKind.FollowUpLinked,
                         Summary = taskSubject,
                         BodyText =

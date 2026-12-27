@@ -21,7 +21,7 @@ public sealed record Error(string Code, string Message, ErrorType Type = ErrorTy
 
     // ──────────────────────────────────────────────
     //  Localized error factories (ErrorCode + localized message)
-    //  Usage: Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"))
+    //  Usage: Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"))
     // ──────────────────────────────────────────────
 
     public static Error NotFound(string code, string message) =>

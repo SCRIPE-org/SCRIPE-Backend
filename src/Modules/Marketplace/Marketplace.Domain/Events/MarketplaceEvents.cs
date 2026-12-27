@@ -63,7 +63,7 @@ public record SubmissionRejectedEvent(Guid SubmissionId, Guid AppListingId, stri
 public record PayoutProcessedEvent(Guid PayoutId, Guid DeveloperProfileId, decimal Amount)
     : DomainEvent;
 
-/// <summary>Raised when a developer profile is verified by a platform admin.</summary>
+/// <summary>Raised when a developer profile is verified by a platform user.</summary>
 /// <param name="DeveloperProfileId">The verified developer profile ID.</param>
 /// <summary>
 /// Represents the DeveloperVerifiedEvent type.

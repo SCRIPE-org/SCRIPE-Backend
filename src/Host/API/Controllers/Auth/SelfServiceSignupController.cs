@@ -23,7 +23,7 @@ namespace API.Controllers;
 ///   3. POST /send-otp           → Send 6-digit code to verify email
 ///   4. POST /verify-otp         → Verify code, get signed verification token
 ///   5. GET  /check-subdomain    → Check if subdomain is available
-///   6. POST /register           → Create tenant + admin + subscription + issue JWT (or checkout URL)
+///   6. POST /register           → Create tenant + user + subscription + issue JWT (or checkout URL)
 ///   7. GET  /status             → Poll SignupSession state (Phase 3)
 ///   8. POST /complete-session   → Atomic consume of completed session → issue JWT (Phase 3)
 ///   9. POST /resume             → Resume pending session via resume token (Phase 3)

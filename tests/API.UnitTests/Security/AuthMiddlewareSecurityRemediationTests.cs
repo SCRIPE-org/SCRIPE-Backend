@@ -71,11 +71,11 @@ public sealed class AuthMiddlewareSecurityRemediationTests
     [InlineData(DataScope.AllTenants)]
     [InlineData("all")]
     [InlineData("global")]
-    public async Task TenantContextMiddleware_DeniesNonProtectedTenantlessAdmin_WhenOnlyWildcardScopeGrantExists(
+    public async Task TenantContextMiddleware_DeniesNonProtectedTenantlessUser_WhenOnlyWildcardScopeGrantExists(
         string wildcardScope
     )
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
         var tenantRepo = Substitute.For<ITenantRepository>();
@@ -83,12 +83,12 @@ public sealed class AuthMiddlewareSecurityRemediationTests
 
         var scopeResolver = Substitute.For<IScopeGrantResolver>();
         scopeResolver
-            .GetActiveGrantAsync(adminId, "tenants.drill_down", Arg.Any<CancellationToken>())
+            .GetActiveGrantAsync(userId, "tenants.drill_down", Arg.Any<CancellationToken>())
             .Returns(new ActiveScopeGrant(wildcardScope, DateTime.UtcNow.AddHours(1)));
 
         var grantRepo = Substitute.For<IOperationalScopeGrantRepository>();
         grantRepo
-            .HasActiveTenantContextGrantAsync(adminId, targetTenantId, Arg.Any<CancellationToken>())
+            .HasActiveTenantContextGrantAsync(userId, targetTenantId, Arg.Any<CancellationToken>())
             .Returns(false);
 
         var services = new ServiceCollection()
@@ -97,8 +97,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             .AddSingleton(grantRepo)
             .BuildServiceProvider();
 
-        var currentUser = CreatePlatformAdminUser(
-            adminId,
+        var currentUser = CreatePlatformUser(
+            userId,
             isSystemProtected: false,
             "tenants.drill_down"
         );
@@ -124,9 +124,9 @@ public sealed class AuthMiddlewareSecurityRemediationTests
     }
 
     [Fact]
-    public async Task TenantContextMiddleware_DeniesNonProtectedTenantlessAdmin_WhenOperationalGrantTargetsDifferentTenant()
+    public async Task TenantContextMiddleware_DeniesNonProtectedTenantlessUser_WhenOperationalGrantTargetsDifferentTenant()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var authorizedTenantId = Guid.NewGuid();
         var unauthorizedTargetTenantId = Guid.NewGuid();
 
@@ -138,14 +138,14 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         var grantRepo = Substitute.For<IOperationalScopeGrantRepository>();
         grantRepo
             .HasActiveTenantContextGrantAsync(
-                adminId,
+                userId,
                 authorizedTenantId,
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
         grantRepo
             .HasActiveTenantContextGrantAsync(
-                adminId,
+                userId,
                 unauthorizedTargetTenantId,
                 Arg.Any<CancellationToken>()
             )
@@ -156,8 +156,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             .AddSingleton(grantRepo)
             .BuildServiceProvider();
 
-        var currentUser = CreatePlatformAdminUser(
-            adminId,
+        var currentUser = CreatePlatformUser(
+            userId,
             isSystemProtected: false,
             "tenants.drill_down"
         );
@@ -185,9 +185,9 @@ public sealed class AuthMiddlewareSecurityRemediationTests
     }
 
     [Fact]
-    public async Task TenantContextMiddleware_AllowsNonProtectedTenantlessAdmin_WithExplicitTargetOperationalGrant()
+    public async Task TenantContextMiddleware_AllowsNonProtectedTenantlessUser_WithExplicitTargetOperationalGrant()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
         var tenantRepo = Substitute.For<ITenantRepository>();
@@ -195,7 +195,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
 
         var grantRepo = Substitute.For<IOperationalScopeGrantRepository>();
         grantRepo
-            .HasActiveTenantContextGrantAsync(adminId, targetTenantId, Arg.Any<CancellationToken>())
+            .HasActiveTenantContextGrantAsync(userId, targetTenantId, Arg.Any<CancellationToken>())
             .Returns(true);
 
         var services = new ServiceCollection()
@@ -203,8 +203,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             .AddSingleton(grantRepo)
             .BuildServiceProvider();
 
-        var currentUser = CreatePlatformAdminUser(
-            adminId,
+        var currentUser = CreatePlatformUser(
+            userId,
             isSystemProtected: false,
             "tenants.drill_down"
         );
@@ -234,9 +234,9 @@ public sealed class AuthMiddlewareSecurityRemediationTests
     }
 
     [Fact]
-    public async Task TenantContextMiddleware_AllowsSystemProtectedAdmin_ViaGrantVerifier()
+    public async Task TenantContextMiddleware_AllowsSystemProtectedUser_ViaGrantVerifier()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
         var tenantRepo = Substitute.For<ITenantRepository>();
@@ -244,11 +244,11 @@ public sealed class AuthMiddlewareSecurityRemediationTests
 
         var grantVerifier = Substitute.For<ITenantContextGrantVerifier>();
         grantVerifier
-            .HasActiveGrantAsync(adminId, targetTenantId, Arg.Any<CancellationToken>())
+            .HasActiveGrantAsync(userId, targetTenantId, Arg.Any<CancellationToken>())
             .Returns(true);
 
         var services = new ServiceCollection().AddSingleton(tenantRepo).BuildServiceProvider();
-        var currentUser = CreatePlatformAdminUser(adminId, isSystemProtected: true);
+        var currentUser = CreatePlatformUser(userId, isSystemProtected: true);
         var next = Substitute.For<Func<HttpContext, Task>>();
         var middleware = new TenantContextMiddleware(
             ctx => next(ctx),
@@ -294,12 +294,12 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 metadata: new EndpointMetadataCollection(
                     new PermissionRequiredAttribute("users.view")
                 ),
-                displayName: "Admins.List"
+                displayName: "Users.List"
             )
         );
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.RestrictedFields.Returns(
             new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
             {
@@ -400,26 +400,26 @@ public sealed class AuthMiddlewareSecurityRemediationTests
     }
 
     [Fact]
-    public async Task ApiKeyUsageMiddleware_RejectsCrossTenantOrInactiveCreatorAdmin()
+    public async Task ApiKeyUsageMiddleware_RejectsCrossTenantOrInactiveCreatorUser()
     {
         var keyTenantId = Guid.NewGuid();
         var otherTenantId = Guid.NewGuid();
         var creatorId = Guid.NewGuid();
         var rawKey = "sc_live_cross_tenant_creator_key";
 
-        var crossTenantCreator = BuildCreatorAdminGraph(
+        var crossTenantCreator = BuildCreatorUserGraph(
             creatorId,
             otherTenantId,
             isActive: true,
             isDeleted: false,
-            isProtectedSuperAdmin: false,
+            isProtectedSuperUser: false,
             permCode: "crm.leads.view",
             scopeOverride: "own",
             restrictedFieldsJson: "[\"estimatedValue\"]"
         );
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>())
             .Returns(crossTenantCreator);
 
@@ -430,7 +430,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             scopes: "crm.leads.view",
             configureServices: sc =>
             {
-                sc.AddSingleton(adminRepo);
+                sc.AddSingleton(userRepo);
                 sc.AddSingleton<IUserSecurityService>(new UserSecurityService());
             }
         );
@@ -454,17 +454,17 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             nextCalled.Should().BeFalse();
 
             // Inactive creator with matching tenant also fails closed with 401.
-            var inactiveCreator = BuildCreatorAdminGraph(
+            var inactiveCreator = BuildCreatorUserGraph(
                 creatorId,
                 keyTenantId,
                 isActive: false,
                 isDeleted: false,
-                isProtectedSuperAdmin: false,
+                isProtectedSuperUser: false,
                 permCode: "crm.leads.view",
                 scopeOverride: "own",
                 restrictedFieldsJson: "[\"estimatedValue\"]"
             );
-            adminRepo
+            userRepo
                 .GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>())
                 .Returns(inactiveCreator);
 
@@ -548,20 +548,20 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         var creatorId = Guid.NewGuid();
         var rawKey = "sc_live_authoritative_creator_binding";
 
-        var creator = BuildCreatorAdminGraph(
+        var creator = BuildCreatorUserGraph(
             creatorId,
             tenantId,
             isActive: true,
             isDeleted: false,
-            isProtectedSuperAdmin: false,
+            isProtectedSuperUser: false,
             permCode: "crm.leads.view",
             scopeOverride: "own",
             restrictedFieldsJson: "[\"estimatedValue\",\"privateNotes\"]",
             extraGroupRestrictions: [("contacts", "[\"nationalId\"]")]
         );
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>()).Returns(creator);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>()).Returns(creator);
 
         var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: tenantId,
@@ -571,7 +571,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             scopes: "crm.leads.view, finance.invoices.delete, system.manage_settings",
             configureServices: sc =>
             {
-                sc.AddSingleton(adminRepo);
+                sc.AddSingleton(userRepo);
                 sc.AddSingleton<IUserSecurityService>(new UserSecurityService());
             }
         );
@@ -625,38 +625,38 @@ public sealed class AuthMiddlewareSecurityRemediationTests
     }
 
     [Fact]
-    public async Task ApiKeyUsageMiddleware_StripsSuperAdminRoles_AndCurrentUserServiceRejectsApiKeySuperAdmin()
+    public async Task ApiKeyUsageMiddleware_StripsSuperUserRoles_AndCurrentUserServiceRejectsApiKeySuperUser()
     {
         var tenantId = Guid.NewGuid();
         var creatorId = Guid.NewGuid();
-        var rawKey = "sc_live_super_admin_creator_key";
+        var rawKey = "sc_live_super_user_creator_key";
 
-        var creator = BuildCreatorAdminGraph(
+        var creator = BuildCreatorUserGraph(
             creatorId,
             tenantId,
             isActive: true,
             isDeleted: false,
-            isProtectedSuperAdmin: false,
+            isProtectedSuperUser: false,
             permCode: "branches.view",
             scopeOverride: null,
             restrictedFieldsJson: null
         );
-        var superAdminRole = new Role
+        var superUserRole = new Role
         {
             Id = Guid.NewGuid(),
-            NameEn = "Super Admin",
+            NameEn = "Super User",
             NameAr = "مدير عام",
-            Code = "SUPER_ADMIN",
+            Code = "SUPER_USER",
             Priority = 1,
             IsActive = true,
             IsDeleted = false,
         };
-        var systemSuperAdminRole = new Role
+        var systemSuperUserRole = new Role
         {
             Id = Guid.NewGuid(),
-            NameEn = "System Super Admin",
+            NameEn = "System Super User",
             NameAr = "مدير النظام العام",
-            Code = "SYSTEM_SUPER_ADMIN",
+            Code = "SYSTEM_SUPER_USER",
             Priority = 0,
             IsActive = true,
             IsDeleted = false,
@@ -666,10 +666,10 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             {
                 Id = Guid.NewGuid(),
                 UserId = creatorId,
-                RoleId = superAdminRole.Id,
+                RoleId = superUserRole.Id,
                 TenantId = tenantId,
                 User = creator,
-                Role = superAdminRole,
+                Role = superUserRole,
                 Tenant = creator.Tenant,
                 IsActive = true,
                 IsDeleted = false,
@@ -680,18 +680,18 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             {
                 Id = Guid.NewGuid(),
                 UserId = creatorId,
-                RoleId = systemSuperAdminRole.Id,
+                RoleId = systemSuperUserRole.Id,
                 TenantId = tenantId,
                 User = creator,
-                Role = systemSuperAdminRole,
+                Role = systemSuperUserRole,
                 Tenant = creator.Tenant,
                 IsActive = true,
                 IsDeleted = false,
             }
         );
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>()).Returns(creator);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>()).Returns(creator);
 
         var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: tenantId,
@@ -700,7 +700,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             scopes: "branches.view",
             configureServices: sc =>
             {
-                sc.AddSingleton(adminRepo);
+                sc.AddSingleton(userRepo);
                 sc.AddSingleton<IUserSecurityService>(new UserSecurityService());
             }
         );
@@ -730,8 +730,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                     Arg.Is<IReadOnlyList<string>>(r =>
                         r.Contains("CRM_SALES_REP")
                         && !r.Any(role =>
-                            role.Equals("SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
-                            || role.Equals("SYSTEM_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
+                            role.Equals("SUPER_USER", StringComparison.OrdinalIgnoreCase)
+                            || role.Equals("SYSTEM_SUPER_USER", StringComparison.OrdinalIgnoreCase)
                         )
                     ),
                     Arg.Is<IReadOnlyList<string>>(p => p.Count == 1 && p[0] == "branches.view"),
@@ -740,7 +740,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                     false
                 );
 
-            // Belt-and-braces: even if super-admin roles were cached directly, CurrentUserService refuses IsSuperAdmin/IsSystemProtectedAdmin for API-key auth.
+            // Belt-and-braces: even if super-user roles were cached directly, CurrentUserService refuses IsSuperUser/IsSystemProtectedUser for API-key auth.
             var apiKeyId = Guid.NewGuid();
             var apiHttpContext = new DefaultHttpContext
             {
@@ -749,7 +749,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                         [
                             new Claim(ClaimTypes.NameIdentifier, apiKeyId.ToString()),
                             new Claim("principal_type", "user"),
-                            new Claim("admin", "true"),
+                            new Claim("operational_user", "true"),
                             new Claim("tenantId", tenantId.ToString()),
                             new Claim("auth_method", "api_key"),
                         ],
@@ -759,16 +759,16 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             };
             var accessor = Substitute.For<IHttpContextAccessor>();
             accessor.HttpContext.Returns(apiHttpContext);
-            var spoofedPermCache = Substitute.For<IAdminPermissionCache>();
+            var spoofedPermCache = Substitute.For<IUserPermissionCache>();
             spoofedPermCache
                 .TryGetCachedRoles(apiKeyId, out Arg.Any<IReadOnlyList<string>>())
                 .Returns(call =>
                 {
-                    call[1] = new List<string> { "SUPER_ADMIN", "SYSTEM_SUPER_ADMIN" };
+                    call[1] = new List<string> { "SUPER_USER", "SYSTEM_SUPER_USER" };
                     return true;
                 });
             spoofedPermCache
-                .TryGetCachedIsSystemProtectedAdmin(apiKeyId, out Arg.Any<bool>())
+                .TryGetCachedIsSystemProtectedUser(apiKeyId, out Arg.Any<bool>())
                 .Returns(call =>
                 {
                     call[1] = true;
@@ -782,8 +782,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 spoofedPermCache
             );
 
-            currentUserService.IsSuperAdmin.Should().BeFalse();
-            currentUserService.IsSystemProtectedAdmin.Should().BeFalse();
+            currentUserService.IsSuperUser.Should().BeFalse();
+            currentUserService.IsSystemProtectedUser.Should().BeFalse();
         }
     }
 
@@ -872,12 +872,12 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         );
         filter.Authorize(CreateDashboardContext(unauthCtx)).Should().BeFalse();
 
-        // 2. Role-claim "SuperAdmin" with missing ICurrentUser in DI
+        // 2. Role-claim "SuperUser" with missing ICurrentUser in DI
         var missingServiceCtx = CreateDashboardHttpContext(
             environmentName,
             authenticated: true,
             currentUser: null,
-            rolesInClaims: ["SuperAdmin"]
+            rolesInClaims: ["SuperUser"]
         );
         filter.Authorize(CreateDashboardContext(missingServiceCtx)).Should().BeFalse();
     }
@@ -885,16 +885,16 @@ public sealed class AuthMiddlewareSecurityRemediationTests
     [Theory]
     [InlineData("Development")]
     [InlineData("Production")]
-    public void HangfireDashboardAuthFilter_DeniesTenantScopedMembershipPatApiKeyAndUnprivilegedAdmins(
+    public void HangfireDashboardAuthFilter_DeniesTenantScopedMembershipPatApiKeyAndUnprivilegedUsers(
         string environmentName
     )
     {
         var filter = new HangfireDashboardAuthorizationFilter();
         var tenantId = Guid.NewGuid();
 
-        // Non-admin user even with permission mock
+        // Non-operational user even with permission mock
         var endUser = CreateDashboardCurrentUser(
-            isAdmin: false,
+            isOperationalUser: false,
             isProtected: false,
             permissions: ["observability.view"]
         );
@@ -905,9 +905,9 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             .Should()
             .BeFalse();
 
-        // Tenant-scoped admin (ClaimTenantId != null)
-        var tenantAdmin = CreateDashboardCurrentUser(
-            isAdmin: true,
+        // Tenant-scoped user (ClaimTenantId != null)
+        var tenantUser = CreateDashboardCurrentUser(
+            isOperationalUser: true,
             isProtected: false,
             claimTenantId: tenantId,
             permissions: ["observability.view"]
@@ -915,15 +915,15 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         filter
             .Authorize(
                 CreateDashboardContext(
-                    CreateDashboardHttpContext(environmentName, true, tenantAdmin)
+                    CreateDashboardHttpContext(environmentName, true, tenantUser)
                 )
             )
             .Should()
             .BeFalse();
 
-        // Platform admin switched into tenant membership
-        var membershipAdmin = CreateDashboardCurrentUser(
-            isAdmin: true,
+        // Platform user switched into tenant membership
+        var membershipUser = CreateDashboardCurrentUser(
+            isOperationalUser: true,
             isProtected: false,
             isMembershipContext: true,
             permissions: ["observability.view"]
@@ -931,22 +931,22 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         filter
             .Authorize(
                 CreateDashboardContext(
-                    CreateDashboardHttpContext(environmentName, true, membershipAdmin)
+                    CreateDashboardHttpContext(environmentName, true, membershipUser)
                 )
             )
             .Should()
             .BeFalse();
 
-        // Platform admin with active drill-down X-Tenant-Context
-        var contextSwitchedAdmin = CreateDashboardCurrentUser(
-            isAdmin: true,
+        // Platform user with active drill-down X-Tenant-Context
+        var contextSwitchedUser = CreateDashboardCurrentUser(
+            isOperationalUser: true,
             isProtected: true,
             contextTenantId: tenantId
         );
         filter
             .Authorize(
                 CreateDashboardContext(
-                    CreateDashboardHttpContext(environmentName, true, contextSwitchedAdmin)
+                    CreateDashboardHttpContext(environmentName, true, contextSwitchedUser)
                 )
             )
             .Should()
@@ -954,7 +954,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
 
         // Personal Access Token & API key sessions
         var patUser = CreateDashboardCurrentUser(
-            isAdmin: true,
+            isOperationalUser: true,
             isProtected: false,
             isPat: true,
             permissions: ["observability.view"]
@@ -967,7 +967,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             .BeFalse();
 
         var apiKeyUser = CreateDashboardCurrentUser(
-            isAdmin: true,
+            isOperationalUser: true,
             isProtected: false,
             authMethodClaim: "api_key",
             permissions: ["observability.view"]
@@ -981,9 +981,9 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             .Should()
             .BeFalse();
 
-        // Platform admin with JWT role claim "SuperAdmin" but NO observability/settings permission & NOT protected
-        var unprivilegedPlatformAdmin = CreateDashboardCurrentUser(
-            isAdmin: true,
+        // Platform user with JWT role claim "SuperUser" but NO observability/settings permission & NOT protected
+        var unprivilegedPlatformUser = CreateDashboardCurrentUser(
+            isOperationalUser: true,
             isProtected: false,
             permissions: ["tenants.view"]
         );
@@ -993,8 +993,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                     CreateDashboardHttpContext(
                         environmentName,
                         true,
-                        unprivilegedPlatformAdmin,
-                        rolesInClaims: ["SuperAdmin"]
+                        unprivilegedPlatformUser,
+                        rolesInClaims: ["SuperUser"]
                     )
                 )
             )
@@ -1005,28 +1005,28 @@ public sealed class AuthMiddlewareSecurityRemediationTests
     [Theory]
     [InlineData("Development")]
     [InlineData("Production")]
-    public void HangfireDashboardAuthFilter_AllowsProtectedOrExplicitlyAuthorizedPlatformAdmin_EvenWithRolelessJwt(
+    public void HangfireDashboardAuthFilter_AllowsProtectedOrExplicitlyAuthorizedPlatformUser_EvenWithRolelessJwt(
         string environmentName
     )
     {
         var filter = new HangfireDashboardAuthorizationFilter();
 
-        // Role-less JWT + System Protected Admin
-        var protectedAdmin = CreateDashboardCurrentUser(
-            isAdmin: true,
+        // Role-less JWT + System Protected User
+        var protectedUser = CreateDashboardCurrentUser(
+            isOperationalUser: true,
             isProtected: true,
             permissions: []
         );
         filter
             .Authorize(
                 CreateDashboardContext(
-                    CreateDashboardHttpContext(environmentName, true, protectedAdmin)
+                    CreateDashboardHttpContext(environmentName, true, protectedUser)
                 )
             )
             .Should()
             .BeTrue();
 
-        // Role-less JWT + Platform Admin with observability.view / system_settings.view / system.manage_settings
+        // Role-less JWT + Platform User with observability.view / system_settings.view / system.manage_settings
         foreach (
             var perm in new[]
             {
@@ -1036,15 +1036,15 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             }
         )
         {
-            var permittedAdmin = CreateDashboardCurrentUser(
-                isAdmin: true,
+            var permittedUser = CreateDashboardCurrentUser(
+                isOperationalUser: true,
                 isProtected: false,
                 permissions: [perm]
             );
             filter
                 .Authorize(
                     CreateDashboardContext(
-                        CreateDashboardHttpContext(environmentName, true, permittedAdmin)
+                        CreateDashboardHttpContext(environmentName, true, permittedUser)
                     )
                 )
                 .Should()
@@ -1055,7 +1055,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
     [Theory]
     [InlineData("Development")]
     [InlineData("Production")]
-    public void HangfireDashboardAuthFilter_EnforcesReadOnlyForViewOnlyPermissions_AndWriteOnlyForManagersOrProtectedAdmins(
+    public void HangfireDashboardAuthFilter_EnforcesReadOnlyForViewOnlyPermissions_AndWriteOnlyForManagersOrProtectedUsers(
         string environmentName
     )
     {
@@ -1070,7 +1070,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             .BeTrue();
 
         var tenantViewer = CreateDashboardCurrentUser(
-            isAdmin: true,
+            isOperationalUser: true,
             isProtected: false,
             claimTenantId: Guid.NewGuid(),
             permissions: ["system.manage_settings"]
@@ -1084,48 +1084,48 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             .Should()
             .BeTrue();
 
-        // View-only platform admins can open the dashboard, but remain strictly read-only.
+        // View-only platform users can open the dashboard, but remain strictly read-only.
         foreach (var viewPerm in new[] { "observability.view", "system_settings.view" })
         {
-            var viewOnlyAdmin = CreateDashboardCurrentUser(
-                isAdmin: true,
+            var viewOnlyUser = CreateDashboardCurrentUser(
+                isOperationalUser: true,
                 isProtected: false,
                 permissions: [viewPerm]
             );
             HangfireDashboardAuthorizationFilter
                 .IsReadOnly(
                     CreateDashboardContext(
-                        CreateDashboardHttpContext(environmentName, true, viewOnlyAdmin)
+                        CreateDashboardHttpContext(environmentName, true, viewOnlyUser)
                     )
                 )
                 .Should()
                 .BeTrue();
         }
 
-        // System protected admins and explicit system.manage_settings holders get write access.
-        var managerAdmin = CreateDashboardCurrentUser(
-            isAdmin: true,
+        // System protected users and explicit system.manage_settings holders get write access.
+        var managerUser = CreateDashboardCurrentUser(
+            isOperationalUser: true,
             isProtected: false,
             permissions: ["system.manage_settings"]
         );
         HangfireDashboardAuthorizationFilter
             .IsReadOnly(
                 CreateDashboardContext(
-                    CreateDashboardHttpContext(environmentName, true, managerAdmin)
+                    CreateDashboardHttpContext(environmentName, true, managerUser)
                 )
             )
             .Should()
             .BeFalse();
 
-        var protectedAdmin = CreateDashboardCurrentUser(
-            isAdmin: true,
+        var protectedUser = CreateDashboardCurrentUser(
+            isOperationalUser: true,
             isProtected: true,
             permissions: []
         );
         HangfireDashboardAuthorizationFilter
             .IsReadOnly(
                 CreateDashboardContext(
-                    CreateDashboardHttpContext(environmentName, true, protectedAdmin)
+                    CreateDashboardHttpContext(environmentName, true, protectedUser)
                 )
             )
             .Should()
@@ -1136,18 +1136,18 @@ public sealed class AuthMiddlewareSecurityRemediationTests
     // Helpers
     // ═══════════════════════════════════════════════════════════════════════
 
-    private static ICurrentUser CreatePlatformAdminUser(
-        Guid adminId,
+    private static ICurrentUser CreatePlatformUser(
+        Guid userId,
         bool isSystemProtected,
         params string[] permissions
     )
     {
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.ClaimTenantId.Returns((Guid?)null);
-        currentUser.IsSystemProtectedAdmin.Returns(isSystemProtected);
+        currentUser.IsSystemProtectedUser.Returns(isSystemProtected);
         if (isSystemProtected)
         {
             currentUser.HasPermission(Arg.Any<string>()).Returns(true);
@@ -1165,7 +1165,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         SqlServerIntegrationsDbContext Db,
         ServiceProvider Services,
         ICacheService Cache,
-        IAdminPermissionCache PermCache
+        IUserPermissionCache PermCache
     )> CreateApiKeyTestContextAsync(
         Guid tenantId,
         Guid? createdBy,
@@ -1209,7 +1209,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             db,
             serviceCollection.BuildServiceProvider(),
             Substitute.For<ICacheService>(),
-            Substitute.For<IAdminPermissionCache>()
+            Substitute.For<IUserPermissionCache>()
         );
     }
 
@@ -1223,12 +1223,12 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         return httpCtx;
     }
 
-    private static global::Identity.Domain.Entities.User BuildCreatorAdminGraph(
+    private static global::Identity.Domain.Entities.User BuildCreatorUserGraph(
         Guid creatorId,
         Guid tenantId,
         bool isActive,
         bool isDeleted,
-        bool isProtectedSuperAdmin,
+        bool isProtectedSuperUser,
         string permCode,
         string? scopeOverride,
         string? restrictedFieldsJson,
@@ -1299,37 +1299,37 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             }
         );
 
-        var admin = new global::Identity.Domain.Entities.User
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
             Id = creatorId,
             Username = "crm.rep",
             Email = "crm.rep@ahly.test",
             PasswordHash = "hash",
-            TenantId = isProtectedSuperAdmin ? null : tenantId,
-            Tenant = isProtectedSuperAdmin ? null : tenant,
+            TenantId = isProtectedSuperUser ? null : tenantId,
+            Tenant = isProtectedSuperUser ? null : tenant,
             IsActive = isActive,
             IsDeleted = isDeleted,
-            IsProtected = isProtectedSuperAdmin,
-            IsSuperAdmin = isProtectedSuperAdmin,
+            IsProtected = isProtectedSuperUser,
+            IsSuperUser = isProtectedSuperUser,
             GroupRestrictions = extraGroupRestrictions ?? [],
         };
 
-        admin.UserRoles.Add(
+        operationalUser.UserRoles.Add(
             new UserRole
             {
                 Id = Guid.NewGuid(),
                 UserId = creatorId,
                 RoleId = role.Id,
-                TenantId = isProtectedSuperAdmin ? null : tenantId,
-                User = admin,
+                TenantId = isProtectedSuperUser ? null : tenantId,
+                User = operationalUser,
                 Role = role,
-                Tenant = isProtectedSuperAdmin ? null : tenant,
+                Tenant = isProtectedSuperUser ? null : tenant,
                 IsActive = true,
                 IsDeleted = false,
             }
         );
 
-        return admin;
+        return operationalUser;
     }
 
     private static DefaultHttpContext CreateDashboardHttpContext(
@@ -1356,7 +1356,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             {
                 new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
                 new("principal_type", "user"),
-                new("admin", "true"),
+                new("operational_user", "true"),
             };
             if (rolesInClaims is not null)
             {
@@ -1377,7 +1377,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         );
 
     private static ICurrentUser CreateDashboardCurrentUser(
-        bool isAdmin,
+        bool isOperationalUser,
         bool isProtected,
         Guid? claimTenantId = null,
         Guid? contextTenantId = null,
@@ -1390,8 +1390,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(Guid.NewGuid());
         user.IsAuthenticated.Returns(true);
-        user.IsAdmin.Returns(isAdmin);
-        user.IsSystemProtectedAdmin.Returns(isProtected);
+        user.IsOperationalUser.Returns(isOperationalUser);
+        user.IsSystemProtectedUser.Returns(isProtected);
         user.ClaimTenantId.Returns(claimTenantId);
         user.ContextTenantId.Returns(contextTenantId);
         user.TenantId.Returns(contextTenantId ?? claimTenantId);

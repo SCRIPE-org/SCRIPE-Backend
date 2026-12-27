@@ -6,7 +6,7 @@ namespace Core.Application.Abstractions;
 public sealed record PersonalAccessTokenValidationResult(
     bool IsValid,
     string? FailureReason = null,
-    Guid AdminId = default,
+    Guid UserId = default,
     Guid PatId = default,
     string Username = "",
     Guid? TenantId = null,

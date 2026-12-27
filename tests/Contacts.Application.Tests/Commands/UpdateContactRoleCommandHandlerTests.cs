@@ -16,7 +16,7 @@ using Entity = Contacts.Domain.Entities.ContactRole;
 public sealed class UpdateContactRoleCommandHandlerTests
 {
     private readonly IContactRoleRepository _repository = Substitute.For<IContactRoleRepository>();
-    private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contactRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -28,7 +28,7 @@ public sealed class UpdateContactRoleCommandHandlerTests
         _currentUser.TenantId.Returns(_tenantId);
         _handler = new UpdateContactRoleCommandHandler(
             _repository,
-            _partyRepository,
+            _contactRepository,
             _unitOfWork,
             _l,
             _currentUser
@@ -38,13 +38,13 @@ public sealed class UpdateContactRoleCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnSuccess_WhenEntityIsUpdatedSuccessfully()
     {
-        var newPartyId = Guid.NewGuid();
+        var newContactId = Guid.NewGuid();
         var newValidFrom = DateTime.UtcNow;
         var newValidTo = DateTime.UtcNow.AddYears(2);
         var decryptedGuid = Guid.NewGuid();
         var command = new UpdateContactRoleCommand(
             decryptedGuid,
-            newPartyId,
+            newContactId,
             ContactRoleType.Vendor,
             newValidFrom,
             newValidTo
@@ -62,16 +62,16 @@ public sealed class UpdateContactRoleCommandHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _partyRepository
-            .GetByIdAsync(newPartyId, Arg.Any<CancellationToken>())
+        _contactRepository
+            .GetByIdAsync(newContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new Contacts.Domain.Entities.Contact { Id = newPartyId, TenantId = _tenantId }
+                new Contacts.Domain.Entities.Contact { Id = newContactId, TenantId = _tenantId }
             );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        existingEntity.ContactId.Should().Be(newPartyId);
+        existingEntity.ContactId.Should().Be(newContactId);
         existingEntity.RoleType.Should().Be(ContactRoleType.Vendor);
         existingEntity.ValidFrom.Should().Be(newValidFrom);
         existingEntity.ValidTo.Should().Be(newValidTo);
@@ -121,7 +121,7 @@ public sealed class UpdateContactRoleCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenPartyDoesNotExist()
+    public async Task Handle_ShouldReturnNotFound_WhenContactDoesNotExist()
     {
         // Arrange -- recovery: ContactId was previously assigned with zero existence/tenant check.
         var decryptedGuid = Guid.NewGuid();
@@ -137,7 +137,7 @@ public sealed class UpdateContactRoleCommandHandlerTests
         _repository
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(existingEntity);
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(command.ContactId, Arg.Any<CancellationToken>())
             .Returns((Contacts.Domain.Entities.Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -193,21 +193,21 @@ public sealed class UpdateContactRoleCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _partyRepository
+        await _contactRepository
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_RejectsPartyFromAnotherTenant()
+    public async Task Handle_RejectsContactFromAnotherTenant()
     {
         var roleId = Guid.NewGuid();
         var contactId = Guid.NewGuid();
         _repository
             .GetByIdAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(new Entity { Id = roleId, TenantId = _tenantId });
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(
                 new Contacts.Domain.Entities.Contact { Id = contactId, TenantId = Guid.NewGuid() }

@@ -12,7 +12,7 @@ public sealed record CreateOpportunityRequestDto(
     string? TargetStageKey = null,
     DateTime? TargetCloseDate = null,
     DealKind DealKind = DealKind.NewBusiness,
-    string? PartyId = null,
+    string? CanonicalContactId = null,
     string? AccountId = null,
     string? LeadId = null,
     string? OwnerUserId = null,

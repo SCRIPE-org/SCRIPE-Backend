@@ -151,7 +151,7 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
                 "https://healthy-other.club.org",
                 otherTenantId,
                 "OTHERCLUB",
-                isAdmin: true
+                isOperationalUser: true
             )
         )
             .Should()
@@ -162,7 +162,7 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
             "https://removed-race.club.org",
             tenantId,
             "REMCLUB",
-            isAdmin: true
+            isOperationalUser: true
         );
         await inFlightLookupStarted.Task;
 
@@ -196,7 +196,7 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
             "https://removed-race.club.org",
             tenantId,
             "REMCLUB",
-            isAdmin: true
+            isOperationalUser: true
         );
         afterRemovalAuth.Should().NotBeNull();
         afterRemovalAuth!.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
@@ -210,7 +210,7 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
                 "https://healthy-other.club.org",
                 otherTenantId,
                 "OTHERCLUB",
-                isAdmin: true
+                isOperationalUser: true
             )
         )
             .Should()
@@ -227,13 +227,13 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
     }
 
     [Fact]
-    public async Task AdminRepository_GetWithRolesAsync_ConcurrentEntitlementSync_NeverRestoresStaleEntitlements()
+    public async Task UserRepository_GetWithRolesAsync_ConcurrentEntitlementSync_NeverRestoresStaleEntitlements()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
 
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
         var permId = Guid.NewGuid();
         var preAuthUser = Substitute.For<ICurrentUser>();
@@ -303,9 +303,9 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
             seed.Users.Add(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
-                    Username = "race.admin",
+                    Username = "race.user",
                     Email = "race.admin@scripe.test",
                     PasswordHash = "hash",
                     IsActive = true,
@@ -316,7 +316,7 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     RoleId = roleId,
                 }
             );
@@ -355,7 +355,7 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
             preAuthUser
         );
         var racingRepo = new UserRepository(readerCtx, preAuthUser, pausedReaderCache);
-        var inFlightLoad = racingRepo.GetWithRolesAsync(adminId);
+        var inFlightLoad = racingRepo.GetWithRolesAsync(userId);
         await dbSnapshotReadDone.Task;
 
         // Sync removes permId from SQLite and evicts/bumps generation via TenantPermissionManager.
@@ -417,8 +417,8 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
             preAuthUser
         );
         var freshRepo = new UserRepository(verifyCtx, preAuthUser, _cacheService);
-        var firstFresh = await freshRepo.GetWithRolesAsync(adminId);
-        var secondWarm = await freshRepo.GetWithRolesAsync(adminId);
+        var firstFresh = await freshRepo.GetWithRolesAsync(userId);
+        var secondWarm = await freshRepo.GetWithRolesAsync(userId);
 
         firstFresh.Should().NotBeNull();
         firstFresh!.Tenant!.TenantPermissions.Should().BeEmpty();
@@ -483,7 +483,7 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
         var scopeSvc = Substitute.For<IDataScopeService>();
         var currentUser = Substitute.For<ICurrentUser>();
         var audit = Substitute.For<IAuditService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var publisher = Substitute.For<IPublisher>();
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());

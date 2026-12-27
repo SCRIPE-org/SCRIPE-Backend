@@ -15,7 +15,7 @@ public interface IWorkspaceEntryDiagnosticsService
     IReadOnlyList<WorkspaceEntryDiagnosticDto> BuildDiagnostics(
         MenuAccessEvaluationResult evaluation,
         Guid? effectiveTenantId,
-        bool isSuperAdminImmune,
+        bool isSuperUserImmune,
         string? workspaceKeyFilter = null,
         IReadOnlyList<Guid>? accessibleTenantIds = null
     );

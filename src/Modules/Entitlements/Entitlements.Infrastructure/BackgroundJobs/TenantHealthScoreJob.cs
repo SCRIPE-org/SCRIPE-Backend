@@ -232,13 +232,13 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
     {
         var score = 50m; // Baseline
 
-        // Admin login bonus (at least 1 login = +20)
-        if (current.AdminLoginCount > 0)
+        // Operational login bonus (at least 1 login = +20)
+        if (current.UserLoginCount > 0)
             score += 20m;
-        if (current.AdminLoginCount > 5)
+        if (current.UserLoginCount > 5)
             score += 10m;
 
-        // Active user ratio
+        // Active login IDs relative to registered customer accounts
         if (current.TotalUserCount > 0)
         {
             var activeRatio = (decimal)current.ActiveUserCount / current.TotalUserCount;
@@ -252,7 +252,7 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
             score += 5m;
 
         // Zero activity = low score
-        if (current.AdminLoginCount == 0 && current.UserLoginCount == 0)
+        if (current.UserLoginCount == 0 && current.CustomerAccountLoginCount == 0)
             score = 10m;
 
         return Math.Clamp(score, 0m, 100m);
@@ -299,7 +299,7 @@ public sealed class TenantHealthScoreJob : IAutoRegisteredJob
 
 /// <summary>
 /// Domain event raised when a tenant's health score drops below 40 (At-Risk threshold).
-/// Handled by notification system to alert platform admins via SignalR and Email.
+/// Handled by notification system to alert platform users via SignalR and Email.
 /// </summary>
 public record TenantAtRiskEvent(Guid TenantId, decimal CurrentScore, decimal PreviousScore)
     : INotification;

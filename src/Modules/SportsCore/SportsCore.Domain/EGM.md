@@ -7,7 +7,7 @@ Shared Kernel domain entities for canonical sports taxonomy, disciplines, tenant
 - **Entities (`./Entities/`)**:
   - `Sport` (`AuditableEntity<Guid>`): `Code`, `NameEn`, `NameAr`, `DescriptionEn`, `DescriptionAr`, `IsActive`, `SortOrder`
   - `Discipline` (`AuditableEntity<Guid>`): `SportId`, `Code`, `NameEn`, `NameAr`, `DescriptionEn`, `DescriptionAr`, `IsActive`
-  - `AthleteProfile` (`AuditableEntity<Guid>, ITenantAwareEntity`): `PartyId`, `TenantId`, `IsActive`, `Participations`
+  - `AthleteProfile` (`AuditableEntity<Guid>, ITenantAwareEntity`): `ContactId`, `TenantId`, `IsActive`, `Participations`
   - `AthleteSportParticipation` (`AuditableEntity<Guid>, ITenantAwareEntity`): `AthleteProfileId`, `SportId`, `DisciplineId`, `SkillLevel`, `JoinedDate`, `IsActive`
   - `CoachSportProfile` (`AuditableEntity<Guid>, ITenantAwareEntity`): `StaffMemberId`, `TenantId`, `SportId`, `DisciplineId`, `QualificationLevel`, `LicenseNumber`, `LicenseExpiryDate`, `IsActive`
 

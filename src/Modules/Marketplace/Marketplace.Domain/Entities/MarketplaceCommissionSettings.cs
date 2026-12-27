@@ -15,13 +15,13 @@ namespace Marketplace.Domain.Entities;
 ///
 /// Commission rate resolution chain (mirrors ConnectPlatformSettings' own documented
 /// chain shape, applied to a different domain):
-///   DeveloperProfile.CommissionRateOverride (per-developer, admin-negotiated)
+///   DeveloperProfile.CommissionRateOverride (per-developer, user-negotiated)
 ///   → Marketplace.CommissionRatePercent edition feature (per-edition, e.g. a tier perk)
 ///   → MarketplaceCommissionSettings.GlobalCommissionRate (platform default, this entity)
 ///   → 0.20m hardcoded fallback (only if this singleton row is somehow missing)
 ///
 /// Lives in the DB, not appsettings/env: this is a business/pricing parameter a platform
-/// admin should be able to tune from the admin panel without a deploy, matching how
+/// user should be able to tune from the user panel without a deploy, matching how
 /// ConnectPlatformSettings' own analogous rate is stored and changed in this codebase.
 /// </summary>
 public class MarketplaceCommissionSettings : AuditableEntity<Guid>

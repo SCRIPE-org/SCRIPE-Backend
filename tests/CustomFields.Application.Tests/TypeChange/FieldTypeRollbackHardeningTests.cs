@@ -34,7 +34,7 @@ public sealed class FieldTypeRollbackHardeningTests : IDisposable
 
     public FieldTypeRollbackHardeningTests()
     {
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns(TenantId);
         _enc.TryDecrypt(EncFieldId).Returns(_fieldId);
         _clock.UtcNow.Returns(_ => _now);

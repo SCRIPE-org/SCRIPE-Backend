@@ -595,7 +595,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
         await using var identityDb = CreateIdentityDb(tenantId, currentUser);
         await using var crmDb = CreateCrmDb(tenantId, currentUser);
-        await using var partyDb = CreatePartyDb(tenantId, currentUser);
+        await using var contactDb = CreateContactDb(tenantId, currentUser);
 
         var userProvider = new CustomerAccountDataExchangeProvider(
             identityDb,
@@ -621,8 +621,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
             visibilityPolicy,
             emptyFls
         );
-        var personProvider = new PersonProfileDataExchangeProvider(partyDb);
-        var orgProvider = new OrganizationProfileDataExchangeProvider(partyDb);
+        var personProvider = new PersonProfileDataExchangeProvider(contactDb);
+        var orgProvider = new OrganizationProfileDataExchangeProvider(contactDb);
 
         var userDesc = await userProvider.GetDescriptorAsync(tenantId);
         var leadDesc = await leadProvider.GetDescriptorAsync(tenantId);
@@ -636,7 +636,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
         personDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.Contact);
         orgDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.Contact);
 
-        // Shared resource pool invariant across Party siblings
+        // Shared resource pool invariant across Contact siblings
         personDesc.QuotaResourceType.Should().Be(orgDesc.QuotaResourceType);
 
         foreach (
@@ -753,7 +753,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
     }
 
     [Fact]
-    public async Task SharedQuotaPool_PartyPersonAndOrganization_MultiSheetDryRunAndImport_AggregatesSiblingSheets()
+    public async Task SharedQuotaPool_ContactPersonAndOrganization_MultiSheetDryRunAndImport_AggregatesSiblingSheets()
     {
         var tenantId = Guid.NewGuid();
         var currentUser = new ConfigurableCurrentUser(tenantId);
@@ -766,9 +766,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
         );
 
         await using var dtDb = CreateDataTransferDb(tenantId, currentUser);
-        await using var partyDb = CreatePartyDb(tenantId, currentUser);
-        var personProvider = new PersonProfileDataExchangeProvider(partyDb);
-        var orgProvider = new OrganizationProfileDataExchangeProvider(partyDb);
+        await using var contactDb = CreateContactDb(tenantId, currentUser);
+        var personProvider = new PersonProfileDataExchangeProvider(contactDb);
+        var orgProvider = new OrganizationProfileDataExchangeProvider(contactDb);
 
         var (orchestrator, featureChecker, _) = BuildOrchestrator(
             tenantId: tenantId,
@@ -778,13 +778,13 @@ public sealed class EnterpriseSecurityAndQuotaTests
             quotaCounter: quotaHarness.Service,
             registeredEntityTypes:
             [
-                new EntityTypeItem("contacts.person", "Contacts", "Person", "شخص", "party.persons"),
+                new EntityTypeItem("contacts.person", "Contacts", "Person", "شخص", "contact.persons"),
                 new EntityTypeItem(
                     "contacts.organization",
                     "Contacts",
                     "Organization",
                     "منظمة",
-                    "party.organizations"
+                    "contact.organizations"
                 ),
             ]
         );
@@ -794,7 +794,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
         // A. Over combined pool limit: 2 Organizations + 2 People = 4 > ceiling 3
         using (
-            var overLimitWb = BuildPartyMultiSheetWorkbook(
+            var overLimitWb = BuildContactMultiSheetWorkbook(
                 orgRows:
                 [
                     ["Ahly Holding", "org1@ahly.test"],
@@ -811,7 +811,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
             var inspectOver = await orchestrator.InspectUploadAsync(
                 "contacts.organization",
                 overLimitWb,
-                "party-over.xlsx",
+                "contact-over.xlsx",
                 multiSheet: true
             );
             inspectOver.IsSuccess.Should().BeTrue(inspectOver.Error?.Message);
@@ -846,7 +846,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 new DataExchangeExecuteImportRequestDto(
                     UploadId: inspectOver.Value.UploadId,
                     Format: "xlsx",
-                    OriginalFileName: "party-over.xlsx",
+                    OriginalFileName: "contact-over.xlsx",
                     EntityKey: "contacts.organization",
                     IsMultiSheet: true,
                     Mode: DataExchangeImportMode.Insert,
@@ -870,7 +870,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
         // B. Within combined pool limit: 1 Organization + 2 People = 3 == ceiling 3
         using (
-            var withinLimitWb = BuildPartyMultiSheetWorkbook(
+            var withinLimitWb = BuildContactMultiSheetWorkbook(
                 orgRows:
                 [
                     ["Ahly Holding", "org1@ahly.test"],
@@ -886,7 +886,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
             var inspectWithin = await orchestrator.InspectUploadAsync(
                 "contacts.organization",
                 withinLimitWb,
-                "party-within.xlsx",
+                "contact-within.xlsx",
                 multiSheet: true
             );
             inspectWithin.IsSuccess.Should().BeTrue(inspectWithin.Error?.Message);
@@ -918,7 +918,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 new DataExchangeExecuteImportRequestDto(
                     UploadId: inspectWithin.Value.UploadId,
                     Format: "xlsx",
-                    OriginalFileName: "party-within.xlsx",
+                    OriginalFileName: "contact-within.xlsx",
                     EntityKey: "contacts.organization",
                     IsMultiSheet: true,
                     Mode: DataExchangeImportMode.Insert,
@@ -1703,9 +1703,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
         var unrestrictedCreator = new DataTransferActorSnapshot(
             UserId: Guid.NewGuid(),
             Username: "creator",
-            IsAdmin: true,
-            IsSuperAdmin: false,
-            IsSystemProtectedAdmin: false,
+            IsOperationalUser: true,
+            IsSuperUser: false,
+            IsSystemProtectedUser: false,
             ClaimTenantId: tenantId,
             ContextTenantId: tenantId,
             TenantHierarchyPath: null,
@@ -1920,7 +1920,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
             currentUser
         );
 
-    private static PostgreSqlContactsDbContext CreatePartyDb(
+    private static PostgreSqlContactsDbContext CreateContactDb(
         Guid tenantId,
         ICurrentUser currentUser
     ) =>
@@ -2049,20 +2049,20 @@ public sealed class EnterpriseSecurityAndQuotaTests
             }
         }
 
-        var adminInfoResolver = Substitute.For<IUserInfoResolver>();
-        adminInfoResolver
+        var userInfoResolver = Substitute.For<IUserInfoResolver>();
+        userInfoResolver
             .IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var adminPermissionCache = Substitute.For<IAdminPermissionCache>();
-        adminPermissionCache
+        var userPermissionCache = Substitute.For<IUserPermissionCache>();
+        userPermissionCache
             .GetPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(
                 new HashSet<string>(currentUser.Permissions, StringComparer.OrdinalIgnoreCase)
             );
-        adminPermissionCache
-            .GetIsSystemProtectedAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(currentUser.IsSystemProtectedAdmin);
+        userPermissionCache
+            .GetIsSystemProtectedUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(currentUser.IsSystemProtectedUser);
 
         var tenantInfoResolver = Substitute.For<ITenantInfoResolver>();
         tenantInfoResolver
@@ -2101,8 +2101,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
             notificationService: null,
             wakeupSignal: null,
             cancellationRegistry: cancellationRegistry,
-            adminInfoResolver: adminInfoResolver,
-            adminPermissionCache: adminPermissionCache,
+            userInfoResolver: userInfoResolver,
+            userPermissionCache: userPermissionCache,
             tenantInfoResolver: tenantInfoResolver,
             accountRevocationCache: accountRevocationCache
         );
@@ -2146,7 +2146,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
         return ms;
     }
 
-    private static MemoryStream BuildPartyMultiSheetWorkbook(
+    private static MemoryStream BuildContactMultiSheetWorkbook(
         IReadOnlyList<IReadOnlyList<string>> orgRows,
         IReadOnlyList<IReadOnlyList<string>> personRows
     )
@@ -2717,9 +2717,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
         public Guid? Id { get; } = Guid.NewGuid();
         public string? Username => "sec-test-actor";
         public bool IsAuthenticated => true;
-        public bool IsAdmin => _allPermissions;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => _allPermissions;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public Guid? TenantId => _tenantId;
         public Guid? ClaimTenantId => _tenantId;
         public string? TenantHierarchyPath => null;
@@ -2765,7 +2765,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
             "datatransfer.presets.manage",
         ];
 
-        public IEnumerable<string> Roles => _allPermissions ? ["Admin"] : [];
+        public IEnumerable<string> Roles => _allPermissions ? ["User"] : [];
         public IEnumerable<string> Permissions =>
             _allPermissions ? AllTestPermissions : _permissions;
         public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
@@ -2785,7 +2785,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
             _tenantId.HasValue && targetTenantId == _tenantId;
 
         public bool HasRole(string role) =>
-            _allPermissions && role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+            _allPermissions && role.Equals("User", StringComparison.OrdinalIgnoreCase);
 
         public string? GetClaim(string claimType) => null;
     }

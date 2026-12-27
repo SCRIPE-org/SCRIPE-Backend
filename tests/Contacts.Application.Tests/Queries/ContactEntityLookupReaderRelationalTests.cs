@@ -22,9 +22,9 @@ public sealed class ContactEntityLookupReaderRelationalTests
         Guid personAId;
         await using (var seed = db.CreateContext(Guid.Empty))
         {
-            var a = NewParty(tenantA, ContactType.Person, "Same display");
-            var b = NewParty(tenantB, ContactType.Person, "Same display");
-            var platform = NewParty(null, ContactType.Person, "Same display");
+            var a = NewContact(tenantA, ContactType.Person, "Same display");
+            var b = NewContact(tenantB, ContactType.Person, "Same display");
+            var platform = NewContact(null, ContactType.Person, "Same display");
             personAId = Guid.NewGuid();
             seed.Contacts.AddRange(a, b, platform);
             seed.PersonProfiles.AddRange(
@@ -55,18 +55,18 @@ public sealed class ContactEntityLookupReaderRelationalTests
     }
 
     [Fact]
-    public async Task Platform_wide_scope_reads_only_platform_owned_party_records()
+    public async Task Platform_wide_scope_reads_only_platform_owned_contact_records()
     {
         var tenant = Guid.NewGuid();
         await using var db = new LookupDatabase();
         await using (var seed = db.CreateContext(Guid.Empty))
         {
-            var tenantParty = NewParty(tenant, ContactType.Organization, "Shared label");
-            var platformParty = NewParty(null, ContactType.Organization, "Shared label");
-            seed.Contacts.AddRange(tenantParty, platformParty);
+            var tenantContact = NewContact(tenant, ContactType.Organization, "Shared label");
+            var platformContact = NewContact(null, ContactType.Organization, "Shared label");
+            seed.Contacts.AddRange(tenantContact, platformContact);
             seed.OrganizationProfiles.AddRange(
-                NewOrganization(tenant, tenantParty.Id, "Shared legal"),
-                NewOrganization(null, platformParty.Id, "Shared legal")
+                NewOrganization(tenant, tenantContact.Id, "Shared legal"),
+                NewOrganization(null, platformContact.Id, "Shared legal")
             );
             await seed.SaveChangesAsync();
         }
@@ -90,9 +90,9 @@ public sealed class ContactEntityLookupReaderRelationalTests
         await using var db = new LookupDatabase();
         await using (var seed = db.CreateContext(Guid.Empty))
         {
-            var party = NewParty(tenant, ContactType.Organization, "Private display secret");
-            seed.Contacts.Add(party);
-            seed.OrganizationProfiles.Add(NewOrganization(tenant, party.Id, "Visible legal name"));
+            var contact = NewContact(tenant, ContactType.Organization, "Private display secret");
+            seed.Contacts.Add(contact);
+            seed.OrganizationProfiles.Add(NewOrganization(tenant, contact.Id, "Visible legal name"));
             await seed.SaveChangesAsync();
         }
 
@@ -131,13 +131,13 @@ public sealed class ContactEntityLookupReaderRelationalTests
         await using var db = new LookupDatabase();
         await using (var seed = db.CreateContext(Guid.Empty))
         {
-            var valid = NewParty(tenant, ContactType.Person, "valid");
-            var wrongType = NewParty(tenant, ContactType.Organization, "wrong type");
-            var inactive = NewParty(tenant, ContactType.Person, "inactive");
+            var valid = NewContact(tenant, ContactType.Person, "valid");
+            var wrongType = NewContact(tenant, ContactType.Organization, "wrong type");
+            var inactive = NewContact(tenant, ContactType.Person, "inactive");
             inactive.IsActive = false;
-            var deleted = NewParty(tenant, ContactType.Person, "deleted");
+            var deleted = NewContact(tenant, ContactType.Person, "deleted");
             deleted.IsDeleted = true;
-            var tenantMismatch = NewParty(tenant, ContactType.Person, "tenant mismatch");
+            var tenantMismatch = NewContact(tenant, ContactType.Person, "tenant mismatch");
             seed.Contacts.AddRange(valid, wrongType, inactive, deleted, tenantMismatch);
             seed.PersonProfiles.AddRange(
                 NewPerson(tenant, valid.Id, Guid.NewGuid(), "needle"),
@@ -168,10 +168,10 @@ public sealed class ContactEntityLookupReaderRelationalTests
         await using var db = new LookupDatabase();
         await using (var seed = db.CreateContext(Guid.Empty))
         {
-            var arabic = NewParty(tenant, ContactType.Person, "مَرْيَم");
-            var english = NewParty(tenant, ContactType.Person, "Alice Johnson");
-            var arabicDigits = NewParty(tenant, ContactType.Person, "Mariam ١٢٣");
-            var organization = NewParty(tenant, ContactType.Organization, "Northstar");
+            var arabic = NewContact(tenant, ContactType.Person, "مَرْيَم");
+            var english = NewContact(tenant, ContactType.Person, "Alice Johnson");
+            var arabicDigits = NewContact(tenant, ContactType.Person, "Mariam ١٢٣");
+            var organization = NewContact(tenant, ContactType.Organization, "Northstar");
             seed.Contacts.AddRange(arabic, english, arabicDigits, organization);
             seed.PersonProfiles.AddRange(
                 NewPerson(tenant, arabic.Id, Guid.NewGuid(), "مَرْيَم"),
@@ -222,21 +222,21 @@ public sealed class ContactEntityLookupReaderRelationalTests
     public async Task Search_ranks_best_visible_alias_match_instead_of_first_matching_name_field()
     {
         var tenant = Guid.NewGuid();
-        var exactPartyId = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
-        var prefixPartyId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var exactContactId = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        var prefixContactId = Guid.Parse("00000000-0000-0000-0000-000000000001");
         var exactProfileId = Guid.NewGuid();
         var prefixProfileId = Guid.NewGuid();
         await using var db = new LookupDatabase();
         await using (var seed = db.CreateContext(Guid.Empty))
         {
-            var exactParty = NewParty(tenant, ContactType.Person, "Mariam Saleh Alias");
-            exactParty.Id = exactPartyId;
-            var prefixParty = NewParty(tenant, ContactType.Person, "Mariam Saleh Jr");
-            prefixParty.Id = prefixPartyId;
-            seed.Contacts.AddRange(exactParty, prefixParty);
+            var exactContact = NewContact(tenant, ContactType.Person, "Mariam Saleh Alias");
+            exactContact.Id = exactContactId;
+            var prefixContact = NewContact(tenant, ContactType.Person, "Mariam Saleh Jr");
+            prefixContact.Id = prefixContactId;
+            seed.Contacts.AddRange(exactContact, prefixContact);
             seed.PersonProfiles.AddRange(
-                NewPerson(tenant, exactParty.Id, exactProfileId, "Mariam Saleh"),
-                NewPerson(tenant, prefixParty.Id, prefixProfileId, "Mariam Saleh Jr")
+                NewPerson(tenant, exactContact.Id, exactProfileId, "Mariam Saleh"),
+                NewPerson(tenant, prefixContact.Id, prefixProfileId, "Mariam Saleh Jr")
             );
             await seed.SaveChangesAsync();
         }
@@ -262,21 +262,21 @@ public sealed class ContactEntityLookupReaderRelationalTests
         Guid profileId;
         await using (var seed = db.CreateContext(tenant))
         {
-            var party = NewParty(tenant, ContactType.Person, "Prince");
-            var person = NewPerson(tenant, party.Id, Guid.NewGuid(), "Prince");
+            var contact = NewContact(tenant, ContactType.Person, "Prince");
+            var person = NewPerson(tenant, contact.Id, Guid.NewGuid(), "Prince");
             profileId = person.Id;
-            seed.Contacts.Add(party);
+            seed.Contacts.Add(contact);
             seed.PersonProfiles.Add(person);
             await seed.SaveChangesAsync();
 
             Assert.NotEmpty(
                 await seed
-                    .ContactLookupSearchTerms.Where(term => term.ContactId == party.Id)
+                    .ContactLookupSearchTerms.Where(term => term.ContactId == contact.Id)
                     .ToListAsync()
             );
 
             person.FullName = "Nolan";
-            party.DisplayName = "Nolan";
+            contact.DisplayName = "Nolan";
             await seed.SaveChangesAsync();
         }
 
@@ -301,25 +301,25 @@ public sealed class ContactEntityLookupReaderRelationalTests
     }
 
     [Fact]
-    public async Task Backfill_processes_bounded_batches_is_repeatable_and_marks_completed_parties()
+    public async Task Backfill_processes_bounded_batches_is_repeatable_and_marks_completed_contacts()
     {
         var tenant = Guid.NewGuid();
         await using var db = new LookupDatabase();
         Guid expectedProfileId;
         await using (var seed = db.CreateContext(tenant))
         {
-            var parties = Enumerable
+            var contacts = Enumerable
                 .Range(0, 3)
-                .Select(index => NewParty(tenant, ContactType.Person, $"Legacy Person {index}"))
+                .Select(index => NewContact(tenant, ContactType.Person, $"Legacy Person {index}"))
                 .ToArray();
-            var people = parties
+            var people = contacts
                 .Select(
-                    (party, index) =>
-                        NewPerson(tenant, party.Id, Guid.NewGuid(), $"Legacy Person {index}")
+                    (contact, index) =>
+                        NewPerson(tenant, contact.Id, Guid.NewGuid(), $"Legacy Person {index}")
                 )
                 .ToArray();
             expectedProfileId = people[2].Id;
-            seed.Contacts.AddRange(parties);
+            seed.Contacts.AddRange(contacts);
             seed.PersonProfiles.AddRange(people);
             await seed.SaveChangesAsync();
 
@@ -352,7 +352,7 @@ public sealed class ContactEntityLookupReaderRelationalTests
         );
     }
 
-    private static Contact NewParty(Guid? tenantId, ContactType type, string displayName) =>
+    private static Contact NewContact(Guid? tenantId, ContactType type, string displayName) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -401,7 +401,7 @@ public sealed class ContactEntityLookupReaderRelationalTests
         public LookupDatabase()
         {
             _connectionString =
-                $"Data Source=file:party-entity-lookup-{Guid.NewGuid():N}?mode=memory&cache=shared";
+                $"Data Source=file:contact-entity-lookup-{Guid.NewGuid():N}?mode=memory&cache=shared";
             _connection = new SqliteConnection(_connectionString);
             _connection.Open();
             using var context = CreateContext(Guid.Empty);

@@ -111,9 +111,9 @@ public sealed partial class CrmRecordVisibilityPolicy
             );
         }
 
-        if (_currentUser.IsSystemProtectedAdmin)
+        if (_currentUser.IsSystemProtectedUser)
         {
-            provenanceParts.Add("System Protected Admin");
+            provenanceParts.Add("System Protected User");
             return (true, true, false, true, RecordScopeNames.TenantAll, callerTeamIds);
         }
 
@@ -165,10 +165,10 @@ public sealed partial class CrmRecordVisibilityPolicy
                 {
                     resolvedScopes.Add(parsedScope);
                 }
-                else if (_currentUser.IsSuperAdmin)
+                else if (_currentUser.IsSuperUser)
                 {
                     resolvedScopes.Add(RecordScopeKind.TenantAll);
-                    provenanceParts.Add("Super Admin (tenant_all)");
+                    provenanceParts.Add("Super User (tenant_all)");
                 }
                 else if (isWriteAction)
                 {

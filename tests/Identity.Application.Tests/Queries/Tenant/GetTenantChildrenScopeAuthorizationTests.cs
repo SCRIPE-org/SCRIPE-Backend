@@ -91,14 +91,14 @@ public sealed class GetTenantChildrenScopeAuthorizationTests
     }
 
     [Fact]
-    public async Task Handle_RejectsTenantlessNonProtectedAdminEvenWithUnrestrictedPermissionScope()
+    public async Task Handle_RejectsTenantlessNonProtectedUserEvenWithUnrestrictedPermissionScope()
     {
         var repository = Substitute.For<ITenantRepository>();
         var encryption = Substitute.For<IIdEncryptionService>();
         encryption.TryDecrypt("encrypted-parent").Returns(ParentTenantId);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("tenants.view_subTenants").Returns(true);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.CanAccessTenant(ParentTenantId).Returns(false);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope

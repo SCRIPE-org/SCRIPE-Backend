@@ -65,11 +65,11 @@ public class SubscriptionDashboardProviderImpl : ISubscriptionDashboardProvider
             }
             else if (
                 _currentUser.IsAuthenticated
-                && _currentUser.IsAdmin
+                && _currentUser.IsOperationalUser
                 && _currentUser.ClaimTenantId is null
                 && !_currentUser.IsMembershipContext
                 && (
-                    _currentUser.IsSystemProtectedAdmin
+                    _currentUser.IsSystemProtectedUser
                     || _currentUser.HasPermission("dashboard.view_system")
                 )
             )

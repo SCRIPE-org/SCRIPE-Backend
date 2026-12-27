@@ -6,7 +6,7 @@ namespace Identity.Infrastructure.Services;
 /// <summary>
 /// Identity-side implementation of <see cref="IScopeGrantResolver"/> for fine-grained scoped permission resolution.
 /// Resolves a permission code (e.g. "customer-accounts.view") to a Permission id, then looks up any active
-/// ScopeGrant for the admin against that permission. Kept in Identity.Infrastructure — not
+/// ScopeGrant for the user against that permission. Kept in Identity.Infrastructure — not
 /// Core.Infrastructure — because Core cannot reference Identity's schema directly; DataScopeService
 /// consumes this only through the Core.Application.Abstractions.IScopeGrantResolver interface.
 /// </summary>
@@ -26,7 +26,7 @@ public class ScopeGrantResolver : IScopeGrantResolver
 
     /// <inheritdoc />
     public async Task<ActiveScopeGrant?> GetActiveGrantAsync(
-        Guid adminId,
+        Guid userId,
         string permissionCode,
         CancellationToken ct = default
     )
@@ -45,7 +45,7 @@ public class ScopeGrantResolver : IScopeGrantResolver
             return null;
         }
 
-        var grant = await _scopeGrants.GetActiveGrantAsync(adminId, permission.Id, ct);
+        var grant = await _scopeGrants.GetActiveGrantAsync(userId, permission.Id, ct);
         return grant is null
             ? null
             : new ActiveScopeGrant(grant.Scope, grant.ExpiresAt, grant.RecordScope);

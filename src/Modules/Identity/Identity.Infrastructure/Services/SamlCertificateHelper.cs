@@ -10,7 +10,7 @@ namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// SAML-specific certificate helpers on top of <see cref="SecurityCertificateLoader"/>: tolerant PEM / Base64 parsing of the
-/// external party's public certificate, and per-process caching of the configured signing PFX (so the PKCS#12 bundle is
+/// external contact's public certificate, and per-process caching of the configured signing PFX (so the PKCS#12 bundle is
 /// not re-parsed on every SSO request).
 /// </summary>
 public static class SamlCertificateHelper
@@ -51,7 +51,7 @@ public static class SamlCertificateHelper
     }
 
     /// <summary>
-    /// Parses an external party's public X.509 certificate supplied as PEM (with or without headers / line breaks) or raw
+    /// Parses an external contact's public X.509 certificate supplied as PEM (with or without headers / line breaks) or raw
     /// Base64 DER. Empty, whitespace-only or malformed input returns <c>false</c> – callers must reject, never fall back to
     /// unsigned processing.
     /// </summary>

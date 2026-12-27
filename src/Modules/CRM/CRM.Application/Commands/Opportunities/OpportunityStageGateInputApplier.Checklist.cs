@@ -95,8 +95,8 @@ internal static partial class OpportunityStageGateInputApplier
             checklistDict["solutionFitConfirmed"] = true;
         else if (request.SolutionFitConfirmed == false)
             checklistDict.Remove("solutionFitConfirmed");
-        if (opportunity.PartyId.HasValue)
-            checklistDict["partyLinked"] = true;
+        if (opportunity.CanonicalContactId.HasValue)
+            checklistDict["contactLinked"] = true;
         if (resolvedContactIdToSnapshot.HasValue)
             checklistDict["contactId"] = resolvedContactIdToSnapshot.Value.ToString();
         if (request.DiscountPercent.HasValue)

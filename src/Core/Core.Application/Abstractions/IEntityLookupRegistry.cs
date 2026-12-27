@@ -12,7 +12,7 @@ namespace Core.Application.Abstractions;
 /// projection may always be narrower than its source — never wider — so new fields are added here
 /// only when a picker genuinely cannot function without them.
 ///
-/// Never an owning-module entity: no <c>StaffMember</c>, no <c>PartyPerson</c>, no EF navigation and
+/// Never an owning-module entity: no <c>StaffMember</c>, no <c>ContactPerson</c>, no EF navigation and
 /// no repository crosses this boundary, exactly as with <see cref="StaffSummary"/> and
 /// <see cref="ContactSummary"/>.
 /// </summary>
@@ -241,7 +241,7 @@ public interface IEntityLookupProvider
 /// Which is exactly what the target's own list endpoint enforces, and therefore exactly as strict —
 /// no looser, and no stricter in a way that would make the picker disagree with the screen it
 /// mirrors. Gate 3 is the one this seam shipped without: every list handler in Identity resolves its
-/// scope through <see cref="IDataScopeService"/>, so a picker that skipped it showed a narrowed admin
+/// scope through <see cref="IDataScopeService"/>, so a picker that skipped it showed a narrowed user
 /// the whole tenant. Gate 5 is the one the ambient filter cannot provide, because that filter
 /// deliberately admits <c>TenantId == null</c> so shared CONFIGURATION reaches every tenant — a rule
 /// that is right for an option set and wrong for a person.
@@ -250,7 +250,7 @@ public interface IEntityLookupProvider
 /// DENY BY DEFAULT, and note how this differs from <see cref="IEntityExistenceRegistry"/>. That one
 /// returns <c>false</c> for an unhandled key, because false is the closed answer to "does this
 /// exist". Here the closed answer cannot be an empty page: a picker rendering zero rows tells an
-/// admin "there are no staff members", which is a false statement that looks like a normal result.
+/// user "there are no staff members", which is a false statement that looks like a normal result.
 /// So an unregistered key, a missing provider, or a caller without the permission each return a
 /// failed <see cref="Result{T}"/> that a UI must surface, never an empty page it would quietly draw.
 /// </para>

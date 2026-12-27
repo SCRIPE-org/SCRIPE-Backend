@@ -22,7 +22,7 @@ namespace API.Controllers;
 [BelongsToModule("WorkManagement")]
 [API.Filters.Resource("work-items")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class WorkItemsController : ControllerBase
 {

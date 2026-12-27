@@ -131,7 +131,7 @@ public sealed class ResumeSubscriptionCommandHandler
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // Publish event to reactivate all tenant admins and clear tenant suspension
+        // Publish event to reactivate all tenant users and clear tenant suspension
         await _publisher.Publish(
             new DomainEventNotification<SubscriptionResumedEvent>(
                 new SubscriptionResumedEvent(TenantId: tenantId)

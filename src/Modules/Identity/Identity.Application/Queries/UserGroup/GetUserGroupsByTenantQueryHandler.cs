@@ -67,7 +67,7 @@ public sealed class GetUserGroupsByTenantQueryHandler
         var tenantId = tenantIdDecrypted.Value;
 
         // A null accessible-tenant list represents an unrestricted data scope, but that
-        // scope alone does not authorize a tenantless platform admin to enter tenant data.
+        // scope alone does not authorize a tenantless platform user to enter tenant data.
         // Match the tenant detail tabs: require both the feature permission and an explicit
         // tenant-access decision before calling a repository that bypasses global filters.
         if (

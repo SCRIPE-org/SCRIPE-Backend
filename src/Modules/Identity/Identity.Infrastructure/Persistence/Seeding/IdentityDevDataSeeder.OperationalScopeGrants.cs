@@ -8,7 +8,7 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
 /// Idempotent development seeding of <see cref="OperationalScopeGrant"/> records so seeded
-/// platform administrators can switch into and drill down across development tenants during UAT
+/// platform operators can switch into and drill down across development tenants during UAT
 /// without weakening D4 zero-standing-privilege enforcement.
 /// </summary>
 public partial class IdentityDevDataSeeder
@@ -19,7 +19,7 @@ public partial class IdentityDevDataSeeder
         CancellationToken ct
     )
     {
-        var superAdmin = await context
+        var superUser = await context
             .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(
@@ -30,12 +30,12 @@ public partial class IdentityDevDataSeeder
                         a.Username == "superadmin"
                         || a.Email == "admin-seif@scripe.org"
                         || a.Email == "superadmin@scripe-dev.local"
-                        || (a.IsSuperAdmin && a.IsProtected)
+                        || (a.IsSuperUser && a.IsProtected)
                     ),
                 ct
             );
 
-        var opsAdmin = await context
+        var opsUser = await context
             .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(
@@ -43,14 +43,14 @@ public partial class IdentityDevDataSeeder
                     !a.IsDeleted
                     && !a.TenantId.HasValue
                     && (
-                        a.Id == DevSeedConstants.PlatformOpsAdminId
-                        || a.Username == "opsadmin"
+                        a.Id == DevSeedConstants.PlatformOpsUserId
+                        || a.Username == "opsuser"
                         || a.Email == "opsadmin@scripe-dev.local"
                     ),
                 ct
             );
 
-        var platformGrantees = new[] { superAdmin, opsAdmin }
+        var platformGrantees = new[] { superUser, opsUser }
             .Where(a => a is not null)
             .Select(a => a!.Id)
             .Distinct()
@@ -76,27 +76,27 @@ public partial class IdentityDevDataSeeder
             if (!tenantExists)
                 continue;
 
-            var grantingAdminId = await context
+            var grantingUserId = await context
                 .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(a =>
                     !a.IsDeleted
                     && a.TenantId == tc.TenantId
                     && (
-                        a.Id == tc.SuperAdminId
-                        || a.Username == $"{tc.Code.ToLower()}admin"
-                        || a.Email == tc.AdminEmail
+                        a.Id == tc.SuperUserId
+                        || a.Username == $"{tc.Code.ToLower()}_admin"
+                        || a.Email == tc.UserEmail
                     )
                 )
                 .Select(a => (Guid?)a.Id)
                 .FirstOrDefaultAsync(ct);
 
-            if (!grantingAdminId.HasValue)
+            if (!grantingUserId.HasValue)
                 continue;
 
             foreach (var granteeId in platformGrantees)
             {
-                if (granteeId == grantingAdminId.Value)
+                if (granteeId == grantingUserId.Value)
                     continue;
 
                 var existingGrant = await context
@@ -125,10 +125,10 @@ public partial class IdentityDevDataSeeder
                             GrantedAt = now.AddMinutes(-5),
                             ExpiresAt = targetExpiresAt,
                             Reason = $"Development UAT tenant-context grant ({tc.Code})",
-                            GrantedByUserId = grantingAdminId.Value,
+                            GrantedByUserId = grantingUserId.Value,
                             IsRevoked = false,
                             CreatedAt = now,
-                            CreatedBy = grantingAdminId.Value,
+                            CreatedBy = grantingUserId.Value,
                         },
                         ct
                     );
@@ -151,13 +151,13 @@ public partial class IdentityDevDataSeeder
         {
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
-                "Seeded or refreshed {Count} development OperationalScopeGrant(s) for platform admins.",
+                "Seeded or refreshed {Count} development OperationalScopeGrant(s) for platform users.",
                 seededCount
             );
         }
 
         // Branch-scoped HRMS Manager (Gezira Main Campus only, proving multi-branch isolation)
-        var ahlyGrantAdmin = await context
+        var ahlyGrantUser = await context
             .Users.IgnoreQueryFilters()
             .Where(a =>
                 a.TenantId == DevSeedConstants.AhlyTenantId && a.IsProtected && !a.IsDeleted
@@ -166,13 +166,13 @@ public partial class IdentityDevDataSeeder
             .Select(a => (Guid?)a.Id)
             .FirstOrDefaultAsync(ct);
 
-        if (ahlyGrantAdmin.HasValue)
+        if (ahlyGrantUser.HasValue)
         {
             var existingBranchGrant = await context
                 .OperationalScopeGrants.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(
                     g =>
-                        g.UserId == DevSeedConstants.AhlyBranchMgrAdminId
+                        g.UserId == DevSeedConstants.AhlyBranchMgrUserId
                         && g.TenantId == DevSeedConstants.AhlyTenantId
                         && g.TargetKind == OperationalScopeTargetKind.Branch
                         && g.TargetId == DevSeedConstants.AhlyMainBranchId
@@ -187,17 +187,17 @@ public partial class IdentityDevDataSeeder
                     new OperationalScopeGrant
                     {
                         Id = Guid.NewGuid(),
-                        UserId = DevSeedConstants.AhlyBranchMgrAdminId,
+                        UserId = DevSeedConstants.AhlyBranchMgrUserId,
                         TenantId = DevSeedConstants.AhlyTenantId,
                         TargetKind = OperationalScopeTargetKind.Branch,
                         TargetId = DevSeedConstants.AhlyMainBranchId,
                         GrantedAt = now.AddMinutes(-5),
                         ExpiresAt = targetExpiresAt,
                         Reason = "Development UAT Gezira main branch HRMS scope grant",
-                        GrantedByUserId = ahlyGrantAdmin.Value,
+                        GrantedByUserId = ahlyGrantUser.Value,
                         IsRevoked = false,
                         CreatedAt = now,
-                        CreatedBy = ahlyGrantAdmin.Value,
+                        CreatedBy = ahlyGrantUser.Value,
                     },
                     ct
                 );

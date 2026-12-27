@@ -5,12 +5,12 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Identity.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Entity Framework configuration for AdminSecurityProfile records in the identity schema.
+/// Entity Framework configuration for UserSecurityProfile records in the identity schema.
 /// </summary>
 public class UserSecurityProfileConfiguration : IEntityTypeConfiguration<UserSecurityProfile>
 {
     /// <summary>
-    /// Configures the <see cref="AdminSecurityProfile"/> entity mapping.
+    /// Configures the <see cref="UserSecurityProfile"/> entity mapping.
     /// </summary>
     public void Configure(EntityTypeBuilder<UserSecurityProfile> builder)
     {

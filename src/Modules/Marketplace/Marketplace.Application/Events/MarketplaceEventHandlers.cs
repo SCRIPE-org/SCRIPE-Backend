@@ -39,7 +39,7 @@ public sealed class SubmissionCreatedEventHandler(ILogger<SubmissionCreatedEvent
     {
         var ev = notification.Event;
         logger.LogInformation(
-            "App submission {SubmissionId} created for listing {AppListingId} — awaiting admin review.",
+            "App submission {SubmissionId} created for listing {AppListingId} — awaiting user review.",
             ev.SubmissionId,
             ev.AppListingId
         );

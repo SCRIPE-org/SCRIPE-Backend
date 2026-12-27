@@ -181,7 +181,7 @@ public sealed class ValueTypeHandlerDescriptorTests
         // options come from the server. No "user-select" member exists in
         // that union, so UserReference deliberately reuses this one rather
         // than declaring a type nothing renders; the two types differ in
-        // what the admin catalog calls them and in what they offer, not in
+        // what the user catalog calls them and in what they offer, not in
         // the control that draws them.
         "server-select",
         // Wave 3.4: File, Image and RichText each declare a NEW member of
@@ -300,7 +300,7 @@ public sealed class ValueTypeHandlerDescriptorTests
             // prompt for: whichever shape its control settles into -- a picker
             // over the record's own media, or an uploader that creates the file
             // with the owner pair already set -- nothing in it is a text input
-            // a placeholder could fill, so true would put a field in the admin
+            // a placeholder could fill, so true would put a field in the user
             // catalog that nothing consumes. Same case DateTime's and Rating's
             // entries above exist to catch.
             [CustomFieldValueType.File] = false,
@@ -451,7 +451,7 @@ public sealed class ValueTypeHandlerDescriptorTests
         // extend EntityReferenceValueTypeHandler, so they pick up IEntityTargetedValueTypeHandler
         // whether or not anyone thought about it. That is exactly the "adding the interface to an
         // existing handler" case this table's own doc comment warns about, so it is recorded here
-        // deliberately: an admin CAN pin a File field's target, and that is only harmless because
+        // deliberately: a user CAN pin a File field's target, and that is only harmless because
         // NormalizeTargetEntityTypeKey runs the same single-key media.file allowlist Validate runs
         // at value time. ReferenceTargetPinTests proves both halves. Flipping either of these to
         // false would make the definition gate refuse the one key these types accept.

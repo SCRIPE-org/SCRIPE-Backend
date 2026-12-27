@@ -133,9 +133,9 @@ public sealed class ImportSchemaBundleCommandHandler
                 continue;
             }
 
-            if (group.IsGlobal && (!isPlatformAuthoringContext || !_currentUser.IsSuperAdmin))
+            if (group.IsGlobal && (!isPlatformAuthoringContext || !_currentUser.IsSuperUser))
             {
-                outcomes.Add(Fail(group, _l["customFields.groups.globalRequiresSuperAdmin"]));
+                outcomes.Add(Fail(group, _l["customFields.groups.globalRequiresSuperUser"]));
                 continue;
             }
 

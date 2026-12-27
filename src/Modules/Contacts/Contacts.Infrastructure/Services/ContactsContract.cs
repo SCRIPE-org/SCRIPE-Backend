@@ -16,7 +16,7 @@ namespace Contacts.Infrastructure.Services;
 /// </summary>
 public sealed partial class ContactsContract : IContactsContract
 {
-    private readonly IContactRepository _parties;
+    private readonly IContactRepository _contacts;
     private readonly IPersonProfileRepository _people;
     private readonly IContactRelationshipRepository _relationships;
     private readonly IContactPointRepository _contactPoints;
@@ -24,7 +24,7 @@ public sealed partial class ContactsContract : IContactsContract
     private readonly IContactsUnitOfWork _unitOfWork;
 
     public ContactsContract(
-        IContactRepository parties,
+        IContactRepository contacts,
         IPersonProfileRepository people,
         IContactRelationshipRepository relationships,
         IContactPointRepository contactPoints,
@@ -32,7 +32,7 @@ public sealed partial class ContactsContract : IContactsContract
         IContactsUnitOfWork unitOfWork
     )
     {
-        _parties = parties;
+        _contacts = contacts;
         _people = people;
         _relationships = relationships;
         _contactPoints = contactPoints;
@@ -120,7 +120,7 @@ public sealed partial class ContactsContract : IContactsContract
 
         // 4. Create canonical Contact, PersonProfile, and optional ContactPoint
         var contactId = Guid.NewGuid();
-        var party = new Contact
+        var contact = new Contact
         {
             Id = contactId,
             TenantId = tenantId,
@@ -144,7 +144,7 @@ public sealed partial class ContactsContract : IContactsContract
             IsMinor = isMinor,
         };
 
-        await _parties.AddAsync(party, ct);
+        await _contacts.AddAsync(contact, ct);
         await _people.AddAsync(person, ct);
 
         if (!string.IsNullOrWhiteSpace(phone))
@@ -217,7 +217,7 @@ public sealed partial class ContactsContract : IContactsContract
 
             return Error.Validation(
                 ErrorCodes.QuotaExceeded,
-                "The maximum party profiles limit was reached by a concurrent create."
+                "The maximum contact profiles limit was reached by a concurrent create."
             );
         }
 

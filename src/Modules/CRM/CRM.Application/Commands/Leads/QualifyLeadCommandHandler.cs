@@ -85,7 +85,7 @@ public sealed partial class QualifyLeadCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.leads.qualify")
+            !_currentUser.IsSystemProtectedUser && !_currentUser.HasPermission("crm.leads.qualify")
         )
         {
             return Error.Forbidden(

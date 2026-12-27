@@ -126,7 +126,7 @@ public sealed class RlsSqlServerFixture : IAsyncLifetime
     )
     {
         var user = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithUsername(
                 useMigratorConnection ? "rls-sqlserver-migrator" : "rls-sqlserver-verifier"
             );
@@ -197,7 +197,7 @@ public sealed class RlsSqlServerFixture : IAsyncLifetime
     )
     {
         var user = currentUser
-            ?? FakeCurrentUser.SystemProtectedAdmin().WithUsername("rls-sqlserver-migrator");
+            ?? FakeCurrentUser.SystemProtectedUser().WithUsername("rls-sqlserver-migrator");
         var interceptors = enableBypassInterceptors
             ? RlsFixtureSupport.BuildSqlBypassInterceptors()
             : [];

@@ -10,7 +10,7 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Commissions.GetAllCommissions;
 
 /// <summary>
-/// Returns paginated commissions across all tenants (platform admin).
+/// Returns paginated commissions across all tenants (platform user).
 /// </summary>
 public sealed class GetAllCommissionsQueryHandler
     : IRequestHandler<GetAllCommissionsQuery, Result<PagedResult<CommissionResponse>>>
@@ -56,8 +56,8 @@ public sealed class GetAllCommissionsQueryHandler
             .Select(c => new CommissionResponse(
                 Id: _idEncryption.Encrypt(c.Id),
                 TenantId: _idEncryption.Encrypt(c.TenantId),
-                UserSubscriptionId: c.UserSubscriptionId.HasValue
-                    ? _idEncryption.Encrypt(c.UserSubscriptionId.Value)
+                CustomerAccountSubscriptionId: c.CustomerAccountSubscriptionId.HasValue
+                    ? _idEncryption.Encrypt(c.CustomerAccountSubscriptionId.Value)
                     : null,
                 StripePaymentIntentId: c.StripePaymentIntentId,
                 GrossAmount: c.GrossAmount,

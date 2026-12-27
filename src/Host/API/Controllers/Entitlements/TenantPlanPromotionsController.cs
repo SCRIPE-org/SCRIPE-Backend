@@ -20,7 +20,7 @@ namespace API.Controllers;
 
 /// <summary>
 /// Tenant Plan Promotion management — promo codes for Tier 2 plans.
-/// Admin-only for CRUD. ValidateCode endpoint is rate-limited for end-user access.
+/// User-only for CRUD. ValidateCode endpoint is rate-limited for end-user access.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -28,7 +28,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [API.Filters.Resource("tenant_plan_promotions")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class TenantPlanPromotionsController : ControllerBase
 {
@@ -186,7 +186,7 @@ public class TenantPlanPromotionsController : ControllerBase
     /// </summary>
     [HttpPost("validate")]
     [EnableRateLimiting("Login")] // Extra rate limiting for promo validation
-    [AllowAnonymous] // Override AdminOnly for this endpoint — accessible to end-users
+    [AllowAnonymous] // Override OperationalUserOnly for this endpoint — accessible to end-users
     [ProducesResponseType(typeof(TenantPlanPromotionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

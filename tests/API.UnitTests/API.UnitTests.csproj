@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="..\TestCommon\Authorization\RetiredIdentityContract.cs" Link="Fixtures\RetiredIdentityContract.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -41,4 +42,6 @@
     -->
     <ProjectReference Include="..\..\src\Host\API\API.csproj" />
   </ItemGroup>
+
+  <Import Project="../RetainedMigrations.targets" />
 </Project>

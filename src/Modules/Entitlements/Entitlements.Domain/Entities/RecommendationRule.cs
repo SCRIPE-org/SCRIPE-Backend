@@ -70,7 +70,7 @@ public class RecommendationRule : AuditableEntity<Guid>
     public int Priority { get; set; }
 
     /// <summary>
-    /// If true, this rule is system-seeded and is protected from deletion in the admin UI.
+    /// If true, this rule is system-seeded and is protected from deletion in the user UI.
     /// </summary>
     public bool IsSystem { get; set; }
 

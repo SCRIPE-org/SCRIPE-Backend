@@ -15,7 +15,7 @@ namespace Academy.Infrastructure.DataExchange;
 
 /// <summary>
 /// SCRIPE Data Exchange provider for Academy athletes (<c>academy.athlete</c>).
-/// Child of <c>party.person</c>. Enforces <c>Academy.MaxAthletes</c> quota on insert, mints
+/// Child of <c>contact.person</c>. Enforces <c>Academy.MaxAthletes</c> quota on insert, mints
 /// <c>ATH-xxxxx</c> via <see cref="IAthleteNumberGenerator"/> and 32-byte CSPRNG <c>QrCodeToken</c>,
 /// computes age via <see cref="AgePolicy"/>, applies <see cref="YouthSafeguardingPolicy"/> and FLS
 /// on export, encrypts IDs, and neutralizes CSV formulas via <see cref="CsvFormulaGuard"/>.
@@ -24,7 +24,7 @@ public sealed class AcademyAthleteDataExchangeProvider(
     IAcademyRepository<AcademyAthlete> athleteRepository,
     IAcademyUnitOfWork unitOfWork,
     IAthleteNumberGenerator athleteNumberGenerator,
-    IContactsContract partyContract,
+    IContactsContract contactContract,
     ISportsCoreContract sportsContract,
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
@@ -226,7 +226,7 @@ public sealed class AcademyAthleteDataExchangeProvider(
                 OwningModule: "Academy",
                 DisplayNameEn: "Academy Athletes",
                 DisplayNameAr: "رياضيو الأكاديمية",
-                DescriptionEn: "Import and export Academy athletes linked to PartyKernel and SportsCore.",
+                DescriptionEn: "Import and export Academy athletes linked to Contacts and SportsCore.",
                 DescriptionAr: "استيراد وتصدير بيانات رياضيي الأكاديمية.",
                 RequiredFeatureKey: "Academy.Enabled",
                 ModuleImportFeatureKey: "DataTransfer.Import",
@@ -522,7 +522,7 @@ public sealed class AcademyAthleteDataExchangeProvider(
                 ? null
                 : AcademyDataExchangeHelpers.GetValue(row.Values, "PhoneNumber");
 
-            var partyRes = await partyContract.GetOrCreatePersonContactAsync(
+            var contactRes = await contactContract.GetOrCreatePersonContactAsync(
                 context.TenantId,
                 $"{firstNameEn} {lastNameEn}",
                 firstNameEn,
@@ -533,20 +533,20 @@ public sealed class AcademyAthleteDataExchangeProvider(
                 idempotencyKey: nationalId,
                 ct: context.CancellationToken
             );
-            if (!partyRes.IsSuccess)
+            if (!contactRes.IsSuccess)
             {
                 outcomes.Add(
                     AcademyDataExchangeHelpers.RejectedOutcome(
                         row,
-                        partyRes.Error.Code,
+                        contactRes.Error.Code,
                         "FirstNameEn",
-                        partyRes.Error.Message
+                        contactRes.Error.Message
                     )
                 );
                 continue;
             }
 
-            Guid? guardianPartyId = null;
+            Guid? guardianContactId = null;
             if (isMinor)
             {
                 var guardianName = AcademyDataExchangeHelpers.GetValue(row.Values, "GuardianName")!;
@@ -554,7 +554,7 @@ public sealed class AcademyAthleteDataExchangeProvider(
                     row.Values,
                     "GuardianPhone"
                 )!;
-                var guardianRes = await partyContract.GetOrCreatePersonContactAsync(
+                var guardianRes = await contactContract.GetOrCreatePersonContactAsync(
                     context.TenantId,
                     guardianName,
                     null,
@@ -578,18 +578,18 @@ public sealed class AcademyAthleteDataExchangeProvider(
                     continue;
                 }
 
-                guardianPartyId = guardianRes.Value;
-                await partyContract.EnsureGuardianRelationshipAsync(
+                guardianContactId = guardianRes.Value;
+                await contactContract.EnsureGuardianRelationshipAsync(
                     context.TenantId,
-                    guardianPartyId.Value,
-                    partyRes.Value,
+                    guardianContactId.Value,
+                    contactRes.Value,
                     context.CancellationToken
                 );
             }
 
             var profileRes = await sportsContract.GetOrCreateAthleteProfileAsync(
                 context.TenantId,
-                partyRes.Value,
+                contactRes.Value,
                 context.CancellationToken
             );
             if (!profileRes.IsSuccess)
@@ -616,9 +616,9 @@ public sealed class AcademyAthleteDataExchangeProvider(
             {
                 Id = Guid.NewGuid(),
                 TenantId = context.TenantId,
-                PartyId = partyRes.Value,
+                ContactId = contactRes.Value,
                 AthleteProfileId = profileRes.Value.Id,
-                GuardianPartyId = guardianPartyId,
+                GuardianContactId = guardianContactId,
                 MembershipNumber = assignedNumber,
                 QrCodeToken = GenerateQrCodeToken(),
                 IntakeDate = today,

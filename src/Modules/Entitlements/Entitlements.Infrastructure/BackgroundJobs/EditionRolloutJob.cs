@@ -152,7 +152,7 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
             featureCache,
             publisher,
             tenantInfoResolver,
-            assignedByAdminId: Guid.Empty,
+            assignedByUserId: Guid.Empty,
             ct: ct
         );
     }

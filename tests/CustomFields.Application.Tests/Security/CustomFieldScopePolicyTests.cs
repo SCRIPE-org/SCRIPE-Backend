@@ -66,10 +66,10 @@ public sealed class CustomFieldScopePolicyTests
     }
 
     [Fact]
-    public void ResolveCreateScope_ShouldRejectPlatformScope_WhenSuperAdminIsDrilledIntoTenant()
+    public void ResolveCreateScope_ShouldRejectPlatformScope_WhenSuperUserIsDrilledIntoTenant()
     {
         var tenantId = Guid.NewGuid();
-        ArrangePlatformSuperAdmin(tenantId, tenantId);
+        ArrangePlatformSuperUser(tenantId, tenantId);
 
         var result = _policy.ResolveCreateScope(CustomFieldScope.Global, true);
 
@@ -80,12 +80,12 @@ public sealed class CustomFieldScopePolicyTests
     [Theory]
     [InlineData(CustomFieldScope.PlatformOnly, false)]
     [InlineData(CustomFieldScope.Global, true)]
-    public void ResolveCreateScope_ShouldAcceptExplicitPlatformOwnedScope_OnlyForTrustedPlatformSuperAdmin(
+    public void ResolveCreateScope_ShouldAcceptExplicitPlatformOwnedScope_OnlyForTrustedPlatformSuperUser(
         CustomFieldScope requestedScope,
         bool isGlobal
     )
     {
-        ArrangePlatformSuperAdmin();
+        ArrangePlatformSuperUser();
 
         var result = _policy.ResolveCreateScope(requestedScope, isGlobal);
 
@@ -100,7 +100,7 @@ public sealed class CustomFieldScopePolicyTests
     [Fact]
     public void ResolveCreateScope_ShouldRejectPlatformAuthority_WhenEffectiveTenantIsNotNull()
     {
-        ArrangePlatformSuperAdmin();
+        ArrangePlatformSuperUser();
         _currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
 
         var result = _policy.ResolveCreateScope(CustomFieldScope.PlatformOnly, false);
@@ -116,7 +116,7 @@ public sealed class CustomFieldScopePolicyTests
         bool? isGlobal
     )
     {
-        ArrangePlatformSuperAdmin();
+        ArrangePlatformSuperUser();
 
         var result = _policy.ResolveCreateScope(null, isGlobal);
 
@@ -127,7 +127,7 @@ public sealed class CustomFieldScopePolicyTests
     [Fact]
     public void ResolveCreateScope_ShouldMapLegacyTrueToGlobal_OnlyInTrustedPlatformContext()
     {
-        ArrangePlatformSuperAdmin();
+        ArrangePlatformSuperUser();
 
         var result = _policy.ResolveCreateScope(null, true);
 
@@ -146,7 +146,7 @@ public sealed class CustomFieldScopePolicyTests
         bool? isGlobal
     )
     {
-        ArrangeAuthenticatedActorWithoutTenant(isSuperAdmin: false);
+        ArrangeAuthenticatedActorWithoutTenant(isSuperUser: false);
 
         var result = _policy.ResolveCreateScope(scope, isGlobal);
 
@@ -176,7 +176,7 @@ public sealed class CustomFieldScopePolicyTests
         bool isGlobal
     )
     {
-        ArrangePlatformSuperAdmin();
+        ArrangePlatformSuperUser();
 
         var result = _policy.ResolveCreateScope(scope, isGlobal);
 
@@ -193,7 +193,7 @@ public sealed class CustomFieldScopePolicyTests
         bool isGloballyAvailable
     )
     {
-        ArrangePlatformSuperAdmin();
+        ArrangePlatformSuperUser();
         var entity = new Entity
         {
             TenantId = expectedScope == CustomFieldScope.Tenant ? Guid.NewGuid() : null,
@@ -234,10 +234,10 @@ public sealed class CustomFieldScopePolicyTests
     }
 
     [Fact]
-    public void ResolveExistingScope_ShouldAllowDrilledSuperAdminToManageOnlyTheTenantDefinition()
+    public void ResolveExistingScope_ShouldAllowDrilledSuperUserToManageOnlyTheTenantDefinition()
     {
         var tenantId = Guid.NewGuid();
-        ArrangePlatformSuperAdmin(tenantId, tenantId);
+        ArrangePlatformSuperUser(tenantId, tenantId);
 
         var tenantDecision = _policy.ResolveExistingScope(
             new Entity { TenantId = tenantId, IsGloballyAvailable = false }
@@ -291,29 +291,29 @@ public sealed class CustomFieldScopePolicyTests
         _currentUser.Id.Returns(Guid.NewGuid());
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.ClaimTenantId.Returns(tenantId);
-        _currentUser.IsAdmin.Returns(true);
+        _currentUser.IsOperationalUser.Returns(true);
         _currentUser.HasPermission("custom-fields.update").Returns(true);
         return tenantId;
     }
 
-    private void ArrangePlatformSuperAdmin(Guid? tenantId = null, Guid? contextTenantId = null)
+    private void ArrangePlatformSuperUser(Guid? tenantId = null, Guid? contextTenantId = null)
     {
         _currentUser.IsAuthenticated.Returns(true);
         _currentUser.Id.Returns(Guid.NewGuid());
-        _currentUser.IsAdmin.Returns(true);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsOperationalUser.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
         _currentUser.ContextTenantId.Returns(contextTenantId);
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.HasPermission("custom-fields.update").Returns(true);
     }
 
-    private void ArrangeAuthenticatedActorWithoutTenant(bool isSuperAdmin)
+    private void ArrangeAuthenticatedActorWithoutTenant(bool isSuperUser)
     {
         _currentUser.IsAuthenticated.Returns(true);
         _currentUser.Id.Returns(Guid.NewGuid());
-        _currentUser.IsAdmin.Returns(true);
-        _currentUser.IsSuperAdmin.Returns(isSuperAdmin);
+        _currentUser.IsOperationalUser.Returns(true);
+        _currentUser.IsSuperUser.Returns(isSuperUser);
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
         _currentUser.ContextTenantId.Returns((Guid?)null);
@@ -327,7 +327,7 @@ public sealed class CustomFieldScopePolicyTests
             return new Entity { TenantId = tenantId, IsGloballyAvailable = false };
         }
 
-        ArrangePlatformSuperAdmin();
+        ArrangePlatformSuperUser();
         return new Entity
         {
             TenantId = null,

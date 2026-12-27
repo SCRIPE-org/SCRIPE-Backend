@@ -29,10 +29,10 @@ public sealed partial class UserLandingResolutionService
         MenuAccessEvaluationResult evaluation,
         bool isTenantContext,
         bool enforcedOnly,
-        bool isSuperAdminImmune,
+        bool isSuperUserImmune,
         List<LandingResolutionCandidateTraceDto>? traces,
         Guid? effectiveTenantId = null,
-        Guid? adminId = null,
+        Guid? userId = null,
         bool isImpersonating = false,
         UserLandingResolutionService? telemetryService = null
     )
@@ -51,9 +51,9 @@ public sealed partial class UserLandingResolutionService
             if (!enforcedOnly && role.IsLandingEnforced)
                 continue;
 
-            if (isSuperAdminImmune)
+            if (isSuperUserImmune)
             {
-                traces?.Add(BuildTrace(role, "SkippedImmune", "SuperAdminImmune"));
+                traces?.Add(BuildTrace(role, "SkippedImmune", "SuperUserImmune"));
                 continue;
             }
 
@@ -78,9 +78,9 @@ public sealed partial class UserLandingResolutionService
                     allowHubAndDefault: !enforcedOnly,
                     out var targetResolved,
                     out var failureReason,
-                    isSuperAdminImmune,
+                    isSuperUserImmune,
                     effectiveTenantId,
-                    adminId,
+                    userId,
                     isImpersonating,
                     telemetryService
                 )
@@ -187,7 +187,7 @@ public sealed partial class UserLandingResolutionService
             role.NameEn,
             role.Priority,
             role.TenantId.HasValue,
-            role.IsTenantSuperAdmin,
+            role.IsTenantSuperUser,
             role.DefaultLandingTarget,
             role.IsLandingEnforced,
             outcome,

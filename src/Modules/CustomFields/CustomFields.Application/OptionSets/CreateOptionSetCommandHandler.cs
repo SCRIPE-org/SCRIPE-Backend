@@ -49,11 +49,11 @@ public sealed class CreateOptionSetCommandHandler
         // it, the exact guard CreateFieldGroupCommandHandler uses. A tenant-scoped caller sending
         // IsGlobal=true is either a stale UI or a deliberate attempt to publish a set into every
         // other tenant.
-        if (request.IsGlobal && !_currentUser.IsSuperAdmin)
+        if (request.IsGlobal && !_currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                _l["customFields.optionSets.globalRequiresSuperAdmin"]
+                _l["customFields.optionSets.globalRequiresSuperUser"]
             );
         }
 

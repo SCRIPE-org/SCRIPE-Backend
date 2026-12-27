@@ -19,7 +19,7 @@ namespace CustomFields.Application.FieldVersions;
 /// <para>
 /// WHY THIS EXISTS. <see cref="CreateFieldVersionDraftCommandHandler"/> allows exactly one draft per
 /// definition and refuses a second with the message "A draft already exists for this field. Publish or
-/// discard it first." There was no discard. So the first draft an admin created was permanent: it could
+/// discard it first." There was no discard. So the first draft a user created was permanent: it could
 /// not be edited (nothing writes to a non-published version), and it blocked every future draft of that
 /// field forever. The refusal named a remedy that did not exist, which is the worst shape a dead end
 /// can take — it reads as an instruction.
@@ -158,14 +158,14 @@ public sealed class DiscardFieldVersionDraftCommandHandler
         CancellationToken ct
     )
     {
-        // Super Admin, matching create and publish exactly. Discard is the third verb of one
+        // Super User, matching create and publish exactly. Discard is the third verb of one
         // cross-tenant lifecycle: a draft on a platform-owned field carries every tenant's rules, so
         // abandoning it is as cross-tenant an act as minting it was.
-        if (!_currentUser.IsSuperAdmin)
+        if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Discarding a field version draft requires a Super Admin."
+                "Discarding a field version draft requires a Super User."
             );
         }
 
@@ -214,8 +214,8 @@ public sealed class DiscardFieldVersionDraftCommandHandler
             field.TenantId is null
             && !_currentUser.TenantId.HasValue
             && (
-                _currentUser.IsSystemProtectedAdmin
-                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                _currentUser.IsSystemProtectedUser
+                || (_currentUser.IsSuperUser && _currentUser.ClaimTenantId is null)
             )
                 ? _rlsElevation?.Begin(
                     RlsElevationReason.PlatformCrossTenant,

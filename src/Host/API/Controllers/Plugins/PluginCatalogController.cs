@@ -37,7 +37,7 @@ public class PluginCatalogController(
 {
     /// <summary>Browse published plugins in the catalog. Tenant resolved from JWT.</summary>
     [HttpGet("catalog")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_catalog.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetCatalog(CancellationToken ct)
@@ -53,7 +53,7 @@ public class PluginCatalogController(
 
     /// <summary>Get details of a specific plugin</summary>
     [HttpGet("catalog/{id}")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_catalog.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -70,7 +70,7 @@ public class PluginCatalogController(
 
     /// <summary>List all plugins installed for the current tenant. Tenant resolved from JWT.</summary>
     [HttpGet("installed")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_installed.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetInstalled(CancellationToken ct)
@@ -86,7 +86,7 @@ public class PluginCatalogController(
 
     /// <summary>Install a plugin for a tenant</summary>
     [HttpPost("install")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_catalog.install")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -125,7 +125,7 @@ public class PluginCatalogController(
 
     /// <summary>Uninstall a plugin from the current tenant. Tenant resolved from JWT.</summary>
     [HttpDelete("installed/{installationId}")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_catalog.uninstall")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -153,7 +153,7 @@ public class PluginCatalogController(
 
     /// <summary>Activate a disabled plugin. Tenant resolved from JWT.</summary>
     [HttpPost("installed/{installationId}/activate")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_installed.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -181,7 +181,7 @@ public class PluginCatalogController(
 
     /// <summary>Deactivate an active plugin. Tenant resolved from JWT.</summary>
     [HttpPost("installed/{installationId}/deactivate")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_installed.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -209,7 +209,7 @@ public class PluginCatalogController(
 
     /// <summary>Upgrade a plugin to a new version. Tenant resolved from JWT.</summary>
     [HttpPost("installed/{installationId}/upgrade")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_installed.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -251,7 +251,7 @@ public class PluginCatalogController(
 
     /// <summary>View execution logs for a plugin installation. Tenant resolved from JWT.</summary>
     [HttpGet("installed/{installationId}/logs")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_execution_logs.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -285,7 +285,7 @@ public class PluginCatalogController(
 
     /// <summary>Update settings JSON for an installed plugin</summary>
     [HttpPut("installed/{installationId}/settings")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_installed.manage")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -318,9 +318,9 @@ public class PluginCatalogController(
         return NoContent();
     }
 
-    /// <summary>List all plugin definitions (platform admin registry view)</summary>
+    /// <summary>List all plugin definitions (platform user registry view)</summary>
     [HttpGet("definitions")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_definition.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDefinitions(CancellationToken ct)
@@ -329,9 +329,9 @@ public class PluginCatalogController(
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    /// <summary>Get a specific plugin definition by ID (platform admin detail view)</summary>
+    /// <summary>Get a specific plugin definition by ID (platform user detail view)</summary>
     [HttpGet("definitions/{id}")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_definition.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -346,9 +346,9 @@ public class PluginCatalogController(
         return Ok(result.Value);
     }
 
-    /// <summary>Register a new plugin definition (super admin / platform team only)</summary>
+    /// <summary>Register a new plugin definition (super user / platform team only)</summary>
     [HttpPost("definitions")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_definition.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -397,7 +397,7 @@ public class PluginCatalogController(
 
     /// <summary>Update metadata of an existing plugin definition (platform team only)</summary>
     [HttpPut("definitions/{id}")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_definition.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -438,7 +438,7 @@ public class PluginCatalogController(
 
     /// <summary>Soft-delete a plugin definition — fails if active installations exist (platform team only)</summary>
     [HttpDelete("definitions/{id}")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_definition.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -457,7 +457,7 @@ public class PluginCatalogController(
 
     /// <summary>Publish a plugin definition, making it available in the tenant catalog</summary>
     [HttpPost("definitions/{id}/publish")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_definition.create")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -476,7 +476,7 @@ public class PluginCatalogController(
 
     /// <summary>Deprecate a plugin definition — hides from catalog but existing installs remain</summary>
     [HttpPost("definitions/{id}/deprecate")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("plugins_definition.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

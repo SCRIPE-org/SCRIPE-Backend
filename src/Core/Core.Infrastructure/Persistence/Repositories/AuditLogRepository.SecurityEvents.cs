@@ -33,7 +33,7 @@ public sealed partial class AuditLogRepository
     ];
 
     /// <summary>
-    /// Gets security-relevant audit log entries for a specific user/admin with database-level
+    /// Gets security-relevant audit log entries for a specific principal with database-level
     /// <paramref name="search"/> and <paramref name="category"/> filtering applied prior to pagination.
     /// </summary>
     public async Task<IReadOnlyList<AuditLog>> GetSecurityEventsForUserAsync(
@@ -59,7 +59,7 @@ public sealed partial class AuditLogRepository
     }
 
     /// <summary>
-    /// Gets paginated security-relevant audit log entries for a specific user/admin with database-level
+    /// Gets paginated security-relevant audit log entries for a specific principal with database-level
     /// search, category, and UTC date-range filtering plus total count.
     /// </summary>
     public Task<PagedResult<AuditLog>> GetSecurityEventsForUserPagedAsync(
@@ -85,7 +85,7 @@ public sealed partial class AuditLogRepository
         );
 
     /// <summary>
-    /// Gets paginated security-relevant audit log entries for a specific user/admin with database-level
+    /// Gets paginated security-relevant audit log entries for a specific principal with database-level
     /// search, category, outcome (<c>ALL</c>, <c>SUCCESS</c>, <c>FAILURE</c>), and UTC date-range filtering plus total count.
     /// </summary>
     public async Task<PagedResult<AuditLog>> GetSecurityEventsForUserPagedAsync(

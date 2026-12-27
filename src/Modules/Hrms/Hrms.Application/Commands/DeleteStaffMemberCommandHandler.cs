@@ -73,7 +73,7 @@ public sealed class DeleteStaffMemberCommandHandler
         }
         else if (
             _currentUser is null
-            || !_currentUser.IsSuperAdmin
+            || !_currentUser.IsSuperUser
             || _currentUser.IsPersonalAccessToken
         )
         {

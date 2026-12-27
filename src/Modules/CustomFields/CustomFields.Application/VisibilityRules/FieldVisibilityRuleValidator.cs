@@ -21,7 +21,7 @@ namespace CustomFields.Application.VisibilityRules;
 /// ------------------------------------------------------
 /// Every one of them describes a configuration that cannot be made coherent later. Refusing at save
 /// time instead would produce a record nobody can save, or a rule that silently does nothing — both
-/// worse than refusing the rule when it is written, when the administrator is present and can fix it.
+/// worse than refusing the rule when it is written, when the operator is present and can fix it.
 /// </summary>
 public interface IFieldVisibilityRuleValidator
 {
@@ -92,7 +92,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
         // Tier 1's field-level security already answers on every surface with mutation-tested guards.
         // Accepting them would stand up a second mechanism for one question, with two places to
         // misconfigure and no defined precedence between them. Refused with a message naming the right
-        // tool rather than silently ignored, so an administrator who tries learns where to go.
+        // tool rather than silently ignored, so an operator who tries learns where to go.
         if (ruleType != FieldVisibilityRuleType.Context)
         {
             return Error.Validation(
@@ -103,7 +103,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
 
         // â”€â”€ The payload must be readable â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
-        // Parsed here, once, so the administrator gets the parser's actual reason. A malformed rule
+        // Parsed here, once, so the operator gets the parser's actual reason. A malformed rule
         // that reached storage would HIDE its field (the evaluator's fail-closed policy), which is
         // safe but mystifying — far better to refuse it while someone is looking.
         if (!FieldVisibilityExpression.TryParse(expressionJson, out var expression, out var reason))
@@ -170,7 +170,7 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
         // branches are wrong, so the configuration is refused instead.
         //
         // Global (not caller-scoped) for the same reason Tier 1's mirror check is: the restriction is
-        // held by some other admin's role, not by the one authoring this rule.
+        // held by some other user's role, not by the one authoring this rule.
         //
         // Fails OPEN when the permission resource cannot be resolved -- the ONE guard here that does,
         // because it is the only one depending on a cross-module lookup that can legitimately be

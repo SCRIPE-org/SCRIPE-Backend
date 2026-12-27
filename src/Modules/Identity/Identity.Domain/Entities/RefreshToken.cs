@@ -11,16 +11,16 @@ public class RefreshToken : AuditableEntity<Guid>
     /// <summary>Identifier of the end user that owns this token, if user-scoped.</summary>
     public Guid? CustomerAccountId { get; set; }
 
-    /// <summary>Identifier of the administrator that owns this token, if admin-scoped.</summary>
+    /// <summary>Identifier of the operator that owns this token, if user-scoped.</summary>
     public Guid? UserId { get; set; }
 
-    /// <summary>Denormalized tenant identifier (mirrors owning Admin/CustomerAccount TenantId; null for platform-level admins) for direct Row-Level Security enforcement.</summary>
+    /// <summary>Denormalized tenant identifier (mirrors owning User/CustomerAccount TenantId; null for platform-level users) for direct Row-Level Security enforcement.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>
     /// If set, this token represents an impersonation session.
-    /// Points to the admin who initiated the impersonation.
-    /// Used by StopImpersonation to restore the original admin.
+    /// Points to the user who initiated the impersonation.
+    /// Used by StopImpersonation to restore the original user.
     /// </summary>
     public Guid? ImpersonatorUserId { get; set; }
 
@@ -93,6 +93,6 @@ public class RefreshToken : AuditableEntity<Guid>
     /// <summary>Navigation property to the owning end user, if any.</summary>
     public virtual CustomerAccount? CustomerAccount { get; set; }
 
-    /// <summary>Navigation property to the owning administrator, if any.</summary>
+    /// <summary>Navigation property to the owning operator, if any.</summary>
     public virtual global::Identity.Domain.Entities.User? User { get; set; }
 }

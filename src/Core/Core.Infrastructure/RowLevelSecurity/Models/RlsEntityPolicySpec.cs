@@ -16,7 +16,7 @@ namespace Core.Infrastructure.RowLevelSecurity;
 /// <param name="ParentKeyClrName">Referenced key CLR property name on <paramref name="ParentTableEntityClrName"/> (default <c>Id</c>).</param>
 /// <param name="PlatformEmptyGuidScoped">True for platform infrastructure tables that represent platform scope using <see cref="Guid.Empty"/> instead of <c>NULL</c>.</param>
 /// <param name="AdditionalParentHops">Optional subsequent hops when the immediate parent does not carry <c>TenantId</c> directly (for example, <c>AppSubmission -&gt; AppListing -&gt; DeveloperProfile</c>).</param>
-/// <param name="SecondaryParent">Optional alternative parent hop for dual-owner identity child tables (for example, <c>ExternalLogin</c> belonging to either <c>Admin</c> or <c>User</c>).</param>
+/// <param name="SecondaryParent">Optional alternative parent hop for dual-owner identity child tables (for example, <c>ExternalLogin</c> belonging to either <c>User</c> or <c>User</c>).</param>
 /// <param name="AllowPlatformScope">True when platform-scoped operators without drill-down may access child rows (for example, marketplace review moderation).</param>
 /// <param name="Notes">Optional architectural rationale or audit note.</param>
 /// <param name="InheritParentGlobalRead">For <see cref="RlsTableTier.ChildParentScoped"/> tables whose parent allows global/published reads, controls whether the child inherits read visibility on global/published parent rows (default <c>true</c>; set <c>false</c> for private child records such as <c>RetentionExecution</c>, <c>AppSubmission</c>, and <c>AppReviewTask</c>).</param>

@@ -1237,7 +1237,7 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>
         }
 
         // Commands that declare an explicit IdempotencyKey property are handled by their module's
-        // transactional idempotency store (e.g., CRM, Venue, Finance, PartyKernel, WorkManagement, Entitlements).
+        // transactional idempotency store (e.g., CRM, Venue, Finance, Contacts, WorkManagement, Entitlements).
         return RequestMetadata.IdempotencyKeyProperty is not null;
     }
 

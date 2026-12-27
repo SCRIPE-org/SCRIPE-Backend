@@ -22,7 +22,7 @@ internal static class PipelineCommandResolutionHelper
         }
 
         if (
-            !currentUser.IsSystemProtectedAdmin
+            !currentUser.IsSystemProtectedUser
             && !currentUser.HasPermission("crm.pipelines.manage")
         )
         {

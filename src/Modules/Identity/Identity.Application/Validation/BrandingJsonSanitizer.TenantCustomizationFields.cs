@@ -17,8 +17,8 @@ public static partial class BrandingJsonSanitizer
         string? loginBrandingJson,
         string? dashboardThemeJson,
         string? allowedLayoutsJson,
-        bool? allowAdminThemeOverride,
-        string? allowedAdminSettingsJson,
+        bool? allowUserThemeOverride,
+        string? allowedUserSettingsJson,
         string? draftBrandingJson,
         string? draftDashboardThemeJson,
         string? loginTextOverridesJson,
@@ -147,31 +147,31 @@ public static partial class BrandingJsonSanitizer
         // Validate legacy allowlist first (if supplied) so invalid payloads always fail closed;
         // when the typed allowlist is also supplied, it takes precedence and mirrors to both columns.
         if (
-            ValidateAndApplyAllowedAdminSettingsJson(
-                allowedAdminSettingsJson,
-                nameof(settings.AllowedAdminSettingsJson),
+            ValidateAndApplyAllowedUserSettingsJson(
+                allowedUserSettingsJson,
+                nameof(settings.AllowedUserSettingsJson),
                 5000,
                 v =>
                 {
-                    settings.AllowedAdminSettingsJson = v;
+                    settings.AllowedUserSettingsJson = v;
                     settings.AllowedUserPreferencePathsJson = v;
                 }
             ) is
-            { } allowedAdminErr
+            { } allowedUserErr
         )
         {
-            return allowedAdminErr;
+            return allowedUserErr;
         }
 
         if (
-            ValidateAndApplyAllowedAdminSettingsJson(
+            ValidateAndApplyAllowedUserSettingsJson(
                 allowedUserPreferencePathsJson,
                 nameof(settings.AllowedUserPreferencePathsJson),
                 5000,
                 v =>
                 {
                     settings.AllowedUserPreferencePathsJson = v;
-                    settings.AllowedAdminSettingsJson = v;
+                    settings.AllowedUserSettingsJson = v;
                 }
             ) is
             { } allowedPathsErr
@@ -183,12 +183,12 @@ public static partial class BrandingJsonSanitizer
         if (allowUserPreferenceOverride.HasValue)
         {
             settings.AllowUserPreferenceOverride = allowUserPreferenceOverride.Value;
-            settings.AllowAdminThemeOverride = allowUserPreferenceOverride.Value;
+            settings.AllowUserThemeOverride = allowUserPreferenceOverride.Value;
         }
-        else if (allowAdminThemeOverride.HasValue)
+        else if (allowUserThemeOverride.HasValue)
         {
-            settings.AllowAdminThemeOverride = allowAdminThemeOverride.Value;
-            settings.AllowUserPreferenceOverride = allowAdminThemeOverride.Value;
+            settings.AllowUserThemeOverride = allowUserThemeOverride.Value;
+            settings.AllowUserPreferenceOverride = allowUserThemeOverride.Value;
         }
 
         if (termsOfServiceUrl != null)

@@ -18,7 +18,7 @@ namespace CustomFields.Application.ValueTypes;
 ///
 /// <para>
 /// FIRST, THE ALLOWLIST IS A SECURITY DECISION, AND ONLY CODE CAN OWN IT. Pinning-by-configuration
-/// puts the target type in data an admin types into a definition, which means the set of legal targets
+/// puts the target type in data a user types into a definition, which means the set of legal targets
 /// is whatever passed validation that day. It would then be perfectly possible to define a "Reviewer"
 /// field pointing at <c>identity.theme</c> — a shared marketplace catalog row with NO tenant scoping
 /// whatsoever, whose existence check answers "this row exists" without ever answering "in your tenant".
@@ -65,23 +65,23 @@ namespace CustomFields.Application.ValueTypes;
 /// </para>
 ///
 /// <list type="bullet">
-///   <item><c>identity.admin</c> — <c>Admin.TenantId</c> is NULLABLE and a platform super admin has
-///         none, so an admin row can sit outside every tenant filter. Admitting it would mean the
+///   <item><c>identity.user</c> — <c>User.TenantId</c> is NULLABLE and a platform super user has
+///         none, so a user row can sit outside every tenant filter. Admitting it would mean the
 ///         existence gate could approve a reference to a row that is not in the caller's tenant at all,
 ///         which is the single property a reference target must never have. Admitting it later requires
-///         a tenant-bound existence path for admins first, not a one-line addition here.
+///         a tenant-bound existence path for users first, not a one-line addition here.
 ///         <para>
 ///         AND THAT PREREQUISITE IS STILL OPEN, despite what Wave 4.2 may look like from the outside.
-///         <c>identity.admin</c> now HAS a record picker — <c>IdentityUserLookupProvider</c> — and that
+///         <c>identity.user</c> now HAS a record picker — <c>IdentityUserLookupProvider</c> — and that
 ///         path is tenant-bound in exactly the way this exclusion asks for: the lookup registry
-///         resolves <c>admins.view</c>'s effective scope and drops platform-owned rows for a tenant
+///         resolves <c>users.view</c>'s effective scope and drops platform-owned rows for a tenant
 ///         caller, on the paged path and the by-id path alike. The gate this exclusion turns on is a
 ///         DIFFERENT one. <see cref="IEntityReadAuthorizer"/> resolves the target through
 ///         <see cref="IEntityExistenceRegistry"/> with <c>tenantId: null</c> and leans on the ambient EF
 ///         filter, which is <c>TenantId == null || TenantId == CurrentTenantId</c> — so it still admits
 ///         a platform-owned row to every tenant. Until that gate excludes platform rows the way the
-///         lookup seam does, adding <c>identity.admin</c> here would let a caller who somehow holds a
-///         platform admin's id WRITE a reference to it, even though no picker would have offered it and
+///         lookup seam does, adding <c>identity.user</c> here would let a caller who somehow holds a
+///         platform user's id WRITE a reference to it, even though no picker would have offered it and
 ///         the resolve endpoint would refuse to name it back. The existence of a picker is not the
 ///         prerequisite; a tenant-bound existence path is.
 ///         </para></item>
@@ -121,7 +121,7 @@ public sealed class UserReferenceValueTypeHandler : EntityReferenceValueTypeHand
     /// <c>FieldConfig["type"]</c>: a user picker IS a server-backed searchable select, and there is no
     /// "user-select" member in that union to point at. Inventing one here would be the exact
     /// "declare a type nothing renders" trap the module's own Descriptor conventions warn against —
-    /// so the two types differ in what the admin catalog CALLS them, and in what they will offer,
+    /// so the two types differ in what the user catalog CALLS them, and in what they will offer,
     /// not in the control that draws them.
     /// </summary>
     public override ValueTypeDescriptor Descriptor =>

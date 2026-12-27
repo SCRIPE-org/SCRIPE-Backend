@@ -52,7 +52,7 @@ public class OnboardingController : ControllerBase
     /// with their options and visibility conditions in ONE payload, so the wizard evaluates
     /// all branching client-side with zero refetch.
     ///
-    /// Category-scoped (admin/preview): pass categoryId to get only that category's questions.
+    /// Category-scoped (user/preview): pass categoryId to get only that category's questions.
     /// Pass full=false with no categoryId to get the legacy globals-only (Q1) payload.
     /// </summary>
     [HttpGet("flow")]

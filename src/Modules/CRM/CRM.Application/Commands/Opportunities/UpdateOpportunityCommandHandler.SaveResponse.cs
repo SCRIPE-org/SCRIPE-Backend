@@ -7,75 +7,75 @@ using CRM.Domain.Entities;
 namespace CRM.Application.Commands.Opportunities;
 
 /// <summary>
-/// Account/party link resolution and response persistence helpers for <see cref="UpdateOpportunityCommandHandler"/>.
+/// Account/contact link resolution and response persistence helpers for <see cref="UpdateOpportunityCommandHandler"/>.
 /// </summary>
 public sealed partial class UpdateOpportunityCommandHandler
 {
     private async Task<(
         Guid? AccountId,
-        Guid? PartyId,
+        Guid? CanonicalContactId,
         Error? Error
-    )> ResolveAccountAndPartyLinksAsync(
+    )> ResolveAccountAndContactLinksAsync(
         UpdateOpportunityCommand request,
         CrmOpportunity opportunity,
-        bool requiresPartyInCurrentStage,
+        bool requiresContactInCurrentStage,
         Guid tenantId,
         CancellationToken ct
     )
     {
-        Guid? newPartyId = opportunity.PartyId;
-        if (request.PartyId != null)
+        Guid? newContactId = opportunity.CanonicalContactId;
+        if (request.CanonicalContactId != null)
         {
-            if (string.IsNullOrWhiteSpace(request.PartyId))
+            if (string.IsNullOrWhiteSpace(request.CanonicalContactId))
             {
-                if (requiresPartyInCurrentStage)
+                if (requiresContactInCurrentStage)
                 {
                     return (
                         null,
                         null,
                         Error.Validation(
-                            "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                            "CRM_OPPORTUNITY_CONTACT_REQUIRED",
                             "Cannot remove Customer Account or Contact link once an opportunity has reached a stage requiring a verified Customer Account or Contact."
                         )
                     );
                 }
-                newPartyId = null;
+                newContactId = null;
             }
             else
             {
-                var decryptedParty = _idEncryption.TryDecrypt(request.PartyId);
-                if (!decryptedParty.HasValue || decryptedParty.Value == Guid.Empty)
+                var decryptedContact = _idEncryption.TryDecrypt(request.CanonicalContactId);
+                if (!decryptedContact.HasValue || decryptedContact.Value == Guid.Empty)
                 {
                     return (
                         null,
                         null,
                         Error.Validation(
-                            "CRM_INVALID_PARTY_ID",
-                            "The specified party ID is invalid."
+                            "CRM_INVALID_CONTACT_ID",
+                            "The specified contact ID is invalid."
                         )
                     );
                 }
 
-                if (_partyReadService != null)
+                if (_contactReadService != null)
                 {
-                    var verifiedParty =
-                        await CRM.Application.Common.CrmReferenceValidationHelper.ResolveTenantPartyAsync(
+                    var verifiedContact =
+                        await CRM.Application.Common.CrmReferenceValidationHelper.ResolveTenantContactAsync(
                             tenantId,
-                            decryptedParty.Value,
-                            _partyReadService,
-                            _accountPartyRefRepository,
+                            decryptedContact.Value,
+                            _contactReadService,
+                            _accountContactRefRepository,
                             null,
                             ct
                         );
-                    if (verifiedParty.IsFailure)
+                    if (verifiedContact.IsFailure)
                     {
-                        return (null, null, verifiedParty.Error);
+                        return (null, null, verifiedContact.Error);
                     }
-                    newPartyId = verifiedParty.Value;
+                    newContactId = verifiedContact.Value;
                 }
                 else
                 {
-                    newPartyId = decryptedParty.Value;
+                    newContactId = decryptedContact.Value;
                 }
             }
         }
@@ -85,13 +85,13 @@ public sealed partial class UpdateOpportunityCommandHandler
         {
             if (string.IsNullOrWhiteSpace(request.AccountId))
             {
-                if (requiresPartyInCurrentStage && opportunity.AccountId.HasValue)
+                if (requiresContactInCurrentStage && opportunity.AccountId.HasValue)
                 {
                     return (
                         null,
                         null,
                         Error.Validation(
-                            "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                            "CRM_OPPORTUNITY_CONTACT_REQUIRED",
                             "Cannot remove Account link once an opportunity has reached a stage requiring a verified Customer Account or Contact."
                         )
                     );
@@ -113,7 +113,7 @@ public sealed partial class UpdateOpportunityCommandHandler
                     );
                 }
 
-                var accountRef = await _accountPartyRefRepository.GetByIdAsync(
+                var accountRef = await _accountContactRefRepository.GetByIdAsync(
                     decryptedAcc.Value,
                     ct
                 );
@@ -130,14 +130,14 @@ public sealed partial class UpdateOpportunityCommandHandler
                 }
 
                 newAccountId = accountRef.Id;
-                if (!newPartyId.HasValue && accountRef.PartyId != Guid.Empty)
+                if (!newContactId.HasValue && accountRef.CanonicalContactId != Guid.Empty)
                 {
-                    newPartyId = accountRef.PartyId;
+                    newContactId = accountRef.CanonicalContactId;
                 }
             }
         }
 
-        return (newAccountId, newPartyId, null);
+        return (newAccountId, newContactId, null);
     }
 
     private async Task<Result<CrmOpportunityDto>> FinalizeUpdateResponseAsync(
@@ -203,14 +203,14 @@ public sealed partial class UpdateOpportunityCommandHandler
         return dto;
     }
 
-    private async Task EnsureOpportunityPartyCorrelationIfMissingAsync(
+    private async Task EnsureOpportunityContactCorrelationIfMissingAsync(
         Guid tenantId,
         Guid opportunityId,
-        Guid? partyId,
+        Guid? canonicalContactId,
         CancellationToken ct
     )
     {
-        if (!partyId.HasValue)
+        if (!canonicalContactId.HasValue)
         {
             return;
         }
@@ -218,21 +218,21 @@ public sealed partial class UpdateOpportunityCommandHandler
         var hasOppCorrelation = await _correlationRepository.ExistsAsync(
             "crm.opportunity",
             opportunityId,
-            partyId.Value,
-            "OpportunityPartyLink",
+            canonicalContactId.Value,
+            "OpportunityContactLink",
             ct
         );
 
         if (!hasOppCorrelation)
         {
-            var oppCorrelation = new CrmPartyOperationCorrelation
+            var oppCorrelation = new CrmContactOperationCorrelation
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 CrmEntityType = "crm.opportunity",
                 CrmEntityId = opportunityId,
-                PartyId = partyId.Value,
-                CorrelationKind = "OpportunityPartyLink",
+                CanonicalContactId = canonicalContactId.Value,
+                CorrelationKind = "OpportunityContactLink",
                 CorrelatedAtUtc = DateTime.UtcNow,
             };
             await _correlationRepository.AddAsync(oppCorrelation, ct);

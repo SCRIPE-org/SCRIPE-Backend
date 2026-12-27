@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Identity.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for AdminPasskey records.
+/// Entity Framework configuration defining tables, database indexes, maximum string lengths, decimal precisions, and foreign key relations for UserPasskey records.
 /// </summary>
 public class UserPasskeyConfiguration : IEntityTypeConfiguration<UserPasskey>
 {
@@ -31,7 +31,7 @@ public class UserPasskeyConfiguration : IEntityTypeConfiguration<UserPasskey>
         // Active-only uniqueness for CredentialId is configured per provider in IdentityDbContext.Indexes.cs
         // so soft-deleted passkeys never block re-registration of the same authenticator credential (PK-01).
 
-        // Index for admin lookups (list passkeys, exclude during registration)
+        // Index for user lookups (list passkeys, exclude during registration)
         builder.HasIndex(p => p.UserId);
         builder.HasIndex(p => p.TenantId).HasDatabaseName("IX_user_passkeys_tenant_id");
 

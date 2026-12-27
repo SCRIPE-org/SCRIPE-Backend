@@ -165,20 +165,20 @@ public sealed partial class CalculatePriceQuoteCommandHandler
 
         var pricingRequest = new PricingRequest(
             offering.Id,
-            parsed.PartyId,
+            parsed.ContactId,
             request.Quantity,
             new TimeInterval(request.RequestedStartUtc, request.RequestedEndUtc),
             parsed.CurrencyCode,
             _clock.UtcNow
         );
         var agreements = (
-            await _agreements.GetByPartyAndOfferingAsync(parsed.PartyId, offering.Id, ct)
+            await _agreements.GetByContactAndOfferingAsync(parsed.ContactId, offering.Id, ct)
         )
             .Where(rate => !rate.IsDeleted)
             .Select(rate => new CandidateAgreementRate(
                 rate.Id,
                 rate.OfferingId,
-                rate.PartyId,
+                rate.ContactId,
                 rate.UnitPrice,
                 rate.CurrencyCode,
                 rate.EffectiveFromUtc,

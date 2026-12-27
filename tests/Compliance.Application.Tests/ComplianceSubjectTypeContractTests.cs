@@ -13,6 +13,7 @@ using NSubstitute;
 using Xunit;
 using CoreSubjectType = Core.Application.Abstractions.Compliance.SubjectType;
 using DomainSubjectType = Compliance.Domain.Enums.SubjectType;
+using TestCommon.Authorization;
 
 namespace Compliance.Application.Tests;
 
@@ -52,9 +53,9 @@ public sealed class ComplianceSubjectTypeContractTests
     }
 
     [Theory]
-    [InlineData("Admin")]
-    [InlineData("admin")]
-    public void SubmitDsrRequest_RejectsLegacyAdminSubjectTypeWireName(string legacyName)
+    [InlineData(RetiredIdentityContract.SubjectType)]
+    [InlineData(RetiredIdentityContract.PrincipalType)]
+    public void SubmitDsrRequest_RejectsRetiredSubjectTypeWireName(string legacyName)
     {
         var json =
             $$"""{"requestType":"Export","regulationCode":"GDPR","requesterNotes":null,"subjectId":null,"subjectEmail":null,"subjectType":"{{legacyName}}"}""";
@@ -68,7 +69,7 @@ public sealed class ComplianceSubjectTypeContractTests
     [InlineData(true, DomainSubjectType.CustomerAccount)]
     [InlineData(false, DomainSubjectType.User)]
     public async Task DownloadExport_RefusesCrossSubjectTypeSelfServiceAccess(
-        bool callerIsAdmin,
+        bool callerIsOperationalUser,
         DomainSubjectType dsrSubjectType
     )
     {
@@ -97,7 +98,7 @@ public sealed class ComplianceSubjectTypeContractTests
         var caller = Substitute.For<ICurrentUser>();
         caller.IsAuthenticated.Returns(true);
         caller.Id.Returns(subjectId);
-        caller.IsAdmin.Returns(callerIsAdmin);
+        caller.IsOperationalUser.Returns(callerIsOperationalUser);
         caller.TenantId.Returns(tenantId);
         caller.EffectiveTenantId.Returns(tenantId);
         caller.ClaimTenantId.Returns(tenantId);

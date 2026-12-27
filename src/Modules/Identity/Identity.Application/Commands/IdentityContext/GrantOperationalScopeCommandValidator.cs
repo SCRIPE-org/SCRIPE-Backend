@@ -13,7 +13,7 @@ public sealed class GrantOperationalScopeCommandValidator
     /// </summary>
     public GrantOperationalScopeCommandValidator()
     {
-        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
         RuleFor(v => v.TargetId).NotEmpty();
         RuleFor(v => v.Reason).MaximumLength(200).When(v => v.Reason != null);
     }

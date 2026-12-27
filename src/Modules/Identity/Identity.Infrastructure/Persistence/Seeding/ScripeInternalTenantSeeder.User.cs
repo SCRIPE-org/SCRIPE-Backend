@@ -9,17 +9,17 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Bootstrap administrator provisioning and role-assignment partial for
+/// Bootstrap operator provisioning and role-assignment partial for
 /// <see cref="ScripeInternalTenantSeeder"/>.
 /// </summary>
 public static partial class ScripeInternalTenantSeeder
 {
-    private const string EmailEnvVar = "SCRIPE_TENANT_ADMIN_EMAIL";
-    private const string EmailConfigKey = "SeedDatabase:ScripeTenantAdminEmail";
-    private const string PasswordEnvVar = "SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD";
-    private const string PasswordConfigKey = "SeedDatabase:ScripeTenantAdminInitialPassword";
+    private const string EmailEnvVar = "SCRIPE_TENANT_USER_EMAIL";
+    private const string EmailConfigKey = "SeedDatabase:ScripeTenantUserEmail";
+    private const string PasswordEnvVar = "SCRIPE_TENANT_USER_INITIAL_PASSWORD";
+    private const string PasswordConfigKey = "SeedDatabase:ScripeTenantUserInitialPassword";
 
-    private static async Task<Guid> EnsureBootstrapAdminAsync(
+    private static async Task<Guid> EnsureBootstrapUserAsync(
         IdentityDbContext context,
         Guid scripeTenantId,
         IPasswordHasher passwordHasher,
@@ -29,22 +29,22 @@ public static partial class ScripeInternalTenantSeeder
         CancellationToken ct
     )
     {
-        var existingAdmin = await context
+        var existingUser = await context
             .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(
                 a =>
                     a.TenantId == scripeTenantId
                     && (
-                        a.Username == InternalTenantConstants.ScripeTenantAdminUsername
-                        || (a.IsProtected && a.IsLastSuperAdminInTenant)
+                        a.Username == InternalTenantConstants.ScripeTenantUsername
+                        || (a.IsProtected && a.IsLastSuperUserInTenant)
                     ),
                 ct
             );
 
-        if (existingAdmin is not null)
+        if (existingUser is not null)
         {
-            return existingAdmin.Id;
+            return existingUser.Id;
         }
 
         var email = await ResolveAndValidateDistinctEmailAsync(context, configuration, ct);
@@ -54,38 +54,38 @@ public static partial class ScripeInternalTenantSeeder
                 hostEnvironment,
                 PasswordEnvVar,
                 PasswordConfigKey,
-                "SCRIPE internal tenant admin"
+                "SCRIPE internal tenant user"
             );
 
-        var newAdmin = new global::Identity.Domain.Entities.User
+        var newUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            Username = InternalTenantConstants.ScripeTenantAdminUsername,
+            Username = InternalTenantConstants.ScripeTenantUsername,
             Email = email,
             PasswordHash = passwordHasher.Hash(initialPassword),
             MustChangePassword = mustChangePassword,
             FirstName = "SCRIPE",
-            LastName = "Admin",
+            LastName = "User",
             TenantId = scripeTenantId,
-            IsSuperAdmin = false,
+            IsSuperUser = false,
             IsProtected = true,
-            IsLastSuperAdminInTenant = true,
+            IsLastSuperUserInTenant = true,
             IsActive = true,
             IsDeleted = false,
             IsAccountActivated = true,
             CreatedAt = DateTime.UtcNow,
         };
 
-        await context.Users.AddAsync(newAdmin, ct);
+        await context.Users.AddAsync(newUser, ct);
         await SaveAndClearAsync(context, ct);
 
         logger.LogInformation(
-            "Provisioned SCRIPE internal tenant bootstrap admin '{Username}' (Id={Id}, MustChangePassword={MustChangePassword})",
-            newAdmin.Username,
-            newAdmin.Id,
-            newAdmin.MustChangePassword
+            "Provisioned SCRIPE internal tenant bootstrap user '{Username}' (Id={Id}, MustChangePassword={MustChangePassword})",
+            newUser.Username,
+            newUser.Id,
+            newUser.MustChangePassword
         );
-        return newAdmin.Id;
+        return newUser.Id;
     }
 
     private static async Task<string> ResolveAndValidateDistinctEmailAsync(
@@ -101,41 +101,41 @@ public static partial class ScripeInternalTenantSeeder
         );
 
         var email = BootstrapCredentialPolicy.NormalizeAndValidateEmail(
-            configuredEmail ?? InternalTenantConstants.DefaultScripeTenantAdminEmail,
+            configuredEmail ?? InternalTenantConstants.DefaultScripeTenantUserEmail,
             $"'{EmailEnvVar}' / '{EmailConfigKey}'"
         );
 
         if (
             string.Equals(
                 email,
-                InternalTenantConstants.PlatformSuperAdminEmail,
+                InternalTenantConstants.PlatformSuperUserEmail,
                 StringComparison.OrdinalIgnoreCase
             )
         )
         {
             throw new InvalidOperationException(
-                $"SCRIPE internal tenant admin email cannot match platform root superadmin email '{InternalTenantConstants.PlatformSuperAdminEmail}'."
+                $"SCRIPE internal tenant user email cannot match platform root superadmin email '{InternalTenantConstants.PlatformSuperUserEmail}'."
             );
         }
 
-        var collidesWithPlatformAdmin = await context
+        var collidesWithPlatformUser = await context
             .Users.IgnoreQueryFilters()
             .AnyAsync(a => a.TenantId == null && a.Email.ToLower() == email, ct);
 
-        if (collidesWithPlatformAdmin)
+        if (collidesWithPlatformUser)
         {
             throw new InvalidOperationException(
-                "SCRIPE internal tenant admin email cannot match any existing platform-level administrator email."
+                "SCRIPE internal tenant user email cannot match any existing platform-level operator email."
             );
         }
 
         return email;
     }
 
-    private static async Task EnsureAdminRoleAssignmentAsync(
+    private static async Task EnsureUserRoleAssignmentAsync(
         IdentityDbContext context,
         Guid scripeTenantId,
-        Guid adminId,
+        Guid userId,
         Guid roleId,
         ILogger logger,
         CancellationToken ct
@@ -144,7 +144,7 @@ public static partial class ScripeInternalTenantSeeder
         var existingLink = await context
             .UserRoles.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
-                ar => ar.UserId == adminId && ar.RoleId == roleId && ar.TenantId == scripeTenantId,
+                ar => ar.UserId == userId && ar.RoleId == roleId && ar.TenantId == scripeTenantId,
                 ct
             );
 
@@ -154,7 +154,7 @@ public static partial class ScripeInternalTenantSeeder
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     RoleId = roleId,
                     TenantId = scripeTenantId,
                     InheritToChildren = true,
@@ -167,9 +167,9 @@ public static partial class ScripeInternalTenantSeeder
             await SaveAndClearAsync(context, ct);
 
             logger.LogInformation(
-                "Assigned role {RoleId} to SCRIPE internal tenant admin {AdminId}",
+                "Assigned role {RoleId} to SCRIPE internal tenant user {UserId}",
                 roleId,
-                adminId
+                userId
             );
             return;
         }

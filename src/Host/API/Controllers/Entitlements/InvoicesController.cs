@@ -19,7 +19,7 @@ namespace API.Controllers;
 
 /// <summary>
 /// Invoice and payment transaction management — part of the Entitlements module.
-/// Provides read-only access to billing history for admins and super admins.
+/// Provides read-only access to billing history for users and super users.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -27,7 +27,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [API.Filters.Resource("invoices")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class InvoicesController : ControllerBase
 {
@@ -40,7 +40,7 @@ public class InvoicesController : ControllerBase
 
     /// <summary>
     /// Get paginated list of invoices.
-    /// Super admins can omit tenantId to view all invoices across all tenants.
+    /// Super users can omit tenantId to view all invoices across all tenants.
     /// </summary>
     [HttpGet]
     [PermissionRequired("invoices.view")]
@@ -120,7 +120,7 @@ public class InvoicesController : ControllerBase
     }
 
     /// <summary>
-    /// Send (or re-send) an invoice email to the tenant admin with PDF attachment.
+    /// Send (or re-send) an invoice email to the tenant user with PDF attachment.
     /// </summary>
     [HttpPost("{id}/send-email")]
     [PermissionRequired("invoices.manage")]

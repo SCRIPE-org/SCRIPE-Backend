@@ -125,7 +125,7 @@ public static class EnrollmentCommercialHelper
             enrollment.BillingStatus.ToString(),
             enrollment.FinanceInvoiceReference,
             enrollment.Notes,
-            enrollment.PayerPartyId,
+            enrollment.PayerContactId,
             enrollment.TrialId,
             athlete?.DateOfBirth,
             athlete != null ? AgePolicy.ExactAge(athlete.DateOfBirth, today) : null,

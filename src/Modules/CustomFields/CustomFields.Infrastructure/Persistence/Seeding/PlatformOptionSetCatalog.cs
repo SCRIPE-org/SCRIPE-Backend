@@ -6,7 +6,7 @@ namespace CustomFields.Infrastructure.Persistence.Seeding;
 /// <param name="Key">The standard's own code. This is the identity that survives every revision.</param>
 /// <param name="SortOrder">
 /// Zero-based position. Assigned by the catalog rather than left to the reader, because a select
-/// that renders in a different order on every provider is a bug an admin cannot diagnose.
+/// that renders in a different order on every provider is a bug a user cannot diagnose.
 /// </param>
 /// <summary>
 /// Represents the PlatformOptionSetItemSpec type.
@@ -26,7 +26,7 @@ public sealed record PlatformOptionSetItemSpec(
 /// </param>
 /// <param name="Description">
 /// Carries the source, licence and revision. The seeder rewrites it whenever the vendored revision
-/// moves, so an administrator can read which CLDR release produced the list they are looking at
+/// moves, so an operator can read which CLDR release produced the list they are looking at
 /// without opening the repository -- and so the revision is recorded somewhere the database itself
 /// can be queried for.
 /// </param>

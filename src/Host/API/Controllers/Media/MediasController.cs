@@ -22,7 +22,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Media")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class MediasController : ControllerBase
 {

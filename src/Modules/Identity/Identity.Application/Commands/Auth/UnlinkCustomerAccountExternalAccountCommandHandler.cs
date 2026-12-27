@@ -26,12 +26,12 @@ public sealed class UnlinkCustomerAccountExternalAccountCommandHandler(
         if (login is null || login.CustomerAccountId != request.CustomerAccountId)
             return Error.NotFound("External login not found or does not belong to you");
 
-        var user = await customerAccountRepository.GetByIdAsync(request.CustomerAccountId, ct);
-        if (user is null)
+        var customerAccount = await customerAccountRepository.GetByIdAsync(request.CustomerAccountId, ct);
+        if (customerAccount is null)
             return Error.NotFound("Customer account not found");
 
-        var hasPassword = !string.IsNullOrWhiteSpace(user.PasswordHash);
-        var hasPhoneOtp = user.IsPhoneVerified && !string.IsNullOrWhiteSpace(user.PhoneNumber);
+        var hasPassword = !string.IsNullOrWhiteSpace(customerAccount.PasswordHash);
+        var hasPhoneOtp = customerAccount.IsPhoneVerified && !string.IsNullOrWhiteSpace(customerAccount.PhoneNumber);
         var linkCount = await externalLoginRepo.CountByCustomerAccountIdAsync(
             request.CustomerAccountId,
             ct

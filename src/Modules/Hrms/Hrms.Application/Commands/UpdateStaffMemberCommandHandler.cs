@@ -21,7 +21,7 @@ public sealed partial class UpdateStaffMemberCommandHandler
     private readonly IDistributedLock? _linkLocks;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
-    private readonly IUserReader _adminReader;
+    private readonly IUserReader _userReader;
     private readonly ICustomerAccountReader _customerAccountReader;
     private readonly IBranchReader _branchReader;
     private readonly IDepartmentReader _departmentReader;
@@ -37,7 +37,7 @@ public sealed partial class UpdateStaffMemberCommandHandler
         IStaffMemberRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        IUserReader adminReader,
+        IUserReader userReader,
         ICustomerAccountReader customerAccountReader,
         IBranchReader branchReader,
         IDepartmentReader departmentReader,
@@ -55,7 +55,7 @@ public sealed partial class UpdateStaffMemberCommandHandler
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _linkLocks = linkLocks;
-        _adminReader = adminReader;
+        _userReader = userReader;
         _customerAccountReader = customerAccountReader;
         _branchReader = branchReader;
         _departmentReader = departmentReader;
@@ -98,7 +98,7 @@ public sealed partial class UpdateStaffMemberCommandHandler
         }
         else if (
             _currentUser is null
-            || !_currentUser.IsSuperAdmin
+            || !_currentUser.IsSuperUser
             || _currentUser.IsPersonalAccessToken
         )
         {

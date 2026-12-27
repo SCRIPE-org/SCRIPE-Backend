@@ -29,10 +29,10 @@ public class ErrorTests
     [Fact]
     public void NotFound_WithCodeAndMessage_ShouldSetCorrectType()
     {
-        var error = Error.NotFound("ADMIN_NOT_FOUND", "Admin not found");
+        var error = Error.NotFound("USER_NOT_FOUND", "User not found");
 
-        error.Code.Should().Be("ADMIN_NOT_FOUND");
-        error.Message.Should().Be("Admin not found");
+        error.Code.Should().Be("USER_NOT_FOUND");
+        error.Message.Should().Be("User not found");
         error.Type.Should().Be(ErrorType.NotFound);
     }
 
@@ -89,9 +89,9 @@ public class ErrorTests
     public void NotFound_EntityWithId_ShouldFormatMessage()
     {
         var id = Guid.NewGuid();
-        var error = Error.NotFound("Admin", id);
+        var error = Error.NotFound("User", id);
 
-        error.Code.Should().Be("Admin.NotFound");
+        error.Code.Should().Be("User.NotFound");
         error.Message.Should().Contain(id.ToString());
         error.Type.Should().Be(ErrorType.NotFound);
     }

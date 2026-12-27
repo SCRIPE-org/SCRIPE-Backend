@@ -39,7 +39,7 @@ public sealed class HrmsAttendanceDataExchangeTests
         user.TenantId.Returns(tenantId);
         user.EffectiveTenantId.Returns(tenantId);
         user.IsAuthenticated.Returns(true);
-        user.IsSystemProtectedAdmin.Returns(isSystemProtected);
+        user.IsSystemProtectedUser.Returns(isSystemProtected);
         user.CanAccessTenant(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>() == tenantId);
         return user;
     }

@@ -330,13 +330,13 @@ public sealed class UserGroupBulkAuthorizationTests
             )
             .Returns(([restrictingGroup], 1));
         repository
-            .GetGroupsForAdminAsync(memberId, Arg.Any<CancellationToken>())
+            .GetGroupsForUserAsync(memberId, Arg.Any<CancellationToken>())
             .Returns([restrictingGroup]);
 
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(memberId);
         user.TenantId.Returns(TenantId);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.HasPermissionForTenant("user_groups.delete", TenantId).Returns(true);
         user.HasPermissionForTenant("user_groups.update", TenantId).Returns(true);
 
@@ -447,8 +447,8 @@ public sealed class UserGroupBulkAuthorizationTests
         };
         repository.GetByIdWithDetailsAsync(GroupId, Arg.Any<CancellationToken>()).Returns(group);
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .GetWithRolesAsync(callerId, Arg.Any<CancellationToken>())
             .Returns(
                 new Identity.Domain.Entities.User
@@ -472,7 +472,7 @@ public sealed class UserGroupBulkAuthorizationTests
                     ],
                 }
             );
-        adminRepo
+        userRepo
             .GetWithRolesAsync(memberId, Arg.Any<CancellationToken>())
             .Returns(
                 new Identity.Domain.Entities.User
@@ -499,7 +499,7 @@ public sealed class UserGroupBulkAuthorizationTests
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(callerId);
         user.TenantId.Returns(TenantId);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.HasPermissionForTenant("user_groups.delete", TenantId).Returns(true);
         user.HasPermissionForTenant("users.delete", TenantId).Returns(true);
 
@@ -509,7 +509,7 @@ public sealed class UserGroupBulkAuthorizationTests
             featureChecker,
             user,
             CreateLocalizer(),
-            adminRepo,
+            userRepo,
             dataScopeService: dataScope
         );
 

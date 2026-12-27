@@ -14,7 +14,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
-namespace Identity.Application.Tests.Queries.Admin;
+namespace Identity.Application.Tests.Queries.User;
 
 /// <summary>
 /// Unit tests verifying tenant-context parity and cross-tenant boundaries for
@@ -22,27 +22,27 @@ namespace Identity.Application.Tests.Queries.Admin;
 /// </summary>
 public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
 {
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly MemoryCache _cache = new(new MemoryCacheOptions());
-    private readonly IUserSecurityService _adminSecurityService =
+    private readonly IUserSecurityService _userSecurityService =
         Substitute.For<IUserSecurityService>();
-    private readonly IAdminPermissionCache _permissionCache =
-        Substitute.For<IAdminPermissionCache>();
+    private readonly IUserPermissionCache _permissionCache =
+        Substitute.For<IUserPermissionCache>();
     private readonly GetCurrentPrincipalQueryHandler _handler;
 
     public GetCurrentPrincipalQueryHandlerTests()
     {
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _handler = new GetCurrentPrincipalQueryHandler(
-            _adminRepository,
+            _userRepository,
             _currentUser,
             _mapper,
             _localizer,
             _cache,
-            _adminSecurityService,
+            _userSecurityService,
             _permissionCache
         );
     }
@@ -50,25 +50,25 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
     public void Dispose() => _cache.Dispose();
 
     [Fact]
-    public async Task Handle_TenantAdminDrillingDownIntoChildTenant_SucceedsUsingHomeClaimTenantId()
+    public async Task Handle_TenantUserDrillingDownIntoChildTenant_SucceedsUsingHomeClaimTenantId()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var childTenantId = Guid.NewGuid();
 
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _currentUser.ClaimTenantId.Returns(homeTenantId);
         _currentUser.ContextTenantId.Returns(childTenantId);
         _currentUser.TenantId.Returns(childTenantId);
         _currentUser.IsMembershipContext.Returns(false);
 
-        var admin = CreateActiveAdmin(adminId, homeTenantId, isSuperAdmin: true);
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _adminSecurityService
-            .ExtractTokenData(admin)
+        var user = CreateActiveUser(userId, homeTenantId, isSuperUser: true);
+        _userRepository.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _userSecurityService
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
-                    ["SUPER_ADMIN"],
+                    ["SUPER_USER"],
                     ["users.view", "tenants.drill_down"],
                     homeTenantId,
                     $"/{homeTenantId}/",
@@ -78,30 +78,30 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                 )
             );
         _mapper
-            .Map<UserResponse>(admin)
-            .Returns(CreateMappedResponse(adminId, homeTenantId, isSuperAdmin: true));
+            .Map<UserResponse>(user)
+            .Returns(CreateMappedResponse(userId, homeTenantId, isSuperUser: true));
 
         var result = await _handler.Handle(new GetCurrentPrincipalQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.IsSuperAdmin.Should().BeTrue();
+        result.Value.IsSuperUser.Should().BeTrue();
         result.Value.Permissions.Should().Equal(["users.view", "tenants.drill_down"]);
     }
 
     [Fact]
     public async Task Handle_CrossTenantForgedClaimTenantId_ReturnsUnauthorized()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var foreignTenantId = Guid.NewGuid();
 
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _currentUser.ClaimTenantId.Returns(foreignTenantId);
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.TenantId.Returns(foreignTenantId);
 
-        var admin = CreateActiveAdmin(adminId, homeTenantId, isSuperAdmin: false);
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var user = CreateActiveUser(userId, homeTenantId, isSuperUser: false);
+        _userRepository.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var result = await _handler.Handle(new GetCurrentPrincipalQuery(), CancellationToken.None);
 
@@ -111,20 +111,20 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Handle_TenantClaimTargetingPlatformAdmin_ReturnsUnauthorized()
+    public async Task Handle_TenantClaimTargetingPlatformUser_ReturnsUnauthorized()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
 
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _currentUser.ClaimTenantId.Returns(tenantId);
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.TenantId.Returns(tenantId);
 
-        var platformAdmin = CreateActiveAdmin(adminId, tenantId: null, isSuperAdmin: true);
-        _adminRepository
-            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(platformAdmin);
+        var platformUser = CreateActiveUser(userId, tenantId: null, isSuperUser: true);
+        _userRepository
+            .GetWithRolesAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(platformUser);
 
         var result = await _handler.Handle(new GetCurrentPrincipalQuery(), CancellationToken.None);
 
@@ -134,13 +134,13 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Handle_StandingMembershipContext_IsolatesCacheAndScopesPermissionsAndSuperAdmin()
+    public async Task Handle_StandingMembershipContext_IsolatesCacheAndScopesPermissionsAndSuperUser()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var partnerTenantId = Guid.NewGuid();
 
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _currentUser.ClaimTenantId.Returns(homeTenantId);
         _currentUser.ContextTenantId.Returns(partnerTenantId);
         _currentUser.TenantId.Returns(partnerTenantId);
@@ -148,13 +148,13 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         _currentUser.Permissions.Returns(["crm.leads.view"]);
         _currentUser.RestrictedFields.Returns(new Dictionary<string, List<string>>());
 
-        var admin = CreateActiveAdmin(adminId, homeTenantId, isSuperAdmin: true);
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _adminSecurityService
-            .ExtractTokenData(admin)
+        var user = CreateActiveUser(userId, homeTenantId, isSuperUser: true);
+        _userRepository.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _userSecurityService
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
-                    ["SUPER_ADMIN"],
+                    ["SUPER_USER"],
                     ["users.view", "roles.manage"],
                     homeTenantId,
                     null,
@@ -164,8 +164,8 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                 )
             );
         _mapper
-            .Map<UserResponse>(admin)
-            .Returns(CreateMappedResponse(adminId, homeTenantId, isSuperAdmin: true));
+            .Map<UserResponse>(user)
+            .Returns(CreateMappedResponse(userId, homeTenantId, isSuperUser: true));
 
         var membershipResult = await _handler.Handle(
             new GetCurrentPrincipalQuery(),
@@ -173,7 +173,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         );
 
         membershipResult.IsSuccess.Should().BeTrue();
-        membershipResult.Value.IsSuperAdmin.Should().BeFalse();
+        membershipResult.Value.IsSuperUser.Should().BeFalse();
         membershipResult.Value.Permissions.Should().Equal(["crm.leads.view"]);
 
         // Switching to drill-down on the same target tenant ID must not hit the membership cache entry.
@@ -184,27 +184,42 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         );
 
         drillDownResult.IsSuccess.Should().BeTrue();
-        drillDownResult.Value.IsSuperAdmin.Should().BeTrue();
+        drillDownResult.Value.IsSuperUser.Should().BeTrue();
         drillDownResult.Value.Permissions.Should().Equal(["users.view", "roles.manage"]);
     }
 
     [Fact]
     public async Task Handle_PatCaller_IsolatesPermissionsAndCacheAndDoesNotPrimeHomeCache()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
-        var admin = CreateActiveAdmin(adminId, homeTenantId, isSuperAdmin: true);
+        var user = CreateActiveUser(userId, homeTenantId, isSuperUser: true);
 
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _mapper
-            .Map<UserResponse>(admin)
-            .Returns(CreateMappedResponse(adminId, homeTenantId, isSuperAdmin: true));
-        _adminSecurityService
-            .ExtractTokenData(admin)
+        _userRepository.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        var homeProfile = CreateMappedResponse(userId, homeTenantId, isSuperUser: true) with
+        {
+            Roles =
+            [
+                new UserRoleResponse(
+                    RoleId: "home-role",
+                    RoleNameEn: "Tenant owner",
+                    RoleNameAr: "مالك المستأجر",
+                    RoleCode: "TENANT_SUPER_USER",
+                    TenantId: homeTenantId.ToString("N"),
+                    TenantName: "Home Club",
+                    InheritToChildren: true,
+                    ExpiresAt: null,
+                    IsTenantSuperUser: true
+                ),
+            ],
+        };
+        _mapper.Map<UserResponse>(user).Returns(homeProfile);
+        _userSecurityService
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
-                    Roles: ["SUPER_ADMIN"],
-                    Permissions: ["admins.manage", "crm.leads.view"],
+                    Roles: ["SUPER_USER"],
+                    Permissions: ["users.manage", "crm.leads.view"],
                     TenantId: homeTenantId,
                     HierarchyPath: null,
                     RestrictedFields: new Dictionary<string, List<string>>(
@@ -216,11 +231,11 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                     PermissionScopes: new Dictionary<string, string>(
                         StringComparer.OrdinalIgnoreCase
                     ),
-                    IsSystemProtectedAdmin: false
+                    IsSystemProtectedUser: false
                 )
             );
 
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _currentUser.ClaimTenantId.Returns(homeTenantId);
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.TenantId.Returns(homeTenantId);
@@ -234,7 +249,8 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         );
 
         firstPatResult.IsSuccess.Should().BeTrue();
-        firstPatResult.Value.IsSuperAdmin.Should().BeFalse();
+        firstPatResult.Value.IsSuperUser.Should().BeFalse();
+        firstPatResult.Value.Roles.Should().BeEmpty();
         firstPatResult.Value.Permissions.Should().Equal(["crm.leads.view"]);
         firstPatResult.Value.RestrictedFields.Should().ContainKey("crm.leads");
         _permissionCache
@@ -249,23 +265,30 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
             );
 
         // Second PAT with broader scope must NOT reuse the narrow PAT cached principal.
-        _currentUser.Permissions.Returns(new[] { "admins.manage" });
+        _currentUser.Permissions.Returns(new[] { "users.manage" });
         var secondPatResult = await _handler.Handle(
             new GetCurrentPrincipalQuery(),
             CancellationToken.None
         );
         secondPatResult.IsSuccess.Should().BeTrue();
-        secondPatResult.Value.Permissions.Should().Equal(["admins.manage"]);
+        secondPatResult.Value.Permissions.Should().Equal(["users.manage"]);
+        secondPatResult.Value.Roles.Should().BeEmpty();
+
+        // A subsequent home session still receives its own role metadata.
+        _currentUser.IsPersonalAccessToken.Returns(false);
+        var homeResult = await _handler.Handle(new GetCurrentPrincipalQuery(), CancellationToken.None);
+        homeResult.IsSuccess.Should().BeTrue();
+        homeResult.Value.Roles.Should().Equal([homeProfile.Roles[0]]);
     }
 
     [Fact]
     public async Task Handle_WhenTokenDataRestrictedFieldsEmpty_DoesNotFallBackToStaleValues()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
-        var admin = CreateActiveAdmin(adminId, homeTenantId, isSuperAdmin: false);
+        var user = CreateActiveUser(userId, homeTenantId, isSuperUser: false);
 
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _currentUser.ClaimTenantId.Returns(homeTenantId);
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.TenantId.Returns(homeTenantId);
@@ -278,8 +301,8 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
             }
         );
 
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        var mappedWithStale = CreateMappedResponse(adminId, homeTenantId, isSuperAdmin: false) with
+        _userRepository.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        var mappedWithStale = CreateMappedResponse(userId, homeTenantId, isSuperUser: false) with
         {
             RestrictedFields = new Dictionary<string, List<string>>(
                 StringComparer.OrdinalIgnoreCase
@@ -288,9 +311,9 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                 ["users"] = ["staleMappedField"],
             },
         };
-        _mapper.Map<UserResponse>(admin).Returns(mappedWithStale);
-        _adminSecurityService
-            .ExtractTokenData(admin)
+        _mapper.Map<UserResponse>(user).Returns(mappedWithStale);
+        _userSecurityService
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
                     Roles: ["CRM_MANAGER"],
@@ -303,7 +326,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                     PermissionScopes: new Dictionary<string, string>(
                         StringComparer.OrdinalIgnoreCase
                     ),
-                    IsSystemProtectedAdmin: false
+                    IsSystemProtectedUser: false
                 )
             );
 
@@ -316,23 +339,23 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
     [Fact]
     public async Task Handle_PrincipalResponseCacheHelperInvalidation_ForcesFreshReload()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
-        var admin = CreateActiveAdmin(adminId, homeTenantId, isSuperAdmin: false);
+        var user = CreateActiveUser(userId, homeTenantId, isSuperUser: false);
 
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _currentUser.ClaimTenantId.Returns(homeTenantId);
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.TenantId.Returns(homeTenantId);
         _currentUser.IsMembershipContext.Returns(false);
         _currentUser.IsPersonalAccessToken.Returns(false);
 
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepository.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _mapper
-            .Map<UserResponse>(admin)
-            .Returns(CreateMappedResponse(adminId, homeTenantId, isSuperAdmin: false));
-        _adminSecurityService
-            .ExtractTokenData(admin)
+            .Map<UserResponse>(user)
+            .Returns(CreateMappedResponse(userId, homeTenantId, isSuperUser: false));
+        _userSecurityService
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
                     Roles: ["VIEWER"],
@@ -341,7 +364,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                     HierarchyPath: null,
                     RestrictedFields: new Dictionary<string, List<string>>(),
                     PermissionScopes: new Dictionary<string, string>(),
-                    IsSystemProtectedAdmin: false
+                    IsSystemProtectedUser: false
                 ),
                 new TokenGenerationModel(
                     Roles: ["EDITOR"],
@@ -350,7 +373,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                     HierarchyPath: null,
                     RestrictedFields: new Dictionary<string, List<string>>(),
                     PermissionScopes: new Dictionary<string, string>(),
-                    IsSystemProtectedAdmin: false
+                    IsSystemProtectedUser: false
                 )
             );
 
@@ -363,7 +386,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         cached.IsSuccess.Should().BeTrue();
         cached.Value.Permissions.Should().Equal(["users.view"]);
 
-        Identity.Application.Services.PrincipalResponseCacheHelper.InvalidateAdmin(_cache, adminId);
+        Identity.Application.Services.PrincipalResponseCacheHelper.InvalidateUser(_cache, userId);
 
         var reloaded = await _handler.Handle(
             new GetCurrentPrincipalQuery(),
@@ -373,30 +396,30 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         reloaded.Value.Permissions.Should().Equal(["users.view", "users.update"]);
 
         Identity.Application.Services.PrincipalResponseCacheHelper.InvalidateAll(_cache);
-        await _adminRepository.Received(2).GetWithRolesAsync(adminId, Arg.Any<CancellationToken>());
+        await _userRepository.Received(2).GetWithRolesAsync(userId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_StandingMembershipContext_ReplacesHomeRolesWithSwitchedMembershipRoles()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
-        var admin = CreateActiveAdmin(adminId, homeTenantId, isSuperAdmin: false);
+        var user = CreateActiveUser(userId, homeTenantId, isSuperUser: false);
 
         var mappedWithHomeRoles = CreateMappedResponse(
-            adminId,
+            userId,
             homeTenantId,
-            isSuperAdmin: false
+            isSuperUser: false
         ) with
         {
             Roles =
             [
                 new UserRoleResponse(
                     RoleId: Guid.NewGuid().ToString("N"),
-                    RoleNameEn: "Home Super Admin",
+                    RoleNameEn: "Home Super User",
                     RoleNameAr: "مدير",
-                    RoleCode: "HOME_SUPER_ADMIN",
+                    RoleCode: "HOME_SUPER_USER",
                     TenantId: homeTenantId.ToString("N"),
                     TenantName: "Home Club",
                     InheritToChildren: false,
@@ -405,23 +428,23 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
             ],
         };
 
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _mapper.Map<UserResponse>(admin).Returns(mappedWithHomeRoles);
-        _adminSecurityService
-            .ExtractTokenData(admin)
+        _userRepository.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _mapper.Map<UserResponse>(user).Returns(mappedWithHomeRoles);
+        _userSecurityService
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
-                    Roles: ["HOME_SUPER_ADMIN"],
-                    Permissions: ["admins.manage"],
+                    Roles: ["HOME_SUPER_USER"],
+                    Permissions: ["users.manage"],
                     TenantId: homeTenantId,
                     HierarchyPath: null,
                     RestrictedFields: new Dictionary<string, List<string>>(),
                     PermissionScopes: new Dictionary<string, string>(),
-                    IsSystemProtectedAdmin: false
+                    IsSystemProtectedUser: false
                 )
             );
 
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _currentUser.ClaimTenantId.Returns(homeTenantId);
         _currentUser.ContextTenantId.Returns(targetTenantId);
         _currentUser.TenantId.Returns(targetTenantId);
@@ -434,48 +457,48 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         var result = await _handler.Handle(new GetCurrentPrincipalQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.IsSuperAdmin.Should().BeFalse();
+        result.Value.IsSuperUser.Should().BeFalse();
         result.Value.Roles.Select(r => r.RoleCode).Should().Equal(["CRM_REP"]);
-        result.Value.Roles.Select(r => r.RoleCode).Should().NotContain("HOME_SUPER_ADMIN");
+        result.Value.Roles.Select(r => r.RoleCode).Should().NotContain("HOME_SUPER_USER");
         result.Value.Roles.Single().Priority.Should().Be(999);
     }
 
     [Fact]
-    public async Task Handle_WhenRealAdminPermissionCacheInvalidatesAdminOrByRole_EvictsVersionedPrincipalCacheEndToEnd()
+    public async Task Handle_WhenRealUserPermissionCacheInvalidatesUserOrByRole_EvictsVersionedPrincipalCacheEndToEnd()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
-        var admin = CreateActiveAdmin(adminId, homeTenantId, isSuperAdmin: false);
+        var user = CreateActiveUser(userId, homeTenantId, isSuperUser: false);
 
         using var sharedMemoryCache = new MemoryCache(new MemoryCacheOptions());
-        var realPermissionCache = new AdminPermissionCache(
+        var realPermissionCache = new UserPermissionCache(
             sharedMemoryCache,
             Substitute.For<IServiceProvider>(),
-            NullLogger<AdminPermissionCache>.Instance
+            NullLogger<UserPermissionCache>.Instance
         );
         var handler = new GetCurrentPrincipalQueryHandler(
-            _adminRepository,
+            _userRepository,
             _currentUser,
             _mapper,
             _localizer,
             sharedMemoryCache,
-            _adminSecurityService,
+            _userSecurityService,
             realPermissionCache
         );
 
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _currentUser.ClaimTenantId.Returns(homeTenantId);
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.TenantId.Returns(homeTenantId);
         _currentUser.IsMembershipContext.Returns(false);
         _currentUser.IsPersonalAccessToken.Returns(false);
 
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepository.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _mapper
-            .Map<UserResponse>(admin)
-            .Returns(CreateMappedResponse(adminId, homeTenantId, isSuperAdmin: false));
-        _adminSecurityService
-            .ExtractTokenData(admin)
+            .Map<UserResponse>(user)
+            .Returns(CreateMappedResponse(userId, homeTenantId, isSuperUser: false));
+        _userSecurityService
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
                     Roles: ["CRM_REP"],
@@ -484,7 +507,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                     HierarchyPath: null,
                     RestrictedFields: new Dictionary<string, List<string>>(),
                     PermissionScopes: new Dictionary<string, string>(),
-                    IsSystemProtectedAdmin: false
+                    IsSystemProtectedUser: false
                 ),
                 new TokenGenerationModel(
                     Roles: ["CRM_MANAGER"],
@@ -496,7 +519,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                         ["crm.opportunities"] = ["margin"],
                     },
                     PermissionScopes: new Dictionary<string, string>(),
-                    IsSystemProtectedAdmin: false
+                    IsSystemProtectedUser: false
                 ),
                 new TokenGenerationModel(
                     Roles: ["AUDITOR"],
@@ -505,7 +528,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                     HierarchyPath: null,
                     RestrictedFields: new Dictionary<string, List<string>>(),
                     PermissionScopes: new Dictionary<string, string>(),
-                    IsSystemProtectedAdmin: false
+                    IsSystemProtectedUser: false
                 )
             );
 
@@ -521,19 +544,19 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         stillCached.IsSuccess.Should().BeTrue();
         stillCached.Value.Permissions.Should().Equal(["crm.leads.view"]);
 
-        // Admin-specific invalidation bumps admin stamp inside the same shared MemoryCache.
-        realPermissionCache.InvalidateAdmin(adminId);
-        var afterAdminInvalidate = await handler.Handle(
+        // User-specific invalidation bumps user stamp inside the same shared MemoryCache.
+        realPermissionCache.InvalidateUser(userId);
+        var afterUserInvalidate = await handler.Handle(
             new GetCurrentPrincipalQuery(),
             CancellationToken.None
         );
-        afterAdminInvalidate.IsSuccess.Should().BeTrue();
-        afterAdminInvalidate
+        afterUserInvalidate.IsSuccess.Should().BeTrue();
+        afterUserInvalidate
             .Value.Permissions.Should()
             .Equal(["crm.leads.view", "crm.opportunities.approve"]);
-        afterAdminInvalidate.Value.RestrictedFields.Should().ContainKey("crm.opportunities");
+        afterUserInvalidate.Value.RestrictedFields.Should().ContainKey("crm.opportunities");
 
-        // Role-wide invalidation bumps global stamp and evicts every admin principal entry.
+        // Role-wide invalidation bumps global stamp and evicts every user principal entry.
         realPermissionCache.InvalidateByRole(Guid.NewGuid());
         var afterRoleInvalidate = await handler.Handle(
             new GetCurrentPrincipalQuery(),
@@ -542,23 +565,23 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         afterRoleInvalidate.IsSuccess.Should().BeTrue();
         afterRoleInvalidate.Value.Permissions.Should().Equal(["audit.view"]);
         afterRoleInvalidate.Value.RestrictedFields.Should().BeEmpty();
-        await _adminRepository.Received(3).GetWithRolesAsync(adminId, Arg.Any<CancellationToken>());
+        await _userRepository.Received(3).GetWithRolesAsync(userId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_StandingMembershipContext_InvalidatesOnRestrictedFieldsRolesOrPermissionsChange_AndHitsOnReorderedEquivalentInputs()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var partnerTenantId = Guid.NewGuid();
-        var admin = CreateActiveAdmin(adminId, homeTenantId, isSuperAdmin: false);
+        var user = CreateActiveUser(userId, homeTenantId, isSuperUser: false);
 
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepository.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _mapper
-            .Map<UserResponse>(admin)
-            .Returns(CreateMappedResponse(adminId, homeTenantId, isSuperAdmin: false));
-        _adminSecurityService
-            .ExtractTokenData(admin)
+            .Map<UserResponse>(user)
+            .Returns(CreateMappedResponse(userId, homeTenantId, isSuperUser: false));
+        _userSecurityService
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
                     Roles: ["HOME_VIEWER"],
@@ -571,12 +594,12 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
                     PermissionScopes: new Dictionary<string, string>(
                         StringComparer.OrdinalIgnoreCase
                     ),
-                    IsSystemProtectedAdmin: false
+                    IsSystemProtectedUser: false
                 )
             );
 
-        // Keep admin, tenant, hierarchy, impersonation, and membership mode completely fixed across all calls.
-        _currentUser.Id.Returns(adminId);
+        // Keep user, tenant, hierarchy, impersonation, and membership mode completely fixed across all calls.
+        _currentUser.Id.Returns(userId);
         _currentUser.ClaimTenantId.Returns(homeTenantId);
         _currentUser.ContextTenantId.Returns(partnerTenantId);
         _currentUser.TenantId.Returns(partnerTenantId);
@@ -669,21 +692,21 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         reorderedHit.Value.Should().BeEquivalentTo(canonicalSeed.Value);
 
         // 5 unique fingerprints triggered 5 DB loads; call #6 hit cache.
-        await _adminRepository.Received(5).GetWithRolesAsync(adminId, Arg.Any<CancellationToken>());
+        await _userRepository.Received(5).GetWithRolesAsync(userId, Arg.Any<CancellationToken>());
     }
 
-    private static Identity.Domain.Entities.User CreateActiveAdmin(
-        Guid adminId,
+    private static Identity.Domain.Entities.User CreateActiveUser(
+        Guid userId,
         Guid? tenantId,
-        bool isSuperAdmin
+        bool isSuperUser
     ) =>
         new()
         {
-            Id = adminId,
+            Id = userId,
             Username = "principal-test",
             Email = "principal@test.local",
             TenantId = tenantId,
-            IsSuperAdmin = isSuperAdmin,
+            IsSuperUser = isSuperUser,
             IsActive = true,
             IsAccountActivated = true,
             Tenant = tenantId.HasValue
@@ -698,12 +721,12 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         };
 
     private static UserResponse CreateMappedResponse(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
-        bool isSuperAdmin
+        bool isSuperUser
     ) =>
         new(
-            Id: adminId.ToString("N"),
+            Id: userId.ToString("N"),
             Username: "principal-test",
             FirstName: "Test",
             LastName: "Principal",
@@ -719,7 +742,7 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
             Permissions: [],
             TenantId: tenantId?.ToString("N"),
             TenantName: tenantId.HasValue ? "Home Club" : null,
-            IsSuperAdmin: isSuperAdmin,
+            IsSuperUser: isSuperUser,
             IsProtected: false,
             IsAccountActivated: true,
             MustChangePassword: false

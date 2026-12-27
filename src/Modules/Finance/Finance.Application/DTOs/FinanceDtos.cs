@@ -22,8 +22,8 @@ public sealed record PaymentLineAttributionResponse(
 /// Request payload to issue a Finance-owned customer invoice.
 /// </summary>
 public sealed record IssueCustomerInvoiceRequest(
-    string CustomerPartyId,
-    string PayerPartyId,
+    string CustomerContactId,
+    string PayerContactId,
     string? ReservationId,
     string? PriceSnapshotId,
     string? SchedulableResourceId,
@@ -45,7 +45,7 @@ public sealed record IssueCustomerInvoiceRequest(
 /// Request payload to record an external or manual payment fact.
 /// </summary>
 public sealed record RecordExternalPaymentRequest(
-    string PayerPartyId,
+    string PayerContactId,
     string? ReservationId,
     string? SchedulableResourceId,
     string? FacilityResourceProfileId,

@@ -60,20 +60,20 @@ public sealed class BackfillFieldGroupStableKeysCommandHandler
         CancellationToken ct
     )
     {
-        // Defence in depth: the endpoint is [PermissionRequired] + [AdminOnly], and a cross-tenant
+        // Defence in depth: the endpoint is [PermissionRequired] + [OperationalUserOnly], and a cross-tenant
         // one-shot data operation re-checks server-side authority anyway -- the same idiom every prior
         // ops command in this module uses, and the reason ReconcileEntityFieldValuesQueryHandler had
         // to be retrofitted with one.
         if (
             !(
-                _currentUser.IsSystemProtectedAdmin
-                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                _currentUser.IsSystemProtectedUser
+                || (_currentUser.IsSuperUser && _currentUser.ClaimTenantId is null)
             )
         )
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                _l["customFields.backfill.forbiddenNotSuperAdmin"]
+                _l["customFields.backfill.forbiddenNotSuperUser"]
             );
         }
 

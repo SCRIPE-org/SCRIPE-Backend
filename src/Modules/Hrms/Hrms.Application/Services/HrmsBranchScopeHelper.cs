@@ -13,7 +13,7 @@ public static partial class HrmsBranchScopeHelper
 
     public static bool IsTenantWideBypass(ICurrentUser? currentUser) =>
         currentUser is not null
-        && currentUser.IsSystemProtectedAdmin
+        && currentUser.IsSystemProtectedUser
         && !currentUser.IsPersonalAccessToken;
 
     /// <summary>

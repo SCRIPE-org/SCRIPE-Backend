@@ -24,7 +24,7 @@ namespace API.Controllers.SportsCore;
 [BelongsToModule("SportsCore")]
 [Resource("sports-core.sports")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class SportsController : ControllerBase
 {

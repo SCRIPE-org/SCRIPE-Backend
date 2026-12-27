@@ -52,7 +52,7 @@ public sealed class RemoveDealContactRoleCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.opportunities.update")
             && !_currentUser.HasPermission("crm.opportunities.stage")
         )
@@ -81,7 +81,7 @@ public sealed class RemoveDealContactRoleCommandHandler
         if (
             _currentUser.Id.HasValue
             && _currentUser.Id.Value != Guid.Empty
-            && !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.IsSystemProtectedUser
         )
         {
             var canModify = await _visibilityPolicy.CanPerformActionOnRecordAsync(

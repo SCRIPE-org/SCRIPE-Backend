@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -38,75 +39,63 @@ public sealed class AccountPrincipalContextResolver : IAccountPrincipalContextRe
 
     /// <inheritdoc />
     public Task<AccountPrincipalContextDto> ResolveAsync(
-        global::Identity.Domain.Entities.User admin,
+        global::Identity.Domain.Entities.User user,
         CancellationToken ct = default
-    ) => ResolveAsync(admin, prefetchedMemberships: null, ct);
+    ) => ResolveAsync(user, prefetchedMemberships: null, ct);
 
     /// <inheritdoc />
     public async Task<AccountPrincipalContextDto> ResolveAsync(
-        global::Identity.Domain.Entities.User admin,
+        global::Identity.Domain.Entities.User user,
         IReadOnlyList<UserClubMembershipReadModel>? prefetchedMemberships,
         CancellationToken ct = default
     )
     {
-        var isPlatformAdmin = !admin.TenantId.HasValue || admin.TenantId.Value == Guid.Empty;
-        var principalKind = isPlatformAdmin ? "PlatformAdmin" : "TenantUser";
+        var isPlatformUser = !user.TenantId.HasValue || user.TenantId.Value == Guid.Empty;
+        var principalKind = isPlatformUser ? "PlatformUser" : "TenantUser";
 
-        var hasPlatformSuperRole =
-            isPlatformAdmin
-            && admin.UserRoles.Any(ar =>
-                ar.Role is { IsSystem: true }
-                && !ar.Role.TenantId.HasValue
-                && ar.Role.Code.Contains("SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
-            );
-
-        var isSuperAdmin =
-            admin.IsSuperAdmin
-            || admin.IsProtected
-            || hasPlatformSuperRole
-            || (isPlatformAdmin && _currentUser.IsSuperAdmin);
-
-        var hasStandingRootAuthority =
-            isPlatformAdmin && (admin.IsSuperAdmin || admin.IsProtected || hasPlatformSuperRole);
+        // Account protection and standing ownership restrict destructive actions.
+        // Neither is a grant of privilege to the active session.
+        var isSuperUser = user.IsSuperUser && !IsScopedSession(_currentUser);
+        var hasStandingRootAuthority = isPlatformUser && isSuperUser;
 
         var memberships =
             prefetchedMemberships
-            ?? await _sovereignRepo.GetClubMembershipsAsync(admin.Id, ct)
+            ?? await _sovereignRepo.GetClubMembershipsAsync(user.Id, ct)
             ?? [];
 
-        Guid? activeTenantGuid = isPlatformAdmin
+        Guid? activeTenantGuid = isPlatformUser
             ? null
             : (
                 _currentUser.IsMembershipContext
                 && _currentUser.EffectiveTenantId is { } effTenantId
                 && effTenantId != Guid.Empty
                     ? effTenantId
-                    : admin.TenantId
+                    : user.TenantId
             );
         var activeMembership = activeTenantGuid.HasValue
             ? memberships.FirstOrDefault(m => m.TenantId == activeTenantGuid.Value)
                 ?? memberships.FirstOrDefault(m => m.IsPrimary)
             : null;
 
-        var activeTenantName = isPlatformAdmin
+        var activeTenantName = isPlatformUser
             ? null
             : (
-                admin.Tenant is not null
+                user.Tenant is not null
                 && activeTenantGuid.HasValue
-                && admin.Tenant.Id == activeTenantGuid.Value
-                && !string.IsNullOrWhiteSpace(admin.Tenant.Name)
-                    ? admin.Tenant.Name
+                && user.Tenant.Id == activeTenantGuid.Value
+                && !string.IsNullOrWhiteSpace(user.Tenant.Name)
+                    ? user.Tenant.Name
                     : activeMembership?.TenantName
                         ?? (
-                            !string.IsNullOrWhiteSpace(admin.Tenant?.Name)
-                                ? admin.Tenant.Name
-                                : admin.ClubAffiliation
+                            !string.IsNullOrWhiteSpace(user.Tenant?.Name)
+                                ? user.Tenant.Name
+                                : user.ClubAffiliation
                         )
             );
 
         var branchResolution = await ResolveAccessibleBranchesAsync(
             activeTenantGuid,
-            admin.ActiveBranchName,
+            user.ActiveBranchName,
             _branchReader,
             _scopeAccessResolver,
             _idEncryption,
@@ -114,25 +103,25 @@ public sealed class AccountPrincipalContextResolver : IAccountPrincipalContextRe
         );
 
         var isSolePrimaryOwner = false;
-        if (hasStandingRootAuthority)
+        if (RequiresPlatformOwnerProtection(user))
         {
-            isSolePrimaryOwner = await _sovereignRepo.CountActivePlatformSuperAdminsAsync(ct) <= 1;
+            isSolePrimaryOwner = await _sovereignRepo.CountActivePlatformSuperUsersAsync(ct) <= 1;
         }
-        else if (!isPlatformAdmin && activeTenantGuid.HasValue)
+        else if (!isPlatformUser && activeTenantGuid.HasValue)
         {
             var isTenantPrimaryOrSuper =
-                admin.IsSuperAdmin || admin.IsProtected || memberships.Any(m => m.IsPrimary);
+                user.IsSuperUser || user.IsProtected || memberships.Any(m => m.IsPrimary);
             if (isTenantPrimaryOrSuper)
             {
                 isSolePrimaryOwner =
-                    await _sovereignRepo.CountActiveTenantSuperAdminsAsync(
+                    await _sovereignRepo.CountActiveTenantSuperUsersAsync(
                         activeTenantGuid.Value,
                         ct
                     ) <= 1;
             }
         }
 
-        var controlPlaneLabel = isPlatformAdmin
+        var controlPlaneLabel = isPlatformUser
             ? "Platform Sovereign"
             : (
                 !string.IsNullOrWhiteSpace(activeTenantName) ? activeTenantName : "Tenant Workspace"
@@ -140,7 +129,7 @@ public sealed class AccountPrincipalContextResolver : IAccountPrincipalContextRe
 
         return new AccountPrincipalContextDto(
             PrincipalKind: principalKind,
-            IsSuperAdmin: isSuperAdmin,
+            IsSuperUser: isSuperUser,
             ControlPlaneLabel: controlPlaneLabel,
             ActiveTenantId: activeTenantGuid.HasValue
                 ? _idEncryption.Encrypt(activeTenantGuid.Value)
@@ -152,6 +141,58 @@ public sealed class AccountPrincipalContextResolver : IAccountPrincipalContextRe
             HasStandingRootAuthority: hasStandingRootAuthority,
             AvailableBranches: branchResolution.AvailableBranches
         );
+    }
+
+    // Structural ownership protects the account even when the caller's current
+    // session cannot exercise privileged actions.
+    internal static bool RequiresPlatformOwnerProtection(global::Identity.Domain.Entities.User user) =>
+        (!user.TenantId.HasValue || user.TenantId == Guid.Empty)
+        && (
+            user.IsSuperUser
+            || user.IsProtected
+            || user.UserRoles.Any(ar =>
+                ar.Role is { IsSystem: true }
+                && !ar.Role.TenantId.HasValue
+                && ar.Role.Code.Contains("SUPER_USER", StringComparison.OrdinalIgnoreCase)
+            )
+        );
+
+    internal static bool IsScopedSession(ICurrentUser currentUser) =>
+        currentUser.IsPersonalAccessToken || currentUser.IsMembershipContext;
+
+    internal static UserResponse ApplySessionScope(UserResponse home, ICurrentUser currentUser)
+    {
+        if (!IsScopedSession(currentUser))
+            return home;
+
+        // A token has scopes, not an unrestricted role. Membership role codes belong
+        // to the effective tenant and must never inherit the home role's metadata.
+        IReadOnlyList<UserRoleResponse> roles = currentUser.IsPersonalAccessToken
+            ? []
+            : currentUser.Roles
+                .Where(code => !string.IsNullOrWhiteSpace(code))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(code => new UserRoleResponse(
+                    RoleId: string.Empty,
+                    RoleNameEn: code,
+                    RoleNameAr: code,
+                    RoleCode: code,
+                    TenantId: null,
+                    TenantName: null,
+                    InheritToChildren: false,
+                    ExpiresAt: null,
+                    Priority: 999
+                ))
+                .ToList();
+        return home with
+        {
+            IsSuperUser = false,
+            Roles = roles,
+            Permissions = currentUser.Permissions.Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+            RestrictedFields = currentUser.IsMembershipContext
+                ? currentUser.RestrictedFields
+                : home.RestrictedFields,
+        };
     }
 
     internal static async Task<(

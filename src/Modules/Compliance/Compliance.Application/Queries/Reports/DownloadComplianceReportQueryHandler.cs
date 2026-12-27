@@ -37,7 +37,7 @@ public sealed class DownloadComplianceReportQueryHandler(
             );
 
         if (
-            !currentUser.IsSystemProtectedAdmin
+            !currentUser.IsSystemProtectedUser
             && !currentUser.HasPermission("compliance_reports.view")
         )
         {
@@ -62,7 +62,7 @@ public sealed class DownloadComplianceReportQueryHandler(
                 return Result.Failure<ReportFileDownload>(
                     Error.Forbidden(
                         ErrorCodes.Forbidden,
-                        "Platform-wide compliance reports are restricted to platform administrators."
+                        "Platform-wide compliance reports are restricted to platform operators."
                     )
                 );
             }

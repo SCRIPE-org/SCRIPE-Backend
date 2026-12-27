@@ -49,7 +49,7 @@ public sealed class UpdateMessageTemplateCommandHandler
             if (template.TenantId != _currentUser.TenantId)
                 return Error.NotFound("Template not found.");
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound("Template not found.");
         }

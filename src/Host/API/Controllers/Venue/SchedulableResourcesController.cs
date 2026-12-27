@@ -22,7 +22,7 @@ namespace API.Controllers;
 [BelongsToModule("Venue")]
 [API.Filters.Resource("schedulable-resources")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class SchedulableResourcesController : ControllerBase
 {

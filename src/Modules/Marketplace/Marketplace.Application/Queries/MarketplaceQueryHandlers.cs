@@ -74,11 +74,11 @@ public sealed class GetDeveloperProfilesQueryHandler(
     )
     {
         var callerTenantId = MarketplaceTenantScope.ResolveCallerTenantId(currentUser);
-        if (!callerTenantId.HasValue && !currentUser.IsSystemProtectedAdmin)
+        if (!callerTenantId.HasValue && !currentUser.IsSystemProtectedUser)
             return Result.Failure<PagedResult<DeveloperProfileListResponse>>(
                 Error.Forbidden(
                     "Marketplace.TenantContextRequired",
-                    "A valid tenant context or platform administrator role is required to view developer profiles."
+                    "A valid tenant context or platform operator role is required to view developer profiles."
                 )
             );
 
@@ -389,7 +389,7 @@ public sealed class GetAppCategoryByIdQueryHandler(
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>
-/// Handles paginated retrieval of app submissions for the admin review queue.
+/// Handles paginated retrieval of app submissions for the user review queue.
 /// Optionally filters by submission status (Pending, Approved, Rejected, etc.).
 /// </summary>
 public sealed class GetAppSubmissionsQueryHandler(
@@ -399,7 +399,7 @@ public sealed class GetAppSubmissionsQueryHandler(
     ICurrentUser currentUser
 ) : IRequestHandler<GetAppSubmissionsQuery, Result<PagedResult<AppSubmissionResponse>>>
 {
-    /// <summary>Fetches paginated submissions scoped to the caller's developer profile (or full queue for platform admin).</summary>
+    /// <summary>Fetches paginated submissions scoped to the caller's developer profile (or full queue for platform user).</summary>
     public async Task<Result<PagedResult<AppSubmissionResponse>>> Handle(
         GetAppSubmissionsQuery request,
         CancellationToken ct
@@ -417,12 +417,12 @@ public sealed class GetAppSubmissionsQueryHandler(
 
             developerProfileId = callerProfile.Id;
         }
-        else if (!currentUser.IsSystemProtectedAdmin)
+        else if (!currentUser.IsSystemProtectedUser)
         {
             return Result.Failure<PagedResult<AppSubmissionResponse>>(
                 Error.Forbidden(
                     "Marketplace.TenantContextRequired",
-                    "A valid tenant context or platform administrator role is required to view app submissions."
+                    "A valid tenant context or platform operator role is required to view app submissions."
                 )
             );
         }
@@ -478,7 +478,7 @@ public sealed class GetAppSubmissionByIdQueryHandler(
         var callerTenantId = MarketplaceTenantScope.ResolveCallerTenantId(currentUser);
         if (!callerTenantId.HasValue)
         {
-            if (!currentUser.IsSystemProtectedAdmin)
+            if (!currentUser.IsSystemProtectedUser)
                 return Result.Failure<AppSubmissionResponse>(
                     Error.NotFound("Submission not found")
                 );
@@ -596,7 +596,7 @@ public sealed class GetAppPurchasesQueryHandler(
 
             scopedTenantId = callerTenantId.Value;
         }
-        else if (currentUser.IsSystemProtectedAdmin)
+        else if (currentUser.IsSystemProtectedUser)
         {
             scopedTenantId = request.TenantId;
         }
@@ -605,7 +605,7 @@ public sealed class GetAppPurchasesQueryHandler(
             return Result.Failure<PagedResult<AppPurchaseResponse>>(
                 Error.Forbidden(
                     "Marketplace.TenantContextRequired",
-                    "A valid tenant context or platform administrator role is required to view app purchases."
+                    "A valid tenant context or platform operator role is required to view app purchases."
                 )
             );
         }

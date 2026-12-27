@@ -28,7 +28,7 @@ namespace API.Serialization;
 [JsonSerializable(typeof(OtpSendResponse))]
 [JsonSerializable(typeof(ActiveSessionResponse))]
 [JsonSerializable(typeof(List<ActiveSessionResponse>))]
-// Admin
+// User
 [JsonSerializable(typeof(UserResponse))]
 [JsonSerializable(typeof(UserListResponse))]
 [JsonSerializable(typeof(UserRoleResponse))]

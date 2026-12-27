@@ -55,7 +55,7 @@ public class CrmOpportunity
     public Guid? LeadId { get; set; }
 
     /// <summary>
-    /// Optional linked Account ID (CrmAccountPartyRef).
+    /// Optional linked Account ID (CrmAccountContactRef).
     /// </summary>
     public Guid? AccountId { get; set; }
 
@@ -63,7 +63,7 @@ public class CrmOpportunity
     /// Optional at creation (PD-1), but strictly required before Proposal stage, Won closure,
     /// or customer-bound HQ fulfillment.
     /// </summary>
-    public Guid? PartyId { get; set; }
+    public Guid? CanonicalContactId { get; set; }
 
     /// <summary>
     /// Identifier of the active commercial sales pipeline.

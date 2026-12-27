@@ -136,15 +136,15 @@ public sealed class DownloadComplianceReportFlsTests
         DownloadComplianceReportQueryHandler Handler,
         IRestrictedFieldsResolver Resolver,
         List<ReportDocumentModel> CapturedModels
-    ) CreateHandler(bool isSystemProtectedAdmin, params string[] restrictedFields)
+    ) CreateHandler(bool isSystemProtectedUser, params string[] restrictedFields)
     {
         var repo = Substitute.For<IComplianceReportRepository>();
         repo.GetByIdAsync(ReportId, Arg.Any<CancellationToken>()).Returns(BuildReadyReport());
 
         var user = Substitute.For<ICurrentUser>();
         user.IsAuthenticated.Returns(true);
-        user.IsSystemProtectedAdmin.Returns(isSystemProtectedAdmin);
-        user.IsSuperAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(isSystemProtectedUser);
+        user.IsSuperUser.Returns(false);
         user.EffectiveTenantId.Returns(TenantId);
         user.TenantId.Returns(TenantId);
         user.HasPermission("compliance_reports.view").Returns(true);
@@ -193,7 +193,7 @@ public sealed class DownloadComplianceReportFlsTests
     )
     {
         var (handler, _, capturedModels) = CreateHandler(
-            isSystemProtectedAdmin: false,
+            isSystemProtectedUser: false,
             "title",
             "regulation",
             "tenantId",
@@ -257,7 +257,7 @@ public sealed class DownloadComplianceReportFlsTests
     [Fact]
     public async Task Handle_JsonFormat_SetsRestrictedPropertiesToNull()
     {
-        var (handler, _, _) = CreateHandler(isSystemProtectedAdmin: false, "title", "tenantId");
+        var (handler, _, _) = CreateHandler(isSystemProtectedUser: false, "title", "tenantId");
 
         var result = await handler.Handle(
             new DownloadComplianceReportQuery(ReportId, "enc-fallback", "json"),
@@ -275,7 +275,7 @@ public sealed class DownloadComplianceReportFlsTests
     public async Task Handle_PdfFormat_RendersGenuineQuestPdfWithRedactedPlaceholderForRestrictedFields()
     {
         var (handler, _, capturedModels) = CreateHandler(
-            isSystemProtectedAdmin: false,
+            isSystemProtectedUser: false,
             "title",
             "regulation"
         );
@@ -297,10 +297,10 @@ public sealed class DownloadComplianceReportFlsTests
     }
 
     [Fact]
-    public async Task Handle_SystemProtectedAdmin_ReceivesUnredactedReportData()
+    public async Task Handle_SystemProtectedUser_ReceivesUnredactedReportData()
     {
         var (handler, resolver, _) = CreateHandler(
-            isSystemProtectedAdmin: true,
+            isSystemProtectedUser: true,
             "title",
             "regulation",
             "tenantId",

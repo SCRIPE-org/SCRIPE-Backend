@@ -68,7 +68,7 @@ public sealed class UpdateTenantDomainCommandHandler
             if (tenantId != _currentUser.TenantId)
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
-        else if (!_currentUser.IsSystemProtectedAdmin)
+        else if (!_currentUser.IsSystemProtectedUser)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }

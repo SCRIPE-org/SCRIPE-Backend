@@ -29,7 +29,7 @@ public interface IFallbackDowngradeService
     /// <param name="tenantId">Decrypted tenant ID.</param>
     /// <param name="refundType">Refund type to apply to the original subscription.</param>
     /// <param name="customRefundAmount">Custom refund amount (only used when RefundType is Custom).</param>
-    /// <param name="reason">Admin-provided reason for the action.</param>
+    /// <param name="reason">User-provided reason for the action.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Success if downgrade was performed; Fail if no valid fallback exists.</returns>
     Task<Result> TryDowngradeToFallbackAsync(

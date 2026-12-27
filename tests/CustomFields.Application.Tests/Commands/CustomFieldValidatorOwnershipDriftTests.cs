@@ -464,7 +464,7 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
 
     // "XX" is well-formed (exactly two ASCII letters) but is not one of the
     // 7 countries ValidatorPresets actually has a pattern for. The rejection
-    // message must NAME the supported list so an admin can self-correct --
+    // message must NAME the supported list so a user can self-correct --
     // asserted here by inspecting the localizer call's own arguments (the
     // same reflection-based technique TextValueTypeHandlerTests uses to pin
     // textTooLong's {key}/{max} interpolation), not just the mocked return
@@ -514,9 +514,9 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
     // unsupported-country one above -- corrected post-implementation after
     // the coordinator flagged that R9's original eight-country list wrongly
     // included AE (the UAE has no national postal-code system at all). "XX"
-    // is a typo an admin can fix by picking a real code off the list; "AE" is
+    // is a typo a user can fix by picking a real code off the list; "AE" is
     // a reasonable request with no valid answer, so it earns an explanation
-    // rather than being folded into "not on our list" -- an admin who reads
+    // rather than being folded into "not on our list" -- a user who reads
     // "AE isn't supported, pick one of these seven" would reasonably keep
     // guessing; one who reads "the UAE has no postal-code system, leave this
     // field unvalidated" stops and does the right thing. Asserted the same
@@ -615,7 +615,7 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         updateResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
     }
 
-    // R9's own explicit requirement: an admin typing "eg" must work, and must
+    // R9's own explicit requirement: a user typing "eg" must work, and must
     // not be a different code path from "EG" -- proven at the definition-time
     // gate (TryGetPostalCodePattern's own unit tests in ValidatorPresetsTests,
     // and TextValueTypeHandlerTests' value-time equivalent, cover the other
@@ -656,12 +656,12 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
     //
     //  Without these gates the definition-time check only proved the param was
     //  non-blank, which produced two distinct live defects reachable through
-    //  the ordinary admin form:
+    //  the ordinary user form:
     //
     //  (1) A malformed param (e.g. "abc,def") saved cleanly and then rejected
     //      100% of submitted values at value time with a generic message. The
     //      field became permanently unsaveable for every end user, and the
-    //      admin who misconfigured it was never told anything was wrong at the
+    //      user who misconfigured it was never told anything was wrong at the
     //      moment they could still fix it. R7's fail-closed value-time
     //      behaviour was correct throughout -- the error simply surfaced to the
     //      wrong person at the wrong time.
@@ -669,7 +669,7 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
     //  (2) A degenerate param of "," parsed SUCCESSFULLY (both sides blank is
     //      a legal "unbounded on this side" per TryParseLengthRange), leaving
     //      LengthRange with neither bound set -- a guard that cannot fail,
-    //      accepting every value while an admin believes a length constraint
+    //      accepting every value while a user believes a length constraint
     //      is enforced. That is the same "false confidence" failure mode the
     //      AE PostalCode correction (R9) already rejected once in this step.
     //

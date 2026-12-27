@@ -65,7 +65,7 @@ public partial class DsrExecutionJob(
                     continue;
                 }
 
-                // Defense-in-depth: re-verify subject ownership and protected-admin guard
+                // Defense-in-depth: re-verify subject ownership and protected-user guard
                 // before any cross-module export, erasure, or restriction runs.
                 var guardFailure = await VerifyExecutionOwnershipAsync(dsr, ct);
                 if (guardFailure is not null)
@@ -106,7 +106,7 @@ public partial class DsrExecutionJob(
                     DsrRequestType.Export => await ExecuteExportAsync(dsr, ct),
                     DsrRequestType.Erasure => await ExecuteErasureAsync(dsr, ct),
                     DsrRequestType.Restriction => await ExecuteRestrictionAsync(dsr, false, ct),
-                    DsrRequestType.Rectification => true, // Rectification handled manually — admin edits data
+                    DsrRequestType.Rectification => true, // Rectification handled manually — user edits data
                     _ => true,
                 };
 
@@ -165,11 +165,11 @@ public partial class DsrExecutionJob(
             return "Blocked: target data subject does not belong to the DSR tenant.";
 
         if (
-            ownership.IsProtectedAdmin
+            ownership.IsProtectedUser
             && dsr.RequestType is DsrRequestType.Erasure or DsrRequestType.Restriction
         )
         {
-            return "Blocked: protected administrators cannot be erased or restricted.";
+            return "Blocked: protected operators cannot be erased or restricted.";
         }
 
         return null;

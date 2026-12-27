@@ -54,7 +54,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
         var tenantId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
         var resourceId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
         var key = $"pg-draft-{Guid.NewGuid():N}";
         await using (var migrationContext = CreateContext(connectionString, tenantId, actorId))
             await migrationContext.Database.MigrateAsync();
@@ -79,7 +79,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
             var saveBarrier = new TwoSaveBarrierInterceptor();
             var command = new CreateBookingDraftCommand(
                 "encrypted-resource",
-                "encrypted-party",
+                "encrypted-contact",
                 null,
                 null,
                 new DateTime(2026, 10, 20, 9, 0, 0, DateTimeKind.Utc),
@@ -93,7 +93,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 tenantId,
                 actorId,
                 resourceId,
-                partyId,
+                contactId,
                 command,
                 saveBarrier
             );
@@ -102,7 +102,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 tenantId,
                 actorId,
                 resourceId,
-                partyId,
+                contactId,
                 command,
                 saveBarrier
             );
@@ -146,7 +146,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 tenantId,
                 actorId,
                 resourceId,
-                partyId,
+                contactId,
                 changedPayload
             );
             Assert.False(conflict.IsSuccess);
@@ -308,9 +308,9 @@ public sealed class VenuePostgreSqlAcceptanceTests
                             RequestedStartUtc = interval.StartUtc,
                             RequestedEndUtc = interval.EndUtc,
                             Quantity = 1,
-                            CustomerPartyId = Guid.NewGuid(),
-                            BookerPartyId = Guid.NewGuid(),
-                            PayerPartyId = Guid.NewGuid(),
+                            CustomerContactId = Guid.NewGuid(),
+                            BookerContactId = Guid.NewGuid(),
+                            PayerContactId = Guid.NewGuid(),
                         }
                     );
                 }
@@ -596,9 +596,9 @@ public sealed class VenuePostgreSqlAcceptanceTests
                     RequestedStartUtc = new DateTime(2026, 10, 20, 9, 0, 0, DateTimeKind.Utc),
                     RequestedEndUtc = new DateTime(2026, 10, 20, 10, 0, 0, DateTimeKind.Utc),
                     Quantity = 1,
-                    CustomerPartyId = Guid.NewGuid(),
-                    BookerPartyId = Guid.NewGuid(),
-                    PayerPartyId = Guid.NewGuid(),
+                    CustomerContactId = Guid.NewGuid(),
+                    BookerContactId = Guid.NewGuid(),
+                    PayerContactId = Guid.NewGuid(),
                 };
                 reservation.TransitionTo(ReservationStatus.Held);
                 seed.Reservations.Add(reservation);
@@ -845,7 +845,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
         Guid tenantId,
         Guid actorId,
         Guid resourceId,
-        Guid partyId,
+        Guid contactId,
         CreateBookingDraftCommand command,
         IInterceptor? interceptor = null
     )
@@ -865,13 +865,13 @@ public sealed class VenuePostgreSqlAcceptanceTests
 
         var ids = Substitute.For<IIdEncryptionService>();
         ids.TryDecrypt("encrypted-resource").Returns(resourceId);
-        ids.TryDecrypt("encrypted-party").Returns(partyId);
+        ids.TryDecrypt("encrypted-contact").Returns(contactId);
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString("D"));
 
-        var partyReader = Substitute.For<IContactReader>();
-        partyReader
-            .GetByIdAsync(tenantId, partyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new ContactSummary(partyId, tenantId, "Synthetic customer")));
+        var contactReader = Substitute.For<IContactReader>();
+        contactReader
+            .GetByIdAsync(tenantId, contactId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new ContactSummary(contactId, tenantId, "Synthetic customer")));
 
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
@@ -886,7 +886,7 @@ public sealed class VenuePostgreSqlAcceptanceTests
             new ReservationRepository(context),
             new SchedulableResourceRepository(context),
             new BookingStatusHistoryRepository(context),
-            partyReader,
+            contactReader,
             ids,
             new VenueUnitOfWork(context),
             localizer,
@@ -1013,9 +1013,9 @@ public sealed class VenuePostgreSqlAcceptanceTests
                     RequestedStartUtc = new DateTime(2026, 10, 20, 11, 0, 0, DateTimeKind.Utc),
                     RequestedEndUtc = new DateTime(2026, 10, 20, 12, 0, 0, DateTimeKind.Utc),
                     Quantity = 1,
-                    CustomerPartyId = Guid.NewGuid(),
-                    BookerPartyId = Guid.NewGuid(),
-                    PayerPartyId = Guid.NewGuid(),
+                    CustomerContactId = Guid.NewGuid(),
+                    BookerContactId = Guid.NewGuid(),
+                    PayerContactId = Guid.NewGuid(),
                 };
                 reservation.TransitionTo(ReservationStatus.Held);
                 seed.Reservations.Add(reservation);
@@ -2407,9 +2407,9 @@ public sealed class VenuePostgreSqlAcceptanceTests
                     RequestedStartUtc = slotStart,
                     RequestedEndUtc = slotStart.AddHours(1),
                     Quantity = 1,
-                    CustomerPartyId = Guid.NewGuid(),
-                    BookerPartyId = Guid.NewGuid(),
-                    PayerPartyId = Guid.NewGuid(),
+                    CustomerContactId = Guid.NewGuid(),
+                    BookerContactId = Guid.NewGuid(),
+                    PayerContactId = Guid.NewGuid(),
                 };
                 reservation.TransitionTo(ReservationStatus.Held);
                 if (!withActiveHold)
@@ -2805,9 +2805,9 @@ public sealed class VenuePostgreSqlAcceptanceTests
             RequestedStartUtc = new DateTime(2026, 10, 20, 9, 0, 0, DateTimeKind.Utc),
             RequestedEndUtc = new DateTime(2026, 10, 20, 10, 0, 0, DateTimeKind.Utc),
             Quantity = 1,
-            CustomerPartyId = Guid.NewGuid(),
-            BookerPartyId = Guid.NewGuid(),
-            PayerPartyId = Guid.NewGuid(),
+            CustomerContactId = Guid.NewGuid(),
+            BookerContactId = Guid.NewGuid(),
+            PayerContactId = Guid.NewGuid(),
         };
         reservation.TransitionTo(ReservationStatus.Held);
         reservation.TransitionTo(ReservationStatus.Confirmed);
@@ -3155,9 +3155,9 @@ public sealed class VenueSqlServerAcceptanceTests
                             RequestedStartUtc = interval.StartUtc,
                             RequestedEndUtc = interval.EndUtc,
                             Quantity = 1,
-                            CustomerPartyId = Guid.NewGuid(),
-                            BookerPartyId = Guid.NewGuid(),
-                            PayerPartyId = Guid.NewGuid(),
+                            CustomerContactId = Guid.NewGuid(),
+                            BookerContactId = Guid.NewGuid(),
+                            PayerContactId = Guid.NewGuid(),
                         }
                     );
 
@@ -3565,9 +3565,9 @@ public sealed class VenueSqlServerAcceptanceTests
                     RequestedStartUtc = new DateTime(2026, 10, 20, 9, 0, 0, DateTimeKind.Utc),
                     RequestedEndUtc = new DateTime(2026, 10, 20, 10, 0, 0, DateTimeKind.Utc),
                     Quantity = 1,
-                    CustomerPartyId = Guid.NewGuid(),
-                    BookerPartyId = Guid.NewGuid(),
-                    PayerPartyId = Guid.NewGuid(),
+                    CustomerContactId = Guid.NewGuid(),
+                    BookerContactId = Guid.NewGuid(),
+                    PayerContactId = Guid.NewGuid(),
                 };
                 reservation.TransitionTo(ReservationStatus.Held);
                 seed.Reservations.Add(reservation);
@@ -3872,9 +3872,9 @@ public sealed class VenueSqlServerAcceptanceTests
                     RequestedStartUtc = slotStart,
                     RequestedEndUtc = slotStart.AddHours(1),
                     Quantity = 1,
-                    CustomerPartyId = Guid.NewGuid(),
-                    BookerPartyId = Guid.NewGuid(),
-                    PayerPartyId = Guid.NewGuid(),
+                    CustomerContactId = Guid.NewGuid(),
+                    BookerContactId = Guid.NewGuid(),
+                    PayerContactId = Guid.NewGuid(),
                 };
                 reservation.TransitionTo(ReservationStatus.Held);
                 reservation.TransitionTo(ReservationStatus.Confirmed);
@@ -4513,7 +4513,7 @@ public sealed class VenueSqlServerAcceptanceTests
         var tenantId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
         var resourceId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
         var key = $"sqlserver-draft-{Guid.NewGuid():N}";
 
         await using (var migrationContext = CreateContext(connectionString, tenantId, actorId))
@@ -4538,7 +4538,7 @@ public sealed class VenueSqlServerAcceptanceTests
             var saveBarrier = new TwoSaveBarrierInterceptor();
             var command = new CreateBookingDraftCommand(
                 "encrypted-resource",
-                "encrypted-party",
+                "encrypted-contact",
                 null,
                 null,
                 new DateTime(2026, 10, 20, 9, 0, 0, DateTimeKind.Utc),
@@ -4552,7 +4552,7 @@ public sealed class VenueSqlServerAcceptanceTests
                     tenantId,
                     actorId,
                     resourceId,
-                    partyId,
+                    contactId,
                     command,
                     saveBarrier
                 ),
@@ -4561,7 +4561,7 @@ public sealed class VenueSqlServerAcceptanceTests
                     tenantId,
                     actorId,
                     resourceId,
-                    partyId,
+                    contactId,
                     command,
                     saveBarrier
                 )
@@ -4606,7 +4606,7 @@ public sealed class VenueSqlServerAcceptanceTests
                 tenantId,
                 actorId,
                 resourceId,
-                partyId,
+                contactId,
                 command with
                 {
                     Quantity = 2,
@@ -4626,7 +4626,7 @@ public sealed class VenueSqlServerAcceptanceTests
         Guid tenantId,
         Guid actorId,
         Guid resourceId,
-        Guid partyId,
+        Guid contactId,
         CreateBookingDraftCommand command,
         IInterceptor? interceptor = null
     )
@@ -4645,14 +4645,14 @@ public sealed class VenueSqlServerAcceptanceTests
 
         var ids = Substitute.For<IIdEncryptionService>();
         ids.TryDecrypt("encrypted-resource").Returns(resourceId);
-        ids.TryDecrypt("encrypted-party").Returns(partyId);
+        ids.TryDecrypt("encrypted-contact").Returns(contactId);
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString("D"));
 
-        var partyReader = Substitute.For<IContactReader>();
-        partyReader
-            .GetByIdAsync(tenantId, partyId, Arg.Any<CancellationToken>())
+        var contactReader = Substitute.For<IContactReader>();
+        contactReader
+            .GetByIdAsync(tenantId, contactId, Arg.Any<CancellationToken>())
             .Returns(
-                Result.Success(new ContactSummary(partyId, tenantId, "Synthetic SQL Server customer"))
+                Result.Success(new ContactSummary(contactId, tenantId, "Synthetic SQL Server customer"))
             );
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
@@ -4666,7 +4666,7 @@ public sealed class VenueSqlServerAcceptanceTests
             new ReservationRepository(context),
             new SchedulableResourceRepository(context),
             new BookingStatusHistoryRepository(context),
-            partyReader,
+            contactReader,
             ids,
             new VenueUnitOfWork(context),
             localizer,

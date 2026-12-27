@@ -214,7 +214,7 @@ public sealed class CustomFieldsDsrParticipationTests
     public async Task Export_ShouldDeclareItsCoverage()
     {
         // THE HONESTY ASSERTION. A subject id matches an OwnerEntityId only for entity types that ARE
-        // the subject (identity.customer-account, identity.admin). Values on person-like records owned by other
+        // the subject (identity.customer-account, identity.user). Values on person-like records owned by other
         // modules are not resolvable from here without prerequisite P-1's cross-module contract, and
         // an export that omits them silently is the failure mode this whole finding is about.
         using var db = Seeded();

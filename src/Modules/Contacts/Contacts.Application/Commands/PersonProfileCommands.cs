@@ -45,7 +45,7 @@ public sealed record UpdatePersonProfileCommand(
 
     /// <summary>
     /// FLS write-path enforcement resource key -- matches the canonical permission resource
-    /// <c>party-people</c> used by this controller and its permission definitions. This request is
+    /// <c>contact-people</c> used by this controller and its permission definitions. This request is
     /// a full replacement, not a patch: null DateOfBirth and false IsMinor are meaningful writes.
     /// Per-property reflection cannot distinguish either from an omitted/default value, so the
     /// blanket marker rejects the entire update whenever any field on this resource is restricted.

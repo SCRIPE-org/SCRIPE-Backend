@@ -76,7 +76,7 @@ public sealed class DocumentFontAndExportRenderingTests
             Kind: ReportChartKind.Bar,
             Points:
             [
-                new ReportChartPoint("Admin", 50),
+                new ReportChartPoint("User", 50),
                 new ReportChartPoint("مدير", 35),
                 new ReportChartPoint("Coach", 20),
             ]

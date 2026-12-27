@@ -32,13 +32,13 @@ namespace Identity.Application.Tests.Auth;
 public sealed class ExternalLinkAndLockoutCrossFlowTests
 {
     [Fact]
-    public async Task UnlinkExternalAccount_ShouldBlockRemovingSoleLoginMethod_ForAdminAndUser()
+    public async Task UnlinkExternalAccount_ShouldBlockRemovingSoleLoginMethod_ForUserAndUser()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var linkId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "sso.only",
             PasswordHash = "",
         };
@@ -50,47 +50,47 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
                 new ExternalLogin
                 {
                     Id = linkId,
-                    UserId = adminId,
+                    UserId = userId,
                     ProviderName = "google",
                     ProviderKey = "g-1",
                 }
             );
-        extRepo.CountByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(1);
+        extRepo.CountByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(1);
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
         var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
-        passkeyRepo.CountByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(0);
+        passkeyRepo.CountByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(0);
 
-        var adminUnlink = new UnlinkUserExternalAccountCommandHandler(
+        var userUnlink = new UnlinkUserExternalAccountCommandHandler(
             extRepo,
             Substitute.For<IIdentityUnitOfWork>(),
-            adminRepo,
+            userRepo,
             passkeyRepo
         );
 
         // No password, no passkey, single external link -> blocked!
-        var blocked = await adminUnlink.Handle(
-            new UnlinkUserExternalAccountCommand(adminId, linkId),
+        var blocked = await userUnlink.Handle(
+            new UnlinkUserExternalAccountCommand(userId, linkId),
             CancellationToken.None
         );
         blocked.IsFailure.Should().BeTrue();
         blocked.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
 
         // Once a passkey is enrolled, unlinking the sole external provider succeeds.
-        passkeyRepo.CountByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(1);
-        var allowedWithPasskey = await adminUnlink.Handle(
-            new UnlinkUserExternalAccountCommand(adminId, linkId),
+        passkeyRepo.CountByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(1);
+        var allowedWithPasskey = await userUnlink.Handle(
+            new UnlinkUserExternalAccountCommand(userId, linkId),
             CancellationToken.None
         );
         allowedWithPasskey.IsSuccess.Should().BeTrue();
 
         // User unlink: no password, no verified phone, single external link -> blocked!
-        var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         var userLinkId = Guid.NewGuid();
         var user = new CustomerAccount
         {
-            Id = userId,
+            Id = customerAccountId,
             Username = "u.sso",
             PasswordHash = "",
             IsPhoneVerified = false,
@@ -101,23 +101,23 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
                 new ExternalLogin
                 {
                     Id = userLinkId,
-                    CustomerAccountId = userId,
+                    CustomerAccountId = customerAccountId,
                     ProviderName = "google",
                     ProviderKey = "u-1",
                 }
             );
-        extRepo.CountByCustomerAccountIdAsync(userId, Arg.Any<CancellationToken>()).Returns(1);
-        var userRepo = Substitute.For<ICustomerAccountRepository>();
-        userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        extRepo.CountByCustomerAccountIdAsync(customerAccountId, Arg.Any<CancellationToken>()).Returns(1);
+        var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
+        customerAccountRepo.GetByIdAsync(customerAccountId, Arg.Any<CancellationToken>()).Returns(user);
 
-        var userUnlink = new UnlinkCustomerAccountExternalAccountCommandHandler(
+        var customerAccountUnlink = new UnlinkCustomerAccountExternalAccountCommandHandler(
             extRepo,
             Substitute.For<IIdentityUnitOfWork>(),
-            userRepo
+            customerAccountRepo
         );
         (
-            await userUnlink.Handle(
-                new UnlinkCustomerAccountExternalAccountCommand(userId, userLinkId),
+            await customerAccountUnlink.Handle(
+                new UnlinkCustomerAccountExternalAccountCommand(customerAccountId, userLinkId),
                 CancellationToken.None
             )
         )
@@ -127,8 +127,8 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
         user.IsPhoneVerified = true;
         user.PhoneNumber = "+201000000001";
         (
-            await userUnlink.Handle(
-                new UnlinkCustomerAccountExternalAccountCommand(userId, userLinkId),
+            await customerAccountUnlink.Handle(
+                new UnlinkCustomerAccountExternalAccountCommand(customerAccountId, userLinkId),
                 CancellationToken.None
             )
         )
@@ -139,11 +139,11 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
     [Fact]
     public async Task ExternalLogin_IntoMfaAccount_ShouldForceMfaChallenge_WithZeroTokens()
     {
-        var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var user = new CustomerAccount
         {
-            Id = userId,
+            Id = customerAccountId,
             TenantId = tenantId,
             Username = "mfa.user",
             Email = "mfa.user@club.test",
@@ -176,19 +176,19 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    CustomerAccountId = userId,
+                    CustomerAccountId = customerAccountId,
                     ProviderName = "google",
                     ProviderKey = "g-sub-1",
                 }
             );
 
-        var userRepo = Substitute.For<ICustomerAccountRepository>();
-        userRepo.GetByIdTrackedWithTenantAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
+        customerAccountRepo.GetByIdTrackedWithTenantAsync(customerAccountId, Arg.Any<CancellationToken>()).Returns(user);
 
         var pendingTickets = Substitute.For<ITwoFactorPendingTicketService>();
         pendingTickets
             .IssueForCustomerAccountAsync(
-                userId,
+                customerAccountId,
                 "user:external:google",
                 false,
                 Arg.Any<CancellationToken>()
@@ -201,7 +201,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
         var handler = new ExternalLoginCommandHandler(
             extAuth,
             extRepo,
-            userRepo,
+            customerAccountRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
             pendingTickets,
@@ -222,29 +222,29 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
     }
 
     [Fact]
-    public async Task LockedOutAdmin_ShouldBeBlockedAcrossSudoRefreshAndHandoffFlows()
+    public async Task LockedOutUser_ShouldBeBlockedAcrossSudoRefreshAndHandoffFlows()
     {
-        var adminId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var userId = Guid.NewGuid();
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
-            Username = "locked.admin",
+            Id = userId,
+            Username = "locked.user",
             Email = "locked@scripe.test",
             PasswordHash = "pw-hash",
             IsActive = true,
             IsAccountActivated = true,
         };
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo.GetByIdIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
+        userRepo.GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
         var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
-        passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
+        passkeyRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns([]);
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify("Pass!1234", "pw-hash").Returns(true);
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.Id.Returns(userId);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.IsAuthenticated.Returns(true);
         currentUser.GetClaim("jti").Returns("sid-locked-1");
 
@@ -252,7 +252,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
             new MemoryDistributedCache(
                 Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
             ),
-            adminRepo,
+            userRepo,
             passkeyRepo,
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<ITenantRepository>(),
@@ -263,7 +263,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
             currentUser,
             Substitute.For<IAuditService>(),
             Microsoft.Extensions.Options.Options.Create(
-                new JwtOptions { Secret = "sudo-locked-admin-test-key-32-chars!" }
+                new JwtOptions { Secret = "sudo-locked-operationalUser-test-key-32-chars!" }
             ),
             NullLogger<SudoService>.Instance,
             new HttpContextAccessor
@@ -279,33 +279,33 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
 
         // Mint valid Sudo ticket BEFORE account gets locked out.
         var elevated = await sudo.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("password", Password: "Pass!1234")
         );
         elevated.IsSuccess.Should().BeTrue();
 
-        // Now lock out the admin account!
-        admin.LockoutEnd = DateTime.UtcNow.AddMinutes(20);
+        // Now lock out the user account!
+        operationalUser.LockoutEnd = DateTime.UtcNow.AddMinutes(20);
 
         // 1. Sudo validation, status, verification, and passkey challenge MUST all block.
         var valAfterLock = await sudo.ValidateCurrentSessionElevationAsync(
-            adminId,
+            userId,
             elevated.Value.SudoToken
         );
         valAfterLock.IsValid.Should().BeFalse();
         valAfterLock.FailureCode.Should().Be("Identity.SudoRevokedOrExpired");
-        (await sudo.GetStatusAsync(adminId)).IsActive.Should().BeFalse();
+        (await sudo.GetStatusAsync(userId)).IsActive.Should().BeFalse();
         (
             await sudo.VerifyAndIssueAsync(
-                adminId,
+                userId,
                 new VerifySudoRequest("password", Password: "Pass!1234")
             )
         )
             .IsFailure.Should()
             .BeTrue();
-        (await sudo.BeginPasskeyChallengeAsync(adminId)).IsFailure.Should().BeTrue();
+        (await sudo.BeginPasskeyChallengeAsync(userId)).IsFailure.Should().BeTrue();
 
-        // 2. RefreshTokenCommandHandler MUST block locked-out admin.
+        // 2. RefreshTokenCommandHandler MUST block locked-out user.
         var l = Substitute.For<ILocalizer>();
         l[Arg.Any<string>()].Returns(c => (string)c[0]);
         l[Arg.Any<string>(), Arg.Any<object>()].Returns(c => (string)c[0]);
@@ -316,7 +316,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
                 new RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     Token = "h",
                     CreatedAt = DateTime.UtcNow.AddMinutes(-5),
                     ExpiresAt = DateTime.UtcNow.AddHours(1),
@@ -325,12 +325,12 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
 
         var refreshHandler = new RefreshTokenCommandHandler(
             refreshRepo,
-            adminRepo,
+            userRepo,
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IUserSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IAccountRevocationCache>(),
             Substitute.For<ISubscriptionStatusProvider>(),
             l,
@@ -348,9 +348,9 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
         refreshBlocked.IsFailure.Should().BeTrue();
         refreshBlocked.Error.Code.Should().Be(ErrorCodes.AccountLocked);
 
-        // 3. RedeemExternalAuthHandoffCommandHandler MUST block pre-issued login handoff for locked admin.
+        // 3. RedeemExternalAuthHandoffCommandHandler MUST block pre-issued login handoff for locked user.
         var jwtPayload = WebAuthnChallengeHelper.ToBase64Url(
-            Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { sub = adminId.ToString() }))
+            Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { sub = userId.ToString() }))
         );
         var syntheticJwt = $"eyJhbGciOiJIUzI1NiJ9.{jwtPayload}.sig";
         var bindingNonce = ExternalAuthTokenHash.NewToken();
@@ -382,7 +382,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
                 new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
             ),
             l,
-            adminRepository: adminRepo
+            userRepository: userRepo
         );
         var handoffBlocked = await handoffHandler.Handle(
             new RedeemExternalAuthHandoffCommand(

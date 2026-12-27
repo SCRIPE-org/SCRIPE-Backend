@@ -20,7 +20,7 @@ public sealed class OperationalScopeGrantCommandHandlerTests
     private readonly Guid _targetId = Guid.NewGuid();
     private readonly IOperationalScopeGrantRepository _grants =
         Substitute.For<IOperationalScopeGrantRepository>();
-    private readonly IUserRepository _admins = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly ITenantMembershipRepository _memberships =
         Substitute.For<ITenantMembershipRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
@@ -37,9 +37,9 @@ public sealed class OperationalScopeGrantCommandHandlerTests
     {
         _currentUser.Id.Returns(_managerId);
         _currentUser.EffectiveTenantId.Returns(_tenantId);
-        _ids.TryDecrypt("admin-id").Returns(_recipientId);
+        _ids.TryDecrypt("user-id").Returns(_recipientId);
         _ids.TryDecrypt("target-id").Returns(_targetId);
-        _admins
+        _users
             .GetByIdAsync(_recipientId, Arg.Any<CancellationToken>())
             .Returns(new global::Identity.Domain.Entities.User { Id = _recipientId, TenantId = _tenantId });
         _verifier
@@ -118,7 +118,7 @@ public sealed class OperationalScopeGrantCommandHandlerTests
     {
         _currentUser.HasPermission("identity_context.scopes_manage").Returns(true);
         _ids.TryDecrypt("tenant-target").Returns(_tenantId);
-        _admins
+        _users
             .GetByIdIgnoreFiltersAsync(_recipientId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
@@ -126,14 +126,14 @@ public sealed class OperationalScopeGrantCommandHandlerTests
                     Id = _recipientId,
                     IsActive = true,
                     IsProtected = true,
-                    IsSuperAdmin = true,
+                    IsSuperUser = true,
                     TenantId = null,
                 }
             );
         _ids.Encrypt(Arg.Any<Guid>()).Returns("grant-id");
 
         var command = new GrantOperationalScopeCommand(
-            "admin-id",
+            "user-id",
             OperationalScopeTargetKind.TenantContext,
             "tenant-target",
             "incident review",
@@ -167,7 +167,7 @@ public sealed class OperationalScopeGrantCommandHandlerTests
     {
         _currentUser.HasPermission("identity_context.scopes_manage").Returns(true);
         _ids.TryDecrypt("tenant-target").Returns(_tenantId);
-        _admins
+        _users
             .GetByIdIgnoreFiltersAsync(_recipientId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
@@ -175,13 +175,13 @@ public sealed class OperationalScopeGrantCommandHandlerTests
                     Id = _recipientId,
                     IsActive = true,
                     IsProtected = true,
-                    IsSuperAdmin = true,
+                    IsSuperUser = true,
                     TenantId = null,
                 }
             );
 
         var command = new GrantOperationalScopeCommand(
-            "admin-id",
+            "user-id",
             OperationalScopeTargetKind.TenantContext,
             "tenant-target",
             reason,
@@ -220,12 +220,12 @@ public sealed class OperationalScopeGrantCommandHandlerTests
     public async Task Grant_FailsClosed_WhenTargetVerifiersOrScopeResolverOrCoordinatesAreMissing()
     {
         _currentUser.HasPermission("identity_context.scopes_manage").Returns(true);
-        _currentUser.IsSuperAdmin.Returns(false);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
 
         var noVerifiersHandler = new GrantOperationalScopeCommandHandler(
             _grants,
-            _admins,
+            _users,
             _memberships,
             _unitOfWork,
             _currentUser,
@@ -243,7 +243,7 @@ public sealed class OperationalScopeGrantCommandHandlerTests
 
         var noResolverHandler = new GrantOperationalScopeCommandHandler(
             _grants,
-            _admins,
+            _users,
             _memberships,
             _unitOfWork,
             _currentUser,
@@ -265,7 +265,7 @@ public sealed class OperationalScopeGrantCommandHandlerTests
             .Returns(new OperationalScopeTargetOwnershipResult(true, TargetCoordinates: null));
         var nullCoordsHandler = new GrantOperationalScopeCommandHandler(
             _grants,
-            _admins,
+            _users,
             _memberships,
             _unitOfWork,
             _currentUser,
@@ -276,7 +276,7 @@ public sealed class OperationalScopeGrantCommandHandlerTests
         );
         var nullCoordsRes = await nullCoordsHandler.Handle(
             new GrantOperationalScopeCommand(
-                "admin-id",
+                "user-id",
                 OperationalScopeTargetKind.Site,
                 "target-id",
                 "no coords",
@@ -292,8 +292,8 @@ public sealed class OperationalScopeGrantCommandHandlerTests
     public async Task GrantAndRevoke_TenantContextAndForeignBranch_DeniedForBranchRestrictedOperator()
     {
         _currentUser.HasPermission("identity_context.scopes_manage").Returns(true);
-        _currentUser.IsSuperAdmin.Returns(false);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _ids.TryDecrypt("tenant-target").Returns(_tenantId);
         _scopeResolver
             .HasTenantWideScopeAsync(_tenantId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
@@ -302,7 +302,7 @@ public sealed class OperationalScopeGrantCommandHandlerTests
         var grantCtxRes = await GrantHandler()
             .Handle(
                 new GrantOperationalScopeCommand(
-                    "admin-id",
+                    "user-id",
                     OperationalScopeTargetKind.TenantContext,
                     "tenant-target",
                     "escalation",
@@ -380,14 +380,14 @@ public sealed class OperationalScopeGrantCommandHandlerTests
     }
 
     [Fact]
-    public async Task Grant_RejectsSelfGrant_WhenCallerUsesPersonalAccessTokenEvenIfSuperAdmin()
+    public async Task Grant_RejectsSelfGrant_WhenCallerUsesPersonalAccessTokenEvenIfSuperUser()
     {
         _currentUser.HasPermission("identity_context.scopes_manage").Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.IsPersonalAccessToken.Returns(true);
-        _ids.TryDecrypt("admin-id").Returns(_managerId);
-        _admins
+        _ids.TryDecrypt("user-id").Returns(_managerId);
+        _users
             .GetByIdAsync(_managerId, Arg.Any<CancellationToken>())
             .Returns(new global::Identity.Domain.Entities.User { Id = _managerId, TenantId = _tenantId });
 
@@ -404,7 +404,7 @@ public sealed class OperationalScopeGrantCommandHandlerTests
     private GrantOperationalScopeCommandHandler GrantHandler() =>
         new(
             _grants,
-            _admins,
+            _users,
             _memberships,
             _unitOfWork,
             _currentUser,
@@ -415,5 +415,5 @@ public sealed class OperationalScopeGrantCommandHandlerTests
         );
 
     private static GrantOperationalScopeCommand Command(string? reason = null) =>
-        new("admin-id", OperationalScopeTargetKind.Facility, "target-id", reason, null);
+        new("user-id", OperationalScopeTargetKind.Facility, "target-id", reason, null);
 }

@@ -14,7 +14,7 @@ namespace Identity.Application.Commands.Tenant;
 public sealed partial class UpdateCurrentTenantSettingsCommandHandler
 {
     /// <summary>
-    /// System admin save: route to system settings instead of tenant settings.
+    /// System user save: route to system settings instead of tenant settings.
     /// Maps request fields → SystemSettings default fields.
     /// </summary>
     private async Task<Result> HandleSystemSettingsUpdate(
@@ -25,7 +25,7 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         if (
             _currentUser.TenantId.HasValue
             || _currentUser.ContextTenantId.HasValue
-            || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            || !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
             || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.update")
         )
         {

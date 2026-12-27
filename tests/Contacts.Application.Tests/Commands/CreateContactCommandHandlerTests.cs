@@ -19,14 +19,14 @@ public sealed class CreateContactCommandHandlerTests
     public async Task LegacyPersonCreate_ForwardsToAtomicTypedCommand()
     {
         var contactId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
         var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         _sender
             .Send(Arg.Any<CreatePersonCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(contactId));
 
         var result = await _handler.Handle(
-            new CreateContactCommand(ContactType.Person, "ليان", adminId, userId, "stable-key"),
+            new CreateContactCommand(ContactType.Person, "ليان", userId, customerAccountId, "stable-key"),
             CancellationToken.None
         );
 
@@ -38,8 +38,8 @@ public sealed class CreateContactCommandHandlerTests
                 Arg.Is<CreatePersonCommand>(command =>
                     command.FullName == "ليان"
                     && command.DisplayName == "ليان"
-                    && command.LinkedUserId == adminId
-                    && command.LinkedCustomerAccountId == userId
+                    && command.LinkedUserId == userId
+                    && command.LinkedCustomerAccountId == customerAccountId
                     && command.IdempotencyKey == "stable-key"
                 ),
                 Arg.Any<CancellationToken>()

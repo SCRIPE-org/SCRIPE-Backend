@@ -20,13 +20,13 @@ public sealed class GetTenantPlanByIdQueryHandler
     : IRequestHandler<GetTenantPlanByIdQuery, Result<TenantPlanResponse>>
 {
     private readonly ITenantPlanRepository _plans;
-    private readonly IUserSubscriptionRepository _subs;
+    private readonly ICustomerAccountSubscriptionRepository _subs;
     private readonly IIdEncryptionService _enc;
     private readonly ILocalizer _l;
 
     public GetTenantPlanByIdQueryHandler(
         ITenantPlanRepository plans,
-        IUserSubscriptionRepository subs,
+        ICustomerAccountSubscriptionRepository subs,
         IIdEncryptionService enc,
         ILocalizer localizer
     )

@@ -21,16 +21,16 @@ public sealed partial class Verify2FACommandHandler
         Verify2FACommand request,
         bool isPendingPath,
         TwoFactorPendingTicket? ticket,
-        DomainUser admin,
+        DomainUser user,
         CancellationToken ct
     )
     {
         if (_authOriginPolicyEvaluator is not null)
         {
-            var originError = await _authOriginPolicyEvaluator.ValidateAdminLoginOriginAsync(
+            var originError = await _authOriginPolicyEvaluator.ValidateUserLoginOriginAsync(
                 request.RequestOrigin,
-                admin.TenantId,
-                admin.Tenant?.Code,
+                user.TenantId,
+                user.Tenant?.Code,
                 ct
             );
             if (originError is not null)
@@ -41,8 +41,8 @@ public sealed partial class Verify2FACommandHandler
             request.ReturnOrigin,
             request.ReturnPath,
             isPendingPath,
-            admin.TenantId,
-            admin.Tenant?.Code,
+            user.TenantId,
+            user.Tenant?.Code,
             _federationOptions?.Value,
             _handoffStore,
             _redirectUriValidator,
@@ -55,7 +55,7 @@ public sealed partial class Verify2FACommandHandler
 
     private async Task<Verify2FAResult> FinalizeVerify2FAResultAsync(
         Verify2FAResult directResult,
-        DomainUser admin,
+        DomainUser user,
         TwoFactorPendingTicket? ticket,
         PostMfaHandoffHelper.ValidatedHandoffOrigin? handoffOrigin,
         CancellationToken ct
@@ -70,9 +70,9 @@ public sealed partial class Verify2FACommandHandler
             new PostMfaHandoffHelper.HandoffSessionPayload(
                 Protocol: ticket?.Source ?? "oidc",
                 PrincipalType: AccountPrincipalTypes.User,
-                TenantId: admin.TenantId,
-                TenantCode: admin.Tenant?.Code,
-                Email: admin.Email,
+                TenantId: user.TenantId,
+                TenantCode: user.Tenant?.Code,
+                Email: user.Email,
                 AccessToken: directResult.AccessToken,
                 RefreshToken: directResult.RefreshToken,
                 ExpiresAt: directResult.ExpiresAt,
@@ -100,34 +100,34 @@ public sealed partial class Verify2FACommandHandler
         };
     }
 
-    private async Task<Result<Verify2FAResult>> IssueFallbackAdmin2FASessionAsync(
-        DomainUser admin,
+    private async Task<Result<Verify2FAResult>> IssueFallbackUser2FASessionAsync(
+        DomainUser user,
         bool staySignedIn,
         TwoFactorPendingTicket? ticket,
         PostMfaHandoffHelper.ValidatedHandoffOrigin? handoffOrigin,
         CancellationToken ct
     )
     {
-        var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
-        if (adminWithRoles is null)
-            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var userWithRoles = await _userRepository.GetWithRolesAsync(user.Id, ct);
+        if (userWithRoles is null)
+            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
+        var tokenData = _userSecurityService.ExtractTokenData(userWithRoles);
         _permissionCache.PrimeCache(
-            admin.Id,
+            user.Id,
             tokenData.Roles,
             tokenData.Permissions,
             tokenData.RestrictedFields,
             tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
+            tokenData.IsSystemProtectedUser
         );
 
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
+        var accessToken = _jwtService.GenerateUserToken(
+            user.Id,
+            user.Username,
             tokenData.TenantId,
             tokenData.HierarchyPath,
-            admin.MustChangePassword
+            user.MustChangePassword
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
         var now = DateTime.UtcNow;
@@ -136,8 +136,8 @@ public sealed partial class Verify2FACommandHandler
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                UserId = admin.Id,
-                TenantId = admin.TenantId,
+                UserId = user.Id,
+                TenantId = user.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
                 ExpiresAt = staySignedIn ? now.AddDays(7) : now.AddHours(24),
@@ -147,20 +147,20 @@ public sealed partial class Verify2FACommandHandler
             ct
         );
 
-        admin.LastLoginAt = now;
-        admin.ResetFailedAttempts();
+        user.LastLoginAt = now;
+        user.ResetFailedAttempts();
         await _unitOfWork.SaveChangesAsync(ct);
-        await _auditService.LogLoginAttemptAsync(admin.Username, true, true, null, ct);
+        await _auditService.LogLoginAttemptAsync(user.Username, true, true, null, ct);
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(adminWithRoles);
+        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(userWithRoles);
 
         string? subscriptionStatus = null;
         string? gracePhase = null;
         string? editionName = null;
-        if (admin.TenantId.HasValue)
+        if (user.TenantId.HasValue)
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value,
+                user.TenantId.Value,
                 ct
             );
             if (subInfo is not null)
@@ -185,12 +185,12 @@ public sealed partial class Verify2FACommandHandler
             RefreshToken: refreshTokenValue,
             ExpiresAt: expiresAt,
             UserProfile: userProfile,
-            MustChangePassword: admin.MustChangePassword,
+            MustChangePassword: user.MustChangePassword,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,
             EditionName: editionName,
             StaySignedIn: staySignedIn
         );
-        return await FinalizeVerify2FAResultAsync(fallbackResult, admin, ticket, handoffOrigin, ct);
+        return await FinalizeVerify2FAResultAsync(fallbackResult, user, ticket, handoffOrigin, ct);
     }
 }

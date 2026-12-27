@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Active delegation hydration and grantor/tenant/FLS intersection for <see cref="AdminRepository"/>.
+/// Active delegation hydration and grantor/tenant/FLS intersection for <see cref="UserRepository"/>.
 /// </summary>
 public partial class UserRepository
 {
@@ -16,7 +16,7 @@ public partial class UserRepository
     );
 
     private async Task PopulateActiveDelegationsAsync(
-        global::Identity.Domain.Entities.User admin,
+        global::Identity.Domain.Entities.User user,
         Guid id,
         DateTime now,
         IEnumerable<(string Resource, string Action, bool PlatformOnly)>? tenantPermissions,
@@ -29,7 +29,7 @@ public partial class UserRepository
             .AsNoTracking()
             .Where(d =>
                 d.DelegateUserId == id
-                && d.TenantId == admin.TenantId
+                && d.TenantId == user.TenantId
                 && !d.IsDeleted
                 && d.RevokedAtUtc == null
                 && d.ExpiresAtUtc > now
@@ -55,7 +55,7 @@ public partial class UserRepository
         }
 
         var isTenantPrincipal =
-            admin.TenantId.HasValue && !(admin.IsProtected && admin.IsSuperAdmin);
+            user.TenantId.HasValue && !(user.IsProtected && user.IsSuperUser);
         var tenantEntitledCodes =
             isTenantPrincipal && tenantPermissions is not null
                 ? tenantPermissions
@@ -109,7 +109,7 @@ public partial class UserRepository
                     continue;
                 }
 
-                if (HasStandingBreakGlassEligibility(admin))
+                if (HasStandingBreakGlassEligibility(user))
                 {
                     allowedCodes = null;
                 }
@@ -118,7 +118,7 @@ public partial class UserRepository
                     if (!custodyLoaded)
                     {
                         breakGlassCustodyCeiling = await ResolveBreakGlassCustodyCeilingAsync(
-                            admin,
+                            user,
                             id,
                             now,
                             ct
@@ -142,8 +142,8 @@ public partial class UserRepository
             );
         }
 
-        admin.ActiveDelegatedPermissions = granted.ToList();
-        admin.NearestDelegationBoundaryUtc = nearestBoundary;
+        user.ActiveDelegatedPermissions = granted.ToList();
+        user.NearestDelegationBoundaryUtc = nearestBoundary;
     }
 
     private static void AddFilteredDelegatedScopes(

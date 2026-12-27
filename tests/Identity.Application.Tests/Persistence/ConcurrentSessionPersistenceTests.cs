@@ -17,13 +17,13 @@ namespace Identity.Application.Tests.Persistence;
 public sealed class ConcurrentSessionPersistenceTests
 {
     [Fact]
-    public async Task Parallel_admin_session_stamps_do_not_dirty_stale_login_aggregates()
+    public async Task Parallel_user_session_stamps_do_not_dirty_stale_login_aggregates()
     {
         using var connection = new SqliteConnection("DataSource=:memory:");
         await connection.OpenAsync();
 
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var options = CreateOptions(connection);
         var currentUser = Substitute.For<ICurrentUser>();
 
@@ -41,9 +41,9 @@ public sealed class ConcurrentSessionPersistenceTests
             seed.Users.Add(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
-                    Username = "parallel-admin",
+                    Username = "parallel-user",
                     Email = "parallel-admin@example.test",
                     PasswordHash = "HASH",
                     IsActive = true,
@@ -60,28 +60,28 @@ public sealed class ConcurrentSessionPersistenceTests
         var firstRepository = new UserRepository(first, currentUser);
         var secondRepository = new UserRepository(second, currentUser);
 
-        var firstLoaded = await firstRepository.GetByUsernameOrEmailAsync("parallel-admin");
-        var secondLoaded = await secondRepository.GetByUsernameOrEmailAsync("parallel-admin");
+        var firstLoaded = await firstRepository.GetByUsernameOrEmailAsync("parallel-user");
+        var secondLoaded = await secondRepository.GetByUsernameOrEmailAsync("parallel-user");
         firstLoaded.Should().NotBeNull();
         secondLoaded.Should().NotBeNull();
 
         var firstStamp = DateTime.UtcNow.AddSeconds(-1);
         var secondStamp = DateTime.UtcNow;
         await firstRepository.RecordSuccessfulSessionAsync(
-            adminId,
+            userId,
             firstStamp,
             recordLoginActivity: true,
             markPasswordExpired: false
         );
         await secondRepository.RecordSuccessfulSessionAsync(
-            adminId,
+            userId,
             secondStamp,
             recordLoginActivity: true,
             markPasswordExpired: false
         );
 
-        first.RefreshTokens.Add(NewAdminRefreshToken(adminId, tenantId, "first-session"));
-        second.RefreshTokens.Add(NewAdminRefreshToken(adminId, tenantId, "second-session"));
+        first.RefreshTokens.Add(NewUserRefreshToken(userId, tenantId, "first-session"));
+        second.RefreshTokens.Add(NewUserRefreshToken(userId, tenantId, "second-session"));
 
         await first.SaveChangesAsync();
         await second.SaveChangesAsync();
@@ -93,11 +93,11 @@ public sealed class ConcurrentSessionPersistenceTests
         var persisted = await verify
             .Users.IgnoreQueryFilters()
             .AsNoTracking()
-            .SingleAsync(a => a.Id == adminId);
+            .SingleAsync(a => a.Id == userId);
         persisted.LastLoginAt.Should().Be(secondStamp);
         persisted.FailedLoginAttempts.Should().Be(0);
         persisted.LockoutEnd.Should().BeNull();
-        (await verify.RefreshTokens.IgnoreQueryFilters().CountAsync(t => t.UserId == adminId))
+        (await verify.RefreshTokens.IgnoreQueryFilters().CountAsync(t => t.UserId == userId))
             .Should()
             .Be(2);
     }
@@ -109,7 +109,7 @@ public sealed class ConcurrentSessionPersistenceTests
         await connection.OpenAsync();
 
         var tenantId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         var options = CreateOptions(connection);
         var currentUser = Substitute.For<ICurrentUser>();
 
@@ -127,7 +127,7 @@ public sealed class ConcurrentSessionPersistenceTests
             seed.CustomerAccounts.Add(
                 new CustomerAccount
                 {
-                    Id = userId,
+                    Id = customerAccountId,
                     TenantId = tenantId,
                     Username = "parallel-user",
                     Email = "parallel-user@example.test",
@@ -145,7 +145,7 @@ public sealed class ConcurrentSessionPersistenceTests
         {
             await setOriginal
                 .CustomerAccounts.IgnoreQueryFilters()
-                .Where(u => u.Id == userId)
+                .Where(u => u.Id == customerAccountId)
                 .ExecuteUpdateAsync(setters =>
                     setters.SetProperty(u => u.LastLoginAt, originalLogin)
                 );
@@ -155,7 +155,7 @@ public sealed class ConcurrentSessionPersistenceTests
         {
             var repository = new CustomerAccountRepository(passwordExpiry);
             await repository.RecordSuccessfulSessionAsync(
-                userId,
+                customerAccountId,
                 DateTime.UtcNow,
                 recordLoginActivity: false,
                 markPasswordExpired: true
@@ -166,21 +166,21 @@ public sealed class ConcurrentSessionPersistenceTests
         var persisted = await verify
             .CustomerAccounts.IgnoreQueryFilters()
             .AsNoTracking()
-            .SingleAsync(u => u.Id == userId);
+            .SingleAsync(u => u.Id == customerAccountId);
         persisted.MustChangePassword.Should().BeTrue();
         persisted.LastLoginAt.Should().Be(originalLogin);
         persisted.FailedLoginAttempts.Should().Be(3);
     }
 
     [Fact]
-    public async Task RecordSuccessfulSession_WhenBothFlagsFalse_IsStrictNoOpForAdminAndUser()
+    public async Task RecordSuccessfulSession_WhenBothFlagsFalse_IsStrictNoOpForUserAndUser()
     {
         using var connection = new SqliteConnection("DataSource=:memory:");
         await connection.OpenAsync();
 
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
         var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         var options = CreateOptions(connection);
         var currentUser = Substitute.For<ICurrentUser>();
         var initialLogin = DateTime.UtcNow.AddDays(-2);
@@ -200,9 +200,9 @@ public sealed class ConcurrentSessionPersistenceTests
             seed.Users.Add(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
-                    Username = "noop-admin",
+                    Username = "noop-user",
                     Email = "noop-admin@example.test",
                     PasswordHash = "HASH",
                     IsActive = true,
@@ -216,7 +216,7 @@ public sealed class ConcurrentSessionPersistenceTests
             seed.CustomerAccounts.Add(
                 new CustomerAccount
                 {
-                    Id = userId,
+                    Id = customerAccountId,
                     TenantId = tenantId,
                     Username = "noop-user",
                     Email = "noop-user@example.test",
@@ -235,13 +235,13 @@ public sealed class ConcurrentSessionPersistenceTests
         await using (var act = CreateContext(options, currentUser))
         {
             await new UserRepository(act, currentUser).RecordSuccessfulSessionAsync(
-                adminId,
+                userId,
                 DateTime.UtcNow,
                 recordLoginActivity: false,
                 markPasswordExpired: false
             );
             await new CustomerAccountRepository(act).RecordSuccessfulSessionAsync(
-                userId,
+                customerAccountId,
                 DateTime.UtcNow,
                 recordLoginActivity: false,
                 markPasswordExpired: false
@@ -249,23 +249,23 @@ public sealed class ConcurrentSessionPersistenceTests
         }
 
         await using var verify = CreateContext(options, currentUser);
-        var adminRow = await verify
+        var userRow = await verify
             .Users.IgnoreQueryFilters()
             .AsNoTracking()
-            .SingleAsync(a => a.Id == adminId);
-        adminRow.MustChangePassword.Should().BeFalse();
-        adminRow.LastLoginAt.Should().Be(initialLogin);
-        adminRow.FailedLoginAttempts.Should().Be(4);
-        adminRow.LockoutEnd.Should().Be(initialLockout);
-
-        var userRow = await verify
-            .CustomerAccounts.IgnoreQueryFilters()
-            .AsNoTracking()
-            .SingleAsync(u => u.Id == userId);
+            .SingleAsync(a => a.Id == userId);
         userRow.MustChangePassword.Should().BeFalse();
         userRow.LastLoginAt.Should().Be(initialLogin);
-        userRow.FailedLoginAttempts.Should().Be(2);
+        userRow.FailedLoginAttempts.Should().Be(4);
         userRow.LockoutEnd.Should().Be(initialLockout);
+
+        var customerAccountRow = await verify
+            .CustomerAccounts.IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(u => u.Id == customerAccountId);
+        customerAccountRow.MustChangePassword.Should().BeFalse();
+        customerAccountRow.LastLoginAt.Should().Be(initialLogin);
+        customerAccountRow.FailedLoginAttempts.Should().Be(2);
+        customerAccountRow.LockoutEnd.Should().Be(initialLockout);
     }
 
     [Fact]
@@ -275,7 +275,7 @@ public sealed class ConcurrentSessionPersistenceTests
         await connection.OpenAsync();
 
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var options = CreateOptions(connection);
         var currentUser = Substitute.For<ICurrentUser>();
         var stamp = DateTime.UtcNow;
@@ -294,9 +294,9 @@ public sealed class ConcurrentSessionPersistenceTests
             seed.Users.Add(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
-                    Username = "rowver-admin",
+                    Username = "rowver-user",
                     Email = "rowver-admin@example.test",
                     PasswordHash = "HASH",
                     IsActive = true,
@@ -310,11 +310,11 @@ public sealed class ConcurrentSessionPersistenceTests
         await using (var ctx = CreateContext(options, currentUser))
         {
             var repo = new UserRepository(ctx, currentUser);
-            var trackedAdmin = await repo.GetByUsernameOrEmailAsync("rowver-admin");
-            trackedAdmin.Should().NotBeNull();
+            var trackedUser = await repo.GetByUsernameOrEmailAsync("rowver-user");
+            trackedUser.Should().NotBeNull();
 
             await repo.RecordSuccessfulSessionAsync(
-                adminId,
+                userId,
                 stamp,
                 recordLoginActivity: true,
                 markPasswordExpired: false
@@ -325,12 +325,12 @@ public sealed class ConcurrentSessionPersistenceTests
                 var stamped = await verifyStamp
                     .Users.IgnoreQueryFilters()
                     .AsNoTracking()
-                    .SingleAsync(a => a.Id == adminId);
+                    .SingleAsync(a => a.Id == userId);
                 stamped.ModifiedAt.Should().Be(stamp);
             }
 
             // Subsequent tracked update in the same context must not fail with DbUpdateConcurrencyException
-            trackedAdmin!.FirstName = "After";
+            trackedUser!.FirstName = "After";
             await ctx.SaveChangesAsync();
         }
 
@@ -338,7 +338,7 @@ public sealed class ConcurrentSessionPersistenceTests
         var persisted = await verify
             .Users.IgnoreQueryFilters()
             .AsNoTracking()
-            .SingleAsync(a => a.Id == adminId);
+            .SingleAsync(a => a.Id == userId);
         persisted.FirstName.Should().Be("After");
         persisted.LastLoginAt.Should().Be(stamp);
         persisted.ModifiedAt.Should().NotBeNull();
@@ -352,7 +352,7 @@ public sealed class ConcurrentSessionPersistenceTests
         await connection.OpenAsync();
 
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var priorLogin = DateTime.UtcNow.AddDays(-5);
         var priorLockout = DateTime.UtcNow.AddMinutes(30);
         var currentUser = Substitute.For<ICurrentUser>();
@@ -371,9 +371,9 @@ public sealed class ConcurrentSessionPersistenceTests
             seed.Users.Add(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
-                    Username = "tx-admin",
+                    Username = "tx-user",
                     Email = "tx-admin@example.test",
                     PasswordHash = "HASH",
                     IsActive = true,
@@ -401,10 +401,10 @@ public sealed class ConcurrentSessionPersistenceTests
                     async txCt =>
                     {
                         actCtx.RefreshTokens.Add(
-                            NewAdminRefreshToken(adminId, tenantId, "will-fail")
+                            NewUserRefreshToken(userId, tenantId, "will-fail")
                         );
                         await repo.RecordSuccessfulSessionAsync(
-                            adminId,
+                            userId,
                             DateTime.UtcNow,
                             recordLoginActivity: true,
                             markPasswordExpired: true,
@@ -422,12 +422,12 @@ public sealed class ConcurrentSessionPersistenceTests
         var persisted = await verify
             .Users.IgnoreQueryFilters()
             .AsNoTracking()
-            .SingleAsync(a => a.Id == adminId);
+            .SingleAsync(a => a.Id == userId);
         persisted.LastLoginAt.Should().Be(priorLogin);
         persisted.FailedLoginAttempts.Should().Be(4);
         persisted.LockoutEnd.Should().Be(priorLockout);
         persisted.MustChangePassword.Should().BeFalse();
-        (await verify.RefreshTokens.IgnoreQueryFilters().CountAsync(t => t.UserId == adminId))
+        (await verify.RefreshTokens.IgnoreQueryFilters().CountAsync(t => t.UserId == userId))
             .Should()
             .Be(0);
     }
@@ -450,11 +450,11 @@ public sealed class ConcurrentSessionPersistenceTests
         ICurrentUser currentUser
     ) => new(options, new DatabaseOptions { Provider = "SqlServer" }, currentUser);
 
-    private static RefreshToken NewAdminRefreshToken(Guid adminId, Guid tenantId, string token) =>
+    private static RefreshToken NewUserRefreshToken(Guid userId, Guid tenantId, string token) =>
         new()
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             TenantId = tenantId,
             Token = token,
             CreatedAt = DateTime.UtcNow,

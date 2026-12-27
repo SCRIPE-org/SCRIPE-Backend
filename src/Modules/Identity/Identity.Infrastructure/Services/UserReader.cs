@@ -133,14 +133,14 @@ public sealed class UserReader : IUserReader
             .Distinct()
             .ToListAsync(ct);
 
-        var candidateAdmins = await (
+        var candidateUsers = await (
             from a in _context.Users.IgnoreQueryFilters().AsNoTracking()
             where
                 a.TenantId == tenantId
                 && !a.IsDeleted
                 && a.IsActive
                 && (
-                    a.IsSuperAdmin
+                    a.IsSuperUser
                     || a.IsProtected
                     || _context
                         .UserRoles.IgnoreQueryFilters()
@@ -157,15 +157,15 @@ public sealed class UserReader : IUserReader
             .Distinct()
             .ToListAsync(ct);
 
-        if (candidateAdmins.Count == 0)
+        if (candidateUsers.Count == 0)
         {
             return [];
         }
 
         if (!branchId.HasValue)
         {
-            return candidateAdmins
-                .Select(admin => new UserSummary(admin.Id, tenantId, admin.Username, admin.Email))
+            return candidateUsers
+                .Select(operationalUser => new UserSummary(operationalUser.Id, tenantId, operationalUser.Username, operationalUser.Email))
                 .ToList();
         }
 
@@ -174,15 +174,15 @@ public sealed class UserReader : IUserReader
             return [];
         }
 
-        var restrictedAdminIds = candidateAdmins
-            .Where(a => !a.IsSuperAdmin && !a.IsProtected)
+        var restrictedUserIds = candidateUsers
+            .Where(a => !a.IsSuperUser && !a.IsProtected)
             .Select(a => a.Id)
             .ToList();
 
-        var overrideAdminIds = new HashSet<Guid>();
-        var branchGrantedAdminIds = new HashSet<Guid>();
+        var overrideUserIds = new HashSet<Guid>();
+        var branchGrantedUserIds = new HashSet<Guid>();
 
-        if (restrictedAdminIds.Count > 0)
+        if (restrictedUserIds.Count > 0)
         {
             var overrideRoleIds = await (
                 from rp in _context.RolePermissions.IgnoreQueryFilters().AsNoTracking()
@@ -206,7 +206,7 @@ public sealed class UserReader : IUserReader
                     .UserRoles.IgnoreQueryFilters()
                     .AsNoTracking()
                     .Where(ar =>
-                        restrictedAdminIds.Contains(ar.UserId)
+                        restrictedUserIds.Contains(ar.UserId)
                         && !ar.IsDeleted
                         && ar.IsActive
                         && overrideRoleIds.Contains(ar.RoleId)
@@ -216,7 +216,7 @@ public sealed class UserReader : IUserReader
                     .Distinct()
                     .ToListAsync(ct);
 
-                overrideAdminIds.UnionWith(overrideMatches);
+                overrideUserIds.UnionWith(overrideMatches);
             }
 
             var now = DateTime.UtcNow;
@@ -224,7 +224,7 @@ public sealed class UserReader : IUserReader
                 .OperationalScopeGrants.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(g =>
-                    restrictedAdminIds.Contains(g.UserId)
+                    restrictedUserIds.Contains(g.UserId)
                     && g.TenantId == tenantId
                     && !g.IsDeleted
                     && !g.IsRevoked
@@ -237,23 +237,23 @@ public sealed class UserReader : IUserReader
                 .Distinct()
                 .ToListAsync(ct);
 
-            branchGrantedAdminIds.UnionWith(branchGrants);
+            branchGrantedUserIds.UnionWith(branchGrants);
         }
 
         var results = new List<UserSummary>();
-        foreach (var admin in candidateAdmins)
+        foreach (var operationalUser in candidateUsers)
         {
             if (
-                !admin.IsSuperAdmin
-                && !admin.IsProtected
-                && !overrideAdminIds.Contains(admin.Id)
-                && !branchGrantedAdminIds.Contains(admin.Id)
+                !operationalUser.IsSuperUser
+                && !operationalUser.IsProtected
+                && !overrideUserIds.Contains(operationalUser.Id)
+                && !branchGrantedUserIds.Contains(operationalUser.Id)
             )
             {
                 continue;
             }
 
-            results.Add(new UserSummary(admin.Id, tenantId, admin.Username, admin.Email));
+            results.Add(new UserSummary(operationalUser.Id, tenantId, operationalUser.Username, operationalUser.Email));
         }
 
         return results;

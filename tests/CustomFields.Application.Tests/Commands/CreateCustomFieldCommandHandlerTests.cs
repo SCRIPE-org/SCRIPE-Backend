@@ -55,7 +55,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
     {
         _currentUser.IsAuthenticated.Returns(true);
         _currentUser.Id.Returns(Guid.NewGuid());
-        _currentUser.IsAdmin.Returns(true);
+        _currentUser.IsOperationalUser.Returns(true);
         _currentUser.TenantId.Returns(Guid.NewGuid());
 
         _featureChecker
@@ -200,7 +200,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
         bool isGlobal
     )
     {
-        // A trusted platform SuperAdmin explicitly creates a platform-only definition.
+        // A trusted platform SuperUser explicitly creates a platform-only definition.
         // It used to coalesce TenantId to Guid.Empty and resolve
         // "CustomFields.Fields.MaxPerTenant" for that fake tenant, which fell through to
         // the feature's hardcoded default value of "0". A platform-owned definition
@@ -210,7 +210,7 @@ public sealed class CreateCustomFieldCommandHandlerTests
             .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
         Entity? captured = null;
@@ -338,15 +338,15 @@ public sealed class CreateCustomFieldCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnForbidden_WhenNonSuperAdminRequestsGlobal()
+    public async Task Handle_ShouldReturnForbidden_WhenNonSuperUserRequestsGlobal()
     {
         // IsGlobal is client-supplied; the frontend only ever renders the control for
-        // a Super Admin, but that's not a security boundary on its own -- a tenant
+        // a Super User, but that's not a security boundary on its own -- a tenant
         // principal sending it directly (stale UI or a deliberate cross-tenant-leak
         // attempt) must be rejected, not silently downgraded to tenant-scoped.
         _entityTypes.IsRegistered("contacts.person").Returns(true);
         _currentUser.TenantId.Returns(Guid.NewGuid());
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         var result = await _handler.Handle(ValidCommand(isGlobal: true), CancellationToken.None);
 
@@ -356,15 +356,15 @@ public sealed class CreateCustomFieldCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldRejectGlobalDefinition_WhenSuperAdminHasAmbientTenant()
+    public async Task Handle_ShouldRejectGlobalDefinition_WhenSuperUserHasAmbientTenant()
     {
         // Tenant context is the hard security boundary. Even a platform Super
-        // Admin authoring inside a tenant can create only a tenant definition;
+        // User authoring inside a tenant can create only a tenant definition;
         // publishing globally requires returning to platform context first.
         var tenantId = Guid.NewGuid();
         _entityTypes.IsRegistered("contacts.person").Returns(true);
         _currentUser.TenantId.Returns(tenantId);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
 
         var result = await _handler.Handle(ValidCommand(isGlobal: true), CancellationToken.None);
 
@@ -374,18 +374,18 @@ public sealed class CreateCustomFieldCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldStayTenantScoped_WhenSuperAdminHasAmbientTenantAndDoesNotRequestGlobal()
+    public async Task Handle_ShouldStayTenantScoped_WhenSuperUserHasAmbientTenantAndDoesNotRequestGlobal()
     {
         // Regression guard: IsGlobal defaulting false must not change today's behavior
-        // for a Super Admin who is drilled into a tenant and leaves the override off --
-        // still stamped with the ambient tenant, exactly like a tenant admin's own create.
+        // for a Super User who is drilled into a tenant and leaves the override off --
+        // still stamped with the ambient tenant, exactly like a tenant user's own create.
         var tenantId = Guid.NewGuid();
         _entityTypes.IsRegistered("contacts.person").Returns(true);
         _repository
             .KeyExistsAsync("contacts.person", "shirt_size", null, Arg.Any<CancellationToken>())
             .Returns(false);
         _currentUser.TenantId.Returns(tenantId);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
         Entity? captured = null;

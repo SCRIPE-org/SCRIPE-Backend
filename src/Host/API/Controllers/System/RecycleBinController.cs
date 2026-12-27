@@ -17,7 +17,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/recycle-bin")]
-[AdminOnly]
+[OperationalUserOnly]
 [BelongsToModule("System")]
 [EnableRateLimiting("per-user")]
 public sealed class RecycleBinController : ControllerBase

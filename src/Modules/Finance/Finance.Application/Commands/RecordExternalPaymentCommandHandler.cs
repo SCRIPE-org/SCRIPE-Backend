@@ -24,7 +24,7 @@ public sealed partial class RecordExternalPaymentCommandHandler
     private readonly IFinanceUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
-    private readonly IContactReader _parties;
+    private readonly IContactReader _contacts;
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ILocalizer _l;
     private readonly ILogger<RecordExternalPaymentCommandHandler> _logger;
@@ -39,7 +39,7 @@ public sealed partial class RecordExternalPaymentCommandHandler
         IFinanceUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IContactReader parties,
+        IContactReader contacts,
         FinanceOperationalScopeGuard scope,
         ILocalizer localizer,
         ILogger<RecordExternalPaymentCommandHandler> logger,
@@ -53,7 +53,7 @@ public sealed partial class RecordExternalPaymentCommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _ids = ids;
-        _parties = parties;
+        _contacts = contacts;
         _scope = scope;
         _l = localizer;
         _logger = logger;
@@ -68,7 +68,7 @@ public sealed partial class RecordExternalPaymentCommandHandler
         IFinanceUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IContactReader parties,
+        IContactReader contacts,
         FinanceOperationalScopeGuard scope,
         ILocalizer localizer,
         ILogger<RecordExternalPaymentCommandHandler> logger
@@ -78,7 +78,7 @@ public sealed partial class RecordExternalPaymentCommandHandler
             unitOfWork,
             currentUser,
             ids,
-            parties,
+            contacts,
             scope,
             localizer,
             logger,
@@ -111,11 +111,11 @@ public sealed partial class RecordExternalPaymentCommandHandler
             return Error.Validation(ErrorCodes.InvalidFormat, _l["finance.amountPrecisionInvalid"]);
 
         var existing = await _payments.GetByIdempotencyKeyAsync(idempotencyKey.Value, ct);
-        var payer = await FinanceHandlerSupport.ResolvePartyAsync(
+        var payer = await FinanceHandlerSupport.ResolveContactAsync(
             tenant.Value,
-            request.PayerPartyId,
+            request.PayerContactId,
             _ids,
-            _parties,
+            _contacts,
             _l,
             ct
         );

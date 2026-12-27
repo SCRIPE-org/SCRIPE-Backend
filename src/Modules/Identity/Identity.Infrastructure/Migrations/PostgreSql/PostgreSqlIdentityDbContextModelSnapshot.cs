@@ -79,9 +79,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(50)")
                         .HasColumnName("ip_address");
 
-                    b.Property<bool>("IsAdmin")
+                    b.Property<bool>("IsOperationalUser")
                         .HasColumnType("boolean")
-                        .HasColumnName("is_admin");
+                        .HasColumnName("is_operational_user");
 
                     b.Property<bool>("IsSuccess")
                         .HasColumnType("boolean")
@@ -1059,13 +1059,13 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("display_order");
 
-                    b.Property<bool>("EnabledForAdmins")
-                        .HasColumnType("boolean")
-                        .HasColumnName("enabled_for_admins");
-
                     b.Property<bool>("EnabledForCustomerAccounts")
                         .HasColumnType("boolean")
                         .HasColumnName("enabled_for_customer_accounts");
+
+                    b.Property<bool>("EnabledForOperationalUsers")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled_for_operational_users");
 
                     b.Property<string>("IconUrl")
                         .HasMaxLength(500)
@@ -1161,9 +1161,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EnabledForAdmins");
-
                     b.HasIndex("EnabledForCustomerAccounts");
+
+                    b.HasIndex("EnabledForOperationalUsers");
 
                     b.HasIndex("TenantId");
 
@@ -2416,9 +2416,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("is_system");
 
-                    b.Property<bool>("IsTenantSuperAdmin")
+                    b.Property<bool>("IsTenantSuperUser")
                         .HasColumnType("boolean")
-                        .HasColumnName("is_tenant_super_admin");
+                        .HasColumnName("is_tenant_super_user");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone")
@@ -3610,10 +3610,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<bool>("AllowAdminThemeOverride")
-                        .HasColumnType("boolean")
-                        .HasColumnName("allow_admin_theme_override");
-
                     b.Property<bool>("AllowOwnerBreakGlassLocalLogin")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -3624,10 +3620,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("allow_user_preference_override");
 
-                    b.Property<string>("AllowedAdminSettingsJson")
-                        .HasMaxLength(5000)
-                        .HasColumnType("character varying(5000)")
-                        .HasColumnName("allowed_admin_settings_json");
+                    b.Property<bool>("AllowUserThemeOverride")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_user_theme_override");
 
                     b.Property<string>("AllowedLayoutsJson")
                         .HasMaxLength(5000)
@@ -3638,6 +3633,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(5000)
                         .HasColumnType("character varying(5000)")
                         .HasColumnName("allowed_user_preference_paths_json");
+
+                    b.Property<string>("AllowedUserSettingsJson")
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)")
+                        .HasColumnName("allowed_user_settings_json");
 
                     b.Property<bool>("AuditEnabled")
                         .HasColumnType("boolean")
@@ -3780,10 +3780,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("logo_url");
 
-                    b.Property<int>("MaxAdmins")
-                        .HasColumnType("integer")
-                        .HasColumnName("max_admins");
-
                     b.Property<int>("MaxRoles")
                         .HasColumnType("integer")
                         .HasColumnName("max_roles");
@@ -3791,6 +3787,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                     b.Property<int>("MaxSubTenants")
                         .HasColumnType("integer")
                         .HasColumnName("max_sub_tenants");
+
+                    b.Property<int>("MaxUsers")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_users");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone")
@@ -3924,11 +3924,6 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(150)")
                         .HasColumnName("active_branch_name");
 
-                    b.Property<string>("AdminSettingsJson")
-                        .HasMaxLength(10000)
-                        .HasColumnType("character varying(10000)")
-                        .HasColumnName("admin_settings_json");
-
                     b.Property<string>("BackupCodesJson")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
@@ -4000,9 +3995,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
 
-                    b.Property<bool>("IsLastSuperAdminInTenant")
+                    b.Property<bool>("IsLastSuperUserInTenant")
                         .HasColumnType("boolean")
-                        .HasColumnName("is_last_super_admin_in_tenant");
+                        .HasColumnName("is_last_super_user_in_tenant");
 
                     b.Property<bool>("IsProcessingRestricted")
                         .HasColumnType("boolean")
@@ -4012,9 +4007,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("is_protected");
 
-                    b.Property<bool>("IsSuperAdmin")
+                    b.Property<bool>("IsSuperUser")
                         .HasColumnType("boolean")
-                        .HasColumnName("is_super_admin");
+                        .HasColumnName("is_super_user");
 
                     b.Property<bool>("IsTwoFactorEnabled")
                         .ValueGeneratedOnAdd()
@@ -4122,6 +4117,11 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)")
                         .HasColumnName("two_factor_secret");
+
+                    b.Property<string>("UserSettingsJson")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)")
+                        .HasColumnName("user_settings_json");
 
                     b.Property<string>("Username")
                         .IsRequired()
@@ -5476,7 +5476,7 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
-                        .HasDefaultValue("Admin")
+                        .HasDefaultValue("User")
                         .HasColumnName("type");
 
                     b.HasKey("Id");

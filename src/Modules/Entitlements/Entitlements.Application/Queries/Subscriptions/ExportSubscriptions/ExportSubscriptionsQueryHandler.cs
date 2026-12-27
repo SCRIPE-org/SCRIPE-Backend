@@ -59,14 +59,14 @@ public sealed class ExportSubscriptionsQueryHandler
             || _currentUser.EffectiveTenantId.HasValue
             || _currentUser.IsMembershipContext
             || (
-                !_currentUser.IsSystemProtectedAdmin
+                !_currentUser.IsSystemProtectedUser
                 && !_currentUser.HasPermission("subscriptions.view")
             )
         )
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Exporting all tenant subscriptions requires a platform-scoped administrator context."
+                "Exporting all tenant subscriptions requires a platform-scoped operator context."
             );
         }
 

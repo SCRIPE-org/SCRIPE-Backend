@@ -105,11 +105,11 @@ public sealed class OidcLoginController : ControllerBase
                     new Claim(ClaimTypes.Name, identityData.Username),
                     new Claim(
                         AccountPrincipalTypes.ClaimName,
-                        identityData.IsAdmin
+                        identityData.IsOperationalUser
                             ? AccountPrincipalTypes.User
                             : AccountPrincipalTypes.CustomerAccount
                     ),
-                    new Claim("admin", identityData.IsAdmin ? "true" : "false"),
+                    new Claim("operational_user", identityData.IsOperationalUser ? "true" : "false"),
                 };
 
                 if (identityData.TenantId.HasValue)

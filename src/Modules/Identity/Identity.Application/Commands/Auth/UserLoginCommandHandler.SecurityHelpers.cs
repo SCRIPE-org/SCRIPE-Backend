@@ -11,7 +11,7 @@ using DomainUser = Identity.Domain.Entities.User;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Shared security, legacy-session fallback, and workspace-projection helpers for <see cref="AdminLoginCommandHandler"/>.
+/// Shared security, legacy-session fallback, and workspace-projection helpers for <see cref="UserLoginCommandHandler"/>.
 /// </summary>
 public partial class UserLoginCommandHandler
 {
@@ -27,8 +27,8 @@ public partial class UserLoginCommandHandler
         return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
     }
 
-    private async Task<Result<TokenResponse>> IssueLegacyDirectAdminSessionAsync(
-        DomainUser admin,
+    private async Task<Result<TokenResponse>> IssueLegacyDirectUserSessionAsync(
+        DomainUser user,
         UserLoginCommand request,
         long dbQueryMs,
         long pwdHashMs,
@@ -37,46 +37,46 @@ public partial class UserLoginCommandHandler
         CancellationToken ct
     )
     {
-        if (admin.TenantId.HasValue)
+        if (user.TenantId.HasValue)
         {
             var isExpired = await _tenantPasswordValidator.IsPasswordExpiredAsync(
-                admin.PasswordLastChanged,
-                admin.TenantId,
+                user.PasswordLastChanged,
+                user.TenantId,
                 ct
             );
-            if (isExpired && !admin.MustChangePassword)
+            if (isExpired && !user.MustChangePassword)
             {
-                admin.MustChangePassword = true;
+                user.MustChangePassword = true;
                 await _unitOfWork.SaveChangesAsync(ct);
                 await _auditService.LogSecurityEventAsync(
                     AuditEventTypes.PasswordExpired,
-                    $"Password expired for admin '{request.Identifier}' — forcing change",
+                    $"Password expired for user '{request.Identifier}' — forcing change",
                     ct
                 );
             }
         }
 
-        var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
-        if (adminWithRoles == null)
-            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var userWithRoles = await _userRepository.GetWithRolesAsync(user.Id, ct);
+        if (userWithRoles == null)
+            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
+        var tokenData = _userSecurityService.ExtractTokenData(userWithRoles);
         _permissionCache.PrimeCache(
-            admin.Id,
+            user.Id,
             tokenData.Roles,
             tokenData.Permissions,
             tokenData.RestrictedFields,
             tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
+            tokenData.IsSystemProtectedUser
         );
 
         sw.Restart();
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
+        var accessToken = _jwtService.GenerateUserToken(
+            user.Id,
+            user.Username,
             tokenData.TenantId,
             tokenData.HierarchyPath,
-            admin.MustChangePassword
+            user.MustChangePassword
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
         sw.Stop();
@@ -85,8 +85,8 @@ public partial class UserLoginCommandHandler
         var refreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = admin.Id,
-            TenantId = admin.TenantId,
+            UserId = user.Id,
+            TenantId = user.TenantId,
             Token = refreshTokenValue,
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = request.StaySignedIn
@@ -98,13 +98,13 @@ public partial class UserLoginCommandHandler
         };
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
-        admin.LastLoginAt = DateTime.UtcNow;
-        admin.ResetFailedAttempts();
+        user.LastLoginAt = DateTime.UtcNow;
+        user.ResetFailedAttempts();
         await _unitOfWork.SaveChangesAsync(ct);
 
         return await BuildAuthenticatedTokenResponseAsync(
-            admin,
-            adminWithRoles,
+            user,
+            userWithRoles,
             tokenData,
             request,
             accessToken,
@@ -118,7 +118,7 @@ public partial class UserLoginCommandHandler
     }
 
     private WorkspaceChoiceDto ToWorkspaceChoiceDto(
-        DomainUser admin,
+        DomainUser user,
         bool pwdVerified,
         bool isLocked,
         DateTime? lockedUntil
@@ -127,30 +127,30 @@ public partial class UserLoginCommandHandler
         var isDisabled = false;
         string? disabledReason = null;
 
-        if (admin.Tenant?.IsSuspended == true)
+        if (user.Tenant?.IsSuspended == true)
         {
             isDisabled = true;
             disabledReason = _l["auth.tenantSuspended"];
         }
-        else if (admin.TenantId.HasValue && admin.Tenant?.IsActive == false)
+        else if (user.TenantId.HasValue && user.Tenant?.IsActive == false)
         {
             isDisabled = true;
             disabledReason = _l["auth.tenantDeactivated"];
         }
-        else if (!admin.IsActive)
+        else if (!user.IsActive)
         {
             isDisabled = true;
             disabledReason = _l["auth.accountDeactivated"];
         }
 
         return new WorkspaceChoiceDto(
-            TenantId: admin.TenantId.HasValue ? _idEncryption.Encrypt(admin.TenantId.Value) : "",
-            TenantCode: admin.Tenant?.Code ?? "",
-            TenantName: admin.Tenant?.Name
-                ?? (admin.TenantId == null ? _l["auth.platformAdministration"] : "Unknown"),
-            LogoUrl: admin.Tenant?.Settings?.LogoUrl,
-            IsPlatformAdmin: admin.TenantId == null,
-            IsActivated: admin.IsAccountActivated,
+            TenantId: user.TenantId.HasValue ? _idEncryption.Encrypt(user.TenantId.Value) : "",
+            TenantCode: user.Tenant?.Code ?? "",
+            TenantName: user.Tenant?.Name
+                ?? (user.TenantId == null ? _l["auth.platformManagement"] : "Unknown"),
+            LogoUrl: user.Tenant?.Settings?.LogoUrl,
+            IsPlatformUser: user.TenantId == null,
+            IsActivated: user.IsAccountActivated,
             IsDisabled: isDisabled,
             DisabledReason: disabledReason,
             IsPasswordVerified: pwdVerified,

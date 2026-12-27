@@ -21,8 +21,8 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class OidcPrincipalAndVerificationSecurityTests
 {
-    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
-    private readonly ICustomerAccountRepository _userRepo =
+    private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _customerAccountRepo =
         Substitute.For<ICustomerAccountRepository>();
     private readonly ITenantRepository _tenantRepo = Substitute.For<ITenantRepository>();
     private readonly IOAuthApplicationRepository _oauthAppRepo =
@@ -37,32 +37,32 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
     }
 
     [Fact]
-    public async Task ValidateOidcTokenPrincipal_ShouldFail_WhenAdminLockedInactiveDeletedOrTenantSuspended()
+    public async Task ValidateOidcTokenPrincipal_ShouldFail_WhenUserLockedInactiveDeletedOrTenantSuspended()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            Username = "admin1",
+            Username = "user1",
             TenantId = tenantId,
             IsActive = true,
             IsAccountActivated = true,
         };
-        _adminRepo.GetByIdIgnoreFiltersAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepo.GetByIdIgnoreFiltersAsync(operationalUser.Id, Arg.Any<CancellationToken>()).Returns(operationalUser);
         _tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true);
 
         var sut = new ValidateOidcTokenPrincipalQueryHandler(
-            _adminRepo,
             _userRepo,
+            _customerAccountRepo,
             _tenantRepo,
             _oauthAppRepo,
             _localizer
         );
 
-        // Active admin + active tenant -> Success
+        // Active user + active tenant -> Success
         (
             await sut.Handle(
-                new ValidateOidcTokenPrincipalQuery(admin.Id, true),
+                new ValidateOidcTokenPrincipalQuery(operationalUser.Id, true),
                 CancellationToken.None
             )
         )
@@ -70,10 +70,10 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
             .BeTrue();
 
         // Locked out -> Failure
-        admin.LockoutEnd = DateTime.UtcNow.AddMinutes(5);
+        operationalUser.LockoutEnd = DateTime.UtcNow.AddMinutes(5);
         (
             await sut.Handle(
-                new ValidateOidcTokenPrincipalQuery(admin.Id, true),
+                new ValidateOidcTokenPrincipalQuery(operationalUser.Id, true),
                 CancellationToken.None
             )
         )
@@ -81,23 +81,23 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
             .BeFalse();
 
         // Suspended tenant -> Failure
-        admin.LockoutEnd = null;
+        operationalUser.LockoutEnd = null;
         _tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(false);
         (
             await sut.Handle(
-                new ValidateOidcTokenPrincipalQuery(admin.Id, true),
+                new ValidateOidcTokenPrincipalQuery(operationalUser.Id, true),
                 CancellationToken.None
             )
         )
             .IsSuccess.Should()
             .BeFalse();
 
-        // Deactivated admin -> Failure
+        // Deactivated user -> Failure
         _tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true);
-        admin.IsActive = false;
+        operationalUser.IsActive = false;
         (
             await sut.Handle(
-                new ValidateOidcTokenPrincipalQuery(admin.Id, true),
+                new ValidateOidcTokenPrincipalQuery(operationalUser.Id, true),
                 CancellationToken.None
             )
         )
@@ -117,12 +117,12 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
             IsActive = true,
             IsAccountActivated = true,
         };
-        _userRepo.GetByIdIgnoreFiltersAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepo.GetByIdIgnoreFiltersAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true);
 
         var sut = new ValidateOidcTokenPrincipalQueryHandler(
-            _adminRepo,
             _userRepo,
+            _customerAccountRepo,
             _tenantRepo,
             _oauthAppRepo,
             _localizer
@@ -217,10 +217,10 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
     public async Task GetOidcIdentity_ShouldRejectLockedOutOrSuspendedTenantPrincipal()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            Username = "admin-bridge",
+            Username = "operationalUser-bridge",
             TenantId = tenantId,
             IsActive = true,
             IsAccountActivated = true,
@@ -228,19 +228,19 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = admin.Id,
+            UserId = operationalUser.Id,
             Token = "rt",
             ExpiresAt = DateTime.UtcNow.AddDays(1),
         };
 
         _refreshTokenRepo.GetByTokenAsync("rt", Arg.Any<CancellationToken>()).Returns(token);
-        _adminRepo.GetByIdIgnoreFiltersAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepo.GetByIdIgnoreFiltersAsync(operationalUser.Id, Arg.Any<CancellationToken>()).Returns(operationalUser);
         _tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true);
 
         var sut = new GetOidcIdentityQueryHandler(
             _refreshTokenRepo,
-            _adminRepo,
             _userRepo,
+            _customerAccountRepo,
             _tenantRepo,
             _localizer
         );
@@ -249,12 +249,12 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
             .IsSuccess.Should()
             .BeTrue();
 
-        admin.LockoutEnd = DateTime.UtcNow.AddMinutes(10);
+        operationalUser.LockoutEnd = DateTime.UtcNow.AddMinutes(10);
         var locked = await sut.Handle(new GetOidcIdentityQuery("rt"), CancellationToken.None);
         locked.IsSuccess.Should().BeFalse();
         locked.Error.Code.Should().Be(ErrorCodes.AccountLocked);
 
-        admin.LockoutEnd = null;
+        operationalUser.LockoutEnd = null;
         _tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(false);
         var suspended = await sut.Handle(new GetOidcIdentityQuery("rt"), CancellationToken.None);
         suspended.IsSuccess.Should().BeFalse();
@@ -279,16 +279,16 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
             IsPhoneVerified = true,
         };
 
-        _userRepo
+        _customerAccountRepo
             .GetByEmailAsync("missing@club.com", null, Arg.Any<CancellationToken>())
             .Returns((CustomerAccount?)null);
-        _userRepo
+        _customerAccountRepo
             .GetByEmailAsync("verified@club.com", null, Arg.Any<CancellationToken>())
             .Returns(verifiedUser);
-        _userRepo
+        _customerAccountRepo
             .GetByPhoneNumberAsync("+201999999999", Arg.Any<CancellationToken>())
             .Returns((CustomerAccount?)null);
-        _userRepo
+        _customerAccountRepo
             .GetByPhoneNumberAsync("+201000000001", Arg.Any<CancellationToken>())
             .Returns(verifiedUser);
 
@@ -307,14 +307,14 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
         var sendEmailHandler = new SendEmailVerificationCommandHandler(
             otpService,
             emailSender,
-            _userRepo,
+            _customerAccountRepo,
             _localizer,
             securityPolicy
         );
         var sendPhoneHandler = new SendPhoneVerificationCommandHandler(
             otpService,
             smsSender,
-            _userRepo,
+            _customerAccountRepo,
             _localizer,
             securityPolicy
         );
@@ -373,16 +373,16 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(new OtpVerificationResult(true));
-        _userRepo
+        _customerAccountRepo
             .GetByEmailAsync("ghost@club.com", null, Arg.Any<CancellationToken>())
             .Returns((CustomerAccount?)null);
-        _userRepo
+        _customerAccountRepo
             .GetByPhoneNumberAsync("+201999999999", Arg.Any<CancellationToken>())
             .Returns((CustomerAccount?)null);
 
         var emailRes = await new VerifyEmailCommandHandler(
             otpService,
-            _userRepo,
+            _customerAccountRepo,
             unitOfWork,
             _localizer
         ).Handle(new VerifyEmailCommand("ghost@club.com", "123456"), CancellationToken.None);
@@ -393,7 +393,7 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
 
         var phoneRes = await new VerifyPhoneCommandHandler(
             otpService,
-            _userRepo,
+            _customerAccountRepo,
             unitOfWork,
             _localizer
         ).Handle(new VerifyPhoneCommand("+201999999999", "123456"), CancellationToken.None);
@@ -439,10 +439,10 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
             IsPhoneVerified = false,
         };
 
-        _userRepo
+        _customerAccountRepo
             .GetByEmailAsync("omar@club.com", null, Arg.Any<CancellationToken>())
             .Returns(pendingUser);
-        _userRepo
+        _customerAccountRepo
             .GetByPhoneNumberAsync("+201012345678", Arg.Any<CancellationToken>())
             .Returns(pendingUser);
         otpService
@@ -462,7 +462,7 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
         var emailRes = await new SendEmailVerificationCommandHandler(
             otpService,
             emailSender,
-            _userRepo,
+            _customerAccountRepo,
             _localizer,
             securityPolicy
         ).Handle(new SendEmailVerificationCommand("omar@club.com"), CancellationToken.None);
@@ -470,7 +470,7 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
         var phoneRes = await new SendPhoneVerificationCommandHandler(
             otpService,
             smsSender,
-            _userRepo,
+            _customerAccountRepo,
             _localizer,
             securityPolicy
         ).Handle(new SendPhoneVerificationCommand("+201012345678"), CancellationToken.None);

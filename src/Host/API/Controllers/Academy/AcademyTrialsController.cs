@@ -21,7 +21,7 @@ namespace API.Controllers;
 [BelongsToModule("Academy")]
 [Resource("academy-trials")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademyTrialsController : ControllerBase
 {
@@ -172,7 +172,7 @@ public sealed class AcademyTrialsController : ControllerBase
             id,
             request.Approved,
             request.Waitlisted,
-            request.AdminDecisionNotes
+            request.UserDecisionNotes
         );
 
         var result = await _mediator.Send(command, ct);
@@ -197,4 +197,4 @@ public sealed record SubmitEvaluationRequest(
     IReadOnlyList<RubricCriterionScoreDto>? RubricScores = null
 );
 
-public sealed record DecideTrialRequest(bool Approved, bool Waitlisted, string? AdminDecisionNotes);
+public sealed record DecideTrialRequest(bool Approved, bool Waitlisted, string? UserDecisionNotes);

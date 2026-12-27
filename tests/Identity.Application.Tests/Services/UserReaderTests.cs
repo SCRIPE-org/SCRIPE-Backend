@@ -24,60 +24,60 @@ public sealed class UserReaderTests
     public async Task GetByIdAsync_MatchingTenant_ReturnsSummary()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            Username = "admin1",
+            Username = "user1",
             Email = "admin1@example.com",
         };
-        _repository.GetByIdAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        _repository.GetByIdAsync(operationalUser.Id, Arg.Any<CancellationToken>()).Returns(operationalUser);
 
-        var result = await _reader.GetByIdAsync(tenantId, admin.Id, CancellationToken.None);
+        var result = await _reader.GetByIdAsync(tenantId, operationalUser.Id, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.UserId.Should().Be(admin.Id);
+        result.Value.UserId.Should().Be(operationalUser.Id);
         result.Value.TenantId.Should().Be(tenantId);
-        result.Value.Username.Should().Be("admin1");
+        result.Value.Username.Should().Be("user1");
         result.Value.Email.Should().Be("admin1@example.com");
     }
 
     [Fact]
-    public async Task GetByIdAsync_NonExistentAdmin_ReturnsNotFound()
+    public async Task GetByIdAsync_NonExistentUser_ReturnsNotFound()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         _repository
-            .GetByIdAsync(adminId, Arg.Any<CancellationToken>())
+            .GetByIdAsync(userId, Arg.Any<CancellationToken>())
             .Returns((global::Identity.Domain.Entities.User?)null);
 
-        var result = await _reader.GetByIdAsync(tenantId, adminId, CancellationToken.None);
+        var result = await _reader.GetByIdAsync(tenantId, userId, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
     }
 
     [Fact]
-    public async Task GetByIdAsync_AdminBelongsToAnotherTenant_ReturnsTheIdenticalNotFoundOutcomeAsAbsent()
+    public async Task GetByIdAsync_UserBelongsToAnotherTenant_ReturnsTheIdenticalNotFoundOutcomeAsAbsent()
     {
         var callerTenantId = Guid.NewGuid();
         var foreignTenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-        var foreignAdmin = new global::Identity.Domain.Entities.User
+        var userId = Guid.NewGuid();
+        var foreignUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = foreignTenantId,
-            Username = "foreign-admin",
+            Username = "foreign-user",
             Email = "foreign@example.com",
         };
-        _repository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(foreignAdmin);
+        _repository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(foreignUser);
         _repository
             .GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>())
             .Returns((global::Identity.Domain.Entities.User?)null);
 
         var foreignResult = await _reader.GetByIdAsync(
             callerTenantId,
-            adminId,
+            userId,
             CancellationToken.None
         );
         var absentResult = await _reader.GetByIdAsync(
@@ -91,28 +91,28 @@ public sealed class UserReaderTests
             .Error.Should()
             .Be(
                 absentResult.Error,
-                "a foreign admin and a non-existent one must be enumeration-safe: identical to the caller"
+                "a foreign operationalUser and a non-existent one must be enumeration-safe: identical to the caller"
             );
     }
 
     [Fact]
-    public async Task GetByIdAsync_SystemAdminWithNoTenant_ReturnsNotFound()
+    public async Task GetByIdAsync_SystemUserWithNoTenant_ReturnsNotFound()
     {
-        // A system admin (TenantId null) can never match a caller-supplied concrete
+        // A system user (TenantId null) can never match a caller-supplied concrete
         // tenantId, so it is never resolvable through this tenant-scoped reader.
         var callerTenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-        var systemAdmin = new global::Identity.Domain.Entities.User
+        var userId = Guid.NewGuid();
+        var systemUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = null,
-            Username = "system-admin",
+            Username = "system-user",
             Email = "system@example.com",
-            IsSuperAdmin = true,
+            IsSuperUser = true,
         };
-        _repository.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(systemAdmin);
+        _repository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(systemUser);
 
-        var result = await _reader.GetByIdAsync(callerTenantId, adminId, CancellationToken.None);
+        var result = await _reader.GetByIdAsync(callerTenantId, userId, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -148,13 +148,13 @@ public sealed class UserReaderTests
         };
         context.Permissions.AddRange(permSportsView, permBranchOverride);
 
-        // Role with magic legacy code "TENANT_ADMIN" MUST NOT receive permissions without explicit RolePermission.
+        // Role with magic legacy code "TENANT_USER" MUST NOT receive permissions without explicit RolePermission.
         var magicRoleNoPerms = new Role
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            Code = "TENANT_ADMIN",
-            NameEn = "Tenant Admin Magic",
+            Code = "TENANT_USER",
+            NameEn = "Tenant User Magic",
             NameAr = "مدير",
             IsActive = true,
         };
@@ -202,31 +202,31 @@ public sealed class UserReaderTests
             }
         );
 
-        var magicOnlyAdmin = CreateAdmin(tenantId, "magic");
-        var zeroGrantOperator = CreateAdmin(tenantId, "zerogrant");
-        var siteOnlyOperator = CreateAdmin(tenantId, "siteonly");
-        var branchAOperator = CreateAdmin(tenantId, "branchA");
-        var revokedBranchOperator = CreateAdmin(tenantId, "revoked");
-        var directorWithOverride = CreateAdmin(tenantId, "director");
-        var protectedOwner = CreateAdmin(tenantId, "owner", isProtected: true);
-        var foreignBranchAAdmin = CreateAdmin(otherTenantId, "foreign");
+        var magicOnlyUser = CreateUser(tenantId, "magic");
+        var zeroGrantOperator = CreateUser(tenantId, "zerogrant");
+        var siteOnlyOperator = CreateUser(tenantId, "siteonly");
+        var branchAOperator = CreateUser(tenantId, "branchA");
+        var revokedBranchOperator = CreateUser(tenantId, "revoked");
+        var directorWithOverride = CreateUser(tenantId, "director");
+        var protectedOwner = CreateUser(tenantId, "owner", isProtected: true);
+        var foreignBranchAUser = CreateUser(otherTenantId, "foreign");
 
         context.Users.AddRange(
-            magicOnlyAdmin,
+            magicOnlyUser,
             zeroGrantOperator,
             siteOnlyOperator,
             branchAOperator,
             revokedBranchOperator,
             directorWithOverride,
             protectedOwner,
-            foreignBranchAAdmin
+            foreignBranchAUser
         );
 
         context.UserRoles.AddRange(
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                UserId = magicOnlyAdmin.Id,
+                UserId = magicOnlyUser.Id,
                 RoleId = magicRoleNoPerms.Id,
                 TenantId = tenantId,
                 IsActive = true,
@@ -274,7 +274,7 @@ public sealed class UserReaderTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                UserId = foreignBranchAAdmin.Id,
+                UserId = foreignBranchAUser.Id,
                 RoleId = overrideDirectorRole.Id,
                 TenantId = otherTenantId,
                 IsActive = true,
@@ -374,16 +374,16 @@ public sealed class UserReaderTests
         var foreignTenantId = Guid.NewGuid();
         await using var context = IdentityTestDbContextFactory.Create(tenantId);
 
-        var onlyUser = CreateAdmin(tenantId, "only-user");
-        var both = CreateAdmin(tenantId, "both");
-        var deletedCustomer = CreateAdmin(tenantId, "deleted-customer");
-        var inactiveCustomer = CreateAdmin(tenantId, "inactive-customer");
-        var foreignCustomer = CreateAdmin(tenantId, "foreign-customer");
-        var inactiveUser = CreateAdmin(tenantId, "inactive-user");
+        var onlyUser = CreateUser(tenantId, "only-user");
+        var both = CreateUser(tenantId, "both");
+        var deletedCustomer = CreateUser(tenantId, "deleted-customer");
+        var inactiveCustomer = CreateUser(tenantId, "inactive-customer");
+        var foreignCustomer = CreateUser(tenantId, "foreign-customer");
+        var inactiveUser = CreateUser(tenantId, "inactive-user");
         inactiveUser.IsActive = false;
-        var deletedUser = CreateAdmin(tenantId, "deleted-user");
+        var deletedUser = CreateUser(tenantId, "deleted-user");
         deletedUser.IsDeleted = true;
-        var foreignUser = CreateAdmin(foreignTenantId, "foreign-user");
+        var foreignUser = CreateUser(foreignTenantId, "foreign-user");
         var customerOnlyId = Guid.NewGuid();
         var missingId = Guid.NewGuid();
 
@@ -449,7 +449,7 @@ public sealed class UserReaderTests
         var tenantId = Guid.NewGuid();
         var foreignTenantId = Guid.NewGuid();
         var databaseName = Guid.NewGuid().ToString("N");
-        var user = CreateAdmin(tenantId, "ambient-scope");
+        var user = CreateUser(tenantId, "ambient-scope");
         await using (var seedContext = IdentityTestDbContextFactory.Create(tenantId, databaseName))
         {
             seedContext.Users.Add(user);
@@ -471,7 +471,7 @@ public sealed class UserReaderTests
         await using var context = IdentityTestDbContextFactory.Create(tenantId);
         var users = Enumerable
             .Range(0, 501)
-            .Select(i => CreateAdmin(tenantId, $"batch-{i}"))
+            .Select(i => CreateUser(tenantId, $"batch-{i}"))
             .ToArray();
         context.Users.AddRange(users);
         context.CustomerAccounts.Add(CreateCustomer(users[500].Id, tenantId, "batch-collision"));
@@ -504,7 +504,7 @@ public sealed class UserReaderTests
             IsActive = isActive,
         };
 
-    private static global::Identity.Domain.Entities.User CreateAdmin(
+    private static global::Identity.Domain.Entities.User CreateUser(
         Guid tenantId,
         string suffix,
         bool isProtected = false

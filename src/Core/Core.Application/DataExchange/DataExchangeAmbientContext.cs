@@ -10,9 +10,9 @@ namespace Core.Application.DataExchange;
 public sealed record DataTransferActorSnapshot(
     Guid UserId,
     string Username,
-    bool IsAdmin,
-    bool IsSuperAdmin,
-    bool IsSystemProtectedAdmin,
+    bool IsOperationalUser,
+    bool IsSuperUser,
+    bool IsSystemProtectedUser,
     Guid? ClaimTenantId,
     Guid? ContextTenantId,
     string? TenantHierarchyPath,
@@ -70,7 +70,7 @@ public static class DataExchangeAmbientContext
             StringComparer.OrdinalIgnoreCase
         );
         var canViewSensitive =
-            currentUser.IsSystemProtectedAdmin
+            currentUser.IsSystemProtectedUser
             || effectivePermissions.Contains("custom-fields.view-sensitive")
             || currentUser.HasPermission("custom-fields.view-sensitive");
 
@@ -92,9 +92,9 @@ public static class DataExchangeAmbientContext
         return new DataTransferActorSnapshot(
             UserId: currentUser.Id.Value,
             Username: currentUser.Username ?? "system",
-            IsAdmin: currentUser.IsAdmin,
-            IsSuperAdmin: currentUser.IsSuperAdmin,
-            IsSystemProtectedAdmin: currentUser.IsSystemProtectedAdmin,
+            IsOperationalUser: currentUser.IsOperationalUser,
+            IsSuperUser: currentUser.IsSuperUser,
+            IsSystemProtectedUser: currentUser.IsSystemProtectedUser,
             ClaimTenantId: currentUser.ClaimTenantId,
             ContextTenantId: currentUser.ContextTenantId,
             TenantHierarchyPath: currentUser.TenantHierarchyPath,

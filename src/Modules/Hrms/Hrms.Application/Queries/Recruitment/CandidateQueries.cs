@@ -400,7 +400,7 @@ public sealed class GetCandidateByIdQueryHandler
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }
@@ -419,7 +419,7 @@ public sealed class GetCandidateByIdQueryHandler
         }
 
         var includeInterviews =
-            _currentUser.IsSuperAdmin
+            _currentUser.IsSuperUser
             || _currentUser.HasPermission("interviews.view")
             || _currentUser.HasPermission("interviews.manage")
             || _currentUser.HasPermission("candidates.view");

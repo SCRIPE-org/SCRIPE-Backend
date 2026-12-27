@@ -75,7 +75,7 @@ public sealed partial class SamlServerController
 
     private async Task<bool> IsOidcSessionActiveAsync(
         Guid sessionUserId,
-        bool sessionIsAdmin,
+        bool sessionIsOperationalUser,
         CancellationToken ct
     )
     {
@@ -91,6 +91,6 @@ public sealed partial class SamlServerController
         return identityCheck.IsSuccess
             && identityCheck.Value is not null
             && identityCheck.Value.Id == sessionUserId
-            && identityCheck.Value.IsAdmin == sessionIsAdmin;
+            && identityCheck.Value.IsOperationalUser == sessionIsOperationalUser;
     }
 }

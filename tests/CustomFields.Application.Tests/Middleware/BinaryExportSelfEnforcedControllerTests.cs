@@ -63,7 +63,7 @@ public sealed class BinaryExportSelfEnforcedControllerTests
             );
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.RestrictedFields.Returns(
             new Dictionary<string, List<string>> { ["compliance_reports"] = ["title"] }
         );
@@ -109,7 +109,7 @@ public sealed class BinaryExportSelfEnforcedControllerTests
             );
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.RestrictedFields.Returns(new Dictionary<string, List<string>>());
 
         var idEnc = Substitute.For<IIdEncryptionService>();

@@ -31,14 +31,14 @@ public class CatalogPricingContractIntegrityTests
         var tenantId = Guid.NewGuid();
         var quoteId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
 
         var existingQuote = new PriceQuote
         {
             Id = quoteId,
             TenantId = tenantId,
             OfferingId = offeringId,
-            PartyId = partyId,
+            ContactId = contactId,
             CurrencyCode = "SAR",
             GrandTotal = 1500m,
             Status = PriceQuoteStatus.Active,
@@ -51,7 +51,7 @@ public class CatalogPricingContractIntegrityTests
             tenantId,
             quoteId,
             offeringId,
-            partyId,
+            contactId,
             "SAR",
             1500m
         );
@@ -68,14 +68,14 @@ public class CatalogPricingContractIntegrityTests
         var tenantId = Guid.NewGuid();
         var quoteId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
 
         var existingQuote = new PriceQuote
         {
             Id = quoteId,
             TenantId = tenantId,
             OfferingId = offeringId,
-            PartyId = partyId,
+            ContactId = contactId,
             CurrencyCode = "SAR",
             GrandTotal = 1500m,
             Status = PriceQuoteStatus.Active,
@@ -89,7 +89,7 @@ public class CatalogPricingContractIntegrityTests
             tenantId,
             quoteId,
             offeringId,
-            partyId,
+            contactId,
             "SAR",
             800m
         );
@@ -104,14 +104,14 @@ public class CatalogPricingContractIntegrityTests
         var tenantId = Guid.NewGuid();
         var quoteId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
 
         var expiredQuote = new PriceQuote
         {
             Id = quoteId,
             TenantId = tenantId,
             OfferingId = offeringId,
-            PartyId = partyId,
+            ContactId = contactId,
             CurrencyCode = "SAR",
             GrandTotal = 1500m,
             Status = PriceQuoteStatus.Active,
@@ -124,7 +124,7 @@ public class CatalogPricingContractIntegrityTests
             tenantId,
             quoteId,
             offeringId,
-            partyId,
+            contactId,
             "SAR",
             1500m
         );
@@ -140,14 +140,14 @@ public class CatalogPricingContractIntegrityTests
         var quoteId = Guid.NewGuid();
         var offeringA = Guid.NewGuid();
         var offeringB = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
 
         var quoteForOfferingA = new PriceQuote
         {
             Id = quoteId,
             TenantId = tenantId,
             OfferingId = offeringA,
-            PartyId = partyId,
+            ContactId = contactId,
             CurrencyCode = "SAR",
             GrandTotal = 1500m,
             Status = PriceQuoteStatus.Active,
@@ -161,7 +161,7 @@ public class CatalogPricingContractIntegrityTests
             tenantId,
             quoteId,
             offeringB,
-            partyId,
+            contactId,
             "SAR",
             1500m
         );
@@ -176,29 +176,29 @@ public class CatalogPricingContractIntegrityTests
         var tenantId = Guid.NewGuid();
         var quoteId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
-        var partyA = Guid.NewGuid();
-        var partyB = Guid.NewGuid();
+        var contactA = Guid.NewGuid();
+        var contactB = Guid.NewGuid();
 
-        var quoteForPartyA = new PriceQuote
+        var quoteForContactA = new PriceQuote
         {
             Id = quoteId,
             TenantId = tenantId,
             OfferingId = offeringId,
-            PartyId = partyA,
+            ContactId = contactA,
             CurrencyCode = "SAR",
             GrandTotal = 1500m,
             Status = PriceQuoteStatus.Active,
             ExpiresAtUtc = DateTime.UtcNow.AddDays(5),
         };
 
-        _quotes.GetByIdAsync(quoteId, Arg.Any<CancellationToken>()).Returns(quoteForPartyA);
+        _quotes.GetByIdAsync(quoteId, Arg.Any<CancellationToken>()).Returns(quoteForContactA);
 
-        // Requested for partyB with quote calculated for partyA
+        // Requested for contactB with quote calculated for contactA
         var result = await _sut.ValidateOrResolveQuoteAsync(
             tenantId,
             quoteId,
             offeringId,
-            partyB,
+            contactB,
             "SAR",
             1500m
         );
@@ -214,14 +214,14 @@ public class CatalogPricingContractIntegrityTests
         var tenantB = Guid.NewGuid();
         var quoteId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
 
         var quoteTenantB = new PriceQuote
         {
             Id = quoteId,
             TenantId = tenantB, // Belongs to different tenant
             OfferingId = offeringId,
-            PartyId = partyId,
+            ContactId = contactId,
             CurrencyCode = "SAR",
             GrandTotal = 1500m,
             Status = PriceQuoteStatus.Active,
@@ -234,7 +234,7 @@ public class CatalogPricingContractIntegrityTests
             tenantA,
             quoteId,
             offeringId,
-            partyId,
+            contactId,
             "SAR",
             1500m
         );
@@ -248,10 +248,10 @@ public class CatalogPricingContractIntegrityTests
     {
         var tenantId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
 
         _agreements
-            .GetByPartyAndOfferingAsync(partyId, offeringId, Arg.Any<CancellationToken>())
+            .GetByContactAndOfferingAsync(contactId, offeringId, Arg.Any<CancellationToken>())
             .Returns(new List<CustomerAgreementRate>());
 
         var effectiveEntry = new EffectivePriceBookEntry(
@@ -277,7 +277,7 @@ public class CatalogPricingContractIntegrityTests
             tenantId,
             null,
             offeringId,
-            partyId,
+            contactId,
             "SAR",
             null
         );
@@ -293,7 +293,7 @@ public class CatalogPricingContractIntegrityTests
                 Arg.Is<PriceQuote>(q =>
                     q.TenantId == tenantId
                     && q.OfferingId == offeringId
-                    && q.PartyId == partyId
+                    && q.ContactId == contactId
                     && q.GrandTotal == 1800m
                     && q.QuoteNumber.StartsWith("QTE-")
                     && q.Status == PriceQuoteStatus.Active
@@ -309,10 +309,10 @@ public class CatalogPricingContractIntegrityTests
     {
         var tenantId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
 
         _agreements
-            .GetByPartyAndOfferingAsync(partyId, offeringId, Arg.Any<CancellationToken>())
+            .GetByContactAndOfferingAsync(contactId, offeringId, Arg.Any<CancellationToken>())
             .Returns(new List<CustomerAgreementRate>());
 
         _priceEntries
@@ -328,7 +328,7 @@ public class CatalogPricingContractIntegrityTests
             tenantId,
             null,
             offeringId,
-            partyId,
+            contactId,
             "SAR",
             null
         );
@@ -344,7 +344,7 @@ public class CatalogPricingContractIntegrityTests
     {
         var tenantId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
         var siteId = Guid.NewGuid();
         var departmentId = Guid.NewGuid();
@@ -371,7 +371,7 @@ public class CatalogPricingContractIntegrityTests
                 }
             );
         agreements
-            .GetByPartyAndOfferingAsync(partyId, offeringId, Arg.Any<CancellationToken>())
+            .GetByContactAndOfferingAsync(contactId, offeringId, Arg.Any<CancellationToken>())
             .Returns(new List<CustomerAgreementRate>());
         priceEntries
             .GetEffectiveByOfferingAsync(
@@ -416,7 +416,7 @@ public class CatalogPricingContractIntegrityTests
             tenantId,
             null,
             offeringId,
-            partyId,
+            contactId,
             "SAR",
             null
         );
@@ -424,7 +424,7 @@ public class CatalogPricingContractIntegrityTests
             tenantId,
             null,
             offeringId,
-            partyId,
+            contactId,
             "SAR",
             null
         );
@@ -448,7 +448,7 @@ public class CatalogPricingContractIntegrityTests
     }
 
     [Fact]
-    public async Task ValidateOrResolveQuote_RejectsDeletedOfferingAndEmptyPartyId()
+    public async Task ValidateOrResolveQuote_RejectsDeletedOfferingAndEmptyContactId()
     {
         var tenantId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
@@ -475,7 +475,7 @@ public class CatalogPricingContractIntegrityTests
             offerings
         );
 
-        var emptyPartyResult = await contract.ValidateOrResolveQuoteAsync(
+        var emptyContactResult = await contract.ValidateOrResolveQuoteAsync(
             tenantId,
             null,
             offeringId,
@@ -492,8 +492,8 @@ public class CatalogPricingContractIntegrityTests
             null
         );
 
-        emptyPartyResult.IsSuccess.Should().BeFalse();
-        emptyPartyResult.Error.Code.Should().Be(ErrorCodes.Required);
+        emptyContactResult.IsSuccess.Should().BeFalse();
+        emptyContactResult.Error.Code.Should().Be(ErrorCodes.Required);
         deletedOfferingResult.IsSuccess.Should().BeFalse();
         deletedOfferingResult.Error.Code.Should().Be(ErrorCodes.NotFound);
     }
@@ -503,7 +503,7 @@ public class CatalogPricingContractIntegrityTests
     {
         var tenantId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
         var quotes = Substitute.For<IPriceQuoteRepository>();
         var quoteLines = Substitute.For<IPriceQuoteLineRepository>();
         var unitOfWork = Substitute.For<ICatalogPricingUnitOfWork>();
@@ -526,7 +526,7 @@ public class CatalogPricingContractIntegrityTests
             tenantId,
             null,
             offeringId,
-            partyId,
+            contactId,
             "SAR",
             null
         );

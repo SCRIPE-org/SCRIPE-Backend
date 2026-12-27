@@ -6,7 +6,7 @@ namespace Identity.Application.Events;
 
 /// <summary>
 /// Shared cache, navigation-stamp, and static catalog eviction helper executed after
-/// tenant subscription lifecycle transitions and super-admin permission resynchronizations.
+/// tenant subscription lifecycle transitions and super-user permission resynchronizations.
 /// </summary>
 internal static class SubscriptionCacheInvalidationHelper
 {

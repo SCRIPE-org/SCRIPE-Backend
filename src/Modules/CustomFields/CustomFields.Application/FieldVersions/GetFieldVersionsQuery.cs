@@ -13,7 +13,7 @@ namespace CustomFields.Application.FieldVersions;
 /// The version chain of one custom field, newest first.
 ///
 /// <para>
-/// WHY THIS EXISTS. The version lifecycle was write-only. An admin could mint a draft and publish it,
+/// WHY THIS EXISTS. The version lifecycle was write-only. A user could mint a draft and publish it,
 /// but nothing could report that a draft existed, what number it held, or what it carried — so the
 /// refusal "a draft already exists for this field" named a resource the product could not show.
 /// <c>FieldVersionsController</c>'s own comment records the consequence: it returns 200 rather than 201
@@ -44,7 +44,7 @@ namespace CustomFields.Application.FieldVersions;
 /// this is a list endpoint — returning it would make the payload grow with the number of versions for
 /// no purpose a chain view has. Not <c>CorrelationId</c> or <c>ConcurrencyStamp</c> either: both are
 /// internal machinery, and the stamp is the token an optimistic-concurrency write compares, so putting
-/// it on a read a tenant admin can reach would hand out the means to win a race deliberately.
+/// it on a read a tenant user can reach would hand out the means to win a race deliberately.
 /// </para>
 /// </summary>
 public sealed record GetFieldVersionsQuery(string FieldId)
@@ -79,7 +79,7 @@ public sealed record GetFieldVersionsQuery(string FieldId)
 /// Encrypted <c>FieldVersion.OptionSetVersionId</c>, or null when this version has no option set
 /// attached. Added so a caller can answer "is this version currently bound, and to what" without
 /// guessing -- before this field existed, the option-set binding UI had to offer Bind and Rebind as two
-/// blind buttons and let a 409 tell the admin which one applied. The id alone is enough for a caller
+/// blind buttons and let a 409 tell the user which one applied. The id alone is enough for a caller
 /// that already has the option-set list loaded (it carries each set's own published version id) to
 /// resolve a display name locally, without a second round trip.
 /// </param>
@@ -179,7 +179,7 @@ public sealed class GetFieldVersionsQueryHandler
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("custom field"));
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("custom field"));
         }
@@ -227,8 +227,8 @@ public sealed class GetFieldVersionsQueryHandler
             field.TenantId is null
             && !_currentUser.TenantId.HasValue
             && (
-                _currentUser.IsSystemProtectedAdmin
-                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                _currentUser.IsSystemProtectedUser
+                || (_currentUser.IsSuperUser && _currentUser.ClaimTenantId is null)
             )
                 ? _rlsElevation?.Begin(
                     RlsElevationReason.PlatformCrossTenant,

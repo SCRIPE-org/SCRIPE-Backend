@@ -38,7 +38,7 @@ public class CrmOpportunityMapsTests
             StageKey = "default.proposal",
             StageLabelEnSnapshot = "Proposal Sent",
             AccountId = "enc-acc-101",
-            PartyId = "enc-pty-501",
+            CanonicalContactId = "enc-pty-501",
             EstimatedAmount = 12000000m,
             CurrencyCode = "USD",
             CloseNotes = "Negotiations progressing with legal review.",
@@ -62,7 +62,7 @@ public class CrmOpportunityMapsTests
         response.StageKey.Should().Be("default.proposal");
         response.StageLabelEnSnapshot.Should().Be("Proposal Sent");
         response.AccountId.Should().Be("enc-acc-101");
-        response.PartyId.Should().Be("enc-pty-501");
+        response.CanonicalContactId.Should().Be("enc-pty-501");
         response.EstimatedAmount.Should().Be(12000000m);
         response.CurrencyCode.Should().Be("USD");
         response.CloseNotes.Should().Be("Negotiations progressing with legal review.");

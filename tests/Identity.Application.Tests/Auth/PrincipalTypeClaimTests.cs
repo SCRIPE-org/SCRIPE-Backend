@@ -5,6 +5,7 @@ using System.Text;
 using AstraFlow.Assertions;
 using Identity.Infrastructure.Services;
 using Microsoft.IdentityModel.Tokens;
+using TestCommon.Authorization;
 
 namespace Identity.Application.Tests.Auth;
 
@@ -32,14 +33,14 @@ public sealed class PrincipalTypeClaimTests
         var service = CreateService();
         var id = Guid.NewGuid();
         var tenant = Guid.NewGuid();
-        var admin = service.GenerateAdminToken(id, "operator", tenant);
+        var user = service.GenerateUserToken(id, "operator", tenant);
         var customer = service.GenerateCustomerAccountToken(id, "customer", tenant);
         var handler = new JwtSecurityTokenHandler();
 
-        service.ValidateToken(admin).isValid.Should().BeTrue();
+        service.ValidateToken(user).isValid.Should().BeTrue();
         service.ValidateToken(customer).isValid.Should().BeTrue();
         handler
-            .ReadJwtToken(admin)
+            .ReadJwtToken(user)
             .Claims.Single(c => c.Type == "principal_type")
             .Value.Should()
             .Be("user");
@@ -54,12 +55,12 @@ public sealed class PrincipalTypeClaimTests
     [InlineData(null, "false", null)]
     [InlineData(null, "true", null)]
     [InlineData("user", "false", null)]
-    [InlineData("admin", "true", null)]
+    [InlineData(RetiredIdentityContract.PrincipalType, "true", null)]
     [InlineData("customer_account", "true", null)]
-    [InlineData("admin", "false", null)]
+    [InlineData(RetiredIdentityContract.PrincipalType, "false", null)]
     [InlineData("customer_account", null, null)]
     [InlineData("customer_account", "false", "principal_type")]
-    [InlineData("customer_account", "false", "admin")]
+    [InlineData("customer_account", "false", "operational_user")]
     [InlineData("customer_account", "false", "imp")]
     public void InvalidSignedAccountClaims_AreRejected(string? family, string? flag, string? extra)
     {
@@ -70,7 +71,7 @@ public sealed class PrincipalTypeClaimTests
         }
         if (flag != null)
         {
-            claims.Add(new Claim("admin", flag));
+            claims.Add(new Claim("operational_user", flag));
         }
         if (extra != null)
         {
@@ -80,7 +81,7 @@ public sealed class PrincipalTypeClaimTests
                     extra switch
                     {
                         "principal_type" => "user",
-                        "admin" => "true",
+                        "operational_user" => "true",
                         _ => Guid.NewGuid().ToString(),
                     }
                 )

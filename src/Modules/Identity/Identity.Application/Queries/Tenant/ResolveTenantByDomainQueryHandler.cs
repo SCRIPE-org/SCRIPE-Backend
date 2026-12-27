@@ -150,7 +150,7 @@ public sealed partial class ResolveTenantByDomainQueryHandler
             ?? await _securityPolicyService.GetEffectiveTenantSettingsAsync(tenant.Id, ct);
 
         // Fetch system defaults for inheritance — tenants without custom branding
-        // inherit platform-wide defaults set by the system admin.
+        // inherit platform-wide defaults set by the system user.
         var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
         var passwordPolicy = await _securityPolicyService.GetPasswordPolicyAsync(tenant.Id, ct);
 
@@ -165,7 +165,7 @@ public sealed partial class ResolveTenantByDomainQueryHandler
             status: status,
             statusReason: statusReason,
             page: request.Page,
-            includeAdminOverrideMetadata: false
+            includeUserOverrideMetadata: false
         );
     }
 }

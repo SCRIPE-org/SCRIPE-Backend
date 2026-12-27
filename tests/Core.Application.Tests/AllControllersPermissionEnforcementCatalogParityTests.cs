@@ -13,7 +13,7 @@ namespace Core.Application.Tests;
 /// catalog (the natural key is <c>$"{Resource}.{Action}"</c> — confirmed from
 /// <c>Identity.Infrastructure/Persistence/Seeding/PermissionSeeder.cs</c>, which is the sole
 /// place that turns <c>PermissionDefinition</c> records into seeded rows). An enforced-but-
-/// undeclared permission means no role can ever be granted it — every admin is locked out of
+/// undeclared permission means no role can ever be granted it — every user is locked out of
 /// that action forever, a silent availability bug the opposite shape of F-09's silent
 /// unlimited-quota bug, but the same root cause: a declaration catalog silently out of sync
 /// with what code actually checks at runtime.
@@ -142,7 +142,7 @@ public sealed partial class AllControllersPermissionEnforcementCatalogParityTest
             .BeEmpty(
                 "every permission enforced via [PermissionRequired] must be declared in SOME module's "
                     + "IModulePermissionProvider catalog — otherwise no role can ever be granted it, "
-                    + "permanently locking every admin out of that action. Missing: "
+                    + "permanently locking every user out of that action. Missing: "
                     + string.Join(
                         ", ",
                         missing.Select(k => $"{k} (used at {string.Join(", ", enforced[k])})")

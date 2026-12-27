@@ -135,14 +135,14 @@ public sealed class PreAuthRlsElevationBehaviorTests
     [Fact]
     public async Task SovereignBehavior_ShouldElevateOnlyForExplicitSelfAccountMarker()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.IpAddress.Returns("203.0.113.10");
 
         var evaluator = Substitute.For<ISovereignAccountSecurityEvaluator>();
         evaluator
-            .EvaluateIpAllowlistAsync(adminId, "203.0.113.10", Arg.Any<CancellationToken>())
+            .EvaluateIpAllowlistAsync(userId, "203.0.113.10", Arg.Any<CancellationToken>())
             .Returns((true, (string?)null));
         var sudo = Substitute.For<ISudoService>();
         var elevation = Substitute.For<IRlsElevationScope>();
@@ -185,7 +185,7 @@ public sealed class PreAuthRlsElevationBehaviorTests
         );
 
         await nonMarkerBehavior.Handle(
-            new Confirm2FACommand(adminId, "123456"),
+            new Confirm2FACommand(userId, "123456"),
             () => Task.FromResult(Result.Success()),
             CancellationToken.None
         );

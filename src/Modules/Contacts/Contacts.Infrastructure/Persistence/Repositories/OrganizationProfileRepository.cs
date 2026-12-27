@@ -25,7 +25,7 @@ public class OrganizationProfileRepository
         CancellationToken ct = default
     ) =>
         AsNoTracking()
-            .Where(HasActiveParty())
+            .Where(HasActiveContact())
             .FirstOrDefaultAsync(
                 organization => organization.ContactId == contactId && !organization.IsDeleted,
                 ct
@@ -36,7 +36,7 @@ public class OrganizationProfileRepository
         CancellationToken ct = default
     ) =>
         DbSet
-            .Where(HasActiveParty())
+            .Where(HasActiveContact())
             .FirstOrDefaultAsync(
                 organization => organization.ContactId == contactId && !organization.IsDeleted,
                 ct
@@ -45,7 +45,7 @@ public class OrganizationProfileRepository
     public Task<OrganizationProfile?> GetLookupByIdAsync(Guid id, CancellationToken ct = default) =>
         DbSet
             .AsNoTracking()
-            .Where(HasCoherentActiveParty())
+            .Where(HasCoherentActiveContact())
             .FirstOrDefaultAsync(organization => organization.Id == id, ct);
 
     public override async Task<OrganizationProfile?> GetByIdAsync(
@@ -194,7 +194,7 @@ public class OrganizationProfileRepository
             pageSize = 1;
 
         var query = AsNoTracking()
-            .Where(HasActiveParty())
+            .Where(HasActiveContact())
             .Where(new NotDeletedSpec<OrganizationProfile>());
 
         if (contactId.HasValue && contactId.Value != Guid.Empty)
@@ -237,7 +237,7 @@ public class OrganizationProfileRepository
 
         var query = DbSet
             .AsNoTracking()
-            .Where(HasCoherentActiveParty())
+            .Where(HasCoherentActiveContact())
             .Where(new NotDeletedSpec<OrganizationProfile>());
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -255,11 +255,11 @@ public class OrganizationProfileRepository
         return (items, totalCount);
     }
 
-    private static Expression<Func<OrganizationProfile, bool>> HasActiveParty() =>
+    private static Expression<Func<OrganizationProfile, bool>> HasActiveContact() =>
         organization =>
             organization.ContactNavigation != null && !organization.ContactNavigation.IsDeleted;
 
-    private static Expression<Func<OrganizationProfile, bool>> HasCoherentActiveParty() =>
+    private static Expression<Func<OrganizationProfile, bool>> HasCoherentActiveContact() =>
         organization =>
             organization.ContactNavigation != null
             && !organization.ContactNavigation.IsDeleted

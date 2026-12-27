@@ -53,12 +53,12 @@ public sealed class GetSettingsAuditLogQueryHandler
         CancellationToken ct
     )
     {
-        var tenantId = _currentUser.TenantId; // null for system admin
+        var tenantId = _currentUser.TenantId; // null for system user
         if (
             !tenantId.HasValue
             && (
                 _currentUser.ContextTenantId.HasValue
-                || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                || !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
                 || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.view")
             )
         )
@@ -78,7 +78,7 @@ public sealed class GetSettingsAuditLogQueryHandler
             {
                 VersionNumber = x.VersionNumber,
                 ChangeType = x.ChangeType,
-                ChangedByAdminName = x.ChangedByUser?.Username,
+                ChangedByUserName = x.ChangedByUser?.Username,
                 ChangedAt = x.ChangedAt,
             })
             .ToList();

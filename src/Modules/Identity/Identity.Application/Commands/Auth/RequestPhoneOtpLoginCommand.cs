@@ -8,10 +8,10 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Request a phone OTP for login.
-/// Resolves the admin by identifier and sends a 6-digit code to their registered phone.
+/// Resolves the user by identifier and sends a 6-digit code to their registered phone.
 /// Always returns success (enumeration-safe — never reveals if phone/account exists).
 /// </summary>
-/// <param name="Identifier">Email or username to resolve the admin.</param>
+/// <param name="Identifier">Email or username to resolve the user.</param>
 /// <param name="TenantId">Optional tenant scope for multi-tenant disambiguation.</param>
 public sealed record RequestPhoneOtpLoginCommand(string Identifier, string? TenantId)
     : ICommand<PhoneOtpRequestResponse>,

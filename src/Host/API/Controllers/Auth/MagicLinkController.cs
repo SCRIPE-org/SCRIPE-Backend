@@ -85,7 +85,7 @@ public sealed class MagicLinkController : ControllerBase
                 body.DeviceInfo,
                 ip,
                 body.StaySignedIn,
-                body.IsPlatformAdmin
+                body.IsPlatformUser
             ),
             ct
         );

@@ -9,10 +9,10 @@ namespace Marketplace.Infrastructure.Providers;
 /// Appears as its own entry in the primary navigation rail.
 ///
 /// CONTEXT GATING:
-/// The Marketplace serves both platform admins and tenant admins (vendors), so menu
+/// The Marketplace serves both platform users and tenant users (vendors), so menu
 /// items are split by context using RequiresPlatformContext / RequiresTenantContext:
 ///
-///   PLATFORM ADMIN CONTEXT (RequiresPlatformContext = true):
+///   PLATFORM USER CONTEXT (RequiresPlatformContext = true):
 ///     - App Listings management  → Platform curates the store catalog
 ///     - Categories management    → Platform defines taxonomy
 ///     - Submission Review        → Platform approves/rejects submissions
@@ -21,7 +21,7 @@ namespace Marketplace.Infrastructure.Providers;
 ///     - Purchases overview       → Platform has visibility over all transactions
 ///     - Developer Payouts        → Platform processes payout transfers
 ///
-///   TENANT ADMIN CONTEXT (RequiresTenantContext = true):
+///   TENANT USER CONTEXT (RequiresTenantContext = true):
 ///     - My Developer Profile     → Tenant registers as a marketplace vendor
 ///     - My Submissions           → Tenant tracks their own app submissions
 ///
@@ -54,7 +54,7 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
     /// Returns the complete menu structure for the Marketplace workspace.
     ///
     /// PLATFORM groups: Marketplace Management, Developers, Financials
-    ///   → Only visible in platform admin context (RequiresPlatformContext = true)
+    ///   → Only visible in platform user context (RequiresPlatformContext = true)
     ///
     /// TENANT groups: My Developer Profile, My Submissions
     ///   → Only visible when a tenant is selected (RequiresTenantContext = true)
@@ -64,7 +64,7 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
         {
             // ═══════════════════════════════════════════════════════════════════
             //  PLATFORM CONTEXT: Marketplace Management
-            //  Visible only when operating as platform super-admin
+            //  Visible only when operating as platform super-user
             // ═══════════════════════════════════════════════════════════════════
             new(
                 Slug: "marketplace-group",

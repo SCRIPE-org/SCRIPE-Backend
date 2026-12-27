@@ -14,7 +14,7 @@ public sealed partial class UserLandingResolutionService
         EvaluatedWorkspace wsEval,
         MenuAccessEvaluationResult evaluation,
         bool hasTenantContext,
-        bool isSuperAdminImmune,
+        bool isSuperUserImmune,
         bool includeCandidateTrace,
         IReadOnlyList<RoleWorkspaceEntryPolicy> wsPolicies,
         IReadOnlyDictionary<Guid, Role> roleById,
@@ -28,7 +28,7 @@ public sealed partial class UserLandingResolutionService
         string? prefAttempted
     )
     {
-        // Tier 3: Non-Enforced RoleDefault RoleWorkspaceEntryPolicy (Super Admins remain immune)
+        // Tier 3: Non-Enforced RoleDefault RoleWorkspaceEntryPolicy (Super Users remain immune)
         var (defaultWinner, defaultInvalid, defaultFailureReason, defaultAttempted, defaultTraces) =
             EvaluateRoleWorkspacePolicies(
                 wsEval,
@@ -36,7 +36,7 @@ public sealed partial class UserLandingResolutionService
                 roleById,
                 itemByIdAll,
                 enforcedOnly: false,
-                isSuperAdminImmune,
+                isSuperUserImmune,
                 includeCandidateTrace
             );
 

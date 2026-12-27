@@ -17,7 +17,7 @@ public class DataInventoryItem : AuditableEntity<Guid>
     [Required, MaxLength(100)]
     public string ModuleName { get; set; } = null!;
 
-    /// <summary>Entity name (e.g., "Admin", "User", "Invoice").</summary>
+    /// <summary>Entity name (e.g., "User", "User", "Invoice").</summary>
     [Required, MaxLength(200)]
     public string EntityName { get; set; } = null!;
 

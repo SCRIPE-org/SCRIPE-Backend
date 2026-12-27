@@ -8,7 +8,7 @@ namespace Identity.Application.Services;
 public sealed record UserLandingResolutionOutcome(
     LandingResolutionDto Landing,
     string? ActivePreferenceTarget,
-    bool IsPlatformSuperAdmin,
-    bool IsTenantSuperAdmin,
+    bool IsPlatformSuperUser,
+    bool IsTenantSuperUser,
     IReadOnlyList<LandingResolutionCandidateTraceDto> RoleCandidates
 );

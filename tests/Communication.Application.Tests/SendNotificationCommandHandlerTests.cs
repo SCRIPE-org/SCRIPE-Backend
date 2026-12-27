@@ -66,9 +66,9 @@ public sealed class SendNotificationCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_PassesThroughExplicitTenantId_ForProtectedSystemAdmin()
+    public async Task Handle_PassesThroughExplicitTenantId_ForProtectedSystemUser()
     {
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
         var targetTenantId = Guid.NewGuid();
 
@@ -90,7 +90,7 @@ public sealed class SendNotificationCommandHandlerTests
                 NotificationType.Info,
                 NotificationTarget.Tenant,
                 null,
-                targetTenantId, // protected system admin may target any tenant
+                targetTenantId, // protected system user may target any tenant
                 NotificationCategory.General,
                 null,
                 null,
@@ -102,7 +102,7 @@ public sealed class SendNotificationCommandHandlerTests
     public async Task Handle_RejectsExplicitTenant_ForTenantlessNonProtectedCallerWithoutTenantAccess()
     {
         var targetTenantId = Guid.NewGuid();
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.EffectiveTenantId.Returns((Guid?)null);
         _currentUser.HasPermissionForTenant("notifications.create", targetTenantId).Returns(false);
 
@@ -136,7 +136,7 @@ public sealed class SendNotificationCommandHandlerTests
     [Fact]
     public async Task Handle_RejectsGlobalBroadcast_ForTenantlessNonProtectedCaller()
     {
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.EffectiveTenantId.Returns((Guid?)null);
 
         var command = new SendNotificationCommand(
@@ -167,9 +167,9 @@ public sealed class SendNotificationCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_AllowsGlobalBroadcast_ForProtectedSystemAdmin()
+    public async Task Handle_AllowsGlobalBroadcast_ForProtectedSystemUser()
     {
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _currentUser.EffectiveTenantId.Returns((Guid?)null);
 
         var command = new SendNotificationCommand(

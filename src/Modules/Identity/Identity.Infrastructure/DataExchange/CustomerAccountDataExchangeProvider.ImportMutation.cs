@@ -126,7 +126,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
             }
         }
 
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = context.TenantId,
@@ -151,13 +151,13 @@ public sealed partial class CustomerAccountDataExchangeProvider
             CreatedBy = context.ActorUserId,
         };
 
-        await db.CustomerAccounts.AddAsync(user, context.CancellationToken);
-        byUsername[username.ToLowerInvariant()] = user;
+        await db.CustomerAccounts.AddAsync(customerAccount, context.CancellationToken);
+        byUsername[username.ToLowerInvariant()] = customerAccount;
         if (email is not null)
-            byEmail[email] = user;
+            byEmail[email] = customerAccount;
         collidingCustomerAccounts.Add(
             new CollidingCustomerAccountProjection(
-                user.Id,
+                customerAccount.Id,
                 context.TenantId,
                 false,
                 username.ToLowerInvariant(),
@@ -171,13 +171,13 @@ public sealed partial class CustomerAccountDataExchangeProvider
             && !string.IsNullOrWhiteSpace(email)
         )
         {
-            pendingInviteEmails.Add((user.Id, email, username, rawSetupToken));
+            pendingInviteEmails.Add((customerAccount.Id, email, username, rawSetupToken));
         }
 
         return new DataExchangeRowOutcome(
             row.RowNumber,
             true,
-            user.Id,
+            customerAccount.Id,
             true,
             row.ExternalKey,
             null,

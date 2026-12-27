@@ -32,14 +32,14 @@ public class ReservationProjection
     /// <summary>Gets or sets the reserved unit quantity.</summary>
     public int Quantity { get; set; }
 
-    /// <summary>Gets or sets the encrypted customer party identifier.</summary>
-    public string CustomerPartyId { get; set; } = string.Empty;
+    /// <summary>Gets or sets the encrypted customer contact identifier.</summary>
+    public string CustomerContactId { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the encrypted booker party identifier.</summary>
-    public string BookerPartyId { get; set; } = string.Empty;
+    /// <summary>Gets or sets the encrypted booker contact identifier.</summary>
+    public string BookerContactId { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the encrypted payer party identifier.</summary>
-    public string PayerPartyId { get; set; } = string.Empty;
+    /// <summary>Gets or sets the encrypted payer contact identifier.</summary>
+    public string PayerContactId { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the optional encrypted price snapshot identifier.</summary>
     public string? PriceSnapshotId { get; set; }

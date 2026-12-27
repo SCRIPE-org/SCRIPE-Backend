@@ -6,7 +6,7 @@ public partial class CustomerAccountRepository
 {
     /// <inheritdoc />
     public async Task RecordSuccessfulSessionAsync(
-        Guid userId,
+        Guid customerAccountId,
         DateTime utcNow,
         bool recordLoginActivity,
         bool markPasswordExpired,
@@ -17,7 +17,7 @@ public partial class CustomerAccountRepository
             return;
 
         using var _ = BeginPreAuthLookup("CustomerAccountRepository.RecordSuccessfulSession");
-        var query = DbSet.IgnoreQueryFilters().Where(u => u.Id == userId && !u.IsDeleted);
+        var query = DbSet.IgnoreQueryFilters().Where(u => u.Id == customerAccountId && !u.IsDeleted);
 
         // Set-based UPDATE intentionally leaves RowVersion untouched so parallel user sessions do not
         // collide on optimistic concurrency tokens while still maintaining ModifiedAt accuracy.

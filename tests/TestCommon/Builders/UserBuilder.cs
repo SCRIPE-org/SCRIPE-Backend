@@ -3,20 +3,20 @@ using Identity.Domain.Entities;
 namespace TestCommon.Builders;
 
 /// <summary>
-/// Fluent builder for creating Admin test entities.
+/// Fluent builder for creating User test entities.
 /// Usage: new UserBuilder().WithEmail("admin@test.com").Blocked().Build()
 /// </summary>
 public class UserBuilder
 {
     private Guid _id = Guid.NewGuid();
-    private string _username = "testadmin";
+    private string _username = "testuser";
     private string? _email = "admin@test.com";
     private string? _firstName = "Test";
-    private string? _lastName = "Admin";
+    private string? _lastName = "User";
     private string _passwordHash = "hashed_password_123";
     private string? _phoneNumber;
     private Guid? _tenantId = Guid.NewGuid();
-    private bool _isSuperAdmin;
+    private bool _isSuperUser;
     private bool _isProtected;
     private bool _isBlocked;
     private bool _isTwoFactorEnabled;
@@ -70,9 +70,9 @@ public class UserBuilder
         return this;
     }
 
-    public UserBuilder AsSuperAdmin()
+    public UserBuilder AsSuperUser()
     {
-        _isSuperAdmin = true;
+        _isSuperUser = true;
         _tenantId = null;
         return this;
     }
@@ -144,7 +144,7 @@ public class UserBuilder
             PasswordHash = _passwordHash,
             PhoneNumber = _phoneNumber,
             TenantId = _tenantId,
-            IsSuperAdmin = _isSuperAdmin,
+            IsSuperUser = _isSuperUser,
             IsProtected = _isProtected,
             IsActive = !_isBlocked,
             IsTwoFactorEnabled = _isTwoFactorEnabled,

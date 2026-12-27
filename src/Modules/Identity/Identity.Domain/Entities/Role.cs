@@ -44,15 +44,15 @@ public class Role : AuditableEntity<Guid>, IConcurrencyAwareEntity
 
     /// <summary>
     /// Whether this role's permissions can be modified.
-    /// Super admin roles have locked permissions.
+    /// Super user roles have locked permissions.
     /// </summary>
     public bool IsPermissionLocked { get; set; }
 
     /// <summary>
-    /// Whether this is the tenant's super admin role (has all tenant permissions).
-    /// Each tenant has exactly one super admin role.
+    /// Whether this is the tenant's super user role (has all tenant permissions).
+    /// Each tenant has exactly one super user role.
     /// </summary>
-    public bool IsTenantSuperAdmin { get; set; }
+    public bool IsTenantSuperUser { get; set; }
 
     /// <summary>
     /// Whether this is the tenant's default role (assigned to new users).
@@ -69,7 +69,7 @@ public class Role : AuditableEntity<Guid>, IConcurrencyAwareEntity
     [MaxLength(128)]
     public string? DefaultLandingTarget { get; set; }
 
-    /// <summary>When true on non-Super-Admin roles, overrides personal startup preference while still allowing authorized explicit deep links.</summary>
+    /// <summary>When true on non-Super-User roles, overrides personal startup preference while still allowing authorized explicit deep links.</summary>
     public bool IsLandingEnforced { get; set; }
 
     // Navigation
@@ -79,7 +79,7 @@ public class Role : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// <summary>Permissions assigned to this role.</summary>
     public virtual ICollection<RolePermission> RolePermissions { get; set; } = [];
 
-    /// <summary>Administrators holding this role.</summary>
+    /// <summary>Operators holding this role.</summary>
     public virtual ICollection<UserRole> UserRoles { get; set; } = [];
 
     /// <summary>Menu items accessible via this role.</summary>

@@ -19,7 +19,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class UpdateAccountDossierCommandHandler
     : IRequestHandler<UpdateAccountDossierCommand, Result<AccountDossierDto>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
@@ -41,7 +41,7 @@ public sealed partial class UpdateAccountDossierCommandHandler
     /// Initializes a new instance of <see cref="UpdateAccountDossierCommandHandler"/> class.
     /// </summary>
     public UpdateAccountDossierCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer,
@@ -60,7 +60,7 @@ public sealed partial class UpdateAccountDossierCommandHandler
         IFeatureChecker? featureChecker = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _l = localizer;
@@ -80,23 +80,23 @@ public sealed partial class UpdateAccountDossierCommandHandler
     }
 
     /// <summary>
-    /// Updates the current administrator's dossier fields and returns the refreshed dossier projection.
+    /// Updates the current operator's dossier fields and returns the refreshed dossier projection.
     /// </summary>
     public async Task<Result<AccountDossierDto>> Handle(
         UpdateAccountDossierCommand request,
         CancellationToken ct
     )
     {
-        var admin = await _adminRepository.GetByIdAsync(request.UserId, ct);
-        if (admin == null)
+        var user = await _userRepository.GetByIdAsync(request.UserId, ct);
+        if (user == null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
         if (
             request.RowVersion is { Length: > 0 }
-            && admin.RowVersion is { Length: > 0 }
-            && !admin.RowVersion.SequenceEqual(request.RowVersion)
+            && user.RowVersion is { Length: > 0 }
+            && !user.RowVersion.SequenceEqual(request.RowVersion)
         )
         {
             return Error.Conflict(
@@ -109,21 +109,21 @@ public sealed partial class UpdateAccountDossierCommandHandler
         var incomingEmail = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
         var emailChanged =
             incomingEmail is not null
-            && !string.Equals(incomingEmail, admin.Email, StringComparison.OrdinalIgnoreCase);
+            && !string.Equals(incomingEmail, user.Email, StringComparison.OrdinalIgnoreCase);
 
         var incomingUsername = string.IsNullOrWhiteSpace(request.Username)
             ? null
             : request.Username.Trim();
         var usernameChanged =
             incomingUsername is not null
-            && !string.Equals(incomingUsername, admin.Username, StringComparison.OrdinalIgnoreCase);
+            && !string.Equals(incomingUsername, user.Username, StringComparison.OrdinalIgnoreCase);
 
         var identityChanged = emailChanged || usernameChanged;
 
         if (identityChanged)
         {
             var identityValidationError = await ValidateIdentityChangeAsync(
-                admin,
+                user,
                 request,
                 incomingEmail,
                 incomingUsername,
@@ -137,56 +137,56 @@ public sealed partial class UpdateAccountDossierCommandHandler
 
         if (emailChanged)
         {
-            changes.Add($"Email: '{admin.Email}' → '{incomingEmail}'");
-            admin.Email = incomingEmail!;
-            admin.IsAccountActivated = true;
+            changes.Add($"Email: '{user.Email}' → '{incomingEmail}'");
+            user.Email = incomingEmail!;
+            user.IsAccountActivated = true;
         }
 
         if (usernameChanged)
         {
-            changes.Add($"Username: '{admin.Username}' → '{incomingUsername}'");
-            admin.Username = incomingUsername!;
+            changes.Add($"Username: '{user.Username}' → '{incomingUsername}'");
+            user.Username = incomingUsername!;
         }
 
-        if (request.FirstName != null && request.FirstName != admin.FirstName)
+        if (request.FirstName != null && request.FirstName != user.FirstName)
         {
-            changes.Add($"FirstName: '{admin.FirstName}' → '{request.FirstName}'");
-            admin.FirstName = request.FirstName;
+            changes.Add($"FirstName: '{user.FirstName}' → '{request.FirstName}'");
+            user.FirstName = request.FirstName;
         }
 
-        if (request.LastName != null && request.LastName != admin.LastName)
+        if (request.LastName != null && request.LastName != user.LastName)
         {
-            changes.Add($"LastName: '{admin.LastName}' → '{request.LastName}'");
-            admin.LastName = request.LastName;
+            changes.Add($"LastName: '{user.LastName}' → '{request.LastName}'");
+            user.LastName = request.LastName;
         }
 
-        if (request.PhoneNumber != null && request.PhoneNumber != admin.PhoneNumber)
+        if (request.PhoneNumber != null && request.PhoneNumber != user.PhoneNumber)
         {
-            changes.Add($"PhoneNumber: '{admin.PhoneNumber}' → '{request.PhoneNumber}'");
-            admin.PhoneNumber = request.PhoneNumber;
+            changes.Add($"PhoneNumber: '{user.PhoneNumber}' → '{request.PhoneNumber}'");
+            user.PhoneNumber = request.PhoneNumber;
         }
 
-        if (request.Bio != null && request.Bio != admin.Bio)
+        if (request.Bio != null && request.Bio != user.Bio)
         {
             changes.Add("Bio updated");
-            admin.Bio = request.Bio;
+            user.Bio = request.Bio;
         }
 
-        if (request.StaffCode != null && request.StaffCode != admin.StaffCode)
+        if (request.StaffCode != null && request.StaffCode != user.StaffCode)
         {
-            changes.Add($"StaffCode: '{admin.StaffCode}' → '{request.StaffCode}'");
-            admin.StaffCode = request.StaffCode;
+            changes.Add($"StaffCode: '{user.StaffCode}' → '{request.StaffCode}'");
+            user.StaffCode = request.StaffCode;
         }
 
-        if (request.ClubAffiliation != null && request.ClubAffiliation != admin.ClubAffiliation)
+        if (request.ClubAffiliation != null && request.ClubAffiliation != user.ClubAffiliation)
         {
             changes.Add(
-                $"ClubAffiliation: '{admin.ClubAffiliation}' → '{request.ClubAffiliation}'"
+                $"ClubAffiliation: '{user.ClubAffiliation}' → '{request.ClubAffiliation}'"
             );
-            admin.ClubAffiliation = request.ClubAffiliation;
+            user.ClubAffiliation = request.ClubAffiliation;
         }
 
-        var branchError = await ApplyBranchSelectionAsync(admin, request, changes, ct);
+        var branchError = await ApplyBranchSelectionAsync(user, request, changes, ct);
         if (branchError is not null)
         {
             return branchError;
@@ -194,26 +194,26 @@ public sealed partial class UpdateAccountDossierCommandHandler
 
         if (
             request.IsAvailableForOperations.HasValue
-            && request.IsAvailableForOperations.Value != admin.IsAvailableForOperations
+            && request.IsAvailableForOperations.Value != user.IsAvailableForOperations
         )
         {
             changes.Add(
-                $"IsAvailableForOperations: {admin.IsAvailableForOperations} → {request.IsAvailableForOperations.Value}"
+                $"IsAvailableForOperations: {user.IsAvailableForOperations} → {request.IsAvailableForOperations.Value}"
             );
-            admin.IsAvailableForOperations = request.IsAvailableForOperations.Value;
+            user.IsAvailableForOperations = request.IsAvailableForOperations.Value;
         }
 
         if (
-            request.AdminSettingsJson != null
-            && request.AdminSettingsJson != admin.AdminSettingsJson
+            request.UserSettingsJson != null
+            && request.UserSettingsJson != user.UserSettingsJson
         )
         {
             var policyTenantId =
-                _currentUser?.EffectiveTenantId ?? _currentUser?.TenantId ?? admin.TenantId;
+                _currentUser?.EffectiveTenantId ?? _currentUser?.TenantId ?? user.TenantId;
             if (
                 await Validation.UserSettingsOverridePolicyHelper.ValidateOverridePolicyAsync(
                     policyTenantId,
-                    request.AdminSettingsJson,
+                    request.UserSettingsJson,
                     _featureChecker,
                     _tenantRepository,
                     ct
@@ -223,23 +223,23 @@ public sealed partial class UpdateAccountDossierCommandHandler
                 return policyErr;
             if (
                 Validation.BrandingJsonSanitizer.ValidateAndApplyThemeJson(
-                    request.AdminSettingsJson,
-                    nameof(request.AdminSettingsJson),
-                    v => admin.AdminSettingsJson = v,
+                    request.UserSettingsJson,
+                    nameof(request.UserSettingsJson),
+                    v => user.UserSettingsJson = v,
                     maxLength: 10000
                 ) is
                 { } settingsErr
             )
                 return settingsErr;
-            changes.Add("AdminSettings updated");
+            changes.Add("UserSettings updated");
         }
 
         if (request.CustomFields is { Count: > 0 } && _customFieldService is not null)
         {
             var cfResult = await _customFieldService.SaveFieldsFromSetupAsync(
                 "identity.user",
-                admin.Id,
-                admin.TenantId,
+                user.Id,
+                user.TenantId,
                 request.CustomFields,
                 ct
             );
@@ -251,10 +251,10 @@ public sealed partial class UpdateAccountDossierCommandHandler
 
         if (changes.Count == 0)
         {
-            return await ResolveDossierAsync(admin, ct);
+            return await ResolveDossierAsync(user, ct);
         }
 
-        admin.AdvanceRowVersion();
+        user.AdvanceRowVersion();
 
         try
         {
@@ -271,11 +271,11 @@ public sealed partial class UpdateAccountDossierCommandHandler
         {
             return Error.Conflict(
                 "Identity.DuplicateIdentifier",
-                "The requested email or username is already claimed by another administrator."
+                "The requested email or username is already claimed by another operator."
             );
         }
 
-        PrincipalResponseCacheHelper.InvalidateAdmin(_cache, request.UserId);
+        PrincipalResponseCacheHelper.InvalidateUser(_cache, request.UserId);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.ProfileUpdated,
@@ -287,9 +287,9 @@ public sealed partial class UpdateAccountDossierCommandHandler
 
         if (identityChanged && _notificationService is not null)
         {
-            await DispatchIdentityChangeNotificationAsync(admin, changes, ct);
+            await DispatchIdentityChangeNotificationAsync(user, changes, ct);
         }
 
-        return await ResolveDossierAsync(admin, ct);
+        return await ResolveDossierAsync(user, ct);
     }
 }

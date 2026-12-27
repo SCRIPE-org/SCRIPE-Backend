@@ -6,11 +6,11 @@ namespace Entitlements.Application;
 /// Registers Entitlements' 7 entity types: the 5 tenant-owned Tier 2 plan/subscription
 /// monetization entities (data a tenant creates and manages for its own end-users), plus
 /// 2 platform-owned entities (onboarding questions, onboarding recommendation
-/// rules -- platform admin catalog data, not tenant business data). Not the platform-level
+/// rules -- platform user catalog data, not tenant business data). Not the platform-level
 /// Tier 1 Edition/Feature catalog, which is platform infrastructure, not custom-fields-
 /// eligible business data, and stays unregistered by design. Ships its own catalog per the
 /// pattern CoreEntityTypeCatalog.cs documents for modules beyond the foundational three
-/// (OrganizationCore/PartyKernel/Hrms).
+/// (OrganizationCore/Contacts/Hrms).
 /// </summary>
 public sealed class EntitlementsEntityTypeCatalog : IEntityTypeCatalog
 {
@@ -46,11 +46,11 @@ public sealed class EntitlementsEntityTypeCatalog : IEntityTypeCatalog
             "tenant_feature_definitions"
         );
         registry.Register(
-            "entitlements.user-subscription",
+            "entitlements.customer-account-subscription",
             "Entitlements",
-            "User Subscription",
+            "Customer Account Subscription",
             "اشتراك المستخدم",
-            "user_subscriptions"
+            "customer_account_subscriptions"
         );
         // hasFrontendScreen: false — registered since Phase 5, but no screen was
         // ever found for it in the frontend sweep. Works over the values API today.

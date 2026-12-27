@@ -812,9 +812,9 @@ public sealed class DataTransferCoreHardeningTests
         var personProvider = new StubEntityProvider(
             entityKey: "contacts.person",
             displayNameEn: "People",
-            requiredFeatureKey: "Party.Enabled",
-            moduleImportFeatureKey: "Party.Import",
-            requiredImportPerm: "party.import",
+            requiredFeatureKey: "Contact.Enabled",
+            moduleImportFeatureKey: "Contact.Import",
+            requiredImportPerm: "contact.import",
             columns:
             [
                 new DataExchangeColumnDescriptor(
@@ -831,9 +831,9 @@ public sealed class DataTransferCoreHardeningTests
         var orgProvider = new StubEntityProvider(
             entityKey: "contacts.organization",
             displayNameEn: "Organizations",
-            requiredFeatureKey: "Party.Enabled",
-            moduleImportFeatureKey: "Party.Import",
-            requiredImportPerm: "party.import",
+            requiredFeatureKey: "Contact.Enabled",
+            moduleImportFeatureKey: "Contact.Import",
+            requiredImportPerm: "contact.import",
             columns:
             [
                 new DataExchangeColumnDescriptor(
@@ -851,15 +851,15 @@ public sealed class DataTransferCoreHardeningTests
         var contactPointProvider = new StubEntityProvider(
             entityKey: "contacts.contact-point",
             displayNameEn: "Contact Points",
-            requiredFeatureKey: "Party.Enabled",
-            moduleImportFeatureKey: "Party.Import",
-            requiredImportPerm: "party.import",
+            requiredFeatureKey: "Contact.Enabled",
+            moduleImportFeatureKey: "Contact.Import",
+            requiredImportPerm: "contact.import",
             parentKeys: ["contacts.person", "contacts.organization"],
             columns:
             [
                 new DataExchangeColumnDescriptor(
                     "ContactRef",
-                    "Party Reference",
+                    "Contact Reference",
                     "مرجع الطرف",
                     DataExchangeColumnType.Lookup,
                     IsRequired: true,
@@ -924,9 +924,9 @@ public sealed class DataTransferCoreHardeningTests
             registeredEntityKeys: ["contacts.person", "contacts.organization"]
         );
 
-        // Two rows share PartyRef="Ahmed Zizo" with distinct Type+Value -> composite natural key must allow BOTH;
+        // Two rows share ContactRef="Ahmed Zizo" with distinct Type+Value -> composite natural key must allow BOTH;
         // Third row references ORG-EXT-1 via ExternalLegacyKeyMaps in Upsert mode -> resolves to existingOrgId;
-        // Fourth row duplicates Row 1 (PartyRef + Type + Value) -> rejected as DUPLICATE_COMPOSITE_KEY!
+        // Fourth row duplicates Row 1 (ContactRef + Type + Value) -> rejected as DUPLICATE_COMPOSITE_KEY!
         var csvText =
             "ContactRef,Type,Value\n"
             + "Ahmed Zizo,Email,zizo@zamalek.sc\n"
@@ -1124,12 +1124,9 @@ public sealed class DataTransferCoreHardeningTests
         // Oracle migration must not emit invalid filtered unique index syntax on TENANT_ID
         var backendRoot = FindBackendRoot();
         var oracleMigrationPath = Path.Combine(
-            backendRoot,
-            "src",
-            "Modules",
+            AppContext.BaseDirectory,
+            "RetainedMigrations",
             "DataTransfer",
-            "DataTransfer.Infrastructure",
-            "Migrations",
             "Oracle",
             "20261114221337_AddUniqueExternalLegacyKeyMapIndex.cs"
         );
@@ -1144,6 +1141,19 @@ public sealed class DataTransferCoreHardeningTests
             "OracleDataTransferDbContextModelSnapshot.cs"
         );
         File.ReadAllText(oracleMigrationPath).Should().NotContain("IS NOT NULL");
+        var init = new global::DataTransfer.Infrastructure.Migrations.Oracle.Init
+        {
+            ActiveProvider = "Oracle.EntityFrameworkCore",
+        };
+        var index = init
+            .UpOperations.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.CreateIndexOperation>()
+            .Single(i =>
+                i.Table == "external_legacy_key_maps"
+                && i.Columns.SequenceEqual(new[] { "TENANT_ID", "ENTITY_KEY", "EXTERNAL_KEY" })
+            );
+        Assert.Equal("DATATRANSFER", index.Schema);
+        Assert.True(index.IsUnique);
+        Assert.Null(index.Filter);
         File.ReadAllText(oracleSnapshotPath)
             .Should()
             .NotContain("HasFilter(\"\\\"TENANT_ID\\\" IS NOT NULL\")");
@@ -1238,7 +1248,7 @@ public sealed class DataTransferCoreHardeningTests
                 var ambient = DataExchangeAmbientContext.Current;
                 var canSeeConfidential =
                     ambient is not null
-                    && (ambient.CanViewSensitiveCustomFields || ambient.IsSystemProtectedAdmin);
+                    && (ambient.CanViewSensitiveCustomFields || ambient.IsSystemProtectedUser);
                 return canSeeConfidential
                     ? new[]
                     {
@@ -1659,20 +1669,20 @@ public sealed class DataTransferCoreHardeningTests
         var effectiveCustomFieldBridge =
             customFieldBridge ?? new NoOpCustomFieldBatchDataExchangeBridge();
 
-        var adminInfoResolver = Substitute.For<IUserInfoResolver>();
-        adminInfoResolver
+        var userInfoResolver = Substitute.For<IUserInfoResolver>();
+        userInfoResolver
             .IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var adminPermissionCache = Substitute.For<IAdminPermissionCache>();
-        adminPermissionCache
+        var userPermissionCache = Substitute.For<IUserPermissionCache>();
+        userPermissionCache
             .GetPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(
                 new HashSet<string>(currentUser.Permissions, StringComparer.OrdinalIgnoreCase)
             );
-        adminPermissionCache
-            .GetIsSystemProtectedAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(currentUser.IsSystemProtectedAdmin);
+        userPermissionCache
+            .GetIsSystemProtectedUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(currentUser.IsSystemProtectedUser);
 
         var tenantInfoResolver = Substitute.For<ITenantInfoResolver>();
         tenantInfoResolver
@@ -1708,8 +1718,8 @@ public sealed class DataTransferCoreHardeningTests
             lookupRegistry ?? Substitute.For<IEntityLookupRegistry>(),
             Substitute.For<IAuditService>(),
             NullLogger<DataExchangeOrchestrator>.Instance,
-            adminInfoResolver: adminInfoResolver,
-            adminPermissionCache: adminPermissionCache,
+            userInfoResolver: userInfoResolver,
+            userPermissionCache: userPermissionCache,
             tenantInfoResolver: tenantInfoResolver,
             accountRevocationCache: accountRevocationCache
         );
@@ -1910,16 +1920,16 @@ public sealed class DataTransferCoreHardeningTests
         public Guid? Id { get; } = Guid.NewGuid();
         public string? Username => "wave2-tester";
         public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => _allPermissions;
-        public bool IsSystemProtectedAdmin => _allPermissions;
+        public bool IsOperationalUser => true;
+        public bool IsSuperUser => _allPermissions;
+        public bool IsSystemProtectedUser => _allPermissions;
         public Guid? TenantId => _tenantId;
         public Guid? ClaimTenantId => _tenantId;
         public string? TenantHierarchyPath => $"/{_tenantId}/";
         public bool IncludeChildTenants => false;
         public Guid? ContextTenantId => null;
         public Guid? EffectiveTenantId => _tenantId;
-        public IEnumerable<string> Roles => ["Admin"];
+        public IEnumerable<string> Roles => ["User"];
         public IEnumerable<string> Permissions => _permissions;
         public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
             new Dictionary<string, List<string>>();
@@ -1936,8 +1946,7 @@ public sealed class DataTransferCoreHardeningTests
 
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == _tenantId;
 
-        public bool HasRole(string role) =>
-            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+        public bool HasRole(string role) => role.Equals("User", StringComparison.OrdinalIgnoreCase);
 
         public string? GetClaim(string claimType) => null;
     }

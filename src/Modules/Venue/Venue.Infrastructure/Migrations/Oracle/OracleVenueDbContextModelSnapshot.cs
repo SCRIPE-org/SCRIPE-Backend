@@ -1401,9 +1401,9 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("I_D");
 
-                    b.Property<Guid>("BookerPartyId")
+                    b.Property<Guid>("BookerContactId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("B_O_O_K_E_R__P_A_R_T_Y__I_D");
+                        .HasColumnName("B_O_O_K_E_R__C_O_N_T_A_C_T__I_D");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
@@ -1413,9 +1413,9 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("C_R_E_A_T_E_D__B_Y");
 
-                    b.Property<Guid>("CustomerPartyId")
+                    b.Property<Guid>("CustomerContactId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("C_U_S_T_O_M_E_R__P_A_R_T_Y__I_D");
+                        .HasColumnName("C_U_S_T_O_M_E_R__C_O_N_T_A_C_T__I_D");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
@@ -1465,9 +1465,9 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("N_O_T_E_S");
 
-                    b.Property<Guid>("PayerPartyId")
+                    b.Property<Guid>("PayerContactId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("P_A_Y_E_R__P_A_R_T_Y__I_D");
+                        .HasColumnName("P_A_Y_E_R__C_O_N_T_A_C_T__I_D");
 
                     b.Property<Guid?>("PriceSnapshotId")
                         .HasColumnType("RAW(16)")
@@ -1517,7 +1517,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CustomerPartyId");
+                    b.HasIndex("CustomerContactId");
 
                     b.HasIndex("TenantId");
 

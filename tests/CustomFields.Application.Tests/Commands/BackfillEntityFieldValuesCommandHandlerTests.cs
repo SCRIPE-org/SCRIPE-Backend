@@ -101,7 +101,7 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
             _l
         );
 
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
 
         // Safe defaults so every test that doesn't care about a particular lookup
         // doesn't NRE on an unconfigured substitute. Individual tests override
@@ -180,9 +180,9 @@ public sealed class BackfillEntityFieldValuesCommandHandlerTests
         };
 
     [Fact]
-    public async Task Handle_ShouldReturnForbidden_WhenNotSuperAdmin()
+    public async Task Handle_ShouldReturnForbidden_WhenNotSuperUser()
     {
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         var result = await _handler.Handle(
             new BackfillEntityFieldValuesCommand(),

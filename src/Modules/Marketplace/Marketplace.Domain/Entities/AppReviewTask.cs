@@ -3,7 +3,7 @@ using Marketplace.Domain.Enums;
 namespace Marketplace.Domain.Entities;
 
 /// <summary>
-/// Represents an admin review task assigned to evaluate an app submission.
+/// Represents a user review task assigned to evaluate an app submission.
 /// Tracks the assigned reviewer, current review status, and feedback provided
 /// to the developer during the review process.
 /// </summary>
@@ -12,7 +12,7 @@ public class AppReviewTask : AuditableEntity<Guid>
     /// <summary>Foreign key to the submission being reviewed.</summary>
     public Guid AppSubmissionId { get; set; }
 
-    /// <summary>Admin user ID assigned to review this submission (null = unassigned).</summary>
+    /// <summary>Operational user ID assigned to review this submission (null = unassigned).</summary>
     public Guid? AssignedToUserId { get; set; }
 
     /// <summary>Current status of the review task (Pending, InProgress, Approved, Rejected, Escalated).</summary>

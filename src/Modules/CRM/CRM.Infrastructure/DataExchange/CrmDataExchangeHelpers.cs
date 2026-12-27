@@ -151,34 +151,34 @@ internal static partial class CrmDataExchangeHelpers
         return false;
     }
 
-    public static Task<Dictionary<Guid, CrmContactMaskedSummaryDto>> BatchResolvePartySummariesAsync(
-        ICrmContactDirectoryReadService? partyReadService,
-        IEnumerable<Guid> partyIds,
+    public static Task<Dictionary<Guid, CrmContactMaskedSummaryDto>> BatchResolveContactSummariesAsync(
+        ICrmContactDirectoryReadService? contactReadService,
+        IEnumerable<Guid> canonicalContactIds,
         CancellationToken ct
     ) =>
-        CrmDataExchangePartyBatchHelper.BatchResolvePartySummariesAsync(
-            partyReadService,
-            partyIds,
+        CrmDataExchangeContactBatchHelper.BatchResolveContactSummariesAsync(
+            contactReadService,
+            canonicalContactIds,
             ct
         );
 
-    public static Task<Dictionary<Guid, string>> BatchResolvePartyNamesAsync(
-        ICrmContactDirectoryReadService? partyReadService,
-        IEnumerable<Guid> partyIds,
+    public static Task<Dictionary<Guid, string>> BatchResolveContactNamesAsync(
+        ICrmContactDirectoryReadService? contactReadService,
+        IEnumerable<Guid> canonicalContactIds,
         CancellationToken ct
     ) =>
-        CrmDataExchangePartyBatchHelper.BatchResolvePartyNamesAsync(partyReadService, partyIds, ct);
+        CrmDataExchangeContactBatchHelper.BatchResolveContactNamesAsync(contactReadService, canonicalContactIds, ct);
 
     public static Task<Dictionary<Guid, string>> BatchResolveAccountNamesAsync(
         CRMDbContext db,
-        ICrmContactDirectoryReadService? partyReadService,
+        ICrmContactDirectoryReadService? contactReadService,
         Guid tenantId,
         IEnumerable<Guid> accountIds,
         CancellationToken ct
     ) =>
-        CrmDataExchangePartyBatchHelper.BatchResolveAccountNamesAsync(
+        CrmDataExchangeContactBatchHelper.BatchResolveAccountNamesAsync(
             db,
-            partyReadService,
+            contactReadService,
             tenantId,
             accountIds,
             ct
@@ -186,14 +186,14 @@ internal static partial class CrmDataExchangeHelpers
 
     public static Task<
         Dictionary<Guid, (string? Email, string? Phone)>
-    > BatchResolvePartyPrimaryContactsAsync(
-        ICrmContactDirectoryReadService? partyReadService,
-        IEnumerable<Guid> partyIds,
+    > BatchResolveContactPrimaryContactsAsync(
+        ICrmContactDirectoryReadService? contactReadService,
+        IEnumerable<Guid> canonicalContactIds,
         CancellationToken ct
     ) =>
-        CrmDataExchangePartyBatchHelper.BatchResolvePartyPrimaryContactsAsync(
-            partyReadService,
-            partyIds,
+        CrmDataExchangeContactBatchHelper.BatchResolveContactPrimaryContactsAsync(
+            contactReadService,
+            canonicalContactIds,
             ct
         );
 
@@ -203,7 +203,7 @@ internal static partial class CrmDataExchangeHelpers
         IEnumerable<Guid> leadIds,
         CancellationToken ct
     ) =>
-        CrmDataExchangePartyBatchHelper.BatchResolveLeadDisplayNamesAsync(
+        CrmDataExchangeContactBatchHelper.BatchResolveLeadDisplayNamesAsync(
             db,
             tenantId,
             leadIds,

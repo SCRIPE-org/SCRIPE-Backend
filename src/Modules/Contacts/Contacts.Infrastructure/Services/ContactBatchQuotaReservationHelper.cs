@@ -42,7 +42,7 @@ internal static class ContactBatchQuotaReservationHelper
             QuotaResourceTypes.Contact,
             committedCreatedCount,
             TimeSpan.FromMinutes(2),
-            $"crm-party-batch:{Guid.NewGuid():N}",
+            $"crm-contact-batch:{Guid.NewGuid():N}",
             cancellationToken
         );
         if (lease.Allowed)
@@ -57,7 +57,7 @@ internal static class ContactBatchQuotaReservationHelper
                 QuotaResourceTypes.Contact,
                 allowedCount,
                 TimeSpan.FromMinutes(2),
-                $"crm-party-batch-partial:{Guid.NewGuid():N}",
+                $"crm-contact-batch-partial:{Guid.NewGuid():N}",
                 cancellationToken
             );
             if (partialLease.Allowed)
@@ -81,8 +81,8 @@ internal static class ContactBatchQuotaReservationHelper
                 excess.RowNumber,
                 Guid.Empty,
                 false,
-                "PARTY_QUOTA_EXCEEDED",
-                $"Maximum party profiles limit reached ({lease.MaxLimit})."
+                "CONTACT_QUOTA_EXCEEDED",
+                $"Maximum contact profiles limit reached ({lease.MaxLimit})."
             );
         }
 

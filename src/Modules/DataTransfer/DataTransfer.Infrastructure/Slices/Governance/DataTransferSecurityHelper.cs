@@ -87,14 +87,14 @@ internal static class DataTransferSecurityHelper
 
         if (DataExchangeAmbientContext.Current is { } ambient)
         {
-            if (ambient.IsSystemProtectedAdmin && !ambient.IsMembershipContext)
+            if (ambient.IsSystemProtectedUser && !ambient.IsMembershipContext)
                 return true;
 
             var effectivePerms = ambient.EffectivePermissions ?? ambient.Permissions;
             return effectivePerms.Contains(permission);
         }
 
-        return currentUser.IsSystemProtectedAdmin || currentUser.HasPermission(permission);
+        return currentUser.IsSystemProtectedUser || currentUser.HasPermission(permission);
     }
 
     public static (string ScopeEn, string ScopeAr) DescribeCallerScope(
@@ -103,7 +103,7 @@ internal static class DataTransferSecurityHelper
         Guid tenantId
     )
     {
-        if (currentUser.IsSystemProtectedAdmin)
+        if (currentUser.IsSystemProtectedUser)
             return ("All Tenant Records", "كافة سجلات المستأجر");
 
         var keys = BuildLookupKeys(permission);
@@ -180,12 +180,12 @@ internal static class DataTransferSecurityHelper
     )> RevalidateQueuedActorAsync(
         DataTransferJob job,
         DataTransferActorSnapshot snapshot,
-        IUserInfoResolver? adminInfoResolver,
+        IUserInfoResolver? userInfoResolver,
         IAccountRevocationCache? accountRevocationCache,
         ITenantInfoResolver? tenantInfoResolver,
         IPersonalAccessTokenAuthenticator? patAuthenticator,
         ITenantMembershipContextResolver? membershipContextResolver,
-        IAdminPermissionCache? adminPermissionCache,
+        IUserPermissionCache? userPermissionCache,
         IScopeGrantResolver? scopeGrantResolver,
         CancellationToken ct
     )
@@ -193,16 +193,16 @@ internal static class DataTransferSecurityHelper
         if (snapshot.UserId == Guid.Empty)
             return (false, snapshot, "Queued job is missing a valid initiating actor identity.");
 
-        if (adminInfoResolver is null)
+        if (userInfoResolver is null)
         {
             return (
                 false,
                 snapshot,
-                "Active-admin resolver is unavailable; failing closed for queued job revalidation."
+                "Active-user resolver is unavailable; failing closed for queued job revalidation."
             );
         }
 
-        if (!await adminInfoResolver.IsActiveUserAsync(snapshot.UserId, ct))
+        if (!await userInfoResolver.IsActiveUserAsync(snapshot.UserId, ct))
             return (false, snapshot, "Initiating actor account is inactive or deleted.");
 
         if (accountRevocationCache is null)
@@ -370,7 +370,7 @@ internal static class DataTransferSecurityHelper
                     effectiveSnapshot.RestrictedFields,
                     membership.RestrictedFields
                 ),
-                IsSystemProtectedAdmin = false,
+                IsSystemProtectedUser = false,
                 CanViewSensitiveCustomFields = intersectedPerms.Contains(
                     "custom-fields.view-sensitive"
                 ),
@@ -379,46 +379,46 @@ internal static class DataTransferSecurityHelper
             return (true, effectiveSnapshot, null);
         }
 
-        if (adminPermissionCache is null)
+        if (userPermissionCache is null)
         {
             return (
                 false,
                 snapshot,
-                "Admin permission cache is unavailable; failing closed for queued job revalidation."
+                "User permission cache is unavailable; failing closed for queued job revalidation."
             );
         }
 
-        var livePermsRaw = await adminPermissionCache.GetPermissionsAsync(
+        var livePermsRaw = await userPermissionCache.GetPermissionsAsync(
             effectiveSnapshot.UserId,
             ct
         );
-        var liveProtected = await adminPermissionCache.GetIsSystemProtectedAdminAsync(
+        var liveProtected = await userPermissionCache.GetIsSystemProtectedUserAsync(
             effectiveSnapshot.UserId,
             ct
         );
-        var liveRestricted = await adminPermissionCache.GetRestrictedFieldsAsync(
+        var liveRestricted = await userPermissionCache.GetRestrictedFieldsAsync(
             effectiveSnapshot.UserId,
             ct
         );
-        var liveScopes = await adminPermissionCache.GetPermissionScopesAsync(
+        var liveScopes = await userPermissionCache.GetPermissionScopesAsync(
             effectiveSnapshot.UserId,
             ct
         );
-        var liveRecordScopes = await adminPermissionCache.GetPermissionRecordScopesAsync(
+        var liveRecordScopes = await userPermissionCache.GetPermissionRecordScopesAsync(
             effectiveSnapshot.UserId,
             ct
         );
-        var liveBoundGrants = await adminPermissionCache.GetBoundGrantsAsync(
+        var liveBoundGrants = await userPermissionCache.GetBoundGrantsAsync(
             effectiveSnapshot.UserId,
             ct
         );
 
-        var adminSnapshotPerms = ToCaseInsensitiveSet(
+        var userSnapshotPerms = ToCaseInsensitiveSet(
             effectiveSnapshot.EffectivePermissions ?? effectiveSnapshot.Permissions
         );
-        var adminLivePerms = ToCaseInsensitiveSet(livePermsRaw);
-        var adminIntersectedPerms = IntersectPermissions(adminSnapshotPerms, adminLivePerms);
-        var stillProtected = effectiveSnapshot.IsSystemProtectedAdmin && liveProtected;
+        var userLivePerms = ToCaseInsensitiveSet(livePermsRaw);
+        var userIntersectedPerms = IntersectPermissions(userSnapshotPerms, userLivePerms);
+        var stillProtected = effectiveSnapshot.IsSystemProtectedUser && liveProtected;
 
         var refreshedScopes = IntersectPermissionScopes(
             effectiveSnapshot.PermissionScopes,
@@ -431,7 +431,7 @@ internal static class DataTransferSecurityHelper
 
         if (scopeGrantResolver is not null)
         {
-            foreach (var perm in adminIntersectedPerms)
+            foreach (var perm in userIntersectedPerms)
             {
                 var activeGrant = await scopeGrantResolver.GetActiveGrantAsync(
                     effectiveSnapshot.UserId,
@@ -473,9 +473,9 @@ internal static class DataTransferSecurityHelper
 
         effectiveSnapshot = effectiveSnapshot with
         {
-            IsSystemProtectedAdmin = stillProtected,
-            Permissions = adminIntersectedPerms,
-            EffectivePermissions = adminIntersectedPerms,
+            IsSystemProtectedUser = stillProtected,
+            Permissions = userIntersectedPerms,
+            EffectivePermissions = userIntersectedPerms,
             RestrictedFields = MergeRestrictedFields(
                 effectiveSnapshot.RestrictedFields,
                 liveRestricted
@@ -488,7 +488,7 @@ internal static class DataTransferSecurityHelper
                 jobTenantId
             ),
             CanViewSensitiveCustomFields =
-                stillProtected || adminIntersectedPerms.Contains("custom-fields.view-sensitive"),
+                stillProtected || userIntersectedPerms.Contains("custom-fields.view-sensitive"),
         };
 
         return (true, effectiveSnapshot, null);

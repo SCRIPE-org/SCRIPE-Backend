@@ -59,7 +59,7 @@ public class TenantDomain : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// <summary>UTC timestamp when consecutive DNS revalidation failures began (for grace tracking).</summary>
     public DateTime? RevalidationFailedSinceUtc { get; set; }
 
-    /// <summary>Who added this domain (admin user ID).</summary>
+    /// <summary>Who added this domain (operational user ID).</summary>
     public new Guid? CreatedBy { get; set; }
 
     /// <summary>

@@ -1,7 +1,7 @@
 namespace Core.Application.Abstractions.Crm;
 
 /// <summary>
-/// Masked summary projection of a Party entity for CRM search and cross-module reference.
+/// Masked summary projection of a Contact entity for CRM search and cross-module reference.
 /// </summary>
 public sealed record CrmContactMaskedSummaryDto(
     Guid ContactId,
@@ -14,7 +14,7 @@ public sealed record CrmContactMaskedSummaryDto(
 );
 
 /// <summary>
-/// Contact point projection (email, phone, URL) associated with a Party.
+/// Contact point projection (email, phone, URL) associated with a Contact.
 /// </summary>
 public sealed record CrmContactPointDto(
     Guid ContactPointId,
@@ -26,7 +26,7 @@ public sealed record CrmContactPointDto(
 );
 
 /// <summary>
-/// Effective-dated relationship projection between parties (e.g., employment, subsidiary).
+/// Effective-dated relationship projection between contacts (e.g., employment, subsidiary).
 /// </summary>
 public sealed record CrmContactDatedRelationshipDto(
     Guid RelationshipId,

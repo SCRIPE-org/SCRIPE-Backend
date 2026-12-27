@@ -9,7 +9,7 @@ public sealed class CreateContactCommandValidator : AbstractValidator<CreateCont
 {
     public CreateContactCommandValidator()
     {
-        RuleFor(x => x.PersonPartyId)
+        RuleFor(x => x.PersonContactId)
             .NotEmpty()
             .When(x => string.IsNullOrWhiteSpace(x.FullNameEn))
             .WithMessage("A Contact full name or existing Contact selection is required.");

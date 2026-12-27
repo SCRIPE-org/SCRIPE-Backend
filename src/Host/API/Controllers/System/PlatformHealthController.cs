@@ -11,12 +11,12 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Governed Platform Health and Observability endpoint restricted to global Platform SuperAdmins.
+/// Governed Platform Health and Observability endpoint restricted to global Platform SuperUsers.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/platform/health")]
-[Authorize(Policy = "PlatformAdminPolicy")]
+[Authorize(Policy = "PlatformUserPolicy")]
 [PermissionRequired("observability.view")]
 [BelongsToModule("System")]
 [EnableRateLimiting("per-user")]

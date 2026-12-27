@@ -10,7 +10,7 @@ namespace Identity.Application.Abstractions;
 public interface IIdpConnectionProbe
 {
     /// <summary>
-    /// Issues a bounded HTTP GET against an administrator-supplied URL.
+    /// Issues a bounded HTTP GET against an operator-supplied URL.
     /// </summary>
     /// <param name="url">Absolute URL to probe.</param>
     /// <param name="ct">Cancellation token.</param>

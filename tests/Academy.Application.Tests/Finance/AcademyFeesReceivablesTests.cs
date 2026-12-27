@@ -43,7 +43,7 @@ public class AcademyFeesReceivablesTests
     {
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.CanAccessTenant(_tenantId).Returns(true);
-        _currentUser.IsAdmin.Returns(true);
+        _currentUser.IsOperationalUser.Returns(true);
 
         var program = new AcademyProgram
         {
@@ -205,8 +205,8 @@ public class AcademyFeesReceivablesTests
             PaidAmount: 1500m,
             OutstandingAmount: 0m,
             CurrencyCode: "SAR",
-            CustomerPartyId: Guid.NewGuid(),
-            PayerPartyId: Guid.NewGuid(),
+            CustomerContactId: Guid.NewGuid(),
+            PayerContactId: Guid.NewGuid(),
             Source: "AcademyEnrollment",
             SourceReference: $"academy-enrollment:{enrollmentPaid.Id:N}",
             IssuedAtUtc: DateTime.UtcNow.AddDays(-20),
@@ -236,8 +236,8 @@ public class AcademyFeesReceivablesTests
             PaidAmount: 0m,
             OutstandingAmount: 1500m,
             CurrencyCode: "SAR",
-            CustomerPartyId: Guid.NewGuid(),
-            PayerPartyId: Guid.NewGuid(),
+            CustomerContactId: Guid.NewGuid(),
+            PayerContactId: Guid.NewGuid(),
             Source: "AcademyEnrollment",
             SourceReference: $"academy-enrollment:{enrollmentOverdue.Id:N}",
             IssuedAtUtc: DateTime.UtcNow.AddDays(-40),
@@ -437,9 +437,9 @@ public class AcademyFeesReceivablesTests
         var unauthorizedUser = Substitute.For<ICurrentUser>();
         unauthorizedUser.TenantId.Returns(_tenantId);
         unauthorizedUser.CanAccessTenant(_tenantId).Returns(true);
-        unauthorizedUser.IsAdmin.Returns(false);
-        unauthorizedUser.IsSuperAdmin.Returns(false);
-        unauthorizedUser.IsSystemProtectedAdmin.Returns(false);
+        unauthorizedUser.IsOperationalUser.Returns(false);
+        unauthorizedUser.IsSuperUser.Returns(false);
+        unauthorizedUser.IsSystemProtectedUser.Returns(false);
         unauthorizedUser.HasRole(Arg.Any<string>()).Returns(false);
         unauthorizedUser.HasPermission(Arg.Any<string>()).Returns(false);
         unauthorizedUser.GetClaim("branch_id").Returns(Guid.NewGuid().ToString());
@@ -506,9 +506,9 @@ public class AcademyFeesReceivablesTests
         var branchRestrictedUser = Substitute.For<ICurrentUser>();
         branchRestrictedUser.TenantId.Returns(_tenantId);
         branchRestrictedUser.CanAccessTenant(_tenantId).Returns(true);
-        branchRestrictedUser.IsAdmin.Returns(false);
-        branchRestrictedUser.IsSuperAdmin.Returns(false);
-        branchRestrictedUser.IsSystemProtectedAdmin.Returns(false);
+        branchRestrictedUser.IsOperationalUser.Returns(false);
+        branchRestrictedUser.IsSuperUser.Returns(false);
+        branchRestrictedUser.IsSystemProtectedUser.Returns(false);
         branchRestrictedUser.HasRole(Arg.Any<string>()).Returns(false);
         branchRestrictedUser.HasPermission(Arg.Any<string>()).Returns(false);
         branchRestrictedUser.GetClaim("branch_id").Returns(_branchId1.ToString());
@@ -825,8 +825,8 @@ public class AcademyFeesReceivablesTests
             PaidAmount: paidAmount,
             OutstandingAmount: outstandingAmount,
             CurrencyCode: "SAR",
-            CustomerPartyId: Guid.NewGuid(),
-            PayerPartyId: Guid.NewGuid(),
+            CustomerContactId: Guid.NewGuid(),
+            PayerContactId: Guid.NewGuid(),
             Source: "AcademyEnrollment",
             SourceReference: $"academy-enrollment:{enrollmentId:N}",
             IssuedAtUtc: DateTime.UtcNow.AddDays(-5),

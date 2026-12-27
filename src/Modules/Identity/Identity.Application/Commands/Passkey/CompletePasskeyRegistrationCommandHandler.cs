@@ -36,7 +36,7 @@ public sealed partial class CompletePasskeyRegistrationHandler
     private readonly IDistributedCache? _distributedCache;
     private readonly ISudoService? _sudoService;
     private readonly ILocalizer? _l;
-    private readonly IUserRepository? _adminRepository;
+    private readonly IUserRepository? _userRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CompletePasskeyRegistrationHandler"/> class.
@@ -55,7 +55,7 @@ public sealed partial class CompletePasskeyRegistrationHandler
         IDistributedCache? distributedCache = null,
         ISudoService? sudoService = null,
         ILocalizer? localizer = null,
-        IUserRepository? adminRepository = null
+        IUserRepository? userRepository = null
     )
     {
         _currentUser = currentUser;
@@ -71,7 +71,7 @@ public sealed partial class CompletePasskeyRegistrationHandler
         _distributedCache = distributedCache;
         _sudoService = sudoService;
         _l = localizer;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
     }
 
     /// <summary>
@@ -82,8 +82,8 @@ public sealed partial class CompletePasskeyRegistrationHandler
         CancellationToken ct
     )
     {
-        var adminId = _currentUser.Id;
-        if (!adminId.HasValue)
+        var userId = _currentUser.Id;
+        if (!userId.HasValue)
             return Error.Unauthorized(
                 ErrorCodes.Unauthorized,
                 L("auth.notAuthenticated", "Authentication required")
@@ -95,7 +95,7 @@ public sealed partial class CompletePasskeyRegistrationHandler
                 ErrorCodes.ImpersonationWriteForbidden,
                 L(
                     "passkey.impersonationForbidden",
-                    "Passkey registration is forbidden while impersonating another administrator."
+                    "Passkey registration is forbidden while impersonating another operator."
                 )
             );
         }
@@ -105,7 +105,7 @@ public sealed partial class CompletePasskeyRegistrationHandler
             _challengeRepository,
             request.ClientDataJsonBase64,
             "registration",
-            adminId.Value,
+            userId.Value,
             request.ChallengeToken,
             _distributedCache,
             _cache,
@@ -163,23 +163,23 @@ public sealed partial class CompletePasskeyRegistrationHandler
             var publicKeyB64Url = WebAuthnChallengeHelper.ToBase64Url(verified.PublicKey);
             var aaguidString = verified.AaGuid.ToString("D");
 
-            Identity.Domain.Entities.User? owningAdmin = null;
-            if (_adminRepository is not null)
+            Identity.Domain.Entities.User? owningUser = null;
+            if (_userRepository is not null)
             {
-                owningAdmin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
-                    adminId.Value,
+                owningUser = await _userRepository.GetByIdTrackedIgnoreFiltersAsync(
+                    userId.Value,
                     ct
                 );
             }
 
-            var passkeyTenantId = owningAdmin is not null
-                ? owningAdmin.TenantId
+            var passkeyTenantId = owningUser is not null
+                ? owningUser.TenantId
                 : (_currentUser.ClaimTenantId ?? _currentUser.TenantId);
 
             var passkey = new UserPasskey
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId.Value,
+                UserId = userId.Value,
                 TenantId = passkeyTenantId,
                 CredentialId = credentialIdB64Url,
                 PublicKey = publicKeyB64Url,
@@ -192,29 +192,29 @@ public sealed partial class CompletePasskeyRegistrationHandler
                 AttachmentMode = serverAttachmentMode,
                 DeviceType = verified.DeviceType,
                 IsBackedUp = verified.IsBackedUp,
-                UserHandle = adminId.Value.ToByteArray(),
+                UserHandle = userId.Value.ToByteArray(),
                 RpId = consumedChallenge.RpId ?? resolvedRpId,
                 RegistrationOrigin = consumedChallenge.Origin,
                 LastUsedAt = null,
             };
 
             await _passkeyRepository.AddAsync(passkey, ct);
-            if (owningAdmin is { RequireMfaReEnrollment: true })
+            if (owningUser is { RequireMfaReEnrollment: true })
             {
-                owningAdmin.RequireMfaReEnrollment = false;
+                owningUser.RequireMfaReEnrollment = false;
             }
             await _unitOfWork.SaveChangesAsync(ct);
 
             // SUDO-01: Clear prior weak-factor Sudo tickets after enrolling a stronger factor.
             if (_sudoService is not null)
-                await _sudoService.LockAsync(adminId.Value, ct);
+                await _sudoService.LockAsync(userId.Value, ct);
 
             await _auditService.LogSecurityEventAsync(
                 AuditEventTypes.PasskeyRegistered,
                 JsonSerializer.Serialize(
                     new
                     {
-                        AdminId = adminId.Value,
+                        UserId = userId.Value,
                         DeviceName = passkey.DeviceName,
                         IsDiscoverable = passkey.IsDiscoverable,
                         AttachmentMode = passkey.AttachmentMode,
@@ -235,7 +235,7 @@ public sealed partial class CompletePasskeyRegistrationHandler
                         $"Hardware passkey '{passkey.DeviceName}' was enrolled on your enterprise account.",
                         NotificationType.Info,
                         NotificationTarget.User,
-                        userId: adminId.Value,
+                        userId: userId.Value,
                         tenantId: _currentUser.TenantId,
                         category: NotificationCategory.Security,
                         actionUrl: "/account/security",
@@ -246,15 +246,15 @@ public sealed partial class CompletePasskeyRegistrationHandler
                 {
                     _logger.LogWarning(
                         notifEx,
-                        "Non-fatal failure dispatching passkey registration notification for admin {AdminId}",
-                        adminId.Value
+                        "Non-fatal failure dispatching passkey registration notification for user {UserId}",
+                        userId.Value
                     );
                 }
             }
 
             _logger.LogInformation(
-                "Passkey registered for admin {AdminId}, device: {DeviceName}, mode: {Mode}, deviceType: {DeviceType}",
-                adminId.Value,
+                "Passkey registered for user {UserId}, device: {DeviceName}, mode: {Mode}, deviceType: {DeviceType}",
+                userId.Value,
                 passkey.DeviceName,
                 passkey.AttachmentMode,
                 passkey.DeviceType
@@ -271,7 +271,7 @@ public sealed partial class CompletePasskeyRegistrationHandler
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Passkey registration failed for admin {AdminId}", adminId.Value);
+            _logger.LogError(ex, "Passkey registration failed for user {UserId}", userId.Value);
             return Result.Failure<PasskeyRegistrationResult>(
                 Error.Validation(
                     ErrorCodes.ValidationFailed,

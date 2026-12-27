@@ -14,15 +14,15 @@ public interface IOidcClientService
     /// <param name="identityProviderId">The configured IdentityProvider ID.</param>
     /// <param name="callbackUrl">The callback URL to return to after authentication. Must pass <see cref="IExternalRedirectUriValidator"/> unless the provider pins its own <c>RedirectUri</c>.</param>
     /// <param name="purpose"><see cref="ExternalAuthPurposes.Login"/> (default) or <see cref="ExternalAuthPurposes.Link"/>. Never client-controlled: only server code (e.g. the Sudo-gated link initiator) may pass <c>link</c>.</param>
-    /// <param name="linkAdminId">Required for <see cref="ExternalAuthPurposes.Link"/>: the admin that receives the link.</param>
-    /// <param name="linkTenantId">For <see cref="ExternalAuthPurposes.Link"/>: that admin's tenant (null for platform admins).</param>
+    /// <param name="linkUserId">Required for <see cref="ExternalAuthPurposes.Link"/>: the user that receives the link.</param>
+    /// <param name="linkTenantId">For <see cref="ExternalAuthPurposes.Link"/>: that user's tenant (null for platform users).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Challenge result containing auth URL, code verifier (informational), and state.</returns>
     Task<OidcChallengeResult> CreateChallengeAsync(
         Guid identityProviderId,
         string callbackUrl,
         string purpose = ExternalAuthPurposes.Login,
-        Guid? linkAdminId = null,
+        Guid? linkUserId = null,
         Guid? linkTenantId = null,
         CancellationToken ct = default
     );
@@ -56,7 +56,7 @@ public interface IOidcClientService
         string callbackUrl,
         ExternalLoginInitiationContext? context = null,
         string purpose = ExternalAuthPurposes.Login,
-        Guid? linkAdminId = null,
+        Guid? linkUserId = null,
         Guid? linkTenantId = null,
         CancellationToken ct = default
     );

@@ -1,9 +1,9 @@
 ﻿namespace Identity.Domain.Entities;
 
 /// <summary>
-/// Domain methods for <see cref="Admin"/> authentication, two-factor management, and lockout policies.
+/// Domain methods for <see cref="User"/> authentication, two-factor management, and lockout policies.
 /// </summary>
-// ARCH-EXEMPT: Partial class of Admin which inherits AuditableEntity in Admin.cs
+// ARCH-EXEMPT: Partial class of User which inherits AuditableEntity in User.cs
 public partial class User
 {
     /// <summary>
@@ -141,16 +141,16 @@ public partial class User
     }
 
     /// <summary>
-    /// Updates the admin's serialized dashboard and UI preferences.
+    /// Updates the user's serialized dashboard and UI preferences.
     /// </summary>
-    /// <param name="adminSettingsJson">The JSON string representing updated user preferences.</param>
-    public void UpdateAdminSettings(string? adminSettingsJson)
+    /// <param name="userSettingsJson">The JSON string representing updated user preferences.</param>
+    public void UpdateUserSettings(string? userSettingsJson)
     {
-        AdminSettingsJson = adminSettingsJson;
+        UserSettingsJson = userSettingsJson;
     }
 
     /// <summary>
-    /// Records that this admin is being deleted and publishes an <see cref="Core.Domain.Events.EntityDeletedEvent"/>
+    /// Records that this user is being deleted and publishes an <see cref="Core.Domain.Events.EntityDeletedEvent"/>
     /// so external modules holding reference pointers (e.g., custom fields) can safely clean them up.
     /// </summary>
     /// <param name="wasSoftDeleted">Indicates whether the deletion is a soft delete.</param>

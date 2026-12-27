@@ -49,8 +49,8 @@ public sealed class GetActorContextQueryHandler
             EffectiveTenantId: _currentUser.EffectiveTenantId.HasValue
                 ? _idEncryption.Encrypt(_currentUser.EffectiveTenantId.Value)
                 : null,
-            IsSystemProtectedAdmin: _currentUser.IsSystemProtectedAdmin,
-            IsSuperAdmin: _currentUser.IsSuperAdmin,
+            IsSystemProtectedUser: _currentUser.IsSystemProtectedUser,
+            IsSuperUser: _currentUser.IsSuperUser,
             TenantHierarchyPath: _currentUser.TenantHierarchyPath
         );
 

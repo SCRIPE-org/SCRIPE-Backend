@@ -7,7 +7,7 @@ namespace CatalogPricing.Infrastructure.Services;
 
 /// <summary>
 /// Live CatalogPricing provider implementing <see cref="ICatalogQuoteLookupReader"/>.
-/// Queries <c>PriceQuotes</c> for active, unexpired quotations bound to the CRM entity or customer party.
+/// Queries <c>PriceQuotes</c> for active, unexpired quotations bound to the CRM entity or customer contact.
 /// </summary>
 public sealed class CatalogQuoteLookupReader : ICatalogQuoteLookupReader
 {
@@ -20,26 +20,26 @@ public sealed class CatalogQuoteLookupReader : ICatalogQuoteLookupReader
 
     public async Task<bool> HasActiveQuoteAsync(
         Guid tenantId,
-        Guid? partyId,
+        Guid? contactId,
         Guid? sourceEntityId,
         DateTime asOfUtc,
         CancellationToken ct = default
     )
     {
-        if (tenantId == Guid.Empty || (!sourceEntityId.HasValue && !partyId.HasValue))
+        if (tenantId == Guid.Empty || (!sourceEntityId.HasValue && !contactId.HasValue))
         {
             return false;
         }
 
         var hasSource = sourceEntityId.HasValue && sourceEntityId.Value != Guid.Empty;
-        var hasParty = partyId.HasValue && partyId.Value != Guid.Empty;
-        if (!hasSource && !hasParty)
+        var hasContact = contactId.HasValue && contactId.Value != Guid.Empty;
+        if (!hasSource && !hasContact)
         {
             return false;
         }
 
         var sourceVal = sourceEntityId.GetValueOrDefault();
-        var partyVal = partyId.GetValueOrDefault();
+        var contactVal = contactId.GetValueOrDefault();
 
         return await _context
             .PriceQuotes.AsNoTracking()
@@ -51,7 +51,7 @@ public sealed class CatalogQuoteLookupReader : ICatalogQuoteLookupReader
                     && q.ExpiresAtUtc > asOfUtc
                     && (
                         (hasSource && q.SourceEntityId == sourceVal)
-                        || (hasParty && q.PartyId == partyVal)
+                        || (hasContact && q.ContactId == contactVal)
                     ),
                 ct
             );

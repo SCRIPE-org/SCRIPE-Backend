@@ -20,7 +20,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
-[AdminOnly]
+[OperationalUserOnly]
 [BelongsToModule("Identity")]
 [API.Filters.Resource("roles")]
 [EnableRateLimiting("per-user")]
@@ -78,7 +78,7 @@ public sealed partial class RolesController : ControllerBase
 
     /// <summary>
     /// Get roles belonging to the current user's tenant
-    /// - Super admin (TenantId = null): returns system roles (TenantId = null)
+    /// - Super user (TenantId = null): returns system roles (TenantId = null)
     /// - Tenant user: returns only their tenant's roles
     /// </summary>
     [HttpGet("current-tenant")]
@@ -103,7 +103,7 @@ public sealed partial class RolesController : ControllerBase
 
     /// <summary>
     /// Get available permissions for role assignment in current user's tenant
-    /// - Super admin: returns ALL permissions
+    /// - Super user: returns ALL permissions
     /// - Tenant user: returns only their tenant's permission pool
     /// </summary>
     [HttpGet("current-tenant/available-permissions")]
@@ -121,7 +121,7 @@ public sealed partial class RolesController : ControllerBase
 
     /// <summary>
     /// Get available permissions for role assignment grouped by Module → Category.
-    /// - Super admin: full catalog grouped
+    /// - Super user: full catalog grouped
     /// - Tenant user: tenant's permission pool grouped
     /// Backend-driven hierarchy — no client-side grouping needed.
     /// Used by the Role Detail page permission tree.
@@ -164,7 +164,7 @@ public sealed partial class RolesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetUserCount(string id)
     {
-        var result = await _mediator.Send(new GetRoleAdminCountQuery(id));
+        var result = await _mediator.Send(new GetRoleUserCountQuery(id));
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

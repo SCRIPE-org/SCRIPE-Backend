@@ -104,7 +104,7 @@ public static partial class AuditReportModelBuilder
             new("entityType", "Entity", "الكيان", ReportColumnKind.Text, RelativeWidth: 1f),
             new("entityId", "Entity ID", "معرف الكيان", ReportColumnKind.Text, RelativeWidth: 1f),
             new("username", "User", "المستخدم", ReportColumnKind.Text, RelativeWidth: 1.2f),
-            new("isAdmin", "Admin", "مشرف", ReportColumnKind.Text, RelativeWidth: 0.6f),
+            new("isOperationalUser", "User", "مشرف", ReportColumnKind.Text, RelativeWidth: 0.6f),
             new("ipAddress", "IP Address", "عنوان IP", ReportColumnKind.Text, RelativeWidth: 1f),
             new("status", "Status", "الحالة", ReportColumnKind.StatusBadge, RelativeWidth: 0.8f),
             new("errorMessage", "Error", "الخطأ", ReportColumnKind.Text, RelativeWidth: 1.5f),
@@ -125,7 +125,7 @@ public static partial class AuditReportModelBuilder
                         ["entityType"] = r.EntityType,
                         ["entityId"] = r.EntityId,
                         ["username"] = r.Username,
-                        ["isAdmin"] = r.IsAdmin ? (isAr ? "نعم" : "Yes") : (isAr ? "لا" : "No"),
+                        ["isOperationalUser"] = r.IsOperationalUser ? (isAr ? "نعم" : "Yes") : (isAr ? "لا" : "No"),
                         ["ipAddress"] = r.IpAddress,
                         ["status"] = r.IsSuccess
                             ? (isAr ? "ناجح" : "Success")

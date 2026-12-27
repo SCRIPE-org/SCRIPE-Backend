@@ -134,11 +134,11 @@ public partial class UserGroupRepository : Repository<UserGroup, Guid>, IUserGro
     }
 
     /// <summary>
-    /// Retrieves all active user groups that contain the specified administrator, including group
+    /// Retrieves all active user groups that contain the specified operator, including group
     /// field-level restrictions for bulk self-evasion enforcement.
     /// </summary>
-    public async Task<IReadOnlyList<UserGroup>> GetGroupsForAdminAsync(
-        Guid adminId,
+    public async Task<IReadOnlyList<UserGroup>> GetGroupsForUserAsync(
+        Guid userId,
         CancellationToken ct = default
     )
     {
@@ -147,7 +147,7 @@ public partial class UserGroupRepository : Repository<UserGroup, Guid>, IUserGro
             .Include(g => g.UserGroupRestrictions)
             .Where(g =>
                 !g.IsDeleted
-                && g.UserGroupMemberships.Any(aug => !aug.IsDeleted && aug.UserId == adminId)
+                && g.UserGroupMemberships.Any(aug => !aug.IsDeleted && aug.UserId == userId)
             )
             .OrderBy(g => g.NameEn)
             .ToListAsync(ct);
@@ -182,9 +182,9 @@ public partial class UserGroupRepository : Repository<UserGroup, Guid>, IUserGro
     }
 
     /// <summary>
-    /// Retrieves the distinct administrator IDs assigned to a user group.
+    /// Retrieves the distinct operator IDs assigned to a user group.
     /// </summary>
-    public async Task<IReadOnlyList<Guid>> GetMemberAdminIdsAsync(
+    public async Task<IReadOnlyList<Guid>> GetMemberUserIdsAsync(
         Guid groupId,
         CancellationToken ct = default
     )

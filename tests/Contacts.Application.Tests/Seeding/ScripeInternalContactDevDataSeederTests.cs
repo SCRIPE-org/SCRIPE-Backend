@@ -12,7 +12,7 @@ using NSubstitute;
 namespace Contacts.Application.Tests.Seeding;
 
 /// <summary>
-/// Verifies idempotent development seeding of SCRIPE internal demo parties and tenant usage
+/// Verifies idempotent development seeding of SCRIPE internal demo contacts and tenant usage
 /// metrics in <see cref="ContactsDevDataSeeder"/>.
 /// </summary>
 public sealed class ScripeInternalContactDevDataSeederTests
@@ -23,7 +23,7 @@ public sealed class ScripeInternalContactDevDataSeederTests
     /// </summary>
     /// <returns>A task representing the asynchronous Contacts development seeding verification.</returns>
     [Fact]
-    public async Task SeedDevAsync_SeedsScripeDemoPartiesAndUsageIdempotently()
+    public async Task SeedDevAsync_SeedsScripeDemoContactsAndUsageIdempotently()
     {
         var scripeId = Guid.NewGuid();
         var tenantResolver = Substitute.For<ITenantInfoResolver>();
@@ -39,7 +39,7 @@ public sealed class ScripeInternalContactDevDataSeederTests
                 )
             );
 
-        var dbName = $"ScripePartyDevSeed_{Guid.NewGuid():N}";
+        var dbName = $"ScripeContactDevSeed_{Guid.NewGuid():N}";
         var options = new DbContextOptionsBuilder<SqlServerContactsDbContext>()
             .UseInMemoryDatabase(dbName)
             .Options;
@@ -60,7 +60,7 @@ public sealed class ScripeInternalContactDevDataSeederTests
 
         await using var verifyCtx = new SqlServerContactsDbContext(options, new DatabaseOptions());
 
-        var parties = await verifyCtx
+        var contacts = await verifyCtx
             .Contacts.IgnoreQueryFilters()
             .Where(p => p.TenantId == scripeId && !p.IsDeleted)
             .ToListAsync();
@@ -69,17 +69,17 @@ public sealed class ScripeInternalContactDevDataSeederTests
         [
             DevSeedConstants.GetScripeDemoClubOrgContactId(scripeId),
             DevSeedConstants.GetScripeDemoFederationOrgContactId(scripeId),
-            DevSeedConstants.GetScripeDemoAcademyOrgPartyId(scripeId),
-            DevSeedConstants.GetScripeDemoResortOrgPartyId(scripeId),
-            DevSeedConstants.GetScripeDemoHeritageClubOrgPartyId(scripeId),
-            DevSeedConstants.GetScripeDemoDeltaGymOrgPartyId(scripeId),
-            DevSeedConstants.GetScripeDemoDirectorPartyId(scripeId),
-            DevSeedConstants.GetScripeDemoOpsLeadPartyId(scripeId),
-            DevSeedConstants.GetScripeDemoCoachPartyId(scripeId),
+            DevSeedConstants.GetScripeDemoAcademyOrgContactId(scripeId),
+            DevSeedConstants.GetScripeDemoResortOrgContactId(scripeId),
+            DevSeedConstants.GetScripeDemoHeritageClubOrgContactId(scripeId),
+            DevSeedConstants.GetScripeDemoDeltaGymOrgContactId(scripeId),
+            DevSeedConstants.GetScripeDemoDirectorContactId(scripeId),
+            DevSeedConstants.GetScripeDemoOpsLeadContactId(scripeId),
+            DevSeedConstants.GetScripeDemoCoachContactId(scripeId),
         ];
-        parties.Should().HaveCount(expectedIds.Length);
-        parties.Select(p => p.DisplayName).Distinct().Should().HaveCount(expectedIds.Length);
-        parties
+        contacts.Should().HaveCount(expectedIds.Length);
+        contacts.Select(p => p.DisplayName).Distinct().Should().HaveCount(expectedIds.Length);
+        contacts
             .Select(p => p.Id)
             .OrderBy(id => id)
             .Should()
@@ -90,6 +90,6 @@ public sealed class ScripeInternalContactDevDataSeederTests
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.TenantId == scripeId);
         usage.Should().NotBeNull();
-        usage!.Used.Should().Be(parties.Count);
+        usage!.Used.Should().Be(contacts.Count);
     }
 }

@@ -34,7 +34,7 @@ using Entity = Contacts.Domain.Entities.ContactRole;
 public sealed class UpdateContactRoleFieldRestrictionTests
 {
     private readonly IContactRoleRepository _repository = Substitute.For<IContactRoleRepository>();
-    private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contactRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -49,7 +49,7 @@ public sealed class UpdateContactRoleFieldRestrictionTests
     private readonly Entity _entity;
 
     private readonly Guid _entityId = Guid.NewGuid();
-    private readonly Guid _partyId = Guid.NewGuid();
+    private readonly Guid _contactId = Guid.NewGuid();
     private readonly Guid _tenantId = Guid.NewGuid();
 
     public UpdateContactRoleFieldRestrictionTests()
@@ -62,20 +62,20 @@ public sealed class UpdateContactRoleFieldRestrictionTests
         _entity = new Entity
         {
             Id = _entityId,
-            ContactId = _partyId,
+            ContactId = _contactId,
             RoleType = ContactRoleType.Customer,
             ValidFrom = DateTime.UtcNow.AddMonths(-6),
             ValidTo = null,
         };
         _repository.GetByIdAsync(_entityId, Arg.Any<CancellationToken>()).Returns(_entity);
-        _partyRepository
-            .GetByIdAsync(_partyId, Arg.Any<CancellationToken>())
-            .Returns(new Contact { Id = _partyId, TenantId = _tenantId });
+        _contactRepository
+            .GetByIdAsync(_contactId, Arg.Any<CancellationToken>())
+            .Returns(new Contact { Id = _contactId, TenantId = _tenantId });
         _entity.TenantId = _tenantId;
 
         _handler = new UpdateContactRoleCommandHandler(
             _repository,
-            _partyRepository,
+            _contactRepository,
             _unitOfWork,
             _l,
             _currentUser
@@ -96,7 +96,7 @@ public sealed class UpdateContactRoleFieldRestrictionTests
     }
 
     private UpdateContactRoleCommand BuildCommand(ContactRoleType roleType) =>
-        new(_entityId, _partyId, roleType, DateTime.UtcNow, null);
+        new(_entityId, _contactId, roleType, DateTime.UtcNow, null);
 
     private Task<Result> RunThroughBehavior(UpdateContactRoleCommand command) =>
         _behavior.Handle(

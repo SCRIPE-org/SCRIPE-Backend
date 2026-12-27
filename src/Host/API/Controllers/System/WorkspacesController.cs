@@ -21,12 +21,12 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("System")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 // Authorization note: Workspace is a GLOBAL entity — it has no TenantId, so a
 // single row is shared by every tenant and one bad write changes navigation for
-// the whole platform. All workspace administration endpoints (listing and mutations)
-// therefore require [AdminOnly] plus explicit menus.* permissions, mirroring MenusController.
+// the whole platform. All workspace management endpoints (listing and mutations)
+// therefore require [OperationalUserOnly] plus explicit menus.* permissions, mirroring MenusController.
 public sealed class WorkspacesController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -46,12 +46,12 @@ public sealed class WorkspacesController : ControllerBase
     // ── READ ──────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Gets all workspaces visible to the caller, optionally including disabled workspaces for SuperAdmins.
+    /// Gets all workspaces visible to the caller, optionally including disabled workspaces for SuperUsers.
     /// </summary>
-    /// <param name="includeDisabled">Whether to include disabled workspaces (SuperAdmin only).</param>
+    /// <param name="includeDisabled">Whether to include disabled workspaces (SuperUser only).</param>
     /// <returns>The list of workspaces wrapped in the standard API envelope.</returns>
     [HttpGet]
-    [AdminOnly]
+    [OperationalUserOnly]
     [PermissionRequired("menus.view")]
     [ProducesResponseType(typeof(IReadOnlyList<WorkspaceResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -76,7 +76,7 @@ public sealed class WorkspacesController : ControllerBase
     // ── WRITE ─────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Creates a new custom workspace (SuperAdmin only).
+    /// Creates a new custom workspace (SuperUser only).
     /// </summary>
     /// <param name="request">The workspace creation payload with a unique lowercase key.</param>
     /// <returns>The encrypted identifier of the created workspace wrapped in the standard API envelope.</returns>

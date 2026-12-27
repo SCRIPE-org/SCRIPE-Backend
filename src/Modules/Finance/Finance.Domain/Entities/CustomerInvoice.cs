@@ -4,7 +4,7 @@ using Core.Domain.Enums;
 namespace Finance.Domain.Entities;
 
 /// <summary>
-/// Finance-owned receivable for a tenant customer. Booking, Party and Catalog references are scalar
+/// Finance-owned receivable for a tenant customer. Booking, Contact and Catalog references are scalar
 /// ids only; Finance never creates cross-module FKs.
 /// </summary>
 public class CustomerInvoice : AuditableEntity<Guid>, ITenantAwareEntity
@@ -14,8 +14,8 @@ public class CustomerInvoice : AuditableEntity<Guid>, ITenantAwareEntity
     public string InvoiceNumber { get; set; } = null!;
     public InvoiceStatus Status { get; set; } = InvoiceStatus.Issued;
 
-    public Guid CustomerPartyId { get; set; }
-    public Guid PayerPartyId { get; set; }
+    public Guid CustomerContactId { get; set; }
+    public Guid PayerContactId { get; set; }
 
     public Guid? ReservationId { get; set; }
     public Guid? PriceSnapshotId { get; set; }

@@ -22,7 +22,7 @@ namespace API.Controllers;
 [BelongsToModule("Venue")]
 [API.Filters.Resource("facilities")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class FacilitiesController : ControllerBase
 {

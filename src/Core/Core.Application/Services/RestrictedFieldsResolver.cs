@@ -20,7 +20,7 @@ public class RestrictedFieldsResolver(ICurrentUser currentUser) : IRestrictedFie
     public static HashSet<string> Resolve(ICurrentUser user, string resource)
     {
         var fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (user.IsSystemProtectedAdmin || string.IsNullOrWhiteSpace(resource))
+        if (user.IsSystemProtectedUser || string.IsNullOrWhiteSpace(resource))
             return fields;
 
         var policies = user.RestrictedFields;

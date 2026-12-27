@@ -95,27 +95,27 @@ public class DevSeedExhaustiveVerificationTests
         if (!await identityCtx.Database.CanConnectAsync())
             return;
 
-        // 1. Platform Admins Invariant: Only ONE protected platform admin (superadmin)
-        var platformAdmins = await identityCtx
+        // 1. Platform Users Invariant: Only ONE protected platform user (superadmin)
+        var platformUsers = await identityCtx
             .Users.IgnoreQueryFilters()
             .Where(a => a.TenantId == null)
             .ToListAsync();
 
-        platformAdmins.Should().NotBeEmpty();
-        var protectedPlatformAdmins = platformAdmins.Where(a => a.IsProtected).ToList();
-        protectedPlatformAdmins.Should().ContainSingle();
-        protectedPlatformAdmins[0].Username.Should().Be("superadmin");
+        platformUsers.Should().NotBeEmpty();
+        var protectedPlatformUsers = platformUsers.Where(a => a.IsProtected).ToList();
+        protectedPlatformUsers.Should().ContainSingle();
+        protectedPlatformUsers[0].Username.Should().Be("superadmin");
 
         // Non-protected platform staff
-        var nonProtectedPlatform = platformAdmins.Where(a => !a.IsProtected).ToList();
+        var nonProtectedPlatform = platformUsers.Where(a => !a.IsProtected).ToList();
         nonProtectedPlatform
             .Select(a => a.Username)
             .Should()
-            .Contain(["opsadmin", "auditor", "platformsupport"]);
+            .Contain(["opsuser", "auditor", "platformsupport"]);
 
         // Verify password hash for superadmin
         BCrypt
-            .Net.BCrypt.Verify("P@ssw0rd", protectedPlatformAdmins[0].PasswordHash)
+            .Net.BCrypt.Verify("P@ssw0rd", protectedPlatformUsers[0].PasswordHash)
             .Should()
             .BeTrue();
 
@@ -123,27 +123,27 @@ public class DevSeedExhaustiveVerificationTests
         var tenants = await identityCtx.Tenants.IgnoreQueryFilters().ToListAsync();
         tenants.Select(t => t.Id).Should().Contain(DevSeedConstants.AllTenantIds.ToArray());
 
-        // 3. For EACH of the 5 tenants: Only ONE protected tenant admin
+        // 3. For EACH of the 5 tenants: Only ONE protected tenant user
         foreach (var tenantId in DevSeedConstants.AllTenantIds)
         {
-            var tenantAdmins = await identityCtx
+            var tenantUsers = await identityCtx
                 .Users.IgnoreQueryFilters()
                 .Where(a => a.TenantId == tenantId)
                 .ToListAsync();
 
-            tenantAdmins.Should().NotBeEmpty();
-            var protectedTenantAdmins = tenantAdmins.Where(a => a.IsProtected).ToList();
-            protectedTenantAdmins.Should().ContainSingle();
-            protectedTenantAdmins[0].Username.Should().EndWith("admin");
+            tenantUsers.Should().NotBeEmpty();
+            var protectedTenantUsers = tenantUsers.Where(a => a.IsProtected).ToList();
+            protectedTenantUsers.Should().ContainSingle();
+            protectedTenantUsers[0].Username.Should().EndWith("_admin");
 
             // Verify password
             BCrypt
-                .Net.BCrypt.Verify("P@ssw0rd", protectedTenantAdmins[0].PasswordHash)
+                .Net.BCrypt.Verify("P@ssw0rd", protectedTenantUsers[0].PasswordHash)
                 .Should()
                 .BeTrue();
 
             // All other staff must have IsProtected = false
-            var otherStaff = tenantAdmins.Where(a => !a.IsProtected).ToList();
+            var otherStaff = tenantUsers.Where(a => !a.IsProtected).ToList();
             otherStaff.Should().NotBeEmpty();
             otherStaff.Count.Should().BeGreaterThanOrEqualTo(6);
 
@@ -167,26 +167,26 @@ public class DevSeedExhaustiveVerificationTests
     [Fact]
     public async Task Verify_Contacts_Seed_Data()
     {
-        await using var partyCtx = CreateContactsContext();
-        if (!await partyCtx.Database.CanConnectAsync())
+        await using var contactCtx = CreateContactsContext();
+        if (!await contactCtx.Database.CanConnectAsync())
             return;
 
         foreach (var tenantId in DevSeedConstants.AllTenantIds)
         {
             // 1. Persons: at least 300 per tenant
-            var personCount = await partyCtx
+            var personCount = await contactCtx
                 .PersonProfiles.IgnoreQueryFilters()
                 .CountAsync(p => p.TenantId == tenantId);
             personCount.Should().BeGreaterThanOrEqualTo(300);
 
             // 2. Organizations: at least 50 per tenant
-            var orgCount = await partyCtx
+            var orgCount = await contactCtx
                 .OrganizationProfiles.IgnoreQueryFilters()
                 .CountAsync(o => o.TenantId == tenantId);
             orgCount.Should().BeGreaterThanOrEqualTo(50);
 
             // 3. Guardian Relationships: at least 80 per tenant
-            var guardianCount = await partyCtx
+            var guardianCount = await contactCtx
                 .ContactRelationships.IgnoreQueryFilters()
                 .CountAsync(r =>
                     r.TenantId == tenantId
@@ -196,13 +196,13 @@ public class DevSeedExhaustiveVerificationTests
             guardianCount.Should().BeGreaterThanOrEqualTo(80);
 
             // 4. Contact points: phone and email contact points
-            var contactPointCount = await partyCtx
+            var contactPointCount = await contactCtx
                 .ContactPoints.IgnoreQueryFilters()
                 .CountAsync(c => c.TenantId == tenantId);
             contactPointCount.Should().BeGreaterThan(500);
 
             // 5. Contact Roles
-            var roleCount = await partyCtx
+            var roleCount = await contactCtx
                 .ContactRoles.IgnoreQueryFilters()
                 .CountAsync(r => r.TenantId == tenantId);
             roleCount.Should().BeGreaterThan(300);
@@ -213,7 +213,7 @@ public class DevSeedExhaustiveVerificationTests
     public async Task Verify_Venue_Seed_Data_And_CrossModule_Linkage()
     {
         await using var venueCtx = CreateVenueContext();
-        await using var partyCtx = CreateContactsContext();
+        await using var contactCtx = CreateContactsContext();
         if (!await venueCtx.Database.CanConnectAsync())
             return;
 
@@ -267,32 +267,32 @@ public class DevSeedExhaustiveVerificationTests
                 ReservationStatus.Rejected,
             ]);
 
-        // 5. Crucial Cross-Module Connection: Reservations refer to REAL Party records in PartyKernel
-        var allPartyIds = (
-            await partyCtx.Contacts.IgnoreQueryFilters().Select(p => p.Id).ToListAsync()
+        // 5. Crucial Cross-Module Connection: Reservations refer to REAL Contact records in Contacts
+        var allContactIds = (
+            await contactCtx.Contacts.IgnoreQueryFilters().Select(p => p.Id).ToListAsync()
         ).ToHashSet();
 
-        allPartyIds.Should().NotBeEmpty();
+        allContactIds.Should().NotBeEmpty();
 
         foreach (var res in reservations)
         {
-            allPartyIds
+            allContactIds
                 .Should()
                 .Contain(
-                    res.CustomerPartyId,
-                    $"Reservation {res.ReservationNumber} CustomerPartyId must link to an existing Party record"
+                    res.CustomerContactId,
+                    $"Reservation {res.ReservationNumber} CustomerContactId must link to an existing Contact record"
                 );
-            allPartyIds
+            allContactIds
                 .Should()
                 .Contain(
-                    res.BookerPartyId,
-                    $"Reservation {res.ReservationNumber} BookerPartyId must link to an existing Party record"
+                    res.BookerContactId,
+                    $"Reservation {res.ReservationNumber} BookerContactId must link to an existing Contact record"
                 );
-            allPartyIds
+            allContactIds
                 .Should()
                 .Contain(
-                    res.PayerPartyId,
-                    $"Reservation {res.ReservationNumber} PayerPartyId must link to an existing Party record"
+                    res.PayerContactId,
+                    $"Reservation {res.ReservationNumber} PayerContactId must link to an existing Contact record"
                 );
         }
 
@@ -327,7 +327,7 @@ public class DevSeedExhaustiveVerificationTests
             return;
 
         await using var orgCtx = CreateOrganizationCoreContext();
-        await using var partyCtx = CreateContactsContext();
+        await using var contactCtx = CreateContactsContext();
         await using var venueCtx = CreateVenueContext();
         await using var crmCtx = CreateCrmContext();
 
@@ -341,17 +341,17 @@ public class DevSeedExhaustiveVerificationTests
         var scripeId = scripeTenant.Id;
         DevSeedConstants.AllTenantIds.Should().NotContain(scripeId);
 
-        var scripeAdmin = await identityCtx
+        var scripeUser = await identityCtx
             .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(a =>
                 a.TenantId == scripeId
-                && a.Username == InternalTenantConstants.ScripeTenantAdminUsername
+                && a.Username == InternalTenantConstants.ScripeTenantUsername
             );
-        scripeAdmin.Should().NotBeNull();
-        scripeAdmin!.MustChangePassword.Should().BeFalse();
-        scripeAdmin.IsProtected.Should().BeTrue();
+        scripeUser.Should().NotBeNull();
+        scripeUser!.MustChangePassword.Should().BeFalse();
+        scripeUser.IsProtected.Should().BeTrue();
         BCrypt
-            .Net.BCrypt.Verify(DevSeedConstants.DefaultPassword, scripeAdmin.PasswordHash)
+            .Net.BCrypt.Verify(DevSeedConstants.DefaultPassword, scripeUser.PasswordHash)
             .Should()
             .BeTrue();
 
@@ -364,12 +364,12 @@ public class DevSeedExhaustiveVerificationTests
         scripeSite.Should().NotBeNull();
         scripeSite!.TenantId.Should().Be(scripeId);
 
-        var scripeParties = await partyCtx
+        var scripeContacts = await contactCtx
             .Contacts.IgnoreQueryFilters()
             .Where(p => p.TenantId == scripeId && !p.IsDeleted)
             .Select(p => p.Id)
             .ToListAsync();
-        scripeParties.Should().HaveCountGreaterThanOrEqualTo(9);
+        scripeContacts.Should().HaveCountGreaterThanOrEqualTo(9);
 
         var expectedFacilityId = DevSeedConstants.GetScripeDemoArenaFacilityId(scripeId);
         var scripeFacility = await venueCtx
@@ -387,9 +387,9 @@ public class DevSeedExhaustiveVerificationTests
         scripeReservations
             .Should()
             .OnlyContain(r =>
-                scripeParties.Contains(r.CustomerPartyId)
-                && scripeParties.Contains(r.BookerPartyId)
-                && scripeParties.Contains(r.PayerPartyId)
+                scripeContacts.Contains(r.CustomerContactId)
+                && scripeContacts.Contains(r.BookerContactId)
+                && scripeContacts.Contains(r.PayerContactId)
             );
 
         var scripeCrmSettings = await crmCtx

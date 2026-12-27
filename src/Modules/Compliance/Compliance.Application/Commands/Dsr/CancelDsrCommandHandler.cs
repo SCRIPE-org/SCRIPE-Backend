@@ -25,7 +25,7 @@ public sealed class CancelDsrCommandHandler(
 {
     public async Task<Result> Handle(CancelDsrCommand request, CancellationToken ct)
     {
-        // Elevate ONLY for verified platform administrators; tenant-scoped callers execute
+        // Elevate ONLY for verified platform operators; tenant-scoped callers execute
         // under standard fail-closed RLS in addition to ComplianceTenantScopeHelper.CanAccessDsr.
         using var rlsScope = ComplianceTenantScopeHelper.IsPlatformCaller(currentUser)
             ? rlsElevation?.Begin(RlsElevationReason.ComplianceDsr, "CancelDsr.PlatformCaller")

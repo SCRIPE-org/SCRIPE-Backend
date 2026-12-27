@@ -71,7 +71,7 @@ public static class DependencyInjection
         // it reads ICurrentUser, which is per-request by definition. A Singleton here
         // would pin the first caller's restricted-field set for the process lifetime --
         // that is not a captive-dependency nuisance like the ILocalizer case above, it is
-        // one admin's field restrictions silently applied to every other admin.
+        // one user's field restrictions silently applied to every other user.
         services.AddScoped<ICustomFieldRestrictionResolver, CustomFieldRestrictionResolver>();
         services.AddScoped<
             ICustomFieldRequiredFieldsQuery,

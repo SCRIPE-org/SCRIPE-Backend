@@ -22,7 +22,7 @@ namespace API.Controllers.DataTransfer;
     BelongsToModule("DataTransfer"),
     API.Filters.Resource("datatransfer"),
     Authorize,
-    AdminOnly,
+    OperationalUserOnly,
     EnableRateLimiting("export-heavy"),
     ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)
 ]

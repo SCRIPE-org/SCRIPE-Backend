@@ -12,9 +12,9 @@ public sealed class OrganizationProfileLookupProvider(
     IRestrictedFieldsResolver restrictedFields
 ) : IEntityLookupProvider
 {
-    public const string PartyOrganizationKey = "contacts.organization";
+    public const string ContactOrganizationKey = "contacts.organization";
 
-    public IReadOnlyList<string> HandledKeys { get; } = [PartyOrganizationKey];
+    public IReadOnlyList<string> HandledKeys { get; } = [ContactOrganizationKey];
     public bool EnforcesScopeInSearchQuery => true;
     public bool EnforcesFieldVisibilityForResolution => true;
 
@@ -27,7 +27,7 @@ public sealed class OrganizationProfileLookupProvider(
         if (
             !string.Equals(
                 request.EntityTypeKey,
-                PartyOrganizationKey,
+                ContactOrganizationKey,
                 StringComparison.OrdinalIgnoreCase
             )
         )
@@ -44,7 +44,7 @@ public sealed class OrganizationProfileLookupProvider(
         CancellationToken ct
     )
     {
-        if (!string.Equals(entityTypeKey, PartyOrganizationKey, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(entityTypeKey, ContactOrganizationKey, StringComparison.OrdinalIgnoreCase))
             return null;
 
         var visibility = await GetVisibilityAsync(ct);
@@ -59,7 +59,7 @@ public sealed class OrganizationProfileLookupProvider(
     )
     {
         if (
-            !string.Equals(entityTypeKey, PartyOrganizationKey, StringComparison.OrdinalIgnoreCase)
+            !string.Equals(entityTypeKey, ContactOrganizationKey, StringComparison.OrdinalIgnoreCase)
             || naturalKeys.Count == 0
         )
         {
@@ -78,13 +78,13 @@ public sealed class OrganizationProfileLookupProvider(
 
     private async Task<ContactLookupFieldVisibility> GetVisibilityAsync(CancellationToken ct)
     {
-        var partyFields = await restrictedFields.GetRestrictedFieldsAsync("contacts", ct);
+        var contactFields = await restrictedFields.GetRestrictedFieldsAsync("contacts", ct);
         var organizationFields = await restrictedFields.GetRestrictedFieldsAsync(
             "organization-profiles",
             ct
         );
         return new ContactLookupFieldVisibility(
-            DisplayName: !partyFields.Contains("DisplayName"),
+            DisplayName: !contactFields.Contains("DisplayName"),
             FullName: false,
             FirstName: false,
             LastName: false,

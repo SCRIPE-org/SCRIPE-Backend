@@ -15,7 +15,7 @@ public sealed class MembershipPermissionScopesTests
     public async Task ResolveAsync_ExplicitRole_CapturesOwnScope_AndExcludesUnentitledPermissions()
     {
         await using var db = IdentityTestDbContextFactory.Create(null);
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
         var entitledPermId = Guid.NewGuid();
         var unentitledPermId = Guid.NewGuid();
@@ -33,7 +33,7 @@ public sealed class MembershipPermissionScopesTests
         db.Users.Add(
             new global::Identity.Domain.Entities.User
             {
-                Id = adminId,
+                Id = userId,
                 Username = "support.agent",
                 Email = "support@scripe.test",
                 PasswordHash = "hash",
@@ -65,7 +65,7 @@ public sealed class MembershipPermissionScopesTests
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantId,
                 PermissionId = entitledPermId,
-                AssignedBy = adminId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             }
@@ -103,17 +103,17 @@ public sealed class MembershipPermissionScopesTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 MemberTenantId = targetTenantId,
                 EffectiveRoleCode = "SUPPORT_OWN",
                 GrantedAt = DateTime.UtcNow,
-                GrantedByUserId = adminId,
+                GrantedByUserId = userId,
             }
         );
         await db.SaveChangesAsync();
 
         var resolver = new TenantMembershipContextResolver(db);
-        var context = await resolver.ResolveAsync(adminId, targetTenantId);
+        var context = await resolver.ResolveAsync(userId, targetTenantId);
 
         context.Should().NotBeNull();
         context!.Permissions.Should().Contain("work-items.view");
@@ -136,7 +136,7 @@ public sealed class MembershipPermissionScopesTests
     )
     {
         await using var db = IdentityTestDbContextFactory.Create(null);
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
         var permId = Guid.NewGuid();
         var ownRoleId = Guid.NewGuid();
@@ -155,8 +155,8 @@ public sealed class MembershipPermissionScopesTests
         db.Users.Add(
             new global::Identity.Domain.Entities.User
             {
-                Id = adminId,
-                Username = "multi.role.admin",
+                Id = userId,
+                Username = "multi.role.user",
                 Email = "multi@scripe.test",
                 PasswordHash = "hash",
                 IsActive = true,
@@ -179,7 +179,7 @@ public sealed class MembershipPermissionScopesTests
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantId,
                 PermissionId = permId,
-                AssignedBy = adminId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             }
@@ -232,7 +232,7 @@ public sealed class MembershipPermissionScopesTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 RoleId = firstRoleId,
                 IsActive = true,
             }
@@ -252,7 +252,7 @@ public sealed class MembershipPermissionScopesTests
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 UserGroupId = groupId,
             }
         );
@@ -268,17 +268,17 @@ public sealed class MembershipPermissionScopesTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 MemberTenantId = targetTenantId,
                 EffectiveRoleCode = null,
                 GrantedAt = DateTime.UtcNow,
-                GrantedByUserId = adminId,
+                GrantedByUserId = userId,
             }
         );
         await db.SaveChangesAsync();
 
         var resolver = new TenantMembershipContextResolver(db);
-        var context = await resolver.ResolveAsync(adminId, targetTenantId);
+        var context = await resolver.ResolveAsync(userId, targetTenantId);
 
         context.Should().NotBeNull();
         context!.Permissions.Should().Contain("work-items.view");
@@ -296,7 +296,7 @@ public sealed class MembershipPermissionScopesTests
     public async Task ResolveAsync_InheritedMultiRole_UnrelatedRoleDoesNotWidenOwnScope()
     {
         await using var db = IdentityTestDbContextFactory.Create(null);
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
         var workItemsPermId = Guid.NewGuid();
         var leadsPermId = Guid.NewGuid();
@@ -315,8 +315,8 @@ public sealed class MembershipPermissionScopesTests
         db.Users.Add(
             new global::Identity.Domain.Entities.User
             {
-                Id = adminId,
-                Username = "scoped.admin",
+                Id = userId,
+                Username = "scoped.user",
                 Email = "scoped@scripe.test",
                 PasswordHash = "hash",
                 IsActive = true,
@@ -347,7 +347,7 @@ public sealed class MembershipPermissionScopesTests
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantId,
                 PermissionId = workItemsPermId,
-                AssignedBy = adminId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             },
@@ -356,7 +356,7 @@ public sealed class MembershipPermissionScopesTests
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantId,
                 PermissionId = leadsPermId,
-                AssignedBy = adminId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             }
@@ -403,14 +403,14 @@ public sealed class MembershipPermissionScopesTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 RoleId = ownRoleId,
                 IsActive = true,
             },
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 RoleId = otherRoleId,
                 IsActive = true,
             }
@@ -419,17 +419,17 @@ public sealed class MembershipPermissionScopesTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 MemberTenantId = targetTenantId,
                 EffectiveRoleCode = null,
                 GrantedAt = DateTime.UtcNow,
-                GrantedByUserId = adminId,
+                GrantedByUserId = userId,
             }
         );
         await db.SaveChangesAsync();
 
         var resolver = new TenantMembershipContextResolver(db);
-        var context = await resolver.ResolveAsync(adminId, targetTenantId);
+        var context = await resolver.ResolveAsync(userId, targetTenantId);
 
         context.Should().NotBeNull();
         context!.PermissionScopes!["work-items.view"].Should().Be("own");
@@ -440,7 +440,7 @@ public sealed class MembershipPermissionScopesTests
     public async Task ResolveAsync_InheritedRolesAndActiveGroupRestrictions_ComputesIntersectedRoleFlsPlusUnionGroupCaps()
     {
         await using var db = IdentityTestDbContextFactory.Create(null);
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
         var oppViewId = Guid.NewGuid();
         var leadsViewId = Guid.NewGuid();
@@ -463,7 +463,7 @@ public sealed class MembershipPermissionScopesTests
         db.Users.Add(
             new global::Identity.Domain.Entities.User
             {
-                Id = adminId,
+                Id = userId,
                 Username = "group.member",
                 Email = "group.member@scripe.test",
                 PasswordHash = "hash",
@@ -503,7 +503,7 @@ public sealed class MembershipPermissionScopesTests
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantId,
                 PermissionId = oppViewId,
-                AssignedBy = adminId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             },
@@ -512,7 +512,7 @@ public sealed class MembershipPermissionScopesTests
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantId,
                 PermissionId = leadsViewId,
-                AssignedBy = adminId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             }
@@ -592,7 +592,7 @@ public sealed class MembershipPermissionScopesTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 RoleId = roleRepId,
                 TenantId = targetTenantId,
                 InheritToChildren = true,
@@ -601,7 +601,7 @@ public sealed class MembershipPermissionScopesTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 RoleId = roleMgrId,
                 TenantId = targetTenantId,
                 InheritToChildren = true,
@@ -610,7 +610,7 @@ public sealed class MembershipPermissionScopesTests
             new UserRole
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 RoleId = inactiveRoleId,
                 TenantId = targetTenantId,
                 InheritToChildren = true,
@@ -641,13 +641,13 @@ public sealed class MembershipPermissionScopesTests
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 UserGroupId = activeGroupId,
             },
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 UserGroupId = inactiveGroupId,
             }
         );
@@ -679,17 +679,17 @@ public sealed class MembershipPermissionScopesTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 MemberTenantId = targetTenantId,
                 EffectiveRoleCode = null,
                 GrantedAt = DateTime.UtcNow,
-                GrantedByUserId = adminId,
+                GrantedByUserId = userId,
             }
         );
         await db.SaveChangesAsync();
 
         var resolver = new TenantMembershipContextResolver(db);
-        var context = await resolver.ResolveAsync(adminId, targetTenantId);
+        var context = await resolver.ResolveAsync(userId, targetTenantId);
 
         context.Should().NotBeNull();
         context!.RestrictedFields.Should().NotBeNull();
@@ -705,7 +705,7 @@ public sealed class MembershipPermissionScopesTests
     public async Task ResolveAsync_HomeTenantUserGroup_DoesNotLeakGroupRolesWithoutTargetTenantRestrictions()
     {
         await using var db = IdentityTestDbContextFactory.Create(null);
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
         var permId = Guid.NewGuid();
@@ -731,7 +731,7 @@ public sealed class MembershipPermissionScopesTests
         db.Users.Add(
             new global::Identity.Domain.Entities.User
             {
-                Id = adminId,
+                Id = userId,
                 Username = "cross.group",
                 Email = "cross.group@scripe.test",
                 PasswordHash = "hash",
@@ -756,7 +756,7 @@ public sealed class MembershipPermissionScopesTests
                 Id = Guid.NewGuid(),
                 TenantId = targetTenantId,
                 PermissionId = permId,
-                AssignedBy = adminId,
+                AssignedBy = userId,
                 AssignedAt = DateTime.UtcNow,
                 IsActive = true,
             }
@@ -796,7 +796,7 @@ public sealed class MembershipPermissionScopesTests
             new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 UserGroupId = homeGroupId,
             }
         );
@@ -821,17 +821,17 @@ public sealed class MembershipPermissionScopesTests
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 MemberTenantId = targetTenantId,
                 EffectiveRoleCode = null,
                 GrantedAt = DateTime.UtcNow,
-                GrantedByUserId = adminId,
+                GrantedByUserId = userId,
             }
         );
         await db.SaveChangesAsync();
 
         var resolver = new TenantMembershipContextResolver(db);
-        var context = await resolver.ResolveAsync(adminId, targetTenantId);
+        var context = await resolver.ResolveAsync(userId, targetTenantId);
 
         context.Should().NotBeNull();
         context!.Roles.Should().NotContain("HOME_CRM_MANAGER");

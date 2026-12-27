@@ -19,7 +19,7 @@ public sealed record UpdateIdentityProviderRequest(
     string? SamlSsoUrl = null,
     string? SamlCertificate = null,
     string? ClaimMappingJson = null,
-    bool? EnabledForAdmins = null,
+    bool? EnabledForOperationalUsers = null,
     bool? EnabledForCustomerAccounts = null,
     string? IconUrl = null,
     string? ButtonColor = null,

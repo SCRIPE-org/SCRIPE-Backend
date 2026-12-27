@@ -550,7 +550,7 @@ public abstract class BaseDbContext : DbContext
     /// Call this from derived context's OnModelCreating if tenant isolation is required.
     /// Note: Entities with TenantId = null will be visible to all (system/global data).
     ///
-    /// IMPORTANT: System admins must use X-Tenant-Context (drill-down) to access tenant data.
+    /// IMPORTANT: System users must use X-Tenant-Context (drill-down) to access tenant data.
     /// Without drill-down, they see only TenantId=null (system-level) records.
     /// This follows industry standards (AWS Root, Azure PIM) — no blanket data bypass.
     /// </summary>
@@ -579,7 +579,7 @@ public abstract class BaseDbContext : DbContext
     /// <summary>
     /// Apply tenant filter for a specific entity type.
     /// Uses expression that references DbContext properties for runtime evaluation.
-    /// No bypass for any admin — must drill-down to access tenant data.
+    /// No bypass for any user — must drill-down to access tenant data.
     /// </summary>
     private void ApplyTenantFilterForEntity<TEntity>(
         ModelBuilder modelBuilder,
@@ -601,7 +601,7 @@ public abstract class BaseDbContext : DbContext
         }
 
         // This lambda references 'this.CurrentTenantId' which EF Core evaluates per-query.
-        // System admins without drill-down context see only TenantId=null data.
+        // System users without drill-down context see only TenantId=null data.
         // With drill-down (X-Tenant-Context header), CurrentTenantId returns the context tenant.
         var parameter = Expression.Parameter(typeof(TEntity), "e");
         var tenantId = CreateTenantIdExpression(parameter, tenantIdClrType);
@@ -641,7 +641,7 @@ public abstract class BaseDbContext : DbContext
         }
         else
         {
-            // Strictly tenant-owned entity (e.g. Role, Admin, UserGroup, Invoice, etc.):
+            // Strictly tenant-owned entity (e.g. Role, User, UserGroup, Invoice, etc.):
             // In tenant scope: ONLY match entity's tenantId == currentTenantId
             tenantMatch = Expression.Equal(tenantId, currentTenantId);
         }

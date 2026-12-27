@@ -14,7 +14,7 @@ namespace Marketplace.Application.Commands;
 /// <see cref="PayoutStatus.Failed"/> or <see cref="PayoutStatus.Processing"/>, its own guard
 /// permanently rejected any non-Pending payout, and the monthly payout batch job's dedup check
 /// treats any existing row for a developer/period — regardless of status — as "already
-/// handled," so it never re-created one either. This handler gives an admin (or a future
+/// handled," so it never re-created one either. This handler gives a user (or a future
 /// scheduled job) an explicit, auditable way to re-attempt settlement for a Failed payout.
 ///
 /// Reuses <see cref="PayoutSettlementExecutor"/> — the exact same concurrency-safe

@@ -11,7 +11,7 @@ namespace CustomFields.Application.Tests.ValueTypes;
 
 /// <summary>
 /// Wave 4 follow-up. The per-definition reference target pin
-/// (<c>CustomField.ReferenceTargetEntityTypeKey</c>) — an admin declaring "this field holds an
+/// (<c>CustomField.ReferenceTargetEntityTypeKey</c>) — a user declaring "this field holds an
 /// Employee" instead of every value naming its own target type, and the read-side answer a picker needs
 /// for a field that is still empty.
 ///
@@ -21,7 +21,7 @@ namespace CustomFields.Application.Tests.ValueTypes;
 /// <see cref="Project_ShouldStillReportTheOldTargetType_AfterTheDefinitionIsRePointed"/>. The pin is a
 /// write-time constraint, and the tempting simplification — "the definition says Employee, so store
 /// Employee" — is silently wrong: it makes the meaning of every already-stored row change the day an
-/// admin re-points the field, destroying the one property that keeps a historical reference readable.
+/// user re-points the field, destroying the one property that keeps a historical reference readable.
 /// Those two tests fail on that simplification and on nothing else, which is why they are here rather
 /// than folded into a general happy-path assertion.
 /// </para>
@@ -169,7 +169,7 @@ public sealed class ReferenceTargetPinTests
     {
         // Not a refusal, and this is the single most load-bearing assertion of the definition-time
         // half. Every reference field that exists today predates this column, so "unpinned" has to
-        // remain a legal, reachable state -- if it were rejected, an admin could not save an edit to
+        // remain a legal, reachable state -- if it were rejected, a user could not save an edit to
         // any of them, and a Validate built on a required pin would refuse every value they hold.
         //
         // Blank and whitespace collapse to the same answer as null on purpose: Oracle coerces an
@@ -185,7 +185,7 @@ public sealed class ReferenceTargetPinTests
     public void Normalize_ShouldStoreTheRegistrysCanonicalKey_NotTheSubmittedCasing()
     {
         // The pin is later compared against a key the registry resolved, so it has to be stored in the
-        // registry's own casing. Storing the admin's string would leave that comparison dependent on
+        // registry's own casing. Storing the user's string would leave that comparison dependent on
         // whatever casing their client happened to send the day the field was configured.
         var result = EntityReference().NormalizeTargetEntityTypeKey("  HRMS.Staff-Member  ");
 
@@ -206,7 +206,7 @@ public sealed class ReferenceTargetPinTests
     public void Normalize_ShouldRejectATargetTheTypesOwnAllowlistRefuses()
     {
         // The allowlist is a SECURITY decision owned by code, and this is the assertion that keeps it
-        // one: pinning is configuration, so without this check an admin could type identity.theme into
+        // one: pinning is configuration, so without this check a user could type identity.theme into
         // a UserReference field's target and reach a shared marketplace catalog row with no tenant
         // scoping at all -- exactly the hazard UserReferenceValueTypeHandler's doc comment names. The
         // pin may only ever NARROW what the allowlist already permits.
@@ -312,7 +312,7 @@ public sealed class ReferenceTargetPinTests
     {
         // Matches IEntityTypeRegistry's own ConcurrentDictionary comparer. Both sides are normally
         // canonical already; the leniency exists for a pin written before Normalize did, where the
-        // admin genuinely did choose this type and a casing difference is not their error.
+        // user genuinely did choose this type and a casing difference is not their error.
         var result = EntityReference()
             .Validate(
                 new EntityReferenceInput(StaffKey, "enc:" + Guid.NewGuid()),
@@ -382,7 +382,7 @@ public sealed class ReferenceTargetPinTests
     [Fact]
     public void Project_ShouldStillReportTheOldTargetType_AfterTheDefinitionIsRePointed()
     {
-        // The reason the pin is a write-time constraint and never a read-time rewrite. An admin
+        // The reason the pin is a write-time constraint and never a read-time rewrite. A user
         // re-points the field to facilities; every row already stored still points at a staff member,
         // and still says so. An implementation that resolved a value's target type FROM the definition
         // would have every one of these rows silently claim to be a facility reference -- unresolvable,
@@ -540,7 +540,7 @@ public sealed class ReferenceTargetPinTests
     {
         // A Text field with a target entity type is meaningless configuration, and accepting it would
         // be worse than meaningless: nothing on the value path would ever read or enforce it, so an
-        // admin would believe a constraint existed where none did.
+        // user would believe a constraint existed where none did.
         var registry = new ValueTypeHandlerRegistry(
             new IValueTypeHandler[] { new NumberValueTypeHandler(_l), EntityReference() }
         );

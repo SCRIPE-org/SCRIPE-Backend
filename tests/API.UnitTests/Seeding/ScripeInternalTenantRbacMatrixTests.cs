@@ -55,7 +55,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
     {
         ["T_SCRIPE_SA"] = (0, "overview", false),
         ["T_SCRIPE_EXEC_LEAD"] = (10, "hub", false),
-        ["T_SCRIPE_IT_SEC"] = (20, "workspace:admin", true),
+        ["T_SCRIPE_IT_SEC"] = (20, "workspace:user", true),
         ["T_SCRIPE_COMPLIANCE_DPO"] = (30, "workspace:compliance", true),
         ["T_SCRIPE_DATA_INT"] = (35, "menu:data-transfer-entities", false),
         ["T_SCRIPE_CRM_MANAGER"] = (40, "workspace:crm", true),
@@ -103,7 +103,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
                 NullLogger.Instance,
                 CancellationToken.None
             );
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 db,
                 hasher,
                 catalogPerms,
@@ -132,7 +132,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         var devSeeder = new IdentityDevDataSeeder();
         await devSeeder.SeedDevAsync(sp);
 
-        // Simulate restart: RoleAndAdminSeeder -> IdentityDevDataSeeder repeat execution
+        // Simulate restart: RoleAndUserSeeder -> IdentityDevDataSeeder repeat execution
         await using (var restartScope = sp.CreateAsyncScope())
         {
             var db = restartScope.ServiceProvider.GetRequiredService<IdentityDbContext>();
@@ -144,7 +144,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
                 NullLogger.Instance,
                 CancellationToken.None
             );
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 db,
                 hasher,
                 catalogPerms,
@@ -345,7 +345,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
                 NullLogger.Instance,
                 CancellationToken.None
             );
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 db,
                 hasher,
                 catalogPerms,
@@ -364,7 +364,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
                 .Roles.IgnoreQueryFilters()
                 .FirstAsync(r =>
                     r.TenantId == scripeId
-                    && r.Code == InternalTenantConstants.ScripeTenantSuperAdminRoleCode
+                    && r.Code == InternalTenantConstants.ScripeTenantSuperUserRoleCode
                 );
             saRoleId = saRole.Id;
 
@@ -433,7 +433,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         await using (var postRestart = sp.CreateAsyncScope())
         {
             var db = postRestart.ServiceProvider.GetRequiredService<IdentityDbContext>();
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 db,
                 hasher,
                 catalogPerms,
@@ -488,20 +488,20 @@ public sealed class ScripeInternalTenantRbacMatrixTests
             string WinningLanding
         )> ResolveAsync(string username)
         {
-            var admin = await verifyDb
+            var user = await verifyDb
                 .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a => a.TenantId == scripeId && a.Username == username);
 
             var directRoleIds = await verifyDb
                 .UserRoles.IgnoreQueryFilters()
-                .Where(ar => ar.UserId == admin.Id && ar.TenantId == scripeId && !ar.IsDeleted)
+                .Where(ar => ar.UserId == user.Id && ar.TenantId == scripeId && !ar.IsDeleted)
                 .Select(ar => ar.RoleId)
                 .ToListAsync();
 
             var groupIds = await verifyDb
                 .UserGroupMemberships.IgnoreQueryFilters()
-                .Where(aug => aug.UserId == admin.Id && !aug.IsDeleted)
+                .Where(aug => aug.UserId == user.Id && !aug.IsDeleted)
                 .Select(aug => aug.UserGroupId)
                 .ToListAsync();
 

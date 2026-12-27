@@ -37,7 +37,7 @@ public sealed class BackfillFieldGroupStableKeysCommandHandlerTests
 
     public BackfillFieldGroupStableKeysCommandHandlerTests()
     {
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _l[Arg.Any<string>()].Returns(c => c.Arg<string>());
         _sut = new BackfillFieldGroupStableKeysCommandHandler(
             _groups,
@@ -75,12 +75,12 @@ public sealed class BackfillFieldGroupStableKeysCommandHandlerTests
     // ── Authority ───────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task ANonSuperAdmin_ShouldBeRefused()
+    public async Task ANonSuperUser_ShouldBeRefused()
     {
-        // Defence in depth. The endpoint is already permission-gated and AdminOnly, but this is a
+        // Defence in depth. The endpoint is already permission-gated and OperationalUserOnly, but this is a
         // cross-tenant one-shot data operation, and this module has already had to retrofit exactly
         // this check onto an ops handler that lacked it.
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         Existing(Group("Contact Details"));
 
         var result = await _sut.Handle(new BackfillFieldGroupStableKeysCommand(), default);

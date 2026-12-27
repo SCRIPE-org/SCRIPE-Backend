@@ -9,10 +9,10 @@ namespace Identity.Application.Abstractions;
 public interface ITwoFactorPendingTicketService
 {
     /// <summary>
-    /// Issues an opaque token bound to <paramref name="adminId"/>.
+    /// Issues an opaque token bound to <paramref name="userId"/>.
     /// </summary>
     Task<string> IssueAsync(
-        Guid adminId,
+        Guid userId,
         string source,
         bool staySignedIn = false,
         CancellationToken ct = default

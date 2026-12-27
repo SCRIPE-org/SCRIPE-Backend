@@ -21,7 +21,7 @@ using DomainUser = Identity.Domain.Entities.User;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Partial implementation of <see cref="AdminLoginCommandHandler"/>.
+/// Partial implementation of <see cref="UserLoginCommandHandler"/>.
 /// </summary>
 public sealed partial class UserLoginCommandHandler
 {
@@ -37,27 +37,27 @@ public sealed partial class UserLoginCommandHandler
     )
     {
         // ── CASE B-EMAIL: Cross-tenant discovery ─────────────────────────────────
-        // Load ALL admin records for this email across ALL tenants (platform + all tenants).
-        // This includes admins where the password is wrong — the hybrid picker shows them
+        // Load ALL user records for this email across ALL tenants (platform + all tenants).
+        // This includes users where the password is wrong — the hybrid picker shows them
         // all, with different visual states based on IsPasswordVerified + IsLocked.
         sw.Start();
         // CRITICAL: Use the tracked version (no AsNoTracking) so that mutations below
         // (FailedLoginAttempts++, LockoutEnd) are persisted by SaveChangesAsync.
         // FindByEmailAcrossTenantsAsync uses AsNoTracking (read-only use only).
-        var allAdmins = await _adminRepository.GetAllByEmailForLoginDiscoveryAsync(
+        var allUsers = await _userRepository.GetAllByEmailForLoginDiscoveryAsync(
             request.Identifier,
             ct
         );
         sw.Stop();
 
-        if (allAdmins.Count == 0)
+        if (allUsers.Count == 0)
         {
             ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             await _auditService.LogLoginAttemptAsync(
                 request.Identifier,
                 false,
                 true,
-                "No admin found for this email",
+                "No user found for this email",
                 ct
             );
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
@@ -65,7 +65,7 @@ public sealed partial class UserLoginCommandHandler
 
         // ── Validate password against ALL matches ────────────────────────────────
         // Each workspace is evaluated independently:
-        //   • Locked admins   → IsLocked = true, LockedUntil = lockout expiry
+        //   • Locked users   → IsLocked = true, LockedUntil = lockout expiry
         //   • Wrong password  → IsPasswordVerified = false (still shown, can unlock inline)
         //   • Right password  → IsPasswordVerified = true
         //   • Suspended/deactivated → IsDisabled = true (shown but non-clickable)
@@ -73,17 +73,17 @@ public sealed partial class UserLoginCommandHandler
         // We always save lockout/attempt updates to prevent probing.
 
         var workspaceResults =
-            new List<(DomainUser Admin, bool PwdVerified, bool IsLocked, DateTime? LockedUntil)>();
+            new List<(DomainUser User, bool PwdVerified, bool IsLocked, DateTime? LockedUntil)>();
         var anyChanges = false;
-        var freshlyLockedOut = new List<(DomainUser Admin, int LockoutMinutes)>();
+        var freshlyLockedOut = new List<(DomainUser User, int LockoutMinutes)>();
         Error? originMismatchError = null;
         Error? ssoOnlyRejectionError = null;
 
-        foreach (var candidate in allAdmins)
+        foreach (var candidate in allUsers)
         {
             if (_authOriginPolicyEvaluator is not null)
             {
-                var originErr = await _authOriginPolicyEvaluator.ValidateAdminLoginOriginAsync(
+                var originErr = await _authOriginPolicyEvaluator.ValidateUserLoginOriginAsync(
                     request.RequestOrigin,
                     candidate.TenantId,
                     candidate.Tenant?.Code,
@@ -100,7 +100,7 @@ public sealed partial class UserLoginCommandHandler
                 }
             }
 
-            var (ssoErr, _) = await TenantSsoPolicyHelper.EvaluateAdminLoginAsync(
+            var (ssoErr, _) = await TenantSsoPolicyHelper.EvaluateUserLoginAsync(
                 candidate,
                 request.BreakGlass,
                 _securityPolicyService,
@@ -170,7 +170,7 @@ public sealed partial class UserLoginCommandHandler
                 {
                     await _auditService.LogSecurityEventAsync(
                         AuditEventTypes.AccountLocked,
-                        $"Admin '{request.Identifier}' locked after {candidate.FailedLoginAttempts} failed attempts (tenant: {candidate.TenantId?.ToString() ?? "platform"})",
+                        $"User '{request.Identifier}' locked after {candidate.FailedLoginAttempts} failed attempts (tenant: {candidate.TenantId?.ToString() ?? "platform"})",
                         ct
                     );
                     workspaceResults.Add(
@@ -197,14 +197,14 @@ public sealed partial class UserLoginCommandHandler
 
         // Alert AFTER the lockout is durable — one workspace can lock out independently of
         // the others matched by this email, so each gets its own alert.
-        foreach (var (admin, lockoutMinutes) in freshlyLockedOut)
+        foreach (var (user, lockoutMinutes) in freshlyLockedOut)
         {
-            await SendLockoutAlertAsync(admin, lockoutMinutes, ct);
+            await SendLockoutAlertAsync(user, lockoutMinutes, ct);
         }
 
-        var passwordVerifiedAdmins = workspaceResults
+        var passwordVerifiedUsers = workspaceResults
             .Where(r => r.PwdVerified)
-            .Select(r => r.Admin)
+            .Select(r => r.User)
             .ToList();
 
         if (workspaceResults.Count == 0)
@@ -217,7 +217,7 @@ public sealed partial class UserLoginCommandHandler
 
         // ── No valid password match at all and all accounts are locked ───────────
         var allLocked2 = workspaceResults.Count > 0 && workspaceResults.All(r => r.IsLocked);
-        if (allLocked2 && passwordVerifiedAdmins.Count == 0)
+        if (allLocked2 && passwordVerifiedUsers.Count == 0)
         {
             await _auditService.LogLoginAttemptAsync(
                 request.Identifier,
@@ -238,7 +238,7 @@ public sealed partial class UserLoginCommandHandler
         }
 
         // ── Security Check: If no password is verified for any workspace, return invalid credentials ──
-        if (passwordVerifiedAdmins.Count == 0)
+        if (passwordVerifiedUsers.Count == 0)
         {
             await _auditService.LogLoginAttemptAsync(
                 request.Identifier,
@@ -252,16 +252,16 @@ public sealed partial class UserLoginCommandHandler
 
         // ── Single password-verified workspace → authenticate directly ───────────
         if (
-            passwordVerifiedAdmins.Count == 1
+            passwordVerifiedUsers.Count == 1
             && workspaceResults.All(r => r.PwdVerified || r.IsLocked)
         )
         {
             // All workspaces either match or are locked — if only 1 matches, go straight in
-            var onlyMatch = workspaceResults.Where(r => r.PwdVerified).Select(r => r.Admin).First();
+            var onlyMatch = workspaceResults.Where(r => r.PwdVerified).Select(r => r.User).First();
             // But only auto-login if there's only 1 workspace total, otherwise show picker
             if (workspaceResults.Count == 1)
             {
-                return await AuthenticateSingleAdminAsync(
+                return await AuthenticateSingleUserAsync(
                     onlyMatch,
                     request,
                     sw.ElapsedMilliseconds,
@@ -274,7 +274,7 @@ public sealed partial class UserLoginCommandHandler
         return await BuildWorkspacePickerResponseAsync(
             request,
             workspaceResults,
-            passwordVerifiedAdmins,
+            passwordVerifiedUsers,
             ct
         );
     }

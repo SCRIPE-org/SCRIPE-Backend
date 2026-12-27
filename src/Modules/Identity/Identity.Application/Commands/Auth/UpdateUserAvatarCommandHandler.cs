@@ -16,7 +16,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed class UpdateUserAvatarCommandHandler
     : IRequestHandler<UpdateUserAvatarCommand, Result<string>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IImageService _imageService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
@@ -24,10 +24,10 @@ public sealed class UpdateUserAvatarCommandHandler
     private readonly IMediaFileRegistrar _mediaFileRegistrar;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="UpdateAdminAvatarCommandHandler"/>.
+    /// Initializes a new instance of <see cref="UpdateUserAvatarCommandHandler"/>.
     /// </summary>
     public UpdateUserAvatarCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IImageService imageService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
@@ -35,7 +35,7 @@ public sealed class UpdateUserAvatarCommandHandler
         IMediaFileRegistrar mediaFileRegistrar
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _imageService = imageService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
@@ -44,20 +44,20 @@ public sealed class UpdateUserAvatarCommandHandler
     }
 
     /// <summary>
-    /// Uploads, processes, and persists a new avatar image for the administrator.
+    /// Uploads, processes, and persists a new avatar image for the operator.
     /// </summary>
     public async Task<Result<string>> Handle(UpdateUserAvatarCommand request, CancellationToken ct)
     {
-        var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
-        if (admin == null)
+        var user = await _userRepository.GetByIdAsync(request.UserId, ct);
+        if (user == null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
         if (
             request.RowVersion is { Length: > 0 }
-            && admin.RowVersion is { Length: > 0 }
-            && !admin.RowVersion.SequenceEqual(request.RowVersion)
+            && user.RowVersion is { Length: > 0 }
+            && !user.RowVersion.SequenceEqual(request.RowVersion)
         )
         {
             var conflictMsg = _l["entity.concurrencyConflict"];
@@ -65,15 +65,15 @@ public sealed class UpdateUserAvatarCommandHandler
                 ErrorCodes.ConcurrencyConflict,
                 string.IsNullOrWhiteSpace(conflictMsg)
                 || conflictMsg == "entity.concurrencyConflict"
-                    ? "The administrator record was modified by another operation. Please refresh and retry."
+                    ? "The operator record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
         }
 
         // Delete old avatar if exists
-        if (!string.IsNullOrEmpty(admin.ProfileImageUrl))
+        if (!string.IsNullOrEmpty(user.ProfileImageUrl))
         {
-            await _imageService.DeleteAsync(admin.ProfileImageUrl, "user-image", ct);
+            await _imageService.DeleteAsync(user.ProfileImageUrl, "user-image", ct);
         }
 
         try
@@ -82,15 +82,15 @@ public sealed class UpdateUserAvatarCommandHandler
             var imageUrl = await _imageService.ProcessAndSaveAsync(
                 request.ImageStream,
                 request.FileName,
-                admin.Username, // File named by username
+                user.Username, // File named by username
                 "profile-image", // FileHost scheme
                 256,
                 2 * 1024 * 1024,
                 ct
             );
 
-            admin.ProfileImageUrl = imageUrl;
-            admin.AdvanceRowVersion();
+            user.ProfileImageUrl = imageUrl;
+            user.AdvanceRowVersion();
             try
             {
                 await _unitOfWork.SaveChangesAsync(ct);
@@ -102,7 +102,7 @@ public sealed class UpdateUserAvatarCommandHandler
                     ErrorCodes.ConcurrencyConflict,
                     string.IsNullOrWhiteSpace(conflictMsg)
                     || conflictMsg == "entity.concurrencyConflict"
-                        ? "The administrator record was modified by another operation. Please refresh and retry."
+                        ? "The operator record was modified by another operation. Please refresh and retry."
                         : conflictMsg
                 );
             }
@@ -110,19 +110,19 @@ public sealed class UpdateUserAvatarCommandHandler
             // Makes the avatar discoverable via CanAccessFileQuery/DownloadsController.
             // PublicUrl is recorded verbatim (including the "?v=" cache-buster
             // ProcessAndSaveAsync appends) since that is exactly what's stored on
-            // the admin record and what a caller will pass back as FilePath.
-            // admin.TenantId mirrors the admin's own scoping exactly (null only for a
-            // tenant-less global/system admin) — an avatar is never meant to be
+            // the user record and what a caller will pass back as FilePath.
+            // user.TenantId mirrors the user's own scoping exactly (null only for a
+            // tenant-less global/system user) — an avatar is never meant to be
             // anonymously/cross-tenant visible, unlike a tenant branding logo.
             await _mediaFileRegistrar.RegisterAsync(
                 new MediaFileRegistration(
-                    Name: admin.Username,
+                    Name: user.Username,
                     FileName: Path.GetFileName(imageUrl.Split('?')[0]),
                     ContentType: "image/webp",
                     Size: request.ImageStream.Length,
                     StoragePath: imageUrl,
                     PublicUrl: imageUrl,
-                    TenantId: admin.TenantId
+                    TenantId: user.TenantId
                 ),
                 ct
             );
@@ -132,7 +132,7 @@ public sealed class UpdateUserAvatarCommandHandler
                 System.Text.Json.JsonSerializer.Serialize(
                     new
                     {
-                        AdminId = request.AdminId,
+                        UserId = request.UserId,
                         Action = "AvatarUploaded",
                         ImageUrl = imageUrl,
                     }

@@ -11,8 +11,8 @@ public sealed record FinanceInvoiceSummaryDto(
     string Status,
     decimal TotalAmount,
     string CurrencyCode,
-    Guid CustomerPartyId,
-    Guid PayerPartyId,
+    Guid CustomerContactId,
+    Guid PayerContactId,
     string? SourceReference,
     DateTime IssuedAtUtc
 );
@@ -42,8 +42,8 @@ public sealed record FinanceReceivableDetailsDto(
     decimal PaidAmount,
     decimal OutstandingAmount,
     string CurrencyCode,
-    Guid CustomerPartyId,
-    Guid PayerPartyId,
+    Guid CustomerContactId,
+    Guid PayerContactId,
     string? Source,
     string? SourceReference,
     DateTime IssuedAtUtc,
@@ -94,8 +94,8 @@ public interface IFinanceContract
     Task<Result<FinanceInvoiceSummaryDto>> CreateEnrollmentInvoiceAsync(
         Guid tenantId,
         Guid enrollmentId,
-        Guid customerPartyId,
-        Guid payerPartyId,
+        Guid customerContactId,
+        Guid payerContactId,
         decimal amount,
         string currencyCode,
         string description,

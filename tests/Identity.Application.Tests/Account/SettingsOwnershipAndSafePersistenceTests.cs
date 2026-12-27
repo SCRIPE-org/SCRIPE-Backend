@@ -104,10 +104,10 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
     [Fact]
     public async Task PersonalAccountMutations_ShouldRejectActiveImpersonation_With403()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var impersonatingUser = Substitute.For<ICurrentUser>();
-        impersonatingUser.Id.Returns(adminId);
+        impersonatingUser.Id.Returns(userId);
         impersonatingUser.TenantId.Returns(tenantId);
         impersonatingUser.EffectiveTenantId.Returns(tenantId);
         impersonatingUser.IsImpersonating.Returns(true);
@@ -183,19 +183,19 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         sendTestResult.Error.Code.Should().Be(ErrorCodes.ImpersonationWriteForbidden);
 
         // 5. PUT /customization/users/settings
-        var adminRepo = Substitute.For<IUserRepository>();
-        var putAdminSettings = new UpdateCurrentAdminSettingsCommandHandler(
-            adminRepo,
+        var userRepo = Substitute.For<IUserRepository>();
+        var putUserSettings = new UpdateCurrentUserSettingsCommandHandler(
+            userRepo,
             uow,
             impersonatingUser,
             localizer
         );
-        var putAdminSettingsResult = await putAdminSettings.Handle(
-            new UpdateCurrentAdminSettingsCommand("""{"theme":"dark"}"""),
+        var putUserSettingsResult = await putUserSettings.Handle(
+            new UpdateCurrentUserSettingsCommand("""{"theme":"dark"}"""),
             CancellationToken.None
         );
-        putAdminSettingsResult.IsFailure.Should().BeTrue();
-        putAdminSettingsResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        putUserSettingsResult.IsFailure.Should().BeTrue();
+        putUserSettingsResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
         await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -213,16 +213,16 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
             var seedDb = new SqlServerIdentityDbContext(
                 seedOptions,
                 new DatabaseOptions { Provider = "SqlServer" },
-                FakeCurrentUser.SystemProtectedAdmin().WithId(Guid.NewGuid())
+                FakeCurrentUser.SystemProtectedUser().WithId(Guid.NewGuid())
             )
         )
         {
             await seedDb.Database.EnsureCreatedAsync();
         }
 
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var currentUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(adminId);
+        var currentUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(userId);
         var interceptor = new WriteSqlCounterInterceptor();
 
         var readOptions = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
@@ -252,12 +252,12 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
     [Fact]
     public async Task PatchRecordDisplayPreferences_ShouldRequireRowVersionOnExistingRow_IsolateContexts_AndPreserveSavedPresets()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.TenantId.Returns(tenantA);
         currentUser.ContextTenantId.Returns(tenantA);
         currentUser.IsImpersonating.Returns(false);
@@ -265,11 +265,11 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         UserPreference? storedPref = null;
         var sovereignRepo = Substitute.For<ISovereignAccountRepository>();
         sovereignRepo
-            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns(_ => storedPref);
         sovereignRepo
             .GetOrCreatePreferenceTrackedAsync(
-                adminId,
+                userId,
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
@@ -279,7 +279,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
                 storedPref ??= new UserPreference
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     TenantId = tenantA,
                     SavedPresetsJson =
                         """[{"id":"p1","name":"Saved View 1","module":"CRM","isDefault":true}]""",
@@ -378,11 +378,11 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         storedPref.StartupPreferencesJson.Should().Contain("platform");
         var v2 = reg1Res.Value.RowVersion!;
 
-        // 5. Patch sibling registry identity.admins, then reset ONLY crm.leads
+        // 5. Patch sibling registry identity.users, then reset ONLY crm.leads
         var reg2Res = await patchHandler.Handle(
             new PatchAccountRecordDisplayPreferencesCommand(
                 new PatchAccountRecordDisplayPreferencesRequest(
-                    RegistryKey: "identity.admins",
+                    RegistryKey: "identity.users",
                     RegistryViewMode: "expanded_row"
                 )
                 {
@@ -411,7 +411,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         resetRes.Value.RecordDisplay.Global.EditMode.Should().Be("dialog");
         resetRes.Value.RecordDisplay.Registries.ContainsKey("crm.leads").Should().BeFalse();
         resetRes
-            .Value.RecordDisplay.Registries["identity.admins"]
+            .Value.RecordDisplay.Registries["identity.users"]
             .ViewMode.Should()
             .Be("expanded_row");
         storedPref.SavedPresetsJson.Should().Contain("Saved View 1");
@@ -431,57 +431,57 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
     public async Task FiveScopeOwnershipAndReadRowVersionParity_ShouldEnforceBoundaries()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var localizer = CreateLocalizer();
         var uow = Substitute.For<IIdentityUnitOfWork>();
 
-        // 1. AdminSettings read exposes RowVersion & write rejects stale RowVersion (My Account legacy)
-        var admin = new global::Identity.Domain.Entities.User
+        // 1. UserSettings read exposes RowVersion & write rejects stale RowVersion (My Account legacy)
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "owner",
             Email = "owner@club.test",
             PasswordHash = "hash",
         };
-        admin.UpdateAdminSettings("""{"theme":"dark"}""");
-        admin.AdvanceRowVersion();
+        user.UpdateUserSettings("""{"theme":"dark"}""");
+        user.AdvanceRowVersion();
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetByIdIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
 
-        var tenantUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(adminId);
-        var getAdminSettings = new GetCurrentUserSettingsQueryHandler(
-            adminRepo,
+        var tenantUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(userId);
+        var getUserSettings = new GetCurrentUserSettingsQueryHandler(
+            userRepo,
             tenantUser,
             localizer
         );
-        var adminSettingsRes = await getAdminSettings.Handle(
+        var userSettingsRes = await getUserSettings.Handle(
             new GetCurrentUserSettingsQuery(),
             CancellationToken.None
         );
-        adminSettingsRes.IsSuccess.Should().BeTrue();
-        adminSettingsRes.Value.RowVersion.Should().NotBeNull();
-        adminSettingsRes.Value.RowVersion!.SequenceEqual(admin.RowVersion!).Should().BeTrue();
+        userSettingsRes.IsSuccess.Should().BeTrue();
+        userSettingsRes.Value.RowVersion.Should().NotBeNull();
+        userSettingsRes.Value.RowVersion!.SequenceEqual(user.RowVersion!).Should().BeTrue();
 
-        var updateAdminSettings = new UpdateCurrentAdminSettingsCommandHandler(
-            adminRepo,
+        var updateUserSettings = new UpdateCurrentUserSettingsCommandHandler(
+            userRepo,
             uow,
             tenantUser,
             localizer
         );
-        var staleAdminRes = await updateAdminSettings.Handle(
-            new UpdateCurrentAdminSettingsCommand("""{"theme":"light"}""")
+        var staleUserRes = await updateUserSettings.Handle(
+            new UpdateCurrentUserSettingsCommand("""{"theme":"light"}""")
             {
                 RowVersion = Guid.NewGuid().ToByteArray(),
             },
             CancellationToken.None
         );
-        staleAdminRes.IsFailure.Should().BeTrue();
-        staleAdminRes.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        staleUserRes.IsFailure.Should().BeTrue();
+        staleUserRes.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
 
         // 2. Platform SystemSettings read exposes RowVersion, blocks tenant callers, & rejects stale RowVersion
         var sysSettings = new SystemSettings { Id = Guid.NewGuid(), DefaultCompanyName = "SCRIPE" };
@@ -495,13 +495,13 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
             CancellationToken.None
         );
         tenantSysRead.IsFailure.Should().BeTrue();
-        tenantSysRead.Error.Code.Should().Be("SystemSettings.PlatformAdminRequired");
+        tenantSysRead.Error.Code.Should().Be("SystemSettings.PlatformUserRequired");
 
-        var platformAdmin = FakeCurrentUser
-            .SystemProtectedAdmin()
+        var platformUser = FakeCurrentUser
+            .SystemProtectedUser()
             .WithId(Guid.NewGuid())
             .WithPermissions("system_settings.view", "system_settings.update");
-        var getSysAsPlatform = new GetSystemSettingsQueryHandler(customRepo, platformAdmin);
+        var getSysAsPlatform = new GetSystemSettingsQueryHandler(customRepo, platformUser);
         var platformSysRead = await getSysAsPlatform.Handle(
             new GetSystemSettingsQuery(),
             CancellationToken.None
@@ -510,7 +510,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         platformSysRead.Value.RowVersion.Should().NotBeNull();
         platformSysRead.Value.RowVersion!.SequenceEqual(sysSettings.RowVersion!).Should().BeTrue();
 
-        var updateSys = new UpdateSystemSettingsCommandHandler(customRepo, uow, platformAdmin);
+        var updateSys = new UpdateSystemSettingsCommandHandler(customRepo, uow, platformUser);
         var staleSysRes = await updateSys.Handle(
             new UpdateSystemSettingsCommand(DefaultCompanyName: "Other")
             {
@@ -527,20 +527,20 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
             Id = tenantId,
             Name = "Club A",
             Code = "club-a",
-            Settings = new TenantSettings { TenantId = tenantId, MaxAdmins = 10 },
+            Settings = new TenantSettings { TenantId = tenantId, MaxUsers = 10 },
         };
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
 
-        var brandingAdmin = FakeCurrentUser
+        var brandingUser = FakeCurrentUser
             .Authenticated()
             .ForTenant(tenantId)
-            .WithId(adminId)
+            .WithId(userId)
             .WithPermissions("tenant_settings.update");
         var updateTenantSettings = new UpdateCurrentTenantSettingsCommandHandler(
             tenantRepo,
             customRepo,
-            brandingAdmin,
+            brandingUser,
             uow,
             localizer
         );
@@ -576,7 +576,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
 
         var crossScopeQuotaRes = await updateTenantSettings.Handle(
             new UpdateCurrentTenantSettingsCommand(
-                MaxAdmins: 999,
+                MaxUsers: 999,
                 null,
                 null,
                 null,
@@ -603,10 +603,10 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         crossScopeQuotaRes.IsFailure.Should().BeTrue();
         crossScopeQuotaRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        // 4. Security policy endpoint refuses branding-only admin (missing tenant_security_policy.update)
+        // 4. Security policy endpoint refuses branding-only user (missing tenant_security_policy.update)
         var updateSecPolicy = new UpdateCurrentTenantSecurityPolicyCommandHandler(
             tenantRepo,
-            brandingAdmin,
+            brandingUser,
             uow,
             localizer
         );
@@ -769,14 +769,14 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
     [Fact]
     public async Task PutAccountPreferences_WithRecordDisplay_ShouldRequireRowVersionOnExistingRow_WhilePreservingLegacyOmit()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var currentUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(adminId);
+        var currentUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(userId);
 
         var existingPref = new UserPreference
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             TenantId = tenantId,
             ThemeMode = "dark",
             RecordDisplayPreferencesJson =
@@ -787,14 +787,14 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
 
         var sovereignRepo = Substitute.For<ISovereignAccountRepository>();
         sovereignRepo
-            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns(existingPref);
         sovereignRepo
-            .GetOrCreatePreferenceAsync(adminId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .GetOrCreatePreferenceAsync(userId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(existingPref);
         sovereignRepo
             .GetOrCreatePreferenceTrackedAsync(
-                adminId,
+                userId,
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
@@ -865,9 +865,9 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
     [Fact]
     public async Task PatchRecordDisplayPreferences_ShouldReturn409OnTrackedExistingRowWithoutToken_AndOnFirstInsertUniqueRace()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var currentUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(adminId);
+        var currentUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(userId);
         var localizer = CreateLocalizer();
         var sender = Substitute.For<ISender>();
 
@@ -875,7 +875,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         var existingRow = new UserPreference
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             TenantId = tenantId,
         };
         existingRow.AdvanceRowVersion();
@@ -883,7 +883,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         var repoToctou = Substitute.For<ISovereignAccountRepository>();
         repoToctou
             .GetOrCreatePreferenceTrackedAsync(
-                adminId,
+                userId,
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
@@ -912,13 +912,13 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
         var stagedRow = new UserPreference
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             TenantId = tenantId,
         };
         var repoRace = Substitute.For<ISovereignAccountRepository>();
         repoRace
             .GetOrCreatePreferenceTrackedAsync(
-                adminId,
+                userId,
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
@@ -930,7 +930,7 @@ public sealed class SettingsOwnershipAndSafePersistenceTests
                 throw new DbUpdateException(
                     "An error occurred while saving the entity changes.",
                     new InvalidOperationException(
-                        "SQLite Error 19: 'UNIQUE constraint failed: AdminPreferences.AdminId'."
+                        "SQLite Error 19: 'UNIQUE constraint failed: UserPreferences.UserId'."
                     )
                 )
             );

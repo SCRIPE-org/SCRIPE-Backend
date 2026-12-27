@@ -27,11 +27,11 @@ public class AcademySecurityMatrixTests
     {
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(Guid.NewGuid());
-        user.IsAdmin.Returns(true);
+        user.IsOperationalUser.Returns(true);
         user.TenantId.Returns(tenantId);
         user.CanAccessTenant(tenantId).Returns(true);
         user.CanAccessTenant(Arg.Is<Guid>(g => g != tenantId)).Returns(false);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.Roles.Returns(new List<string> { roleCode });
         user.RestrictedFields.Returns(new Dictionary<string, List<string>>());
         user.PermissionScopes.Returns(new Dictionary<string, string>());
@@ -102,28 +102,28 @@ public class AcademySecurityMatrixTests
     }
 
     [Fact]
-    public void Persona_AcademyAdmin_HasIntakeAndEnrollment_DeniedProgramDeletionAndTrialReview()
+    public void Persona_AcademyUser_HasIntakeAndEnrollment_DeniedProgramDeletionAndTrialReview()
     {
         var tenantId = Guid.NewGuid();
-        var admin = CreatePersonaUser(AcademyRoleTemplateCatalog.AcademyAdmin, tenantId);
+        var operationalUser = CreatePersonaUser(AcademyRoleTemplateCatalog.AcademyUser, tenantId);
 
         // Positive grants
-        admin.HasPermission("academy-overview.view").Should().BeTrue();
-        admin.HasPermission("academy-programs.create").Should().BeTrue();
-        admin.HasPermission("academy-programs.update").Should().BeTrue();
-        admin.HasPermission("academy-enrollments.create").Should().BeTrue();
-        admin.HasPermission("academy-enrollments.update").Should().BeTrue();
-        admin.HasPermission("academy-enrollments.transfer").Should().BeTrue();
+        operationalUser.HasPermission("academy-overview.view").Should().BeTrue();
+        operationalUser.HasPermission("academy-programs.create").Should().BeTrue();
+        operationalUser.HasPermission("academy-programs.update").Should().BeTrue();
+        operationalUser.HasPermission("academy-enrollments.create").Should().BeTrue();
+        operationalUser.HasPermission("academy-enrollments.update").Should().BeTrue();
+        operationalUser.HasPermission("academy-enrollments.transfer").Should().BeTrue();
 
         // Negative security denials: Technical trial review is reserved for coaches/technical director
-        admin.HasPermission("academy-trials.review").Should().BeFalse();
-        admin.HasPermission("academy-programs.delete").Should().BeFalse();
-        admin.HasPermission("academy-locations.delete").Should().BeFalse();
-        admin.HasPermission("academy-safeguarding.view").Should().BeFalse();
+        operationalUser.HasPermission("academy-trials.review").Should().BeFalse();
+        operationalUser.HasPermission("academy-programs.delete").Should().BeFalse();
+        operationalUser.HasPermission("academy-locations.delete").Should().BeFalse();
+        operationalUser.HasPermission("academy-safeguarding.view").Should().BeFalse();
     }
 
     [Fact]
-    public void Persona_AcademyDirector_HasFullOperationalAuthority_DeniedPlatformAdministration()
+    public void Persona_AcademyDirector_HasFullOperationalAuthority_DeniedPlatformManagement()
     {
         var tenantId = Guid.NewGuid();
         var director = CreatePersonaUser(AcademyRoleTemplateCatalog.AcademyDirector, tenantId);
@@ -136,7 +136,7 @@ public class AcademySecurityMatrixTests
         director.HasPermission("academy-locations.delete").Should().BeTrue();
         director.HasPermission("academy-safeguarding.view").Should().BeTrue();
 
-        // Negative security denials: Cannot perform platform administration
+        // Negative security denials: Cannot perform platform management
         director.HasPermission("tenancy.tenants.create").Should().BeFalse();
         director.HasPermission("system.maintenance.execute").Should().BeFalse();
     }
@@ -182,24 +182,24 @@ public class AcademySecurityMatrixTests
     }
 
     [Fact]
-    public async Task Persona_TenantAdmin_HasCompleteAcademyDelegation_DeniedCrossTenantAccess()
+    public async Task Persona_TenantUser_HasCompleteAcademyDelegation_DeniedCrossTenantAccess()
     {
         var tenantId = Guid.NewGuid();
         var foreignTenantId = Guid.NewGuid();
-        var admin = CreatePersonaUser(AcademyRoleTemplateCatalog.TenantAdmin, tenantId);
+        var operationalUser = CreatePersonaUser(AcademyRoleTemplateCatalog.TenantUser, tenantId);
 
         // Within own tenant: has operational management permissions
-        admin.HasPermission("academy-overview.view").Should().BeTrue();
-        admin.HasPermission("academy-programs.create").Should().BeTrue();
-        admin.HasPermission("academy-safeguarding.view").Should().BeTrue();
+        operationalUser.HasPermission("academy-overview.view").Should().BeTrue();
+        operationalUser.HasPermission("academy-programs.create").Should().BeTrue();
+        operationalUser.HasPermission("academy-safeguarding.view").Should().BeTrue();
 
         // Cross-tenant access is strictly denied fail-closed by scope guard
-        await using var db = CreateInMemoryDb(admin);
+        await using var db = CreateInMemoryDb(operationalUser);
         var staffReader = Substitute.For<IPersonnelDirectoryReader>();
-        var guard = new AcademyAssignmentScopeGuard(db, admin, staffReader);
+        var guard = new AcademyAssignmentScopeGuard(db, operationalUser, staffReader);
         (await guard.GetCurrentStaffMemberIdAsync(foreignTenantId))
             .Should()
-            .BeNull("Tenant Admin cannot resolve staff identity across a foreign tenant boundary");
+            .BeNull("Tenant User cannot resolve staff identity across a foreign tenant boundary");
     }
 
     private static PostgreSqlAcademyDbContext CreateInMemoryDb(ICurrentUser? currentUser = null)
@@ -218,11 +218,11 @@ public class AcademySecurityMatrixTests
     {
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(userId);
-        user.IsAdmin.Returns(true);
+        user.IsOperationalUser.Returns(true);
         user.TenantId.Returns(tenantId);
         user.CanAccessTenant(tenantId).Returns(true);
         user.CanAccessTenant(Arg.Is<Guid>(g => g != tenantId)).Returns(false);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.Roles.Returns(new List<string> { roleCode });
         user.RestrictedFields.Returns(new Dictionary<string, List<string>>());
         user.PermissionScopes.Returns(new Dictionary<string, string>());
@@ -369,9 +369,9 @@ public class AcademySecurityMatrixTests
 
         var expandedRoles = new[]
         {
-            AcademyRoleTemplateCatalog.TenantAdmin,
+            AcademyRoleTemplateCatalog.TenantUser,
             AcademyRoleTemplateCatalog.AcademyDirector,
-            AcademyRoleTemplateCatalog.AcademyAdmin,
+            AcademyRoleTemplateCatalog.AcademyUser,
             AcademyRoleTemplateCatalog.HeadCoach,
             AcademyRoleTemplateCatalog.SpecialistStaff,
         };
@@ -685,7 +685,7 @@ public class AcademySecurityMatrixTests
     }
 
     [Fact]
-    public void YouthSafeguardingPolicy_AcademyDirectorAndAdmin_DoNotReceiveNationalIdByDefault()
+    public void YouthSafeguardingPolicy_AcademyDirectorAndUser_DoNotReceiveNationalIdByDefault()
     {
         var tenantId = Guid.NewGuid();
         var athlete = new YouthAthleteRecord(
@@ -701,23 +701,23 @@ public class AcademySecurityMatrixTests
         );
 
         var director = CreatePersonaUser(AcademyRoleTemplateCatalog.AcademyDirector, tenantId);
-        var admin = CreatePersonaUser(AcademyRoleTemplateCatalog.AcademyAdmin, tenantId);
+        var operationalUser = CreatePersonaUser(AcademyRoleTemplateCatalog.AcademyUser, tenantId);
 
         var directorView = YouthSafeguardingPolicy.SanitizeForUser(athlete, director, tenantId);
-        var adminView = YouthSafeguardingPolicy.SanitizeForUser(athlete, admin, tenantId);
+        var userView = YouthSafeguardingPolicy.SanitizeForUser(athlete, operationalUser, tenantId);
 
-        // Neither Director nor Admin receives government National ID without explicit compliance/PII grant
+        // Neither Director nor User receives government National ID without explicit compliance/PII grant
         directorView
             .NationalId.Should()
             .BeNull("National ID is withheld from Director by default");
-        adminView.NationalId.Should().BeNull("National ID is withheld from Admin by default");
+        userView.NationalId.Should().BeNull("National ID is withheld from User by default");
 
         // Director has academy-safeguarding.view -> receives medical and guardian phone
         directorView.MedicalNotes.Should().Be("Peanut allergy");
         directorView.GuardianPhone.Should().Be("+201012345678");
 
-        // Admin has academy-enrollments.manage -> receives guardian phone for intake
-        adminView.GuardianPhone.Should().Be("+201012345678");
+        // User has academy-enrollments.manage -> receives guardian phone for intake
+        userView.GuardianPhone.Should().Be("+201012345678");
     }
 
     [Fact]
@@ -786,7 +786,7 @@ public class AcademySecurityMatrixTests
     }
 
     [Fact]
-    public async Task YouthSafeguardingPolicy_SystemProtectedAdmin_RequiresAuditedOverride()
+    public async Task YouthSafeguardingPolicy_SystemProtectedUser_RequiresAuditedOverride()
     {
         var tenantId = Guid.NewGuid();
         var athlete = new YouthAthleteRecord(
@@ -801,28 +801,28 @@ public class AcademySecurityMatrixTests
             GuardianPhone: "+201012345678"
         );
 
-        var platformAdmin = Substitute.For<ICurrentUser>();
-        platformAdmin.TenantId.Returns(tenantId);
-        platformAdmin.CanAccessTenant(tenantId).Returns(true);
-        platformAdmin.IsSystemProtectedAdmin.Returns(true);
-        platformAdmin.HasPermission(Arg.Any<string>()).Returns(false);
-        platformAdmin.RestrictedFields.Returns(new Dictionary<string, List<string>>());
+        var platformUser = Substitute.For<ICurrentUser>();
+        platformUser.TenantId.Returns(tenantId);
+        platformUser.CanAccessTenant(tenantId).Returns(true);
+        platformUser.IsSystemProtectedUser.Returns(true);
+        platformUser.HasPermission(Arg.Any<string>()).Returns(false);
+        platformUser.RestrictedFields.Returns(new Dictionary<string, List<string>>());
 
         // Without audited platform override, standard minimization applies
         var routineView = YouthSafeguardingPolicy.SanitizeForUser(
             athlete,
-            platformAdmin,
+            platformUser,
             tenantId,
             hasAuditedPlatformOverride: false
         );
         routineView
             .NationalId.Should()
-            .BeNull("Platform admin without audited override does not receive minor National ID");
+            .BeNull("Platform operationalUser without audited override does not receive minor National ID");
 
         // Synchronous path without audit service fails closed even when override flag is set
         var syncOverrideAttempt = YouthSafeguardingPolicy.SanitizeForUser(
             athlete,
-            platformAdmin,
+            platformUser,
             tenantId,
             hasAuditedPlatformOverride: true
         );
@@ -834,7 +834,7 @@ public class AcademySecurityMatrixTests
         var auditService = Substitute.For<IAuditService>();
         var auditedView = await YouthSafeguardingPolicy.SanitizeForUserAsync(
             athlete,
-            platformAdmin,
+            platformUser,
             tenantId,
             auditService,
             hasAuditedPlatformOverride: true
@@ -871,7 +871,7 @@ public class AcademySecurityMatrixTests
 
         var mockUser = Substitute.For<ICurrentUser>();
         mockUser.RestrictedFields.Returns((IReadOnlyDictionary<string, List<string>>)null!);
-        mockUser.IsSystemProtectedAdmin.Returns(false);
+        mockUser.IsSystemProtectedUser.Returns(false);
         mockUser.CanAccessTenant(Arg.Any<Guid>()).Returns(true);
         mockUser.HasPermission(Arg.Any<string>()).Returns(false);
 

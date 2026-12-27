@@ -8,7 +8,7 @@ using CRM.Application.DTOs.Settings;
 namespace CRM.Application.Queries.Settings;
 
 /// <summary>
-/// Resolves active, tenant-scoped CRM assignee candidates (Users/Admins and Organizational Teams)
+/// Resolves active, tenant-scoped CRM assignee candidates (Operational users and Organizational Teams)
 /// with encrypted wire IDs and field-level restriction enforcement.
 /// </summary>
 public sealed class LookupCrmAssigneesQueryHandler
@@ -65,7 +65,7 @@ public sealed class LookupCrmAssigneesQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !AllowedPermissions.Any(p => _currentUser.HasPermission(p))
         )
         {

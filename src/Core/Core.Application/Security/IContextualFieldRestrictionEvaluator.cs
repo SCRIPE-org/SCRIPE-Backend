@@ -3,7 +3,7 @@ namespace Core.Application.Security;
 /// <summary>
 /// Domain-agnostic runtime context supplied to contextual field-level security evaluators.
 /// </summary>
-/// <param name="Resource">Canonical normalized resource key (e.g., <c>admins</c>, <c>academy.athletes</c>).</param>
+/// <param name="Resource">Canonical normalized resource key (e.g., <c>users</c>, <c>academy.athletes</c>).</param>
 /// <param name="TenantId">Active tenant identifier when scoped to a tenant.</param>
 /// <param name="SubjectId">Optional target entity or subject identifier being accessed or mutated.</param>
 /// <param name="ActorUserId">Optional authenticated actor identifier.</param>

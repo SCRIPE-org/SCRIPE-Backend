@@ -37,7 +37,7 @@ public sealed class WebhookSubscriptionUrlValidationTests
         };
         repo.GetByIdAsync(subId, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var caller = FakeCurrentUser.SuperAdmin().ForTenant(tenantId);
+        var caller = FakeCurrentUser.SuperUser().ForTenant(tenantId);
         var handler = new UpdateWebhookSubscriptionCommandHandler(
             repo,
             uow,

@@ -309,7 +309,7 @@ public class OptionSetMaterialiserTests
     public void A_removed_item_deactivates_its_row_and_never_deletes_it()
     {
         // A stored value still points here. FieldOptionStatus.Deleted requires an explicit
-        // remap-or-blank decision per referencing value, which a rebind may not take on an admin's
+        // remap-or-blank decision per referencing value, which a rebind may not take on a user's
         // behalf.
         var gone = Item("xx", "Removed");
         var row = Owned(gone);

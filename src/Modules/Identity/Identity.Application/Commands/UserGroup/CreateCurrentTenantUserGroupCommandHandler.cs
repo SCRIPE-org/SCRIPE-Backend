@@ -23,7 +23,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandler
 {
     private readonly IUserGroupRepository _repo;
     private readonly IRoleRepository _roleRepository;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ITenantQuotaService _quotaService;
     private readonly ICurrentUser _currentUser;
@@ -36,7 +36,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandler
     public CreateCurrentTenantUserGroupCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IIdentityUnitOfWork unitOfWork,
         ITenantQuotaService quotaService,
         ICurrentUser currentUser,
@@ -46,7 +46,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandler
     {
         _repo = repo;
         _roleRepository = roleRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _quotaService = quotaService;
         _currentUser = currentUser;
@@ -62,8 +62,8 @@ public sealed class CreateCurrentTenantUserGroupCommandHandler
         CancellationToken ct
     )
     {
-        // Super admins (tenantId = null) create system-level groups.
-        // Tenant admins create groups scoped to their own tenant.
+        // Super users (tenantId = null) create system-level groups.
+        // Tenant users create groups scoped to their own tenant.
         var tenantId = _currentUser.TenantId;
 
         if (!_currentUser.HasPermissionForTenant("user_groups.create", tenantId))
@@ -95,7 +95,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandler
 
         var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
             _roleRepository,
-            _adminRepository,
+            _userRepository,
             _currentUser,
             roleIds,
             tenantId,

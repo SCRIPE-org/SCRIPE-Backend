@@ -64,7 +64,7 @@ public sealed class UserGroupFailClosedAndRowVersionTests
         repo.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(CreateGroup());
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-group").Returns(GroupId);
         enc.TryDecrypt("enc-valid-role").Returns(validRoleId);
@@ -72,13 +72,13 @@ public sealed class UserGroupFailClosedAndRowVersionTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(CallerId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermissionForTenant("user_groups.update", TenantId).Returns(true);
 
         var handler = new SetGroupRolesCommandHandler(
             repo,
             roleRepo,
-            adminRepo,
+            userRepo,
             currentUser,
             enc,
             CreateLocalizer()
@@ -124,14 +124,14 @@ public sealed class UserGroupFailClosedAndRowVersionTests
                     },
                 }
             );
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-group").Returns(GroupId);
         enc.TryDecrypt("enc-role").Returns(roleId);
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(CallerId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermissionForTenant("user_groups.update", TenantId).Returns(true);
 
         List<Guid>? persisted = null;
@@ -144,7 +144,7 @@ public sealed class UserGroupFailClosedAndRowVersionTests
         var handler = new SetGroupRolesCommandHandler(
             repo,
             roleRepo,
-            adminRepo,
+            userRepo,
             currentUser,
             enc,
             CreateLocalizer()
@@ -172,7 +172,7 @@ public sealed class UserGroupFailClosedAndRowVersionTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(CallerId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermissionForTenant("user_groups.update", TenantId).Returns(true);
 
         var requiredFields = Substitute.For<ICustomFieldRequiredFieldsQuery>();
@@ -224,7 +224,7 @@ public sealed class UserGroupFailClosedAndRowVersionTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(CallerId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermissionForTenant("user_groups.update", TenantId).Returns(true);
 
         var requiredFields = Substitute.For<ICustomFieldRequiredFieldsQuery>();

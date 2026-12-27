@@ -291,7 +291,7 @@ public sealed class AuthHostSecurityHardeningTests
             config,
             "POST",
             "/api/internal/check",
-            "?scope=admin",
+            "?scope=user",
             "{\"tenant\":\"t1\"}",
             captured!
         );
@@ -336,7 +336,7 @@ public sealed class AuthHostSecurityHardeningTests
             Substitute.For<IUserRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IUserSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IMapper>(),
             Substitute.For<IGeoLocationService>(),
             geoOptions,
@@ -495,7 +495,7 @@ public sealed class AuthHostSecurityHardeningTests
             Substitute.For<IEditionPromotionRepository>(),
             Substitute.For<ICurrencyExchangeService>(),
             Substitute.For<IEmailQueue>(),
-            Substitute.For<ITenantAdminEmailResolver>(),
+            Substitute.For<ITenantUserEmailResolver>(),
             Substitute.For<ITenantUrlResolver>(),
             NullLogger<AssignEditionCommandHandler>.Instance
         );

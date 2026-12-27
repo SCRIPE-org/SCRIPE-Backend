@@ -41,7 +41,7 @@ public class ConsentRecord : AuditableEntity<Guid>
     [MaxLength(50)]
     public string RegulationBasis { get; set; } = "consent";
 
-    /// <summary>How the consent was collected: "signup", "settings", "re-consent-prompt", "admin", "api".</summary>
+    /// <summary>How the consent was collected: "signup", "settings", "re-consent-prompt", "user", "api".</summary>
     [MaxLength(50)]
     public string CollectionMethod { get; set; } = "signup";
 

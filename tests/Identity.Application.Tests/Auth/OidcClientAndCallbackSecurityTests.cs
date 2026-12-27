@@ -319,10 +319,10 @@ public sealed class OidcClientAndCallbackSecurityTests
     {
         var idpId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var userId = Guid.NewGuid();
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "alice",
             Email = "alice@acme.org",
@@ -339,25 +339,25 @@ public sealed class OidcClientAndCallbackSecurityTests
 
         var oidc = Substitute.For<IOidcClientService>();
         var extRepo = Substitute.For<IExternalLoginRepository>();
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .GetByEmailAsync("alice@acme.org", tenantId, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        adminRepo.GetByIdIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+            .Returns(user);
+        userRepo.GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var cache = CreateCache();
         var pendingTickets = new TwoFactorPendingTicketService(cache);
         var jwt = Substitute.For<IJwtService>();
-        jwt.GenerateAdminToken(adminId, "alice", tenantId, Arg.Any<string?>(), false)
+        jwt.GenerateUserToken(userId, "alice", tenantId, Arg.Any<string?>(), false)
             .Returns("jwt-ok");
         jwt.GenerateRefreshToken().Returns("ref-ok");
 
         var sec = Substitute.For<IUserSecurityService>();
-        sec.ExtractTokenData(admin)
+        sec.ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
-                    ["Admin"],
+                    ["User"],
                     [],
                     tenantId,
                     null,
@@ -368,11 +368,11 @@ public sealed class OidcClientAndCallbackSecurityTests
             );
 
         var sessionSvc = new ExternalUserSessionService(
-            adminRepo,
+            userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             jwt,
             sec,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<ISubscriptionStatusProvider>(),
             pendingTickets,
@@ -382,7 +382,7 @@ public sealed class OidcClientAndCallbackSecurityTests
         var handler = new ProcessOidcCallbackCommandHandler(
             oidc,
             extRepo,
-            adminRepo,
+            userRepo,
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             jwt,
@@ -421,10 +421,10 @@ public sealed class OidcClientAndCallbackSecurityTests
         unverified.IsSuccess.Should().BeTrue();
         unverified.Value.NoLinkedAccount.Should().BeTrue();
 
-        // 2. Subject-swap blocked when admin already has a different ProviderKey for this provider.
+        // 2. Subject-swap blocked when user already has a different ProviderKey for this provider.
         extRepo
-            .GetByAdminAndIdentityProviderAsync(
-                adminId,
+            .GetByUserAndIdentityProviderAsync(
+                userId,
                 idpId,
                 "okta",
                 Arg.Any<CancellationToken>()
@@ -433,7 +433,7 @@ public sealed class OidcClientAndCallbackSecurityTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     IdentityProviderId = idpId,
                     ProviderName = "okta",
                     ProviderKey = "sub-original",
@@ -471,18 +471,18 @@ public sealed class OidcClientAndCallbackSecurityTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     IdentityProviderId = idpId,
                     ProviderName = "okta",
                     ProviderKey = "sub-original",
                 },
             ]);
-        adminRepo
+        userRepo
             .GetByIdsWithTenantAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns([admin]);
+            .Returns([user]);
         oidc.HandleCallbackAsync(idpId, "c3", "s3", Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(
                 new OidcUserInfo
@@ -542,10 +542,10 @@ public sealed class OidcClientAndCallbackSecurityTests
         trusted.Value.Requires2FA.Should().BeFalse();
         trusted.Value.AccessToken.Should().Be("jwt-ok");
 
-        // 5. purpose=link creates link on ticket.LinkAdminId with NO tokens issued.
+        // 5. purpose=link creates link on ticket.LinkUserId with NO tokens issued.
         extRepo
-            .GetByAdminAndIdentityProviderAsync(
-                adminId,
+            .GetByUserAndIdentityProviderAsync(
+                userId,
                 idpId,
                 "okta",
                 Arg.Any<CancellationToken>()
@@ -561,7 +561,7 @@ public sealed class OidcClientAndCallbackSecurityTests
                     IdentityProviderId = idpId,
                     TenantId = tenantId,
                     Purpose = ExternalAuthPurposes.Link,
-                    LinkAdminId = adminId,
+                    LinkUserId = userId,
                     LinkTenantId = tenantId,
                 }
             );
@@ -594,7 +594,7 @@ public sealed class OidcClientAndCallbackSecurityTests
                 ProviderKey = "sub-1",
                 ProviderId = Guid.NewGuid().ToString("D"),
                 IdentityProviderId = Guid.NewGuid(),
-                AdminIds = [Guid.NewGuid()],
+                UserIds = [Guid.NewGuid()],
             }
         );
 

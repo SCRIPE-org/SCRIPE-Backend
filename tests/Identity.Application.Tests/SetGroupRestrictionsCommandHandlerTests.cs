@@ -28,7 +28,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
 
     public SetGroupRestrictionsCommandHandlerTests()
     {
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _currentUser.HasPermissionForTenant(Arg.Any<string>(), Arg.Any<Guid?>()).Returns(true);
     }
 
@@ -294,7 +294,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         var memberId = Guid.NewGuid();
         _idEncryption.TryDecrypt("group-token").Returns(groupId);
 
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.Id.Returns(memberId);
 
         var group = SomeGroup(groupId);
@@ -337,7 +337,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
             ?.SetValue(group, new byte[] { 1, 2, 3, 4 });
         _repo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
 
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.HasPermissionForTenant("user_groups.update", foreignTenantId).Returns(false);
 
         var cmd = new SetGroupRestrictionsCommand("group-token", []) { RowVersion = [9, 9, 9, 9] };

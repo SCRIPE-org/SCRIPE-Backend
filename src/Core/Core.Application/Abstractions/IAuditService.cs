@@ -26,7 +26,7 @@ public interface IAuditService
     Task LogLoginAttemptAsync(
         string username,
         bool isSuccess,
-        bool isAdmin,
+        bool isOperationalUser,
         string? errorMessage = null,
         CancellationToken ct = default
     );

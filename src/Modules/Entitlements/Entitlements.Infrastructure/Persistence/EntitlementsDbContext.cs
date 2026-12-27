@@ -53,10 +53,10 @@ public abstract class EntitlementsDbContext : BaseDbContext
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
     public DbSet<DunningNotification> DunningNotifications => Set<DunningNotification>();
 
-    // ── Tier 2: User Subscription System ──
+    // ── Tier 2: Customer Account Subscription System ──
     public DbSet<TenantPlan> TenantPlans => Set<TenantPlan>();
     public DbSet<TenantPlanFeature> TenantPlanFeatures => Set<TenantPlanFeature>();
-    public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
+    public DbSet<CustomerAccountSubscription> CustomerAccountSubscriptions => Set<CustomerAccountSubscription>();
     public DbSet<TenantFeatureDefinition> TenantFeatureDefinitions =>
         Set<TenantFeatureDefinition>();
     public DbSet<TenantPlanPrice> TenantPlanPrices => Set<TenantPlanPrice>();

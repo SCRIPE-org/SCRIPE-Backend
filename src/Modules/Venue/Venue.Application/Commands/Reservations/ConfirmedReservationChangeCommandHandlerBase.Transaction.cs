@@ -83,7 +83,7 @@ public abstract partial class ConfirmedReservationChangeCommandHandlerBase
                             priceQuoteId.Value,
                             reservation.Id,
                             target.Id,
-                            reservation.PayerPartyId,
+                            reservation.PayerContactId,
                             reservation.Quantity,
                             targetStartUtc,
                             targetEndUtc,

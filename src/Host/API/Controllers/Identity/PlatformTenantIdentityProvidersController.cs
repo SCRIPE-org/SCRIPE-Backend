@@ -14,11 +14,11 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Platform-administrator management of a SPECIFIC tenant's identity providers
+/// Platform-operator management of a SPECIFIC tenant's identity providers
 /// (the "Identity Providers" tab of <c>/tenants/[id]</c>).
 /// </summary>
 /// <remarks>
-/// Hardening: the route is <see cref="PlatformAdminOnlyAttribute"/> (admin principal with NO home
+/// Hardening: the route is <see cref="PlatformUserOnlyAttribute"/> (user principal with NO home
 /// tenant), each action additionally requires the <c>identity_providers.*</c> permission, the
 /// encrypted <c>{tenantId}</c> must decrypt via <see cref="IIdEncryptionService.TryDecrypt"/>, and
 /// every handler re-verifies that the loaded provider belongs to exactly that tenant, so a tenant
@@ -28,8 +28,8 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/tenants/{tenantId}/identity-providers")]
-[AdminOnly]
-[PlatformAdminOnly]
+[OperationalUserOnly]
+[PlatformUserOnly]
 [BelongsToModule("Identity")]
 [API.Filters.Resource("identity_providers")]
 [EnableRateLimiting("per-user")]
@@ -137,7 +137,7 @@ public sealed class PlatformTenantIdentityProvidersController : ControllerBase
             request.SamlSsoUrl,
             request.SamlCertificate,
             request.ClaimMappingJson,
-            request.EnabledForAdmins,
+            request.EnabledForOperationalUsers,
             request.EnabledForCustomerAccounts,
             request.IconUrl,
             request.ButtonColor,
@@ -193,7 +193,7 @@ public sealed class PlatformTenantIdentityProvidersController : ControllerBase
             request.SamlSsoUrl,
             request.SamlCertificate,
             request.ClaimMappingJson,
-            request.EnabledForAdmins,
+            request.EnabledForOperationalUsers,
             request.EnabledForCustomerAccounts,
             request.IconUrl,
             request.ButtonColor,

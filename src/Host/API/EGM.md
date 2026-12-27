@@ -53,17 +53,17 @@ The exact ordering in `ConfigureMiddlewarePipeline` is a security invariant:
 26. `MapHealthCheckEndpoints` (`/health`, `/health/ready`).
 27. `ETagMiddleware`.
 28. `MapControllers`.
-29. `MapPrometheusScrapingEndpoint("/metrics")` (`PlatformAdminPolicy`), `MapSignalRHubs`, `UseGatewayConfiguration` (YARP).
+29. `MapPrometheusScrapingEndpoint("/metrics")` (`PlatformUserPolicy`), `MapSignalRHubs`, `UseGatewayConfiguration` (YARP).
 
 ### 2. Tenant Context & Drill-Down Validation (`Middleware/TenantContextMiddleware.cs`)
 - Executes strictly **after** `UseAuthentication` / `ApiKeyUsageMiddleware` and **before** `RequireMfaEnrollmentMiddleware` and `UseAuthorization`.
 - Clears `TenantContextRequestItemKeys` on every request to eliminate stale `HttpContext.Items` leakage.
-- Pre-warms `IAdminPermissionCache` (`GetPermissionsAsync` and `GetIsSystemProtectedAdminAsync`) for authenticated operational `User` callers (`principal_type="user"`) so downstream authorization checks stay fast and consistent.
+- Pre-warms `IUserPermissionCache` (`GetPermissionsAsync` and `GetIsSystemProtectedUserAsync`) for authenticated operational `User` callers (`principal_type="user"`) so downstream authorization checks stay fast and consistent.
 - When `X-Tenant-Context` is supplied:
   1. Decrypts the tenant ID via `IIdEncryptionService` (rejecting malformed or unencrypted tokens).
   2. Verifies target tenant liveness via `ITenantRepository.IsActiveTenantAsync` (rejecting suspended/deleted tenants).
   3. Authorizes cross-tenant context switching via one of two strict paths:
-     - **Administrative Drill-Down (`tenants.drill_down`)**: Validates descendant hierarchy via `ITenantHierarchyService`, time-boxed explicit grants via `ITenantContextGrantVerifier` (system-protected operational `User` callers), or operational scope grants via `IScopeGrantResolver` / `IOperationalScopeGrantRepository` (tenantless operational `User` callers).
+     - **Operational Drill-Down (`tenants.drill_down`)**: Validates descendant hierarchy via `ITenantHierarchyService`, time-boxed explicit grants via `ITenantContextGrantVerifier` (system-protected operational `User` callers), or operational scope grants via `IScopeGrantResolver` / `IOperationalScopeGrantRepository` (tenantless operational `User` callers).
      - **Standing Membership Switch (`identity_context.switch`)**: Resolves active `TenantMembership` via `ITenantMembershipContextResolver` and scopes `EffectiveRoles`, `EffectivePermissions`, `EffectivePermissionScopes`, and `EffectiveRestrictedFields` into `HttpContext.Items`.
 
 ### 3. Post-Build Initialization (`Extensions/PostBuildInitialization.cs`)
@@ -109,12 +109,12 @@ The host binary doubles as a headless operational CLI invoked by `scripe-cli` an
 2. **Fail-Closed Seeding & Secrets**: Unsafe seeding flags and missing/placeholder secrets MUST abort process startup before listening on any port.
 3. **Zero Unauthenticated Static Leaks**: `/api/files` serves only `tenant-logos` and `email-images` with strict `image/*` MIME validation and SVG CSP sandboxing.
 4. **No `AddDbContextPool`**: DbContext pooling is prohibited (`BE-044`) so scoped `TenantContext` and RLS connection state never bleed across requests.
-5. **Dual-Principal Isolation & Pre-Start Cookie Eviction**: Operational `User` (`principal_type="user"`) and `CustomerAccount` (`principal_type="customer_account"`) enforce strict policy separation (`[AdminOnly]`, `[CustomerAccountOnly]`, `[PluginTokenOnly]`, replacing `[UserOnly]`), `OidcClientController` `/providers/user` lockstep route, `/auth/customer-account/*` + read-only `/customer-accounts/current` allowlists in `MustChangePasswordMiddleware`/`RequireMfaEnrollmentMiddleware`, and `CookieAuthMiddleware` buffering so `ClearRefreshTokenCookie` emits `Max-Age=0` headers strictly before `Response.HasStarted`.
+5. **Dual-Principal Isolation & Pre-Start Cookie Eviction**: Operational `User` (`principal_type="user"`) and `CustomerAccount` (`principal_type="customer_account"`) enforce strict policy separation (`[OperationalUserOnly]`, `[CustomerAccountOnly]`, `[PluginTokenOnly]`, replacing `[UserOnly]`), `OidcClientController` `/providers/user` lockstep route, `/auth/customer-account/*` + read-only `/customer-accounts/current` allowlists in `MustChangePasswordMiddleware`/`RequireMfaEnrollmentMiddleware`, and `CookieAuthMiddleware` buffering so `ClearRefreshTokenCookie` emits `Max-Age=0` headers strictly before `Response.HasStarted`.
 
 ## Global Side Effects
 - Binds HTTP/HTTPS/SignalR/YARP gateway listeners (`:5035` in dev), Hangfire recurring job schedulers, and Prometheus `/metrics` endpoint.
 - Executes schema initialization (`EnsureSchemaCreatedAsync`) and outbox/inbox table creation on startup (or via migrator CLI modes).
-- Writes structured logs (`Logs/`), distributed rate-limit counters, audit logs, and admin permission caches.
+- Writes structured logs (`Logs/`), distributed rate-limit counters, audit logs, and user permission caches.
 
 ## System Verification
 - Build host & all modules: `scripe build backend`

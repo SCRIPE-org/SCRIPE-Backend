@@ -11,7 +11,7 @@ public interface IFieldGroupRepository : IRepository<FieldGroup, Guid>
 {
     /// <summary>
     /// Every non-deleted group for one entity type, ordered by SortOrder then LabelEn --
-    /// the order a Field Groups & Layout admin screen renders them in. The tenant global
+    /// the order a Field Groups & Layout user screen renders them in. The tenant global
     /// query filter (applied to every ITenantAwareEntity, see CustomFieldsDbContext)
     /// already admits both the caller's own tenant rows and platform-global
     /// (TenantId == null) rows, same inheritance convention as CustomField.

@@ -10,7 +10,7 @@ namespace Identity.Infrastructure.DataExchange;
 public sealed partial class UserDataExchangeProvider
 {
     private async Task<(
-        List<CollidingAdminProjection> CollidingAdmins,
+        List<CollidingUserProjection> CollidingUsers,
         Dictionary<Guid, global::Identity.Domain.Entities.User> ById,
         Dictionary<string, global::Identity.Domain.Entities.User> ByEmail,
         Dictionary<string, global::Identity.Domain.Entities.User> ByUsername,
@@ -38,7 +38,7 @@ public sealed partial class UserDataExchangeProvider
             .Where(u => !string.IsNullOrWhiteSpace(u))
             .Select(u =>
                 IdentityDataExchangeHelpers
-                    .BuildPrefixedAdminUsername(tenantCode, u!)
+                    .BuildPrefixedOperationalUsername(tenantCode, u!)
                     .ToLowerInvariant()
             )
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -52,7 +52,7 @@ public sealed partial class UserDataExchangeProvider
 
         // Load ALL colliding rows ignoring soft-delete and tenant filters so soft-deleted or global username
         // unique index collisions are caught per-row instead of crashing SaveChangesAsync.
-        var collidingAdmins = new List<CollidingAdminProjection>();
+        var collidingUsers = new List<CollidingUserProjection>();
         foreach (var emailBatch in rawEmails.Chunk(200))
         {
             var batch = await db
@@ -61,7 +61,7 @@ public sealed partial class UserDataExchangeProvider
                 .Where(a =>
                     a.TenantId == context.TenantId && emailBatch.Contains(a.Email.ToLower())
                 )
-                .Select(a => new CollidingAdminProjection(
+                .Select(a => new CollidingUserProjection(
                     a.Id,
                     a.TenantId,
                     a.IsDeleted,
@@ -69,7 +69,7 @@ public sealed partial class UserDataExchangeProvider
                     a.Email.ToLower()
                 ))
                 .ToListAsync(context.CancellationToken);
-            collidingAdmins.AddRange(batch);
+            collidingUsers.AddRange(batch);
         }
 
         foreach (var userBatch in prefixedUsernames.Chunk(200))
@@ -80,7 +80,7 @@ public sealed partial class UserDataExchangeProvider
                 .Where(a =>
                     a.TenantId == context.TenantId && userBatch.Contains(a.Username.ToLower())
                 )
-                .Select(a => new CollidingAdminProjection(
+                .Select(a => new CollidingUserProjection(
                     a.Id,
                     a.TenantId,
                     a.IsDeleted,
@@ -88,22 +88,22 @@ public sealed partial class UserDataExchangeProvider
                     a.Email.ToLower()
                 ))
                 .ToListAsync(context.CancellationToken);
-            collidingAdmins.AddRange(batch);
+            collidingUsers.AddRange(batch);
         }
 
-        collidingAdmins = collidingAdmins.DistinctBy(c => c.Id).ToList();
+        collidingUsers = collidingUsers.DistinctBy(c => c.Id).ToList();
 
-        var candidateAdminIds = collidingAdmins
+        var candidateUserIds = collidingUsers
             .Where(c => !c.IsDeleted)
             .Select(c => c.Id)
             .Concat(targetIds)
             .Distinct()
             .ToList();
 
-        // Scope strictly to context.TenantId so cross-tenant / SuperAdmin IDs never create an
-        // existence or protected-admin oracle, while keeping entities tracked for same-tenant updates.
-        var existingAdmins = new List<global::Identity.Domain.Entities.User>();
-        foreach (var idBatch in candidateAdminIds.Chunk(200))
+        // Scope strictly to context.TenantId so cross-tenant / SuperUser IDs never create an
+        // existence or protected-user oracle, while keeping entities tracked for same-tenant updates.
+        var existingUsers = new List<global::Identity.Domain.Entities.User>();
+        foreach (var idBatch in candidateUserIds.Chunk(200))
         {
             var batch = await db
                 .Users.IgnoreQueryFilters()
@@ -113,17 +113,17 @@ public sealed partial class UserDataExchangeProvider
                     a.TenantId == context.TenantId && !a.IsDeleted && idBatch.Contains(a.Id)
                 )
                 .ToListAsync(context.CancellationToken);
-            existingAdmins.AddRange(batch);
+            existingUsers.AddRange(batch);
         }
 
-        var byId = existingAdmins.ToDictionary(a => a.Id);
+        var byId = existingUsers.ToDictionary(a => a.Id);
 
-        var byEmail = existingAdmins
+        var byEmail = existingUsers
             .Where(a => a.TenantId == context.TenantId && !string.IsNullOrWhiteSpace(a.Email))
             .GroupBy(a => a.Email.ToLowerInvariant())
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-        var byUsername = existingAdmins
+        var byUsername = existingUsers
             .Where(a => a.TenantId == context.TenantId && !string.IsNullOrWhiteSpace(a.Username))
             .GroupBy(a => a.Username.ToLowerInvariant())
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
@@ -197,6 +197,6 @@ public sealed partial class UserDataExchangeProvider
                 StringComparer.OrdinalIgnoreCase
             );
 
-        return (collidingAdmins, byId, byEmail, byUsername, rolesByCode, groupsByCode);
+        return (collidingUsers, byId, byEmail, byUsername, rolesByCode, groupsByCode);
     }
 }

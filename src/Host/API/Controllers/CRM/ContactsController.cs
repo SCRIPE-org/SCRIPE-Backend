@@ -17,7 +17,7 @@ namespace API.Controllers.CRM;
 
 /// <summary>
 /// CRM Commercial Contacts context management endpoints.
-/// Governed by D4/B Row-Level Security, PartyKernel Person references, and Concurrency.
+/// Governed by D4/B Row-Level Security, Contacts Person references, and Concurrency.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -85,7 +85,7 @@ public class ContactsController : ControllerBase
     }
 
     /// <summary>
-    /// Creates a new commercial contact projection linked to a person party.
+    /// Creates a new commercial contact projection linked to a person contact.
     /// </summary>
     [HttpPost]
     [PermissionRequired("crm.contacts.create")]
@@ -95,7 +95,7 @@ public class ContactsController : ControllerBase
     )
     {
         var command = new CreateContactCommand(
-            PersonPartyId: request.PersonPartyId,
+            PersonContactId: request.PersonContactId,
             PrimaryAccountId: request.PrimaryAccountId,
             JobTitleSnapshot: request.JobTitleSnapshot,
             DepartmentName: request.DepartmentName,

@@ -12,16 +12,16 @@ public class UserDelegation : AuditableEntity<Guid>
     /// <summary>Optional tenant scope for tenant-scoped delegations.</summary>
     public Guid? TenantId { get; set; }
 
-    /// <summary>Principal administrator granting or requesting the delegation.</summary>
+    /// <summary>Principal operator granting or requesting the delegation.</summary>
     public Guid PrincipalUserId { get; set; }
 
-    /// <summary>Navigation property to the principal administrator.</summary>
+    /// <summary>Navigation property to the principal operator.</summary>
     public virtual global::Identity.Domain.Entities.User? PrincipalUser { get; set; }
 
-    /// <summary>Target delegate administrator receiving temporary authority or custody.</summary>
+    /// <summary>Target delegate operator receiving temporary authority or custody.</summary>
     public Guid DelegateUserId { get; set; }
 
-    /// <summary>Display name of the delegate administrator for fast projection.</summary>
+    /// <summary>Display name of the delegate operator for fast projection.</summary>
     [MaxLength(150)]
     public string DelegateDisplayName { get; set; } = string.Empty;
 

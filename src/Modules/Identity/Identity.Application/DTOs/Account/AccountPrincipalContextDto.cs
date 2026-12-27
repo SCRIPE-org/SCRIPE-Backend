@@ -1,12 +1,12 @@
 namespace Identity.Application.DTOs.Account;
 
 /// <summary>
-/// Canonical principal boundary distinguishing Platform Sovereign Control Plane administrators
-/// from scoped commercial Organization/Tenant administrators.
+/// Canonical principal boundary distinguishing Platform Sovereign Control Plane operators
+/// from scoped commercial Organization/Tenant operators.
 /// </summary>
 public sealed record AccountPrincipalContextDto(
     string PrincipalKind,
-    bool IsSuperAdmin,
+    bool IsSuperUser,
     string ControlPlaneLabel,
     string? ActiveTenantId,
     string? ActiveTenantName,

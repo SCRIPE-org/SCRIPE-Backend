@@ -17,7 +17,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/identity-context")]
-[AdminOnly]
+[OperationalUserOnly]
 [BelongsToModule("Identity")]
 [API.Filters.Resource("identity_context")]
 [EnableRateLimiting("per-user")]
@@ -44,7 +44,7 @@ public sealed class IdentityContextController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    /// <summary>Switches the active tenant context for the current administrator.</summary>
+    /// <summary>Switches the active tenant context for the current operator.</summary>
     [HttpPost("switch")]
     [PermissionRequired("identity_context.switch")]
     public async Task<IActionResult> SwitchTenantContext(
@@ -55,7 +55,7 @@ public sealed class IdentityContextController : ControllerBase
         return this.ToIdempotentOkResult(result);
     }
 
-    /// <summary>Lists all tenant memberships available to the current administrator.</summary>
+    /// <summary>Lists all tenant memberships available to the current operator.</summary>
     [HttpGet("memberships")]
     [PermissionRequired("identity_context.switch")]
     public async Task<IActionResult> GetTenantMemberships()

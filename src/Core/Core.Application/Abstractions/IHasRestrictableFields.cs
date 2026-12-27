@@ -15,9 +15,9 @@ namespace Core.Application.Abstractions;
 ///
 /// Usage:
 /// <code>
-/// public record UpdateAdminCommand : ICommand&lt;Guid&gt;, IHasRestrictableFields
+/// public record UpdateUserCommand : ICommand&lt;Guid&gt;, IHasRestrictableFields
 /// {
-///     public string RestrictableResource =&gt; "admins";
+///     public string RestrictableResource =&gt; "users";
 ///     public string? Email { get; init; }
 /// }
 /// </code>
@@ -26,7 +26,7 @@ public interface IHasRestrictableFields
 {
     /// <summary>
     /// The field-level-security resource key this command's properties are checked against
-    /// (e.g. <c>"admins"</c>). Matches the resource key derived by
+    /// (e.g. <c>"users"</c>). Matches the resource key derived by
     /// <c>API.Filters.RestrictedFieldsAuthorizationFilter</c> on the read path -- lowercased
     /// controller name minus the <c>Controller</c> suffix, unless a <c>[Resource]</c> attribute
     /// overrides it.

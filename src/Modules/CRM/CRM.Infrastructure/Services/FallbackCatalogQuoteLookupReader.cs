@@ -9,7 +9,7 @@ public sealed class FallbackCatalogQuoteLookupReader : ICatalogQuoteLookupReader
 {
     public Task<bool> HasActiveQuoteAsync(
         Guid tenantId,
-        Guid? partyId,
+        Guid? canonicalContactId,
         Guid? sourceEntityId,
         DateTime asOfUtc,
         CancellationToken ct = default

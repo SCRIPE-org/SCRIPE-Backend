@@ -5,12 +5,12 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Mapping;
 
 /// <summary>
-/// Compile-time source-generated list mapper for <see cref="Admin"/> using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated list mapper for <see cref="User"/> using AstraFlow 2.4.7 Roslyn generator.
 /// </summary>
 public static partial class UserListMaps
 {
     /// <summary>
-    /// Maps an <see cref="UserListMapModel"/> to an <see cref="AdminListMapDto"/> at compile time.
+    /// Maps an <see cref="UserListMapModel"/> to an <see cref="UserListMapDto"/> at compile time.
     /// </summary>
     [AstraGenerateMapping]
     public static partial UserListMapDto ToDto(this UserListMapModel model);
@@ -31,7 +31,7 @@ public static partial class UserListMaps
     public static IReadOnlyList<string> IdentityStrings(IReadOnlyList<string> value) => value;
 
     /// <summary>
-    /// Converts a domain <see cref="Admin"/> entity into a flat <see cref="UserListMapModel"/>.
+    /// Converts a domain <see cref="User"/> entity into a flat <see cref="UserListMapModel"/>.
     /// </summary>
     public static UserListMapModel ToModel(
         this global::Identity.Domain.Entities.User entity,
@@ -55,7 +55,7 @@ public static partial class UserListMaps
             CreatedAt = entity.CreatedAt,
             TenantId = ids.Encrypt(entity.TenantId),
             TenantName = entity.Tenant?.Name,
-            IsSuperAdmin = entity.IsSuperAdmin,
+            IsSuperUser = entity.IsSuperUser,
             RoleNamesEn = entity
                 .UserRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
                 .Select(ar => ar.Role!.NameEn)
@@ -80,7 +80,7 @@ public static partial class UserListMaps
     }
 
     /// <summary>
-    /// Maps a domain <see cref="Admin"/> entity to <see cref="AdminListResponse"/> via <see cref="ToDto"/>.
+    /// Maps a domain <see cref="User"/> entity to <see cref="UserListResponse"/> via <see cref="ToDto"/>.
     /// </summary>
     public static UserListResponse ToListResponse(
         this global::Identity.Domain.Entities.User entity,
@@ -101,7 +101,7 @@ public static partial class UserListMaps
             dto.CreatedAt,
             dto.TenantId,
             dto.TenantName,
-            dto.IsSuperAdmin,
+            dto.IsSuperUser,
             dto.RoleNamesEn,
             dto.RoleNamesAr,
             dto.GroupNamesEn,

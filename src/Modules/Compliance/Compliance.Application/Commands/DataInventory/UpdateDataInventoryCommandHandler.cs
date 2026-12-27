@@ -43,7 +43,7 @@ public sealed class UpdateDataInventoryCommandHandler(
                 );
             }
         }
-        else if (!currentUser.IsSuperAdmin)
+        else if (!currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 "Forbidden",

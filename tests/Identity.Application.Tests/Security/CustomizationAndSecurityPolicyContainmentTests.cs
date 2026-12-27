@@ -41,8 +41,8 @@ namespace Identity.Application.Tests.Security;
 /// CSS/XSS/JSON sanitization + validator length parity (<c>F-SEC-002</c>/<c>F-SEC-011</c>/<c>F-SEC-012</c>),
 /// public branding draft strip + complete SafeMode bypass (<c>F-SEC-010</c>/<c>F-SEC-014</c>),
 /// menu override tenant isolation + cycle detection (<c>F-SEC-003</c>),
-/// admin override + dashboard preset hardening (<c>F-SEC-004</c>/<c>F-SEC-008</c>/<c>F-SEC-016</c>),
-/// and non-SuperAdmin platform/public feature-gate safety (<c>F-BE-ARCH-05</c>).
+/// user override + dashboard preset hardening (<c>F-SEC-004</c>/<c>F-SEC-008</c>/<c>F-SEC-016</c>),
+/// and non-SuperUser platform/public feature-gate safety (<c>F-BE-ARCH-05</c>).
 /// </summary>
 public sealed class CustomizationAndSecurityPolicyContainmentTests
 {
@@ -95,7 +95,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
             .Returns(tenant);
         var uow = Substitute.For<IIdentityUnitOfWork>();
-        var brandingAdmin = FakeCurrentUser
+        var brandingUser = FakeCurrentUser
             .Authenticated()
             .WithId(Guid.NewGuid())
             .ForTenant(tenantId)
@@ -104,7 +104,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         var handler = new UpdateCurrentTenantSettingsCommandHandler(
             tenantRepo,
             Substitute.For<ICustomizationRepository>(),
-            brandingAdmin,
+            brandingUser,
             uow,
             CreateLocalizer()
         );
@@ -170,7 +170,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             .Returns(tenant);
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var audit = Substitute.For<IAuditService>();
-        var secAdmin = FakeCurrentUser
+        var secUser = FakeCurrentUser
             .Authenticated()
             .WithId(Guid.NewGuid())
             .ForTenant(tenantId)
@@ -178,7 +178,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
 
         var currentHandler = new UpdateCurrentTenantSecurityPolicyCommandHandler(
             tenantRepo,
-            secAdmin,
+            secUser,
             uow,
             CreateLocalizer(),
             auditService: audit
@@ -301,7 +301,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             tenantRepo,
             dataScope,
             uow,
-            secAdmin,
+            secUser,
             CreateLocalizer()
         );
         var drillMissingRv = await drillHandler.Handle(
@@ -398,7 +398,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
     }
 
     [Fact]
-    public async Task UpdateTenantSettings_ShouldBlockPasswordExpiryDays_WhileDelegatedPlatformSecAdminCanUpdatePolicy()
+    public async Task UpdateTenantSettings_ShouldBlockPasswordExpiryDays_WhileDelegatedPlatformSecUserCanUpdatePolicy()
     {
         var tenantId = Guid.NewGuid();
         var otherTenantId = Guid.NewGuid();
@@ -440,15 +440,15 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         blockedGeneral.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
         tenant.Settings.PasswordExpiryDays.Should().Be(30);
 
-        // 2. Delegated non-protected platform security admin using REAL CurrentUserService
-        // (EffectiveTenantId == null, IsSystemProtectedAdmin == false => CanAccessTenant returns false)
-        var delegatedAdminId = Guid.NewGuid();
+        // 2. Delegated non-protected platform security user using REAL CurrentUserService
+        // (EffectiveTenantId == null, IsSystemProtectedUser == false => CanAccessTenant returns false)
+        var delegatedUserId = Guid.NewGuid();
         var identity = new ClaimsIdentity(
             [
-                new Claim(ClaimTypes.NameIdentifier, delegatedAdminId.ToString("D")),
-                new Claim("sub", delegatedAdminId.ToString("D")),
+                new Claim(ClaimTypes.NameIdentifier, delegatedUserId.ToString("D")),
+                new Claim("sub", delegatedUserId.ToString("D")),
                 new Claim("principal_type", "user"),
-                new Claim("admin", "true"),
+                new Claim("operational_user", "true"),
             ],
             "Bearer"
         );
@@ -456,43 +456,43 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         var httpAccessor = Substitute.For<IHttpContextAccessor>();
         httpAccessor.HttpContext.Returns(httpContext);
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var permSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "tenants.view",
             "tenant_security_policy.update",
         };
         permCache
-            .GetPermissionsAsync(delegatedAdminId, Arg.Any<CancellationToken>())
+            .GetPermissionsAsync(delegatedUserId, Arg.Any<CancellationToken>())
             .Returns(permSet);
         permCache
-            .TryGetCachedPermissions(delegatedAdminId, out Arg.Any<HashSet<string>?>())
+            .TryGetCachedPermissions(delegatedUserId, out Arg.Any<HashSet<string>?>())
             .Returns(call =>
             {
                 call[1] = permSet;
                 return true;
             });
         permCache
-            .TryGetCachedIsSystemProtectedAdmin(delegatedAdminId, out Arg.Any<bool>())
+            .TryGetCachedIsSystemProtectedUser(delegatedUserId, out Arg.Any<bool>())
             .Returns(call =>
             {
                 call[1] = false;
                 return true;
             });
         permCache
-            .GetIsSystemProtectedAdminAsync(delegatedAdminId, Arg.Any<CancellationToken>())
+            .GetIsSystemProtectedUserAsync(delegatedUserId, Arg.Any<CancellationToken>())
             .Returns(false);
 
-        ICurrentUser delegatedSecAdmin = new CurrentUserService(
+        ICurrentUser delegatedSecUser = new CurrentUserService(
             httpAccessor,
             Substitute.For<ILogger<CurrentUserService>>(),
             Substitute.For<IIdEncryptionService>(),
             permCache
         );
-        delegatedSecAdmin.IsAuthenticated.Should().BeTrue();
-        delegatedSecAdmin.IsSystemProtectedAdmin.Should().BeFalse();
-        delegatedSecAdmin.EffectiveTenantId.Should().BeNull();
-        delegatedSecAdmin.CanAccessTenant(tenantId).Should().BeFalse();
+        delegatedSecUser.IsAuthenticated.Should().BeTrue();
+        delegatedSecUser.IsSystemProtectedUser.Should().BeFalse();
+        delegatedSecUser.EffectiveTenantId.Should().BeNull();
+        delegatedSecUser.CanAccessTenant(tenantId).Should().BeFalse();
 
         tenantRepo
             .GetByIdWithSettingsAsync(otherTenantId, Arg.Any<CancellationToken>())
@@ -545,7 +545,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             secPolicySvc,
             idEnc,
             secScope,
-            delegatedSecAdmin,
+            delegatedSecUser,
             CreateLocalizer()
         );
         var settingsRead = await settingsQueryHandler.Handle(
@@ -559,7 +559,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             tenantRepo,
             secScope,
             uow,
-            delegatedSecAdmin,
+            delegatedSecUser,
             CreateLocalizer()
         );
 
@@ -588,7 +588,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         delegatedOk.IsSuccess.Should().BeTrue();
         tenant.Settings.PasswordExpiryDays.Should().Be(60);
 
-        // 3. Unscoped non-protected platform admin (accessibleTenantIds == null, EffectiveTenantId == null) still fails closed
+        // 3. Unscoped non-protected platform user (accessibleTenantIds == null, EffectiveTenantId == null) still fails closed
         secScope
             .GetAccessibleTenantIdsAsync(
                 "tenant_security_policy.update",
@@ -624,7 +624,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
     [InlineData("""{"logoUrl":"javascript:alert(1)"}""")]
     [InlineData("""{"logoUrl":"http://insecure.example.com/logo.png"}""")]
     [InlineData("""{"btn":"<img src=x onerror=alert(1)>"}""")]
-    [InlineData("""{"__proto__":{"isAdmin":true}}""")]
+    [InlineData("""{"__proto__":{"isOperationalUser":true}}""")]
     [InlineData("""{"a":{"b":{"c":{"d":{"e":{"f":{"g":"too-deep"}}}}}}}""")]
     [InlineData("""{"primaryColor":"#fff; } body { color: red"}""")]
     [InlineData("""{"tokens":{"color.surface":"#fff; } body { color: red"}}""")]
@@ -726,7 +726,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
 
         var protectedSys = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithId(Guid.NewGuid())
             .WithPermissions("system_settings.update");
         var sysHandler = new UpdateSystemSettingsCommandHandler(customRepo, uow, protectedSys);
@@ -756,7 +756,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
             .Returns(tenant);
-        var tenantAdmin = FakeCurrentUser
+        var tenantUser = FakeCurrentUser
             .Authenticated()
             .WithId(Guid.NewGuid())
             .ForTenant(tenantId)
@@ -765,7 +765,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             tenantRepo,
             customRepo,
             uow,
-            tenantAdmin,
+            tenantUser,
             CreateLocalizer()
         );
         var pubRes = await pubHandler.Handle(
@@ -782,9 +782,9 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
     [Fact]
     public void SettingsValidators_ShouldEnforceDatabaseAlignedLengthsAndFormats()
     {
-        var adminValidator = new UpdateCurrentAdminSettingsCommandValidator();
-        adminValidator
-            .Validate(new UpdateCurrentAdminSettingsCommand(new string('a', 10001)))
+        var userValidator = new UpdateCurrentUserSettingsCommandValidator();
+        userValidator
+            .Validate(new UpdateCurrentUserSettingsCommand(new string('a', 10001)))
             .IsValid.Should()
             .BeFalse();
 
@@ -870,7 +870,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         var config = new ConfigurationBuilder().Build();
 
         // System-level GetCurrentTenantBranding must strip DraftBrandingJson
-        var sysUser = FakeCurrentUser.SystemProtectedAdmin().WithId(Guid.NewGuid());
+        var sysUser = FakeCurrentUser.SystemProtectedUser().WithId(Guid.NewGuid());
         var brandingHandler = new GetCurrentTenantBrandingQueryHandler(
             tenantRepo,
             customRepo,
@@ -953,23 +953,23 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         normalResolved.Value.PrimaryColor.Should().Be("#FF0000");
     }
 
-    // ── F-SEC-004: Admin Settings Key Whitelist Enforcement ────────────────────
+    // ── F-SEC-004: User Settings Key Whitelist Enforcement ────────────────────
 
     [Fact]
-    public async Task UpdateCurrentAdminSettings_ShouldEnforceKeyWhitelist_AndSanitizeThemeJson()
+    public async Task UpdateCurrentUserSettings_ShouldEnforceKeyWhitelist_AndSanitizeThemeJson()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
                     Email = "admin@club.org",
-                    Username = "admin",
+                    Username = "user",
                     PasswordHash = "h",
                 }
             );
@@ -985,8 +985,8 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
                     Settings = new TenantSettings
                     {
                         TenantId = tenantId,
-                        AllowAdminThemeOverride = true,
-                        AllowedAdminSettingsJson = """["colorTheme"]""",
+                        AllowUserThemeOverride = true,
+                        AllowedUserSettingsJson = """["colorTheme"]""",
                     },
                 }
             );
@@ -998,9 +998,9 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             .Returns(ci =>
                 ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(ci.Arg<CancellationToken>())
             );
-        var caller = FakeCurrentUser.Authenticated().WithId(adminId).ForTenant(tenantId);
-        var handler = new UpdateCurrentAdminSettingsCommandHandler(
-            adminRepo,
+        var caller = FakeCurrentUser.Authenticated().WithId(userId).ForTenant(tenantId);
+        var handler = new UpdateCurrentUserSettingsCommandHandler(
+            userRepo,
             uow,
             caller,
             CreateLocalizer(),
@@ -1008,14 +1008,14 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         );
 
         var disallowed = await handler.Handle(
-            new UpdateCurrentAdminSettingsCommand("""{"compactMode":true}"""),
+            new UpdateCurrentUserSettingsCommand("""{"compactMode":true}"""),
             CancellationToken.None
         );
         disallowed.IsFailure.Should().BeTrue();
         disallowed.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
         var allowed = await handler.Handle(
-            new UpdateCurrentAdminSettingsCommand("""{"colorTheme":"emerald"}"""),
+            new UpdateCurrentUserSettingsCommand("""{"colorTheme":"emerald"}"""),
             CancellationToken.None
         );
         allowed.IsSuccess.Should().BeTrue();
@@ -1127,7 +1127,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         pureInvalidAudit.Error.Type.Should().Be(ErrorType.Validation);
 
         var platformCaller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithId(Guid.NewGuid())
             .WithPermissions("tenants.update");
         var tenantHandler = new UpdateTenantSettingsCommandHandler(
@@ -1193,14 +1193,14 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
     [Fact]
     public async Task RegisteredMediatorPipeline_RejectsDeprecatedPolicyFieldsWithoutDemandingSudo_WhileKeepingSudoForAuditAndPolicyRoutes()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var otherTenantId = Guid.NewGuid();
         var idEnc = CreatePassthroughEncryption();
 
         var caller = FakeCurrentUser
             .Authenticated()
-            .WithId(adminId)
+            .WithId(userId)
             .ForTenant(tenantId)
             .WithPermissions(
                 "tenant_settings.update",
@@ -1227,11 +1227,11 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         var customRepo = Substitute.For<ICustomizationRepository>();
         var evaluator = Substitute.For<ISovereignAccountSecurityEvaluator>();
         evaluator
-            .EvaluateIpAllowlistAsync(adminId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .EvaluateIpAllowlistAsync(userId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns((true, null));
         var sudo = Substitute.For<ISudoService>();
         sudo.ValidateCurrentSessionElevationAsync(
-                adminId,
+                userId,
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
             )
@@ -1315,24 +1315,24 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
     [Fact]
     public async Task CustomizationHardening_LegacyWhitelist_ThemeOversize_NewlineColor_DossierSize_AndMembershipQuotaGuard()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
 
-        // 1. UpdateCurrentAdminSettings accepts legacy {"allowedPaths":["colorTheme"]} whitelist format
-        var admin = new global::Identity.Domain.Entities.User
+        // 1. UpdateCurrentUserSettings accepts legacy {"allowedPaths":["colorTheme"]} whitelist format
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Email = "admin@legacy.org",
             Username = "legacy_admin",
             PasswordHash = "h",
         };
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo
             .GetByIdWithSettingsReadOnlyAsync(tenantId, Arg.Any<CancellationToken>())
@@ -1345,8 +1345,8 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
                     Settings = new TenantSettings
                     {
                         TenantId = tenantId,
-                        AllowAdminThemeOverride = true,
-                        AllowedAdminSettingsJson = """{"allowedPaths":["colorTheme"]}""",
+                        AllowUserThemeOverride = true,
+                        AllowedUserSettingsJson = """{"allowedPaths":["colorTheme"]}""",
                     },
                 }
             );
@@ -1358,24 +1358,24 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             .Returns(ci =>
                 ci.Arg<Func<CancellationToken, Task<Result<Guid>>>>()(ci.Arg<CancellationToken>())
             );
-        var caller = FakeCurrentUser.Authenticated().WithId(adminId).ForTenant(tenantId);
-        var adminSettingsHandler = new UpdateCurrentAdminSettingsCommandHandler(
-            adminRepo,
+        var caller = FakeCurrentUser.Authenticated().WithId(userId).ForTenant(tenantId);
+        var userSettingsHandler = new UpdateCurrentUserSettingsCommandHandler(
+            userRepo,
             uow,
             caller,
             CreateLocalizer(),
             tenantRepo
         );
 
-        var legacyDisallowed = await adminSettingsHandler.Handle(
-            new UpdateCurrentAdminSettingsCommand("""{"compactMode":true}"""),
+        var legacyDisallowed = await userSettingsHandler.Handle(
+            new UpdateCurrentUserSettingsCommand("""{"compactMode":true}"""),
             CancellationToken.None
         );
         legacyDisallowed.IsFailure.Should().BeTrue();
         legacyDisallowed.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        var legacyAllowed = await adminSettingsHandler.Handle(
-            new UpdateCurrentAdminSettingsCommand("""{"colorTheme":"emerald"}"""),
+        var legacyAllowed = await userSettingsHandler.Handle(
+            new UpdateCurrentUserSettingsCommand("""{"colorTheme":"emerald"}"""),
             CancellationToken.None
         );
         legacyAllowed.IsSuccess.Should().BeTrue();
@@ -1402,12 +1402,12 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             .IsValid.Should()
             .BeFalse();
 
-        // 4. UpdateAccountDossierCommandHandler rejects AdminSettingsJson expanding > 10,000 chars after escaping
+        // 4. UpdateAccountDossierCommandHandler rejects UserSettingsJson expanding > 10,000 chars after escaping
         var expandingTitle = new string('&', 1900);
         var dossierPayload = $$$"""{"greeting":{"title":"{{{expandingTitle}}}"}}""";
         dossierPayload.Length.Should().BeLessThan(10000);
         var dossierHandler = new UpdateAccountDossierCommandHandler(
-            adminRepo,
+            userRepo,
             uow,
             Substitute.For<IAuditService>(),
             CreateLocalizer(),
@@ -1415,11 +1415,11 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         );
         var dossierTooLong = await dossierHandler.Handle(
             new UpdateAccountDossierCommand(
-                adminId,
+                userId,
                 FirstName: null,
                 LastName: null,
                 PhoneNumber: null,
-                AdminSettingsJson: dossierPayload
+                UserSettingsJson: dossierPayload
             ),
             CancellationToken.None
         );
@@ -1433,7 +1433,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
             .Returns([tenantId]);
         var membershipCaller = Substitute.For<ICurrentUser>();
-        membershipCaller.Id.Returns(adminId);
+        membershipCaller.Id.Returns(userId);
         membershipCaller.IsAuthenticated.Returns(true);
         membershipCaller.IsMembershipContext.Returns(true);
         membershipCaller.ClaimTenantId.Returns(homeTenantId);
@@ -1447,7 +1447,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             Id = tenantId,
             Code = "MEM",
             Name = "Member Target",
-            Settings = new TenantSettings { TenantId = tenantId, MaxAdmins = 5 },
+            Settings = new TenantSettings { TenantId = tenantId, MaxUsers = 5 },
         };
         tenantRepo
             .GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>())
@@ -1462,12 +1462,12 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             CreateLocalizer()
         );
         var membershipQuotaAttempt = await membershipHandler.Handle(
-            new UpdateTenantSettingsCommand(idEnc.Encrypt(tenantId), MaxAdmins: 999),
+            new UpdateTenantSettingsCommand(idEnc.Encrypt(tenantId), MaxUsers: 999),
             CancellationToken.None
         );
         membershipQuotaAttempt.IsFailure.Should().BeTrue();
         membershipQuotaAttempt.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        targetTenant.Settings.MaxAdmins.Should().Be(5);
+        targetTenant.Settings.MaxUsers.Should().Be(5);
     }
 
     [Fact]
@@ -1475,7 +1475,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
     {
         var parentId = Guid.NewGuid();
         var childId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var parentSettings = new TenantSettings
         {
             TenantId = parentId,
@@ -1515,7 +1515,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         // 1. Child tenant inheriting parent policy materializes local TenantSettings on first policy write without mutating tenant/parent RowVersion
         var childCaller = FakeCurrentUser
             .Authenticated()
-            .WithId(adminId)
+            .WithId(userId)
             .ForTenant(childId)
             .WithPermissions("tenant_security_policy.update");
         var uow = Substitute.For<IIdentityUnitOfWork>();
@@ -1554,8 +1554,8 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             namedScope,
             uow,
             FakeCurrentUser
-                .SystemProtectedAdmin()
-                .WithId(adminId)
+                .SystemProtectedUser()
+                .WithId(userId)
                 .WithPermissions("tenant_security_policy.update"),
             CreateLocalizer()
         ).Handle(
@@ -1602,20 +1602,20 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             Substitute.For<ICustomizationRepository>(),
             FakeCurrentUser
                 .Authenticated()
-                .WithId(adminId)
+                .WithId(userId)
                 .ForTenant(childId)
                 .WithPermissions("tenant_settings.update"),
             uow,
             CreateLocalizer()
         ).Handle(
             new UpdateCurrentTenantSettingsCommand(
-                AllowedAdminSettingsJson: """{"allowedPaths":["colorTheme","greeting.title"]}"""
+                AllowedUserSettingsJson: """{"allowedPaths":["colorTheme","greeting.title"]}"""
             ),
             CancellationToken.None
         );
         currentSettingsRes.IsSuccess.Should().BeTrue();
         settingsTenant
-            .Settings.AllowedAdminSettingsJson.Should()
+            .Settings.AllowedUserSettingsJson.Should()
             .Be("""{"allowedPaths":["colorTheme","greeting.title"]}""");
 
         var byIdExtraKeyErr = await new UpdateTenantSettingsCommandHandler(
@@ -1625,14 +1625,14 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             uow,
             Substitute.For<IPublisher>(),
             FakeCurrentUser
-                .SystemProtectedAdmin()
-                .WithId(adminId)
+                .SystemProtectedUser()
+                .WithId(userId)
                 .WithPermissions("tenants.update"),
             CreateLocalizer()
         ).Handle(
             new UpdateTenantSettingsCommand(
                 idEnc.Encrypt(childId),
-                AllowedAdminSettingsJson: """{"allowedPaths":["colorTheme"],"extra":true}"""
+                AllowedUserSettingsJson: """{"allowedPaths":["colorTheme"],"extra":true}"""
             ),
             CancellationToken.None
         );
@@ -1646,33 +1646,33 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             uow,
             Substitute.For<IPublisher>(),
             FakeCurrentUser
-                .SystemProtectedAdmin()
-                .WithId(adminId)
+                .SystemProtectedUser()
+                .WithId(userId)
                 .WithPermissions("tenants.update"),
             CreateLocalizer()
         ).Handle(
             new UpdateTenantSettingsCommand(
                 idEnc.Encrypt(childId),
-                AllowedAdminSettingsJson: """{"allowedPaths":["greeting.title"]}"""
+                AllowedUserSettingsJson: """{"allowedPaths":["greeting.title"]}"""
             ),
             CancellationToken.None
         );
         byIdObjectOk.IsSuccess.Should().BeTrue();
 
-        // 3. Nested dotted paths work in UpdateCurrentAdminSettingsCommandHandler & UpdateAccountDossierCommandHandler
-        var admin = new global::Identity.Domain.Entities.User
+        // 3. Nested dotted paths work in UpdateCurrentUserSettingsCommandHandler & UpdateAccountDossierCommandHandler
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = childId,
             Email = "nested@club.org",
             Username = "nested_admin",
             PasswordHash = "h",
         };
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
         var nestedPolicyTenant = new Tenant
         {
             Id = childId,
@@ -1681,89 +1681,89 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             Settings = new TenantSettings
             {
                 TenantId = childId,
-                AllowAdminThemeOverride = true,
-                AllowedAdminSettingsJson = """{"allowedPaths":["greeting.title"]}""",
+                AllowUserThemeOverride = true,
+                AllowedUserSettingsJson = """{"allowedPaths":["greeting.title"]}""",
             },
         };
         tenantRepo
             .GetByIdWithSettingsReadOnlyAsync(childId, Arg.Any<CancellationToken>())
             .Returns(nestedPolicyTenant);
 
-        var adminHandler = new UpdateCurrentAdminSettingsCommandHandler(
-            adminRepo,
+        var userHandler = new UpdateCurrentUserSettingsCommandHandler(
+            userRepo,
             uow,
-            FakeCurrentUser.Authenticated().WithId(adminId).ForTenant(childId),
+            FakeCurrentUser.Authenticated().WithId(userId).ForTenant(childId),
             CreateLocalizer(),
             tenantRepo
         );
         (
-            await adminHandler.Handle(
-                new UpdateCurrentAdminSettingsCommand("""{"greeting":{"title":"Welcome"}}"""),
+            await userHandler.Handle(
+                new UpdateCurrentUserSettingsCommand("""{"greeting":{"title":"Welcome"}}"""),
                 CancellationToken.None
             )
         )
             .IsSuccess.Should()
             .BeTrue();
-        var badNested = await adminHandler.Handle(
-            new UpdateCurrentAdminSettingsCommand("""{"greeting":{"font":"mono"}}"""),
+        var badNested = await userHandler.Handle(
+            new UpdateCurrentUserSettingsCommand("""{"greeting":{"font":"mono"}}"""),
             CancellationToken.None
         );
         badNested.IsFailure.Should().BeTrue();
         badNested.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        // UpdateAccountDossier enforces AllowAdminThemeOverride, feature flag, and AllowedAdminSettingsJson
+        // UpdateAccountDossier enforces AllowUserThemeOverride, feature flag, and AllowedUserSettingsJson
         var fc = Substitute.For<IFeatureChecker>();
         fc.IsEnabledAsync(
                 childId,
-                "Identity.DashboardBuilder.AdminOverride.Enabled",
+                "Identity.DashboardBuilder.UserOverride.Enabled",
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
         var dossierHandler = new UpdateAccountDossierCommandHandler(
-            adminRepo,
+            userRepo,
             uow,
             Substitute.For<IAuditService>(),
             CreateLocalizer(),
-            currentUser: FakeCurrentUser.Authenticated().WithId(adminId).ForTenant(childId),
+            currentUser: FakeCurrentUser.Authenticated().WithId(userId).ForTenant(childId),
             tenantRepository: tenantRepo,
             featureChecker: fc
         );
 
         var dossierDisallowed = await dossierHandler.Handle(
             new UpdateAccountDossierCommand(
-                adminId,
+                userId,
                 FirstName: null,
                 LastName: null,
                 PhoneNumber: null,
-                AdminSettingsJson: """{"compactMode":true}"""
+                UserSettingsJson: """{"compactMode":true}"""
             ),
             CancellationToken.None
         );
         dossierDisallowed.IsFailure.Should().BeTrue();
         dossierDisallowed.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        nestedPolicyTenant.Settings.AllowAdminThemeOverride = false;
+        nestedPolicyTenant.Settings.AllowUserThemeOverride = false;
         var dossierDisabled = await dossierHandler.Handle(
             new UpdateAccountDossierCommand(
-                adminId,
+                userId,
                 FirstName: null,
                 LastName: null,
                 PhoneNumber: null,
-                AdminSettingsJson: """{"greeting":{"title":"Blocked"}}"""
+                UserSettingsJson: """{"greeting":{"title":"Blocked"}}"""
             ),
             CancellationToken.None
         );
         dossierDisabled.IsFailure.Should().BeTrue();
         dossierDisabled.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        nestedPolicyTenant.Settings.AllowAdminThemeOverride = true;
+        nestedPolicyTenant.Settings.AllowUserThemeOverride = true;
         var dossierAllowed = await dossierHandler.Handle(
             new UpdateAccountDossierCommand(
-                adminId,
+                userId,
                 FirstName: null,
                 LastName: null,
                 PhoneNumber: null,
-                AdminSettingsJson: """{"greeting":{"title":"Allowed"}}"""
+                UserSettingsJson: """{"greeting":{"title":"Allowed"}}"""
             ),
             CancellationToken.None
         );
@@ -1772,35 +1772,35 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
         // 4. Delegated settings/policy access refuses PAT, API key, impersonation, client users, and all_tenants ScopeOverride without ScopeGrant
         var patCaller = Substitute.For<ICurrentUser>();
         patCaller.IsAuthenticated.Returns(true);
-        patCaller.IsAdmin.Returns(true);
+        patCaller.IsOperationalUser.Returns(true);
         patCaller.IsPersonalAccessToken.Returns(true);
         patCaller.HasPermission("tenants.view").Returns(true);
         patCaller.HasPermission("tenant_security_policy.update").Returns(true);
 
         var apiKeyCaller = Substitute.For<ICurrentUser>();
         apiKeyCaller.IsAuthenticated.Returns(true);
-        apiKeyCaller.IsAdmin.Returns(true);
+        apiKeyCaller.IsOperationalUser.Returns(true);
         apiKeyCaller.GetClaim("auth_method").Returns("api_key");
         apiKeyCaller.HasPermission("tenants.view").Returns(true);
         apiKeyCaller.HasPermission("tenant_security_policy.update").Returns(true);
 
         var impersonatingCaller = Substitute.For<ICurrentUser>();
         impersonatingCaller.IsAuthenticated.Returns(true);
-        impersonatingCaller.IsAdmin.Returns(true);
+        impersonatingCaller.IsOperationalUser.Returns(true);
         impersonatingCaller.IsImpersonating.Returns(true);
         impersonatingCaller.HasPermission("tenants.view").Returns(true);
         impersonatingCaller.HasPermission("tenant_security_policy.update").Returns(true);
 
         var clientCaller = FakeCurrentUser
             .Authenticated()
-            .WithId(adminId)
+            .WithId(userId)
             .WithPermissions("tenants.view", "tenant_security_policy.update")
             .AsClientUser();
 
         var permScopeBypassAttempt = Substitute.For<ICurrentUser>();
-        permScopeBypassAttempt.Id.Returns(adminId);
+        permScopeBypassAttempt.Id.Returns(userId);
         permScopeBypassAttempt.IsAuthenticated.Returns(true);
-        permScopeBypassAttempt.IsAdmin.Returns(true);
+        permScopeBypassAttempt.IsOperationalUser.Returns(true);
         permScopeBypassAttempt.HasPermission("tenants.view").Returns(true);
         permScopeBypassAttempt.HasPermission("tenant_security_policy.update").Returns(true);
         permScopeBypassAttempt.PermissionScopes.Returns(
@@ -1825,14 +1825,14 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
                 )
             );
 
-        // Positive control: an interactive platform admin with qualifying scope reaches both read and policy write
+        // Positive control: an interactive platform user with qualifying scope reaches both read and policy write
         var isolatedTargetRepo = Substitute.For<ITenantRepository>();
         isolatedTargetRepo
             .GetByIdWithSettingsAsync(childId, Arg.Any<CancellationToken>())
             .Returns(childTenant);
-        var eligibleAdmin = FakeCurrentUser
+        var eligibleUser = FakeCurrentUser
             .Authenticated()
-            .WithId(adminId)
+            .WithId(userId)
             .WithPermissions("tenants.view", "tenant_security_policy.update");
 
         var positiveRead = await new GetTenantSettingsQueryHandler(
@@ -1840,7 +1840,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             secPolicyStub,
             idEnc,
             allowedScope,
-            eligibleAdmin,
+            eligibleUser,
             CreateLocalizer()
         ).Handle(new GetTenantSettingsQuery(idEnc.Encrypt(childId)), CancellationToken.None);
         positiveRead.IsSuccess.Should().BeTrue();
@@ -1850,7 +1850,7 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             isolatedTargetRepo,
             allowedScope,
             uow,
-            eligibleAdmin,
+            eligibleUser,
             CreateLocalizer()
         ).Handle(
             new UpdateTenantSecurityPolicyCommand(
@@ -1948,8 +1948,8 @@ public sealed class CustomizationAndSecurityPolicyContainmentTests
             idEnc,
             uow,
             FakeCurrentUser
-                .SystemProtectedAdmin()
-                .WithId(adminId)
+                .SystemProtectedUser()
+                .WithId(userId)
                 .WithPermissions("system_settings.update"),
             CreateLocalizer(),
             elevationSpy

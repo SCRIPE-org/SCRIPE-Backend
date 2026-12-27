@@ -30,13 +30,13 @@ public sealed record CanonicalGuardianLinkDto(
 /// <summary>
 /// Cross-module contract for canonical Contacts identity, person creation,
 /// and family/guardian relationship management.
-/// Prevents shadow identity databases and duplicate party records across modules.
+/// Prevents shadow identity databases and duplicate contact records across modules.
 /// </summary>
 public interface IContactsContract
 {
     /// <summary>
     /// Searches for an existing matching person or creates a canonical Contact and PersonProfile in Contacts.
-    /// Reuses existing Party profiles by idempotency key, national identity, or exact contact point.
+    /// Reuses existing Contact profiles by idempotency key, national identity, or exact contact point.
     /// </summary>
     Task<Result<Guid>> GetOrCreatePersonContactAsync(
         Guid tenantId,
@@ -61,7 +61,7 @@ public interface IContactsContract
     );
 
     /// <summary>
-    /// Retrieves a canonical person profile by PartyId.
+    /// Retrieves a canonical person profile by ContactId.
     /// </summary>
     Task<Result<CanonicalPersonContactDto?>> GetPersonByContactIdAsync(
         Guid tenantId,

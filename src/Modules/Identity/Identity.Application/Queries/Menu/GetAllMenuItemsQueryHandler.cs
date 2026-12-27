@@ -9,7 +9,7 @@ namespace Identity.Application.Queries.Menu;
 /// <summary>
 /// Handler for GetAllMenuItemsQuery.
 /// Returns all non-deleted menu items as a tree (including inactive).
-/// Used by the admin menu management page.
+/// Used by the user menu management page.
 /// </summary>
 public sealed class GetAllMenuItemsQueryHandler
     : IRequestHandler<GetAllMenuItemsQuery, Result<IReadOnlyList<MenuItemResponse>>>
@@ -75,7 +75,7 @@ public sealed class GetAllMenuItemsQueryHandler
                     m.Icon,
                     m.Order,
                     m.Resource,
-                    null, // No per-user actions in admin view
+                    null, // No per-user actions in user view
                     BuildTree(items, m.Id, idMap),
                     m.IsActive,
                     m.RequiresTenantContext,

@@ -1073,7 +1073,7 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
         IReadOnlySet<string> RestrictedKeys
     )> ResolveRestrictionsStrictAsync(string permissionResource, CancellationToken ct)
     {
-        if (_currentUser.IsSystemProtectedAdmin)
+        if (_currentUser.IsSystemProtectedUser)
             return (true, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
         var strict = await _restrictions.ResolveStrictAsync(permissionResource, ct);
@@ -1085,14 +1085,14 @@ public sealed class CustomFieldBatchDataExchangeBridge : ICustomFieldBatchDataEx
     private bool HasSensitiveViewPermission()
     {
         if (
-            _currentUser.IsSystemProtectedAdmin
+            _currentUser.IsSystemProtectedUser
             || _currentUser.HasPermission("custom-fields.view-sensitive")
         )
             return true;
 
         var ambient = DataExchangeAmbientContext.Current;
         return ambient is not null
-            && (ambient.IsSystemProtectedAdmin || ambient.CanViewSensitiveCustomFields);
+            && (ambient.IsSystemProtectedUser || ambient.CanViewSensitiveCustomFields);
     }
 
     private static string StripPrefix(string key) =>

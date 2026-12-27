@@ -26,7 +26,7 @@ public class EditionPromotion : AuditableEntity<Guid>
     [Required, MaxLength(200)]
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>Optional description visible to admins.</summary>
+    /// <summary>Optional description visible to users.</summary>
     [MaxLength(500)]
     public string? Description { get; set; }
 
@@ -124,14 +124,14 @@ public class EditionPromotion : AuditableEntity<Guid>
     public string? StripePromotionCodeId { get; set; }
 
     /// <summary>
-    /// Current sync state with Stripe. Admin UI shows a badge based on this.
+    /// Current sync state with Stripe. User UI shows a badge based on this.
     /// NotSyncable = Free/Ultimate/contact-sales editions never sync; cycle-restricted promos.
     /// </summary>
     public PromoSyncStatus SyncStatus { get; set; } = PromoSyncStatus.NotSyncable;
 
     /// <summary>
     /// Human-readable reason why sync failed or why this promo is not syncable.
-    /// Shown in the admin promo form SyncStatus badge.
+    /// Shown in the user promo form SyncStatus badge.
     /// </summary>
     [MaxLength(500)]
     public string? SyncError { get; set; }
@@ -179,7 +179,7 @@ public enum PromotionDurationType
 
 /// <summary>
 /// Stripe sync state for a promotion.
-/// Shown as a badge in the admin promotion form (U16).
+/// Shown as a badge in the user promotion form (U16).
 /// </summary>
 public enum PromoSyncStatus
 {

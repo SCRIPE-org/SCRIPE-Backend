@@ -309,7 +309,7 @@ internal static class AcademyDataExchangeHelpers
                 && tenantId is { } validTenant
                 && validTenant != Guid.Empty
                 && (
-                    currentUser.IsSystemProtectedAdmin
+                    currentUser.IsSystemProtectedUser
                     || currentUser.HasPermissionForTenant(BranchOverridePermission, validTenant)
                 );
         }
@@ -360,7 +360,7 @@ internal static class AcademyDataExchangeHelpers
                 && tenantId is { } validTenant
                 && validTenant != Guid.Empty
                 && (
-                    currentUser.IsSystemProtectedAdmin
+                    currentUser.IsSystemProtectedUser
                     || currentUser.HasPermissionForTenant(BranchOverridePermission, validTenant)
                 );
         }

@@ -12,44 +12,44 @@ namespace Identity.Application.Tests;
 
 public sealed class GetUsersQueryHandlerTests
 {
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly GetUsersQueryHandler _handler;
 
     public GetUsersQueryHandlerTests()
     {
-        _handler = new GetUsersQueryHandler(_adminRepository, _dataScopeService, _mapper);
+        _handler = new GetUsersQueryHandler(_userRepository, _dataScopeService, _mapper);
     }
 
     [Fact]
-    public async Task Handle_ProtectedAdmin_CannotBeModified()
+    public async Task Handle_ProtectedUser_CannotBeModified()
     {
         // Arrange
-        var protectedAdmin = new global::Identity.Domain.Entities.User
+        var protectedUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "superadmin",
             IsProtected = true,
-            IsSuperAdmin = true,
+            IsSuperUser = true,
             TenantId = null,
         };
-        var entities = new List<global::Identity.Domain.Entities.User> { protectedAdmin };
+        var entities = new List<global::Identity.Domain.Entities.User> { protectedUser };
 
         _dataScopeService
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
 
-        _adminRepository
+        _userRepository
             .GetPagedAsync(1, 20, null, null, null, false, Arg.Any<CancellationToken>())
             .Returns((entities, 1));
 
         var dtos = new List<UserListResponse>
         {
             CreateDto(
-                protectedAdmin.Id,
-                protectedAdmin.Username,
-                isSuperAdmin: true,
+                protectedUser.Id,
+                protectedUser.Username,
+                isSuperUser: true,
                 isProtected: true,
                 canModify: true
             ),
@@ -68,35 +68,35 @@ public sealed class GetUsersQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_SystemSuperAdmin_WhenLastInScope_CannotBeModified()
+    public async Task Handle_SystemSuperUser_WhenLastInScope_CannotBeModified()
     {
         // Arrange
-        var superAdmin = new global::Identity.Domain.Entities.User
+        var superUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "superadmin",
             IsProtected = false,
-            IsSuperAdmin = true,
+            IsSuperUser = true,
             TenantId = null,
         };
-        var entities = new List<global::Identity.Domain.Entities.User> { superAdmin };
+        var entities = new List<global::Identity.Domain.Entities.User> { superUser };
 
         _dataScopeService
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
 
-        _adminRepository
+        _userRepository
             .GetPagedAsync(1, 20, null, null, null, false, Arg.Any<CancellationToken>())
             .Returns((entities, 1));
 
-        _adminRepository.CountSystemAdminsAsync(Arg.Any<CancellationToken>()).Returns(1);
+        _userRepository.CountSystemUsersAsync(Arg.Any<CancellationToken>()).Returns(1);
 
         var dtos = new List<UserListResponse>
         {
             CreateDto(
-                superAdmin.Id,
-                superAdmin.Username,
-                isSuperAdmin: true,
+                superUser.Id,
+                superUser.Username,
+                isSuperUser: true,
                 isProtected: false,
                 canModify: true
             ),
@@ -115,35 +115,35 @@ public sealed class GetUsersQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_SystemOperatorOrAuditor_EvenWhenSystemAdminCountIsOne_CanBeModified()
+    public async Task Handle_SystemOperatorOrAuditor_EvenWhenSystemUserCountIsOne_CanBeModified()
     {
         // Arrange
-        var opsAdmin = new global::Identity.Domain.Entities.User
+        var opsUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            Username = "opsadmin",
+            Username = "opsuser",
             IsProtected = false,
-            IsSuperAdmin = false,
+            IsSuperUser = false,
             TenantId = null,
         };
-        var entities = new List<global::Identity.Domain.Entities.User> { opsAdmin };
+        var entities = new List<global::Identity.Domain.Entities.User> { opsUser };
 
         _dataScopeService
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
 
-        _adminRepository
+        _userRepository
             .GetPagedAsync(1, 20, null, null, null, false, Arg.Any<CancellationToken>())
             .Returns((entities, 1));
 
-        _adminRepository.CountSystemAdminsAsync(Arg.Any<CancellationToken>()).Returns(1);
+        _userRepository.CountSystemUsersAsync(Arg.Any<CancellationToken>()).Returns(1);
 
         var dtos = new List<UserListResponse>
         {
             CreateDto(
-                opsAdmin.Id,
-                opsAdmin.Username,
-                isSuperAdmin: false,
+                opsUser.Id,
+                opsUser.Username,
+                isSuperUser: false,
                 isProtected: false,
                 canModify: true
             ),
@@ -162,36 +162,36 @@ public sealed class GetUsersQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_TenantAdmin_WhenMultipleAdminsInTenant_CanBeModified()
+    public async Task Handle_TenantUser_WhenMultipleUsersInTenant_CanBeModified()
     {
         // Arrange
         var tenantId = Guid.NewGuid();
-        var assistantAdmin = new global::Identity.Domain.Entities.User
+        var assistantUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            Username = "assistant.admin",
+            Username = "assistant.user",
             IsProtected = false,
-            IsSuperAdmin = false,
+            IsSuperUser = false,
             TenantId = tenantId,
         };
-        var entities = new List<global::Identity.Domain.Entities.User> { assistantAdmin };
+        var entities = new List<global::Identity.Domain.Entities.User> { assistantUser };
 
         _dataScopeService
             .GetAccessibleTenantIdsAsync("users.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
 
-        _adminRepository
+        _userRepository
             .GetPagedAsync(1, 20, null, null, null, false, Arg.Any<CancellationToken>())
             .Returns((entities, 1));
 
-        _adminRepository.CountByTenantIdAsync(tenantId, Arg.Any<CancellationToken>()).Returns(3);
+        _userRepository.CountByTenantIdAsync(tenantId, Arg.Any<CancellationToken>()).Returns(3);
 
         var dtos = new List<UserListResponse>
         {
             CreateDto(
-                assistantAdmin.Id,
-                assistantAdmin.Username,
-                isSuperAdmin: false,
+                assistantUser.Id,
+                assistantUser.Username,
+                isSuperUser: false,
                 isProtected: false,
                 canModify: true,
                 tenantId: tenantId.ToString()
@@ -213,7 +213,7 @@ public sealed class GetUsersQueryHandlerTests
     private static UserListResponse CreateDto(
         Guid id,
         string username,
-        bool isSuperAdmin,
+        bool isSuperUser,
         bool isProtected,
         bool canModify,
         string? tenantId = null
@@ -231,7 +231,7 @@ public sealed class GetUsersQueryHandlerTests
             CreatedAt: DateTime.UtcNow,
             TenantId: tenantId,
             TenantName: tenantId != null ? "Test Tenant" : null,
-            IsSuperAdmin: isSuperAdmin,
+            IsSuperUser: isSuperUser,
             RoleNamesEn: ["Role"],
             RoleNamesAr: ["دور"],
             GroupNamesEn: [],

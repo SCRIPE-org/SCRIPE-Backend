@@ -20,7 +20,7 @@ public sealed record UpdateAccountDossierCommand(
     string? StaffCode = null,
     string? ClubAffiliation = null,
     string? ActiveBranchName = null,
-    string? AdminSettingsJson = null,
+    string? UserSettingsJson = null,
     IReadOnlyDictionary<string, object?>? CustomFields = null,
     string? Email = null,
     string? Username = null,
@@ -43,9 +43,9 @@ public sealed record UpdateAccountDossierCommand(
     /// <summary>Gets the encrypted identifier of the selected active operational branch.</summary>
     public string? ActiveBranchId { get; init; }
 
-    /// <summary>Gets or sets the optimistic concurrency token for the admin record.</summary>
+    /// <summary>Gets or sets the optimistic concurrency token for the user record.</summary>
     public byte[]? RowVersion { get; set; }
 
     /// <summary>Gets the cache key prefixes invalidated when an account dossier is updated.</summary>
-    public string[] CachePrefixesToInvalidate => ["AccountDossier:", "Admin:"];
+    public string[] CachePrefixesToInvalidate => ["AccountDossier:", "User:"];
 }

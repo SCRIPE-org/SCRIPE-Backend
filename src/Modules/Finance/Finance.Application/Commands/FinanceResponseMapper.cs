@@ -20,7 +20,7 @@ internal static class FinanceResponseMapper
             payment.Amount,
             payment.AllocatedAmount,
             payment.UnallocatedAmount,
-            ids.Encrypt(payment.PayerPartyId),
+            ids.Encrypt(payment.PayerContactId),
             EncryptOptional(payment.ReservationId, ids),
             EncryptOptional(payment.SchedulableResourceId, ids),
             EncryptOptional(payment.FacilityResourceProfileId, ids),

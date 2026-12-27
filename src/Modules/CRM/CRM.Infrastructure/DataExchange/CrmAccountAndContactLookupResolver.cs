@@ -15,7 +15,7 @@ internal static class CrmAccountAndContactLookupResolver
 {
     public static async Task ResolveAccountsAsync(
         CRMDbContext db,
-        ICrmContactDirectoryReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         IRestrictedFieldsResolver restrictedFields,
         ICurrentUser? currentUser,
         ICrmRecordVisibilityPolicy? visibilityPolicy,
@@ -35,7 +35,7 @@ internal static class CrmAccountAndContactLookupResolver
             return;
 
         var q = await CrmDataExchangeSecurityHelper.TryApplyLookupVisibilityAsync(
-            db.AccountPartyRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
+            db.AccountContactRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
             scope,
             CrmGrantEntityType.Account,
             currentUser,
@@ -45,25 +45,25 @@ internal static class CrmAccountAndContactLookupResolver
         if (q is null)
             return;
 
-        var resolvedParties = await partyReadService.ResolveContactIdsBatchAsync(
+        var resolvedContacts = await contactReadService.ResolveContactIdsBatchAsync(
             "Organization",
             cleanKeys,
             Array.Empty<string>(),
             ct
         );
 
-        List<Domain.Entities.CrmAccountPartyRef> tenantAccs;
-        if (resolvedParties is not null)
+        List<Domain.Entities.CrmAccountContactRef> tenantAccs;
+        if (resolvedContacts is not null)
         {
-            var candidatePartyIds = resolvedParties
+            var candidateContactIds = resolvedContacts
                 .ByName.Values.Where(id => id != Guid.Empty)
                 .Distinct()
                 .ToList();
             tenantAccs = [];
-            foreach (var idChunk in candidatePartyIds.Chunk(200))
+            foreach (var idChunk in candidateContactIds.Chunk(200))
             {
                 var idList = idChunk.ToList();
-                tenantAccs.AddRange(await q.Where(x => idList.Contains(x.PartyId)).ToListAsync(ct));
+                tenantAccs.AddRange(await q.Where(x => idList.Contains(x.CanonicalContactId)).ToListAsync(ct));
             }
         }
         else
@@ -71,17 +71,17 @@ internal static class CrmAccountAndContactLookupResolver
             tenantAccs = await q.OrderByDescending(x => x.CreatedAt).Take(2000).ToListAsync(ct);
         }
 
-        var summaries = await CrmDataExchangeHelpers.BatchResolvePartySummariesAsync(
-            partyReadService,
-            tenantAccs.Select(a => a.PartyId),
+        var summaries = await CrmDataExchangeHelpers.BatchResolveContactSummariesAsync(
+            contactReadService,
+            tenantAccs.Select(a => a.CanonicalContactId),
             ct
         );
 
         var byName = new Dictionary<string, EntityLookupRow>(StringComparer.OrdinalIgnoreCase);
-        var rowByPartyId = new Dictionary<Guid, EntityLookupRow>();
+        var rowByContactId = new Dictionary<Guid, EntityLookupRow>();
         foreach (var acc in tenantAccs)
         {
-            if (!summaries.TryGetValue(acc.PartyId, out var summary))
+            if (!summaries.TryGetValue(acc.CanonicalContactId, out var summary))
                 continue;
 
             var row = new EntityLookupRow(
@@ -93,7 +93,7 @@ internal static class CrmAccountAndContactLookupResolver
                 ),
                 acc.TenantId
             );
-            rowByPartyId.TryAdd(acc.PartyId, row);
+            rowByContactId.TryAdd(acc.CanonicalContactId, row);
             if (
                 !fls.Contains("OrganizationNameEn")
                 && !string.IsNullOrWhiteSpace(summary.LegalNameEn)
@@ -106,11 +106,11 @@ internal static class CrmAccountAndContactLookupResolver
                 byName.TryAdd(summary.LegalNameAr.Trim(), row);
         }
 
-        if (resolvedParties is not null)
+        if (resolvedContacts is not null)
         {
-            foreach (var kv in resolvedParties.ByName)
+            foreach (var kv in resolvedContacts.ByName)
             {
-                if (rowByPartyId.TryGetValue(kv.Value, out var row))
+                if (rowByContactId.TryGetValue(kv.Value, out var row))
                     byName.TryAdd(kv.Key.Trim(), row);
             }
         }
@@ -124,7 +124,7 @@ internal static class CrmAccountAndContactLookupResolver
 
     public static async Task ResolveContactsAsync(
         CRMDbContext db,
-        ICrmContactDirectoryReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         IRestrictedFieldsResolver restrictedFields,
         ICurrentUser? currentUser,
         ICrmRecordVisibilityPolicy? visibilityPolicy,
@@ -144,7 +144,7 @@ internal static class CrmAccountAndContactLookupResolver
             return;
 
         var q = await CrmDataExchangeSecurityHelper.TryApplyLookupVisibilityAsync(
-            db.ContactPartyRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
+            db.PersonContactRefs.AsNoTracking().Where(x => !x.IsDeleted && x.TenantId != null),
             scope,
             CrmGrantEntityType.Contact,
             currentUser,
@@ -154,27 +154,27 @@ internal static class CrmAccountAndContactLookupResolver
         if (q is null)
             return;
 
-        var resolvedParties = await partyReadService.ResolveContactIdsBatchAsync(
+        var resolvedContacts = await contactReadService.ResolveContactIdsBatchAsync(
             "Person",
             canSearchName ? cleanKeys : Array.Empty<string>(),
             canSearchEmail ? cleanKeys : Array.Empty<string>(),
             ct
         );
 
-        List<Domain.Entities.CrmContactPartyRef> tenantContacts;
-        if (resolvedParties is not null)
+        List<Domain.Entities.CrmPersonContactRef> tenantContacts;
+        if (resolvedContacts is not null)
         {
-            var candidatePartyIds = resolvedParties
-                .ByEmail.Values.Concat(resolvedParties.ByName.Values)
+            var candidateContactIds = resolvedContacts
+                .ByEmail.Values.Concat(resolvedContacts.ByName.Values)
                 .Where(id => id != Guid.Empty)
                 .Distinct()
                 .ToList();
             tenantContacts = [];
-            foreach (var idChunk in candidatePartyIds.Chunk(200))
+            foreach (var idChunk in candidateContactIds.Chunk(200))
             {
                 var idList = idChunk.ToList();
                 tenantContacts.AddRange(
-                    await q.Where(x => idList.Contains(x.PersonPartyId))
+                    await q.Where(x => idList.Contains(x.PersonContactId))
                         .OrderByDescending(x => x.CreatedAt)
                         .ToListAsync(ct)
                 );
@@ -186,33 +186,33 @@ internal static class CrmAccountAndContactLookupResolver
             tenantContacts = await q.OrderByDescending(x => x.CreatedAt).Take(2000).ToListAsync(ct);
         }
 
-        var partyIds = tenantContacts.Select(c => c.PersonPartyId).Distinct().ToList();
-        var summaries = await CrmDataExchangeHelpers.BatchResolvePartySummariesAsync(
-            partyReadService,
-            partyIds,
+        var canonicalContactIds = tenantContacts.Select(c => c.PersonContactId).Distinct().ToList();
+        var summaries = await CrmDataExchangeHelpers.BatchResolveContactSummariesAsync(
+            contactReadService,
+            canonicalContactIds,
             ct
         );
         var contacts = canSearchEmail
-            ? await CrmDataExchangeHelpers.BatchResolvePartyPrimaryContactsAsync(
-                partyReadService,
-                partyIds,
+            ? await CrmDataExchangeHelpers.BatchResolveContactPrimaryContactsAsync(
+                contactReadService,
+                canonicalContactIds,
                 ct
             )
             : new Dictionary<Guid, (string? Email, string? Phone)>();
 
         var contactEntries = new List<(
             EntityLookupRow Row,
-            Guid PartyId,
+            Guid CanonicalContactId,
             string? Email,
             string? LegalNameEn,
             string? LegalNameAr
         )>(tenantContacts.Count);
-        var rowByPartyId = new Dictionary<Guid, EntityLookupRow>();
+        var rowByContactId = new Dictionary<Guid, EntityLookupRow>();
         foreach (var contact in tenantContacts)
         {
-            if (!summaries.TryGetValue(contact.PersonPartyId, out var summary))
+            if (!summaries.TryGetValue(contact.PersonContactId, out var summary))
                 continue;
-            contacts.TryGetValue(contact.PersonPartyId, out var cp);
+            contacts.TryGetValue(contact.PersonContactId, out var cp);
             var email = canSearchEmail ? cp.Email : null;
 
             var row = new EntityLookupRow(
@@ -224,9 +224,9 @@ internal static class CrmAccountAndContactLookupResolver
                 ),
                 contact.TenantId
             );
-            rowByPartyId.TryAdd(contact.PersonPartyId, row);
+            rowByContactId.TryAdd(contact.PersonContactId, row);
             contactEntries.Add(
-                (row, contact.PersonPartyId, email, summary.LegalNameEn, summary.LegalNameAr)
+                (row, contact.PersonContactId, email, summary.LegalNameEn, summary.LegalNameAr)
             );
         }
 
@@ -238,11 +238,11 @@ internal static class CrmAccountAndContactLookupResolver
                 if (!string.IsNullOrWhiteSpace(entry.Email))
                     byKey.TryAdd(entry.Email.Trim(), entry.Row);
             }
-            if (resolvedParties is not null)
+            if (resolvedContacts is not null)
             {
-                foreach (var kv in resolvedParties.ByEmail)
+                foreach (var kv in resolvedContacts.ByEmail)
                 {
-                    if (rowByPartyId.TryGetValue(kv.Value, out var row))
+                    if (rowByContactId.TryGetValue(kv.Value, out var row))
                         byKey.TryAdd(kv.Key.Trim(), row);
                 }
             }
@@ -256,11 +256,11 @@ internal static class CrmAccountAndContactLookupResolver
                 byKey.TryAdd(entry.LegalNameAr.Trim(), entry.Row);
         }
 
-        if (canSearchName && resolvedParties is not null)
+        if (canSearchName && resolvedContacts is not null)
         {
-            foreach (var kv in resolvedParties.ByName)
+            foreach (var kv in resolvedContacts.ByName)
             {
-                if (rowByPartyId.TryGetValue(kv.Value, out var row))
+                if (rowByContactId.TryGetValue(kv.Value, out var row))
                     byKey.TryAdd(kv.Key.Trim(), row);
             }
         }

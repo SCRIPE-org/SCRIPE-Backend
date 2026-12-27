@@ -9,28 +9,28 @@ using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Admin session completion for <see cref="AuthenticateExternalSamlUserCommandHandler"/>.
+/// User session completion for <see cref="AuthenticateExternalSamlUserCommandHandler"/>.
 /// </summary>
 public sealed partial class AuthenticateExternalSamlUserCommandHandler
 {
-    private async Task<Result<SamlAuthResult>> AuthenticateAdminAsync(
+    private async Task<Result<SamlAuthResult>> AuthenticateUserAsync(
         IdentityProviderEntity provider,
         AuthenticateExternalSamlUserCommand request,
         string? email,
-        Guid adminId,
+        Guid userId,
         ExternalLogin? matchedLogin,
         bool needsLink,
         CancellationToken ct,
-        Identity.Domain.Entities.User? preloadedAdmin = null
+        Identity.Domain.Entities.User? preloadedUser = null
     )
     {
-        var resolvedAdmin =
-            preloadedAdmin ?? await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
+        var resolvedUser =
+            preloadedUser ?? await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct);
 
         // A tenant-registered IdP must never sign in an account belonging to another tenant.
         if (provider.TenantId.HasValue && !needsLink)
         {
-            if (resolvedAdmin is not null && resolvedAdmin.TenantId != provider.TenantId)
+            if (resolvedUser is not null && resolvedUser.TenantId != provider.TenantId)
             {
                 return Result.Failure<SamlAuthResult>(
                     Error.Unauthorized(
@@ -42,8 +42,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         }
 
         // Shared service enforces active/deleted/suspended/LockoutEnd, HybridMfaPolicy, JWT/refresh and UpdateLastLoginAtAsync.
-        var outcome = await _adminSessionService.CompleteLoginAsync(
-            adminId,
+        var outcome = await _userSessionService.CompleteLoginAsync(
+            userId,
             source: TwoFactorSource,
             trustIdpMfa: provider.TrustIdpMfa,
             mfaSatisfied: request.MfaSatisfied,
@@ -57,7 +57,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         if (needsLink)
         {
             await _externalLoginRepository.AddAsync(
-                NewExternalLogin(provider, request, email, adminId: adminId, userId: null),
+                NewExternalLogin(provider, request, email, userId: userId, customerAccountId: null),
                 ct
             );
             await _unitOfWork.SaveChangesAsync(ct);
@@ -72,19 +72,19 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        var effectiveTenantId = resolvedAdmin is not null
-            ? resolvedAdmin.TenantId
+        var effectiveTenantId = resolvedUser is not null
+            ? resolvedUser.TenantId
             : (provider.TenantId ?? request.TargetTenantId);
-        var effectiveTenantCode = resolvedAdmin is not null
+        var effectiveTenantCode = resolvedUser is not null
             ? (
                 await ExternalProviderTenantPolicy.ResolveTenantCodeAsync(
-                    resolvedAdmin.TenantId,
-                    resolvedAdmin.Tenant,
+                    resolvedUser.TenantId,
+                    resolvedUser.Tenant,
                     _tenantRepository,
                     ct
                 )
                 ?? (
-                    resolvedAdmin.TenantId == request.TargetTenantId
+                    resolvedUser.TenantId == request.TargetTenantId
                         ? request.TargetTenantCode
                         : null
                 )

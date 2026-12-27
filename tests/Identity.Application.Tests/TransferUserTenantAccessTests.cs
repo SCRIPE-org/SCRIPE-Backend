@@ -56,7 +56,7 @@ public sealed class TransferUserTenantAccessTests
             currentUser,
             dataScope,
             Substitute.For<ITenantGuardianService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             localizer
         );
 
@@ -71,7 +71,7 @@ public sealed class TransferUserTenantAccessTests
     }
 
     [Fact]
-    public async Task Transfer_DeniesSystemSuperAdminRoleForOrdinaryTargetUser()
+    public async Task Transfer_DeniesSystemSuperUserRoleForOrdinaryTargetUser()
     {
         var users = Substitute.For<IUserRepository>();
         users
@@ -96,7 +96,7 @@ public sealed class TransferUserTenantAccessTests
                 {
                     Id = RoleId,
                     TenantId = null,
-                    Code = "SYSTEM_SUPER_ADMIN",
+                    Code = "SYSTEM_SUPER_USER",
                 }
             );
         var encryption = Substitute.For<IIdEncryptionService>();
@@ -124,7 +124,7 @@ public sealed class TransferUserTenantAccessTests
             currentUser,
             dataScope,
             Substitute.For<ITenantGuardianService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             localizer
         );
 
@@ -189,7 +189,7 @@ public sealed class TransferUserTenantAccessTests
                 {
                     Id = RoleId,
                     TenantId = TargetTenantId,
-                    Code = "TENANT_ADMIN",
+                    Code = "TENANT_USER",
                     Priority = 5,
                 }
             );
@@ -217,7 +217,7 @@ public sealed class TransferUserTenantAccessTests
             currentUser,
             dataScope,
             Substitute.For<ITenantGuardianService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<ILocalizer>()
         );
 

@@ -16,7 +16,7 @@ public static partial class RoleAssignabilityGuard
         ILocalizer l
     )
     {
-        if (currentUser.IsSuperAdmin)
+        if (currentUser.IsSuperUser)
         {
             return Result.Success();
         }

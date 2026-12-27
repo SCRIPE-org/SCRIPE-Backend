@@ -3,16 +3,16 @@ using FluentValidation;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Validator for AssignRoleToAdminCommand.
+/// Validator for AssignRoleToUserCommand.
 /// </summary>
 public sealed class AssignRoleToUserCommandValidator : AbstractValidator<AssignRoleToUserCommand>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="AssignRoleToAdminCommandValidator"/> class.
+    /// Initializes a new instance of the <see cref="AssignRoleToUserCommandValidator"/> class.
     /// </summary>
     public AssignRoleToUserCommandValidator()
     {
-        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
         RuleFor(v => v.RoleId).NotEmpty();
     }
 }

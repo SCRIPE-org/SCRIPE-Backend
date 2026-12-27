@@ -66,7 +66,7 @@ public interface IPublicEditionProvider
 /// the full feature comparison table.
 /// </summary>
 public sealed record PublicFeatureDto(
-    /// <summary>Display name in English, e.g. "Max Admins Per Tenant"</summary>
+    /// <summary>Display name in English, e.g. "Max Users Per Tenant"</summary>
     string Name,
     /// <summary>Display name in Arabic (null if not set)</summary>
     string? NameAr,
@@ -91,7 +91,7 @@ public sealed record PublicFeatureDto(
     /// <summary>
     /// Per-edition display label override (English).
     /// When set, plan cards show this text instead of the feature name + raw value.
-    /// E.g., "Up to 25 Admins" instead of "Max Admins: 25".
+    /// E.g., "Up to 25 Users" instead of "Max Users: 25".
     /// </summary>
     string? DisplayLabelEn = null,
     /// <summary>Per-edition display label override (Arabic).</summary>
@@ -102,7 +102,7 @@ public sealed record PublicFeatureDto(
 
 /// <summary>
 /// Public-facing edition info for the signup plan picker and comparison table.
-/// Excludes all internal/admin-only fields.
+/// Excludes all internal/user-only fields.
 /// </summary>
 public sealed record PublicEditionDto(
     /// <summary>AES-encrypted edition ID</summary>

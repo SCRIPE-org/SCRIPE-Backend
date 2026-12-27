@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Platform Stripe Dashboard — system admins can view their platform Stripe account details,
+/// Platform Stripe Dashboard — system users can view their platform Stripe account details,
 /// balances, recent transactions, payouts, and Connect account summary.
 /// This is a read-only mirror of the platform's Stripe account.
 /// </summary>
@@ -23,7 +23,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [API.Filters.Resource("platform_stripe")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class PlatformStripeController : ControllerBase
 {

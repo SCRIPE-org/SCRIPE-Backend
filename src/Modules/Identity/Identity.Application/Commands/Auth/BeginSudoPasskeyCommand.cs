@@ -7,7 +7,7 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Begins an authenticated WebAuthn passkey Sudo step-up challenge strictly bound to the
-/// caller's administrator identity under the <c>"sudo"</c> ceremony.
+/// caller's operator identity under the <c>"sudo"</c> ceremony.
 /// </summary>
 public sealed record BeginSudoPasskeyCommand
     : ICommand<PasskeyAuthenticationOptions>,

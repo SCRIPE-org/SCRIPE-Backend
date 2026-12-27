@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Identity.Application.DTOs.Auth;
 
 /// <summary>
-/// Request DTO for admin updating their own B2B profile and dynamic custom fields.
+/// Request DTO for user updating their own B2B profile and dynamic custom fields.
 /// </summary>
 public sealed record UpdateAccountDossierRequest(
     [MaxLength(100)] string? FirstName,
@@ -14,7 +14,7 @@ public sealed record UpdateAccountDossierRequest(
     [MaxLength(50)] string? StaffCode = null,
     [MaxLength(150)] string? ClubAffiliation = null,
     [MaxLength(150)] string? ActiveBranchName = null,
-    [MaxLength(10000)] string? AdminSettingsJson = null,
+    [MaxLength(10000)] string? UserSettingsJson = null,
     IReadOnlyDictionary<string, object?>? CustomFields = null,
     [EmailAddress] [MaxLength(200)] string? Email = null,
     [MaxLength(100)] string? Username = null,

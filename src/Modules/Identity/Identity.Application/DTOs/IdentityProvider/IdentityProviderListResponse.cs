@@ -8,7 +8,7 @@ public sealed record IdentityProviderListResponse(
     string Name,
     string Slug,
     string Protocol,
-    bool EnabledForAdmins,
+    bool EnabledForOperationalUsers,
     bool EnabledForCustomerAccounts,
     bool IsActive,
     int DisplayOrder,

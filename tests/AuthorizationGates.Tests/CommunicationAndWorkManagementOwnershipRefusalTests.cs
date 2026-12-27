@@ -24,8 +24,8 @@ using WorkItem = WorkManagement.Domain.Entities.WorkItem;
 /// Refusal coverage for the four handlers whose null-tenant ownership guard was split by this
 /// morning's security fix: the old <c>TenantId.HasValue &amp;&amp; mismatch</c> shape skipped the
 /// check entirely for a caller with no tenant claim, which let ANY platform-context caller through
-/// unconditionally, not just a Super Admin. The fixed shape adds an explicit
-/// <c>else if (!IsSuperAdmin)</c> branch, and each of these four handlers is where that branch now
+/// unconditionally, not just a Super User. The fixed shape adds an explicit
+/// <c>else if (!IsSuperUser)</c> branch, and each of these four handlers is where that branch now
 /// lives with no test proving it fires.
 ///
 /// <para>
@@ -42,8 +42,8 @@ using WorkItem = WorkManagement.Domain.Entities.WorkItem;
 ///
 /// <para>
 /// Each pair below drives the same handler twice against an identical platform-owned
-/// (<c>TenantId == null</c>) row: once with a non-admin caller (must be refused as NotFound, and
-/// must leave the row untouched) and once with the identical caller except <c>IsSuperAdmin</c>
+/// (<c>TenantId == null</c>) row: once with a non-user caller (must be refused as NotFound, and
+/// must leave the row untouched) and once with the identical caller except <c>IsSuperUser</c>
 /// true (must reach success) -- proving the branch turns on the caller's authority and not, say,
 /// an accident of a null check that would let anyone with no tenant through. The sibling branch
 /// (an ordinary tenant-scoped caller mismatched against the row's real tenant) is untouched by
@@ -55,11 +55,11 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
     // ── Archive template ───────────────────────────────────────────────────────
 
     [Fact]
-    public async Task ArchiveMessageTemplate_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task ArchiveMessageTemplate_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, currentUser, _, template) = BuildArchiveHandler();
         currentUser.TenantId.Returns((Guid?)null);
-        currentUser.IsSuperAdmin.Returns(false);
+        currentUser.IsSuperUser.Returns(false);
 
         var result = await handler.Handle(
             new ArchiveMessageTemplateCommand(template.Id.ToString()),
@@ -72,11 +72,11 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task ArchiveMessageTemplate_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task ArchiveMessageTemplate_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
         var (handler, currentUser, _, template) = BuildArchiveHandler();
         currentUser.TenantId.Returns((Guid?)null);
-        currentUser.IsSuperAdmin.Returns(true);
+        currentUser.IsSuperUser.Returns(true);
 
         var result = await handler.Handle(
             new ArchiveMessageTemplateCommand(template.Id.ToString()),
@@ -131,11 +131,11 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
     // ── Publish template ───────────────────────────────────────────────────────
 
     [Fact]
-    public async Task PublishMessageTemplate_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task PublishMessageTemplate_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, currentUser, versionRepo, template) = BuildPublishHandler();
         currentUser.TenantId.Returns((Guid?)null);
-        currentUser.IsSuperAdmin.Returns(false);
+        currentUser.IsSuperUser.Returns(false);
 
         var result = await handler.Handle(
             new PublishMessageTemplateCommand(template.Id.ToString()),
@@ -154,11 +154,11 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task PublishMessageTemplate_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task PublishMessageTemplate_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
         var (handler, currentUser, versionRepo, template) = BuildPublishHandler();
         currentUser.TenantId.Returns((Guid?)null);
-        currentUser.IsSuperAdmin.Returns(true);
+        currentUser.IsSuperUser.Returns(true);
 
         var result = await handler.Handle(
             new PublishMessageTemplateCommand(template.Id.ToString()),
@@ -228,11 +228,11 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
     // ── Delete work item ───────────────────────────────────────────────────────
 
     [Fact]
-    public async Task DeleteWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task DeleteWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, currentUser, repository, _, entity) = BuildDeleteHandler();
         currentUser.TenantId.Returns((Guid?)null);
-        currentUser.IsSuperAdmin.Returns(false);
+        currentUser.IsSuperUser.Returns(false);
 
         var result = await handler.Handle(
             new DeleteWorkItemCommand(entity.Id.ToString()),
@@ -245,11 +245,11 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task DeleteWorkItem_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task DeleteWorkItem_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
         var (handler, currentUser, repository, unitOfWork, entity) = BuildDeleteHandler();
         currentUser.TenantId.Returns((Guid?)null);
-        currentUser.IsSuperAdmin.Returns(true);
+        currentUser.IsSuperUser.Returns(true);
 
         var result = await handler.Handle(
             new DeleteWorkItemCommand(entity.Id.ToString()),
@@ -299,11 +299,11 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
     // ── Update work item ───────────────────────────────────────────────────────
 
     [Fact]
-    public async Task UpdateWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task UpdateWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         var (handler, currentUser, unitOfWork, entity) = BuildUpdateHandler();
         currentUser.TenantId.Returns((Guid?)null);
-        currentUser.IsSuperAdmin.Returns(false);
+        currentUser.IsSuperUser.Returns(false);
 
         var result = await handler.Handle(UpdateCommand(entity.Id), CancellationToken.None);
 
@@ -316,11 +316,11 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
     }
 
     [Fact]
-    public async Task UpdateWorkItem_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task UpdateWorkItem_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
         var (handler, currentUser, unitOfWork, entity) = BuildUpdateHandler();
         currentUser.TenantId.Returns((Guid?)null);
-        currentUser.IsSuperAdmin.Returns(true);
+        currentUser.IsSuperUser.Returns(true);
 
         var result = await handler.Handle(UpdateCommand(entity.Id), CancellationToken.None);
 
@@ -354,7 +354,7 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
         var repository = Substitute.For<IWorkItemRepository>();
         var idEncryption = new FakeIdEncryptionService();
         var unitOfWork = Substitute.For<IWorkManagementUnitOfWork>();
-        var adminReader = Substitute.For<IUserReader>();
+        var userReader = Substitute.For<IUserReader>();
         var customerAccountReader = Substitute.For<ICustomerAccountReader>();
         var currentUser = Substitute.For<ICurrentUser>();
 
@@ -372,7 +372,7 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
             repository,
             idEncryption,
             unitOfWork,
-            adminReader,
+            userReader,
             customerAccountReader,
             currentUser,
             new PassthroughLocalizer()

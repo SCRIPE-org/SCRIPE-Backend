@@ -33,9 +33,9 @@ public sealed class CustomFieldsKeyManagementRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetPlatformKeyringStatusQueryHandler),
-        "only a Super Admin may view the platform keyring status"
+        "only a Super User may view the platform keyring status"
     )]
-    public async Task GetPlatformKeyringStatus_ShouldRefuse_WhenCallerIsNotSuperAdmin()
+    public async Task GetPlatformKeyringStatus_ShouldRefuse_WhenCallerIsNotSuperUser()
     {
         var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
         var handler = new GetPlatformKeyringStatusQueryHandler(_keyProvider, caller, _l);
@@ -50,9 +50,9 @@ public sealed class CustomFieldsKeyManagementRefusalTests
     }
 
     [Fact]
-    public async Task GetPlatformKeyringStatus_ShouldSucceed_ForASuperAdmin()
+    public async Task GetPlatformKeyringStatus_ShouldSucceed_ForASuperUser()
     {
-        var caller = FakeCurrentUser.SuperAdmin();
+        var caller = FakeCurrentUser.SuperUser();
         var handler = new GetPlatformKeyringStatusQueryHandler(_keyProvider, caller, _l);
 
         var result = await handler.Handle(
@@ -66,9 +66,9 @@ public sealed class CustomFieldsKeyManagementRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(InitializeTenantEncryptionKeyCommandHandler),
-        "only a Super Admin may initialize another tenant's encryption key"
+        "only a Super User may initialize another tenant's encryption key"
     )]
-    public async Task InitializeKey_ShouldRefuse_WhenCallerIsNotSuperAdmin()
+    public async Task InitializeKey_ShouldRefuse_WhenCallerIsNotSuperUser()
     {
         var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
         var handler = new InitializeTenantEncryptionKeyCommandHandler(
@@ -92,9 +92,9 @@ public sealed class CustomFieldsKeyManagementRefusalTests
     }
 
     [Fact]
-    public async Task InitializeKey_ShouldReachPastTheGate_ForASuperAdmin()
+    public async Task InitializeKey_ShouldReachPastTheGate_ForASuperUser()
     {
-        var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantA);
+        var caller = FakeCurrentUser.SuperUser().ForTenant(TenantA);
         var handler = new InitializeTenantEncryptionKeyCommandHandler(
             Substitute.For<ITenantEncryptionKeyRepository>(),
             Substitute.For<IFieldEncryptionService>(),
@@ -117,9 +117,9 @@ public sealed class CustomFieldsKeyManagementRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(RotateTenantEncryptionKeyCommandHandler),
-        "only a Super Admin may rotate another tenant's encryption key"
+        "only a Super User may rotate another tenant's encryption key"
     )]
-    public async Task RotateKey_ShouldRefuse_WhenCallerIsNotSuperAdmin()
+    public async Task RotateKey_ShouldRefuse_WhenCallerIsNotSuperUser()
     {
         var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
         var handler = new RotateTenantEncryptionKeyCommandHandler(
@@ -144,9 +144,9 @@ public sealed class CustomFieldsKeyManagementRefusalTests
     }
 
     [Fact]
-    public async Task RotateKey_ShouldReachPastTheGate_ForASuperAdmin()
+    public async Task RotateKey_ShouldReachPastTheGate_ForASuperUser()
     {
-        var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantA);
+        var caller = FakeCurrentUser.SuperUser().ForTenant(TenantA);
         var handler = new RotateTenantEncryptionKeyCommandHandler(
             Substitute.For<ITenantEncryptionKeyRepository>(),
             Substitute.For<IMigrationSessionRepository>(),
@@ -170,9 +170,9 @@ public sealed class CustomFieldsKeyManagementRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(RevokeTenantEncryptionKeyCommandHandler),
-        "only a Super Admin may revoke another tenant's encryption key"
+        "only a Super User may revoke another tenant's encryption key"
     )]
-    public async Task RevokeKey_ShouldRefuse_WhenCallerIsNotSuperAdmin()
+    public async Task RevokeKey_ShouldRefuse_WhenCallerIsNotSuperUser()
     {
         var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
         var handler = new RevokeTenantEncryptionKeyCommandHandler(
@@ -193,9 +193,9 @@ public sealed class CustomFieldsKeyManagementRefusalTests
     }
 
     [Fact]
-    public async Task RevokeKey_ShouldReachPastTheGate_ForASuperAdmin()
+    public async Task RevokeKey_ShouldReachPastTheGate_ForASuperUser()
     {
-        var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantA);
+        var caller = FakeCurrentUser.SuperUser().ForTenant(TenantA);
         var handler = new RevokeTenantEncryptionKeyCommandHandler(
             Substitute.For<ITenantEncryptionKeyRepository>(),
             _tenants,

@@ -20,7 +20,7 @@ public class PriceQuoteRepositoryTests
             TenantId = TenantId,
             QuoteNumber = quoteNumber,
             OfferingId = Guid.NewGuid(),
-            PartyId = Guid.NewGuid(),
+            ContactId = Guid.NewGuid(),
             Quantity = 1,
             RequestedStartUtc = new DateTime(2026, 8, 10, 9, 0, 0, DateTimeKind.Utc),
             RequestedEndUtc = new DateTime(2026, 8, 10, 10, 0, 0, DateTimeKind.Utc),

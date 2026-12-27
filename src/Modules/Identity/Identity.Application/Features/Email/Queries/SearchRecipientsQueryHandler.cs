@@ -7,23 +7,23 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Features.Email.Queries;
 
 /// <summary>
-/// Handles <see cref="SearchRecipientsQuery"/> by searching admins by username for email composer autocomplete.
+/// Handles <see cref="SearchRecipientsQuery"/> by searching users by username for email composer autocomplete.
 /// </summary>
 public sealed class SearchRecipientsQueryHandler
     : IRequestHandler<SearchRecipientsQuery, Result<IReadOnlyList<RecipientSearchResult>>>
 {
-    private readonly IUserRepository _adminRepo;
+    private readonly IUserRepository _userRepo;
     private readonly IIdEncryptionService _idEncryption;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SearchRecipientsQueryHandler"/>.
     /// </summary>
     public SearchRecipientsQueryHandler(
-        IUserRepository adminRepo,
+        IUserRepository userRepo,
         IIdEncryptionService idEncryption
     )
     {
-        _adminRepo = adminRepo;
+        _userRepo = userRepo;
         _idEncryption = idEncryption;
     }
 
@@ -39,15 +39,15 @@ public sealed class SearchRecipientsQueryHandler
             return new List<RecipientSearchResult>();
 
         var results = new List<RecipientSearchResult>();
-        var admins = await _adminRepo.SearchByUsernameAsync(request.Search, 10, ct);
-        foreach (var admin in admins)
+        var users = await _userRepo.SearchByUsernameAsync(request.Search, 10, ct);
+        foreach (var user in users)
         {
             results.Add(
                 new RecipientSearchResult(
-                    _idEncryption.Encrypt(admin.Id),
-                    admin.Username,
-                    admin.Email,
-                    "Admin"
+                    _idEncryption.Encrypt(user.Id),
+                    user.Username,
+                    user.Email,
+                    "User"
                 )
             );
         }

@@ -53,7 +53,7 @@ public sealed class PatchAccountRecordDisplayPreferencesCommandHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         if (_currentUser.IsImpersonating)
@@ -62,14 +62,14 @@ public sealed class PatchAccountRecordDisplayPreferencesCommandHandler
                 ErrorCodes.ImpersonationWriteForbidden,
                 ResolveText(
                     "auth.impersonationWriteForbidden",
-                    "Account preferences cannot be modified while impersonating another admin."
+                    "Account preferences cannot be modified while impersonating another user."
                 )
             );
         }
 
         var expectedRowVersion = request.Payload.RowVersion ?? request.RowVersion;
         var (pref, alreadyExisted) = await _sovereignRepository.GetOrCreatePreferenceTrackedAsync(
-            adminId,
+            userId,
             _currentUser.TenantId,
             ct
         );
@@ -126,7 +126,7 @@ public sealed class PatchAccountRecordDisplayPreferencesCommandHandler
             return conflict;
 
         if (_navCacheStampService is not null)
-            await _navCacheStampService.BumpUserAsync(adminId, ct);
+            await _navCacheStampService.BumpUserAsync(userId, ct);
 
         return await _sender.Send(new GetAccountPreferencesQuery(), ct);
     }

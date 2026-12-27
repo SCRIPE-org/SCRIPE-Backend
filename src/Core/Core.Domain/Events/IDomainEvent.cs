@@ -17,7 +17,7 @@ namespace Core.Domain.Events;
 /// Example:
 /// <code>
 /// // Domain event
-/// public sealed record UserCreatedEvent(Guid AdminId, string Email) : DomainEvent;
+/// public sealed record UserCreatedEvent(Guid UserId, string Email) : DomainEvent;
 ///
 /// // Handler — no adapter needed
 /// public sealed class UserCreatedEventHandler : INotificationHandler&lt;UserCreatedEvent&gt;
@@ -27,7 +27,7 @@ namespace Core.Domain.Events;
 /// }
 ///
 /// // Publishing — direct, no wrapper
-/// await _publisher.Publish(new UserCreatedEvent(admin.Id, admin.Email), ct);
+/// await _publisher.Publish(new UserCreatedEvent(user.Id, user.Email), ct);
 /// </code>
 /// </para>
 /// </summary>

@@ -21,7 +21,7 @@ public sealed record SetGroupRestrictionsCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when group restrictions are replaced.</summary>
-    public string[] CachePrefixesToInvalidate => ["UserGroup:", "Admin:", "Permissions:"];
+    public string[] CachePrefixesToInvalidate => ["UserGroup:", "User:", "Permissions:"];
 
     /// <summary>Gets the required feature gate name.</summary>
     public string RequiredFeatureName => "Identity.UserGroups.Restrictions.Enabled";

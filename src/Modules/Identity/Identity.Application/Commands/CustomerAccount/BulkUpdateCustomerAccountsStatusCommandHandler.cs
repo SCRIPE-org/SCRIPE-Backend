@@ -15,7 +15,7 @@ public sealed class BulkUpdateCustomerAccountsStatusCommandHandler
     : IRequestHandler<BulkUpdateCustomerAccountsStatusCommand, Result<int>>
 {
     private readonly ICustomerAccountRepository _customerAccountRepository;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -27,7 +27,7 @@ public sealed class BulkUpdateCustomerAccountsStatusCommandHandler
     /// </summary>
     public BulkUpdateCustomerAccountsStatusCommandHandler(
         ICustomerAccountRepository customerAccountRepository,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ITenantRepository tenantRepository,
         ICurrentUser currentUser,
         ILocalizer localizer,
@@ -36,7 +36,7 @@ public sealed class BulkUpdateCustomerAccountsStatusCommandHandler
     )
     {
         _customerAccountRepository = customerAccountRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _tenantRepository = tenantRepository;
         _currentUser = currentUser;
         _l = localizer;
@@ -52,7 +52,7 @@ public sealed class BulkUpdateCustomerAccountsStatusCommandHandler
         CancellationToken ct
     )
     {
-        // 1. Get Current Admin ID
+        // 1. Get Current User ID
         if (_currentUser.Id == null)
             return Result.Failure<int>(
                 Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"])
@@ -76,17 +76,17 @@ public sealed class BulkUpdateCustomerAccountsStatusCommandHandler
         if (request.Ids is not null && !request.Ids.Any())
             return 0;
 
-        var adminId = _currentUser.Id.Value;
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
+        var userId = _currentUser.Id.Value;
+        var user = await _userRepository.GetWithRolesAsync(userId, ct);
 
-        if (admin == null || admin.IsDeleted || !admin.IsActive)
+        if (user == null || user.IsDeleted || !user.IsActive)
             return Result.Failure<int>(
-                Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"))
+                Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"))
             );
 
         // 2. Check Permissions / Scoping
         IEnumerable<Guid>? allowedTenantIds = null;
-        var isProtected = AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser);
+        var isProtected = AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser);
 
         if (_dataScopeService != null)
         {
@@ -107,11 +107,11 @@ public sealed class BulkUpdateCustomerAccountsStatusCommandHandler
         }
         else
         {
-            var isGlobal = isProtected && admin.UserRoles.Any(ar => ar.TenantId == null);
+            var isGlobal = isProtected && user.UserRoles.Any(ar => ar.TenantId == null);
 
             if (!isGlobal)
             {
-                var explicitlyAssignedTenantIds = admin
+                var explicitlyAssignedTenantIds = user
                     .UserRoles.Where(ar => ar.TenantId.HasValue)
                     .Select(ar => ar.TenantId!.Value)
                     .Distinct()

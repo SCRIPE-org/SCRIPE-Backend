@@ -3,12 +3,12 @@ using FluentValidation;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Validator for <see cref="CreateAdminCommand"/> enforcing mandatory invitation email metadata.
+/// Validator for <see cref="CreateUserCommand"/> enforcing mandatory invitation email metadata.
 /// </summary>
 public sealed class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="CreateAdminCommandValidator"/> class.
+    /// Initializes a new instance of the <see cref="CreateUserCommandValidator"/> class.
     /// </summary>
     public CreateUserCommandValidator()
     {

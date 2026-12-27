@@ -9,7 +9,7 @@ using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using NSubstitute;
 using TestCommon.Authorization;
-using Admin = Identity.Domain.Entities.User;
+using User = Identity.Domain.Entities.User;
 using Role = Identity.Domain.Entities.Role;
 
 namespace AuthorizationGates.Tests;
@@ -22,14 +22,14 @@ namespace AuthorizationGates.Tests;
 ///
 /// <list type="bullet">
 ///   <item><description>
-///     <c>ImpersonateAdminCommandHandler</c> mints a token for the target admin, so for the
+///     <c>ImpersonateUserCommandHandler</c> mints a token for the target user, so for the
 ///     duration of the session permissions, scopes and field-level security all resolve to the
 ///     target's set. That effective-identity model is only a boundary if a caller cannot pick an
 ///     identity more privileged than its own -- which is precisely what the target-privilege
 ///     ceiling enforces, and precisely what nothing tested.
 ///   </description></item>
 ///   <item><description>
-///     <c>AssignRoleToAdminCommandHandler</c> is the durable version of the same risk: granting a
+///     <c>AssignRoleToUserCommandHandler</c> is the durable version of the same risk: granting a
 ///     role is granting its permissions permanently, to someone else, and the caller could
 ///     otherwise grant more than it holds.
 ///   </description></item>
@@ -58,17 +58,17 @@ public sealed class PrivilegeEscalationRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(ImpersonateUserCommandHandler),
-        "a non-Super-Admin may not impersonate a Super Admin"
+        "a non-Super-User may not impersonate a Super User"
     )]
-    public async Task Impersonate_ShouldRefuse_WhenTheTargetIsASuperAdminAndTheCallerIsNot()
+    public async Task Impersonate_ShouldRefuse_WhenTheTargetIsASuperUserAndTheCallerIsNot()
     {
-        var target = new Admin
+        var target = new User
         {
             Id = TargetId,
             TenantId = TenantA,
             IsActive = true,
             IsAccountActivated = true,
-            IsSuperAdmin = true,
+            IsSuperUser = true,
             Email = "target@example.test",
             Username = "target",
             PasswordHash = "x",
@@ -107,7 +107,7 @@ public sealed class PrivilegeEscalationRefusalTests
     {
         var target = ActiveTargetInTenantA();
 
-        // Neither is a Super Admin, so check (1) passes and only the permission comparison can
+        // Neither is a Super User, so check (1) passes and only the permission comparison can
         // refuse. The caller holds a real permission set -- just not this one.
         var caller = FakeCurrentUser
             .Authenticated()
@@ -136,7 +136,7 @@ public sealed class PrivilegeEscalationRefusalTests
     )]
     public async Task Impersonate_ShouldRefuse_WhenTheCallerIsFieldRestrictedAndTheTargetIsNot()
     {
-        // The subtle axis, and the one the original finding was about: two admins can hold an
+        // The subtle axis, and the one the original finding was about: two users can hold an
         // identical permission set while one is restricted from reading `salary` and the other is
         // not. Checks (1) and (2) both pass here, so only the field-restriction comparison can
         // refuse -- and without it, impersonation is a one-call read of the restricted field.
@@ -197,30 +197,30 @@ public sealed class PrivilegeEscalationRefusalTests
     }
 
     [Fact]
-    public async Task Impersonate_ShouldReachPastTheCeiling_ForTheSystemProtectedAdmin()
+    public async Task Impersonate_ShouldReachPastTheCeiling_ForTheSystemProtectedUser()
     {
         // The documented exemption. It is worth pinning because it is the one caller for whom
         // every check below is skipped, so a bug that inverted the exemption would lock out the
         // break-glass identity rather than opening a hole -- and nothing else would notice.
-        var target = new Admin
+        var target = new User
         {
             Id = TargetId,
             TenantId = TenantA,
             IsActive = true,
             IsAccountActivated = true,
-            IsSuperAdmin = true,
+            IsSuperUser = true,
             Email = "target@example.test",
             Username = "target",
             PasswordHash = "x",
         };
 
-        var systemAdmin = FakeCurrentUser
-            .SystemProtectedAdmin()
+        var systemUser = FakeCurrentUser
+            .SystemProtectedUser()
             .WithId(CallerId)
             .ForTenant(TenantA);
 
         var (handler, permissionCache) = BuildImpersonateHandler(
-            systemAdmin,
+            systemUser,
             target,
             TokenDataFor(target, permissions: ["everything.everywhere"])
         );
@@ -261,11 +261,11 @@ public sealed class PrivilegeEscalationRefusalTests
             .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
-            .WithPermissions("admins.assign_role");
+            .WithPermissions("users.assign_role");
 
         var (handler, unitOfWork) = BuildAssignRoleHandler(
             caller,
-            TargetAdmin(),
+            TargetUser(),
             role,
             callerWithRoles: null
         );
@@ -285,10 +285,10 @@ public sealed class PrivilegeEscalationRefusalTests
     }
 
     [Fact]
-    public async Task AssignRole_ShouldReachPastThePriorityCeiling_ForTheSystemProtectedAdmin()
+    public async Task AssignRole_ShouldReachPastThePriorityCeiling_ForTheSystemProtectedUser()
     {
         // The exemption, same shape as impersonation's. The whole escalation block is skipped for
-        // the system protected admin, so this is the positive control that separates "the ceiling
+        // the system protected user, so this is the positive control that separates "the ceiling
         // works" from "this handler refuses everyone".
         var role = new Role
         {
@@ -300,14 +300,14 @@ public sealed class PrivilegeEscalationRefusalTests
             Priority = 10,
         };
 
-        var systemAdmin = FakeCurrentUser
-            .SystemProtectedAdmin()
+        var systemUser = FakeCurrentUser
+            .SystemProtectedUser()
             .WithId(CallerId)
             .ForTenant(TenantA);
 
         var (handler, _) = BuildAssignRoleHandler(
-            systemAdmin,
-            TargetAdmin(),
+            systemUser,
+            TargetUser(),
             role,
             callerWithRoles: null
         );
@@ -323,14 +323,14 @@ public sealed class PrivilegeEscalationRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(ImpersonateUserCommandHandler),
-        "Personal Access Token callers cannot impersonate admins even when SystemProtectedAdmin is set"
+        "Personal Access Token callers cannot impersonate users even when SystemProtectedUser is set"
     )]
     public async Task Impersonate_ShouldRefuse_WhenCallerUsesPersonalAccessToken()
     {
         var target = ActiveTargetInTenantA();
         var patCaller = Substitute.For<ICurrentUser>();
         patCaller.IsAuthenticated.Returns(true);
-        patCaller.IsSystemProtectedAdmin.Returns(true);
+        patCaller.IsSystemProtectedUser.Returns(true);
         patCaller.IsPersonalAccessToken.Returns(true);
         patCaller.Id.Returns(CallerId);
         patCaller.TenantId.Returns(TenantA);
@@ -349,20 +349,20 @@ public sealed class PrivilegeEscalationRefusalTests
 
     // ── Fixtures ────────────────────────────────────────────────────────────────
 
-    private static Admin ActiveTargetInTenantA() =>
+    private static User ActiveTargetInTenantA() =>
         new()
         {
             Id = TargetId,
             TenantId = TenantA,
             IsActive = true,
             IsAccountActivated = true,
-            IsSuperAdmin = false,
+            IsSuperUser = false,
             Email = "target@example.test",
             Username = "target",
             PasswordHash = "x",
         };
 
-    private static Admin TargetAdmin() =>
+    private static User TargetUser() =>
         new()
         {
             Id = TargetId,
@@ -381,7 +381,7 @@ public sealed class PrivilegeEscalationRefusalTests
     /// be isolated one at a time.
     /// </summary>
     private static TokenGenerationModel TokenDataFor(
-        Admin target,
+        User target,
         List<string>? permissions = null,
         Dictionary<string, List<string>>? restrictedFields = null
     ) =>
@@ -392,24 +392,24 @@ public sealed class PrivilegeEscalationRefusalTests
             HierarchyPath: null,
             RestrictedFields: restrictedFields ?? [],
             PermissionScopes: [],
-            IsSystemProtectedAdmin: false
+            IsSystemProtectedUser: false
         );
 
     private (
         ImpersonateUserCommandHandler Handler,
-        IAdminPermissionCache PermissionCache
-    ) BuildImpersonateHandler(ICurrentUser caller, Admin target, TokenGenerationModel tokenData)
+        IUserPermissionCache PermissionCache
+    ) BuildImpersonateHandler(ICurrentUser caller, User target, TokenGenerationModel tokenData)
     {
-        var admins = Substitute.For<IUserRepository>();
-        admins.GetWithRolesAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
+        var users = Substitute.For<IUserRepository>();
+        users.GetWithRolesAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
 
         var security = Substitute.For<IUserSecurityService>();
         security.ExtractTokenData(target).Returns(tokenData);
 
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
+        var permissionCache = Substitute.For<IUserPermissionCache>();
 
         var handler = new ImpersonateUserCommandHandler(
-            admins,
+            users,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
             _enc,
@@ -428,11 +428,11 @@ public sealed class PrivilegeEscalationRefusalTests
     private (
         AssignRoleToUserCommandHandler Handler,
         IIdentityUnitOfWork UnitOfWork
-    ) BuildAssignRoleHandler(ICurrentUser caller, Admin target, Role role, Admin? callerWithRoles)
+    ) BuildAssignRoleHandler(ICurrentUser caller, User target, Role role, User? callerWithRoles)
     {
-        var admins = Substitute.For<IUserRepository>();
-        admins.GetByIdAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
-        admins.GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>()).Returns(callerWithRoles);
+        var users = Substitute.For<IUserRepository>();
+        users.GetByIdAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
+        users.GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>()).Returns(callerWithRoles);
 
         var roles = Substitute.For<IRoleRepository>();
         roles.GetByIdAsync(role.Id, Arg.Any<CancellationToken>()).Returns(role);
@@ -440,7 +440,7 @@ public sealed class PrivilegeEscalationRefusalTests
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
 
         var handler = new AssignRoleToUserCommandHandler(
-            admins,
+            users,
             roles,
             Substitute.For<ITenantRepository>(),
             _enc,
@@ -448,7 +448,7 @@ public sealed class PrivilegeEscalationRefusalTests
             Substitute.For<IDataScopeService>(),
             unitOfWork,
             Substitute.For<IRoleAuditService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             _l
         );
 

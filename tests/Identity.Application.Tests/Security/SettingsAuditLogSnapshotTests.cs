@@ -30,7 +30,7 @@ public sealed class SettingsAuditLogSnapshotTests
     [Fact]
     public void BuildSanitizedEntitySnapshot_ExcludesAuditRedactedAndSecretProperties()
     {
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
@@ -41,12 +41,12 @@ public sealed class SettingsAuditLogSnapshotTests
             PasswordHash = "$2a$11$super-secret-bcrypt-hash",
             TwoFactorSecret = "JBSWY3DPEHPK3PXP",
             BackupCodesJson = "[\"111111\",\"222222\"]",
-            AdminSettingsJson =
+            UserSettingsJson =
                 "{\"theme\":\"dark\",\"apiKey\":\"sk_live_should_redact\",\"webhookSecret\":\"whsec_999\"}",
             IsActive = true,
         };
 
-        var snapshot = SettingsAuditSnapshotHelper.BuildSanitizedEntitySnapshot(admin);
+        var snapshot = SettingsAuditSnapshotHelper.BuildSanitizedEntitySnapshot(user);
 
         snapshot.Should().Contain("\"IsActive\":true");
         snapshot.Should().NotContain("security.auditor");
@@ -61,7 +61,7 @@ public sealed class SettingsAuditLogSnapshotTests
         var tenantSettings = new TenantSettings
         {
             Id = Guid.NewGuid(),
-            TenantId = admin.TenantId!.Value,
+            TenantId = user.TenantId!.Value,
             CompanyName = "Al-Ahly SC",
             PasswordMinLength = 12,
             PasswordRequireUppercase = true,
@@ -88,7 +88,7 @@ public sealed class SettingsAuditLogSnapshotTests
     public async Task PublishTenantBrandingCommandHandler_WritesSanitizedBeforeAndAfterSnapshots()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenant = new Tenant
         {
             Id = tenantId,
@@ -124,7 +124,7 @@ public sealed class SettingsAuditLogSnapshotTests
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(tenantId)
-            .WithId(adminId)
+            .WithId(userId)
             .WithPermissions("tenants.update");
 
         var handler = new PublishTenantBrandingCommandHandler(
@@ -182,7 +182,7 @@ public sealed class SettingsAuditLogSnapshotTests
     public async Task ResetBrandingToDefaultCommandHandler_CapturesPreviousDraftsBeforeResetting_ForTenantAndSystem()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenant = new Tenant
         {
             Id = tenantId,
@@ -227,7 +227,7 @@ public sealed class SettingsAuditLogSnapshotTests
         var tenantCaller = FakeCurrentUser
             .Authenticated()
             .ForTenant(tenantId)
-            .WithId(adminId)
+            .WithId(userId)
             .WithPermissions("tenants.update");
         var handler = new ResetBrandingToDefaultCommandHandler(
             tenantRepo,
@@ -244,9 +244,9 @@ public sealed class SettingsAuditLogSnapshotTests
         tenantReset.IsSuccess.Should().BeTrue();
 
         var systemCaller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .ForTenant(null)
-            .WithId(adminId)
+            .WithId(userId)
             .WithPermissions("system_settings.update");
         var systemHandler = new ResetBrandingToDefaultCommandHandler(
             tenantRepo,
@@ -280,7 +280,7 @@ public sealed class SettingsAuditLogSnapshotTests
     public async Task DiscardDraftBrandingCommandHandler_RecordsAllClearedDraftFields_ForTenantAndSystem()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenant = new Tenant
         {
             Id = tenantId,
@@ -329,7 +329,7 @@ public sealed class SettingsAuditLogSnapshotTests
             FakeCurrentUser
                 .Authenticated()
                 .ForTenant(tenantId)
-                .WithId(adminId)
+                .WithId(userId)
                 .WithPermissions("tenants.update"),
             CreateLocalizer()
         );
@@ -347,9 +347,9 @@ public sealed class SettingsAuditLogSnapshotTests
             customRepo,
             uow,
             FakeCurrentUser
-                .SystemProtectedAdmin()
+                .SystemProtectedUser()
                 .ForTenant(null)
-                .WithId(adminId)
+                .WithId(userId)
                 .WithPermissions("system_settings.update"),
             CreateLocalizer()
         );
@@ -392,7 +392,7 @@ public sealed class SettingsAuditLogSnapshotTests
     public async Task ToggleSafeModeCommandHandler_LogsRealBeforeAndAfterSafeModeSnapshots()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenant = new Tenant
         {
             Id = tenantId,
@@ -429,9 +429,9 @@ public sealed class SettingsAuditLogSnapshotTests
             idEncryption,
             uow,
             FakeCurrentUser
-                .SystemProtectedAdmin()
+                .SystemProtectedUser()
                 .ForTenant(null)
-                .WithId(adminId)
+                .WithId(userId)
                 .WithPermissions("system_settings.update"),
             CreateLocalizer()
         );
@@ -456,7 +456,7 @@ public sealed class SettingsAuditLogSnapshotTests
     public async Task RollbackTenantSettingsCommandHandler_RestoresBothStructuredAndLegacySnapshotsAndLogsAudit()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenant = new Tenant
         {
             Id = tenantId,
@@ -487,7 +487,7 @@ public sealed class SettingsAuditLogSnapshotTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            ChangedByUserId = adminId,
+            ChangedByUserId = userId,
             ChangeType = "publish",
             PreviousValueJson = structuredPrevious,
             NewValueJson = "{}",
@@ -511,7 +511,7 @@ public sealed class SettingsAuditLogSnapshotTests
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    ChangedByUserId = adminId,
+                    ChangedByUserId = userId,
                     ChangeType = "publish",
                     PreviousValueJson = "{\"primaryColor\":\"#223344\"}",
                     VersionNumber = 2,
@@ -531,7 +531,7 @@ public sealed class SettingsAuditLogSnapshotTests
             FakeCurrentUser
                 .Authenticated()
                 .ForTenant(tenantId)
-                .WithId(adminId)
+                .WithId(userId)
                 .WithPermissions("tenants.update"),
             CreateLocalizer()
         );
@@ -564,7 +564,7 @@ public sealed class SettingsAuditLogSnapshotTests
     public async Task PublishAndRollback_PreserveAuthPagesPasswordRoutesAndUiCopy_WhileRedactingEmbeddedSecrets()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var authPagesDraft =
             "{\"pages\":{\"forgot-password\":{\"headline\":\"Reset Password\",\"passwordLabel\":\"Work Email\",\"passwordPlaceholder\":\"name@club.com\"},\"reset-password\":{\"headline\":\"Choose New Password\",\"clientSecret\":\"raw_secret_123\"},\"force-change-password\":{\"title\":\"Update Password\"},\"verify-2fa\":{\"title\":\"Enter 2FA Code\",\"twoFactorSecret\":\"JBSWY3DPEHPK3PXP\"}}}";
 
@@ -606,7 +606,7 @@ public sealed class SettingsAuditLogSnapshotTests
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(tenantId)
-            .WithId(adminId)
+            .WithId(userId)
             .WithPermissions("tenants.update");
 
         var publishHandler = new PublishTenantBrandingCommandHandler(

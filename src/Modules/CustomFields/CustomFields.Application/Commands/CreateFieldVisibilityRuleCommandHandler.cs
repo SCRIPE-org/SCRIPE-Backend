@@ -91,12 +91,12 @@ public sealed class CreateFieldVisibilityRuleCommandHandler
         // ── Ruling R2a: a field with no Published FieldVersion cannot carry rules ────────────────
         //
         // Rules hang off FieldVersion, and only two code paths ever create one: the create-custom-field
-        // handler (always, for new fields) and a manual super-admin backfill. NOTHING self-heals a
+        // handler (always, for new fields) and a manual super-user backfill. NOTHING self-heals a
         // missing twin -- the repair command explicitly counts them as skipped rather than creating
         // them -- so a field predating the versioning tables may genuinely have none.
         //
         // REFUSED rather than tolerated, and that is the whole point. Every consumer treats a missing
-        // version as "skip", so a rule stored against nothing would look configured in the admin UI and
+        // version as "skip", so a rule stored against nothing would look configured in the user UI and
         // enforce nothing at all. For a feature whose entire job is hiding, silent non-enforcement is
         // the worst available failure. The message names the backfill so the operator can act.
         var versions = await _fieldVersions.GetByDefinitionIdsAsync([target.Id], ct);
@@ -150,8 +150,8 @@ public sealed class CreateFieldVisibilityRuleCommandHandler
                         !_currentUser.TenantId.HasValue
                         && twin.TenantId is null
                         && (
-                            _currentUser.IsSystemProtectedAdmin
-                            || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                            _currentUser.IsSystemProtectedUser
+                            || (_currentUser.IsSuperUser && _currentUser.ClaimTenantId is null)
                         )
                     )
                 )

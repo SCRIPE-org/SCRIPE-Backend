@@ -21,7 +21,7 @@ using DomainUser = Identity.Domain.Entities.User;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Partial implementation of <see cref="AdminLoginCommandHandler"/>.
+/// Partial implementation of <see cref="UserLoginCommandHandler"/>.
 /// </summary>
 public sealed partial class UserLoginCommandHandler
 {
@@ -30,8 +30,8 @@ public sealed partial class UserLoginCommandHandler
     /// and constructs the final <see cref="TokenResponse"/>.
     /// </summary>
     private async Task<Result<TokenResponse>> BuildAuthenticatedTokenResponseAsync(
-        DomainUser admin,
-        DomainUser adminWithRoles,
+        DomainUser user,
+        DomainUser userWithRoles,
         TokenGenerationModel tokenData,
         UserLoginCommand request,
         string accessToken,
@@ -57,15 +57,15 @@ public sealed partial class UserLoginCommandHandler
                 TaskContinuationOptions.OnlyOnFaulted
             );
 
-        // Enrich login response with subscription status for tenant admins
+        // Enrich login response with subscription status for tenant users
         string? subscriptionStatus = null;
         string? gracePhase = null;
         string? editionName = null;
 
-        if (admin.TenantId.HasValue)
+        if (user.TenantId.HasValue)
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value,
+                user.TenantId.Value,
                 ct
             );
             if (subInfo != null)
@@ -76,9 +76,9 @@ public sealed partial class UserLoginCommandHandler
             }
         }
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(adminWithRoles);
+        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(userWithRoles);
 
-        // Keep DefaultRedirectPath uniform across all interactive Admin auth channels;
+        // Keep DefaultRedirectPath uniform across all interactive User auth channels;
         // actual 6-tier post-login landing is resolved cleanly by GET /api/v1/menus/navigation.
         const string defaultRedirectPath = "/";
 
@@ -86,7 +86,7 @@ public sealed partial class UserLoginCommandHandler
         if (totalSw.ElapsedMilliseconds > 2000)
         {
             _logger.LogWarning(
-                "Admin login took abnormally long: {TotalMs}ms (DB: {DbMs}ms, Pwd: {PwdMs}ms, Token: {TokenMs}ms) for identifier {Identifier}",
+                "User login took abnormally long: {TotalMs}ms (DB: {DbMs}ms, Pwd: {PwdMs}ms, Token: {TokenMs}ms) for identifier {Identifier}",
                 totalSw.ElapsedMilliseconds,
                 dbQueryMs,
                 pwdHashMs,
@@ -107,7 +107,7 @@ public sealed partial class UserLoginCommandHandler
             RefreshToken: refreshTokenValue,
             ExpiresAt: expiresAt,
             StaySignedIn: request.StaySignedIn,
-            MustChangePassword: admin.MustChangePassword,
+            MustChangePassword: user.MustChangePassword,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,
             EditionName: editionName,
@@ -146,7 +146,7 @@ public sealed partial class UserLoginCommandHandler
     // response the caller is waiting on, so errors are caught and logged, not thrown.
     // ─────────────────────────────────────────────────────────────────────────
     private async Task SendLockoutAlertAsync(
-        DomainUser admin,
+        DomainUser user,
         int lockoutMinutes,
         CancellationToken ct
     )
@@ -156,15 +156,15 @@ public sealed partial class UserLoginCommandHandler
             await _emailSender
                 .ForRole(EmailSenderRole.Auth)
                 .SendTemplatedEmailAsync(
-                    admin.Email,
+                    user.Email,
                     "SecurityAlert",
                     new Dictionary<string, string>
                     {
-                        { "UserName", admin.FirstName ?? admin.Username },
+                        { "UserName", user.FirstName ?? user.Username },
                         {
                             "AlertReason",
                             $"Your account was temporarily locked after several failed sign-in attempts. "
-                                + $"It will unlock automatically in {lockoutMinutes} minutes, at {admin.LockoutEnd:f} UTC."
+                                + $"It will unlock automatically in {lockoutMinutes} minutes, at {user.LockoutEnd:f} UTC."
                         },
                     },
                     ct
@@ -174,8 +174,8 @@ public sealed partial class UserLoginCommandHandler
         {
             _logger.LogError(
                 ex,
-                "Failed to send lockout security alert email for admin {AdminId}",
-                admin.Id
+                "Failed to send lockout security alert email for user {UserId}",
+                user.Id
             );
         }
     }

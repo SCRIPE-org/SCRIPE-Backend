@@ -5,7 +5,7 @@ namespace Entitlements.Application.Tests;
 
 /// <summary>
 /// Ensures <c>Identity.Users.MaxPerTenant</c> display labels seeded by <c>EditionSeeder</c>
-/// reflect operational user terminology in both English and Arabic rather than legacy admin copy.
+/// reflect operational user terminology in both English and Arabic rather than legacy user copy.
 /// </summary>
 public sealed partial class OperationalUserEditionLabelTests
 {

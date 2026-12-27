@@ -90,7 +90,7 @@ public sealed class IdentityProviderIsolationAndPolicyTests
             TokenEndpoint = "https://oauth2.googleapis.com/token",
             ClientId = "global-cid",
             IsActive = true,
-            EnabledForAdmins = true,
+            EnabledForOperationalUsers = true,
             EnabledForCustomerAccounts = true,
             TenantId = null,
         };
@@ -104,7 +104,7 @@ public sealed class IdentityProviderIsolationAndPolicyTests
             TokenEndpoint = "https://ahly.okta.com/token",
             ClientId = "ahly-cid",
             IsActive = true,
-            EnabledForAdmins = true,
+            EnabledForOperationalUsers = true,
             EnabledForCustomerAccounts = true,
             TenantId = tenantB.Id,
         };
@@ -121,7 +121,7 @@ public sealed class IdentityProviderIsolationAndPolicyTests
                 DateTimeOffset.UtcNow.AddDays(30)
             ),
             IsActive = true,
-            EnabledForAdmins = true,
+            EnabledForOperationalUsers = true,
             TenantId = null,
         };
 

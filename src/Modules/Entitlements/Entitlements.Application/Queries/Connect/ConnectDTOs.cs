@@ -54,7 +54,7 @@ public sealed record ConnectAccountListResponse(
 public sealed record CommissionResponse(
     string Id,
     string TenantId,
-    string? UserSubscriptionId,
+    string? CustomerAccountSubscriptionId,
     string StripePaymentIntentId,
     decimal GrossAmount,
     decimal CommissionAmount,

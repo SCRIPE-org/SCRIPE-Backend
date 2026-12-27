@@ -92,7 +92,7 @@ public sealed partial class RlsEndToEndHttpAcceptanceTests
         (
             await idMig
                 .Users.IgnoreQueryFilters()
-                .AnyAsync(a => a.Username == InternalTenantConstants.PlatformSuperAdminUsername)
+                .AnyAsync(a => a.Username == InternalTenantConstants.PlatformSuperUsername)
         )
             .Should()
             .BeTrue();
@@ -115,12 +115,12 @@ public sealed partial class RlsEndToEndHttpAcceptanceTests
             .Should()
             .Be(InternalTenantConstants.ScripeTenantName);
 
-        // 2. Invalid password attempt on scripeadmin writes lockout/failed-login telemetry under Enforce RLS without 500/42501.
+        // 2. Invalid password attempt on scripe_admin writes lockout/failed-login telemetry under Enforce RLS without 500/42501.
         using var invalidReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/user/login");
         RlsDualRoleHttpWebApplicationFactory.AddMutationSecurityHeaders(invalidReq);
         invalidReq.Content = JsonContent.Create(
             new UserLoginRequest(
-                Identifier: InternalTenantConstants.ScripeTenantAdminUsername,
+                Identifier: InternalTenantConstants.ScripeTenantUsername,
                 Password: "WrongPassword!999",
                 TenantId: null,
                 DeviceInfo: "rls-e2e-invalid"
@@ -129,8 +129,8 @@ public sealed partial class RlsEndToEndHttpAcceptanceTests
         var invalidResp = await client.SendAsync(invalidReq);
         invalidResp.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
-        // 3. Valid SuperAdmin session (ForceChangePassword + HttpOnly refresh cookie) + token refresh!
-        var session = await _hostFactory.EnsureAuthenticatedSuperAdminAsync();
+        // 3. Valid SuperUser session (ForceChangePassword + HttpOnly refresh cookie) + token refresh!
+        var session = await _hostFactory.EnsureAuthenticatedSuperUserAsync();
         session.AccessToken.Should().NotBeNullOrWhiteSpace();
         session.RefreshToken.Should().NotBeNullOrWhiteSpace();
 
@@ -157,10 +157,10 @@ public sealed partial class RlsEndToEndHttpAcceptanceTests
     }
 
     [RlsPostgreSqlFact]
-    public async Task SuperAdmin_TenantContextDrillDown_FeatureCacheColdMiss_AndAuditLogs_PersistEndToEnd()
+    public async Task SuperUser_TenantContextDrillDown_FeatureCacheColdMiss_AndAuditLogs_PersistEndToEnd()
     {
         var client = _hostFactory.ApiClient!;
-        var session = await _hostFactory.EnsureAuthenticatedSuperAdminAsync();
+        var session = await _hostFactory.EnsureAuthenticatedSuperUserAsync();
 
         Guid scripeTenantId;
         await using (var idMig = _dbFixture.CreateMigratorContext<PostgreSqlIdentityDbContext>())
@@ -185,7 +185,7 @@ public sealed partial class RlsEndToEndHttpAcceptanceTests
             enabled.Should().BeTrue();
         }
 
-        // Zero standing privilege: ungranted Platform SuperAdmin X-Tenant-Context MUST return 403 Forbidden.
+        // Zero standing privilege: ungranted Platform SuperUser X-Tenant-Context MUST return 403 Forbidden.
         using (
             var deniedReq = new HttpRequestMessage(
                 HttpMethod.Get,
@@ -202,7 +202,7 @@ public sealed partial class RlsEndToEndHttpAcceptanceTests
             deniedResp.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 
-        await _hostFactory.EnsureSuperAdminTenantContextGrantAsync(_dbFixture, scripeTenantId);
+        await _hostFactory.EnsureSuperUserTenantContextGrantAsync(_dbFixture, scripeTenantId);
 
         using (
             var featReq = new HttpRequestMessage(

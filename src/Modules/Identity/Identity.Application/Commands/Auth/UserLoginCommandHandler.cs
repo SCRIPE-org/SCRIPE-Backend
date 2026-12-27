@@ -21,19 +21,19 @@ using DomainUser = Identity.Domain.Entities.User;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for admin login command.
+/// Handler for user login command.
 /// Generates a lean JWT token and primes the server-side permission cache.
 ///
 /// MULTI-WORKSPACE FLOW:
 ///   Case A — Tenant-scoped login (tenantId provided in request):
-///     Strict domain isolation. Only the admin belonging to that exact tenant is found.
+///     Strict domain isolation. Only the user belonging to that exact tenant is found.
 ///
-///   Case A' — Platform admin explicit selection (IsPlatformAdmin = true):
-///     User chose the Platform Administration workspace from the picker.
-///     Lookup by identifier with TenantId = null → authenticates as platform admin.
+///   Case A' — Platform user explicit selection (IsPlatformUser = true):
+///     User chose the Platform Management workspace from the picker.
+///     Lookup by identifier with TenantId = null → authenticates as platform user.
 ///     Prevents the workspace picker infinite loop.
 ///
-///   Case B — Platform login (no tenantId, not isPlatformAdmin):
+///   Case B — Platform login (no tenantId, not isPlatformUser):
 ///   Case B — Credentials-first discovery (no tenantId provided):
 ///     Finds all workspaces for the given identifier (email or username).
 ///     If multiple workspaces exist, validates password against all and returns
@@ -43,13 +43,13 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class UserLoginCommandHandler
     : IRequestHandler<UserLoginCommand, Result<TokenResponse>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IUserSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserSecurityService _userSecurityService;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly IIdEncryptionService _idEncryption;
     private readonly SecurityOptions _securityOptions;
     private readonly IAuditService _auditService;
@@ -67,16 +67,16 @@ public sealed partial class UserLoginCommandHandler
     private readonly IAuthOriginPolicyEvaluator? _authOriginPolicyEvaluator;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="AdminLoginCommandHandler"/> class.
+    /// Initializes a new instance of the <see cref="UserLoginCommandHandler"/> class.
     /// </summary>
     public UserLoginCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IPasswordHasher passwordHasher,
         IIdentityUnitOfWork unitOfWork,
-        IUserSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
+        IUserSecurityService userSecurityService,
+        IUserPermissionCache permissionCache,
         IIdEncryptionService idEncryption,
         IOptions<SecurityOptions> securityOptions,
         IAuditService auditService,
@@ -97,12 +97,12 @@ public sealed partial class UserLoginCommandHandler
         IAuthOriginPolicyEvaluator? authOriginPolicyEvaluator = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
         _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
-        _adminSecurityService = adminSecurityService;
+        _userSecurityService = userSecurityService;
         _permissionCache = permissionCache;
         _idEncryption = idEncryption;
         _securityOptions = securityOptions.Value;
@@ -125,7 +125,7 @@ public sealed partial class UserLoginCommandHandler
     }
 
     /// <summary>
-    /// Handles the admin login operation.
+    /// Handles the user login operation.
     /// </summary>
     public async Task<Result<TokenResponse>> Handle(UserLoginCommand request, CancellationToken ct)
     {
@@ -148,26 +148,26 @@ public sealed partial class UserLoginCommandHandler
                 requestedTenantId = null;
         }
 
-        // ─── CASE A': Platform admin explicit selection ─────────────────────────────
-        // User chose the Platform Administration workspace from the multi-workspace picker.
+        // ─── CASE A': Platform user explicit selection ─────────────────────────────
+        // User chose the Platform Management workspace from the multi-workspace picker.
         // Authenticate directly against platform (TenantId = null), bypassing CASE B.
         // This prevents the workspace picker infinite loop caused by tenantId=null
         // being misinterpreted as a new discovery request.
-        if (request.IsPlatformAdmin && !requestedTenantId.HasValue)
+        if (request.IsPlatformUser && !requestedTenantId.HasValue)
         {
             sw.Start();
-            var platformAdmin = await _adminRepository.GetByIdentifierForLoginAsync(
+            var platformUser = await _userRepository.GetByIdentifierForLoginAsync(
                 request.Identifier,
                 null,
                 ct
             );
             sw.Stop();
 
-            if (platformAdmin == null)
+            if (platformUser == null)
             {
                 if (_authOriginPolicyEvaluator is not null)
                 {
-                    var originErr = await _authOriginPolicyEvaluator.ValidateAdminLoginOriginAsync(
+                    var originErr = await _authOriginPolicyEvaluator.ValidateUserLoginOriginAsync(
                         request.RequestOrigin,
                         null,
                         null,
@@ -186,13 +186,13 @@ public sealed partial class UserLoginCommandHandler
                 return await FailWithDummyPasswordVerifyAsync(
                     request.Identifier,
                     request.Password,
-                    "Platform admin not found when explicitly selected",
+                    "Platform user not found when explicitly selected",
                     ct
                 );
             }
 
-            return await AuthenticateSingleAdminAsync(
-                platformAdmin,
+            return await AuthenticateSingleUserAsync(
+                platformUser,
                 request,
                 sw.ElapsedMilliseconds,
                 totalSw,
@@ -201,18 +201,18 @@ public sealed partial class UserLoginCommandHandler
         }
 
         // ─── CASE A: Tenant-scoped login (/login?_tenant=X or tenant subdomain) ───
-        // Strict domain isolation: only match admin in that exact tenant.
+        // Strict domain isolation: only match user in that exact tenant.
         if (requestedTenantId.HasValue)
         {
             sw.Start();
-            var admin = await _adminRepository.GetByIdentifierForLoginAsync(
+            var user = await _userRepository.GetByIdentifierForLoginAsync(
                 request.Identifier,
                 requestedTenantId,
                 ct
             );
             sw.Stop();
 
-            if (admin == null)
+            if (user == null)
             {
                 return await FailWithDummyPasswordVerifyAsync(
                     request.Identifier,
@@ -222,8 +222,8 @@ public sealed partial class UserLoginCommandHandler
                 );
             }
 
-            return await AuthenticateSingleAdminAsync(
-                admin,
+            return await AuthenticateSingleUserAsync(
+                user,
                 request,
                 sw.ElapsedMilliseconds,
                 totalSw,
@@ -235,7 +235,7 @@ public sealed partial class UserLoginCommandHandler
         //
         // Industry-standard credentials-first discovery:
         //   • Email   → cross-tenant discovery (may match platform + multiple tenants)
-        //   • Username → platform admin lookup ONLY (usernames are tenant-unique by design)
+        //   • Username → platform user lookup ONLY (usernames are tenant-unique by design)
         //
         // Password is validated against ALL matches. Only workspaces where the
         // password is correct are presented in the picker. This handles the real-world
@@ -247,22 +247,22 @@ public sealed partial class UserLoginCommandHandler
         {
             // ── CASE B-USERNAME: Platform-domain username lookup ──────────────────
             // Usernames cannot be discovered cross-tenant, so we only look up
-            // the platform admin (TenantId = null). Tenant admins must use their
+            // the platform user (TenantId = null). Tenant users must use their
             // tenant domain (?_tenant=CODE) to log in with a username, or they
             // must use their email on the platform login page.
             sw.Start();
-            var platformAdmin = await _adminRepository.GetByIdentifierForLoginAsync(
+            var platformUser = await _userRepository.GetByIdentifierForLoginAsync(
                 request.Identifier,
                 null,
                 ct
             );
             sw.Stop();
 
-            if (platformAdmin == null)
+            if (platformUser == null)
             {
                 if (_authOriginPolicyEvaluator is not null)
                 {
-                    var originErr = await _authOriginPolicyEvaluator.ValidateAdminLoginOriginAsync(
+                    var originErr = await _authOriginPolicyEvaluator.ValidateUserLoginOriginAsync(
                         request.RequestOrigin,
                         null,
                         null,
@@ -281,13 +281,13 @@ public sealed partial class UserLoginCommandHandler
                 return await FailWithDummyPasswordVerifyAsync(
                     request.Identifier,
                     request.Password,
-                    "Platform admin not found by username — use email or log in via tenant domain",
+                    "Platform user not found by username — use email or log in via tenant domain",
                     ct
                 );
             }
 
-            return await AuthenticateSingleAdminAsync(
-                platformAdmin,
+            return await AuthenticateSingleUserAsync(
+                platformUser,
                 request,
                 sw.ElapsedMilliseconds,
                 totalSw,

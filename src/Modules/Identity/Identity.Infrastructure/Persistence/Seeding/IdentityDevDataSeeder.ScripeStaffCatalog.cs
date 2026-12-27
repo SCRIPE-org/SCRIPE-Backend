@@ -9,7 +9,7 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 public partial class IdentityDevDataSeeder
 {
     private sealed record ScripeInternalStaffAccountSpec(
-        Guid AdminId,
+        Guid UserId,
         string Username,
         string Email,
         string FirstName,
@@ -69,7 +69,7 @@ public partial class IdentityDevDataSeeder
                 ["GRP_SCRIPE_DATA_INT"]
             ),
             new(
-                DevSeedConstants.GetScripeCrmManagerAdminId(scripeTenantId),
+                DevSeedConstants.GetScripeCrmManagerUserId(scripeTenantId),
                 "scripe_crm_manager",
                 "sales.director@scripe-dev.local",
                 "Karim",
@@ -102,7 +102,7 @@ public partial class IdentityDevDataSeeder
                 ["GRP_SCRIPE_HR"]
             ),
             new(
-                DevSeedConstants.GetScripeVenueOpsAdminId(scripeTenantId),
+                DevSeedConstants.GetScripeVenueOpsUserId(scripeTenantId),
                 "scripe_venue_ops",
                 "demo.ops@scripe-dev.local",
                 "Mostafa",
@@ -113,7 +113,7 @@ public partial class IdentityDevDataSeeder
                 ["GRP_SCRIPE_DEMO"]
             ),
             new(
-                DevSeedConstants.GetScripeCrmSalesRepAdminId(scripeTenantId),
+                DevSeedConstants.GetScripeCrmSalesRepUserId(scripeTenantId),
                 "scripe_crm_rep",
                 "account.exec@scripe-dev.local",
                 "Nourhan",
@@ -260,7 +260,7 @@ public partial class IdentityDevDataSeeder
         new(
             DevSeedConstants.CreateDeterministicGuid(
                 scripeTenantId,
-                $"ScripeStaffAdmin:{username}",
+                $"ScripeStaffUser:{username}",
                 1
             ),
             username,

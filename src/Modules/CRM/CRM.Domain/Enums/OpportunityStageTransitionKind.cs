@@ -11,10 +11,10 @@ public enum OpportunityStageTransitionKind
     /// <summary>Normal sequential progression to adjacent forward stage (PD-2).</summary>
     AdjacentForward = 1,
 
-    /// <summary>Administrative override skipping intermediate stages forward.</summary>
+    /// <summary>Operational override skipping intermediate stages forward.</summary>
     OverrideSkipForward = 2,
 
-    /// <summary>Administrative override moving backward to earlier stage.</summary>
+    /// <summary>Operational override moving backward to earlier stage.</summary>
     OverrideBackward = 3,
 
     /// <summary>Terminal outcome closing opportunity as won (PD-4).</summary>

@@ -9,6 +9,6 @@ namespace Identity.Application.Queries.GetOidcProfileClaims;
 /// </summary>
 public sealed record GetOidcProfileClaimsQuery(
     Guid UserId,
-    bool IsAdmin,
+    bool IsOperationalUser,
     IEnumerable<string> Scopes
 ) : IQuery<Result<OidcProfileDto>>, IPreAuthRlsRequest;

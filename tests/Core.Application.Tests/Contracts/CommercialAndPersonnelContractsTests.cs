@@ -294,7 +294,7 @@ public sealed class CommercialAndPersonnelContractsTests
     }
 
     [Fact]
-    public async Task CompositePersonnelDirectoryReader_UsesHrmsWhenEnabledAndFallsBackToPartyKernelOtherwise()
+    public async Task CompositePersonnelDirectoryReader_UsesHrmsWhenEnabledAndFallsBackToContactsOtherwise()
     {
         var tenantId = Guid.NewGuid();
         var personId = Guid.NewGuid();
@@ -320,17 +320,17 @@ public sealed class CommercialAndPersonnelContractsTests
         hrms.SearchActiveAsync(tenantId, "Coach", null, 50, Arg.Any<CancellationToken>())
             .Returns([]);
 
-        var partyKernel = Substitute.For<IPersonnelDirectorySource>();
-        partyKernel.Source.Returns(PersonnelSource.Contacts);
-        partyKernel.RequiredFeatureFlag.Returns((string?)null);
-        partyKernel
+        var contacts = Substitute.For<IPersonnelDirectorySource>();
+        contacts.Source.Returns(PersonnelSource.Contacts);
+        contacts.RequiredFeatureFlag.Returns((string?)null);
+        contacts
             .GetByIdAsync(tenantId, personId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
                     new PersonnelSummary(
                         personId,
                         tenantId,
-                        "Coach Party",
+                        "Coach Contact",
                         null,
                         true,
                         PersonnelSource.Contacts,
@@ -345,7 +345,7 @@ public sealed class CommercialAndPersonnelContractsTests
             .IsEnabledAsync(tenantId, "Hrms.Enabled", Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var reader = new CompositePersonnelDirectoryReader([partyKernel, hrms], featureChecker);
+        var reader = new CompositePersonnelDirectoryReader([contacts, hrms], featureChecker);
 
         var hrmsResult = await reader.GetByIdAsync(tenantId, personId);
         hrmsResult.IsSuccess.Should().BeTrue();

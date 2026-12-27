@@ -69,7 +69,7 @@ public sealed class SignupCheckoutCompletedEventHandler
         );
         if (session is null)
         {
-            // Not a self-service signup checkout (e.g., an admin payment link) — nothing to do.
+            // Not a self-service signup checkout (e.g., a user payment link) — nothing to do.
             _logger.LogDebug(
                 "SignupCheckoutCompletedEvent: no SignupSession for checkout {CheckoutSessionId} — skipping.",
                 notification.CheckoutSessionId
@@ -160,7 +160,7 @@ public sealed class SignupCheckoutCompletedEventHandler
 
             var data = new Dictionary<string, string>
             {
-                { "AdminName", sessionEmail.Split('@')[0] },
+                { "UserName", sessionEmail.Split('@')[0] },
                 { "TenantName", tenantName },
                 { "EditionName", string.Empty }, // Entitlements owns edition naming; generic label
                 { "Subdomain", subdomain },

@@ -25,14 +25,14 @@ public partial class IdentityDevDataSeeder
             superRole = new Role
             {
                 Id = Guid.NewGuid(),
-                NameEn = $"Super Admin - {tc.Code}",
+                NameEn = $"Super User - {tc.Code}",
                 NameAr = $"المدير الأعلى - {tc.Code}",
                 Code = superRoleCode,
                 DescriptionEn = "Full operational control within tenant",
                 DescriptionAr = "صلاحيات الإدارة الكاملة للمستأجر",
                 TenantId = tc.TenantId,
                 IsSystem = false,
-                IsTenantSuperAdmin = true,
+                IsTenantSuperUser = true,
                 IsDeletable = false,
                 IsActive = true,
                 Priority = 0,
@@ -42,7 +42,7 @@ public partial class IdentityDevDataSeeder
             await context.SaveChangesAsync(ct);
         }
 
-        // Assign all tenant-eligible permissions to Tenant Super Admin role (idempotently)
+        // Assign all tenant-eligible permissions to Tenant Super User role (idempotently)
         var existingSuperRolePerms = await context
             .RolePermissions.IgnoreQueryFilters()
             .Where(rp => rp.RoleId == superRole.Id)

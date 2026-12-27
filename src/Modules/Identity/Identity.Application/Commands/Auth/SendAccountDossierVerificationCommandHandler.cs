@@ -15,12 +15,12 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Generates and emails an <see cref="OtpPurpose.EmailVerification"/> code bound to the current
-/// administrator or to a validated destination email during dossier identity-change flows.
+/// operator or to a validated destination email during dossier identity-change flows.
 /// </summary>
 public sealed class SendAccountDossierVerificationCommandHandler
     : IRequestHandler<SendAccountDossierVerificationCommand, Result<OtpSendResponse>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;
     private readonly ILocalizer _l;
@@ -32,7 +32,7 @@ public sealed class SendAccountDossierVerificationCommandHandler
     /// Initializes a new instance of the <see cref="SendAccountDossierVerificationCommandHandler"/> class.
     /// </summary>
     public SendAccountDossierVerificationCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IOtpService otpService,
         IEmailSender emailSender,
         ILocalizer localizer,
@@ -41,7 +41,7 @@ public sealed class SendAccountDossierVerificationCommandHandler
         ISecurityPolicyService? securityPolicyService = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _otpService = otpService;
         _emailSender = emailSender;
         _l = localizer;
@@ -75,12 +75,12 @@ public sealed class SendAccountDossierVerificationCommandHandler
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
-        var admin =
-            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.UserId, ct)
-            ?? await _adminRepository.GetByIdAsync(request.UserId, ct);
-        if (admin is null || admin.IsDeleted || !admin.IsActive)
+        var user =
+            await _userRepository.GetByIdTrackedIgnoreFiltersAsync(request.UserId, ct)
+            ?? await _userRepository.GetByIdAsync(request.UserId, ct);
+        if (user is null || user.IsDeleted || !user.IsActive)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
         var isEmailMode = string.Equals(
@@ -115,22 +115,22 @@ public sealed class SendAccountDossierVerificationCommandHandler
                 );
             }
 
-            if (!string.Equals(rawTarget, admin.Email, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(rawTarget, user.Email, StringComparison.OrdinalIgnoreCase))
             {
-                var existing = await _adminRepository.GetByEmailAsync(
+                var existing = await _userRepository.GetByEmailAsync(
                     rawTarget,
-                    admin.TenantId,
+                    user.TenantId,
                     ct
                 );
                 if (
                     existing is not null
-                    && existing.Id != admin.Id
-                    && existing.TenantId == admin.TenantId
+                    && existing.Id != user.Id
+                    && existing.TenantId == user.TenantId
                 )
                 {
                     return Error.Conflict(
                         "Identity.EmailAlreadyExists",
-                        "That email address is already registered to another administrator in this workspace."
+                        "That email address is already registered to another operator in this workspace."
                     );
                 }
             }
@@ -139,15 +139,15 @@ public sealed class SendAccountDossierVerificationCommandHandler
         }
         else
         {
-            if (string.IsNullOrWhiteSpace(admin.Email))
+            if (string.IsNullOrWhiteSpace(user.Email))
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    "No primary email address is configured on this administrator account."
+                    "No primary email address is configured on this operator account."
                 );
             }
 
-            destinationEmail = admin.Email.Trim().ToLowerInvariant();
+            destinationEmail = user.Email.Trim().ToLowerInvariant();
         }
 
         var canSend = await _otpService.CanSendOtpAsync(
@@ -162,7 +162,7 @@ public sealed class SendAccountDossierVerificationCommandHandler
 
         var code = await _otpService.GenerateOtpAsync(
             customerAccountId: null,
-            adminId: admin.Id,
+            userId: user.Id,
             email: destinationEmail,
             phoneNumber: null,
             purpose: OtpPurpose.EmailVerification,
@@ -170,7 +170,7 @@ public sealed class SendAccountDossierVerificationCommandHandler
         );
 
         var policy = _securityPolicyService is not null
-            ? await _securityPolicyService.GetEffectivePolicyAsync(admin.TenantId, ct)
+            ? await _securityPolicyService.GetEffectivePolicyAsync(user.TenantId, ct)
             : null;
         var expiryMinutes = Math.Max(1, policy?.Verification.OtpExpirationMinutes ?? 10);
         var expiryText = expiryMinutes.ToString(CultureInfo.InvariantCulture);
@@ -185,7 +185,7 @@ public sealed class SendAccountDossierVerificationCommandHandler
                     new Dictionary<string, string>
                     {
                         { "Code", code },
-                        { "UserName", admin.FirstName ?? admin.Username },
+                        { "UserName", user.FirstName ?? user.Username },
                         { "ExpiresInMinutes", expiryText },
                         { "ExpiryMinutes", expiryText },
                     },
@@ -196,8 +196,8 @@ public sealed class SendAccountDossierVerificationCommandHandler
         {
             _logger.LogError(
                 ex,
-                "Failed to send dossier verification OTP email for admin {AdminId}.",
-                admin.Id
+                "Failed to send dossier verification OTP email for user {UserId}.",
+                user.Id
             );
             return Error.Problem(
                 "Email.DeliveryFailed",

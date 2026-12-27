@@ -53,7 +53,7 @@ public sealed class GetScopeGrantsQueryHandler
             return Error.Unauthorized();
         }
 
-        var grants = await _scopeGrants.GetActiveForAdminAsync(_currentUser.Id.Value, ct);
+        var grants = await _scopeGrants.GetActiveForUserAsync(_currentUser.Id.Value, ct);
         if (grants.Count == 0)
         {
             return Array.Empty<ScopeGrantResponse>();

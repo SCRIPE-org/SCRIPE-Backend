@@ -97,7 +97,7 @@ public sealed class CapabilityAvailabilityAndRetirementControllerTests
         );
         AssertGone(await controller.ReorderThemes(), "Theme.MarketplaceRetired", mediator);
 
-        typeof(ThemesController).GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull();
+        typeof(ThemesController).GetCustomAttribute<OperationalUserOnlyAttribute>().Should().NotBeNull();
         typeof(ThemesController)
             .GetMethod(nameof(ThemesController.ApplyTheme))!
             .GetCustomAttribute<PermissionRequiredAttribute>()!
@@ -178,8 +178,8 @@ public sealed class CapabilityAvailabilityAndRetirementControllerTests
         var featureChecker = Substitute.For<IFeatureChecker>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
-        currentUser.IsSuperAdmin.Returns(false);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSuperUser.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
 
         var localizer = Substitute.For<ILocalizer>();
         localizer["feature.notAvailable"].Returns("Feature unavailable");
@@ -226,7 +226,7 @@ public sealed class CapabilityAvailabilityAndRetirementControllerTests
     }
 
     [Fact]
-    public async Task UpdateMarketplaceCommissionRateCommand_ShouldEnforceMarketplaceEnabled_WithSuperAdminBypass()
+    public async Task UpdateMarketplaceCommissionRateCommand_ShouldEnforceMarketplaceEnabled_WithSuperUserBypass()
     {
         var command = new UpdateMarketplaceCommissionRateCommand(0.12m);
         ((IRequireFeature)command).RequiredFeatureName.Should().Be("Marketplace.Enabled");
@@ -249,8 +249,8 @@ public sealed class CapabilityAvailabilityAndRetirementControllerTests
 
         // Tenant with Marketplace.Enabled = false -> Forbidden
         currentUser.TenantId.Returns(tenantId);
-        currentUser.IsSuperAdmin.Returns(false);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSuperUser.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         featureChecker
             .IsEnabledAsync(tenantId, "Marketplace.Enabled", Arg.Any<CancellationToken>())
             .Returns(false);
@@ -263,7 +263,7 @@ public sealed class CapabilityAvailabilityAndRetirementControllerTests
         disabledRes.IsFailure.Should().BeTrue();
         disabledRes.Error.Type.Should().Be(ErrorType.Forbidden);
 
-        // Non-SuperAdmin platform caller without tenant context -> Forbidden
+        // Non-SuperUser platform caller without tenant context -> Forbidden
         currentUser.TenantId.Returns((Guid?)null);
         var missingTenantRes = await behavior.Handle(
             command,
@@ -273,14 +273,14 @@ public sealed class CapabilityAvailabilityAndRetirementControllerTests
         missingTenantRes.IsFailure.Should().BeTrue();
         missingTenantRes.Error.Type.Should().Be(ErrorType.Forbidden);
 
-        // Tenantless SuperAdmin -> bypasses tenant feature gate
-        currentUser.IsSuperAdmin.Returns(true);
-        var superAdminRes = await behavior.Handle(
+        // Tenantless SuperUser -> bypasses tenant feature gate
+        currentUser.IsSuperUser.Returns(true);
+        var superUserRes = await behavior.Handle(
             command,
             () => Task.FromResult(Result.Success()),
             CancellationToken.None
         );
-        superAdminRes.IsSuccess.Should().BeTrue();
+        superUserRes.IsSuccess.Should().BeTrue();
     }
 
     [Fact]

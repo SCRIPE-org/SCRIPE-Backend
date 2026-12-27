@@ -78,10 +78,10 @@ public sealed class SecurityHardeningContractTests
     }
 
     [Fact]
-    public void AppFinancialsController_ShouldHaveAdminOnly_AndQueriesShouldRequireMarketplaceFeature()
+    public void AppFinancialsController_ShouldHaveOperationalUserOnly_AndQueriesShouldRequireMarketplaceFeature()
     {
         typeof(AppFinancialsController)
-            .GetCustomAttribute<AdminOnlyAttribute>()
+            .GetCustomAttribute<OperationalUserOnlyAttribute>()
             .Should()
             .NotBeNull();
         ((IRequireFeature)new GetAppPurchasesQuery(1, 20, null))
@@ -145,7 +145,7 @@ public sealed class SecurityHardeningContractTests
             .GetCustomAttributes<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>(
                 inherit: true
             )
-            .Any(a => a.Policy == "PlatformAdminPolicy")
+            .Any(a => a.Policy == "PlatformUserPolicy")
             .Should()
             .BeTrue();
     }
@@ -251,7 +251,7 @@ public sealed class SecurityHardeningContractTests
                     new PermissionRequiredAttribute("contacts.create"),
                     new PermissionRequiredAttribute("organization-profiles.create")
                 ),
-                "Parties.CreateOrganization"
+                "Contacts.CreateOrganization"
             )
         );
 
@@ -281,7 +281,7 @@ public sealed class SecurityHardeningContractTests
     }
 
     [Fact]
-    public void NonCrmControllersAndBackfillEndpoints_ShouldDeclareExplicitResourceAndAdminOnlyGates()
+    public void NonCrmControllersAndBackfillEndpoints_ShouldDeclareExplicitResourceAndOperationalUserOnlyGates()
     {
         typeof(BranchesController)
             .GetCustomAttribute<ResourceAttribute>()
@@ -289,7 +289,7 @@ public sealed class SecurityHardeningContractTests
             .Be("branches");
         typeof(BranchesController)
             .GetMethod(nameof(BranchesController.BackfillSearchIndex))!
-            .GetCustomAttribute<AdminOnlyAttribute>()
+            .GetCustomAttribute<OperationalUserOnlyAttribute>()
             .Should()
             .NotBeNull();
 
@@ -301,7 +301,7 @@ public sealed class SecurityHardeningContractTests
             .GetMethod(
                 nameof(global::API.Controllers.Contacts.ContactsController.BackfillSearchIndex)
             )!
-            .GetCustomAttribute<AdminOnlyAttribute>()
+            .GetCustomAttribute<OperationalUserOnlyAttribute>()
             .Should()
             .NotBeNull();
         typeof(global::API.Controllers.Contacts.ContactsController)

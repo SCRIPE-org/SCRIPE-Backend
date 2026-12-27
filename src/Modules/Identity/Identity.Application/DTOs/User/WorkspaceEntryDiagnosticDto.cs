@@ -2,7 +2,7 @@ namespace Identity.Application.DTOs.User;
 
 /// <summary>
 /// Diagnostic breakdown of the effective start-page resolution for a single accessible workspace
-/// in an administrator's active context.
+/// in an operator's active context.
 /// </summary>
 public sealed record WorkspaceEntryDiagnosticDto(
     string WorkspaceKey,

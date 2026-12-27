@@ -126,13 +126,13 @@ public sealed class VerifyCustomerAccount2FACommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_PendingTicket_ShouldRejectAdminTicketAndRedeemUserTicketOnce()
+    public async Task Handle_PendingTicket_ShouldRejectUserTicketAndRedeemUserTicketOnce()
     {
         var user = Create2FaUser();
 
-        // 1. Admin ticket MUST be rejected by user redemption path
+        // 1. User ticket MUST be rejected by user redemption path
         _pendingTickets
-            .PeekAsync("admin-ticket", Arg.Any<CancellationToken>())
+            .PeekAsync("operationalUser-ticket", Arg.Any<CancellationToken>())
             .Returns(
                 new TwoFactorPendingTicket(
                     Guid.NewGuid(),
@@ -149,7 +149,7 @@ public sealed class VerifyCustomerAccount2FACommandHandlerTests
                     "",
                     null,
                     "123456",
-                    TwoFactorPendingToken: "admin-ticket"
+                    TwoFactorPendingToken: "operationalUser-ticket"
                 ),
                 CancellationToken.None
             );

@@ -42,12 +42,12 @@ public sealed class AcademyOverviewControllerTests
             .NotBeNull("Controller must declare Resource attribute for field-level security");
         resource!.ResourceName.Should().Be("academy-overview");
 
-        // [Authorize] + [AdminOnly]
+        // [Authorize] + [OperationalUserOnly]
         var authorizeAttributes = type.GetCustomAttributes<AuthorizeAttribute>(inherit: true);
         authorizeAttributes.Should().NotBeEmpty("Controller must require authentication");
-        type.GetCustomAttribute<AdminOnlyAttribute>()
+        type.GetCustomAttribute<OperationalUserOnlyAttribute>()
             .Should()
-            .NotBeNull("Controller must enforce AdminOnly authorization");
+            .NotBeNull("Controller must enforce OperationalUserOnly authorization");
 
         // [EnableRateLimiting("per-user")]
         var rateLimiting = type.GetCustomAttribute<EnableRateLimitingAttribute>();

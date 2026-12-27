@@ -21,8 +21,8 @@ public sealed class BulkDeleteAllRolesCommandHandler(
     ILocalizer localizer,
     IDataScopeService dataScopeService,
     ITenantGuardianService? guardianService = null,
-    IUserRepository? adminRepository = null,
-    IAdminPermissionCache? permissionCache = null,
+    IUserRepository? userRepository = null,
+    IUserPermissionCache? permissionCache = null,
     IIdEncryptionService? idEncryption = null
 ) : IRequestHandler<BulkDeleteAllRolesCommand, Result<int>>
 {
@@ -77,11 +77,11 @@ public sealed class BulkDeleteAllRolesCommandHandler(
             return Error.NotFound(ErrorCodes.NotFound, "Tenant or role not found");
 
         int? callerMinPriority = null;
-        if (!currentUser.IsSystemProtectedAdmin)
+        if (!currentUser.IsSystemProtectedUser)
         {
             callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
                 currentUser,
-                adminRepository,
+                userRepository,
                 repository,
                 cancellationToken
             );
@@ -116,7 +116,7 @@ public sealed class BulkDeleteAllRolesCommandHandler(
                         continue;
                 }
 
-                if (await repository.CountAdminsWithRoleAsync(r.Id, cancellationToken) > 0)
+                if (await repository.CountUsersWithRoleAsync(r.Id, cancellationToken) > 0)
                     continue;
 
                 ids.Add(r.Id);

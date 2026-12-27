@@ -10,7 +10,7 @@ namespace Contacts.Infrastructure.Services;
 /// </summary>
 internal static partial class ContactCandidateSearchEngine
 {
-    public static ContactType? ParsePartyKind(string? contactKind)
+    public static ContactType? ParseContactKind(string? contactKind)
     {
         if (string.Equals(contactKind, "Person", StringComparison.OrdinalIgnoreCase))
             return ContactType.Person;
@@ -29,7 +29,7 @@ internal static partial class ContactCandidateSearchEngine
         CancellationToken cancellationToken
     )
     {
-        var kindFilter = ParsePartyKind(contactKind);
+        var kindFilter = ParseContactKind(contactKind);
         var baseQuery = dbContext
             .Contacts.AsNoTracking()
             .Where(p => p.TenantId == tenantId && !p.IsDeleted && p.IsActive);
@@ -100,7 +100,7 @@ internal static partial class ContactCandidateSearchEngine
 
         var term = searchTerm.Trim();
         var take = Math.Clamp(maxResults, 1, 10_000);
-        var kindFilter = ParsePartyKind(contactKind);
+        var kindFilter = ParseContactKind(contactKind);
         var candidateIds = new HashSet<Guid>();
 
         if (includeDisplayName)

@@ -12,9 +12,9 @@ public sealed class PersonProfileLookupProvider(
     IRestrictedFieldsResolver restrictedFields
 ) : IEntityLookupProvider
 {
-    public const string PartyPersonKey = "contacts.person";
+    public const string ContactPersonKey = "contacts.person";
 
-    public IReadOnlyList<string> HandledKeys { get; } = [PartyPersonKey];
+    public IReadOnlyList<string> HandledKeys { get; } = [ContactPersonKey];
     public bool EnforcesScopeInSearchQuery => true;
     public bool EnforcesFieldVisibilityForResolution => true;
 
@@ -27,7 +27,7 @@ public sealed class PersonProfileLookupProvider(
         if (
             !string.Equals(
                 request.EntityTypeKey,
-                PartyPersonKey,
+                ContactPersonKey,
                 StringComparison.OrdinalIgnoreCase
             )
         )
@@ -44,7 +44,7 @@ public sealed class PersonProfileLookupProvider(
         CancellationToken ct
     )
     {
-        if (!string.Equals(entityTypeKey, PartyPersonKey, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(entityTypeKey, ContactPersonKey, StringComparison.OrdinalIgnoreCase))
             return null;
 
         var visibility = await GetVisibilityAsync(ct);
@@ -59,7 +59,7 @@ public sealed class PersonProfileLookupProvider(
     )
     {
         if (
-            !string.Equals(entityTypeKey, PartyPersonKey, StringComparison.OrdinalIgnoreCase)
+            !string.Equals(entityTypeKey, ContactPersonKey, StringComparison.OrdinalIgnoreCase)
             || naturalKeys.Count == 0
         )
         {
@@ -78,10 +78,10 @@ public sealed class PersonProfileLookupProvider(
 
     private async Task<ContactLookupFieldVisibility> GetVisibilityAsync(CancellationToken ct)
     {
-        var partyFields = await restrictedFields.GetRestrictedFieldsAsync("contacts", ct);
+        var contactFields = await restrictedFields.GetRestrictedFieldsAsync("contacts", ct);
         var personFields = await restrictedFields.GetRestrictedFieldsAsync("person-profiles", ct);
         return new ContactLookupFieldVisibility(
-            DisplayName: !partyFields.Contains("DisplayName"),
+            DisplayName: !contactFields.Contains("DisplayName"),
             FullName: !personFields.Contains("FullName"),
             FirstName: !personFields.Contains("FirstName"),
             LastName: !personFields.Contains("LastName"),

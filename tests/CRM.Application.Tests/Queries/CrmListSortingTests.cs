@@ -448,72 +448,72 @@ public sealed class CrmListSortingTests
     }
 
     [Fact]
-    public async Task GetAccountsQuery_SupportsSqlColumnsCountsAndPartyNameSorting()
+    public async Task GetAccountsQuery_SupportsSqlColumnsCountsAndContactNameSorting()
     {
         var caller = CreateCaller("crm.accounts.read");
         await using var db = CreateInMemoryContext(caller);
         var enc = CreateStrictEncryptor();
         var baseTime = new DateTime(2026, 6, 1, 10, 0, 0, DateTimeKind.Utc);
 
-        var partyZ = Guid.NewGuid();
-        var partyA = Guid.NewGuid();
-        var partyM = Guid.NewGuid();
+        var contactZ = Guid.NewGuid();
+        var contactA = Guid.NewGuid();
+        var contactM = Guid.NewGuid();
 
-        var acc1 = new CrmAccountPartyRef
+        var acc1 = new CrmAccountContactRef
         {
             Id = Guid.Parse("00000000-0000-0000-0000-000000000021"),
             TenantId = _tenantId,
             OwnerUserId = _callerUserId,
-            PartyId = partyZ,
+            CanonicalContactId = contactZ,
             CommercialTierCode = "Standard",
             PreferredCurrencyCode = "USD",
             CreatedAt = baseTime.AddDays(3),
         };
-        var acc2 = new CrmAccountPartyRef
+        var acc2 = new CrmAccountContactRef
         {
             Id = Guid.Parse("00000000-0000-0000-0000-000000000022"),
             TenantId = _tenantId,
             OwnerUserId = _callerUserId,
-            PartyId = partyA,
+            CanonicalContactId = contactA,
             CommercialTierCode = "Enterprise",
             PreferredCurrencyCode = "AED",
             CreatedAt = baseTime.AddDays(1),
         };
-        var acc3 = new CrmAccountPartyRef
+        var acc3 = new CrmAccountContactRef
         {
             Id = Guid.Parse("00000000-0000-0000-0000-000000000023"),
             TenantId = _tenantId,
             OwnerUserId = _callerUserId,
-            PartyId = partyM,
+            CanonicalContactId = contactM,
             CommercialTierCode = "MidMarket",
             PreferredCurrencyCode = "SAR",
             CreatedAt = baseTime.AddDays(2),
         };
-        db.AccountPartyRefs.AddRange(acc1, acc2, acc3);
+        db.AccountContactRefs.AddRange(acc1, acc2, acc3);
 
-        db.ContactPartyRefs.AddRange(
-            new CrmContactPartyRef
+        db.PersonContactRefs.AddRange(
+            new CrmPersonContactRef
             {
                 Id = Guid.NewGuid(),
                 TenantId = _tenantId,
                 OwnerUserId = _callerUserId,
-                PersonPartyId = Guid.NewGuid(),
+                PersonContactId = Guid.NewGuid(),
                 PrimaryAccountId = acc2.Id,
             },
-            new CrmContactPartyRef
+            new CrmPersonContactRef
             {
                 Id = Guid.NewGuid(),
                 TenantId = _tenantId,
                 OwnerUserId = _callerUserId,
-                PersonPartyId = Guid.NewGuid(),
+                PersonContactId = Guid.NewGuid(),
                 PrimaryAccountId = acc2.Id,
             },
-            new CrmContactPartyRef
+            new CrmPersonContactRef
             {
                 Id = Guid.NewGuid(),
                 TenantId = _tenantId,
                 OwnerUserId = _callerUserId,
-                PersonPartyId = Guid.NewGuid(),
+                PersonContactId = Guid.NewGuid(),
                 PrimaryAccountId = acc3.Id,
             }
         );
@@ -537,8 +537,8 @@ public sealed class CrmListSortingTests
         acc3.CreatedAt = baseTime.AddDays(2);
         await db.SaveChangesAsync();
 
-        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
-        partyRead
+        var contactRead = Substitute.For<ICrmContactDirectoryReadService>();
+        contactRead
             .GetContactSummariesAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
@@ -546,20 +546,20 @@ public sealed class CrmListSortingTests
             .Returns(
                 new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
-                    [partyZ] = new(partyZ, "Zeta Club", null, "Organization", true),
-                    [partyA] = new(partyA, "Alpha Holdings", null, "Organization", true),
-                    [partyM] = new(partyM, "Meridian Sports", null, "Organization", true),
+                    [contactZ] = new(contactZ, "Zeta Club", null, "Organization", true),
+                    [contactA] = new(contactA, "Alpha Holdings", null, "Organization", true),
+                    [contactM] = new(contactM, "Meridian Sports", null, "Organization", true),
                 }
             );
 
         var handler = new GetAccountsQueryHandler(
-            new CrmAccountPartyRefRepository(db),
-            new CrmContactPartyRefRepository(db),
+            new CrmAccountContactRefRepository(db),
+            new CrmPersonContactRefRepository(db),
             new CrmOpportunityRepository(db),
             new CrmRecordVisibilityPolicy(db),
             caller,
             enc,
-            partyRead
+            contactRead
         );
 
         var tierAsc = await handler.Handle(
@@ -584,20 +584,20 @@ public sealed class CrmListSortingTests
         oppsDesc.Value.Items.Select(x => x.ActiveOpportunitiesCount).Should().Equal(1, 0, 0);
 
         var nameAsc = await handler.Handle(
-            new GetAccountsQuery(SortBy: "partyLegalNameEn", SortDirection: "asc"),
+            new GetAccountsQuery(SortBy: "contactLegalNameEn", SortDirection: "asc"),
             CancellationToken.None
         );
         nameAsc
-            .Value.Items.Select(x => x.PartyLegalNameEn)
+            .Value.Items.Select(x => x.ContactLegalNameEn)
             .Should()
             .Equal("Alpha Holdings", "Meridian Sports", "Zeta Club");
 
         var nameDesc = await handler.Handle(
-            new GetAccountsQuery(SortBy: "partyLegalNameEn", SortDirection: "desc"),
+            new GetAccountsQuery(SortBy: "contactLegalNameEn", SortDirection: "desc"),
             CancellationToken.None
         );
         nameDesc
-            .Value.Items.Select(x => x.PartyLegalNameEn)
+            .Value.Items.Select(x => x.ContactLegalNameEn)
             .Should()
             .Equal("Zeta Club", "Meridian Sports", "Alpha Holdings");
 
@@ -606,13 +606,13 @@ public sealed class CrmListSortingTests
             CancellationToken.None
         );
         fallback
-            .Value.Items.Select(x => x.PartyLegalNameEn)
+            .Value.Items.Select(x => x.ContactLegalNameEn)
             .Should()
             .Equal("Zeta Club", "Meridian Sports", "Alpha Holdings");
     }
 
     [Fact]
-    public async Task GetContactsQuery_SupportsSqlColumnsAndPartyNameSorting_WithFlsFallback()
+    public async Task GetContactsQuery_SupportsSqlColumnsAndContactNameSorting_WithFlsFallback()
     {
         var caller = CreateCaller("crm.contacts.read");
         await using var db = CreateInMemoryContext(caller);
@@ -623,34 +623,34 @@ public sealed class CrmListSortingTests
         var p2 = Guid.NewGuid();
         var p3 = Guid.NewGuid();
 
-        var c1 = new CrmContactPartyRef
+        var c1 = new CrmPersonContactRef
         {
             Id = Guid.Parse("00000000-0000-0000-0000-000000000031"),
             TenantId = _tenantId,
             OwnerUserId = _callerUserId,
-            PersonPartyId = p1,
+            PersonContactId = p1,
             JobTitleSnapshot = "VP Sales",
             DepartmentName = "Revenue",
         };
-        var c2 = new CrmContactPartyRef
+        var c2 = new CrmPersonContactRef
         {
             Id = Guid.Parse("00000000-0000-0000-0000-000000000032"),
             TenantId = _tenantId,
             OwnerUserId = _callerUserId,
-            PersonPartyId = p2,
+            PersonContactId = p2,
             JobTitleSnapshot = "Analyst",
             DepartmentName = "Finance",
         };
-        var c3 = new CrmContactPartyRef
+        var c3 = new CrmPersonContactRef
         {
             Id = Guid.Parse("00000000-0000-0000-0000-000000000033"),
             TenantId = _tenantId,
             OwnerUserId = _callerUserId,
-            PersonPartyId = p3,
+            PersonContactId = p3,
             JobTitleSnapshot = "Director",
             DepartmentName = "Operations",
         };
-        db.ContactPartyRefs.AddRange(c1, c2, c3);
+        db.PersonContactRefs.AddRange(c1, c2, c3);
         await db.SaveChangesAsync();
 
         c1.CreatedAt = baseTime.AddDays(3);
@@ -658,8 +658,8 @@ public sealed class CrmListSortingTests
         c3.CreatedAt = baseTime.AddDays(2);
         await db.SaveChangesAsync();
 
-        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
-        partyRead
+        var contactRead = Substitute.For<ICrmContactDirectoryReadService>();
+        contactRead
             .GetContactSummariesAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
@@ -674,12 +674,12 @@ public sealed class CrmListSortingTests
             );
 
         var handler = new GetContactsQueryHandler(
-            new CrmContactPartyRefRepository(db),
-            new CrmAccountPartyRefRepository(db),
+            new CrmPersonContactRefRepository(db),
+            new CrmAccountContactRefRepository(db),
             new CrmRecordVisibilityPolicy(db),
             caller,
             enc,
-            partyRead,
+            contactRead,
             CreateFlsResolver()
         );
 
@@ -711,12 +711,12 @@ public sealed class CrmListSortingTests
             .Equal("Tariq Mansour", "Karim Adel", "Amina Khalil");
 
         var flsHandler = new GetContactsQueryHandler(
-            new CrmContactPartyRefRepository(db),
-            new CrmAccountPartyRefRepository(db),
+            new CrmPersonContactRefRepository(db),
+            new CrmAccountContactRefRepository(db),
             new CrmRecordVisibilityPolicy(db),
             caller,
             enc,
-            partyRead,
+            contactRead,
             CreateFlsResolver("jobTitleSnapshot")
         );
         var flsFallback = await flsHandler.Handle(
@@ -738,13 +738,13 @@ public sealed class CrmListSortingTests
         var baseTime = new DateTime(2026, 6, 1, 10, 0, 0, DateTimeKind.Utc);
 
         var accId = Guid.NewGuid();
-        db.AccountPartyRefs.Add(
-            new CrmAccountPartyRef
+        db.AccountContactRefs.Add(
+            new CrmAccountContactRef
             {
                 Id = accId,
                 TenantId = _tenantId,
                 OwnerUserId = _callerUserId,
-                PartyId = Guid.NewGuid(),
+                CanonicalContactId = Guid.NewGuid(),
             }
         );
 
@@ -789,7 +789,7 @@ public sealed class CrmListSortingTests
         var handler = new GetSalesActivitiesQueryHandler(
             new CrmSalesActivityRepository(db),
             new CrmLeadRepository(db),
-            new CrmAccountPartyRefRepository(db),
+            new CrmAccountContactRefRepository(db),
             new CrmOpportunityRepository(db),
             new CrmRecordVisibilityPolicy(db),
             followUpService,
@@ -861,68 +861,68 @@ public sealed class CrmListSortingTests
         var otherRepId = Guid.NewGuid();
         var baseTime = new DateTime(2026, 6, 1, 10, 0, 0, DateTimeKind.Utc);
 
-        var partyAlpha = Guid.NewGuid();
-        var partyBravo = Guid.NewGuid();
-        var partyCharlie = Guid.NewGuid();
+        var contactAlpha = Guid.NewGuid();
+        var contactBravo = Guid.NewGuid();
+        var contactCharlie = Guid.NewGuid();
 
-        var accA = new CrmAccountPartyRef
+        var accA = new CrmAccountContactRef
         {
             Id = Guid.Parse("00000000-0000-0000-0000-000000000102"),
             TenantId = _tenantId,
             OwnerUserId = _callerUserId,
-            PartyId = partyAlpha,
+            CanonicalContactId = contactAlpha,
             CommercialTierCode = "Standard",
         };
-        var accB = new CrmAccountPartyRef
+        var accB = new CrmAccountContactRef
         {
             Id = Guid.Parse("00000000-0000-0000-0000-000000000103"),
             TenantId = _tenantId,
             OwnerUserId = _callerUserId,
-            PartyId = partyBravo,
+            CanonicalContactId = contactBravo,
             CommercialTierCode = "Standard",
         };
-        var accC = new CrmAccountPartyRef
+        var accC = new CrmAccountContactRef
         {
             Id = Guid.Parse("00000000-0000-0000-0000-000000000101"),
             TenantId = _tenantId,
             OwnerUserId = _callerUserId,
-            PartyId = partyCharlie,
+            CanonicalContactId = contactCharlie,
             CommercialTierCode = "Standard",
         };
-        db.AccountPartyRefs.AddRange(accA, accB, accC);
+        db.AccountContactRefs.AddRange(accA, accB, accC);
 
         // 1 visible contact on accB; 3 hidden colleague contacts on accA.
-        db.ContactPartyRefs.AddRange(
-            new CrmContactPartyRef
+        db.PersonContactRefs.AddRange(
+            new CrmPersonContactRef
             {
                 Id = Guid.NewGuid(),
                 TenantId = _tenantId,
                 OwnerUserId = _callerUserId,
-                PersonPartyId = Guid.NewGuid(),
+                PersonContactId = Guid.NewGuid(),
                 PrimaryAccountId = accB.Id,
             },
-            new CrmContactPartyRef
+            new CrmPersonContactRef
             {
                 Id = Guid.NewGuid(),
                 TenantId = _tenantId,
                 OwnerUserId = otherRepId,
-                PersonPartyId = Guid.NewGuid(),
+                PersonContactId = Guid.NewGuid(),
                 PrimaryAccountId = accA.Id,
             },
-            new CrmContactPartyRef
+            new CrmPersonContactRef
             {
                 Id = Guid.NewGuid(),
                 TenantId = _tenantId,
                 OwnerUserId = otherRepId,
-                PersonPartyId = Guid.NewGuid(),
+                PersonContactId = Guid.NewGuid(),
                 PrimaryAccountId = accA.Id,
             },
-            new CrmContactPartyRef
+            new CrmPersonContactRef
             {
                 Id = Guid.NewGuid(),
                 TenantId = _tenantId,
                 OwnerUserId = otherRepId,
-                PersonPartyId = Guid.NewGuid(),
+                PersonContactId = Guid.NewGuid(),
                 PrimaryAccountId = accA.Id,
             }
         );
@@ -992,8 +992,8 @@ public sealed class CrmListSortingTests
         accA.CreatedAt = baseTime.AddDays(1);
         await db.SaveChangesAsync();
 
-        var partyRead = Substitute.For<ICrmContactDirectoryReadService>();
-        partyRead
+        var contactRead = Substitute.For<ICrmContactDirectoryReadService>();
+        contactRead
             .GetContactSummariesAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
@@ -1001,21 +1001,21 @@ public sealed class CrmListSortingTests
             .Returns(
                 new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
-                    [partyAlpha] = new(partyAlpha, "Alpha Hidden", null, "Organization", true),
-                    [partyBravo] = new(partyBravo, "Bravo Visible", null, "Organization", true),
-                    [partyCharlie] = new(partyCharlie, "Charlie Empty", null, "Organization", true),
+                    [contactAlpha] = new(contactAlpha, "Alpha Hidden", null, "Organization", true),
+                    [contactBravo] = new(contactBravo, "Bravo Visible", null, "Organization", true),
+                    [contactCharlie] = new(contactCharlie, "Charlie Empty", null, "Organization", true),
                 }
             );
 
-        var accountRepo = new CrmAccountPartyRefRepository(db);
+        var accountRepo = new CrmAccountContactRefRepository(db);
         var handler = new GetAccountsQueryHandler(
             accountRepo,
-            new CrmContactPartyRefRepository(db),
+            new CrmPersonContactRefRepository(db),
             new CrmOpportunityRepository(db),
             new CrmRecordVisibilityPolicy(db),
             caller,
             enc,
-            partyRead
+            contactRead
         );
 
         var contactsDesc = await handler.Handle(
@@ -1024,7 +1024,7 @@ public sealed class CrmListSortingTests
         );
         contactsDesc.IsSuccess.Should().BeTrue();
         contactsDesc
-            .Value.Items.Select(x => x.PartyLegalNameEn)
+            .Value.Items.Select(x => x.ContactLegalNameEn)
             .Should()
             .Equal("Bravo Visible", "Charlie Empty", "Alpha Hidden");
         contactsDesc.Value.Items.Select(x => x.LinkedContactsCount).Should().Equal(1, 0, 0);
@@ -1034,7 +1034,7 @@ public sealed class CrmListSortingTests
             CancellationToken.None
         );
         contactsAsc
-            .Value.Items.Select(x => x.PartyLegalNameEn)
+            .Value.Items.Select(x => x.ContactLegalNameEn)
             .Should()
             .Equal("Charlie Empty", "Alpha Hidden", "Bravo Visible");
 
@@ -1043,7 +1043,7 @@ public sealed class CrmListSortingTests
             CancellationToken.None
         );
         oppsDesc
-            .Value.Items.Select(x => x.PartyLegalNameEn)
+            .Value.Items.Select(x => x.ContactLegalNameEn)
             .Should()
             .Equal("Bravo Visible", "Charlie Empty", "Alpha Hidden");
         oppsDesc.Value.Items.Select(x => x.ActiveOpportunitiesCount).Should().Equal(1, 0, 0);
@@ -1053,7 +1053,7 @@ public sealed class CrmListSortingTests
             CancellationToken.None
         );
         oppsAsc
-            .Value.Items.Select(x => x.PartyLegalNameEn)
+            .Value.Items.Select(x => x.ContactLegalNameEn)
             .Should()
             .Equal("Charlie Empty", "Alpha Hidden", "Bravo Visible");
 

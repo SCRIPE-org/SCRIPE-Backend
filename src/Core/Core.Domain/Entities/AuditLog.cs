@@ -28,13 +28,13 @@ public class AuditLog
     public string? HttpMethod { get; set; }
 
     /// <summary>
-    /// API endpoint path (e.g., /api/admins/123)
+    /// API endpoint path (e.g., /api/users/123)
     /// </summary>
     [MaxLength(500)]
     public string? Endpoint { get; set; }
 
     /// <summary>
-    /// Entity type affected (e.g., Admin, User, Role)
+    /// Entity type affected (e.g., User, CustomerAccount, Role)
     /// </summary>
     [MaxLength(100)]
     public string? EntityType { get; set; }
@@ -79,9 +79,9 @@ public class AuditLog
     public string? Username { get; set; }
 
     /// <summary>
-    /// Whether the user was an admin
+    /// Whether the user was a user
     /// </summary>
-    public bool IsAdmin { get; set; }
+    public bool IsOperationalUser { get; set; }
 
     /// <summary>
     /// Client IP address
@@ -177,12 +177,12 @@ public static class AuditEventTypes
     public const string PrivilegeEscalationAttempt = "PrivilegeEscalationAttempt";
     public const string PasswordReset = "PasswordReset";
     public const string PasswordExpired = "PasswordExpired";
-    public const string AdminImpersonation = "AdminImpersonation";
+    public const string UserImpersonation = "UserImpersonation";
     public const string PasswordChanged = "PasswordChanged";
-    public const string AdminStatusChanged = "AdminStatusChanged";
+    public const string UserStatusChanged = "UserStatusChanged";
     public const string TenantPermissionsUpdated = "TenantPermissionsUpdated";
-    public const string BulkAdminDelete = "BulkAdminDelete";
-    public const string BulkAdminStatusUpdate = "BulkAdminStatusUpdate";
+    public const string BulkUserDelete = "BulkUserDelete";
+    public const string BulkUserStatusUpdate = "BulkUserStatusUpdate";
     public const string ProfileUpdated = "ProfileUpdated";
     public const string BackupCodesRegenerated = "BackupCodesRegenerated";
     public const string AllSessionsRevoked = "AllSessionsRevoked";
@@ -193,11 +193,11 @@ public static class AuditEventTypes
     /// <summary>Audit event emitted when a principal completes account activation setup.</summary>
     public const string AccountActivated = "AccountActivated";
 
-    /// <summary>Audit event emitted when an administrator initiates a password reset link for another admin.</summary>
-    public const string AdminPasswordResetInitiated = "AdminPasswordResetInitiated";
+    /// <summary>Audit event emitted when an operator initiates a password reset link for another user.</summary>
+    public const string UserPasswordResetInitiated = "UserPasswordResetInitiated";
 
-    /// <summary>Audit event emitted when an administrator resets MFA for another admin.</summary>
-    public const string TwoFactorResetByAdmin = "TwoFactorResetByAdmin";
+    /// <summary>Audit event emitted when an operator resets MFA for another user.</summary>
+    public const string TwoFactorResetByUser = "TwoFactorResetByUser";
 
     /// <summary>Audit event emitted when an SSO-only tenant owner or platform operator uses break-glass local recovery.</summary>
     public const string BreakGlassLocalLoginUsed = "BreakGlassLocalLoginUsed";
@@ -211,14 +211,14 @@ public static class AuditEventTypes
     /// <summary>Audit event emitted when a custom domain loses verified status after exhausting its DNS grace period.</summary>
     public const string TenantDomainDeactivatedDnsLoss = "TenantDomainDeactivatedDnsLoss";
 
-    /// <summary>Audit event emitted when an administrator unlocks a locked-out user account.</summary>
-    public const string UserUnlockedByAdmin = "UserUnlockedByAdmin";
+    /// <summary>Audit event emitted when an operational user unlocks a customer account.</summary>
+    public const string CustomerAccountUnlockedByUser = "CustomerAccountUnlockedByUser";
 
     // Guardian Protection Events
-    public const string GuardianAdminDeleteBlocked = "GuardianAdminDeleteBlocked";
-    public const string GuardianAdminTransferBlocked = "GuardianAdminTransferBlocked";
-    public const string GuardianAdminDemoteBlocked = "GuardianAdminDemoteBlocked";
-    public const string GuardianAdminDeactivateBlocked = "GuardianAdminDeactivateBlocked";
+    public const string GuardianUserDeleteBlocked = "GuardianUserDeleteBlocked";
+    public const string GuardianUserTransferBlocked = "GuardianUserTransferBlocked";
+    public const string GuardianUserDemoteBlocked = "GuardianUserDemoteBlocked";
+    public const string GuardianUserDeactivateBlocked = "GuardianUserDeactivateBlocked";
     public const string GuardianRoleDeleteBlocked = "GuardianRoleDeleteBlocked";
     public const string GuardianRolePermissionBlocked = "GuardianRolePermissionBlocked";
     public const string GuardianTenantCreated = "GuardianTenantCreated";

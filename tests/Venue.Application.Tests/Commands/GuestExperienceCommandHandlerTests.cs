@@ -37,7 +37,7 @@ public sealed class GuestExperienceCommandHandlerTests
         Substitute.For<IFacilityRepository>();
     private readonly IVenueProfileRepository _venueProfileRepository =
         Substitute.For<IVenueProfileRepository>();
-    private readonly IContactReader _partyReader = Substitute.For<IContactReader>();
+    private readonly IContactReader _contactReader = Substitute.For<IContactReader>();
     private readonly IFinanceReservationSummaryReader _financeReader =
         Substitute.For<IFinanceReservationSummaryReader>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
@@ -127,9 +127,9 @@ public sealed class GuestExperienceCommandHandlerTests
             RequestedStartUtc = DateTime.UtcNow.AddHours(2),
             RequestedEndUtc = DateTime.UtcNow.AddHours(3),
             CreatedAt = DateTime.UtcNow.AddDays(-1),
-            CustomerPartyId = Guid.NewGuid(),
-            BookerPartyId = Guid.NewGuid(),
-            PayerPartyId = Guid.NewGuid(),
+            CustomerContactId = Guid.NewGuid(),
+            BookerContactId = Guid.NewGuid(),
+            PayerContactId = Guid.NewGuid(),
         };
 
         foreach (
@@ -291,7 +291,7 @@ public sealed class GuestExperienceCommandHandlerTests
                     )
                 )
             );
-        _partyReader
+        _contactReader
             .GetByIdAsync(_tenantId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(new ContactSummary(Guid.NewGuid(), _tenantId, "John Doe")));
 
@@ -303,7 +303,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _profileReader,
             _facilityRepository,
             _venueProfileRepository,
-            _partyReader,
+            _contactReader,
             _financeReader,
             _featureChecker,
             _sessionService,
@@ -345,7 +345,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _profileReader,
             _facilityRepository,
             _venueProfileRepository,
-            _partyReader,
+            _contactReader,
             _financeReader,
             _featureChecker,
             _sessionService,
@@ -379,7 +379,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _profileReader,
             _facilityRepository,
             _venueProfileRepository,
-            _partyReader,
+            _contactReader,
             _financeReader,
             _featureChecker,
             _sessionService,
@@ -459,7 +459,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _profileReader,
             _facilityRepository,
             _venueProfileRepository,
-            _partyReader,
+            _contactReader,
             _financeReader,
             _featureChecker,
             _sessionService,
@@ -1181,7 +1181,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _reservationRepository,
             _resourceRepository,
             VenueOperationalScopeGuardTestDouble.Allow(),
-            _partyReader,
+            _contactReader,
             _emailSender,
             currentUser,
             _idEncryption,
@@ -1819,7 +1819,7 @@ public sealed class GuestExperienceCommandHandlerTests
         _venueProfileRepository
             .GetByIdAsync(_venueProfileId, Arg.Any<CancellationToken>())
             .Returns(venueProfile);
-        _partyReader
+        _contactReader
             .GetByIdAsync(_tenantId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(new ContactSummary(Guid.NewGuid(), _tenantId, "Guest Viewer")));
         _financeReader
@@ -1893,7 +1893,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _profileReader,
             _facilityRepository,
             _venueProfileRepository,
-            _partyReader,
+            _contactReader,
             _financeReader,
             _featureChecker,
             _sessionService,
@@ -1923,7 +1923,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _profileReader,
             _facilityRepository,
             _venueProfileRepository,
-            _partyReader,
+            _contactReader,
             Substitute.For<ILogger<GetGuestReservationViewQueryHandler>>(),
             _l,
             _financeReader,

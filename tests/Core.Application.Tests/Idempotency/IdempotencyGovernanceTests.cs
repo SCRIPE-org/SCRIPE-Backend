@@ -562,9 +562,9 @@ public sealed class IdempotencyGovernanceTests
             "AddTenantDomainCommand",
             "UpdateTenantDomainCommand",
             "VerifyTenantDomainCommand",
-            // CRM: Returns opportunity/party metadata, no credentials returned
+            // CRM: Returns opportunity/contact metadata, no credentials returned
             "CloseOpportunityCommand",
-            "LinkPartyToLeadCommand",
+            "LinkContactToLeadCommand",
             // Self-service onboarding / tenant setup
             "AssignEditionSelfServiceCommand",
             "CreateConnectAccountCommand",

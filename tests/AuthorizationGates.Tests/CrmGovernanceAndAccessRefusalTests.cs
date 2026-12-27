@@ -307,7 +307,7 @@ public sealed class CrmGovernanceAndAccessRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(UpdatePipelineCommandHandler),
-        "caller lacking crm.pipelines.manage and SystemProtectedAdmin cannot create or update CRM pipelines"
+        "caller lacking crm.pipelines.manage and SystemProtectedUser cannot create or update CRM pipelines"
     )]
     public async Task UpdatePipeline_ShouldRefuse_WhenCallerLacksPipelinesManage()
     {
@@ -336,7 +336,7 @@ public sealed class CrmGovernanceAndAccessRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetPipelineTemplatesQueryHandler),
-        "caller lacking crm.pipelines.read and SystemProtectedAdmin cannot list pipeline workflow templates"
+        "caller lacking crm.pipelines.read and SystemProtectedUser cannot list pipeline workflow templates"
     )]
     public async Task GetPipelineTemplates_ShouldRefuse_WhenCallerLacksPipelinesRead()
     {

@@ -11,7 +11,7 @@ namespace Hrms.Application.Services;
 public static partial class HrmsBranchScopeHelper
 {
     public static bool CanUseSelfService(ICurrentUser? currentUser) =>
-        currentUser is { IsAuthenticated: true, IsAdmin: true, IsPersonalAccessToken: false }
+        currentUser is { IsAuthenticated: true, IsOperationalUser: true, IsPersonalAccessToken: false }
         && currentUser.Id is { } actorUserId
         && actorUserId != Guid.Empty
         && string.Equals(
@@ -27,7 +27,7 @@ public static partial class HrmsBranchScopeHelper
 
     /// <summary>
     /// Verifies fail-closed tenant ownership against the caller's effective or claim tenant,
-    /// permitting null-tenant operation only for interactive system/platform super-admins.
+    /// permitting null-tenant operation only for interactive system/platform super-users.
     /// </summary>
     public static Error? VerifyTenantOwnership(ICurrentUser? currentUser, Guid? entityTenantId)
     {
@@ -63,7 +63,7 @@ public static partial class HrmsBranchScopeHelper
             return null;
         }
 
-        return currentUser.IsSuperAdmin && !currentUser.IsPersonalAccessToken
+        return currentUser.IsSuperUser && !currentUser.IsPersonalAccessToken
             ? null
             : Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
     }

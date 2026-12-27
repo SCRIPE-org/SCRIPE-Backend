@@ -27,12 +27,12 @@ public class CrmPipelineStageTests
     [InlineData(10, 40, false)] // Discovery < Proposal
     [InlineData(20, 40, false)] // Qualification < Proposal
     [InlineData(30, 40, false)] // SolutionFit < Proposal
-    [InlineData(40, 40, true)] // Proposal >= Proposal (Party Required!)
-    [InlineData(50, 40, true)] // Negotiation >= Proposal (Party Required!)
-    public void RequiresVerifiedParty_ShouldFollowServerAuthoritativeSortOrderRule(
+    [InlineData(40, 40, true)] // Proposal >= Proposal (Contact Required!)
+    [InlineData(50, 40, true)] // Negotiation >= Proposal (Contact Required!)
+    public void RequiresVerifiedContact_ShouldFollowServerAuthoritativeSortOrderRule(
         int stageSortOrder,
         int proposalStageSortOrder,
-        bool expectedRequiresParty
+        bool expectedRequiresContact
     )
     {
         // Arrange
@@ -44,16 +44,16 @@ public class CrmPipelineStageTests
         };
 
         // Act
-        var requiresParty = stage.RequiresVerifiedParty(proposalStageSortOrder);
+        var requiresContact = stage.RequiresVerifiedContact(proposalStageSortOrder);
 
-        // Assert: Verified party is required when entering Proposal or a stage ordered at or after Proposal
-        if (expectedRequiresParty)
+        // Assert: Verified contact is required when entering Proposal or a stage ordered at or after Proposal
+        if (expectedRequiresContact)
         {
-            requiresParty.Should().BeTrue();
+            requiresContact.Should().BeTrue();
         }
         else
         {
-            requiresParty.Should().BeFalse();
+            requiresContact.Should().BeFalse();
         }
     }
 

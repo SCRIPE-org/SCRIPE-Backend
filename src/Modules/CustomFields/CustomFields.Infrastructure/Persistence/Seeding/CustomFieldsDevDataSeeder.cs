@@ -10,7 +10,7 @@ namespace CustomFields.Infrastructure.Persistence.Seeding;
 /// <summary>
 /// Development data seeder for CustomFields module.
 /// Seeds field groups, option sets, custom field definitions, and extensible entity values
-/// for sports parties, venue facilities, CRM, and B2B Admin dossiers across multi-tenant test scenarios.
+/// for sports contacts, venue facilities, CRM, and B2B User dossiers across multi-tenant test scenarios.
 /// </summary>
 public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
 {
@@ -127,23 +127,23 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             .Where(g => g.TenantId == null)
             .ToListAsync(ct);
 
-        var adminDossierGroup = existingGroups.FirstOrDefault(g =>
-            g.StableKey == "b2b_admin_dossier"
+        var userDossierGroup = existingGroups.FirstOrDefault(g =>
+            g.StableKey == "b2b_user_dossier"
         );
-        if (adminDossierGroup == null)
+        if (userDossierGroup == null)
         {
-            adminDossierGroup = new FieldGroup
+            userDossierGroup = new FieldGroup
             {
                 Id = Guid.NewGuid(),
                 TenantId = null,
                 EntityTypeKey = "identity.user",
-                StableKey = "b2b_admin_dossier",
+                StableKey = "b2b_user_dossier",
                 LabelEn = "B2B Executive Governance",
                 LabelAr = "الحوكمة التنفيذية",
                 SortOrder = 1,
                 CreatedAt = utcNow,
             };
-            context.FieldGroups.Add(adminDossierGroup);
+            context.FieldGroups.Add(userDossierGroup);
         }
 
         var athleticGroup = existingGroups.FirstOrDefault(g => g.StableKey == "athletic_profile");
@@ -353,7 +353,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
                 Options: null,
                 OptionsAr: null,
                 SortOrder: 1,
-                GroupId: adminDossierGroup?.Id
+                GroupId: userDossierGroup?.Id
             ),
             new(
                 Key: "executive_department",
@@ -367,7 +367,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
                 Options: null,
                 OptionsAr: null,
                 SortOrder: 2,
-                GroupId: adminDossierGroup?.Id
+                GroupId: userDossierGroup?.Id
             ),
             new(
                 Key: "office_location",
@@ -381,7 +381,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
                 Options: null,
                 OptionsAr: null,
                 SortOrder: 3,
-                GroupId: adminDossierGroup?.Id
+                GroupId: userDossierGroup?.Id
             ),
             new(
                 Key: "emergency_contact",
@@ -395,7 +395,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
                 Options: null,
                 OptionsAr: null,
                 SortOrder: 4,
-                GroupId: adminDossierGroup?.Id
+                GroupId: userDossierGroup?.Id
             ),
             new(
                 Key: "jersey_number",
@@ -624,7 +624,7 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
 
         await context.SaveChangesAsync(ct);
 
-        // ── 5. Seed CustomFieldValues for B2B Admins, Test Athletes, Coaches, and Facilities ──
+        // ── 5. Seed CustomFieldValues for B2B Users, Test Athletes, Coaches, and Facilities ──
         var existingValues = await context.CustomFieldValues.IgnoreQueryFilters().ToListAsync(ct);
 
         void EnsureValue(
@@ -659,31 +659,31 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             }
         }
 
-        // B2B Admins ("identity.user")
+        // B2B Users ("identity.user")
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
-            DevSeedConstants.AhlySuperAdminId,
+            DevSeedConstants.AhlySuperUserId,
             "identity.user",
             "employee_badge_number",
             v => v.ValueText = "EMP-AHLY-1042"
         );
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
-            DevSeedConstants.AhlySuperAdminId,
+            DevSeedConstants.AhlySuperUserId,
             "identity.user",
             "executive_department",
             v => v.ValueText = "Executive Commercial & Venue Operations"
         );
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
-            DevSeedConstants.AhlySuperAdminId,
+            DevSeedConstants.AhlySuperUserId,
             "identity.user",
             "office_location",
             v => v.ValueText = "Cairo HQ — Tower A, Floor 4"
         );
         EnsureValue(
             DevSeedConstants.AhlyTenantId,
-            DevSeedConstants.AhlySuperAdminId,
+            DevSeedConstants.AhlySuperUserId,
             "identity.user",
             "emergency_contact",
             v => v.ValueText = "Nadia Morgan (+20 100 555 8899)"
@@ -691,28 +691,28 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
 
         EnsureValue(
             DevSeedConstants.CityTenantId,
-            DevSeedConstants.CitySuperAdminId,
+            DevSeedConstants.CitySuperUserId,
             "identity.user",
             "employee_badge_number",
             v => v.ValueText = "EMP-CITY-2010"
         );
         EnsureValue(
             DevSeedConstants.CityTenantId,
-            DevSeedConstants.CitySuperAdminId,
+            DevSeedConstants.CitySuperUserId,
             "identity.user",
             "executive_department",
-            v => v.ValueText = "Multi-Branch Facility Administration"
+            v => v.ValueText = "Multi-Branch Facility Management"
         );
         EnsureValue(
             DevSeedConstants.CityTenantId,
-            DevSeedConstants.CitySuperAdminId,
+            DevSeedConstants.CitySuperUserId,
             "identity.user",
             "office_location",
-            v => v.ValueText = "New Cairo Campus — Admin Wing"
+            v => v.ValueText = "New Cairo Campus — User Wing"
         );
         EnsureValue(
             DevSeedConstants.CityTenantId,
-            DevSeedConstants.CitySuperAdminId,
+            DevSeedConstants.CitySuperUserId,
             "identity.user",
             "emergency_contact",
             v => v.ValueText = "Karim Hassan (+20 100 777 3322)"
@@ -805,17 +805,17 @@ public class CustomFieldsDevDataSeeder : IModuleDevDataSeeder
             v => v.ValueBoolean = false
         );
 
-        // Arab Contractors FC (Admin, Coach Ahmed Hassan, Main Stadium Facility)
+        // Arab Contractors FC (User, Coach Ahmed Hassan, Main Stadium Facility)
         EnsureValue(
             DevSeedConstants.ArabContractorsTenantId,
-            DevSeedConstants.ArabContractorsSuperAdminId,
+            DevSeedConstants.ArabContractorsSuperUserId,
             "identity.user",
             "emergency_contact",
             v => v.ValueText = "Coach Ahmed Hassan (+20 110 000 0001)"
         );
         EnsureValue(
             DevSeedConstants.ArabContractorsTenantId,
-            DevSeedConstants.AcfcCoachAhmedHassanPartyId,
+            DevSeedConstants.AcfcCoachAhmedHassanContactId,
             "contacts.person",
             "playing_position",
             v => v.ValueText = "Midfielder"

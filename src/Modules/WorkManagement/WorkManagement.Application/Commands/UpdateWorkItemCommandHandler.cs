@@ -20,7 +20,7 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
     private readonly IWorkItemRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IWorkManagementUnitOfWork _unitOfWork;
-    private readonly IUserReader _adminReader;
+    private readonly IUserReader _userReader;
     private readonly ICustomerAccountReader _customerAccountReader;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -30,7 +30,7 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         IWorkItemRepository repository,
         IIdEncryptionService idEncryption,
         IWorkManagementUnitOfWork unitOfWork,
-        IUserReader adminReader,
+        IUserReader userReader,
         ICustomerAccountReader customerAccountReader,
         ICurrentUser currentUser,
         ILocalizer localizer,
@@ -40,7 +40,7 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
-        _adminReader = adminReader;
+        _userReader = userReader;
         _customerAccountReader = customerAccountReader;
         _currentUser = currentUser;
         _l = localizer;
@@ -61,7 +61,7 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
 
         // GetByIdAsync runs under the tenant global filter, so another tenant's PRIVATE
         // id resolves to null. But the filter also admits system-level (TenantId=null)
-        // rows to every tenant, so a tenant-scoped admin could still resolve a shared
+        // rows to every tenant, so a tenant-scoped user could still resolve a shared
         // global task by id.
         var entity = await _repository.GetByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)
@@ -77,7 +77,7 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         if (
             !WorkItemAccessGuard.CanAccessTenant(
                 _currentUser.TenantId,
-                _currentUser.IsSuperAdmin,
+                _currentUser.IsSuperUser,
                 entity
             )
             || !WorkItemAccessGuard.CanAccessOwnScope(_currentUser, "work-items.update", entity)
@@ -89,27 +89,27 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
 
         // F-29: AssignedToId is documented as "an Identity actor id reference" without
         // distinguishing User vs. CustomerAccount, so both read-only cross-module adapters are
-        // tried (Admin first, then User) before failing closed -- same shape as the
-        // Create handler above and PartyKernel's UpdatePartyCommandHandler (F-18b).
+        // tried (User first, then User) before failing closed -- same shape as the
+        // Create handler above and Contacts's UpdateContactCommandHandler (F-18b).
         // Validated against the entity's OWN tenant (already confirmed to match the
         // caller above for tenant principals) rather than _currentUser.TenantId
         // directly, so a system principal updating a specific tenant's task still
         // validates against that task's real tenant instead of skipping the check.
         if (request.AssignedToId.HasValue && entity.TenantId.HasValue)
         {
-            var adminResult = await _adminReader.GetByIdAsync(
+            var userResult = await _userReader.GetByIdAsync(
                 entity.TenantId.Value,
                 request.AssignedToId.Value,
                 ct
             );
-            if (adminResult.IsFailure)
+            if (userResult.IsFailure)
             {
-                var userResult = await _customerAccountReader.GetByIdAsync(
+                var customerResult = await _customerAccountReader.GetByIdAsync(
                     entity.TenantId.Value,
                     request.AssignedToId.Value,
                     ct
                 );
-                if (userResult.IsFailure)
+                if (customerResult.IsFailure)
                 {
                     return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("assignee"));
                 }

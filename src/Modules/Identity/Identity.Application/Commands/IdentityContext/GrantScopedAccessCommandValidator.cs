@@ -12,7 +12,7 @@ public sealed class GrantScopedAccessCommandValidator : AbstractValidator<GrantS
     /// </summary>
     public GrantScopedAccessCommandValidator()
     {
-        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
         RuleFor(v => v.PermissionResource).NotEmpty().MaximumLength(200);
         RuleFor(v => v.PermissionAction).NotEmpty().MaximumLength(200);
         RuleFor(v => v.Scope).NotEmpty().MaximumLength(200);

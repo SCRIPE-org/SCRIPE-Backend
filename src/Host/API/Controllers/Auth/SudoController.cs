@@ -20,7 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/sudo")]
 [BelongsToModule("Auth")]
-[AdminOnly]
+[OperationalUserOnly]
 public sealed class SudoController : ControllerBase
 {
     private readonly ISender _mediator;
@@ -44,7 +44,7 @@ public sealed class SudoController : ControllerBase
     }
 
     /// <summary>
-    /// Begins an authenticated WebAuthn passkey challenge strictly bound to the current admin and
+    /// Begins an authenticated WebAuthn passkey challenge strictly bound to the current user and
     /// dedicated <c>"sudo"</c> ceremony for Sudo step-up verification.
     /// </summary>
     [HttpPost("passkey/begin")]

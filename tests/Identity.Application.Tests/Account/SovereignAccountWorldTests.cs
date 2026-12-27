@@ -32,20 +32,20 @@ public sealed class SovereignAccountWorldTests
         bool expectedAllowed
     )
     {
-        var adminId = Guid.NewGuid();
-        _ctx.SovereignRepo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+        var userId = Guid.NewGuid();
+        _ctx.SovereignRepo.GetSecurityProfileReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new UserSecurityProfile
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     AllowedCidrsJson = allowedCidrsJson,
                 }
             );
 
         var evaluator = new SovereignAccountSecurityEvaluator(_ctx.SovereignRepo);
         var (allowed, reason) = await evaluator.EvaluateIpAllowlistAsync(
-            adminId,
+            userId,
             clientIp,
             CancellationToken.None
         );
@@ -65,12 +65,12 @@ public sealed class SovereignAccountWorldTests
     [Fact]
     public async Task SovereignAccountSecurityBehavior_ShouldBlockSudoProtectedCommand_WhenNotElevated()
     {
-        var adminId = Guid.NewGuid();
-        _ctx.CurrentUser.Id.Returns(adminId);
+        var userId = Guid.NewGuid();
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.IpAddress.Returns("127.0.0.1");
 
         _ctx.SudoService.ValidateCurrentSessionElevationAsync(
-                adminId,
+                userId,
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
             )
@@ -102,7 +102,7 @@ public sealed class SovereignAccountWorldTests
         Assert.Equal("Identity.SudoRequired", blockedResult.Error.Code);
 
         _ctx.SudoService.ValidateCurrentSessionElevationAsync(
-                adminId,
+                userId,
                 "valid-hmac-ticket",
                 Arg.Any<CancellationToken>()
             )
@@ -131,30 +131,30 @@ public sealed class SovereignAccountWorldTests
     [Fact]
     public async Task UpdateAccountSecurity_EmergencyLockdown_ShouldRequireMatchingConfirmationPhrase_AndRevokeAllSessions()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        _ctx.CurrentUser.Id.Returns(adminId);
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "seif.enterprise",
             Email = "seif@scripe.org",
             PasswordHash = "hash",
         };
-        _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _ctx.UserRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _ctx.SovereignRepo.GetOrCreateSecurityProfileAsync(
-                adminId,
+                userId,
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new UserSecurityProfile { Id = Guid.NewGuid(), UserId = adminId });
+            .Returns(new UserSecurityProfile { Id = Guid.NewGuid(), UserId = userId });
 
         var handler = new UpdateAccountSecurityCommandHandler(
             _ctx.CurrentUser,
-            _ctx.AdminRepo,
+            _ctx.UserRepo,
             _ctx.RefreshTokenRepo,
             _ctx.SovereignRepo,
             _ctx.UnitOfWork,
@@ -185,7 +185,7 @@ public sealed class SovereignAccountWorldTests
         Assert.True(badResult.IsFailure);
         await _ctx
             .RefreshTokenRepo.DidNotReceive()
-            .RevokeAllForAdminAsync(
+            .RevokeAllForUserAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
@@ -224,8 +224,8 @@ public sealed class SovereignAccountWorldTests
         Assert.True(validResult.IsSuccess);
         await _ctx
             .RefreshTokenRepo.Received(1)
-            .RevokeAllForAdminAsync(
-                adminId,
+            .RevokeAllForUserAsync(
+                userId,
                 Arg.Is<string>(s => s.Contains("Emergency Account Lockdown")),
                 Arg.Any<CancellationToken>()
             );
@@ -236,7 +236,7 @@ public sealed class SovereignAccountWorldTests
                 Arg.Any<string>(),
                 NotificationType.Error,
                 NotificationTarget.User,
-                adminId,
+                userId,
                 tenantId,
                 NotificationCategory.Security,
                 "/account/security",
@@ -251,12 +251,12 @@ public sealed class SovereignAccountWorldTests
     [Fact]
     public async Task CreateAccountIntegrationItem_Pat_ShouldHashSecretWithSha256_AndTriggerSecurityNotification()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        _ctx.CurrentUser.Id.Returns(adminId);
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
 
-        var permAdminsView = new Permission
+        var permUsersView = new Permission
         {
             Id = Guid.NewGuid(),
             Resource = "users",
@@ -279,8 +279,8 @@ public sealed class SovereignAccountWorldTests
                 new RolePermission
                 {
                     Id = Guid.NewGuid(),
-                    PermissionId = permAdminsView.Id,
-                    Permission = permAdminsView,
+                    PermissionId = permUsersView.Id,
+                    Permission = permUsersView,
                 },
                 new RolePermission
                 {
@@ -290,9 +290,9 @@ public sealed class SovereignAccountWorldTests
                 },
             ],
         };
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "pat.operator",
             Email = "pat@scripe.org",
@@ -301,21 +301,21 @@ public sealed class SovereignAccountWorldTests
             [
                 new UserRole
                 {
-                    UserId = adminId,
+                    UserId = userId,
                     RoleId = role.Id,
                     Role = role,
                     IsActive = true,
                 },
             ],
         };
-        _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _ctx.UserRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _ctx.PermissionRepo.GetFilteredAsync(null, null, Arg.Any<CancellationToken>())
-            .Returns([permAdminsView, permCrmRead]);
+            .Returns([permUsersView, permCrmRead]);
         _ctx.TenantPermissionRepo.GetPermissionIdsForTenantAsync(
                 tenantId,
                 Arg.Any<CancellationToken>()
             )
-            .Returns([permAdminsView.Id, permCrmRead.Id]);
+            .Returns([permUsersView.Id, permCrmRead.Id]);
 
         PersonalAccessToken? capturedPat = null;
         _ctx.SovereignRepo.AddPersonalAccessTokenAsync(
@@ -332,7 +332,7 @@ public sealed class SovereignAccountWorldTests
             _ctx.AuditService,
             _ctx.Localizer,
             _ctx.NotificationService,
-            _ctx.AdminRepo,
+            _ctx.UserRepo,
             _ctx.PermissionRepo,
             _ctx.TenantPermissionRepo
         );
@@ -367,7 +367,7 @@ public sealed class SovereignAccountWorldTests
                 Arg.Any<string>(),
                 NotificationType.Warning,
                 NotificationTarget.User,
-                adminId,
+                userId,
                 Arg.Any<Guid?>(),
                 NotificationCategory.Security,
                 "/account/integrations",

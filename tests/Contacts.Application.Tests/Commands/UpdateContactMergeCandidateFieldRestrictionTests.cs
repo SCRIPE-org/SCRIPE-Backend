@@ -28,7 +28,7 @@ using Entity = Contacts.Domain.Entities.ContactMergeCandidate;
 /// entity's <c>Reason</c> genuinely never changed, not merely that some layer returned an error.
 ///
 /// Test (d) from the rollout plan's template (omitting a restricted nullable field passes
-/// through unaffected) does not apply here: unlike <c>UpdateAdminCommandHandler</c>,
+/// through unaffected) does not apply here: unlike <c>UpdateUserCommandHandler</c>,
 /// <see cref="UpdateMergeCandidateCommandHandler"/> assigns <c>Reason</c> unconditionally with
 /// no <c>!= null</c> guard, so sending <c>null</c> is not "leave unchanged" -- it is a real
 /// (unblocked) erasure. That is the accepted limitation documented on
@@ -39,7 +39,7 @@ public sealed class UpdateMergeCandidateFieldRestrictionTests
 {
     private readonly IMergeCandidateRepository _repository =
         Substitute.For<IMergeCandidateRepository>();
-    private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contactRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
@@ -54,8 +54,8 @@ public sealed class UpdateMergeCandidateFieldRestrictionTests
     private readonly Entity _entity;
 
     private readonly Guid _entityId = Guid.NewGuid();
-    private readonly Guid _primaryPartyId = Guid.NewGuid();
-    private readonly Guid _duplicatePartyId = Guid.NewGuid();
+    private readonly Guid _primaryContactId = Guid.NewGuid();
+    private readonly Guid _duplicateContactId = Guid.NewGuid();
     private readonly Guid _tenantId = Guid.NewGuid();
     private const string OriginalReason = "Matching surname";
 
@@ -70,23 +70,23 @@ public sealed class UpdateMergeCandidateFieldRestrictionTests
         {
             Id = _entityId,
             TenantId = _tenantId,
-            PrimaryContactId = _primaryPartyId,
-            DuplicateContactId = _duplicatePartyId,
+            PrimaryContactId = _primaryContactId,
+            DuplicateContactId = _duplicateContactId,
             Status = MergeCandidateStatus.Pending,
             MatchScore = 70.0m,
             Reason = OriginalReason,
         };
         _repository.GetByIdAsync(_entityId, Arg.Any<CancellationToken>()).Returns(_entity);
-        _partyRepository
-            .GetByIdAsync(_primaryPartyId, Arg.Any<CancellationToken>())
-            .Returns(new Contact { Id = _primaryPartyId, TenantId = _tenantId });
-        _partyRepository
-            .GetByIdAsync(_duplicatePartyId, Arg.Any<CancellationToken>())
-            .Returns(new Contact { Id = _duplicatePartyId, TenantId = _tenantId });
+        _contactRepository
+            .GetByIdAsync(_primaryContactId, Arg.Any<CancellationToken>())
+            .Returns(new Contact { Id = _primaryContactId, TenantId = _tenantId });
+        _contactRepository
+            .GetByIdAsync(_duplicateContactId, Arg.Any<CancellationToken>())
+            .Returns(new Contact { Id = _duplicateContactId, TenantId = _tenantId });
 
         _handler = new UpdateMergeCandidateCommandHandler(
             _repository,
-            _partyRepository,
+            _contactRepository,
             _unitOfWork,
             _l,
             _currentUser
@@ -109,8 +109,8 @@ public sealed class UpdateMergeCandidateFieldRestrictionTests
     private UpdateMergeCandidateCommand BuildCommand(string? reason) =>
         new(
             _entityId,
-            _primaryPartyId,
-            _duplicatePartyId,
+            _primaryContactId,
+            _duplicateContactId,
             MergeCandidateStatus.Confirmed,
             95.5m,
             reason

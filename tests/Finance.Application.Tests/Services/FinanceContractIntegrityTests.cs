@@ -30,8 +30,8 @@ public class FinanceContractIntegrityTests
     {
         var tenantId = Guid.NewGuid();
         var enrollmentId = Guid.NewGuid();
-        var customerPartyId = Guid.NewGuid();
-        var payerPartyId = Guid.NewGuid();
+        var customerContactId = Guid.NewGuid();
+        var payerContactId = Guid.NewGuid();
         var idempotencyKey = $"ACADEMY-ENROLL-{enrollmentId:N}";
 
         _invoices
@@ -45,8 +45,8 @@ public class FinanceContractIntegrityTests
         var result = await _sut.CreateEnrollmentInvoiceAsync(
             tenantId,
             enrollmentId,
-            customerPartyId,
-            payerPartyId,
+            customerContactId,
+            payerContactId,
             1200m,
             "SAR",
             "Junior Term 1",
@@ -64,8 +64,8 @@ public class FinanceContractIntegrityTests
             .AddAsync(
                 Arg.Is<CustomerInvoice>(i =>
                     i.TenantId == tenantId
-                    && i.CustomerPartyId == customerPartyId
-                    && i.PayerPartyId == payerPartyId
+                    && i.CustomerContactId == customerContactId
+                    && i.PayerContactId == payerContactId
                     && i.SourceReference == idempotencyKey
                     && i.TotalAmount == 1200m
                 ),
@@ -87,8 +87,8 @@ public class FinanceContractIntegrityTests
     {
         var tenantId = Guid.NewGuid();
         var enrollmentId = Guid.NewGuid();
-        var customerPartyId = Guid.NewGuid();
-        var payerPartyId = Guid.NewGuid();
+        var customerContactId = Guid.NewGuid();
+        var payerContactId = Guid.NewGuid();
         var idempotencyKey = $"ACADEMY-ENROLL-{enrollmentId:N}";
         var existingInvoiceId = Guid.NewGuid();
 
@@ -100,8 +100,8 @@ public class FinanceContractIntegrityTests
             Status = InvoiceStatus.Issued,
             TotalAmount = 1200m,
             CurrencyCode = "SAR",
-            CustomerPartyId = customerPartyId,
-            PayerPartyId = payerPartyId,
+            CustomerContactId = customerContactId,
+            PayerContactId = payerContactId,
             SourceReference = idempotencyKey,
             CreatedAt = DateTime.UtcNow.AddMinutes(-5),
         };
@@ -113,8 +113,8 @@ public class FinanceContractIntegrityTests
         var result = await _sut.CreateEnrollmentInvoiceAsync(
             tenantId,
             enrollmentId,
-            customerPartyId,
-            payerPartyId,
+            customerContactId,
+            payerContactId,
             1200m,
             "SAR",
             "Junior Term 1",
@@ -147,8 +147,8 @@ public class FinanceContractIntegrityTests
             Status = InvoiceStatus.Issued,
             TotalAmount = 900m,
             CurrencyCode = "SAR",
-            CustomerPartyId = Guid.NewGuid(),
-            PayerPartyId = Guid.NewGuid(),
+            CustomerContactId = Guid.NewGuid(),
+            PayerContactId = Guid.NewGuid(),
             SourceReference = reference,
         };
 
@@ -177,8 +177,8 @@ public class FinanceContractIntegrityTests
             Status = InvoiceStatus.Issued,
             TotalAmount = 1500m,
             CurrencyCode = "SAR",
-            CustomerPartyId = Guid.NewGuid(),
-            PayerPartyId = Guid.NewGuid(),
+            CustomerContactId = Guid.NewGuid(),
+            PayerContactId = Guid.NewGuid(),
         };
 
         _invoices

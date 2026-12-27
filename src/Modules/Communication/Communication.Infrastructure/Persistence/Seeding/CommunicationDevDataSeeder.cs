@@ -25,9 +25,9 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
             .CreateLogger("CommunicationDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<CommunicationDbContext>();
-        var adminInfoResolver = scope.ServiceProvider.GetService<IUserInfoResolver>();
-        var platformSuperAdminId = adminInfoResolver is not null
-            ? await adminInfoResolver.GetPlatformSuperAdminIdAsync(ct)
+        var userInfoResolver = scope.ServiceProvider.GetService<IUserInfoResolver>();
+        var platformSuperUserId = userInfoResolver is not null
+            ? await userInfoResolver.GetPlatformSuperUserIdAsync(ct)
             : null;
 
         var channelConfigs = new[]
@@ -229,7 +229,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                     BodyText = t.Subject,
                     Variables = t.VariablesJson,
                     PublishedAt = DateTime.UtcNow.AddDays(-30),
-                    PublishedBy = platformSuperAdminId,
+                    PublishedBy = platformSuperUserId,
                     IsImmutable = true,
                     CreatedAt = DateTime.UtcNow.AddDays(-30),
                 };

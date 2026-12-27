@@ -6,7 +6,7 @@ namespace Core.Application.Localization;
 ///
 /// Usage in handlers:
 ///   _l["validation.required", new { field = _l.Entity("username") }]
-///   _l.NotFound("admin")     → "Admin not found" (en) / "المشرف غير موجود" (ar)
+///   _l.NotFound("user")     → "User not found" (en) / "المشرف غير موجود" (ar)
 ///   _l.AlreadyExists("role") → "Role already exists" (en) / "الدور موجود بالفعل" (ar)
 /// </summary>
 public interface ILocalizer
@@ -27,19 +27,19 @@ public interface ILocalizer
     /// <summary>
     /// Get a localized entity name.
     /// Looks up "entities.{entityName}" in the shared resource.
-    /// Example: _l.Entity("admin") → "Admin" (en) / "المشرف" (ar)
+    /// Example: _l.Entity("user") → "User" (en) / "المشرف" (ar)
     /// </summary>
     string Entity(string entityName);
 
     /// <summary>
     /// Get a localized "not found" message for an entity.
-    /// Example: _l.NotFound("admin") → "Admin not found"
+    /// Example: _l.NotFound("user") → "User not found"
     /// </summary>
     string NotFound(string entityName);
 
     /// <summary>
     /// Get a localized "already exists" message for an entity.
-    /// Example: _l.AlreadyExists("admin") → "Admin already exists"
+    /// Example: _l.AlreadyExists("user") → "User already exists"
     /// </summary>
     string AlreadyExists(string entityName);
 
@@ -57,19 +57,19 @@ public interface ILocalizer
 
     /// <summary>
     /// Get a localized "create success" message for an entity.
-    /// Example: _l.CreateSuccess("admin") → "Admin created successfully"
+    /// Example: _l.CreateSuccess("user") → "User created successfully"
     /// </summary>
     string CreateSuccess(string entityName);
 
     /// <summary>
     /// Get a localized "update success" message for an entity.
-    /// Example: _l.UpdateSuccess("admin") → "Admin updated successfully"
+    /// Example: _l.UpdateSuccess("user") → "User updated successfully"
     /// </summary>
     string UpdateSuccess(string entityName);
 
     /// <summary>
     /// Get a localized "delete success" message for an entity.
-    /// Example: _l.DeleteSuccess("admin") → "Admin deleted successfully"
+    /// Example: _l.DeleteSuccess("user") → "User deleted successfully"
     /// </summary>
     string DeleteSuccess(string entityName);
 

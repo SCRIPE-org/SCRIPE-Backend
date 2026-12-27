@@ -193,7 +193,7 @@ internal static partial class RolePermissionAssignmentValidator
 
             var effectiveRecordScope = recordScopeResult.Value;
 
-            if (!currentUser.IsSystemProtectedAdmin)
+            if (!currentUser.IsSystemProtectedUser)
             {
                 if (
                     !string.IsNullOrWhiteSpace(effectiveScope)

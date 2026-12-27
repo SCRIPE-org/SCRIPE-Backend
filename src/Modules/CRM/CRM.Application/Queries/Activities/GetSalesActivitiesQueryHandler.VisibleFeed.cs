@@ -52,7 +52,7 @@ public sealed partial class GetSalesActivitiesQueryHandler
             callerTeamIds,
             leadGrants
         );
-        var accountVisibility = _visibilityPolicy.BuildVisibilityPredicate<CrmAccountPartyRef>(
+        var accountVisibility = _visibilityPolicy.BuildVisibilityPredicate<CrmAccountContactRef>(
             tenantId,
             callerUserId,
             callerTeamIds,

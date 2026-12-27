@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Initiates a user password reset via email OTP using normalized email lookups, active/activated
+/// Initiates a customer account password reset via email OTP using normalized email lookups, active/activated
 /// eligibility filtering, tenant-scoped resolution, dynamic <see cref="ISecurityPolicyService"/>
 /// expiration metadata, and a uniform 202 Accepted response to prevent enumeration or status oracles.
 /// </summary>
@@ -76,16 +76,16 @@ public sealed class RequestPasswordResetCommandHandler
         }
 
         var normalizedEmail = PasswordRecoveryHelpers.NormalizeEmail(request.Email);
-        var user = await _customerAccountRepository.GetByEmailForPasswordResetAsync(
+        var customerAccount = await _customerAccountRepository.GetByEmailForPasswordResetAsync(
             normalizedEmail,
             activeTenantId,
             ct
         );
         if (
-            user is null
-            || !PasswordRecoveryHelpers.IsEligibleCustomerAccount(user)
+            customerAccount is null
+            || !PasswordRecoveryHelpers.IsEligibleCustomerAccount(customerAccount)
             || !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
-                user,
+                customerAccount,
                 _tenantRepository,
                 ct
             )
@@ -96,8 +96,8 @@ public sealed class RequestPasswordResetCommandHandler
 
         if (
             await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
-                user.Tenant,
-                user.TenantId,
+                customerAccount.Tenant,
+                customerAccount.TenantId,
                 _securityPolicyService,
                 _tenantRepository,
                 ct
@@ -117,11 +117,11 @@ public sealed class RequestPasswordResetCommandHandler
             return UniformAcceptedResponse;
         }
 
-        var policy = await _securityPolicyService.GetEffectivePolicyAsync(user.TenantId, ct);
+        var policy = await _securityPolicyService.GetEffectivePolicyAsync(customerAccount.TenantId, ct);
         var ttlMinutes = Math.Max(1, policy.Verification.PasswordResetExpirationMinutes);
 
         var code = await _otpService.GenerateOtpAsync(
-            user.Id,
+            customerAccount.Id,
             null,
             normalizedEmail,
             null,
@@ -139,7 +139,7 @@ public sealed class RequestPasswordResetCommandHandler
                     new Dictionary<string, string>
                     {
                         { "Code", code },
-                        { "UserName", user.FirstName ?? user.Username },
+                        { "UserName", customerAccount.FirstName ?? customerAccount.Username },
                         { "ExpiresInMinutes", ttlMinutes.ToString() },
                     },
                     ct
@@ -147,7 +147,7 @@ public sealed class RequestPasswordResetCommandHandler
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to send user password reset email");
+            _logger.LogError(ex, "Failed to send customer account password reset email");
         }
 
         return UniformAcceptedResponse;

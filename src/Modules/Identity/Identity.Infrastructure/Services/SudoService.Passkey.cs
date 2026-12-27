@@ -18,7 +18,7 @@ public sealed partial class SudoService
 {
     /// <inheritdoc />
     public async Task<Result<PasskeyAuthenticationOptions>> BeginPasskeyChallengeAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
@@ -28,27 +28,27 @@ public sealed partial class SudoService
                 ErrorCodes.ImpersonationWriteForbidden,
                 L(
                     "sudo.impersonationForbidden",
-                    "Sudo verification is not permitted while impersonating another administrator."
+                    "Sudo verification is not permitted while impersonating another operator."
                 )
             );
         }
 
-        var lockoutCheck = await EnsureNotLockedOutAsync(adminId, ct);
+        var lockoutCheck = await EnsureNotLockedOutAsync(userId, ct);
         if (lockoutCheck.IsFailure)
         {
             return lockoutCheck.Error;
         }
 
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (IsAdminUnavailableForSudo(admin))
+        var user = await _userRepository.GetWithRolesAsync(userId, ct);
+        if (IsOperationalUserUnavailableForSudo(user))
         {
             return Error.Unauthorized(
                 ErrorCodes.NotAuthenticated,
-                L("sudo.adminAccountInactive", "Administrator account is inactive.")
+                L("sudo.userAccountInactive", "Operator account is inactive.")
             );
         }
 
-        var passkeys = await _passkeyRepository.GetByAdminIdAsync(adminId, ct);
+        var passkeys = await _passkeyRepository.GetByUserIdAsync(userId, ct);
         var activePasskeys = passkeys.Where(static p => !p.IsDeleted).ToList();
         var allowedCredentials = activePasskeys
             .Select(static p =>
@@ -63,7 +63,7 @@ public sealed partial class SudoService
                 "Identity.PasskeyNotEnrolled",
                 L(
                     "sudo.noEnrolledPasskeys",
-                    "No active enrolled passkeys were found for this administrator."
+                    "No active enrolled passkeys were found for this operator."
                 )
             );
         }
@@ -80,8 +80,8 @@ public sealed partial class SudoService
         {
             _logger.LogWarning(
                 ex,
-                "WebAuthn sudo challenge initiation failed for admin {AdminId}.",
-                adminId
+                "WebAuthn sudo challenge initiation failed for user {UserId}.",
+                userId
             );
             return Error.Validation(ErrorCodes.ValidationFailed, ex.Message);
         }
@@ -99,7 +99,7 @@ public sealed partial class SudoService
             Id = Guid.NewGuid(),
             Challenge = b64UrlChallenge,
             ChallengeToken = challengeToken,
-            UserId = adminId,
+            UserId = userId,
             CeremonyType = "sudo",
             ExpiresAt = expiresAtUtc,
             IsUsed = false,
@@ -112,7 +112,7 @@ public sealed partial class SudoService
 
         var cachePayload = JsonSerializer.Serialize(
             new SudoChallengeCacheRecord(
-                AdminId: adminId,
+                UserId: userId,
                 ChallengeId: challengeEntity.Id,
                 CeremonyType: "sudo",
                 ExpiresAtUtc: expiresAtUtc,
@@ -157,7 +157,7 @@ public sealed partial class SudoService
     }
 
     private async Task<bool> VerifyPasskeyAssertionAsync(
-        Guid adminId,
+        Guid userId,
         VerifyPasskeyAuthenticationRequest? assertion,
         CancellationToken ct
     )
@@ -175,7 +175,7 @@ public sealed partial class SudoService
         }
 
         var passkey = await FindOwnedPasskeyAsync(assertion.CredentialIdBase64, ct);
-        if (passkey is null || passkey.IsDeleted || passkey.UserId != adminId)
+        if (passkey is null || passkey.IsDeleted || passkey.UserId != userId)
         {
             return false;
         }
@@ -211,7 +211,7 @@ public sealed partial class SudoService
             consumedChallenge = await _challengeRepository.ConsumeAtomicallyAsync(
                 variant,
                 "sudo",
-                adminId,
+                userId,
                 clientOrigin,
                 challengeToken,
                 ct
@@ -226,7 +226,7 @@ public sealed partial class SudoService
 
         if (
             consumedChallenge is null
-            || consumedChallenge.UserId != adminId
+            || consumedChallenge.UserId != userId
             || !string.Equals(consumedChallenge.CeremonyType, "sudo", StringComparison.Ordinal)
             || string.IsNullOrWhiteSpace(consumedChallenge.OptionsJson)
         )
@@ -263,7 +263,7 @@ public sealed partial class SudoService
                             || (
                                 passkey.UserHandle is { Length: > 0 }
                                     ? passkey.UserHandle.SequenceEqual(handle)
-                                    : handle.Length == 16 && new Guid(handle) == adminId
+                                    : handle.Length == 16 && new Guid(handle) == userId
                             )
                     ),
                 expectedOrigin: consumedChallenge.Origin,
@@ -282,8 +282,8 @@ public sealed partial class SudoService
         {
             _logger.LogWarning(
                 ex,
-                "WebAuthn Sudo assertion verification failed for Admin {AdminId}",
-                adminId
+                "WebAuthn Sudo assertion verification failed for User {UserId}",
+                userId
             );
             return false;
         }

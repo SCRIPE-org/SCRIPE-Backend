@@ -68,7 +68,7 @@ public class RecommendationRuleRepository
         return (items, totalCount);
     }
 
-    public async Task<(IReadOnlyList<RecommendationRule> Items, int TotalCount)> GetAdminPagedAsync(
+    public async Task<(IReadOnlyList<RecommendationRule> Items, int TotalCount)> GetUserPagedAsync(
         int page,
         int pageSize,
         string? search = null,

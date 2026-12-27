@@ -131,7 +131,7 @@ internal static partial class AccountFeatureGateEvaluator
         "tenant_plans.",
         "tenant_plan_promotions.",
         "tenant_feature_definitions.",
-        "user_subscriptions.",
+        "customer_account_subscriptions.",
         "tenant_stripe_connect.",
         "tenant_payment_gateways.",
         "features.",
@@ -154,7 +154,7 @@ internal static partial class AccountFeatureGateEvaluator
     [
         "Identity",
         "Tenancy",
-        "Admin Management",
+        "User Management",
         "Customer Account Management",
         "Role Management",
         "User Group Management",
@@ -251,8 +251,8 @@ internal static partial class AccountFeatureGateEvaluator
         )
             return "Entitlements.TenantPlans.Enabled";
 
-        if (HasAnyPrefix(code, "user_subscriptions."))
-            return "Entitlements.UserSubscriptions.Enabled";
+        if (HasAnyPrefix(code, "customer_account_subscriptions."))
+            return "Entitlements.CustomerAccountSubscriptions.Enabled";
 
         if (HasAnyPrefix(code, "tenant_stripe_connect."))
             return "Entitlements.TenantStripeConnect.Enabled";

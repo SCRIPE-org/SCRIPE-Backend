@@ -11,7 +11,7 @@ using Identity.Domain.Entities;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.User;
+using UserEntity = Identity.Domain.Entities.User;
 using RoleEntity = Identity.Domain.Entities.Role;
 
 namespace Identity.Application.Tests;
@@ -64,7 +64,7 @@ public sealed class RoleRemovePermissionAndPriorityParityTests
             idEncryption,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IDataScopeService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             CreateLocalizer(),
             Substitute.For<ICurrentUser>()
         );
@@ -112,14 +112,14 @@ public sealed class RoleRemovePermissionAndPriorityParityTests
             .GetAccessibleTenantIdsAsync("roles.manage_permissions", Arg.Any<CancellationToken>())
             .Returns((List<Guid>?)null);
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var roleAudit = Substitute.For<IRoleAuditService>();
         var cacheService = Substitute.For<ICacheService>();
         var navStamp = Substitute.For<INavigationCacheStampService>();
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(CallerId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermissionForTenant("roles.manage_permissions", TenantId).Returns(true);
 
         var handler = new RemovePermissionFromRoleCommandHandler(
@@ -131,7 +131,7 @@ public sealed class RoleRemovePermissionAndPriorityParityTests
             CreateLocalizer(),
             currentUser,
             guardianService: null,
-            adminRepository: null,
+            userRepository: null,
             roleAuditService: roleAudit,
             cacheService: cacheService,
             navCacheStampService: navStamp
@@ -179,9 +179,9 @@ public sealed class RoleRemovePermissionAndPriorityParityTests
         bool expectedSuccess
     )
     {
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var roleRepo = Substitute.For<IRoleRepository>();
-        var caller = new AdminEntity
+        var caller = new UserEntity
         {
             Id = CallerId,
             TenantId = TenantId,
@@ -205,13 +205,13 @@ public sealed class RoleRemovePermissionAndPriorityParityTests
                 },
             ],
         };
-        adminRepo.GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>()).Returns(caller);
+        userRepo.GetWithRolesAsync(CallerId, Arg.Any<CancellationToken>()).Returns(caller);
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(CallerId);
         currentUser.TenantId.Returns(TenantId);
         currentUser.EffectiveTenantId.Returns(TenantId);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
 
         object? capturedArgs = null;
         var localizer = CreateLocalizer();
@@ -223,7 +223,7 @@ public sealed class RoleRemovePermissionAndPriorityParityTests
             });
 
         var result = await RolePriorityPolicyHelper.ValidateRequestedPriorityAsync(
-            adminRepo,
+            userRepo,
             roleRepo,
             currentUser,
             requestedPriority,

@@ -29,7 +29,7 @@ public static partial class CrmWorkflowPrincipalResolver
         bool isPipelineManager = false
     )
     {
-        if (currentUser.IsSystemProtectedAdmin)
+        if (currentUser.IsSystemProtectedUser)
         {
             return null;
         }
@@ -174,7 +174,7 @@ public static partial class CrmWorkflowPrincipalResolver
 
         if (
             callerEffectiveRoles.Contains(normalizedKey)
-            || currentUser.IsSuperAdmin
+            || currentUser.IsSuperUser
             || currentUser.HasPermission("crm.opportunities.stage.override")
         )
         {

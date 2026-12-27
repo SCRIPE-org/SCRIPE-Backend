@@ -13,7 +13,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Partial implementation of <see cref="TransferAdminCommandHandler"/>.
+/// Partial implementation of <see cref="TransferUserCommandHandler"/>.
 /// </summary>
 public sealed partial class TransferUserCommandHandler
 {
@@ -27,7 +27,7 @@ public sealed partial class TransferUserCommandHandler
         )>
     > ValidateTransferTargetsAsync(
         TransferUserCommand request,
-        Identity.Domain.Entities.User admin,
+        Identity.Domain.Entities.User user,
         IReadOnlyList<Guid>? accessibleTenantIds,
         CancellationToken ct
     )
@@ -61,7 +61,7 @@ public sealed partial class TransferUserCommandHandler
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
             }
 
-            if (admin.TenantId == targetTenant.Id)
+            if (user.TenantId == targetTenant.Id)
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
@@ -71,8 +71,8 @@ public sealed partial class TransferUserCommandHandler
         }
         else
         {
-            // System Admin Transfer (No Tenant)
-            if (!_currentUser.IsSystemProtectedAdmin)
+            // System User Transfer (No Tenant)
+            if (!_currentUser.IsSystemProtectedUser)
             {
                 return Error.Validation(ErrorCodes.Forbidden, _l["auth.forbidden"]);
             }
@@ -92,7 +92,7 @@ public sealed partial class TransferUserCommandHandler
         using (
             _rlsElevation?.Begin(
                 RlsElevationReason.PlatformCrossTenant,
-                "TransferAdminCommandHandler.LoadTargetRole"
+                "TransferUserCommandHandler.LoadTargetRole"
             )
         )
         {
@@ -104,7 +104,7 @@ public sealed partial class TransferUserCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
         }
 
-        // Validate Role belongs to Target Tenant (or is System/Global if System Admin)
+        // Validate Role belongs to Target Tenant (or is System/Global if System User)
         if (targetTenant != null)
         {
             // Moving to a Tenant
@@ -129,8 +129,8 @@ public sealed partial class TransferUserCommandHandler
         }
 
         if (
-            targetRole.Code == "SYSTEM_SUPER_ADMIN"
-            && !(admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null)
+            targetRole.Code == "SYSTEM_SUPER_USER"
+            && !(user.IsProtected && user.IsSuperUser && user.TenantId == null)
         )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["role.protectedRoleExclusive"]);
@@ -138,7 +138,7 @@ public sealed partial class TransferUserCommandHandler
 
         var rolePrivilegeCheck = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             _roleRepository,
-            _adminRepository,
+            _userRepository,
             _currentUser,
             [targetRole],
             _l,
@@ -147,18 +147,18 @@ public sealed partial class TransferUserCommandHandler
         if (rolePrivilegeCheck.IsFailure)
             return rolePrivilegeCheck.Error;
 
-        // Guardian validation: block transfer of protected or last super admin
+        // Guardian validation: block transfer of protected or last super user
         var targetTenantId = targetTenant?.Id ?? Guid.Empty;
         Result guardianResult;
         using (
             _rlsElevation?.Begin(
                 RlsElevationReason.PlatformCrossTenant,
-                "TransferAdminCommandHandler.ValidateGuardian"
+                "TransferUserCommandHandler.ValidateGuardian"
             )
         )
         {
-            guardianResult = await _guardianService.ValidateAdminTransfer(
-                admin.Id,
+            guardianResult = await _guardianService.ValidateUserTransfer(
+                user.Id,
                 targetTenantId,
                 ct
             );

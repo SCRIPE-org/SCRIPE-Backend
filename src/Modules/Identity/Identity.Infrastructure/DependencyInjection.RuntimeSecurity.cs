@@ -6,7 +6,7 @@ namespace Identity.Infrastructure;
 
 /// <summary>
 /// Registers runtime enforcement services for Personal Access Tokens (<c>scr_pat_...</c>) and
-/// global administrator CIDR allowlist evaluation.
+/// global operator CIDR allowlist evaluation.
 /// </summary>
 public static partial class DependencyInjection
 {

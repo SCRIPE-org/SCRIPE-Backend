@@ -144,10 +144,10 @@ public sealed class GetDepartmentByIdQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnForbidden_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task Handle_ShouldReturnForbidden_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         var query = new GetDepartmentByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();

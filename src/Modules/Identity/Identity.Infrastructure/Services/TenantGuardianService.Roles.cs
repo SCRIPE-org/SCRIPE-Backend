@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Role deletion, permission-escalation validation, and super-admin flag recalculation for <see cref="TenantGuardianService"/>.
+/// Role deletion, permission-escalation validation, and super-user flag recalculation for <see cref="TenantGuardianService"/>.
 /// </summary>
 public partial class TenantGuardianService
 {
@@ -42,19 +42,19 @@ public partial class TenantGuardianService
             );
         }
 
-        if (role.IsTenantSuperAdmin)
+        if (role.IsTenantSuperUser)
         {
             await LogGuardianBlockedAction(
                 AuditEventTypes.GuardianRoleDeleteBlocked,
                 "Role",
                 roleId,
-                "Super admin role",
+                "Super user role",
                 role.TenantId,
                 ct
             );
             return new Error(
-                "GUARDIAN_SUPERADMIN_ROLE",
-                "Cannot delete the super admin role. It is required for tenant operation.",
+                "GUARDIAN_SUPERUSER_ROLE",
+                "Cannot delete the super user role. It is required for tenant operation.",
                 ErrorType.Forbidden
             );
         }
@@ -108,7 +108,7 @@ public partial class TenantGuardianService
             );
             return new Error(
                 "GUARDIAN_LOCKED_ROLE",
-                $"Cannot modify permissions of {role.NameEn}. This is a protected super admin role.",
+                $"Cannot modify permissions of {role.NameEn}. This is a protected super user role.",
                 ErrorType.Forbidden
             );
         }
@@ -117,45 +117,45 @@ public partial class TenantGuardianService
     }
 
     /// <inheritdoc />
-    public async Task RecalculateLastSuperAdminFlags(Guid? tenantId, CancellationToken ct = default)
+    public async Task RecalculateLastSuperUserFlags(Guid? tenantId, CancellationToken ct = default)
     {
         using var rlsScope = BeginGuardianWriteScope(
-            "TenantGuardianService.RecalculateLastSuperAdminFlags"
+            "TenantGuardianService.RecalculateLastSuperUserFlags"
         );
-        _logger.LogDebug("Recalculating IsLastSuperAdminInTenant for tenant {TenantId}", tenantId);
+        _logger.LogDebug("Recalculating IsLastSuperUserInTenant for tenant {TenantId}", tenantId);
 
-        var superAdmins = await _db
+        var superUsers = await _db
             .Users.IgnoreQueryFilters()
             .Where(new UserByTenantSpec(tenantId))
             .Where(new ActiveAndNotDeletedSpec<global::Identity.Domain.Entities.User>())
-            .Where(new AdminWithSuperAdminRoleSpec())
+            .Where(new UserWithSuperUserRoleSpec())
             .Where(a =>
                 a.UserRoles.Any(ar =>
                     !ar.IsDeleted
                     && ar.Role != null
                     && !ar.Role.IsDeleted
-                    && ar.Role.IsTenantSuperAdmin
+                    && ar.Role.IsTenantSuperUser
                 )
             )
             .ToListAsync(ct);
 
-        var isLast = superAdmins.Count == 1;
+        var isLast = superUsers.Count == 1;
 
-        foreach (var admin in superAdmins)
-            admin.IsLastSuperAdminInTenant = isLast;
+        foreach (var user in superUsers)
+            user.IsLastSuperUserInTenant = isLast;
 
-        var superAdminIds = superAdmins.Select(s => s.Id).ToList();
+        var superUserIds = superUsers.Select(s => s.Id).ToList();
         await _db
             .Users.IgnoreQueryFilters()
             .Where(new UserByTenantSpec(tenantId))
-            .Where(a => !a.IsDeleted && !superAdminIds.Contains(a.Id))
-            .ExecuteUpdateAsync(s => s.SetProperty(a => a.IsLastSuperAdminInTenant, false), ct);
+            .Where(a => !a.IsDeleted && !superUserIds.Contains(a.Id))
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.IsLastSuperUserInTenant, false), ct);
 
         await _db.SaveChangesAsync(ct);
 
         _logger.LogDebug(
-            "IsLastSuperAdminInTenant recalculated. SuperAdmin count: {Count}, IsLast: {IsLast}",
-            superAdmins.Count,
+            "IsLastSuperUserInTenant recalculated. SuperUser count: {Count}, IsLast: {IsLast}",
+            superUsers.Count,
             isLast
         );
     }

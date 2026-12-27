@@ -19,13 +19,13 @@ public class RoleAuditService : IRoleAuditService
         _logger = logger;
     }
 
-    /// <summary>Logs a role assignment granted to an administrator.</summary>
+    /// <summary>Logs a role assignment granted to an operator.</summary>
     public Task LogRoleAssignmentAsync(RoleAssignmentAuditEvent evt, CancellationToken ct = default)
     {
         _logger.LogInformation(
-            "[AUDIT] Role {RoleId} assigned to Admin {AdminId} by {AssignedBy} for Tenant {TenantId}. InheritToChildren: {Inherit}, ExpiresAt: {ExpiresAt}",
+            "[AUDIT] Role {RoleId} assigned to User {UserId} by {AssignedBy} for Tenant {TenantId}. InheritToChildren: {Inherit}, ExpiresAt: {ExpiresAt}",
             evt.RoleId,
-            evt.AdminId,
+            evt.UserId,
             evt.AssignedBy,
             evt.TenantId,
             evt.InheritToChildren,
@@ -34,13 +34,13 @@ public class RoleAuditService : IRoleAuditService
         return Task.CompletedTask;
     }
 
-    /// <summary>Logs a role removal from an administrator.</summary>
+    /// <summary>Logs a role removal from an operator.</summary>
     public Task LogRoleRemovalAsync(RoleRemovalAuditEvent evt, CancellationToken ct = default)
     {
         _logger.LogInformation(
-            "[AUDIT] Role {RoleId} removed from Admin {AdminId} by {RemovedBy} for Tenant {TenantId}",
+            "[AUDIT] Role {RoleId} removed from User {UserId} by {RemovedBy} for Tenant {TenantId}",
             evt.RoleId,
-            evt.AdminId,
+            evt.UserId,
             evt.RemovedBy,
             evt.TenantId
         );
@@ -79,12 +79,12 @@ public class RoleAuditService : IRoleAuditService
         return Task.CompletedTask;
     }
 
-    /// <summary>Logs a scoped synchronization of all role assignments for an administrator.</summary>
-    public Task LogAdminRolesSyncAsync(UserRolesSyncAuditEvent evt, CancellationToken ct = default)
+    /// <summary>Logs a scoped synchronization of all role assignments for an operator.</summary>
+    public Task LogUserRolesSyncAsync(UserRolesSyncAuditEvent evt, CancellationToken ct = default)
     {
         _logger.LogInformation(
-            "[AUDIT] Admin {AdminId} roles synced by {PerformedBy}. Added: {AddedCount}, Removed: {RemovedCount}",
-            evt.AdminId,
+            "[AUDIT] User {UserId} roles synced by {PerformedBy}. Added: {AddedCount}, Removed: {RemovedCount}",
+            evt.UserId,
             evt.PerformedBy,
             evt.AddedRoleIds.Count,
             evt.RemovedRoleIds.Count

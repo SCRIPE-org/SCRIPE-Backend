@@ -545,7 +545,7 @@ public static class EditionSeeder
             // (no lazy-loading proxies are configured), so `existing.Features` cannot be
             // trusted for this comparison. Only adds rows missing a FeatureId or refreshes
             // values on rows that already exist -- never removes a row, so a manually
-            // removed admin override is never silently resurrected or destroyed by a
+            // removed user override is never silently resurrected or destroyed by a
             // routine reseed.
             var tracked = await repo.GetWithFeaturesTrackedAsync(existing.Id) ?? existing;
             var existingFeaturesByFeatureId = tracked
@@ -1020,7 +1020,7 @@ public static class EditionSeeder
     {
         var values = GetEnterpriseFeatureOverrides();
         values["Identity.Require2FA"] = "false";
-        values["Identity.TotalAdminPool"] = "-1";
+        values["Identity.TotalUserPool"] = "-1";
         values["Identity.TotalTenantPool"] = "-1";
         values["Tenancy.MaxRetailEditions"] = "-1";
         values["Venue.GuestExperience.Enabled"] = "true";
@@ -1100,7 +1100,7 @@ public static class EditionSeeder
     {
         var values = new Dictionary<string, string>
         {
-            // ── Identity: Admin Management ──
+            // ── Identity: User Management ──
             ["Identity.Users.Enabled"] = "true",
             ["Identity.Users.MaxPerTenant"] = "2",
             ["Identity.Users.Transfer.Enabled"] = "false",
@@ -1148,8 +1148,8 @@ public static class EditionSeeder
             // ── Identity: Dashboard ──
             ["Identity.Dashboard.Enabled"] = "true",
             ["Identity.Dashboard.ExportReports.Enabled"] = "false",
-            // ── Identity: Admin Override Gate (retained until AdminSettingsJson drop PR-2) ──
-            ["Identity.DashboardBuilder.AdminOverride.Enabled"] = "false",
+            // ── Identity: User Override Gate (retained until UserSettingsJson drop PR-2) ──
+            ["Identity.DashboardBuilder.UserOverride.Enabled"] = "false",
 
             // ── Tenancy (minimal — can only exist, no hierarchy) ──
             ["Tenancy.Enabled"] = "true",
@@ -1157,8 +1157,8 @@ public static class EditionSeeder
             ["Tenancy.MaxDepth"] = "0",
             ["Tenancy.RetailerEditions"] = "false",
             ["Tenancy.MaxRetailEditions"] = "0",
-            ["Identity.AdminPoolMode"] = "per_child",
-            ["Identity.TotalAdminPool"] = "0",
+            ["Identity.UserPoolMode"] = "per_child",
+            ["Identity.TotalUserPool"] = "0",
             ["Identity.TotalTenantPool"] = "0",
             ["Tenancy.Settings.Enabled"] = "false",
             ["Tenancy.Management.Enabled"] = "false",
@@ -1239,8 +1239,8 @@ public static class EditionSeeder
             // ── Entitlements: Tier 2 (off) ──
             ["Entitlements.TenantPlans.Enabled"] = "false",
             ["Entitlements.TenantPlans.MaxPerTenant"] = "0",
-            ["Entitlements.UserSubscriptions.Enabled"] = "false",
-            ["Entitlements.UserSubscriptions.MaxPerTenant"] = "0",
+            ["Entitlements.CustomerAccountSubscriptions.Enabled"] = "false",
+            ["Entitlements.CustomerAccountSubscriptions.MaxPerTenant"] = "0",
 
             // ── Plugins (all off for free) ──
             ["Plugins.Enabled"] = "false",
@@ -1344,7 +1344,7 @@ public static class EditionSeeder
     {
         var values = new Dictionary<string, string>
         {
-            // ── Identity: Admin Management ──
+            // ── Identity: User Management ──
             ["Identity.Users.Enabled"] = "true",
             ["Identity.Users.MaxPerTenant"] = "25",
             ["Identity.Users.Transfer.Enabled"] = "false",
@@ -1392,8 +1392,8 @@ public static class EditionSeeder
             // ── Identity: Dashboard ──
             ["Identity.Dashboard.Enabled"] = "true",
             ["Identity.Dashboard.ExportReports.Enabled"] = "true",
-            // ── Identity: Admin Override Gate (retained until AdminSettingsJson drop PR-2) ──
-            ["Identity.DashboardBuilder.AdminOverride.Enabled"] = "true",
+            // ── Identity: User Override Gate (retained until UserSettingsJson drop PR-2) ──
+            ["Identity.DashboardBuilder.UserOverride.Enabled"] = "true",
 
             // ── Tenancy ──
             ["Tenancy.Enabled"] = "true",
@@ -1401,8 +1401,8 @@ public static class EditionSeeder
             ["Tenancy.MaxDepth"] = "3",
             ["Tenancy.RetailerEditions"] = "false",
             ["Tenancy.MaxRetailEditions"] = "0",
-            ["Identity.AdminPoolMode"] = "per_child",
-            ["Identity.TotalAdminPool"] = "0",
+            ["Identity.UserPoolMode"] = "per_child",
+            ["Identity.TotalUserPool"] = "0",
             ["Identity.TotalTenantPool"] = "0",
             ["Tenancy.Settings.Enabled"] = "true",
             ["Tenancy.Management.Enabled"] = "true",
@@ -1484,8 +1484,8 @@ public static class EditionSeeder
             // ── Entitlements: Tier 2 (enabled with limits) ──
             ["Entitlements.TenantPlans.Enabled"] = "true",
             ["Entitlements.TenantPlans.MaxPerTenant"] = "5",
-            ["Entitlements.UserSubscriptions.Enabled"] = "true",
-            ["Entitlements.UserSubscriptions.MaxPerTenant"] = "100",
+            ["Entitlements.CustomerAccountSubscriptions.Enabled"] = "true",
+            ["Entitlements.CustomerAccountSubscriptions.MaxPerTenant"] = "100",
 
             // ── Plugins (browse + install enabled; custom develop locked to Enterprise) ──
             ["Plugins.Enabled"] = "true",
@@ -1614,7 +1614,7 @@ public static class EditionSeeder
     {
         return new Dictionary<string, string>
         {
-            // ── Identity: Admin Management ──
+            // ── Identity: User Management ──
             ["Identity.Users.Enabled"] = "true",
             ["Identity.Users.MaxPerTenant"] = "-1",
             ["Identity.Users.Transfer.Enabled"] = "true",
@@ -1662,8 +1662,8 @@ public static class EditionSeeder
             // ── Identity: Dashboard ──
             ["Identity.Dashboard.Enabled"] = "true",
             ["Identity.Dashboard.ExportReports.Enabled"] = "true",
-            // ── Identity: Admin Override Gate (retained until AdminSettingsJson drop PR-2) ──
-            ["Identity.DashboardBuilder.AdminOverride.Enabled"] = "true",
+            // ── Identity: User Override Gate (retained until UserSettingsJson drop PR-2) ──
+            ["Identity.DashboardBuilder.UserOverride.Enabled"] = "true",
 
             // ── Tenancy ──
             ["Tenancy.Enabled"] = "true",
@@ -1671,8 +1671,8 @@ public static class EditionSeeder
             ["Tenancy.MaxDepth"] = "10",
             ["Tenancy.RetailerEditions"] = "true",
             ["Tenancy.MaxRetailEditions"] = "10",
-            ["Identity.AdminPoolMode"] = "shared",
-            ["Identity.TotalAdminPool"] = "20000",
+            ["Identity.UserPoolMode"] = "shared",
+            ["Identity.TotalUserPool"] = "20000",
             ["Identity.TotalTenantPool"] = "1000",
             ["Tenancy.Settings.Enabled"] = "true",
             ["Tenancy.Management.Enabled"] = "true",
@@ -1716,8 +1716,8 @@ public static class EditionSeeder
             // ── Entitlements: Tier 2 (unlimited) ──
             ["Entitlements.TenantPlans.Enabled"] = "true",
             ["Entitlements.TenantPlans.MaxPerTenant"] = "-1",
-            ["Entitlements.UserSubscriptions.Enabled"] = "true",
-            ["Entitlements.UserSubscriptions.MaxPerTenant"] = "-1",
+            ["Entitlements.CustomerAccountSubscriptions.Enabled"] = "true",
+            ["Entitlements.CustomerAccountSubscriptions.MaxPerTenant"] = "-1",
 
             // ── Plugins (everything enabled, unlimited installs) ──
             ["Plugins.Enabled"] = "true",
@@ -1878,14 +1878,14 @@ public static class EditionSeeder
             ["Identity.Notifications.MaxPerDay"] = "0",
             ["Identity.Dashboard.Enabled"] = "true",
             ["Identity.Dashboard.ExportReports.Enabled"] = "false",
-            ["Identity.DashboardBuilder.AdminOverride.Enabled"] = "false",
+            ["Identity.DashboardBuilder.UserOverride.Enabled"] = "false",
             ["Tenancy.Enabled"] = "true",
             ["Tenancy.MaxDirectChildren"] = "0",
             ["Tenancy.MaxDepth"] = "0",
             ["Tenancy.RetailerEditions"] = "false",
             ["Tenancy.MaxRetailEditions"] = "0",
-            ["Identity.AdminPoolMode"] = "per_child",
-            ["Identity.TotalAdminPool"] = "0",
+            ["Identity.UserPoolMode"] = "per_child",
+            ["Identity.TotalUserPool"] = "0",
             ["Identity.TotalTenantPool"] = "0",
             ["Tenancy.Settings.Enabled"] = "false",
             ["Tenancy.Management.Enabled"] = "false",
@@ -1922,8 +1922,8 @@ public static class EditionSeeder
             ["Entitlements.TenantGateways.Enabled"] = "false",
             ["Entitlements.TenantPlans.Enabled"] = "false",
             ["Entitlements.TenantPlans.MaxPerTenant"] = "0",
-            ["Entitlements.UserSubscriptions.Enabled"] = "false",
-            ["Entitlements.UserSubscriptions.MaxPerTenant"] = "0",
+            ["Entitlements.CustomerAccountSubscriptions.Enabled"] = "false",
+            ["Entitlements.CustomerAccountSubscriptions.MaxPerTenant"] = "0",
             ["Plugins.Enabled"] = "false",
             ["Plugins.MaxInstalled"] = "0",
             ["Plugins.Tier1Access"] = "false",
@@ -2068,14 +2068,14 @@ public static class EditionSeeder
             ["Identity.Notifications.MaxPerDay"] = "500",
             ["Identity.Dashboard.Enabled"] = "true",
             ["Identity.Dashboard.ExportReports.Enabled"] = "true",
-            ["Identity.DashboardBuilder.AdminOverride.Enabled"] = "true",
+            ["Identity.DashboardBuilder.UserOverride.Enabled"] = "true",
             ["Tenancy.Enabled"] = "true",
             ["Tenancy.MaxDirectChildren"] = "3",
             ["Tenancy.MaxDepth"] = "1",
             ["Tenancy.RetailerEditions"] = "false",
             ["Tenancy.MaxRetailEditions"] = "0",
-            ["Identity.AdminPoolMode"] = "shared",
-            ["Identity.TotalAdminPool"] = "25",
+            ["Identity.UserPoolMode"] = "shared",
+            ["Identity.TotalUserPool"] = "25",
             ["Identity.TotalTenantPool"] = "100",
             ["Tenancy.Settings.Enabled"] = "true",
             ["Tenancy.Management.Enabled"] = "true",
@@ -2112,8 +2112,8 @@ public static class EditionSeeder
             ["Entitlements.TenantGateways.Enabled"] = "false",
             ["Entitlements.TenantPlans.Enabled"] = "false",
             ["Entitlements.TenantPlans.MaxPerTenant"] = "0",
-            ["Entitlements.UserSubscriptions.Enabled"] = "false",
-            ["Entitlements.UserSubscriptions.MaxPerTenant"] = "0",
+            ["Entitlements.CustomerAccountSubscriptions.Enabled"] = "false",
+            ["Entitlements.CustomerAccountSubscriptions.MaxPerTenant"] = "0",
             ["Plugins.Enabled"] = "true",
             ["Plugins.MaxInstalled"] = "5",
             ["Plugins.Tier1Access"] = "true",

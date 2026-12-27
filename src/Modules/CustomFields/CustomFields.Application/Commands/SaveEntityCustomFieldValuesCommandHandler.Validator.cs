@@ -154,7 +154,7 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             }
 
             var canViewSensitive =
-                _currentUser.IsSystemProtectedAdmin
+                _currentUser.IsSystemProtectedUser
                 || _currentUser.HasPermission("custom-fields.view-sensitive");
             if (!canViewSensitive)
             {

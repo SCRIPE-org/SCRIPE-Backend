@@ -17,7 +17,7 @@ public sealed class CreateTenantCommandValidator : AbstractValidator<CreateTenan
         RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
         RuleFor(v => v.Description).MaximumLength(2000).When(v => v.Description != null);
         RuleFor(v => v.Address).MaximumLength(200).When(v => v.Address != null);
-        RuleFor(v => v.AdminEmail).NotEmpty().MaximumLength(200);
-        RuleFor(v => v.AdminUsername).MaximumLength(200).When(v => v.AdminUsername != null);
+        RuleFor(v => v.UserEmail).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.OperationalUsername).MaximumLength(200).When(v => v.OperationalUsername != null);
     }
 }

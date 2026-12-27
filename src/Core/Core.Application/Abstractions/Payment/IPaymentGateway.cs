@@ -23,8 +23,8 @@ public interface IPaymentGateway
     );
 
     /// <summary>
-    /// Creates a reusable payment link for Contact Sales / admin-generated flows.
-    /// Admin sends this link to the client; payment is processed when they complete it.
+    /// Creates a reusable payment link for Contact Sales / user-generated flows.
+    /// User sends this link to the client; payment is processed when they complete it.
     /// </summary>
     /// <param name="request">Payment link configuration.</param>
     /// <param name="ct">Cancellation token.</param>

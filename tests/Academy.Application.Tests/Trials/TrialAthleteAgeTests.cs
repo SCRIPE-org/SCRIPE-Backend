@@ -74,7 +74,7 @@ public class TrialAthleteAgeTests
 
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.CanAccessTenant(tenantId).Returns(true);
-        _currentUser.HasRole("TenantAdmin").Returns(true);
+        _currentUser.HasRole("TenantUser").Returns(true);
 
         var athleteDob = new DateOnly(2014, 6, 15);
         var athlete = new AcademyAthlete
@@ -209,7 +209,7 @@ public class TrialAthleteAgeTests
 
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.CanAccessTenant(tenantId).Returns(true);
-        _currentUser.HasRole("TenantAdmin").Returns(true);
+        _currentUser.HasRole("TenantUser").Returns(true);
 
         var athleteDob = new DateOnly(2016, 3, 20);
         var athlete = new AcademyAthlete

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// PostgreSQL trigger provisioning for guardian protection on roles and administrator assignments.
+/// PostgreSQL trigger provisioning for guardian protection on roles and operator assignments.
 /// </summary>
 public static partial class GuardianTriggerSeeder
 {
@@ -36,22 +36,22 @@ public static partial class GuardianTriggerSeeder
         return
         [
             $@"
-CREATE OR REPLACE FUNCTION {funcPrefix}tr_guardian_admin_delete_fn() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION {funcPrefix}tr_guardian_user_delete_fn() RETURNS trigger AS $$
 BEGIN
     IF OLD.is_protected = true THEN
-        RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete protected super admin';
+        RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete protected super user';
     END IF;
-    IF OLD.is_last_super_admin_in_tenant = true THEN
-        RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete the last super admin in tenant';
+    IF OLD.is_last_super_user_in_tenant = true THEN
+        RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete the last super user in tenant';
     END IF;
     RETURN OLD;
 END;
 $$ LANGUAGE plpgsql SET search_path = '';
 
-DROP TRIGGER IF EXISTS tr_guardian_admin_delete ON {tablePrefix}users;
-CREATE TRIGGER tr_guardian_admin_delete
+DROP TRIGGER IF EXISTS tr_guardian_user_delete ON {tablePrefix}users;
+CREATE TRIGGER tr_guardian_user_delete
 BEFORE DELETE ON {tablePrefix}users
-FOR EACH ROW EXECUTE FUNCTION {funcPrefix}tr_guardian_admin_delete_fn();
+FOR EACH ROW EXECUTE FUNCTION {funcPrefix}tr_guardian_user_delete_fn();
 ",
             $@"
 CREATE OR REPLACE FUNCTION {funcPrefix}tr_guardian_role_delete_fn() RETURNS trigger AS $$
@@ -59,8 +59,8 @@ BEGIN
     IF OLD.is_deletable = false THEN
         RAISE EXCEPTION 'GUARDIAN_ERROR: This role is marked as non-deletable';
     END IF;
-    IF OLD.is_tenant_super_admin = true THEN
-        RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete tenant super admin role';
+    IF OLD.is_tenant_super_user = true THEN
+        RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete tenant super user role';
     END IF;
     IF OLD.is_default_role = true THEN
         RAISE EXCEPTION 'GUARDIAN_ERROR: Cannot delete default role';

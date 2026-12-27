@@ -115,12 +115,12 @@ public static partial class PersonProfileMaps
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(ids);
 
-        var encryptedPartyId = ids.Encrypt(entity.ContactId);
+        var encryptedContactId = ids.Encrypt(entity.ContactId);
 
         return new PersonProfileModel
         {
             Id = ids.Encrypt(entity.Id),
-            ContactId = encryptedPartyId,
+            ContactId = encryptedContactId,
             FirstName = entity.FirstName,
             LastName = entity.LastName,
             DateOfBirth = entity.DateOfBirth,

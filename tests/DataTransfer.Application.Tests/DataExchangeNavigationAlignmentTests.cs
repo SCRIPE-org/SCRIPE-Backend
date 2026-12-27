@@ -42,13 +42,13 @@ public sealed class DataExchangeNavigationAlignmentTests
     [Fact]
     public async Task DataTransferRoutes_TransitionFromTenantContextRequired_ToFeatureDisabled_ToAuthorized()
     {
-        var adminWs = new Workspace
+        var userWs = new Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Administration",
+            Key = "user",
+            NameEn = "Management",
             NameAr = "الإدارة",
-            Type = WorkspaceType.Admin,
+            Type = WorkspaceType.User,
             ContextScope = WorkspaceContextScope.Both,
             IsEnabled = true,
             SortOrder = 1,
@@ -57,7 +57,7 @@ public sealed class DataExchangeNavigationAlignmentTests
         var group = new MenuItem
         {
             Id = Guid.NewGuid(),
-            WorkspaceId = adminWs.Id,
+            WorkspaceId = userWs.Id,
             Slug = "data-transfer-group",
             NameEn = "Data Exchange",
             NameAr = "تبادل البيانات",
@@ -70,7 +70,7 @@ public sealed class DataExchangeNavigationAlignmentTests
         var entitiesItem = new MenuItem
         {
             Id = Guid.NewGuid(),
-            WorkspaceId = adminWs.Id,
+            WorkspaceId = userWs.Id,
             ParentMenuItemId = group.Id,
             Slug = "data-transfer-entities",
             NameEn = "Entity Catalog",
@@ -88,14 +88,14 @@ public sealed class DataExchangeNavigationAlignmentTests
         var featureChecker = Substitute.For<IFeatureChecker>();
 
         var contextWithoutTenant = new MenuAccessEvaluationContext(
-            AdminId: Guid.NewGuid(),
+            UserId: Guid.NewGuid(),
             EffectiveTenantId: null,
             ClaimTenantId: null,
-            IsSuperAdmin: true,
-            IsSystemProtectedAdmin: false,
-            EnabledWorkspaces: [adminWs],
+            IsSuperUser: true,
+            IsSystemProtectedUser: false,
+            EnabledWorkspaces: [userWs],
             ActiveMenuItems: [group, entitiesItem],
-            AdminPermissions: new HashSet<string>(
+            UserPermissions: new HashSet<string>(
                 ["datatransfer.jobs.view"],
                 StringComparer.OrdinalIgnoreCase
             ),
@@ -112,7 +112,7 @@ public sealed class DataExchangeNavigationAlignmentTests
                 && d.RequiresTenantContext
             );
 
-        // Non-protected SuperAdmin drilled into tenant where DataTransfer.Access is disabled
+        // Non-protected SuperUser drilled into tenant where DataTransfer.Access is disabled
         featureChecker
             .IsEnabledAsync(tenantId, "DataTransfer.Access", Arg.Any<CancellationToken>())
             .Returns(false);

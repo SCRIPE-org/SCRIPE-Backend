@@ -169,7 +169,7 @@ public sealed partial class GetPipelineReportQueryHandler
                 CrmGrantEntityType.Account,
                 ct
             );
-            var accountPredicate = _visibilityPolicy.BuildVisibilityPredicate<CrmAccountPartyRef>(
+            var accountPredicate = _visibilityPolicy.BuildVisibilityPredicate<CrmAccountContactRef>(
                 tenantId,
                 callerUserId,
                 callerTeamIds,

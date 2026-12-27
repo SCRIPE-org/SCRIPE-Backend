@@ -40,7 +40,7 @@ public class FieldVersion : AuditableEntity<Guid>, ITenantAwareEntity
     /// Bound to a VERSION rather than to an OptionSet, deliberately: a shared set is edited
     /// independently of every field using it, so a set-level reference would let a later edit
     /// retroactively change what values already stored against the old item list mean. Publishing
-    /// set v2 leaves this pointing at v1 until an admin explicitly rebinds.
+    /// set v2 leaves this pointing at v1 until a user explicitly rebinds.
     /// </para>
     ///
     /// <para>

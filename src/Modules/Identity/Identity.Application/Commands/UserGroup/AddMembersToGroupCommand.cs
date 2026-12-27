@@ -6,9 +6,9 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.UserGroup;
 
 /// <summary>
-/// Add members (admins) to a user group.
+/// Add members (users) to a user group.
 /// </summary>
-public sealed record AddMembersToGroupCommand(string GroupId, IReadOnlyList<string> AdminIds)
+public sealed record AddMembersToGroupCommand(string GroupId, IReadOnlyList<string> UserIds)
     : ICommand,
         IInvalidatesCache,
         IIdempotentCommand
@@ -17,5 +17,5 @@ public sealed record AddMembersToGroupCommand(string GroupId, IReadOnlyList<stri
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when group members are added.</summary>
-    public string[] CachePrefixesToInvalidate => ["UserGroup:", "Admin:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate => ["UserGroup:", "User:", "AuthorizedNavigation:"];
 }

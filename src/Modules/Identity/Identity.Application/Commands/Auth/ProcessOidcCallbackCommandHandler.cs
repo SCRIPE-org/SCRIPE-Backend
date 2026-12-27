@@ -23,11 +23,11 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 {
     private readonly IOidcClientService _oidcClientService;
     private readonly IExternalLoginRepository _externalLoginRepository;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
-    private readonly IExternalUserSessionService _adminSessionService;
+    private readonly IExternalUserSessionService _userSessionService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICacheService _cache;
@@ -45,11 +45,11 @@ public sealed partial class ProcessOidcCallbackCommandHandler
     public ProcessOidcCallbackCommandHandler(
         IOidcClientService oidcClientService,
         IExternalLoginRepository externalLoginRepository,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
-        IExternalUserSessionService adminSessionService,
+        IExternalUserSessionService userSessionService,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ICacheService cache,
@@ -64,11 +64,11 @@ public sealed partial class ProcessOidcCallbackCommandHandler
     {
         _oidcClientService = oidcClientService;
         _externalLoginRepository = externalLoginRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _customerAccountRepository = customerAccountRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
-        _adminSessionService = adminSessionService;
+        _userSessionService = userSessionService;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _cache = cache;
@@ -148,7 +148,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
                 return AttachTicketMetadata(result, userInfo, effectiveProviderId);
             }
 
-            if (!userInfo.EnabledForAdmins && !userInfo.EnabledForCustomerAccounts)
+            if (!userInfo.EnabledForOperationalUsers && !userInfo.EnabledForCustomerAccounts)
             {
                 return Result.Failure<OidcAuthResult>(
                     Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
@@ -189,31 +189,31 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             if (!userInfo.EmailVerified)
                 return AttachTicketMetadata(noLinkedAccount, userInfo, effectiveProviderId);
 
-            var activeAdmins = userInfo.EnabledForAdmins
-                ? await ResolveActiveAdminsAsync(userInfo, ct)
+            var activeUsers = userInfo.EnabledForOperationalUsers
+                ? await ResolveActiveUsersAsync(userInfo, ct)
                 : [];
-            if (activeAdmins.Count > 0)
+            if (activeUsers.Count > 0)
             {
-                var ensured = await EnsureAdminExternalLoginsAsync(activeAdmins, userInfo, ct);
+                var ensured = await EnsureUserExternalLoginsAsync(activeUsers, userInfo, ct);
                 if (ensured is not null)
                     return Result.Failure<OidcAuthResult>(ensured);
 
                 result =
-                    activeAdmins.Count > 1
+                    activeUsers.Count > 1
                         ? await CreateWorkspaceSelectionResultAsync(
-                            activeAdmins,
+                            activeUsers,
                             userInfo,
                             effectiveProviderId,
                             effectiveRequest.StaySignedIn,
                             ct
                         )
-                        : await CompleteAdminLoginAsync(
-                            activeAdmins[0].Id,
+                        : await CompleteUserLoginAsync(
+                            activeUsers[0].Id,
                             userInfo,
                             effectiveRequest.StaySignedIn,
                             effectiveRequest.IpAddress,
                             ct,
-                            activeAdmins[0]
+                            activeUsers[0]
                         );
                 return await FinalizeCallbackResultAsync(result, userInfo, effectiveProviderId, ct);
             }

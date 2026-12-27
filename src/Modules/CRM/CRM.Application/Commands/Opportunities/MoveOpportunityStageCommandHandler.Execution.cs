@@ -40,7 +40,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         if (opportunity.IsClosed)
         {
             if (
-                !_currentUser.IsSystemProtectedAdmin
+                !_currentUser.IsSystemProtectedUser
                 && !_currentUser.HasPermission("crm.opportunities.reopen")
             )
             {
@@ -64,10 +64,10 @@ public sealed partial class MoveOpportunityStageCommandHandler
             string.Equals(targetStage.StatusCategory, "done", StringComparison.OrdinalIgnoreCase)
         )
         {
-            if (!opportunity.PartyId.HasValue)
+            if (!opportunity.CanonicalContactId.HasValue)
             {
                 return Error.Validation(
-                    "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                    "CRM_OPPORTUNITY_CONTACT_REQUIRED",
                     "A verified Customer Account or Contact must be linked before closing an opportunity as Won."
                 );
             }
@@ -232,8 +232,8 @@ public sealed partial class MoveOpportunityStageCommandHandler
         var displayNames = await CrmDisplayNameResolutionHelper.ResolveForOpportunitiesAsync(
             tenantId,
             [opportunity],
-            _partyReadService,
-            _accountPartyRefRepository,
+            _contactReadService,
+            _accountContactRefRepository,
             _opportunityRepository,
             _tenantUserLookupReader,
             null,

@@ -13,24 +13,24 @@ namespace Identity.Infrastructure.Services;
 public sealed partial class SessionIssuerService
 {
     /// <inheritdoc />
-    public async Task<Result<SessionIssueResult>> IssueAdminSessionAsync(
+    public async Task<Result<SessionIssueResult>> IssueUserSessionAsync(
         UserSessionIssueRequest request,
         CancellationToken ct = default
     )
     {
-        var admin = request.Admin;
+        var user = request.User;
 
         if (
             request.EnforceMfaChallenge
             && HybridMfaPolicy.RequiresSecondFactor(
-                admin,
+                user,
                 request.TrustIdpMfa,
                 request.MfaSatisfied
             )
         )
         {
             var pendingToken = await _twoFactorTickets.IssueAsync(
-                admin.Id,
+                user.Id,
                 request.TwoFactorSource,
                 request.StaySignedIn,
                 ct
@@ -38,25 +38,25 @@ public sealed partial class SessionIssuerService
             return new SessionIssueResult(
                 Tokens: TokenResponse.TwoFactorChallenge(pendingToken, request.StaySignedIn),
                 IssuedRefreshToken: null,
-                AdminTokenData: null,
+                UserTokenData: null,
                 UsedPendingTicketChallenge: true
             );
         }
 
-        using var rlsScope = BeginPreAuthScope("SessionIssuerService.IssueAdminSessionAsync");
-        var adminWithRoles =
-            request.PreloadedAdminWithRoles
-            ?? await _adminRepository.GetWithRolesAsync(admin.Id, ct);
-        if (adminWithRoles is null)
+        using var rlsScope = BeginPreAuthScope("SessionIssuerService.IssueUserSessionAsync");
+        var userWithRoles =
+            request.PreloadedUserWithRoles
+            ?? await _userRepository.GetWithRolesAsync(user.Id, ct);
+        if (userWithRoles is null)
         {
-            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
-        var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
+        var tokenData = _userSecurityService.ExtractTokenData(userWithRoles);
         var policyTenantId =
             request.PolicyTenantIdOverride
-            ?? admin.TenantId
-            ?? adminWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+            ?? user.TenantId
+            ?? userWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         var policy = await _securityPolicyService.GetEffectivePolicyAsync(policyTenantId, ct);
         var issuedAtOffset = request.IssuedAtUtc ?? DateTimeOffset.UtcNow;
@@ -82,7 +82,7 @@ public sealed partial class SessionIssuerService
         var (refreshExpiresAt, absoluteExpiresAt) = refreshWindowResult.Value;
         var mustChangePassword = request.ForceMustChangePasswordFalse
             ? false
-            : admin.MustChangePassword;
+            : user.MustChangePassword;
         var passwordNewlyExpired = false;
 
         if (
@@ -90,13 +90,13 @@ public sealed partial class SessionIssuerService
             && request.CheckPasswordExpiry
             && !request.ImpersonatorUserId.HasValue
             && policy.Password.ExpiryDays is > 0
-            && admin.PasswordLastChanged.HasValue
-            && now > admin.PasswordLastChanged.Value.AddDays(policy.Password.ExpiryDays.Value)
+            && user.PasswordLastChanged.HasValue
+            && now > user.PasswordLastChanged.Value.AddDays(policy.Password.ExpiryDays.Value)
         )
         {
             mustChangePassword = true;
             passwordNewlyExpired = true;
-            adminWithRoles.MustChangePassword = true;
+            userWithRoles.MustChangePassword = true;
         }
 
         // Strict ordering: MustChangePassword completes before RequireMfaEnrollment wall activates.
@@ -104,35 +104,35 @@ public sealed partial class SessionIssuerService
         if (
             !request.ImpersonatorUserId.HasValue
             && !mustChangePassword
-            && !admin.IsTwoFactorEnabled
-            && (policy.Mfa.Require2FA || admin.RequireMfaReEnrollment)
+            && !user.IsTwoFactorEnabled
+            && (policy.Mfa.Require2FA || user.RequireMfaReEnrollment)
         )
         {
-            var hasPasskey = (await _adminPasskeyRepository.GetByAdminIdAsync(admin.Id, ct)).Any(
+            var hasPasskey = (await _userPasskeyRepository.GetByUserIdAsync(user.Id, ct)).Any(
                 p => !p.IsDeleted
             );
-            requireMfaEnrollment = !hasPasskey || admin.RequireMfaReEnrollment;
+            requireMfaEnrollment = !hasPasskey || user.RequireMfaReEnrollment;
         }
 
         _permissionCache.PrimeCache(
-            admin.Id,
+            user.Id,
             tokenData.Roles,
             tokenData.Permissions,
             tokenData.RestrictedFields,
             tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
+            tokenData.IsSystemProtectedUser
         );
         _permissionCache.PrimeRecordScopesAndGrants(
-            admin.Id,
+            user.Id,
             tokenData.PermissionRecordScopes,
             tokenData.BoundGrants,
-            admin.NearestDelegationBoundaryUtc
+            user.NearestDelegationBoundaryUtc
         );
 
         var accessMinutes = ResolveAccessTokenMinutes(policy.Session);
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
+        var accessToken = _jwtService.GenerateUserToken(
+            user.Id,
+            user.Username,
             tokenData.TenantId,
             tokenData.HierarchyPath,
             mustChangePassword,
@@ -147,8 +147,8 @@ public sealed partial class SessionIssuerService
         var newRefreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = admin.Id,
-            TenantId = admin.TenantId,
+            UserId = user.Id,
+            TenantId = user.TenantId,
             ImpersonatorUserId = request.ImpersonatorUserId,
             Token = refreshTokenValue,
             CreatedAt = now,
@@ -160,7 +160,7 @@ public sealed partial class SessionIssuerService
         };
 
         if (request.RecordLoginActivity)
-            adminWithRoles.LastLoginAt = now;
+            userWithRoles.LastLoginAt = now;
 
         var persistResult = await PersistSessionMutationsAsync(
             request.ReplaceRefreshToken,
@@ -169,8 +169,8 @@ public sealed partial class SessionIssuerService
             syncTrackedPrincipalState: (request.RecordLoginActivity || passwordNewlyExpired)
                 ? async txCt =>
                 {
-                    await _adminRepository.RecordSuccessfulSessionAsync(
-                        admin.Id,
+                    await _userRepository.RecordSuccessfulSessionAsync(
+                        user.Id,
                         now,
                         request.RecordLoginActivity,
                         passwordNewlyExpired,
@@ -179,8 +179,8 @@ public sealed partial class SessionIssuerService
                 }
                 : null,
             pruneConcurrentAsync: txCt =>
-                PruneConcurrentAdminSessionsAsync(
-                    admin.Id,
+                PruneConcurrentUserSessionsAsync(
+                    user.Id,
                     policy.Session,
                     request.ImpersonatorUserId.HasValue,
                     request.ReplaceRefreshToken is not null,
@@ -209,7 +209,7 @@ public sealed partial class SessionIssuerService
         {
             await _auditService.LogSecurityEventAsync(
                 AuditEventTypes.PasswordExpired,
-                $"Password expired for admin '{admin.Username}' — forcing change",
+                $"Password expired for user '{user.Username}' — forcing change",
                 ct
             );
         }
@@ -219,14 +219,14 @@ public sealed partial class SessionIssuerService
             ct
         );
 
-        adminWithRoles.MustChangePassword = mustChangePassword;
-        var userProfile = _mapper.Map<UserResponse>(adminWithRoles);
+        userWithRoles.MustChangePassword = mustChangePassword;
+        var userProfile = _mapper.Map<UserResponse>(userWithRoles);
         if (userProfile is not null)
         {
             var expiryDays = policy.Password.ExpiryDays;
-            if (expiryDays is > 0 && adminWithRoles.PasswordLastChanged.HasValue)
+            if (expiryDays is > 0 && userWithRoles.PasswordLastChanged.HasValue)
             {
-                var elapsedDays = (now - adminWithRoles.PasswordLastChanged.Value).TotalDays;
+                var elapsedDays = (now - userWithRoles.PasswordLastChanged.Value).TotalDays;
                 userProfile = userProfile with
                 {
                     IsPasswordExpired = elapsedDays > expiryDays.Value,
@@ -244,8 +244,8 @@ public sealed partial class SessionIssuerService
         }
 
         _logger.LogDebug(
-            "Issued admin session for {AdminId} (Mcp={Mcp}, MfaEnroll={MfaEnroll}, StaySignedIn={Stay})",
-            admin.Id,
+            "Issued user session for {UserId} (Mcp={Mcp}, MfaEnroll={MfaEnroll}, StaySignedIn={Stay})",
+            user.Id,
             mustChangePassword,
             requireMfaEnrollment,
             effectiveStaySignedIn
@@ -270,7 +270,7 @@ public sealed partial class SessionIssuerService
         return new SessionIssueResult(
             Tokens: response,
             IssuedRefreshToken: newRefreshToken,
-            AdminTokenData: tokenData,
+            UserTokenData: tokenData,
             UsedPendingTicketChallenge: false
         );
     }

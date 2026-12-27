@@ -39,7 +39,7 @@ public sealed class AddTenantDomainCommandHandlerTests
         _l[Arg.Any<string>()].Returns("error");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("error");
 
-        // Default caller is tenant admin
+        // Default caller is tenant user
         _currentUser.TenantId.Returns(_tenantId);
 
         // Default tenant exists

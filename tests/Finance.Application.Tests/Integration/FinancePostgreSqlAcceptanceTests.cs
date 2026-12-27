@@ -72,8 +72,8 @@ public sealed class FinancePostgreSqlAcceptanceTests
                         Id = invoiceId,
                         TenantId = tenantId,
                         InvoiceNumber = $"INV-PAGE-{Guid.NewGuid():N}",
-                        CustomerPartyId = customerId,
-                        PayerPartyId = payerId,
+                        CustomerContactId = customerId,
+                        PayerContactId = payerId,
                         CurrencyCode = "USD",
                         SubtotalAmount = 10m,
                         DiscountAmount = 0m,
@@ -92,7 +92,7 @@ public sealed class FinancePostgreSqlAcceptanceTests
                         Amount = 10m,
                         AllocatedAmount = 0m,
                         Method = PaymentMethod.Cash,
-                        PayerPartyId = payerId,
+                        PayerContactId = payerId,
                         RecordedAtUtc = DateTime.UtcNow,
                         RecordedByActorId = actorId,
                         IdempotencyKey = $"pg-page-{Guid.NewGuid():N}",
@@ -105,12 +105,12 @@ public sealed class FinancePostgreSqlAcceptanceTests
             var invoices = await new CustomerInvoiceRepository(queryContext).GetPagedAsync(
                 int.MaxValue,
                 int.MaxValue,
-                payerPartyId: payerId
+                payerContactId: payerId
             );
             var payments = await new RecordedPaymentRepository(queryContext).GetPagedAsync(
                 int.MaxValue,
                 int.MaxValue,
-                payerPartyId: payerId
+                payerContactId: payerId
             );
 
             invoices.TotalCount.Should().Be(1);
@@ -1833,7 +1833,7 @@ public sealed class FinancePostgreSqlAcceptanceTests
                         AllocatedAmount = 100m,
                         Status = PaymentStatus.Allocated,
                         Method = PaymentMethod.Cash,
-                        PayerPartyId = payerId,
+                        PayerContactId = payerId,
                         RecordedAtUtc = DateTime.UtcNow,
                         RecordedByActorId = Guid.NewGuid(),
                         IdempotencyKey = $"pg-refund-origin-{Guid.NewGuid():N}",
@@ -1845,8 +1845,8 @@ public sealed class FinancePostgreSqlAcceptanceTests
                         Id = invoiceId,
                         TenantId = tenantId,
                         InvoiceNumber = $"INV-{Guid.NewGuid():N}",
-                        CustomerPartyId = customerId,
-                        PayerPartyId = payerId,
+                        CustomerContactId = customerId,
+                        PayerContactId = payerId,
                         CurrencyCode = "USD",
                         SubtotalAmount = 100m,
                         DiscountAmount = 0m,
@@ -1997,7 +1997,7 @@ public sealed class FinancePostgreSqlAcceptanceTests
                         AllocatedAmount = 0m,
                         Status = PaymentStatus.Recorded,
                         Method = PaymentMethod.Cash,
-                        PayerPartyId = Guid.NewGuid(),
+                        PayerContactId = Guid.NewGuid(),
                         RecordedAtUtc = DateTime.UtcNow,
                         RecordedByActorId = actorId,
                         IdempotencyKey = idempotencyKey,
@@ -2094,7 +2094,7 @@ public sealed class FinancePostgreSqlAcceptanceTests
                         AllocatedAmount = 100m,
                         Status = PaymentStatus.Allocated,
                         Method = PaymentMethod.Cash,
-                        PayerPartyId = payerId,
+                        PayerContactId = payerId,
                         RecordedAtUtc = DateTime.UtcNow,
                         RecordedByActorId = Guid.NewGuid(),
                         IdempotencyKey = $"pg-refund-audit-origin-{Guid.NewGuid():N}",
@@ -2106,8 +2106,8 @@ public sealed class FinancePostgreSqlAcceptanceTests
                         Id = invoiceId,
                         TenantId = tenantId,
                         InvoiceNumber = $"INV-{Guid.NewGuid():N}",
-                        CustomerPartyId = customerId,
-                        PayerPartyId = payerId,
+                        CustomerContactId = customerId,
+                        PayerContactId = payerId,
                         CurrencyCode = "USD",
                         SubtotalAmount = 100m,
                         DiscountAmount = 0m,
@@ -2543,8 +2543,8 @@ public sealed class FinancePostgreSqlAcceptanceTests
     )
     {
         var currentUser = currentUserOverride ?? CurrentUser(tenantId);
-        var parties = Substitute.For<IContactReader>();
-        parties
+        var contacts = Substitute.For<IContactReader>();
+        contacts
             .GetByIdAsync(tenantId, payerId, Arg.Any<CancellationToken>())
             .Returns(
                 Task.FromResult(
@@ -2568,7 +2568,7 @@ public sealed class FinancePostgreSqlAcceptanceTests
             new FinanceUnitOfWork(context),
             currentUser,
             new TestIdEncryptionService(),
-            parties,
+            contacts,
             new FinanceOperationalScopeGuard(
                 currentUser,
                 Substitute.For<IFacilityResourceProfileReader>(),
@@ -2602,7 +2602,7 @@ public sealed class FinancePostgreSqlAcceptanceTests
                 Amount = 100m,
                 AllocatedAmount = 0m,
                 Method = PaymentMethod.Cash,
-                PayerPartyId = payerId,
+                PayerContactId = payerId,
                 RecordedAtUtc = DateTime.UtcNow,
                 RecordedByActorId = actorId,
                 IdempotencyKey = $"origin-{Guid.NewGuid():N}",
@@ -2614,8 +2614,8 @@ public sealed class FinancePostgreSqlAcceptanceTests
                 Id = invoiceId,
                 TenantId = tenantId,
                 InvoiceNumber = $"INV-{suffix}-{Guid.NewGuid():N}"[..48],
-                CustomerPartyId = customerId,
-                PayerPartyId = payerId,
+                CustomerContactId = customerId,
+                PayerContactId = payerId,
                 CurrencyCode = "USD",
                 SubtotalAmount = 100m,
                 DiscountAmount = 0m,

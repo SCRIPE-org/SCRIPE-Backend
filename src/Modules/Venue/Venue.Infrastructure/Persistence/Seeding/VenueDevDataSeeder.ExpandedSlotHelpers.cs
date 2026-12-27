@@ -123,13 +123,13 @@ public partial class VenueDevDataSeeder
             status = ReservationStatus.Requested;
         }
 
-        // Deterministic party contacts
+        // Deterministic contact contacts
         Guid custId;
         Guid bookerId;
         Guid payerId;
 
-        int partyPattern = (resourceIndex * 7 + slot) % 4;
-        if (partyPattern == 0)
+        int contactPattern = (resourceIndex * 7 + slot) % 4;
+        if (contactPattern == 0)
         {
             // Youth Athlete booking (Cust = minor 1..80, Booker/Payer = parent 81..160)
             int minorIdx = ((resourceIndex + slot) % 80) + 1;
@@ -138,7 +138,7 @@ public partial class VenueDevDataSeeder
             bookerId = DevSeedConstants.CreateDeterministicGuid(tenantId, "person", parentIdx);
             payerId = bookerId;
         }
-        else if (partyPattern == 1)
+        else if (contactPattern == 1)
         {
             // Adult competitive member (Cust/Booker/Payer = adult 161..240)
             int adultIdx = 161 + ((resourceIndex + slot) % 80);
@@ -146,7 +146,7 @@ public partial class VenueDevDataSeeder
             bookerId = custId;
             payerId = custId;
         }
-        else if (partyPattern == 2)
+        else if (contactPattern == 2)
         {
             // Senior VIP / Corporate (Cust/Booker/Payer = VIP 241..280)
             int vipIdx = 241 + ((resourceIndex + slot) % 40);

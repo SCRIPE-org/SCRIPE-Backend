@@ -41,7 +41,7 @@ public class AthleteParticipationTests
     {
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.CanAccessTenant(_tenantId).Returns(true);
-        _currentUser.HasRole("TenantAdmin").Returns(true);
+        _currentUser.HasRole("TenantUser").Returns(true);
         _currentUser.HasPermission("academy-overview.view").Returns(true);
         _currentUser.HasPermission("academy-enrollments.view").Returns(true);
         _currentUser.HasPermission("academy-enrollments.update").Returns(true);

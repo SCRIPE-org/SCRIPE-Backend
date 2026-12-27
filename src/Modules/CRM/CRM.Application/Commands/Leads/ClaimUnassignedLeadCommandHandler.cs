@@ -55,7 +55,7 @@ public sealed class ClaimUnassignedLeadCommandHandler
                 "An authenticated user context is required."
             );
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.leads.triage_unassigned")
             && !_currentUser.HasPermission("crm.records.assign")
         )

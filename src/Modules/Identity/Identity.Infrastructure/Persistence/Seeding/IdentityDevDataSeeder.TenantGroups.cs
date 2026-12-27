@@ -11,7 +11,7 @@ public partial class IdentityDevDataSeeder
     private static async Task SeedTenantUserGroupsAsync(
         IdentityDbContext context,
         TenantContentConfig tc,
-        Guid actualSuperAdminId,
+        Guid actualSuperUserId,
         CancellationToken ct
     )
     {
@@ -71,7 +71,7 @@ public partial class IdentityDevDataSeeder
                 !await context
                     .UserGroupMemberships.IgnoreQueryFilters()
                     .AnyAsync(
-                        aug => aug.UserId == actualSuperAdminId && aug.UserGroupId == grp.Id,
+                        aug => aug.UserId == actualSuperUserId && aug.UserGroupId == grp.Id,
                         ct
                     )
             )
@@ -80,7 +80,7 @@ public partial class IdentityDevDataSeeder
                     new UserGroupMembership
                     {
                         Id = Guid.NewGuid(),
-                        UserId = actualSuperAdminId,
+                        UserId = actualSuperUserId,
                         UserGroupId = grp.Id,
                     },
                     ct

@@ -13,7 +13,7 @@ namespace Entitlements.Infrastructure.Providers;
 /// PermissionSeeder discovers them automatically at startup.
 ///
 /// OWNED RESOURCES: features, editions, bundles, subscriptions, invoices,
-///   transactions, billing, tenant_plans, user_subscriptions,
+///   transactions, billing, tenant_plans, customer_account_subscriptions,
 ///   tenant_feature_definitions, tenant_plan_promotions, stripe_connect,
 ///   tenant_stripe_connect, commissions, revenue_analytics,
 ///   tenant_payment_gateways, platform_stripe, payment_gateways
@@ -24,7 +24,7 @@ namespace Entitlements.Infrastructure.Providers;
 /// marked PlatformOnly so they can never be auto-granted to a tenant's own
 /// role via RequiredFeature matching, even when a tenant's edition happens to
 /// enable the matching feature flag. Only the "tenant_*"-prefixed resources
-/// (tenant_plans, user_subscriptions, tenant_feature_definitions,
+/// (tenant_plans, customer_account_subscriptions, tenant_feature_definitions,
 /// tenant_plan_promotions, tenant_stripe_connect, tenant_payment_gateways)
 /// are genuine tenant self-service permissions over the tenant's own data.
 /// </summary>
@@ -336,7 +336,7 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "عرض الخطط التي حددها المستأجر لمستخدميه النهائيين.",
                 "View Tenant Plans",
                 "عرض خطط المستأجر",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
                 "Entitlements.TenantPlans.Enabled"
             ),
@@ -347,7 +347,7 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "إنشاء خطط اشتراك جديدة للمستخدمين النهائيين للمستأجر.",
                 "Create Tenant Plan",
                 "إنشاء خطة مستأجر",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
                 "Entitlements.TenantPlans.Enabled"
             ),
@@ -358,7 +358,7 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "تعديل أو إلغاء تفعيل خطة اشتراك مستأجر موجودة.",
                 "Update Tenant Plan",
                 "تعديل خطة مستأجر",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
                 "Entitlements.TenantPlans.Enabled"
             ),
@@ -369,54 +369,54 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "حذف خطة اشتراك مستأجر (محظور إذا كان هناك مشتركون).",
                 "Delete Tenant Plan",
                 "حذف خطة مستأجر",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
                 "Entitlements.TenantPlans.Enabled"
             ),
-            // ═══ TIER 2: USER SUBSCRIPTION MANAGEMENT (tenant self-service, own data) ═══
+            // ═══ TIER 2: CUSTOMER ACCOUNT SUBSCRIPTION MANAGEMENT (tenant self-service, own data) ═══
             new(
-                "user_subscriptions",
+                "customer_account_subscriptions",
                 "view",
                 "View the list of users subscribed to tenant plans.",
                 "عرض قائمة المستخدمين المشتركين في خطط المستأجر.",
-                "View User Subscriptions",
+                "View Customer Account Subscriptions",
                 "عرض اشتراكات المستخدمين",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
-                "Entitlements.UserSubscriptions.Enabled"
+                "Entitlements.CustomerAccountSubscriptions.Enabled"
             ),
             new(
-                "user_subscriptions",
+                "customer_account_subscriptions",
                 "create",
                 "Assign a user to a tenant subscription plan.",
                 "تعيين مستخدم إلى خطة اشتراك مستأجر.",
-                "Assign User Subscription",
+                "Assign Customer Account Subscription",
                 "تعيين اشتراك مستخدم",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
-                "Entitlements.UserSubscriptions.Enabled"
+                "Entitlements.CustomerAccountSubscriptions.Enabled"
             ),
             new(
-                "user_subscriptions",
+                "customer_account_subscriptions",
                 "update",
                 "Cancel or renew a user's subscription to a tenant plan.",
                 "إلغاء أو تجديد اشتراك مستخدم في خطة مستأجر.",
-                "Manage User Subscription",
+                "Manage Customer Account Subscription",
                 "إدارة اشتراك مستخدم",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
-                "Entitlements.UserSubscriptions.Enabled"
+                "Entitlements.CustomerAccountSubscriptions.Enabled"
             ),
             new(
-                "user_subscriptions",
+                "customer_account_subscriptions",
                 "delete",
-                "Hard-remove a user subscription record (use cancel for soft lifecycle management).",
+                "Hard-remove a customer account subscription record (use cancel for soft lifecycle management).",
                 "حذف سجل اشتراك مستخدم بشكل دائم (استخدم الإلغاء لإدارة دورة الحياة).",
-                "Delete User Subscription",
+                "Delete Customer Account Subscription",
                 "حذف اشتراك مستخدم",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
-                "Entitlements.UserSubscriptions.Enabled"
+                "Entitlements.CustomerAccountSubscriptions.Enabled"
             ),
             // ═══ TIER 2: TENANT FEATURE DEFINITIONS (tenant self-service, own catalog) ═══
             new(
@@ -426,7 +426,7 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "عرض كتالوج تعريفات الميزات الذي يستخدمه المستأجرون لتكوين خططهم.",
                 "View Feature Definitions",
                 "عرض تعريفات الميزات",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
                 "Entitlements.TenantPlans.Enabled"
             ),
@@ -437,7 +437,7 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "إنشاء تعريفات ميزات جديدة في كتالوج ميزات المستأجر.",
                 "Create Feature Definition",
                 "إنشاء تعريف ميزة",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
                 "Entitlements.TenantPlans.Enabled"
             ),
@@ -448,7 +448,7 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "تعديل تعريف ميزة موجود في كتالوج المستأجر.",
                 "Update Feature Definition",
                 "تعديل تعريف ميزة",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
                 "Entitlements.TenantPlans.Enabled"
             ),
@@ -459,7 +459,7 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "حذف تعريف ميزة (محظور إذا كان مخصصاً لخطط نشطة).",
                 "Delete Feature Definition",
                 "حذف تعريف ميزة",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
                 "Entitlements.TenantPlans.Enabled"
             ),
@@ -471,7 +471,7 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "عرض رموز الخصم والعروض الترويجية المرتبطة بخطط المستأجر.",
                 "View Plan Promotions",
                 "عرض عروض الخطة",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
                 "Entitlements.TenantPlans.Enabled"
             ),
@@ -482,7 +482,7 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "إنشاء رموز خصم جديدة أو عروض ترويجية لخطط المستأجر.",
                 "Create Plan Promotion",
                 "إنشاء عرض خطة",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
                 "Entitlements.TenantPlans.Enabled"
             ),
@@ -493,7 +493,7 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "تحديث رموز الترويج الحالية أو قيم الخصم أو تواريخ الانتهاء.",
                 "Update Plan Promotion",
                 "تعديل عرض خطة",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
                 "Entitlements.TenantPlans.Enabled"
             ),
@@ -504,7 +504,7 @@ public sealed class EntitlementsPermissionProvider : IModulePermissionProvider
                 "حذف رمز ترويجي من خطة مستأجر.",
                 "Delete Plan Promotion",
                 "حذف عرض خطة",
-                "User Subscription Management",
+                "Customer Account Subscription Management",
                 "Entitlements",
                 "Entitlements.TenantPlans.Enabled"
             ),

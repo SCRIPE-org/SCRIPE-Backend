@@ -11,7 +11,7 @@ public abstract partial class IdentityDbContext
 {
     // Identity Entities
 
-    /// <summary>Gets the administrators set.</summary>
+    /// <summary>Gets the operators set.</summary>
     public DbSet<global::Identity.Domain.Entities.User> Users => Set<global::Identity.Domain.Entities.User>();
 
     /// <summary>Gets the end-users set.</summary>
@@ -26,7 +26,7 @@ public abstract partial class IdentityDbContext
     /// <summary>Gets the tenants set.</summary>
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
-    /// <summary>Gets the administrator role assignments set.</summary>
+    /// <summary>Gets the operator role assignments set.</summary>
     public DbSet<UserRole> UserRoles => Set<UserRole>();
 
     /// <summary>Gets the role permission assignments set.</summary>
@@ -66,14 +66,14 @@ public abstract partial class IdentityDbContext
 
     // Workspace Pinning & Entry Policies
 
-    /// <summary>Gets the pinned workspaces per administrator set.</summary>
+    /// <summary>Gets the pinned workspaces per operator set.</summary>
     public DbSet<UserWorkspacePin> UserWorkspacePins => Set<UserWorkspacePin>();
 
     /// <summary>Gets the per-role workspace start-page entry policies set.</summary>
     public DbSet<RoleWorkspaceEntryPolicy> RoleWorkspaceEntryPolicies =>
         Set<RoleWorkspaceEntryPolicy>();
 
-    /// <summary>Gets the per-admin context-scoped workspace start-page preferences set.</summary>
+    /// <summary>Gets the per-user context-scoped workspace start-page preferences set.</summary>
     public DbSet<UserWorkspaceEntryPreference> UserWorkspaceEntryPreferences =>
         Set<UserWorkspaceEntryPreference>();
 
@@ -82,7 +82,7 @@ public abstract partial class IdentityDbContext
     /// <summary>Gets the user groups set.</summary>
     public DbSet<UserGroup> UserGroups => Set<UserGroup>();
 
-    /// <summary>Gets the administrator user group memberships set.</summary>
+    /// <summary>Gets the operator user group memberships set.</summary>
     public DbSet<UserGroupMembership> UserGroupMemberships => Set<UserGroupMembership>();
 
     /// <summary>Gets the user group role assignments set.</summary>
@@ -119,7 +119,7 @@ public abstract partial class IdentityDbContext
 
     // Passkey / QR Login / Signup
 
-    /// <summary>Gets the FIDO2 administrator passkeys set.</summary>
+    /// <summary>Gets the FIDO2 operator passkeys set.</summary>
     public DbSet<UserPasskey> UserPasskeys => Set<UserPasskey>();
 
     /// <summary>Gets the active WebAuthn challenges set.</summary>
@@ -148,13 +148,13 @@ public abstract partial class IdentityDbContext
     /// <summary>Gets the personal access tokens set.</summary>
     public DbSet<PersonalAccessToken> PersonalAccessTokens => Set<PersonalAccessToken>();
 
-    /// <summary>Gets the administrator security posture profiles set.</summary>
+    /// <summary>Gets the operator security posture profiles set.</summary>
     public DbSet<UserSecurityProfile> UserSecurityProfiles => Set<UserSecurityProfile>();
 
-    /// <summary>Gets the administrator workspace preferences set.</summary>
+    /// <summary>Gets the operator workspace preferences set.</summary>
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
 
-    /// <summary>Gets the administrator delegation grants set.</summary>
+    /// <summary>Gets the operator delegation grants set.</summary>
     public DbSet<UserDelegation> UserDelegations => Set<UserDelegation>();
 
     /// <summary>Gets the salted password history records set.</summary>

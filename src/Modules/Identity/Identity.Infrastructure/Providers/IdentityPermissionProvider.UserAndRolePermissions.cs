@@ -7,7 +7,7 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public sealed partial class IdentityPermissionProvider
 {
-    private static IReadOnlyList<PermissionDefinition> GetAdminAndRolePermissions() =>
+    private static IReadOnlyList<PermissionDefinition> GetUserAndRolePermissions() =>
         [
             // ═══ USER MANAGEMENT (14 permissions) ═══
             new PermissionDefinition(

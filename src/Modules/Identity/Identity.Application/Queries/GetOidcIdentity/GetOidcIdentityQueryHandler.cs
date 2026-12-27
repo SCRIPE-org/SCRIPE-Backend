@@ -16,40 +16,40 @@ public sealed class GetOidcIdentityQueryHandler
     : IRequestHandler<GetOidcIdentityQuery, Result<OidcIdentityDto>>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly ILocalizer _l;
     private readonly ISecurityPolicyService? _securityPolicyService;
-    private readonly IUserPasskeyRepository? _adminPasskeyRepository;
+    private readonly IUserPasskeyRepository? _userPasskeyRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetOidcIdentityQueryHandler"/>.
     /// </summary>
     /// <param name="refreshTokenRepository">Repository for looking up OIDC refresh tokens.</param>
-    /// <param name="adminRepository">Repository for querying administrator accounts and workspace memberships.</param>
-    /// <param name="customerAccountRepository">Repository for retrieving user account details.</param>
+    /// <param name="userRepository">Repository for querying operator accounts and workspace memberships.</param>
+    /// <param name="customerAccountRepository">Repository for retrieving customer account details.</param>
     /// <param name="tenantRepository">Repository for verifying owning tenant active and suspension state.</param>
     /// <param name="localizer">Service for resolving localized messages.</param>
     /// <param name="securityPolicyService">Optional security policy service to enforce mandatory 2FA enrollment walls.</param>
-    /// <param name="adminPasskeyRepository">Optional passkey repository used to verify MFA enrollment.</param>
+    /// <param name="userPasskeyRepository">Optional passkey repository used to verify MFA enrollment.</param>
     public GetOidcIdentityQueryHandler(
         IRefreshTokenRepository refreshTokenRepository,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         ICustomerAccountRepository customerAccountRepository,
         ITenantRepository tenantRepository,
         ILocalizer localizer,
         ISecurityPolicyService? securityPolicyService = null,
-        IUserPasskeyRepository? adminPasskeyRepository = null
+        IUserPasskeyRepository? userPasskeyRepository = null
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _customerAccountRepository = customerAccountRepository;
         _tenantRepository = tenantRepository;
         _l = localizer;
         _securityPolicyService = securityPolicyService;
-        _adminPasskeyRepository = adminPasskeyRepository;
+        _userPasskeyRepository = userPasskeyRepository;
     }
 
     /// <summary>
@@ -86,27 +86,27 @@ public sealed class GetOidcIdentityQueryHandler
 
         if (refreshToken.UserId.HasValue)
         {
-            var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(
+            var operationalUser = await _userRepository.GetByIdIgnoreFiltersAsync(
                 refreshToken.UserId.Value,
                 cancellationToken
             );
-            if (admin == null || admin.IsDeleted || !admin.IsActive || !admin.IsAccountActivated)
+            if (operationalUser == null || operationalUser.IsDeleted || !operationalUser.IsActive || !operationalUser.IsAccountActivated)
             {
                 return Error.Unauthorized(
                     ErrorCodes.AccountDeactivated,
-                    _l["auth.accountDeactivated"] ?? "Admin user not found or inactive"
+                    _l["auth.accountDeactivated"] ?? "Operational user not found or inactive"
                 );
             }
 
-            if (admin.LockoutEnd.HasValue && admin.LockoutEnd > now)
+            if (operationalUser.LockoutEnd.HasValue && operationalUser.LockoutEnd > now)
             {
                 return Error.Unauthorized(
                     ErrorCodes.AccountLocked,
-                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, operationalUser.LockoutEnd)
                 );
             }
 
-            if (admin.MustChangePassword)
+            if (operationalUser.MustChangePassword)
             {
                 return Error.Forbidden(
                     ErrorCodes.MustChangePassword,
@@ -114,19 +114,19 @@ public sealed class GetOidcIdentityQueryHandler
                 );
             }
 
-            if (!admin.IsTwoFactorEnabled && _securityPolicyService is not null)
+            if (!operationalUser.IsTwoFactorEnabled && _securityPolicyService is not null)
             {
                 var policy = await _securityPolicyService.GetEffectivePolicyAsync(
-                    admin.TenantId,
+                    operationalUser.TenantId,
                     cancellationToken
                 );
                 if (policy.Mfa.Require2FA)
                 {
                     var hasPasskey =
-                        _adminPasskeyRepository is not null
+                        _userPasskeyRepository is not null
                         && (
-                            await _adminPasskeyRepository.GetByAdminIdAsync(
-                                admin.Id,
+                            await _userPasskeyRepository.GetByUserIdAsync(
+                                operationalUser.Id,
                                 cancellationToken
                             )
                         ).Any(p => !p.IsDeleted);
@@ -141,19 +141,19 @@ public sealed class GetOidcIdentityQueryHandler
                 }
             }
 
-            if (admin.TenantId.HasValue)
+            if (operationalUser.TenantId.HasValue)
             {
                 if (
                     (
-                        admin.Tenant is not null
+                        operationalUser.Tenant is not null
                         && (
-                            admin.Tenant.IsSuspended
-                            || !admin.Tenant.IsActive
-                            || admin.Tenant.IsDeleted
+                            operationalUser.Tenant.IsSuspended
+                            || !operationalUser.Tenant.IsActive
+                            || operationalUser.Tenant.IsDeleted
                         )
                     )
                     || !await _tenantRepository.IsActiveTenantAsync(
-                        admin.TenantId.Value,
+                        operationalUser.TenantId.Value,
                         cancellationToken
                     )
                 )
@@ -166,32 +166,37 @@ public sealed class GetOidcIdentityQueryHandler
             }
 
             return Result<OidcIdentityDto>.Success(
-                new OidcIdentityDto(admin.Id, admin.Username, true, admin.TenantId)
+                new OidcIdentityDto(operationalUser.Id, operationalUser.Username, true, operationalUser.TenantId)
             );
         }
         else if (refreshToken.CustomerAccountId.HasValue)
         {
-            var user = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(
+            var customerAccount = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(
                 refreshToken.CustomerAccountId.Value,
                 cancellationToken
             );
-            if (user == null || user.IsDeleted || !user.IsActive || !user.IsAccountActivated)
+            if (
+                customerAccount == null
+                || customerAccount.IsDeleted
+                || !customerAccount.IsActive
+                || !customerAccount.IsAccountActivated
+            )
             {
                 return Error.Unauthorized(
                     ErrorCodes.AccountDeactivated,
-                    _l["auth.accountDeactivated"] ?? "User not found or inactive"
+                    _l["auth.accountDeactivated"] ?? "Customer account not found or inactive"
                 );
             }
 
-            if (user.LockoutEnd.HasValue && user.LockoutEnd > now)
+            if (customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > now)
             {
                 return Error.Unauthorized(
                     ErrorCodes.AccountLocked,
-                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, customerAccount.LockoutEnd)
                 );
             }
 
-            if (user.MustChangePassword)
+            if (customerAccount.MustChangePassword)
             {
                 return Error.Forbidden(
                     ErrorCodes.MustChangePassword,
@@ -199,10 +204,10 @@ public sealed class GetOidcIdentityQueryHandler
                 );
             }
 
-            if (!user.IsTwoFactorEnabled && _securityPolicyService is not null)
+            if (!customerAccount.IsTwoFactorEnabled && _securityPolicyService is not null)
             {
                 var policy = await _securityPolicyService.GetEffectivePolicyAsync(
-                    user.TenantId,
+                    customerAccount.TenantId,
                     cancellationToken
                 );
                 if (policy.Mfa.Require2FA)
@@ -216,12 +221,16 @@ public sealed class GetOidcIdentityQueryHandler
             }
 
             if (
-                user.TenantId == Guid.Empty
+                customerAccount.TenantId == Guid.Empty
                 || (
-                    user.Tenant is not null
-                    && (user.Tenant.IsSuspended || !user.Tenant.IsActive || user.Tenant.IsDeleted)
+                    customerAccount.Tenant is not null
+                    && (
+                        customerAccount.Tenant.IsSuspended
+                        || !customerAccount.Tenant.IsActive
+                        || customerAccount.Tenant.IsDeleted
+                    )
                 )
-                || !await _tenantRepository.IsActiveTenantAsync(user.TenantId, cancellationToken)
+                || !await _tenantRepository.IsActiveTenantAsync(customerAccount.TenantId, cancellationToken)
             )
             {
                 return Error.Unauthorized(
@@ -231,12 +240,12 @@ public sealed class GetOidcIdentityQueryHandler
             }
 
             return Result<OidcIdentityDto>.Success(
-                new OidcIdentityDto(user.Id, user.Username, false, user.TenantId)
+                new OidcIdentityDto(customerAccount.Id, customerAccount.Username, false, customerAccount.TenantId)
             );
         }
 
         return Error.Problem(
-            _l["auth.invalidRefreshToken"] ?? "Invalid refresh token user association"
+            _l["auth.invalidRefreshToken"] ?? "Invalid refresh token account association"
         );
     }
 }

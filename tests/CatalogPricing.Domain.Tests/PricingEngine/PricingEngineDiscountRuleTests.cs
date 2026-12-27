@@ -13,12 +13,12 @@ namespace CatalogPricing.Domain.Tests.PricingEngine;
 public sealed class PricingEngineDiscountRuleTests
 {
     private readonly Guid _offeringId = Guid.NewGuid();
-    private readonly Guid _partyId = Guid.NewGuid();
+    private readonly Guid _contactId = Guid.NewGuid();
 
     [Fact]
     public void Evaluate_PercentageDiscount_ReducesPriceBookBase()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var books = new[] { PriceBook(_offeringId, 100m) };
         var discounts = new[] { PercentageDiscount(_offeringId, 0.20m) };
 
@@ -38,7 +38,7 @@ public sealed class PricingEngineDiscountRuleTests
     [Fact]
     public void Evaluate_AmountOffDiscount_ReducesBaseByFixedAmount()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var books = new[] { PriceBook(_offeringId, 100m) };
         var discounts = new[] { AmountDiscount(_offeringId, 15m) };
 
@@ -57,7 +57,7 @@ public sealed class PricingEngineDiscountRuleTests
     [Fact]
     public void Evaluate_Discount_AppliesAgainstPricingRuleBase_NotOnlyPriceBook()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var rules = new[] { PricingRule(_offeringId, 50m) };
         var discounts = new[] { PercentageDiscount(_offeringId, 0.10m) };
 
@@ -81,7 +81,7 @@ public sealed class PricingEngineDiscountRuleTests
         // Direct proof of the work-package's documented reading of "promo/discount rule wins
         // over a price-book rule": the discounted result, not the plain book rate, is reported
         // whenever an eligible discount exists.
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var books = new[] { PriceBook(_offeringId, 100m) };
         var discounts = new[] { PercentageDiscount(_offeringId, 0.10m) };
 
@@ -108,7 +108,7 @@ public sealed class PricingEngineDiscountRuleTests
     [Fact]
     public void Evaluate_AmountOffDiscount_InDifferentCurrency_IsIgnored()
     {
-        var request = Request(_offeringId, _partyId, currency: "USD");
+        var request = Request(_offeringId, _contactId, currency: "USD");
         var books = new[] { PriceBook(_offeringId, 100m, currency: "USD") };
         var discounts = new[] { AmountDiscount(_offeringId, 15m, currency: "EUR") };
 
@@ -127,7 +127,7 @@ public sealed class PricingEngineDiscountRuleTests
     [Fact]
     public void Evaluate_PercentageDiscount_IsCurrencyAgnostic_AppliesRegardlessOfCurrency()
     {
-        var request = Request(_offeringId, _partyId, currency: "EUR");
+        var request = Request(_offeringId, _contactId, currency: "EUR");
         var books = new[] { PriceBook(_offeringId, 100m, currency: "EUR") };
         var discounts = new[] { PercentageDiscount(_offeringId, 0.10m) };
 
@@ -145,7 +145,7 @@ public sealed class PricingEngineDiscountRuleTests
     [Fact]
     public void Evaluate_Discount_ConditionsNotMatched_IsIgnored()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var books = new[] { PriceBook(_offeringId, 100m) };
         var discounts = new[] { PercentageDiscount(_offeringId, 0.20m, conditionsMatched: false) };
 
@@ -164,7 +164,7 @@ public sealed class PricingEngineDiscountRuleTests
     [Fact]
     public void Evaluate_Discount_NotEffective_IsIgnored()
     {
-        var request = Request(_offeringId, _partyId, asOfUtc: AsOf);
+        var request = Request(_offeringId, _contactId, asOfUtc: AsOf);
         var books = new[] { PriceBook(_offeringId, 100m) };
         var discounts = new[]
         {
@@ -185,7 +185,7 @@ public sealed class PricingEngineDiscountRuleTests
     [Fact]
     public void Evaluate_ExclusiveStacking_OnlyHighestPriorityDiscountApplies()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var books = new[] { PriceBook(_offeringId, 100m) };
         var winnerId = Guid.NewGuid();
         var loserId = Guid.NewGuid();
@@ -225,7 +225,7 @@ public sealed class PricingEngineDiscountRuleTests
     public void Evaluate_CumulativeStacking_CombinesSequentiallyInPriorityOrder()
     {
         // base 100: first 10% off -> 90, then a flat 5 off -> 85.
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var books = new[] { PriceBook(_offeringId, 100m) };
         var discounts = new[]
         {
@@ -253,7 +253,7 @@ public sealed class PricingEngineDiscountRuleTests
     [Fact]
     public void Evaluate_CumulativeStacking_SkipsAnExclusiveDiscountEncounteredMidStack()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var books = new[] { PriceBook(_offeringId, 100m) };
         var skippedId = Guid.NewGuid();
         var discounts = new[]
@@ -290,7 +290,7 @@ public sealed class PricingEngineDiscountRuleTests
     [Fact]
     public void Evaluate_Discount_NeverDrivesPriceBelowZero()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var books = new[] { PriceBook(_offeringId, 10m) };
         var discounts = new[] { AmountDiscount(_offeringId, 999m) };
 
@@ -309,7 +309,7 @@ public sealed class PricingEngineDiscountRuleTests
     [Fact]
     public void Evaluate_StackedDiscounts_NeverDriveTotalPriceBelowZero()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var books = new[] { PriceBook(_offeringId, 10m) };
         var discounts = new[]
         {

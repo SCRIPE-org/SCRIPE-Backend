@@ -4,10 +4,10 @@ namespace Core.Application.Abstractions;
 /// Dashboard summary response with KPI counts.
 /// </summary>
 public sealed record DashboardSummaryResponse(
-    int TotalAdmins,
-    int ActiveAdmins,
     int TotalUsers,
     int ActiveUsers,
+    int TotalCustomerAccounts,
+    int ActiveCustomerAccounts,
     int TotalTenants,
     int ActiveTenants,
     int TotalRoles,
@@ -30,7 +30,7 @@ public sealed record AuditLogListResponse(
     string? EntityType,
     string? EntityId,
     string? Username,
-    bool IsAdmin,
+    bool IsOperationalUser,
     string? IpAddress,
     bool IsSuccess,
     string? ErrorMessage,
@@ -53,7 +53,7 @@ public sealed record AuditLogDetailResponse(
     string? ChangedProperties,
     string? Username,
     string? UserId,
-    bool IsAdmin,
+    bool IsOperationalUser,
     string? IpAddress,
     string? UserAgent,
     string? CorrelationId,
@@ -67,10 +67,10 @@ public sealed record AuditLogDetailResponse(
 );
 
 /// <summary>
-/// Admin role expiration alert.
+/// User role expiration alert.
 /// </summary>
 public sealed record ExpiringRoleAlert(
-    string AdminUsername,
+    string OperationalUsername,
     string RoleName,
     DateTime ExpiresAt,
     int DaysRemaining,

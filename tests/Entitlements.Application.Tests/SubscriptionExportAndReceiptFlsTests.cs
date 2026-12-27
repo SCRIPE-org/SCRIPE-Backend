@@ -35,12 +35,12 @@ public sealed class SubscriptionExportAndReceiptFlsTests
         return resolver;
     }
 
-    private static ICurrentUser PlatformCaller(bool systemProtectedAdmin = false)
+    private static ICurrentUser PlatformCaller(bool systemProtectedUser = false)
     {
         var user = Substitute.For<ICurrentUser>();
         user.IsAuthenticated.Returns(true);
         user.Username.Returns("billing.operator");
-        user.IsSystemProtectedAdmin.Returns(systemProtectedAdmin);
+        user.IsSystemProtectedUser.Returns(systemProtectedUser);
         user.HasPermission(Arg.Any<string>()).Returns(true);
         return user;
     }
@@ -261,7 +261,7 @@ public sealed class SubscriptionExportAndReceiptFlsTests
     }
 
     [Fact]
-    public async Task ExportSubscriptions_SystemProtectedAdmin_ReceivesUnredactedData()
+    public async Task ExportSubscriptions_SystemProtectedUser_ReceivesUnredactedData()
     {
         var repo = Substitute.For<ISubscriptionRepository>();
         repo.GetCommercialSubscriptionsPagedAsync(
@@ -313,7 +313,7 @@ public sealed class SubscriptionExportAndReceiptFlsTests
             repo,
             tenantResolver,
             docService,
-            PlatformCaller(systemProtectedAdmin: true),
+            PlatformCaller(systemProtectedUser: true),
             Substitute.For<ICurrencyExchangeService>(),
             resolver
         );

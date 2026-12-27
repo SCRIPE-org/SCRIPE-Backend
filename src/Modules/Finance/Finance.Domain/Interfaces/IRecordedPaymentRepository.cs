@@ -19,7 +19,7 @@ public interface IRecordedPaymentRepository : IRepository<RecordedPayment, Guid>
         int page,
         int pageSize,
         Guid? reservationId = null,
-        Guid? payerPartyId = null,
+        Guid? payerContactId = null,
         IReadOnlyCollection<Guid>? accessibleFacilityResourceProfileIds = null,
         CancellationToken ct = default
     );
@@ -31,7 +31,7 @@ public interface IRecordedPaymentRepository : IRepository<RecordedPayment, Guid>
         int page,
         int pageSize,
         Guid? reservationId,
-        Guid? payerPartyId,
+        Guid? payerContactId,
         IReadOnlyCollection<Guid>? accessibleFacilityResourceProfileIds,
         string? sortBy,
         string? sortDirection,
@@ -41,7 +41,7 @@ public interface IRecordedPaymentRepository : IRepository<RecordedPayment, Guid>
             page,
             pageSize,
             reservationId,
-            payerPartyId,
+            payerContactId,
             accessibleFacilityResourceProfileIds,
             ct
         );
@@ -52,7 +52,7 @@ public interface IRecordedPaymentRepository : IRepository<RecordedPayment, Guid>
     /// </summary>
     Task<IReadOnlyList<RecordedPayment>> GetBoundedMatchingAsync(
         Guid? reservationId,
-        Guid? payerPartyId,
+        Guid? payerContactId,
         IReadOnlyCollection<Guid>? accessibleFacilityResourceProfileIds,
         int maxRows,
         CancellationToken ct = default
@@ -69,7 +69,7 @@ public interface IRecordedPaymentRepository : IRepository<RecordedPayment, Guid>
         int page,
         int pageSize,
         Guid? reservationId,
-        Guid? payerPartyId,
+        Guid? payerContactId,
         FinanceScopeQueryFilter scope,
         string? sortBy,
         string? sortDirection,
@@ -79,7 +79,7 @@ public interface IRecordedPaymentRepository : IRepository<RecordedPayment, Guid>
 
     Task<IReadOnlyList<RecordedPayment>> GetScopedBoundedMatchingAsync(
         Guid? reservationId,
-        Guid? payerPartyId,
+        Guid? payerContactId,
         FinanceScopeQueryFilter scope,
         int maxRows,
         CancellationToken ct = default

@@ -21,7 +21,7 @@ public sealed class SwitchTenantContextCommandHandler
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
     private readonly ISecurityPolicyService? _securityPolicyService;
-    private readonly IUserRepository? _adminRepository;
+    private readonly IUserRepository? _userRepository;
     private readonly IUserPasskeyRepository? _passkeyRepository;
 
     /// <summary>
@@ -34,7 +34,7 @@ public sealed class SwitchTenantContextCommandHandler
         IPublisher publisher,
         ILocalizer l,
         ISecurityPolicyService? securityPolicyService = null,
-        IUserRepository? adminRepository = null,
+        IUserRepository? userRepository = null,
         IUserPasskeyRepository? passkeyRepository = null
     )
     {
@@ -44,7 +44,7 @@ public sealed class SwitchTenantContextCommandHandler
         _publisher = publisher;
         _l = l;
         _securityPolicyService = securityPolicyService;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _passkeyRepository = passkeyRepository;
     }
 
@@ -86,24 +86,24 @@ public sealed class SwitchTenantContextCommandHandler
             return Error.Forbidden(_l["identityContext.noMembership"]);
         }
 
-        if (_securityPolicyService is not null && _adminRepository is not null)
+        if (_securityPolicyService is not null && _userRepository is not null)
         {
             var policy = await _securityPolicyService.GetEffectivePolicyAsync(targetTenantId, ct);
             if (policy.Mfa.Require2FA)
             {
-                var admin =
-                    await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
+                var user =
+                    await _userRepository.GetByIdTrackedIgnoreFiltersAsync(
                         _currentUser.Id.Value,
                         ct
                     )
-                    ?? await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct)
-                    ?? await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);
+                    ?? await _userRepository.GetWithRolesAsync(_currentUser.Id.Value, ct)
+                    ?? await _userRepository.GetByIdAsync(_currentUser.Id.Value, ct);
                 var hasPasskey =
                     _passkeyRepository is not null
-                    && (await _passkeyRepository.GetByAdminIdAsync(_currentUser.Id.Value, ct)).Any(
+                    && (await _passkeyRepository.GetByUserIdAsync(_currentUser.Id.Value, ct)).Any(
                         p => !p.IsDeleted
                     );
-                if (admin is null || (!admin.IsTwoFactorEnabled && !hasPasskey))
+                if (user is null || (!user.IsTwoFactorEnabled && !hasPasskey))
                 {
                     return Error.Forbidden(
                         ErrorCodes.MfaEnrollmentRequired,
@@ -116,7 +116,7 @@ public sealed class SwitchTenantContextCommandHandler
         await _publisher.Publish(
             new DomainEventNotification<TenantContextSwitchedEvent>(
                 new TenantContextSwitchedEvent(
-                    AdminId: _currentUser.Id.Value,
+                    UserId: _currentUser.Id.Value,
                     PreviousTenantId: _currentUser.TenantId,
                     NewTenantId: targetTenantId
                 )

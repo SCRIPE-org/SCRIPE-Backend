@@ -9,7 +9,7 @@ namespace Communication.Application;
 /// owned by Communication (MessageTemplatesController carries
 /// [BelongsToModule("Communication")]), so the catalog is registered here -- the
 /// same cross-module, controller-owner-not-namespace-owner catalog pattern
-/// CoreEntityTypeCatalog.cs uses for PartyKernel/Hrms/OrganizationCore.
+/// CoreEntityTypeCatalog.cs uses for Contacts/Hrms/OrganizationCore.
 /// </summary>
 public sealed class CommunicationEntityTypeCatalog : IEntityTypeCatalog
 {

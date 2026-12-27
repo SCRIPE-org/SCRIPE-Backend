@@ -67,7 +67,7 @@ internal sealed class MarketplaceWebhookEventCatalog : IWebhookEventCatalog
         registry.Register(
             "marketplace.developer_verified",
             "Marketplace Developers",
-            "Developer profile verified by platform admin"
+            "Developer profile verified by platform user"
         );
 
         // ── Reviews ──────────────────────────────────────────────────

@@ -21,7 +21,7 @@ namespace CustomFields.Application.Tests.Queries;
 /// gates on <c>Content-Type: application/json</c> — so no file response in this product receives FLS
 /// from it, and it cannot: you do not delete a column from a spreadsheet by editing text (finding
 /// F-4). If this handler does not filter, the export becomes a read-around for every field
-/// restriction an admin has configured: hidden in the UI, present in the spreadsheet.
+/// restriction a user has configured: hidden in the UI, present in the spreadsheet.
 ///
 /// Restrictions resolve PER ENTITY TYPE, because the resolver keys on the OWNER entity type's
 /// permission resource. Resolving once for the whole export would apply one entity type's
@@ -145,7 +145,7 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
     [Fact]
     public async Task RestrictionMatching_ShouldBeCaseInsensitive()
     {
-        // Restricted names are hand-typed by an admin in a free-text tag input, and the shipped
+        // Restricted names are hand-typed by a user in a free-text tag input, and the shipped
         // middleware compares them OrdinalIgnoreCase. Diverging here would mean a field the UI hides
         // and the spreadsheet shows, decided by capitalisation.
         Returns(Field("staff", "Salary"));
@@ -210,7 +210,7 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
     [Fact]
     public async Task AnOverSizedExport_ShouldBeRefused_NotSilentlyTruncated()
     {
-        // A spreadsheet that stops at row 10,000 reads as a complete answer, and an admin auditing
+        // A spreadsheet that stops at row 10,000 reads as a complete answer, and a user auditing
         // their field configuration would have no way to tell. Refusing names the cap and tells them
         // to narrow by entity type.
         var tooMany = Enumerable.Range(0, 10_001).Select(i => Field("staff", $"f{i}")).ToArray();
@@ -341,7 +341,7 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
     [Fact]
     public async Task RowOrder_ShouldBeStable_NotDependentOnRepositoryOrder()
     {
-        // An admin diffing two exports must not see spurious churn. Grouping by entity type reorders
+        // A user diffing two exports must not see spurious churn. Grouping by entity type reorders
         // by first appearance, so the result is re-sorted deterministically afterwards.
         Returns(
             Field("staff", "zebra", sortOrder: 2),

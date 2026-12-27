@@ -66,7 +66,7 @@ public sealed partial class MoveLeadStageCommandHandler
 
                 if (
                     string.Equals(field, "contactId", StringComparison.OrdinalIgnoreCase)
-                    && !lead.PersonPartyId.HasValue
+                    && !lead.PersonContactId.HasValue
                     && !lead.ConvertedContactId.HasValue
                 )
                 {
@@ -135,11 +135,11 @@ public sealed partial class MoveLeadStageCommandHandler
                             field,
                             "leadAccountOrContact",
                             StringComparison.OrdinalIgnoreCase
-                        ) || string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase)
+                        ) || string.Equals(field, "canonicalContactId", StringComparison.OrdinalIgnoreCase)
                     )
-                    && !lead.VerifiedPartyId.HasValue
-                    && !lead.OrganizationPartyId.HasValue
-                    && !lead.PersonPartyId.HasValue
+                    && !lead.VerifiedContactId.HasValue
+                    && !lead.OrganizationContactId.HasValue
+                    && !lead.PersonContactId.HasValue
                     && !lead.AccountId.HasValue
                 )
                 {
@@ -222,17 +222,17 @@ public sealed partial class MoveLeadStageCommandHandler
             ["qualificationNotes"] = !string.IsNullOrWhiteSpace(lead.QualificationNotes)
                 ? lead.QualificationNotes
                 : lead.Notes,
-            ["partyId"] = (
-                lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId
+            ["canonicalContactId"] = (
+                lead.VerifiedContactId ?? lead.OrganizationContactId ?? lead.PersonContactId
             )?.ToString(),
             ["accountId"] = lead.AccountId?.ToString(),
-            ["contactId"] = (lead.PersonPartyId ?? lead.ConvertedContactId)?.ToString(),
+            ["contactId"] = (lead.PersonContactId ?? lead.ConvertedContactId)?.ToString(),
             ["ownerUserId"] = lead.OwnerUserId?.ToString(),
             ["nextStepSummary"] = lead.QualificationNotes,
             ["leadAccountOrContact"] = (
-                lead.VerifiedPartyId
-                ?? lead.OrganizationPartyId
-                ?? lead.PersonPartyId
+                lead.VerifiedContactId
+                ?? lead.OrganizationContactId
+                ?? lead.PersonContactId
                 ?? lead.AccountId
             )?.ToString(),
             ["disqualificationReasonCode"] = lead.DisqualificationReasonCode,

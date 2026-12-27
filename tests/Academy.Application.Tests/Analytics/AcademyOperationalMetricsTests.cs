@@ -65,7 +65,7 @@ public class AcademyOperationalMetricsTests
     {
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.CanAccessTenant(_tenantId).Returns(true);
-        _currentUser.IsAdmin.Returns(true);
+        _currentUser.IsOperationalUser.Returns(true);
 
         var progFootball = new AcademyProgram
         {
@@ -581,9 +581,9 @@ public class AcademyOperationalMetricsTests
         var branchRestrictedUser = Substitute.For<ICurrentUser>();
         branchRestrictedUser.TenantId.Returns(_tenantId);
         branchRestrictedUser.CanAccessTenant(_tenantId).Returns(true);
-        branchRestrictedUser.IsAdmin.Returns(false);
-        branchRestrictedUser.IsSuperAdmin.Returns(false);
-        branchRestrictedUser.IsSystemProtectedAdmin.Returns(false);
+        branchRestrictedUser.IsOperationalUser.Returns(false);
+        branchRestrictedUser.IsSuperUser.Returns(false);
+        branchRestrictedUser.IsSystemProtectedUser.Returns(false);
         branchRestrictedUser.HasRole(Arg.Any<string>()).Returns(false);
         branchRestrictedUser.HasPermission(Arg.Any<string>()).Returns(false);
         branchRestrictedUser.GetClaim("branch_id").Returns(branchAuthorizedId.ToString());
@@ -690,9 +690,9 @@ public class AcademyOperationalMetricsTests
         var branchRestrictedUser = Substitute.For<ICurrentUser>();
         branchRestrictedUser.TenantId.Returns(_tenantId);
         branchRestrictedUser.CanAccessTenant(_tenantId).Returns(true);
-        branchRestrictedUser.IsAdmin.Returns(false);
-        branchRestrictedUser.IsSuperAdmin.Returns(false);
-        branchRestrictedUser.IsSystemProtectedAdmin.Returns(false);
+        branchRestrictedUser.IsOperationalUser.Returns(false);
+        branchRestrictedUser.IsSuperUser.Returns(false);
+        branchRestrictedUser.IsSystemProtectedUser.Returns(false);
         branchRestrictedUser.HasRole(Arg.Any<string>()).Returns(false);
         branchRestrictedUser.HasPermission(Arg.Any<string>()).Returns(false);
         branchRestrictedUser.GetClaim("branch_id").Returns(branchAuthorizedId.ToString());
@@ -806,9 +806,9 @@ public class AcademyOperationalMetricsTests
         var directorUser = Substitute.For<ICurrentUser>();
         directorUser.TenantId.Returns(_tenantId);
         directorUser.CanAccessTenant(_tenantId).Returns(true);
-        directorUser.IsAdmin.Returns(false);
-        directorUser.IsSuperAdmin.Returns(false);
-        directorUser.IsSystemProtectedAdmin.Returns(true);
+        directorUser.IsOperationalUser.Returns(false);
+        directorUser.IsSuperUser.Returns(false);
+        directorUser.IsSystemProtectedUser.Returns(true);
         directorUser.HasRole("AcademyDirector").Returns(true);
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
@@ -957,9 +957,9 @@ public class AcademyOperationalMetricsTests
         var branchRestrictedUser = Substitute.For<ICurrentUser>();
         branchRestrictedUser.TenantId.Returns(_tenantId);
         branchRestrictedUser.CanAccessTenant(_tenantId).Returns(true);
-        branchRestrictedUser.IsAdmin.Returns(false);
-        branchRestrictedUser.IsSuperAdmin.Returns(false);
-        branchRestrictedUser.IsSystemProtectedAdmin.Returns(false);
+        branchRestrictedUser.IsOperationalUser.Returns(false);
+        branchRestrictedUser.IsSuperUser.Returns(false);
+        branchRestrictedUser.IsSystemProtectedUser.Returns(false);
         branchRestrictedUser.HasRole(Arg.Any<string>()).Returns(false);
         branchRestrictedUser.HasPermission(Arg.Any<string>()).Returns(false);
         branchRestrictedUser.GetClaim("branch_id").Returns(branchAuthorized.ToString());

@@ -35,23 +35,23 @@ public sealed partial class ContactsContract
             );
         }
 
-        // Verify guardian party exists in tenant
-        var guardianParty = await _parties.GetByIdAsync(guardianContactId, ct);
-        if (guardianParty == null || guardianParty.TenantId != tenantId)
+        // Verify guardian contact exists in tenant
+        var guardianContact = await _contacts.GetByIdAsync(guardianContactId, ct);
+        if (guardianContact == null || guardianContact.TenantId != tenantId)
         {
             return Error.NotFound(
                 "GuardianNotFound",
-                $"Guardian party {guardianContactId} does not exist in this tenant."
+                $"Guardian contact {guardianContactId} does not exist in this tenant."
             );
         }
 
-        // Verify child party exists in tenant
-        var childParty = await _parties.GetByIdAsync(childContactId, ct);
-        if (childParty == null || childParty.TenantId != tenantId)
+        // Verify child contact exists in tenant
+        var childContact = await _contacts.GetByIdAsync(childContactId, ct);
+        if (childContact == null || childContact.TenantId != tenantId)
         {
             return Error.NotFound(
                 "ChildNotFound",
-                $"Child party {childContactId} does not exist in this tenant."
+                $"Child contact {childContactId} does not exist in this tenant."
             );
         }
 
@@ -153,8 +153,8 @@ public sealed partial class ContactsContract
             return Result.Success<CanonicalPersonContactDto?>(null);
         }
 
-        var party = await _parties.GetByIdAsync(contactId, ct);
-        if (party == null || party.TenantId != tenantId)
+        var contact = await _contacts.GetByIdAsync(contactId, ct);
+        if (contact == null || contact.TenantId != tenantId)
         {
             return Result.Success<CanonicalPersonContactDto?>(null);
         }
@@ -166,15 +166,15 @@ public sealed partial class ContactsContract
         }
 
         var dto = new CanonicalPersonContactDto(
-            party.Id,
-            party.TenantId.GetValueOrDefault(),
+            contact.Id,
+            contact.TenantId.GetValueOrDefault(),
             person.FullName,
             person.GivenName,
             person.FamilyName,
             person.DateOfBirth.HasValue ? DateOnly.FromDateTime(person.DateOfBirth.Value) : null,
             person.IsMinor,
             null,
-            party.DisplayName
+            contact.DisplayName
         );
 
         return Result.Success<CanonicalPersonContactDto?>(dto);

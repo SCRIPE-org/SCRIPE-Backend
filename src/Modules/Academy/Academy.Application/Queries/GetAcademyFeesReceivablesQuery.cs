@@ -13,7 +13,7 @@ public sealed record GetAcademyFeesReceivablesQuery(
     Guid? BranchId = null,
     Guid? ProgramId = null,
     Guid? OfferingId = null,
-    Guid? PayerPartyId = null,
+    Guid? PayerContactId = null,
     string? BillingStatus = null,
     bool? OverdueOnly = null,
     string? CurrencyCode = null,

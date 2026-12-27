@@ -9,34 +9,34 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.User;
 
 /// <summary>
-/// Handler for GetAdminsByTenantIdQuery - returns admins for a specific tenant
+/// Handler for GetUsersByTenantIdQuery - returns users for a specific tenant
 /// </summary>
 public sealed class GetUsersByTenantIdQueryHandler
     : IRequestHandler<GetUsersByTenantIdQuery, Result<PagedResult<UserListResponse>>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IDataScopeService _dataScopeService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="GetAdminsByTenantIdQueryHandler"/>.
+    /// Initializes a new instance of <see cref="GetUsersByTenantIdQueryHandler"/>.
     /// </summary>
-    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="userRepository">Repository for querying operator entities.</param>
     /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
     /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetUsersByTenantIdQueryHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IDataScopeService dataScopeService,
         IIdEncryptionService idEncryption,
         IMapper mapper,
         ILocalizer localizer
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _dataScopeService = dataScopeService;
         _idEncryption = idEncryption;
         _mapper = mapper;
@@ -44,7 +44,7 @@ public sealed class GetUsersByTenantIdQueryHandler
     }
 
     /// <summary>
-    /// Handles <see cref="GetAdminsByTenantIdQuery"/> and returns the query output.
+    /// Handles <see cref="GetUsersByTenantIdQuery"/> and returns the query output.
     /// </summary>
     /// <param name="request">The query request parameters.</param>
     /// <param name="ct">A token to cancel the asynchronous operation.</param>
@@ -65,7 +65,7 @@ public sealed class GetUsersByTenantIdQueryHandler
         }
         var tenantId = tenantIdDecrypted.Value;
 
-        // Verify the user has access to view admins for this tenant
+        // Verify the user has access to view users for this tenant
         var userAccessibleTenants = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "users.view",
             ct
@@ -76,24 +76,24 @@ public sealed class GetUsersByTenantIdQueryHandler
         }
 
         // Filter by the specific tenant only
-        var result = await _adminRepository.GetPagedAsync(
+        var result = await _userRepository.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
             request.IsActive,
             new[] { tenantId },
-            systemAdminsOnly: false,
+            systemUsersOnly: false,
             ct
         );
 
         var dtos = _mapper.Map<List<UserListResponse>>(result.Items);
 
-        // Compute CanModify — all admins are in the same tenant
-        var tenantAdminCount = await _adminRepository.CountByTenantIdAsync(tenantId, ct);
+        // Compute CanModify — all users are in the same tenant
+        var tenantUserCount = await _userRepository.CountByTenantIdAsync(tenantId, ct);
         for (var i = 0; i < dtos.Count; i++)
         {
             var entity = result.Items[i];
-            if (entity.IsProtected || tenantAdminCount <= 1)
+            if (entity.IsProtected || tenantUserCount <= 1)
             {
                 dtos[i] = dtos[i] with { CanModify = false };
             }

@@ -27,7 +27,7 @@ public sealed class CreateStaffMemberCommandHandler
         IStaffMemberRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        IUserReader adminReader,
+        IUserReader userReader,
         ICustomerAccountReader customerAccountReader,
         IBranchReader branchReader,
         IDepartmentReader departmentReader,
@@ -55,7 +55,7 @@ public sealed class CreateStaffMemberCommandHandler
             ?? new StaffMemberCreationService(
                 repository,
                 idEncryption,
-                adminReader,
+                userReader,
                 customerAccountReader,
                 branchReader,
                 departmentReader,

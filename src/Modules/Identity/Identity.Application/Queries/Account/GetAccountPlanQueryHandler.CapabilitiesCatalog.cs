@@ -78,7 +78,7 @@ public sealed partial class GetAccountPlanQueryHandler
         new(
             "Academy.EnrollmentEngine",
             "Academy",
-            "Multi-Sport Term Schedules & Roster Administration",
+            "Multi-Sport Term Schedules & Roster Management",
             "Academy Operations",
             ["Academy.Enabled"],
             ["academy"],

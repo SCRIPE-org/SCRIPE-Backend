@@ -7,7 +7,7 @@ namespace Core.Application.Abstractions.Seeding;
 ///
 /// Each provider owns a WorkspaceDefinition. Multiple providers sharing the same
 /// WorkspaceDefinition.Key will all contribute items to that same workspace.
-/// The WorkspaceSeeder de-duplicates by Key so registering "admin" twice is safe.
+/// The WorkspaceSeeder de-duplicates by Key so registering "user" twice is safe.
 ///
 /// Usage:
 ///   services.AddSingleton&lt;IModuleMenuProvider, MyModuleMenuProvider&gt;();
@@ -22,7 +22,7 @@ public interface IModuleMenuProvider
     /// <summary>
     /// The workspace this module's menu items belong to.
     /// Providers sharing the same Key will all appear in the same workspace.
-    /// Example: Identity, Compliance, and Entitlements all use Key = "admin".
+    /// Example: Identity, Compliance, and Entitlements all use Key = "user".
     /// </summary>
     WorkspaceDefinition Workspace { get; }
 

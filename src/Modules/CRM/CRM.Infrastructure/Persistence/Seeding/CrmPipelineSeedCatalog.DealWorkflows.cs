@@ -48,7 +48,7 @@ public static partial class CrmPipelineSeedCatalog
                         85,
                         "in_progress",
                         false,
-                        "[\"partyId\",\"targetCloseDate\"]"
+                        "[\"canonicalContactId\",\"targetCloseDate\"]"
                     ),
                 },
                 new[]
@@ -106,7 +106,7 @@ public static partial class CrmPipelineSeedCatalog
                         75,
                         "in_progress",
                         false,
-                        "[\"partyId\",\"estimatedAmount\"]"
+                        "[\"canonicalContactId\",\"estimatedAmount\"]"
                     ),
                     (
                         "default.negotiation",
@@ -116,7 +116,7 @@ public static partial class CrmPipelineSeedCatalog
                         95,
                         "in_progress",
                         false,
-                        "[\"partyId\",\"targetCloseDate\"]"
+                        "[\"canonicalContactId\",\"targetCloseDate\"]"
                     ),
                 },
                 new[]
@@ -198,7 +198,7 @@ public static partial class CrmPipelineSeedCatalog
                         92,
                         "in_progress",
                         false,
-                        "[\"partyId\",\"estimatedAmount\"]"
+                        "[\"canonicalContactId\",\"estimatedAmount\"]"
                     ),
                 },
                 new[]
@@ -260,7 +260,7 @@ public static partial class CrmPipelineSeedCatalog
                         65,
                         "in_progress",
                         false,
-                        "[\"partyId\",\"estimatedAmount\"]"
+                        "[\"canonicalContactId\",\"estimatedAmount\"]"
                     ),
                     (
                         "default.negotiation",
@@ -270,7 +270,7 @@ public static partial class CrmPipelineSeedCatalog
                         90,
                         "in_progress",
                         false,
-                        "[\"partyId\",\"targetCloseDate\"]"
+                        "[\"canonicalContactId\",\"targetCloseDate\"]"
                     ),
                 },
                 new[]

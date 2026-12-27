@@ -27,7 +27,7 @@ public sealed class RoleAndUserGroupRepositoryTests : BaseIntegrationTest
             deletedRole.IsDeleted = true;
 
             context.Roles.AddRange(
-                CreateRole(roleAId, "ADMIN"),
+                CreateRole(roleAId, "USER"),
                 CreateRole(roleBId, "EDITOR"),
                 deletedRole
             );
@@ -68,7 +68,7 @@ public sealed class RoleAndUserGroupRepositoryTests : BaseIntegrationTest
             deletedRole.IsDeleted = true;
 
             context.Roles.AddRange(
-                CreateRole(roleAId, "ADMIN"),
+                CreateRole(roleAId, "USER"),
                 CreateRole(roleBId, "EDITOR"),
                 deletedRole
             );

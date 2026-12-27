@@ -638,7 +638,7 @@ public sealed class BoundGrantCompositionAdversarialTests
                 RecordScopeKind.TenantAll,
                 OrgConstraintSet.Unrestricted,
                 ResourceConstraintSet.Unrestricted,
-                RoleProvenance("Admin", _tenantA)
+                RoleProvenance("User", _tenantA)
             ),
         };
 
@@ -672,7 +672,7 @@ public sealed class BoundGrantCompositionAdversarialTests
                 RecordScopeKind.TenantAll,
                 OrgConstraintSet.Unrestricted,
                 ResourceConstraintSet.Unrestricted,
-                RoleProvenance("Platform Admin")
+                RoleProvenance("Platform User")
             ),
             new BoundGrant(
                 "crm.leads.read",
@@ -680,7 +680,7 @@ public sealed class BoundGrantCompositionAdversarialTests
                 RecordScopeKind.TenantAll,
                 OrgConstraintSet.Unrestricted,
                 ResourceConstraintSet.Unrestricted,
-                RoleProvenance("Holding Admin", _tenantA)
+                RoleProvenance("Holding User", _tenantA)
             ),
         };
 

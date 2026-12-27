@@ -147,7 +147,7 @@ public sealed class CreateIdentityProviderCommandHandler
                     SamlSsoUrl = request.SamlSsoUrl,
                     SamlCertificate = request.SamlCertificate,
                     ClaimMappingJson = request.ClaimMappingJson,
-                    EnabledForAdmins = request.EnabledForAdmins,
+                    EnabledForOperationalUsers = request.EnabledForOperationalUsers,
                     EnabledForCustomerAccounts = request.EnabledForCustomerAccounts,
                     IconUrl = request.IconUrl,
                     ButtonColor = request.ButtonColor,

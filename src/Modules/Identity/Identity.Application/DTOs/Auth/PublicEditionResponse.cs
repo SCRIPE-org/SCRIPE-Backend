@@ -2,7 +2,7 @@ namespace Identity.Application.DTOs.Auth;
 
 /// <summary>
 /// Public-facing edition info for the signup plan picker.
-/// Excludes internal/admin-only fields.
+/// Excludes internal/user-only fields.
 /// </summary>
 /// <param name="Id">Encrypted edition ID</param>
 /// <param name="Name">Display name.</param>

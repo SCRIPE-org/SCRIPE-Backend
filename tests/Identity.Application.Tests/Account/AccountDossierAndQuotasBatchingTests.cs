@@ -14,18 +14,18 @@ public sealed class AccountDossierAndQuotasBatchingTests
     public async Task GetAccountDossier_CallsGetClubMembershipsAsyncExactlyOnceAcrossDossierAndPrincipalContext()
     {
         var ctx = new SovereignAccountTestContext();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             FirstName = "Tariq",
             LastName = "Hassan",
             Email = "tariq@alahly.example",
             Username = "tariq",
         };
-        var securityProfile = new UserSecurityProfile { UserId = adminId, TenantId = tenantId };
+        var securityProfile = new UserSecurityProfile { UserId = userId, TenantId = tenantId };
         var memberships = new List<UserClubMembershipReadModel>
         {
             new(
@@ -34,25 +34,25 @@ public sealed class AccountDossierAndQuotasBatchingTests
                 TenantName: "Al Ahly SC",
                 TenantSlug: "alahly",
                 EditionName: "Enterprise",
-                RoleTitle: "Club Admin",
+                RoleTitle: "Club User",
                 IsPrimary: true,
                 JoinedAtUtc: DateTime.UtcNow.AddDays(-30)
             ),
         };
 
-        ctx.CurrentUser.Id.Returns(adminId);
+        ctx.CurrentUser.Id.Returns(userId);
         ctx.CurrentUser.IsAuthenticated.Returns(true);
         ctx.CurrentUser.TenantId.Returns(tenantId);
         ctx.CurrentUser.EffectiveTenantId.Returns(tenantId);
-        ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        ctx.UserRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         ctx.SovereignRepo.GetOrCreateSecurityProfileAsync(
-                adminId,
+                userId,
                 tenantId,
                 Arg.Any<CancellationToken>()
             )
             .Returns(securityProfile);
-        ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        ctx.SovereignRepo.GetClubMembershipsAsync(adminId, Arg.Any<CancellationToken>())
+        ctx.UserRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        ctx.SovereignRepo.GetClubMembershipsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(memberships);
         ctx.TenantRepo.GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new Tenant { Id = tenantId, Name = "Al Ahly SC" });
@@ -65,7 +65,7 @@ public sealed class AccountDossierAndQuotasBatchingTests
         );
         var handler = new GetAccountDossierQueryHandler(
             ctx.CurrentUser,
-            ctx.AdminRepo,
+            ctx.UserRepo,
             ctx.SovereignRepo,
             ctx.IdEncryption,
             ctx.Mapper,
@@ -79,18 +79,18 @@ public sealed class AccountDossierAndQuotasBatchingTests
         Assert.Single(result.Value.ClubMemberships);
         await ctx
             .SovereignRepo.Received(1)
-            .GetClubMembershipsAsync(adminId, Arg.Any<CancellationToken>());
+            .GetClubMembershipsAsync(userId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task GetAccountPlan_PreloadsQuotaStatusesInSingleBatch_WithoutSerialGetQuotaStatusCalls()
     {
         var ctx = new SovereignAccountTestContext();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             FirstName = "Omar",
             LastName = "Nasser",
@@ -98,16 +98,16 @@ public sealed class AccountDossierAndQuotasBatchingTests
             Username = "omar",
         };
 
-        ctx.CurrentUser.Id.Returns(adminId);
+        ctx.CurrentUser.Id.Returns(userId);
         ctx.CurrentUser.IsAuthenticated.Returns(true);
         ctx.CurrentUser.TenantId.Returns(tenantId);
         ctx.CurrentUser.EffectiveTenantId.Returns(tenantId);
-        ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        ctx.SovereignRepo.GetClubMembershipsAsync(adminId, Arg.Any<CancellationToken>())
+        ctx.UserRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        ctx.UserRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        ctx.SovereignRepo.GetClubMembershipsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<UserClubMembershipReadModel>());
         ctx.SovereignRepo.GetResourceUsageCountsAsync(
-                adminId,
+                userId,
                 tenantId,
                 Arg.Any<CancellationToken>()
             )
@@ -163,7 +163,7 @@ public sealed class AccountDossierAndQuotasBatchingTests
 
         var handler = new GetAccountPlanQueryHandler(
             ctx.CurrentUser,
-            ctx.AdminRepo,
+            ctx.UserRepo,
             ctx.SovereignRepo,
             ctx.Mapper,
             ctx.Localizer,

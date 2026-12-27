@@ -12,7 +12,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Completes administrator password reset using a verified OTP code, magic-link token, or
+/// Completes operator password reset using a verified OTP code, magic-link token, or
 /// single-use reset grant token. Validates password complexity, history, and breached-password
 /// rules BEFORE consuming any credential so HTTP 422 responses never burn valid tokens/OTPs,
 /// consumes both grants and backing OTP/magic-link credentials inside a single atomic transaction,
@@ -22,7 +22,7 @@ public sealed partial class UserResetPasswordWithOtpCommandHandler
     : IRequestHandler<UserResetPasswordWithOtpCommand, Result>
 {
     private readonly IOtpService _otpService;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IPasswordResetTokenRepository _passwordResetTokenRepository;
     private readonly IPasswordMutationService _passwordMutationService;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -32,11 +32,11 @@ public sealed partial class UserResetPasswordWithOtpCommandHandler
     private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="AdminResetPasswordWithOtpCommandHandler"/> class.
+    /// Initializes a new instance of the <see cref="UserResetPasswordWithOtpCommandHandler"/> class.
     /// </summary>
     public UserResetPasswordWithOtpCommandHandler(
         IOtpService otpService,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IPasswordResetTokenRepository passwordResetTokenRepository,
         IPasswordMutationService passwordMutationService,
         IIdentityUnitOfWork unitOfWork,
@@ -47,7 +47,7 @@ public sealed partial class UserResetPasswordWithOtpCommandHandler
     )
     {
         _otpService = otpService;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _passwordResetTokenRepository = passwordResetTokenRepository;
         _passwordMutationService = passwordMutationService;
         _unitOfWork = unitOfWork;
@@ -58,7 +58,7 @@ public sealed partial class UserResetPasswordWithOtpCommandHandler
     }
 
     /// <summary>
-    /// Handles <see cref="AdminResetPasswordWithOtpCommand"/>.
+    /// Handles <see cref="UserResetPasswordWithOtpCommand"/>.
     /// </summary>
     public async Task<Result> Handle(UserResetPasswordWithOtpCommand request, CancellationToken ct)
     {
@@ -71,47 +71,47 @@ public sealed partial class UserResetPasswordWithOtpCommandHandler
             return Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"]);
         }
 
-        var eligibleAdmins = (
-            await _adminRepository.GetAllByEmailForPasswordResetAsync(normalizedEmail, ct)
+        var eligibleUsers = (
+            await _userRepository.GetAllByEmailForPasswordResetAsync(normalizedEmail, ct)
         )
-            .Where(PasswordRecoveryHelpers.IsEligibleAdmin)
+            .Where(PasswordRecoveryHelpers.IsEligibleUser)
             .ToList();
 
-        if (eligibleAdmins.Count == 0)
+        if (eligibleUsers.Count == 0)
         {
             return Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"]);
         }
 
-        var targetAdminId = credentialResult.TokenEntity?.TargetUserId;
-        var permittedAdmins = eligibleAdmins
+        var targetUserId = credentialResult.TokenEntity?.TargetUserId;
+        var permittedUsers = eligibleUsers
             .Where(a =>
                 (
                     credentialResult.AllowedTenantIds is null
                     || credentialResult.AllowedTenantIds.Contains(a.TenantId ?? Guid.Empty)
-                ) && (!targetAdminId.HasValue || a.Id == targetAdminId.Value)
+                ) && (!targetUserId.HasValue || a.Id == targetUserId.Value)
             )
             .ToList();
 
-        if (permittedAdmins.Count == 0)
+        if (permittedUsers.Count == 0)
         {
             return Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"]);
         }
 
-        var selectionResult = SelectWorkspaces(permittedAdmins, request.TenantIds);
+        var selectionResult = SelectWorkspaces(permittedUsers, request.TenantIds);
         if (selectionResult.IsFailure)
         {
             return selectionResult.Error;
         }
 
-        var adminsToReset = selectionResult.Value;
+        var usersToReset = selectionResult.Value;
 
         // PWD-03: Block password recovery completion on workspaces enforcing SsoOnly.
-        foreach (var admin in adminsToReset)
+        foreach (var user in usersToReset)
         {
             if (
                 await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
-                    admin.Tenant,
-                    admin.TenantId,
+                    user.Tenant,
+                    user.TenantId,
                     _securityPolicyService,
                     _tenantRepository,
                     ct
@@ -126,15 +126,15 @@ public sealed partial class UserResetPasswordWithOtpCommandHandler
         }
 
         // Validate complexity, breached list, personal info & history BEFORE consuming credential.
-        foreach (var admin in adminsToReset)
+        foreach (var user in usersToReset)
         {
             var candidateCheck = await _passwordMutationService.ValidatePasswordCandidateAsync(
                 PasswordPrincipalType.User,
-                admin.Id,
-                admin.PasswordHash,
+                user.Id,
+                user.PasswordHash,
                 request.NewPassword,
-                admin.TenantId,
-                BuildValidationContext(admin),
+                user.TenantId,
+                BuildValidationContext(user),
                 checkCurrentAndHistory: true,
                 ct
             );
@@ -149,7 +149,7 @@ public sealed partial class UserResetPasswordWithOtpCommandHandler
             request.Code,
             request.NewPassword,
             credentialResult,
-            adminsToReset,
+            usersToReset,
             now,
             ct
         );
@@ -179,24 +179,24 @@ public sealed partial class UserResetPasswordWithOtpCommandHandler
         );
         await _otpService.InvalidateAllOtpsAsync(normalizedEmail, OtpPurpose.PasswordReset, ct);
 
-        for (var i = 0; i < adminsToReset.Count; i++)
+        for (var i = 0; i < usersToReset.Count; i++)
         {
-            var admin = adminsToReset[i];
+            var user = usersToReset[i];
             var auditDetail = JsonSerializer.Serialize(
                 new
                 {
-                    AdminId = admin.Id,
-                    TenantId = admin.TenantId,
-                    WorkspaceCount = adminsToReset.Count,
+                    UserId = user.Id,
+                    TenantId = user.TenantId,
+                    WorkspaceCount = usersToReset.Count,
                     Kind = effectiveKind.ToString(),
                 }
             );
             await _passwordMutationService.PublishPasswordChangedSideEffectsAsync(
                 PasswordPrincipalType.User,
-                admin.Id,
+                user.Id,
                 normalizedEmail,
-                admin.FirstName ?? admin.Username,
-                admin.Username,
+                user.FirstName ?? user.Username,
+                user.Username,
                 effectiveKind,
                 markRevocationCache: true,
                 sendNotificationEmail: i == 0,
@@ -213,7 +213,7 @@ public sealed partial class UserResetPasswordWithOtpCommandHandler
         string code,
         string newPassword,
         CredentialCheckResult credential,
-        IReadOnlyList<Domain.Entities.User> adminsToReset,
+        IReadOnlyList<Domain.Entities.User> usersToReset,
         DateTime now,
         CancellationToken ct
     ) =>
@@ -239,8 +239,8 @@ public sealed partial class UserResetPasswordWithOtpCommandHandler
 
                 mutationKind = consumeResult.Value;
 
-                var mutateResult = await MutateSelectedAdminsAsync(
-                    adminsToReset,
+                var mutateResult = await MutateSelectedUsersAsync(
+                    usersToReset,
                     newPassword,
                     mutationKind,
                     txCt

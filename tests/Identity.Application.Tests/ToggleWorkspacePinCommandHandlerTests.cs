@@ -41,17 +41,17 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ReturnsLocked_WhenSuperAdminHasNoTenantContext_AndModuleWorkspaceHasNoFeatureFlag()
+    public async Task Handle_ReturnsLocked_WhenSuperUserHasNoTenantContext_AndModuleWorkspaceHasNoFeatureFlag()
     {
         // Every Module workspace shipped today has a FeatureFlag, so the tenant-context
         // gate below was only ever reached nested inside "FeatureFlag is set". A future
         // Module workspace with no FeatureFlag would skip the gate entirely and let a
-        // platform SuperAdmin (no tenant context) pin it -- unlike every other Menu
+        // platform SuperUser (no tenant context) pin it -- unlike every other Menu
         // handler (GetAuthorizedNavigationQueryHandler), where
         // the tenant-context check is unconditional for every Module workspace.
         var workspace = CreateModuleWorkspace("hrms");
         _workspaceRepository.GetByKeyAsync("hrms", Arg.Any<CancellationToken>()).Returns(workspace);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(
@@ -69,20 +69,20 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
     [Fact]
     public async Task Handle_CreatesPin_WhenNoExistingRowExists()
     {
-        var adminId = _currentUser.Id!.Value;
+        var userId = _currentUser.Id!.Value;
         var tenantId = Guid.NewGuid();
         var workspace = CreateModuleWorkspace("crm", featureFlag: "CRM.Enabled");
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)tenantId);
         _featureChecker
             .IsEnabledAsync(tenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
             .Returns(true);
         _workspaceRepository.GetByKeyAsync("crm", Arg.Any<CancellationToken>()).Returns(workspace);
         _pinRepository
-            .GetIncludingDeletedAsync(adminId, tenantId, workspace.Id, Arg.Any<CancellationToken>())
+            .GetIncludingDeletedAsync(userId, tenantId, workspace.Id, Arg.Any<CancellationToken>())
             .Returns((UserWorkspacePin?)null);
         _pinRepository
-            .GetNextSortOrderAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .GetNextSortOrderAsync(userId, tenantId, Arg.Any<CancellationToken>())
             .Returns(10);
 
         UserWorkspacePin? addedPin = null;
@@ -101,7 +101,7 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         result.Value.PinSortOrder.Should().Be(10);
 
         addedPin.Should().NotBeNull();
-        addedPin!.UserId.Should().Be(adminId);
+        addedPin!.UserId.Should().Be(userId);
         addedPin.TenantId.Should().Be(tenantId);
         addedPin.WorkspaceId.Should().Be(workspace.Id);
         addedPin.SortOrder.Should().Be(10);
@@ -110,7 +110,7 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         await _pinRepository
             .Received(1)
             .GetIncludingDeletedAsync(
-                adminId,
+                userId,
                 tenantId,
                 workspace.Id,
                 Arg.Any<CancellationToken>()
@@ -130,19 +130,19 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
     [Fact]
     public async Task Handle_SoftDeletesPin_WhenActivePinExists()
     {
-        var adminId = _currentUser.Id!.Value;
+        var userId = _currentUser.Id!.Value;
         var tenantId = Guid.NewGuid();
         var workspace = CreateModuleWorkspace("crm", featureFlag: "CRM.Enabled");
-        var activePin = UserWorkspacePin.Create(adminId, tenantId, workspace.Id, sortOrder: 10);
+        var activePin = UserWorkspacePin.Create(userId, tenantId, workspace.Id, sortOrder: 10);
 
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)tenantId);
         _featureChecker
             .IsEnabledAsync(tenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
             .Returns(true);
         _workspaceRepository.GetByKeyAsync("crm", Arg.Any<CancellationToken>()).Returns(workspace);
         _pinRepository
-            .GetIncludingDeletedAsync(adminId, tenantId, workspace.Id, Arg.Any<CancellationToken>())
+            .GetIncludingDeletedAsync(userId, tenantId, workspace.Id, Arg.Any<CancellationToken>())
             .Returns(activePin);
 
         var result = await _handler.Handle(
@@ -167,26 +167,26 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
     [Fact]
     public async Task Handle_ReactivatesSoftDeletedPin_WhenDeletedRowExists()
     {
-        var adminId = _currentUser.Id!.Value;
+        var userId = _currentUser.Id!.Value;
         var tenantId = Guid.NewGuid();
         var workspace = CreateModuleWorkspace("crm", featureFlag: "CRM.Enabled");
-        var softDeletedPin = UserWorkspacePin.Create(adminId, tenantId, workspace.Id, sortOrder: 0);
+        var softDeletedPin = UserWorkspacePin.Create(userId, tenantId, workspace.Id, sortOrder: 0);
         softDeletedPin.IsDeleted = true;
         softDeletedPin.DeletedAt = DateTime.UtcNow.AddMinutes(-5);
-        softDeletedPin.DeletedBy = adminId;
+        softDeletedPin.DeletedBy = userId;
         var priorPinnedAt = softDeletedPin.PinnedAt;
 
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)tenantId);
         _featureChecker
             .IsEnabledAsync(tenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
             .Returns(true);
         _workspaceRepository.GetByKeyAsync("crm", Arg.Any<CancellationToken>()).Returns(workspace);
         _pinRepository
-            .GetIncludingDeletedAsync(adminId, tenantId, workspace.Id, Arg.Any<CancellationToken>())
+            .GetIncludingDeletedAsync(userId, tenantId, workspace.Id, Arg.Any<CancellationToken>())
             .Returns(softDeletedPin);
         _pinRepository
-            .GetNextSortOrderAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .GetNextSortOrderAsync(userId, tenantId, Arg.Any<CancellationToken>())
             .Returns(20);
 
         var result = await _handler.Handle(
@@ -206,7 +206,7 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
 
         await _pinRepository
             .Received(1)
-            .GetNextSortOrderAsync(adminId, tenantId, Arg.Any<CancellationToken>());
+            .GetNextSortOrderAsync(userId, tenantId, Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await _pinRepository
             .DidNotReceive()
@@ -217,27 +217,27 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
     [Fact]
     public async Task Handle_ReturnsActivePinSortOrder_WhenConcurrentInsertHitsUniqueIndex()
     {
-        var adminId = _currentUser.Id!.Value;
+        var userId = _currentUser.Id!.Value;
         var tenantId = Guid.NewGuid();
         var workspace = CreateModuleWorkspace("crm", featureFlag: "CRM.Enabled");
         var racedActivePin = UserWorkspacePin.Create(
-            adminId,
+            userId,
             tenantId,
             workspace.Id,
             sortOrder: 30
         );
 
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)tenantId);
         _featureChecker
             .IsEnabledAsync(tenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
             .Returns(true);
         _workspaceRepository.GetByKeyAsync("crm", Arg.Any<CancellationToken>()).Returns(workspace);
         _pinRepository
-            .GetIncludingDeletedAsync(adminId, tenantId, workspace.Id, Arg.Any<CancellationToken>())
+            .GetIncludingDeletedAsync(userId, tenantId, workspace.Id, Arg.Any<CancellationToken>())
             .Returns((UserWorkspacePin?)null);
         _pinRepository
-            .GetNextSortOrderAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .GetNextSortOrderAsync(userId, tenantId, Arg.Any<CancellationToken>())
             .Returns(30);
         _unitOfWork
             .SaveChangesAsync(Arg.Any<CancellationToken>())
@@ -245,12 +245,12 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
                 new DbUpdateException(
                     "An error occurred while saving the entity changes.",
                     new Exception(
-                        "Cannot insert duplicate key row with unique index 'IX_AdminWorkspacePins_AdminId_TenantId_WorkspaceId'."
+                        "Cannot insert duplicate key row with unique index 'IX_UserWorkspacePins_UserId_TenantId_WorkspaceId'."
                     )
                 )
             );
         _pinRepository
-            .GetAsync(adminId, tenantId, workspace.Id, Arg.Any<CancellationToken>())
+            .GetAsync(userId, tenantId, workspace.Id, Arg.Any<CancellationToken>())
             .Returns(racedActivePin);
 
         var result = await _handler.Handle(
@@ -263,15 +263,15 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         result.Value.PinSortOrder.Should().Be(30);
         await _pinRepository
             .Received(1)
-            .GetAsync(adminId, tenantId, workspace.Id, Arg.Any<CancellationToken>());
+            .GetAsync(userId, tenantId, workspace.Id, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_FreshAdminPinningAdminWorkspace_CreatesExplicitPinWithoutSyntheticMarker()
+    public async Task Handle_FreshUserPinningUserWorkspace_CreatesExplicitPinWithoutSyntheticMarker()
     {
-        var adminId = _currentUser.Id!.Value;
+        var userId = _currentUser.Id!.Value;
         var tenantId = Guid.NewGuid();
-        var adminWs = CreateAdminWorkspace("admin", sortOrder: 0);
+        var userWs = CreateUserWorkspace("user", sortOrder: 0);
         var crmWs = CreateModuleWorkspace("crm", featureFlag: "CRM.Enabled");
         crmWs.SortOrder = 1;
 
@@ -286,15 +286,15 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
             navCacheStampService: stampService
         );
 
-        _currentUser.IsSuperAdmin.Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)tenantId);
-        _workspaceRepository.GetByKeyAsync("admin", Arg.Any<CancellationToken>()).Returns(adminWs);
+        _workspaceRepository.GetByKeyAsync("user", Arg.Any<CancellationToken>()).Returns(userWs);
         _pinRepository
-            .GetIncludingDeletedAsync(adminId, tenantId, adminWs.Id, Arg.Any<CancellationToken>())
+            .GetIncludingDeletedAsync(userId, tenantId, userWs.Id, Arg.Any<CancellationToken>())
             .Returns((UserWorkspacePin?)null);
         _pinRepository
-            .GetNextSortOrderAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .GetNextSortOrderAsync(userId, tenantId, Arg.Any<CancellationToken>())
             .Returns(0);
 
         UserWorkspacePin? persistedPin = null;
@@ -304,7 +304,7 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         );
 
         var result = await handler.Handle(
-            new ToggleWorkspacePinCommand("admin"),
+            new ToggleWorkspacePinCommand("user"),
             CancellationToken.None
         );
 
@@ -313,9 +313,9 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
         result.Value.PinSortOrder.Should().Be(0);
 
         persistedPin.Should().NotBeNull();
-        persistedPin!.UserId.Should().Be(adminId);
+        persistedPin!.UserId.Should().Be(userId);
         persistedPin.TenantId.Should().Be(tenantId);
-        persistedPin.WorkspaceId.Should().Be(adminWs.Id);
+        persistedPin.WorkspaceId.Should().Be(userWs.Id);
         persistedPin.SortOrder.Should().Be(0);
         persistedPin.IsDeleted.Should().BeFalse();
 
@@ -323,15 +323,15 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
             .DidNotReceive()
             .HasAnyPinsAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await stampService.Received(1).BumpUserAsync(adminId, Arg.Any<CancellationToken>());
+        await stampService.Received(1).BumpUserAsync(userId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_FreshAdminPinningSiblingWorkspaceFirst_PinsOnlyRequestedWorkspace()
+    public async Task Handle_FreshUserPinningSiblingWorkspaceFirst_PinsOnlyRequestedWorkspace()
     {
-        var adminId = _currentUser.Id!.Value;
+        var userId = _currentUser.Id!.Value;
         var tenantId = Guid.NewGuid();
-        var adminWs = CreateAdminWorkspace("admin", sortOrder: 0);
+        var userWs = CreateUserWorkspace("user", sortOrder: 0);
         var crmWs = CreateModuleWorkspace("crm", featureFlag: "CRM.Enabled");
         crmWs.SortOrder = 1;
 
@@ -346,18 +346,18 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
             navCacheStampService: stampService
         );
 
-        _currentUser.IsSuperAdmin.Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)tenantId);
         _workspaceRepository.GetByKeyAsync("crm", Arg.Any<CancellationToken>()).Returns(crmWs);
         _workspaceRepository
             .GetAllEnabledAsync(Arg.Any<CancellationToken>())
-            .Returns(new List<Workspace> { adminWs, crmWs });
+            .Returns(new List<Workspace> { userWs, crmWs });
         _pinRepository
-            .GetIncludingDeletedAsync(adminId, tenantId, crmWs.Id, Arg.Any<CancellationToken>())
+            .GetIncludingDeletedAsync(userId, tenantId, crmWs.Id, Arg.Any<CancellationToken>())
             .Returns((UserWorkspacePin?)null);
         _pinRepository
-            .GetNextSortOrderAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .GetNextSortOrderAsync(userId, tenantId, Arg.Any<CancellationToken>())
             .Returns(0);
 
         var addedPins = new List<UserWorkspacePin>();
@@ -384,17 +384,17 @@ public sealed class ToggleWorkspacePinCommandHandlerTests
             .DidNotReceive()
             .HasAnyPinsAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await stampService.Received(1).BumpUserAsync(adminId, Arg.Any<CancellationToken>());
+        await stampService.Received(1).BumpUserAsync(userId, Arg.Any<CancellationToken>());
     }
 
-    private static Workspace CreateAdminWorkspace(string key, int sortOrder = 0) =>
+    private static Workspace CreateUserWorkspace(string key, int sortOrder = 0) =>
         new()
         {
             Id = Guid.NewGuid(),
             Key = key,
             NameEn = key.ToUpperInvariant(),
             NameAr = key.ToUpperInvariant(),
-            Type = WorkspaceType.Admin,
+            Type = WorkspaceType.User,
             ContextScope = WorkspaceContextScope.Both,
             SortOrder = sortOrder,
             IsEnabled = true,

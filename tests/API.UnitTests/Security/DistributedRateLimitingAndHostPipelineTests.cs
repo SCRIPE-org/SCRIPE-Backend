@@ -38,7 +38,7 @@ namespace API.UnitTests.Security;
 /// 3. Trusted private proxy HSTS emission vs untrusted proxy rejection and single HSTS registration.
 /// 4. Response-caching isolation for Authorization, Cookie, and X-API-Key requests.
 /// 5. Anonymous <c>/api/files/tenant-logos</c> &amp; <c>/api/files/email-images</c> with CORP vs 404 private files.
-/// 6. Health probe anonymous aggregate-only responses vs authenticated/PlatformAdmin <c>/health</c> &amp; <c>/health/deep</c>.
+/// 6. Health probe anonymous aggregate-only responses vs authenticated/PlatformUser <c>/health</c> &amp; <c>/health/deep</c>.
 /// 7. Fail-closed <see cref="DisabledSmsSender"/> and HTTP 503 mapping.
 /// </summary>
 public sealed class DistributedRateLimitingAndHostPipelineTests
@@ -427,7 +427,7 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
         await File.WriteAllTextAsync(Path.Combine(fileHost, "images", "private.png"), "secret");
         await File.WriteAllTextAsync(Path.Combine(fileHost, "pdfs", "invoice.pdf"), "%PDF");
         await File.WriteAllTextAsync(
-            Path.Combine(fileHost, "profile-images", "admin.png"),
+            Path.Combine(fileHost, "profile-images", "user.png"),
             "avatar"
         );
 
@@ -587,7 +587,7 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
             (await http.GetAsync("/api/files/pdfs/invoice.pdf"))
                 .StatusCode.Should()
                 .Be(HttpStatusCode.NotFound);
-            (await http.GetAsync("/api/files/profile-images/admin.png"))
+            (await http.GetAsync("/api/files/profile-images/user.png"))
                 .StatusCode.Should()
                 .Be(HttpStatusCode.NotFound);
         }
@@ -600,7 +600,7 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
     }
 
     [Fact]
-    public async Task HealthCheckEndpoints_SplitAnonymousAggregateProbesFromAuthenticatedAndPlatformAdminDetails()
+    public async Task HealthCheckEndpoints_SplitAnonymousAggregateProbesFromAuthenticatedAndPlatformUserDetails()
     {
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { EnvironmentName = Environments.Production, Args = [] }
@@ -613,7 +613,7 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
             .AddScheme<AuthenticationSchemeOptions, TestHeaderAuthHandler>("TestHeader", _ => { });
         builder.Services.AddAuthorization(opts =>
         {
-            opts.AddPolicy("PlatformAdminPolicy", p => p.RequireClaim("platform_admin", "true"));
+            opts.AddPolicy("PlatformUserPolicy", p => p.RequireClaim("platform_admin", "true"));
         });
         builder
             .Services.AddHealthChecks()
@@ -651,13 +651,13 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
 
             // Regular authenticated user gets 403 on /health/deep
             using var tenantUserReq = new HttpRequestMessage(HttpMethod.Get, "/health/deep");
-            tenantUserReq.Headers.Add("X-Test-User", "tenant-admin");
+            tenantUserReq.Headers.Add("X-Test-User", "tenant-user");
             (await http.SendAsync(tenantUserReq)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-            // PlatformAdmin gets 200 with detailed diagnostics
-            using var platformAdminReq = new HttpRequestMessage(HttpMethod.Get, "/health/deep");
-            platformAdminReq.Headers.Add("X-Test-User", "platform-admin");
-            var deepResp = await http.SendAsync(platformAdminReq);
+            // PlatformUser gets 200 with detailed diagnostics
+            using var platformUserReq = new HttpRequestMessage(HttpMethod.Get, "/health/deep");
+            platformUserReq.Headers.Add("X-Test-User", "platform-user");
+            var deepResp = await http.SendAsync(platformUserReq);
             deepResp.StatusCode.Should().Be(HttpStatusCode.OK);
             (await deepResp.Content.ReadAsStringAsync())
                 .Should()
@@ -719,7 +719,7 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
                 return Task.FromResult(AuthenticateResult.NoResult());
 
             var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, "user-1") };
-            if (string.Equals(roleHeader.ToString(), "platform-admin", StringComparison.Ordinal))
+            if (string.Equals(roleHeader.ToString(), "platform-user", StringComparison.Ordinal))
             {
                 claims.Add(new Claim("platform_admin", "true"));
             }

@@ -57,12 +57,12 @@ public static class DependencyInjection
         // Register Repositories & UnitOfWork for CRM context
         services.AddScoped<ICrmLeadRepository, CrmLeadRepository>();
         services.AddScoped<ICrmOpportunityRepository, CrmOpportunityRepository>();
-        services.AddScoped<ICrmAccountPartyRefRepository, CrmAccountPartyRefRepository>();
-        services.AddScoped<ICrmContactPartyRefRepository, CrmContactPartyRefRepository>();
+        services.AddScoped<ICrmAccountContactRefRepository, CrmAccountContactRefRepository>();
+        services.AddScoped<ICrmPersonContactRefRepository, CrmPersonContactRefRepository>();
         services.AddScoped<ICrmPipelineRepository, CrmPipelineRepository>();
         services.AddScoped<
-            ICrmPartyOperationCorrelationRepository,
-            CrmPartyOperationCorrelationRepository
+            ICrmContactOperationCorrelationRepository,
+            CrmContactOperationCorrelationRepository
         >();
         services.AddScoped<ICrmSalesActivityRepository, CrmSalesActivityRepository>();
         services.AddScoped<ICrmSettingsRepository, CrmSettingsRepository>();
@@ -81,14 +81,14 @@ public static class DependencyInjection
             CrmIdempotencyReceiptPurger
         >();
 
-        // Safe fallback for CRM Party and Follow-up seam in isolated unit testing
+        // Safe fallback for CRM Contact and Follow-up seam in isolated unit testing
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<
             Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService,
-            FallbackCrmPartyService
+            FallbackCrmContactService
         >(services);
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<
             Core.Application.Abstractions.Crm.ICrmContactDirectoryWriteFacade,
-            FallbackCrmPartyService
+            FallbackCrmContactService
         >(services);
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddScoped<
             Core.Application.Abstractions.Crm.ICrmFollowUpTaskService,

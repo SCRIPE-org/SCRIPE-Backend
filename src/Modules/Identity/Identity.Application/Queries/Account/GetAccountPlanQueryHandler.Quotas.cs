@@ -11,7 +11,7 @@ namespace Identity.Application.Queries.Account;
 public sealed partial class GetAccountPlanQueryHandler
 {
     private async Task<IReadOnlyList<AccountQuotaUtilizationDto>> BuildQuotasAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         bool isPlatformSovereign,
         TenantResourceUsageCounts usage,
@@ -86,11 +86,11 @@ public sealed partial class GetAccountPlanQueryHandler
             string unitLabel
         ) => new(code, displayName, currentUsage, limit, limit < 0, unitLabel, source);
 
-        var (maxAdmins, adminsCounter) = await ResolveAsync(
+        var (maxUsers, usersCounter) = await ResolveAsync(
             "Identity.Users.MaxPerTenant",
             QuotaResourceTypes.User
         );
-        var (maxUsers, usersCounter) = await ResolveAsync(
+        var (maxCustomerAccounts, customerAccountsCounter) = await ResolveAsync(
             "Identity.CustomerAccounts.MaxPerTenant",
             QuotaResourceTypes.CustomerAccount
         );
@@ -104,17 +104,17 @@ public sealed partial class GetAccountPlanQueryHandler
         {
             CreateQuotaDto(
                 "Identity.Users.MaxPerTenant",
-                "Active Administrative Seats",
-                Math.Max(usage.ActiveAdminsCount, adminsCounter),
-                maxAdmins,
+                "Active Operational Seats",
+                Math.Max(usage.ActiveUsersCount, usersCounter),
+                maxUsers,
                 "Seats"
             ),
             CreateQuotaDto(
                 "Identity.CustomerAccounts.MaxPerTenant",
-                "End-User Member Seats",
-                usersCounter,
-                maxUsers,
-                "Users"
+                "Customer Account Seats",
+                customerAccountsCounter,
+                maxCustomerAccounts,
+                "Customer accounts"
             ),
             CreateQuotaDto(
                 "Identity.Roles.MaxPerTenant",
@@ -145,7 +145,7 @@ public sealed partial class GetAccountPlanQueryHandler
                 "Integrations.ApiKeys.MaxPerTenant",
                 QuotaResourceTypes.ApiKey
             );
-            var pats = (await _sovereignRepository.GetPersonalAccessTokensAsync(adminId, ct)) ?? [];
+            var pats = (await _sovereignRepository.GetPersonalAccessTokensAsync(userId, ct)) ?? [];
             var nowUtc = DateTime.UtcNow;
             var activePatCount = pats.Count(p =>
                 !p.IsDeleted && p.RevokedAtUtc is null && p.ExpiresAtUtc > nowUtc

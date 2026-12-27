@@ -12,36 +12,36 @@ namespace Identity.Application.Commands.User;
 
 /// <summary>
 /// Handler for TransferProtectionCommand.
-/// Transfers the IsProtected flag from the current protected admin to the target admin.
-/// Automatically assigns the Tenant Super Admin role to the target admin to prevent Guardian Rule A-003 violations.
+/// Transfers the IsProtected flag from the current protected user to the target user.
+/// Automatically assigns the Tenant Super User role to the target user to prevent Guardian Rule A-003 violations.
 /// </summary>
 public sealed class TransferProtectionCommandHandler
     : IRequestHandler<TransferProtectionCommand, Result>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly ITenantGuardianService _guardianService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ILocalizer _l;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TransferProtectionCommandHandler"/> class.
     /// </summary>
     public TransferProtectionCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IRoleRepository roleRepository,
         ITenantGuardianService guardianService,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         ILocalizer localizer
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _roleRepository = roleRepository;
         _guardianService = guardianService;
         _idEncryption = idEncryption;
@@ -57,74 +57,74 @@ public sealed class TransferProtectionCommandHandler
     public async Task<Result> Handle(TransferProtectionCommand request, CancellationToken ct)
     {
         // Decrypt ID
-        var toIdDecrypted = _idEncryption.TryDecrypt(request.ToAdminId);
+        var toIdDecrypted = _idEncryption.TryDecrypt(request.ToUserId);
 
         if (toIdDecrypted is null || toIdDecrypted == Guid.Empty)
             return Error.Validation(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+                _l["entity.invalidId", new { entity = _l.Entity("user") }]
             );
         var toId = toIdDecrypted.Value;
 
-        // Load target admin
-        var toAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(toId, ct);
-        if (toAdmin == null || toAdmin.IsDeleted || !toAdmin.IsActive)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        // Load target user
+        var toUser = await _userRepository.GetByIdIgnoreFiltersAsync(toId, ct);
+        if (toUser == null || toUser.IsDeleted || !toUser.IsActive)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        // GetByIdIgnoreFiltersAsync bypasses the tenant filter — without this check, any admin
-        // holding the ordinary admins.update permission could make an arbitrary admin in an
+        // GetByIdIgnoreFiltersAsync bypasses the tenant filter — without this check, any user
+        // holding the ordinary users.update permission could make an arbitrary user in an
         // arbitrary OTHER tenant the new protected guardian of that tenant. Mirrors
-        // TransferAdminCommandHandler's "Security: Prevent accessing admins from other tenants"
+        // TransferUserCommandHandler's "Security: Prevent accessing users from other tenants"
         // check. See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-8.
         if (_currentUser.TenantId.HasValue)
         {
-            if (toAdmin.TenantId != _currentUser.TenantId)
+            if (toUser.TenantId != _currentUser.TenantId)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
             }
         }
-        else if (!_currentUser.IsSystemProtectedAdmin)
+        else if (!_currentUser.IsSystemProtectedUser)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
-        // Load the currently protected admin for this tenant scope
-        var fromAdmin = await _adminRepository.GetProtectedAdminAsync(toAdmin.TenantId, ct);
+        // Load the currently protected user for this tenant scope
+        var fromUser = await _userRepository.GetProtectedUserAsync(toUser.TenantId, ct);
 
-        if (fromAdmin == null)
-            return Error.NotFound(ErrorCodes.NotFound, _l["admin.noProtectedAdminFound"]);
+        if (fromUser == null)
+            return Error.NotFound(ErrorCodes.NotFound, _l["user.noProtectedUserFound"]);
 
         var isOwnerOrProtected =
-            _currentUser.IsSystemProtectedAdmin
-            || (_currentUser.Id.HasValue && _currentUser.Id.Value == fromAdmin.Id);
+            _currentUser.IsSystemProtectedUser
+            || (_currentUser.Id.HasValue && _currentUser.Id.Value == fromUser.Id);
         var hasAssignRoles =
-            _currentUser.IsSystemProtectedAdmin
-            || _currentUser.HasPermissionForTenant("users.assign_roles", toAdmin.TenantId);
+            _currentUser.IsSystemProtectedUser
+            || _currentUser.HasPermissionForTenant("users.assign_roles", toUser.TenantId);
         if (!isOwnerOrProtected || !hasAssignRoles)
             return AccountScopePolicyHelper.Forbidden(_l);
 
-        if (fromAdmin.Id == toAdmin.Id)
+        if (fromUser.Id == toUser.Id)
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                _l["validation.invalidValue", new { field = _l.Entity("admin") }]
+                _l["validation.invalidValue", new { field = _l.Entity("user") }]
             );
 
         // Target must not already be protected
-        if (toAdmin.IsProtected)
+        if (toUser.IsProtected)
             return Error.Validation(
                 ErrorCodes.AlreadyExists,
-                _l["entity.alreadyExists", new { entity = _l.Entity("admin") }]
+                _l["entity.alreadyExists", new { entity = _l.Entity("user") }]
             );
 
-        // Find the Tenant Super Admin role for this scope
-        var superAdminRole = await _roleRepository.GetTenantSuperAdminRoleAsync(
-            toAdmin.TenantId,
+        // Find the Tenant Super User role for this scope
+        var superUserRole = await _roleRepository.GetTenantSuperUserRoleAsync(
+            toUser.TenantId,
             ct
         );
-        if (superAdminRole == null)
+        if (superUserRole == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
 
-        if (superAdminRole.Code == "SYSTEM_SUPER_ADMIN" && !_currentUser.IsSystemProtectedAdmin)
+        if (superUserRole.Code == "SYSTEM_SUPER_USER" && !_currentUser.IsSystemProtectedUser)
         {
             return AccountScopePolicyHelper.Forbidden(
                 _l,
@@ -138,24 +138,24 @@ public sealed class TransferProtectionCommandHandler
             async (cancellationToken) =>
             {
                 // 1. Perform the transfer
-                fromAdmin.IsProtected = false;
-                toAdmin.IsProtected = true;
+                fromUser.IsProtected = false;
+                toUser.IsProtected = true;
 
-                _adminRepository.Update(fromAdmin);
-                _adminRepository.Update(toAdmin);
+                _userRepository.Update(fromUser);
+                _userRepository.Update(toUser);
 
-                // 2. Assign Tenant Super Admin role to the new admin (if they don't already have it)
+                // 2. Assign Tenant Super User role to the new user (if they don't already have it)
                 // We use AddRoleDirectAsync to bypass entity tracking complexities during transfer
-                var currentRoleIds = await _adminRepository.GetRoleIdsForAdminAsync(
-                    toAdmin.Id,
+                var currentRoleIds = await _userRepository.GetRoleIdsForUserAsync(
+                    toUser.Id,
                     cancellationToken
                 );
-                if (!currentRoleIds.Contains(superAdminRole.Id))
+                if (!currentRoleIds.Contains(superUserRole.Id))
                 {
-                    await _adminRepository.AddRoleDirectAsync(
-                        toAdmin.Id,
-                        superAdminRole.Id,
-                        toAdmin.TenantId,
+                    await _userRepository.AddRoleDirectAsync(
+                        toUser.Id,
+                        superUserRole.Id,
+                        toUser.TenantId,
                         cancellationToken
                     );
                 }
@@ -168,11 +168,11 @@ public sealed class TransferProtectionCommandHandler
         if (txResult.IsFailure)
             return txResult;
 
-        _permissionCache.InvalidateAdmin(fromAdmin.Id);
-        _permissionCache.InvalidateAdmin(toAdmin.Id);
+        _permissionCache.InvalidateUser(fromUser.Id);
+        _permissionCache.InvalidateUser(toUser.Id);
 
         // 3. Recalculate Guardian Flags (must be done after commit)
-        await _guardianService.RecalculateLastSuperAdminFlags(toAdmin.TenantId, ct);
+        await _guardianService.RecalculateLastSuperUserFlags(toUser.TenantId, ct);
 
         return Result.Success();
     }

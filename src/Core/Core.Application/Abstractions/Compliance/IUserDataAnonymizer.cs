@@ -40,7 +40,7 @@ public interface IUserDataAnonymizer
     ///
     /// <para>
     /// Must NOT report work it did not do. A count is written verbatim onto a persisted
-    /// <c>RetentionExecution</c> row and shown to administrators as evidence a retention obligation
+    /// <c>RetentionExecution</c> row and shown to operators as evidence a retention obligation
     /// was met; a placeholder number there is a fabricated compliance record.
     /// </para>
     /// </summary>

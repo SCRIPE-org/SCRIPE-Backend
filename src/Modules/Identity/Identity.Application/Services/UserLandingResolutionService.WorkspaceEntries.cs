@@ -10,38 +10,38 @@ namespace Identity.Application.Services;
 /// </summary>
 public sealed partial class UserLandingResolutionService
 {
-    internal static bool ComputeIsSuperAdminImmune(
+    internal static bool ComputeIsSuperUserImmune(
         MenuAccessEvaluationResult evaluation,
         Guid? effectiveTenantId,
         Guid? claimTenantId,
-        bool isSuperAdmin,
-        bool isSystemProtectedAdmin,
+        bool isSuperUser,
+        bool isSystemProtectedUser,
         bool isMembershipContext
     )
     {
-        var isPlatformSuperAdmin =
+        var isPlatformSuperUser =
             !isMembershipContext
-            && (isSystemProtectedAdmin || (isSuperAdmin && !claimTenantId.HasValue));
+            && (isSystemProtectedUser || (isSuperUser && !claimTenantId.HasValue));
 
-        var isTenantSuperAdminInContext =
-            !isPlatformSuperAdmin
+        var isTenantSuperUserInContext =
+            !isPlatformSuperUser
             && !isMembershipContext
             && effectiveTenantId.HasValue
             && (
-                (claimTenantId.HasValue && isSuperAdmin)
-                || (evaluation.ScopedRoles ?? []).Any(r => r.IsTenantSuperAdmin)
+                (claimTenantId.HasValue && isSuperUser)
+                || (evaluation.ScopedRoles ?? []).Any(r => r.IsTenantSuperUser)
             );
 
-        return isPlatformSuperAdmin || isTenantSuperAdminInContext;
+        return isPlatformSuperUser || isTenantSuperUserInContext;
     }
 
     internal WorkspaceEntryResolutionResult ResolveWorkspaceEntry(
         EvaluatedWorkspace wsEval,
         MenuAccessEvaluationResult evaluation,
         bool hasTenantContext,
-        bool isSuperAdminImmune,
+        bool isSuperUserImmune,
         bool includeCandidateTrace = false,
-        Guid? adminId = null,
+        Guid? userId = null,
         Guid? effectiveTenantId = null,
         bool isImpersonating = false,
         bool recordTelemetry = false
@@ -51,7 +51,7 @@ public sealed partial class UserLandingResolutionService
             wsEval,
             evaluation,
             hasTenantContext,
-            isSuperAdminImmune,
+            isSuperUserImmune,
             includeCandidateTrace,
             effectiveTenantId
         );
@@ -59,7 +59,7 @@ public sealed partial class UserLandingResolutionService
         if (recordTelemetry && !wsEval.IsLocked && wsEval.IsIncludedInRail)
         {
             var contextKey = UserWorkspaceEntryPreference.NormalizeContextKey(effectiveTenantId);
-            RecordWorkspaceEntryTelemetry(adminId, contextKey, resolved, isImpersonating);
+            RecordWorkspaceEntryTelemetry(userId, contextKey, resolved, isImpersonating);
         }
 
         return resolved;
@@ -69,7 +69,7 @@ public sealed partial class UserLandingResolutionService
         EvaluatedWorkspace wsEval,
         MenuAccessEvaluationResult evaluation,
         bool hasTenantContext,
-        bool isSuperAdminImmune,
+        bool isSuperUserImmune,
         bool includeCandidateTrace = false,
         Guid? effectiveTenantId = null
     )
@@ -113,7 +113,7 @@ public sealed partial class UserLandingResolutionService
             .AllEvaluatedItems.GroupBy(e => e.Item.Id)
             .ToDictionary(g => g.Key, g => g.First());
 
-        // Tier 1: Enforced RoleWorkspaceEntryPolicy (Platform & Tenant Super Admins are immune)
+        // Tier 1: Enforced RoleWorkspaceEntryPolicy (Platform & Tenant Super Users are immune)
         var (
             enforcedWinner,
             enforcedInvalid,
@@ -126,7 +126,7 @@ public sealed partial class UserLandingResolutionService
             roleById,
             itemByIdAll,
             enforcedOnly: true,
-            isSuperAdminImmune,
+            isSuperUserImmune,
             includeCandidateTrace
         );
 
@@ -140,7 +140,7 @@ public sealed partial class UserLandingResolutionService
                     itemByIdAll,
                     enforcedTraces!,
                     enforcedWinner.Role.Code,
-                    isSuperAdminImmune
+                    isSuperUserImmune
                 )
                 : Array.Empty<WorkspaceEntryCandidateTraceDto>();
 
@@ -163,11 +163,11 @@ public sealed partial class UserLandingResolutionService
             );
         }
 
-        // Tier 2: Admin Personal Preference (context-scoped AdminWorkspaceEntryPreference)
+        // Tier 2: User Personal Preference (context-scoped UserWorkspaceEntryPreference)
         var normalizedContextKey = UserWorkspaceEntryPreference.NormalizeContextKey(
             effectiveTenantId
         );
-        var personalPref = (evaluation.AdminWorkspaceEntryPreferences ?? []).FirstOrDefault(p =>
+        var personalPref = (evaluation.UserWorkspaceEntryPreferences ?? []).FirstOrDefault(p =>
             !p.IsDeleted
             && p.WorkspaceId == wsEval.Workspace.Id
             && string.Equals(p.ContextKey, normalizedContextKey, StringComparison.OrdinalIgnoreCase)
@@ -198,7 +198,7 @@ public sealed partial class UserLandingResolutionService
                         itemByIdAll,
                         enforcedTraces ?? [],
                         null,
-                        isSuperAdminImmune,
+                        isSuperUserImmune,
                         "OverriddenByPersonalPreference"
                     )
                     : Array.Empty<WorkspaceEntryCandidateTraceDto>();
@@ -231,7 +231,7 @@ public sealed partial class UserLandingResolutionService
             wsEval,
             evaluation,
             hasTenantContext,
-            isSuperAdminImmune,
+            isSuperUserImmune,
             includeCandidateTrace,
             wsPolicies,
             roleById,

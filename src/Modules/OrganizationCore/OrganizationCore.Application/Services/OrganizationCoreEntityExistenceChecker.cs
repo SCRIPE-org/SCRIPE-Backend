@@ -50,7 +50,7 @@ public sealed partial class OrganizationCoreEntityExistenceChecker(
         if (
             tenantId is null
             && OrganizationBranchScopeHelper.ResolveEffectiveTenantId(currentUser) is null
-            && !OrganizationBranchScopeHelper.IsInteractiveSystemAdmin(currentUser)
+            && !OrganizationBranchScopeHelper.IsInteractiveSystemUser(currentUser)
         )
         {
             return false;

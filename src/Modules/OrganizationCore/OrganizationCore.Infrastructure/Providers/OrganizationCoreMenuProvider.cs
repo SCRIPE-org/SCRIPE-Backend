@@ -5,7 +5,7 @@ namespace OrganizationCore.Infrastructure.Providers;
 /// <summary>
 /// OrganizationCore module menu provider.
 ///
-/// Merges into the shared "admin" workspace in the Nexus primary rail and declares
+/// Merges into the shared "user" workspace in the Nexus primary rail and declares
 /// the Organization navigation group with the Departments page.
 /// </summary>
 public sealed class OrganizationCoreMenuProvider : IModuleMenuProvider
@@ -14,8 +14,8 @@ public sealed class OrganizationCoreMenuProvider : IModuleMenuProvider
 
     public WorkspaceDefinition Workspace =>
         new(
-            Key: "admin",
-            NameEn: "Administration",
+            Key: "user",
+            NameEn: "Management",
             NameAr: "الإدارة",
             Icon: "ShieldCheck",
             SortOrder: 1,

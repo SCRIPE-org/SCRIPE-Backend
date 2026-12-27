@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Contacts.Infrastructure.DataExchange;
 
 /// <summary>
-/// SCRIPE Data Exchange provider for Contact Contact Points (<c>party.contact-point</c>).
+/// SCRIPE Data Exchange provider for Contact Contact Points (<c>contact.contact-point</c>).
 /// Resolves parent <see cref="Contact"/> records either directly or from resolved Person/Organization profile IDs.
 /// </summary>
 public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
@@ -54,7 +54,7 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
                 IsNaturalKey: true,
                 LookupEntityKey: "contacts.person,contacts.organization",
                 SampleValueEn: "Omar Hassan El-Sayed",
-                Aliases: ["party", "party_name", "person_name", "organization_name", "parent_ref"]
+                Aliases: ["contact", "contact_name", "person_name", "organization_name", "parent_ref"]
             ),
             new(
                 "Type",
@@ -161,7 +161,7 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
     )
     {
         var errs = new List<DataExchangeRowValidationError>();
-        var partyRef = ContactDataExchangeHelpers.GetValue(row.Values, "ContactRef");
+        var contactRef = ContactDataExchangeHelpers.GetValue(row.Values, "ContactRef");
         var typeStr = ContactDataExchangeHelpers.GetValue(row.Values, "Type");
         var valueStr = ContactDataExchangeHelpers.GetValue(row.Values, "Value");
         var hasUpdateKey =
@@ -177,7 +177,7 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
         if (
             !hasUpdateKey
             && !row.ResolvedLookups.ContainsKey("ContactRef")
-            && string.IsNullOrWhiteSpace(partyRef)
+            && string.IsNullOrWhiteSpace(contactRef)
         )
         {
             errs.Add(
@@ -303,7 +303,7 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
             .Distinct()
             .ToList();
 
-        var partyByProfileId = new Dictionary<Guid, Guid>();
+        var contactByProfileId = new Dictionary<Guid, Guid>();
         foreach (var chunk in resolvedIds.Chunk(200))
         {
             var people = await db
@@ -312,7 +312,7 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
                 .Select(p => new { p.Id, p.ContactId })
                 .ToListAsync(context.CancellationToken);
             foreach (var p in people)
-                partyByProfileId[p.Id] = p.ContactId;
+                contactByProfileId[p.Id] = p.ContactId;
 
             var orgs = await db
                 .OrganizationProfiles.AsNoTracking()
@@ -320,15 +320,15 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
                 .Select(o => new { o.Id, o.ContactId })
                 .ToListAsync(context.CancellationToken);
             foreach (var o in orgs)
-                partyByProfileId[o.Id] = o.ContactId;
+                contactByProfileId[o.Id] = o.ContactId;
 
-            var directParties = await db
+            var directContacts = await db
                 .Contacts.AsNoTracking()
                 .Where(p => !p.IsDeleted && p.TenantId == context.TenantId && chunk.Contains(p.Id))
                 .Select(p => p.Id)
                 .ToListAsync(context.CancellationToken);
-            foreach (var dp in directParties)
-                partyByProfileId.TryAdd(dp, dp);
+            foreach (var dp in directContacts)
+                contactByProfileId.TryAdd(dp, dp);
         }
 
         var unresolvedNames = rows.Where(r => !r.ResolvedLookups.ContainsKey("ContactRef"))
@@ -338,13 +338,13 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var partyByName = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+        var contactByName = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
         if (unresolvedNames.Count > 0)
         {
             var variants = ContactDataExchangeHelpers.BuildCaseVariants(unresolvedNames);
             foreach (var chunk in variants.Chunk(200))
             {
-                var namedParties = await db
+                var namedContacts = await db
                     .Contacts.AsNoTracking()
                     .Where(p =>
                         !p.IsDeleted
@@ -353,8 +353,8 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
                     )
                     .Select(p => new { p.Id, p.DisplayName })
                     .ToListAsync(context.CancellationToken);
-                foreach (var np in namedParties)
-                    partyByName.TryAdd(np.DisplayName.Trim(), np.Id);
+                foreach (var np in namedContacts)
+                    contactByName.TryAdd(np.DisplayName.Trim(), np.Id);
 
                 var namedOrgs = await db
                     .OrganizationProfiles.AsNoTracking()
@@ -366,7 +366,7 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
                     .Select(o => new { o.ContactId, o.LegalName })
                     .ToListAsync(context.CancellationToken);
                 foreach (var no in namedOrgs)
-                    partyByName.TryAdd(no.LegalName.Trim(), no.ContactId);
+                    contactByName.TryAdd(no.LegalName.Trim(), no.ContactId);
 
                 var namedPeople = await db
                     .PersonProfiles.AsNoTracking()
@@ -379,13 +379,13 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
                     .Select(p => new { p.ContactId, p.FullName })
                     .ToListAsync(context.CancellationToken);
                 foreach (var np in namedPeople)
-                    partyByName.TryAdd(np.FullName!.Trim(), np.ContactId);
+                    contactByName.TryAdd(np.FullName!.Trim(), np.ContactId);
             }
 
-            var stillMissing = unresolvedNames.Where(n => !partyByName.ContainsKey(n)).ToList();
+            var stillMissing = unresolvedNames.Where(n => !contactByName.ContainsKey(n)).ToList();
             if (stillMissing.Count > 0)
             {
-                var candidatePartyIds =
+                var candidateContactIds =
                     await ContactDataExchangeHelpers.FindCandidateContactIdsBySearchTermsAsync(
                         db,
                         context.TenantId,
@@ -393,7 +393,7 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
                         stillMissing,
                         context.CancellationToken
                     );
-                foreach (var chunk in candidatePartyIds.Chunk(200))
+                foreach (var chunk in candidateContactIds.Chunk(200))
                 {
                     foreach (
                         var np in await db
@@ -406,7 +406,7 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
                             .Select(p => new { p.Id, p.DisplayName })
                             .ToListAsync(context.CancellationToken)
                     )
-                        partyByName.TryAdd(np.DisplayName.Trim(), np.Id);
+                        contactByName.TryAdd(np.DisplayName.Trim(), np.Id);
                     foreach (
                         var no in await db
                             .OrganizationProfiles.AsNoTracking()
@@ -418,7 +418,7 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
                             .Select(o => new { o.ContactId, o.LegalName })
                             .ToListAsync(context.CancellationToken)
                     )
-                        partyByName.TryAdd(no.LegalName.Trim(), no.ContactId);
+                        contactByName.TryAdd(no.LegalName.Trim(), no.ContactId);
                     foreach (
                         var npe in await db
                             .PersonProfiles.AsNoTracking()
@@ -431,18 +431,18 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
                             .Select(p => new { p.ContactId, p.FullName })
                             .ToListAsync(context.CancellationToken)
                     )
-                        partyByName.TryAdd(npe.FullName!.Trim(), npe.ContactId);
+                        contactByName.TryAdd(npe.FullName!.Trim(), npe.ContactId);
                 }
             }
         }
 
-        var targetPartyIds = partyByProfileId
-            .Values.Concat(partyByName.Values)
+        var targetContactIds = contactByProfileId
+            .Values.Concat(contactByName.Values)
             .Concat(existingById.Values.Select(c => c.ContactId))
             .Distinct()
             .ToList();
         var existingContacts = new List<ContactPoint>();
-        foreach (var chunk in targetPartyIds.Chunk(200))
+        foreach (var chunk in targetContactIds.Chunk(200))
         {
             var found = await db
                 .ContactPoints.Where(c =>
@@ -479,14 +479,14 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
             Guid? targetContactId = existingByKey?.ContactId;
             if (
                 row.ResolvedLookups.TryGetValue("ContactRef", out var resolvedId)
-                && partyByProfileId.TryGetValue(resolvedId, out var mappedParty)
+                && contactByProfileId.TryGetValue(resolvedId, out var mappedContact)
             )
             {
-                targetContactId = mappedParty;
+                targetContactId = mappedContact;
             }
             else if (
                 ContactDataExchangeHelpers.GetValue(row.Values, "ContactRef") is { } rawRef
-                && partyByName.TryGetValue(rawRef, out var matchedByName)
+                && contactByName.TryGetValue(rawRef, out var matchedByName)
             )
             {
                 targetContactId = matchedByName;
@@ -503,7 +503,7 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
                         row.ExternalKey,
                         "LOOKUP_NOT_FOUND",
                         "ContactRef",
-                        "Parent party record was not found."
+                        "Parent contact record was not found."
                     )
                 );
                 continue;
@@ -622,7 +622,7 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
                         row.ExternalKey,
                         "DUPLICATE_NATURAL_KEY",
                         "Value",
-                        "This contact point already exists on the target party."
+                        "This contact point already exists on the target contact."
                     )
                 );
                 continue;
@@ -769,14 +769,14 @@ public sealed class ContactPointDataExchangeProvider(ContactsDbContext db)
         {
             var s = query.Search.Trim();
             var canSearchValue = !query.RestrictedFields.Contains("Value");
-            var canSearchPartyRef = !query.RestrictedFields.Contains("ContactRef");
-            if (!canSearchValue && !canSearchPartyRef)
+            var canSearchContactRef = !query.RestrictedFields.Contains("ContactRef");
+            if (!canSearchValue && !canSearchContactRef)
                 yield break;
 
             q = q.Where(c =>
                 (canSearchValue && c.Value.Contains(s))
                 || (
-                    canSearchPartyRef
+                    canSearchContactRef
                     && c.ContactNavigation != null
                     && c.ContactNavigation.DisplayName.Contains(s)
                 )

@@ -68,7 +68,7 @@ internal static class RollbackValueConversionHelper
             return converted;
         }
 
-        // Exact inverses of forward conversions whose reverse stays off the general admin
+        // Exact inverses of forward conversions whose reverse stays off the general user
         // forward allowlist (e.g. Percent/Rating bounds, LongText -> Number) so valid values
         // written after conversion migrate cleanly back while invalid values refuse rollback.
         return (currentType, priorType) switch

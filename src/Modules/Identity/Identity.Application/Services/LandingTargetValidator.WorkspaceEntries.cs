@@ -7,7 +7,7 @@ namespace Identity.Application.Services;
 
 /// <summary>
 /// Per-workspace entry target validation for <see cref="Role"/> policies and
-/// administrator workspace entry overrides (<see cref="LandingTargetValidator"/>).
+/// operator workspace entry overrides (<see cref="LandingTargetValidator"/>).
 /// </summary>
 public sealed partial class LandingTargetValidator
 {
@@ -141,14 +141,14 @@ public sealed partial class LandingTargetValidator
     }
 
     /// <summary>
-    /// Validates an administrator's personal per-workspace entry override against the live
+    /// Validates an operator's personal per-workspace entry override against the live
     /// evaluated workspace rail and authorized leaf menu items.
     /// </summary>
     public static Result<(
         EvaluatedWorkspace Workspace,
         EvaluatedMenuItem MenuItem,
         string NormalizedTarget
-    )> ValidateWorkspaceEntryForAdmin(
+    )> ValidateWorkspaceEntryForUser(
         string workspaceKey,
         string? rawTarget,
         MenuAccessEvaluationResult evaluation,

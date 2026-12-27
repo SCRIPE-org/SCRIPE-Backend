@@ -26,13 +26,13 @@ internal static class PasswordRecoveryHelpers
         return Convert.ToBase64String(rawBytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
-    internal static bool IsEligibleAdmin(DomainUser admin) =>
-        !admin.IsDeleted
-        && admin.IsActive
-        && admin.IsAccountActivated
+    internal static bool IsEligibleUser(DomainUser user) =>
+        !user.IsDeleted
+        && user.IsActive
+        && user.IsAccountActivated
         && (
-            admin.Tenant is null
-            || (admin.Tenant.IsActive && !admin.Tenant.IsSuspended && !admin.Tenant.IsDeleted)
+            user.Tenant is null
+            || (user.Tenant.IsActive && !user.Tenant.IsSuspended && !user.Tenant.IsDeleted)
         );
 
     internal static bool IsEligibleCustomerAccount(CustomerAccountEntity user) =>

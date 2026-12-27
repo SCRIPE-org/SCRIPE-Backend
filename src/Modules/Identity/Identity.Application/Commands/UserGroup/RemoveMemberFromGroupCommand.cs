@@ -6,9 +6,9 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.UserGroup;
 
 /// <summary>
-/// Remove a member (admin) from a user group.
+/// Remove a member (user) from a user group.
 /// </summary>
-public sealed record RemoveMemberFromGroupCommand(string GroupId, string AdminId)
+public sealed record RemoveMemberFromGroupCommand(string GroupId, string UserId)
     : ICommand,
         IInvalidatesCache,
         IIdempotentCommand
@@ -17,5 +17,5 @@ public sealed record RemoveMemberFromGroupCommand(string GroupId, string AdminId
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a group member is removed.</summary>
-    public string[] CachePrefixesToInvalidate => ["UserGroup:", "Admin:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate => ["UserGroup:", "User:", "AuthorizedNavigation:"];
 }

@@ -49,7 +49,7 @@ public sealed record UpdateLegalEntityCommand(
     /// Known limitation: <see cref="RegistrationNumber"/> is nullable and assigned
     /// unconditionally by <c>UpdateLegalEntityCommandHandler</c> (no <c>!= null</c> guard), so
     /// a caller restricted from RegistrationNumber can still send <c>null</c> to silently clear
-    /// it -- the same patch-safety trade-off <c>UpdateAdminCommand</c> documents for its own
+    /// it -- the same patch-safety trade-off <c>UpdateUserCommand</c> documents for its own
     /// restricted fields.
     /// </summary>
     public string RestrictableResource => "legal-entities";

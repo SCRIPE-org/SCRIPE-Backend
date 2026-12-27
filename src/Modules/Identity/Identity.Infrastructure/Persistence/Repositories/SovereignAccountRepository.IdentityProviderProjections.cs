@@ -12,7 +12,7 @@ public sealed partial class SovereignAccountRepository
     public async Task<
         IReadOnlyList<UserIdentityProviderLinkReadModel>
     > GetIdentityProvidersWithLinksAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
     )
@@ -38,7 +38,7 @@ public sealed partial class SovereignAccountRepository
             .Where(p =>
                 !p.IsDeleted
                 && p.IsActive
-                && p.EnabledForAdmins
+                && p.EnabledForOperationalUsers
                 && (p.TenantId == tenantId || (!customMode && p.TenantId == null))
             )
             .OrderBy(p => p.DisplayOrder)
@@ -55,7 +55,7 @@ public sealed partial class SovereignAccountRepository
         var links = await _db
             .ExternalLogins.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(l => l.UserId == adminId && !l.IsDeleted)
+            .Where(l => l.UserId == userId && !l.IsDeleted)
             .ToListAsync(ct);
 
         return providers

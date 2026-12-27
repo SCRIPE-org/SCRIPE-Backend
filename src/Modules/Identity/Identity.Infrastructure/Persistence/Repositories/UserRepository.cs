@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// EF Core repository for managing <see cref="Admin"/> accounts, role assignments, and tenant-scoped queries.
+/// EF Core repository for managing <see cref="User"/> accounts, role assignments, and tenant-scoped queries.
 /// </summary>
 public partial class UserRepository : Repository<global::Identity.Domain.Entities.User, Guid>, IUserRepository
 {
@@ -17,7 +17,7 @@ public partial class UserRepository : Repository<global::Identity.Domain.Entitie
     private readonly ICacheService? _cacheService;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="AdminRepository"/> class.
+    /// Initializes a new instance of the <see cref="UserRepository"/> class.
     /// </summary>
     public UserRepository(
         IdentityDbContext context,
@@ -31,7 +31,7 @@ public partial class UserRepository : Repository<global::Identity.Domain.Entitie
     }
 
     /// <summary>
-    /// Retrieves a tracked administrator and tenant by username or email for login state updates.
+    /// Retrieves a tracked operator and tenant by username or email for login state updates.
     /// </summary>
     public async Task<global::Identity.Domain.Entities.User?> GetByUsernameOrEmailAsync(
         string identifier,
@@ -40,7 +40,7 @@ public partial class UserRepository : Repository<global::Identity.Domain.Entitie
     {
         // Tracked intentionally so login handlers can record FailedLoginAttempts;
         // bypasses ambient tenant filter during pre-auth lookups while excluding soft-deleted rows.
-        using var _ = BeginPreAuthLookup("AdminRepository.GetByUsernameOrEmail");
+        using var _ = BeginPreAuthLookup("UserRepository.GetByUsernameOrEmail");
         var trimmed = identifier.Trim();
         var normalized = trimmed.ToLowerInvariant();
         return await AsQueryable()
@@ -55,7 +55,7 @@ public partial class UserRepository : Repository<global::Identity.Domain.Entitie
     }
 
     /// <summary>
-    /// Retrieves a tracked administrator scoped strictly to the resolved login tenant (or platform scope when null).
+    /// Retrieves a tracked operator scoped strictly to the resolved login tenant (or platform scope when null).
     /// </summary>
     public async Task<global::Identity.Domain.Entities.User?> GetByIdentifierForLoginAsync(
         string identifier,
@@ -64,7 +64,7 @@ public partial class UserRepository : Repository<global::Identity.Domain.Entitie
     )
     {
         // Bypasses global filter during unauthenticated login and applies explicit domain isolation.
-        using var _ = BeginPreAuthLookup("AdminRepository.GetByIdentifierForLogin");
+        using var _ = BeginPreAuthLookup("UserRepository.GetByIdentifierForLogin");
         var normalized = identifier.Trim().ToLowerInvariant();
         var query = AsQueryable()
             .IgnoreQueryFilters()
@@ -81,7 +81,7 @@ public partial class UserRepository : Repository<global::Identity.Domain.Entitie
     }
 
     /// <summary>
-    /// Retrieves a tracked administrator by email within an explicit scope: the given tenant, or the platform
+    /// Retrieves a tracked operator by email within an explicit scope: the given tenant, or the platform
     /// scope (<c>TenantId == null</c>) when <paramref name="tenantId"/> is null. Ambient tenant query filters are
     /// bypassed (anonymous SSO callbacks carry no tenant context) and soft-deleted rows are excluded explicitly.
     /// </summary>
@@ -91,7 +91,7 @@ public partial class UserRepository : Repository<global::Identity.Domain.Entitie
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.GetByEmail");
+        using var _ = BeginPreAuthLookup("UserRepository.GetByEmail");
         var normalized = email.Trim().ToLowerInvariant();
         var query = AsQueryable()
             .IgnoreQueryFilters()
@@ -107,23 +107,23 @@ public partial class UserRepository : Repository<global::Identity.Domain.Entitie
 
     /// <summary>
     /// Stamps <c>LastLoginAt</c> with a single set-based UPDATE so the synthetic role graph loaded for token
-    /// issuance (<c>Guid.Empty</c> AdminRoles) is never attached to the change tracker.
+    /// issuance (<c>Guid.Empty</c> UserRoles) is never attached to the change tracker.
     /// </summary>
     public async Task UpdateLastLoginAtAsync(
-        Guid adminId,
+        Guid userId,
         DateTime utcNow,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuthLookup("AdminRepository.UpdateLastLoginAt");
+        using var _ = BeginPreAuthLookup("UserRepository.UpdateLastLoginAt");
         await DbSet
             .IgnoreQueryFilters()
-            .Where(a => a.Id == adminId && !a.IsDeleted)
+            .Where(a => a.Id == userId && !a.IsDeleted)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.LastLoginAt, utcNow), ct);
     }
 
     /// <summary>
-    /// Checks whether a username is already taken globally across all tenants, optionally excluding an administrator ID.
+    /// Checks whether a username is already taken globally across all tenants, optionally excluding an operator ID.
     /// </summary>
     public async Task<bool> UsernameExistsAsync(
         string username,
@@ -131,8 +131,8 @@ public partial class UserRepository : Repository<global::Identity.Domain.Entitie
         CancellationToken ct = default
     )
     {
-        // IX_Admins_Username is globally unique across tenants; bypass ambient tenant filters.
-        using var _ = BeginPreAuthLookup("AdminRepository.UsernameExists");
+        // IX_Users_Username is globally unique across tenants; bypass ambient tenant filters.
+        using var _ = BeginPreAuthLookup("UserRepository.UsernameExists");
         return await DbSet
             .IgnoreQueryFilters()
             .AsNoTracking()
@@ -146,7 +146,7 @@ public partial class UserRepository : Repository<global::Identity.Domain.Entitie
     }
 
     /// <summary>
-    /// Retrieves an untracked administrator bypassing ambient filters for validation prior to ExecuteUpdate calls.
+    /// Retrieves an untracked operator bypassing ambient filters for validation prior to ExecuteUpdate calls.
     /// </summary>
     public async Task<global::Identity.Domain.Entities.User?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default)
     {
@@ -157,7 +157,7 @@ public partial class UserRepository : Repository<global::Identity.Domain.Entitie
     }
 
     /// <summary>
-    /// Retrieves a tracked administrator by ID bypassing ambient tenant query filters.
+    /// Retrieves a tracked operator by ID bypassing ambient tenant query filters.
     /// </summary>
     public async Task<global::Identity.Domain.Entities.User?> GetByIdTrackedIgnoreFiltersAsync(
         Guid id,
@@ -168,7 +168,7 @@ public partial class UserRepository : Repository<global::Identity.Domain.Entitie
     }
 
     /// <summary>
-    /// Retrieves a tracked administrator with tenant metadata for account setup completion.
+    /// Retrieves a tracked operator with tenant metadata for account setup completion.
     /// </summary>
     public async Task<global::Identity.Domain.Entities.User?> GetByIdForAccountSetupAsync(Guid id, CancellationToken ct = default)
     {
@@ -178,7 +178,7 @@ public partial class UserRepository : Repository<global::Identity.Domain.Entitie
     }
 
     /// <summary>
-    /// Checks whether a non-deleted administrator exists by ID bypassing ambient tenant filters.
+    /// Checks whether a non-deleted operator exists by ID bypassing ambient tenant filters.
     /// </summary>
     public async Task<bool> ExistsIgnoreFiltersAsync(
         Guid id,
@@ -197,7 +197,7 @@ public partial class UserRepository : Repository<global::Identity.Domain.Entitie
     }
 
     /// <summary>
-    /// Filters the supplied administrator IDs down to existing non-deleted records within optional tenant scope.
+    /// Filters the supplied operator IDs down to existing non-deleted records within optional tenant scope.
     /// </summary>
     public async Task<IReadOnlyList<Guid>> GetExistingIdsIgnoreFiltersAsync(
         IReadOnlyCollection<Guid> ids,

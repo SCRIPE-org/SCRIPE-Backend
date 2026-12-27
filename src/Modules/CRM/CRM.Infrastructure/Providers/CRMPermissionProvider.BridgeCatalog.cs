@@ -20,7 +20,7 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Data Exchange",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.DataImport",
-                DefaultRoles: ManagerAndAdminRoles,
+                DefaultRoles: ManagerAndUserRoles,
                 SupportedRecordScopes: LeadSupportedRecordScopes
             ),
             new(
@@ -46,7 +46,7 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Data Exchange",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.DataImport",
-                DefaultRoles: ManagerAndAdminRoles,
+                DefaultRoles: ManagerAndUserRoles,
                 SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(
@@ -72,7 +72,7 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Data Exchange",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.DataImport",
-                DefaultRoles: ManagerAndAdminRoles,
+                DefaultRoles: ManagerAndUserRoles,
                 SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(
@@ -98,7 +98,7 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Data Exchange",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.DataImport",
-                DefaultRoles: ManagerAndAdminRoles,
+                DefaultRoles: ManagerAndUserRoles,
                 SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
             new(
@@ -124,7 +124,7 @@ public sealed partial class CRMPermissionProvider
                 Category: "CRM Data Exchange",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.DataImport",
-                DefaultRoles: ManagerAndAdminRoles,
+                DefaultRoles: ManagerAndUserRoles,
                 SupportedRecordScopes: StandardRecordSupportedScopes
             ),
             new(

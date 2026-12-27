@@ -1,7 +1,7 @@
 namespace Identity.Application.DTOs.Menu;
 
 /// <summary>
-/// Light override info attached to each menu item (admin view only).
+/// Light override info attached to each menu item (user view only).
 /// Contains just enough data for the customize dialog and remove-override button.
 /// </summary>
 public sealed record MenuItemOverrideInfo(

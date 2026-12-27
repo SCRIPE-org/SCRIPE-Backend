@@ -12,7 +12,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Partial implementation of <see cref="SyncAdminRolesCommandHandler"/>.
+/// Partial implementation of <see cref="SyncUserRolesCommandHandler"/>.
 /// </summary>
 public sealed partial class SyncUserRolesCommandHandler
 {
@@ -23,7 +23,7 @@ public sealed partial class SyncUserRolesCommandHandler
         Result<List<(Guid RoleId, Guid? TenantId, bool InheritToChildren)>>
     > ValidateAndResolveAssignmentsAsync(
         SyncUserRolesCommand request,
-        Identity.Domain.Entities.User admin,
+        Identity.Domain.Entities.User user,
         Guid? scopeTenantId,
         CancellationToken ct
     )
@@ -86,10 +86,10 @@ public sealed partial class SyncUserRolesCommandHandler
 
             decryptedAssignments.Add((roleId, tenantId, inheritToChildren));
 
-            // SECURITY: SYSTEM_SUPER_ADMIN role is exclusive to the protected system admin
+            // SECURITY: SYSTEM_SUPER_USER role is exclusive to the protected system user
             if (
-                role.Code == "SYSTEM_SUPER_ADMIN"
-                && !(admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null)
+                role.Code == "SYSTEM_SUPER_USER"
+                && !(user.IsProtected && user.IsSuperUser && user.TenantId == null)
             )
             {
                 return Error.Forbidden(ErrorCodes.Forbidden, _l["role.protectedRoleExclusive"]);
@@ -97,11 +97,11 @@ public sealed partial class SyncUserRolesCommandHandler
         }
 
         // 4. Privilege Escalation Check — delegates to the same vetted priority +
-        // permission-subset check AssignRoleToAdminCommandHandler/RoleAssignabilityGuard use
-        // everywhere else a role gets linked to an admin. This used to be its own inline
+        // permission-subset check AssignRoleToUserCommandHandler/RoleAssignabilityGuard use
+        // everywhere else a role gets linked to a user. This used to be its own inline
         // priority-only copy here (weaker comparison, and no permission-subset check at all —
-        // a caller could sync themselves/another admin into a same-priority role granting
-        // permissions they didn't already hold). SYSTEM_SUPER_ADMIN exclusivity and
+        // a caller could sync themselves/another user into a same-priority role granting
+        // permissions they didn't already hold). SYSTEM_SUPER_USER exclusivity and
         // role-tenant compatibility are already fully checked above (step 3), so this only
         // needs the roles being assigned.
         var rolesBeingAssigned = decryptedAssignments
@@ -110,7 +110,7 @@ public sealed partial class SyncUserRolesCommandHandler
             .ToList();
         var privilegeCheck = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
             _roleRepository,
-            _adminRepository,
+            _userRepository,
             _currentUser,
             rolesBeingAssigned,
             _l,

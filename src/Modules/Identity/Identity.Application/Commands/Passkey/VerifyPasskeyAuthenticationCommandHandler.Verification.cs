@@ -14,8 +14,8 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
 {
     private async Task<
         Result<(
-            Identity.Domain.Entities.User Admin,
-            Identity.Domain.Entities.User? AdminWithRoles,
+            Identity.Domain.Entities.User User,
+            Identity.Domain.Entities.User? UserWithRoles,
             bool MfaSatisfied
         )>
     > VerifyAssertionAndAccountHealthAsync(
@@ -49,11 +49,11 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             }
         }
 
-        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(passkey.UserId, ct);
-        if (admin is null)
+        var user = await _userRepository.GetByIdTrackedIgnoreFiltersAsync(passkey.UserId, ct);
+        if (user is null)
         {
             _logger.LogWarning(
-                "Passkey authentication rejected: admin {AdminId} linked to passkey {PasskeyId} not found.",
+                "Passkey authentication rejected: user {UserId} linked to passkey {PasskeyId} not found.",
                 passkey.UserId,
                 passkey.Id
             );
@@ -61,25 +61,25 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         }
 
         if (
-            (explicitPlatformScope && admin.TenantId.HasValue)
-            || (expectedTenantId.HasValue && admin.TenantId != expectedTenantId.Value)
+            (explicitPlatformScope && user.TenantId.HasValue)
+            || (expectedTenantId.HasValue && user.TenantId != expectedTenantId.Value)
         )
         {
             _logger.LogWarning(
-                "Passkey authentication rejected: admin {AdminId} does not match requested tenant scope.",
-                admin.Id
+                "Passkey authentication rejected: user {UserId} does not match requested tenant scope.",
+                user.Id
             );
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
-        if (!admin.IsActive || admin.IsDeleted)
+        if (!user.IsActive || user.IsDeleted)
         {
             _logger.LogWarning(
-                "Passkey authentication rejected: admin {AdminId} is deactivated or deleted.",
-                admin.Id
+                "Passkey authentication rejected: user {UserId} is deactivated or deleted.",
+                user.Id
             );
             await _auditService.LogLoginAttemptAsync(
-                admin.Username,
+                user.Username,
                 false,
                 true,
                 "Account deactivated (passkey)",
@@ -88,14 +88,14 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.accountDeactivated"]);
         }
 
-        if (!admin.IsAccountActivated)
+        if (!user.IsAccountActivated)
         {
             _logger.LogWarning(
-                "Passkey authentication rejected: admin {AdminId} is not activated.",
-                admin.Id
+                "Passkey authentication rejected: user {UserId} is not activated.",
+                user.Id
             );
             await _auditService.LogLoginAttemptAsync(
-                admin.Username,
+                user.Username,
                 false,
                 true,
                 "Account not activated (passkey)",
@@ -107,15 +107,15 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             );
         }
 
-        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
             _logger.LogWarning(
-                "Passkey authentication rejected: admin {AdminId} is locked out until {LockoutEnd}.",
-                admin.Id,
-                admin.LockoutEnd
+                "Passkey authentication rejected: user {UserId} is locked out until {LockoutEnd}.",
+                user.Id,
+                user.LockoutEnd
             );
             await _auditService.LogLoginAttemptAsync(
-                admin.Username,
+                user.Username,
                 false,
                 true,
                 "Account locked out (passkey)",
@@ -123,16 +123,16 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             );
             return Error.Unauthorized(
                 ErrorCodes.InvalidCredentials,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
             );
         }
 
         // PK-02: Validate tenant health BEFORE cryptographic assertion verification and counter mutation.
-        var tenantHealth = await ResolveAndValidatePasskeyTenantHealthAsync(admin, ct);
+        var tenantHealth = await ResolveAndValidatePasskeyTenantHealthAsync(user, ct);
         if (tenantHealth.IsFailure)
             return tenantHealth.Error;
 
-        var adminWithRoles = tenantHealth.Value;
+        var userWithRoles = tenantHealth.Value;
 
         try
         {
@@ -140,7 +140,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             {
                 await _webAuthnService.ValidateCeremonyOriginForTenantAsync(
                     consumedChallenge.Origin,
-                    admin.TenantId,
+                    user.TenantId,
                     ct
                 );
             }
@@ -150,9 +150,9 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             if (credentialIdBytes.Length == 0 || publicKeyBytes.Length == 0)
             {
                 _logger.LogWarning(
-                    "Passkey authentication rejected: invalid stored credential format for passkey {PasskeyId} (admin {AdminId}).",
+                    "Passkey authentication rejected: invalid stored credential format for passkey {PasskeyId} (user {UserId}).",
                     passkey.Id,
-                    admin.Id
+                    user.Id
                 );
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
@@ -206,8 +206,8 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                 if (challengeBytes.Length == 0)
                 {
                     _logger.LogWarning(
-                        "Passkey authentication rejected for admin {AdminId}: stored challenge could not be decoded.",
-                        admin.Id
+                        "Passkey authentication rejected for user {UserId}: stored challenge could not be decoded.",
+                        user.Id
                     );
                     return Error.Unauthorized(
                         ErrorCodes.InvalidCredentials,
@@ -236,14 +236,14 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             passkey.LastUsedAt = DateTime.UtcNow;
             await _unitOfWork.SaveChangesAsync(ct);
 
-            return (admin, adminWithRoles, mfaSatisfied);
+            return (user, userWithRoles, mfaSatisfied);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(
                 ex,
-                "Passkey assertion verification failed for admin {AdminId}",
-                admin.Id
+                "Passkey assertion verification failed for user {UserId}",
+                user.Id
             );
 
             var securityOpts = _securityOptions.Value;
@@ -252,7 +252,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             if (_securityPolicyService is not null)
             {
                 var policy = await _securityPolicyService.GetEffectivePolicyAsync(
-                    admin.TenantId,
+                    user.TenantId,
                     ct
                 );
                 if (policy.Lockout.MaxAttempts > 0)
@@ -261,18 +261,18 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                     lockoutMinutes = policy.Lockout.LockoutMinutes;
             }
 
-            admin.RecordFailedAttempt(maxAttempts, lockoutMinutes);
-            if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+            user.RecordFailedAttempt(maxAttempts, lockoutMinutes);
+            if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
             {
                 _logger.LogWarning(
-                    "Admin {AdminId} account locked out due to multiple failed passkey verification attempts.",
-                    admin.Id
+                    "User {UserId} account locked out due to multiple failed passkey verification attempts.",
+                    user.Id
                 );
             }
 
             await _unitOfWork.SaveChangesAsync(ct);
             await _auditService.LogLoginAttemptAsync(
-                admin.Username,
+                user.Username,
                 false,
                 true,
                 "Passkey assertion failed",

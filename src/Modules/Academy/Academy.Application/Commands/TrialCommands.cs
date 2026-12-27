@@ -62,7 +62,7 @@ public sealed class RequestTrialCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<TrialDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
@@ -81,7 +81,7 @@ public sealed class RequestTrialCommandHandler
             return Result.Failure<TrialDto>(Error.NotFound("Offering not found."));
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(
@@ -129,7 +129,7 @@ public sealed class RequestTrialCommandHandler
             trial.TechnicalScore,
             trial.TechnicalNotes,
             trial.EvaluatedAt,
-            trial.AdminDecisionNotes,
+            trial.UserDecisionNotes,
             trial.DecidedBy,
             trial.DecidedAt,
             null,
@@ -208,7 +208,7 @@ public sealed class SubmitTrialEvaluationCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<TrialDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
@@ -227,7 +227,7 @@ public sealed class SubmitTrialEvaluationCommandHandler
             return Result.Failure<TrialDto>(Error.NotFound("Offering not found."));
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(
@@ -336,7 +336,7 @@ public sealed class SubmitTrialEvaluationCommandHandler
             trial.TechnicalScore,
             trial.TechnicalNotes,
             trial.EvaluatedAt,
-            trial.AdminDecisionNotes,
+            trial.UserDecisionNotes,
             trial.DecidedBy,
             trial.DecidedAt,
             null,
@@ -357,7 +357,7 @@ public sealed record DecideTrialCommand(
     Guid TrialId,
     bool Approved,
     bool Waitlisted,
-    string? AdminDecisionNotes
+    string? UserDecisionNotes
 ) : ICommand<TrialDto>, IRequireFeature, IIdempotentCommand, IHasRestrictableFields
 {
     public string RequiredFeatureName => "Academy.Enabled";
@@ -403,7 +403,7 @@ public sealed class DecideTrialCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<TrialDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
@@ -422,7 +422,7 @@ public sealed class DecideTrialCommandHandler
             return Result.Failure<TrialDto>(Error.NotFound("Offering not found."));
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(
@@ -447,7 +447,7 @@ public sealed class DecideTrialCommandHandler
             return Result.Failure<TrialDto>(
                 Error.Validation(
                     "EvaluationRequired",
-                    "Administrative approval requires a prior technical assessment by an authorized coach."
+                    "Operational approval requires a prior technical assessment by an authorized coach."
                 )
             );
         }
@@ -465,7 +465,7 @@ public sealed class DecideTrialCommandHandler
             trial.Status = TrialStatus.Rejected;
         }
 
-        trial.AdminDecisionNotes = request.AdminDecisionNotes?.Trim();
+        trial.UserDecisionNotes = request.UserDecisionNotes?.Trim();
         trial.DecidedBy = _currentUser.Id;
         trial.DecidedAt = DateTimeOffset.UtcNow;
 
@@ -491,7 +491,7 @@ public sealed class DecideTrialCommandHandler
             trial.TechnicalScore,
             trial.TechnicalNotes,
             trial.EvaluatedAt,
-            trial.AdminDecisionNotes,
+            trial.UserDecisionNotes,
             trial.DecidedBy,
             trial.DecidedAt,
             null,

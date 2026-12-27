@@ -14,7 +14,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         Substitute.For<IMenuItemRepository>();
     private readonly IRoleMenuItemRepository _roleMenuItemRepository =
         Substitute.For<IRoleMenuItemRepository>();
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IWorkspaceRepository _workspaceRepository =
         Substitute.For<IWorkspaceRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -32,11 +32,11 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _roleMenuItemRepository
             .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<RoleMenuItem>());
-        _adminRepository
-            .GetRoleIdsForAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _userRepository
+            .GetRoleIdsForUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new List<Guid>());
         _pinRepository
-            .GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .GetByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new List<UserWorkspacePin>());
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
         _featureChecker
@@ -48,7 +48,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _handler = new GetAuthorizedNavigationQueryHandler(
             _menuItemRepository,
             _roleMenuItemRepository,
-            _adminRepository,
+            _userRepository,
             _workspaceRepository,
             _currentUser,
             _featureChecker,
@@ -58,7 +58,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ExcludesModuleWorkspace_WhenSuperAdminHasNoTenantContext()
+    public async Task Handle_ExcludesModuleWorkspace_WhenSuperUserHasNoTenantContext()
     {
         // A Both-scoped Module workspace requiring a tenant context must NOT appear
         // as an upgrade/locked card in Platform context (no active tenant) -- direct URL
@@ -76,7 +76,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _workspaceRepository
             .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(
@@ -89,12 +89,12 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ReturnsEmpty_WhenJitFetchingModuleWorkspace_AndSuperAdminHasNoTenantContext()
+    public async Task Handle_ReturnsEmpty_WhenJitFetchingModuleWorkspace_AndSuperUserHasNoTenantContext()
     {
-        // Regression test for JIT Check 1 (request.WorkspaceKey set): a platform SuperAdmin
+        // Regression test for JIT Check 1 (request.WorkspaceKey set): a platform SuperUser
         // who hasn't drilled into a tenant must not be able to fetch a Module workspace's
         // menu by requesting its key directly -- Module workspaces require tenant context
-        // regardless of role, with no SuperAdmin bypass on this gate.
+        // regardless of role, with no SuperUser bypass on this gate.
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
@@ -106,7 +106,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
             SortOrder = 0,
         };
         _workspaceRepository.GetByKeyAsync("hrms", Arg.Any<CancellationToken>()).Returns(workspace);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(
@@ -120,15 +120,15 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_IncludesPlatformContextItems_WhenSuperAdminHasNoTenantContext()
+    public async Task Handle_IncludesPlatformContextItems_WhenSuperUserHasNoTenantContext()
     {
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Admin",
-            NameAr = "Admin",
-            Type = WorkspaceType.Admin,
+            Key = "user",
+            NameEn = "User",
+            NameAr = "User",
+            Type = WorkspaceType.User,
             ContextScope = WorkspaceContextScope.Both,
             SortOrder = 0,
         };
@@ -152,7 +152,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _menuItemRepository
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { platformItem });
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
 
@@ -166,15 +166,15 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ExcludesPlatformContextItems_WhenSuperAdminDrillsDownIntoTenant()
+    public async Task Handle_ExcludesPlatformContextItems_WhenSuperUserDrillsDownIntoTenant()
     {
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Admin",
-            NameAr = "Admin",
-            Type = WorkspaceType.Admin,
+            Key = "user",
+            NameEn = "User",
+            NameAr = "User",
+            Type = WorkspaceType.User,
             ContextScope = WorkspaceContextScope.Both,
             SortOrder = 0,
         };
@@ -198,7 +198,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _menuItemRepository
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { platformItem });
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.ContextTenantId.Returns(Guid.NewGuid());
 
         var result = await _handler.Handle(
@@ -211,9 +211,9 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ExcludesTenantOnlyModuleWorkspace_WhenSuperAdminHasNoTenantContext()
+    public async Task Handle_ExcludesTenantOnlyModuleWorkspace_WhenSuperUserHasNoTenantContext()
     {
-        // When SuperAdmin is in platform context (no tenant), TenantOnly module workspaces
+        // When SuperUser is in platform context (no tenant), TenantOnly module workspaces
         // (e.g. Venue, CRM, Contacts) must be excluded from WorkspaceGroups so neither /hub
         // nor NexusAppLauncher shows Upgrade badges or locked cards in platform context.
         var workspace = new Workspace
@@ -229,7 +229,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _workspaceRepository
             .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(
@@ -259,7 +259,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _workspaceRepository
             .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _currentUser.Permissions.Returns(new[] { "some.other.permission" });
         _currentUser.TenantId.Returns((Guid?)null);
 
@@ -280,10 +280,10 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Admin",
-            NameAr = "Admin",
-            Type = WorkspaceType.Admin,
+            Key = "user",
+            NameEn = "User",
+            NameAr = "User",
+            Type = WorkspaceType.User,
             ContextScope = WorkspaceContextScope.Both,
             SortOrder = 0,
         };
@@ -306,7 +306,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _menuItemRepository
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { tenantsItem });
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _currentUser.Permissions.Returns(new[] { "tenants.view_self" });
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
@@ -327,10 +327,10 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Admin",
-            NameAr = "Admin",
-            Type = WorkspaceType.Admin,
+            Key = "user",
+            NameEn = "User",
+            NameAr = "User",
+            Type = WorkspaceType.User,
             ContextScope = WorkspaceContextScope.Both,
             SortOrder = 0,
         };
@@ -353,7 +353,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _menuItemRepository
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { tenantsItem });
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _currentUser.Permissions.Returns(new[] { "tenants.view" });
         _currentUser.ContextTenantId.Returns((Guid?)null);
         _currentUser.ClaimTenantId.Returns((Guid?)null);
@@ -375,10 +375,10 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Admin",
-            NameAr = "Admin",
-            Type = WorkspaceType.Admin,
+            Key = "user",
+            NameEn = "User",
+            NameAr = "User",
+            Type = WorkspaceType.User,
             ContextScope = WorkspaceContextScope.Both,
             SortOrder = 0,
         };
@@ -400,7 +400,7 @@ public sealed class GetAuthorizedNavigationQueryHandlerTests
         _menuItemRepository
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { overviewItem });
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _currentUser.Permissions.Returns(Array.Empty<string>());
 
         var result = await _handler.Handle(

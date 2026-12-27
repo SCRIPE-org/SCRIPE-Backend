@@ -18,7 +18,7 @@ public sealed record ContactDirectorySummary(
 public interface IContactRepository : IRepository<Contact, Guid>
 {
     /// <summary>
-    /// Get paginated list of parties with optional search
+    /// Get paginated list of contacts with optional search
     /// </summary>
     Task<(IReadOnlyList<Contact> Items, int TotalCount)> GetPagedAsync(
         int page,

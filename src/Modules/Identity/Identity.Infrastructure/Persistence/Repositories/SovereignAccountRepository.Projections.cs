@@ -12,7 +12,7 @@ public sealed partial class SovereignAccountRepository
 {
     /// <inheritdoc />
     public async Task<IReadOnlyList<UserClubMembershipReadModel>> GetClubMembershipsAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
@@ -22,7 +22,7 @@ public sealed partial class SovereignAccountRepository
             .TenantMemberships.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(m =>
-                m.UserId == adminId && !m.IsDeleted && (m.ExpiresAt == null || m.ExpiresAt > now)
+                m.UserId == userId && !m.IsDeleted && (m.ExpiresAt == null || m.ExpiresAt > now)
             )
             .OrderBy(m => m.GrantedAt)
             .Take(20)
@@ -63,7 +63,7 @@ public sealed partial class SovereignAccountRepository
                     t?.Code,
                     t?.EditionName ?? "sports-enterprise",
                     string.IsNullOrWhiteSpace(m.EffectiveRoleCode)
-                        ? "Enterprise Operations Admin"
+                        ? "Enterprise Operations User"
                         : m.EffectiveRoleCode,
                     i == 0,
                     m.GrantedAt != default ? m.GrantedAt : m.CreatedAt
@@ -73,16 +73,16 @@ public sealed partial class SovereignAccountRepository
 
         if (result.Count == 0)
         {
-            var admin = await _db
+            var user = await _db
                 .Users.IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(a => a.Id == adminId && !a.IsDeleted)
+                .Where(a => a.Id == userId && !a.IsDeleted)
                 .Select(a => new
                 {
                     a.Id,
                     a.TenantId,
                     a.ClubAffiliation,
-                    a.IsSuperAdmin,
+                    a.IsSuperUser,
                     a.CreatedAt,
                     TenantName = a.Tenant != null ? a.Tenant.Name : null,
                     TenantCode = a.Tenant != null ? a.Tenant.Code : null,
@@ -90,20 +90,20 @@ public sealed partial class SovereignAccountRepository
                 })
                 .FirstOrDefaultAsync(ct);
 
-            if (admin?.TenantId is Guid tid)
+            if (user?.TenantId is Guid tid)
             {
                 result.Add(
                     new UserClubMembershipReadModel(
-                        admin.Id,
+                        user.Id,
                         tid,
-                        admin.TenantName ?? admin.ClubAffiliation ?? "Enterprise Organization",
-                        admin.TenantCode ?? "enterprise",
-                        admin.TenantEdition ?? "sports-ultra",
-                        admin.IsSuperAdmin
-                            ? "Tenant Owner / Super Admin"
-                            : "Operations Administrator",
+                        user.TenantName ?? user.ClubAffiliation ?? "Enterprise Organization",
+                        user.TenantCode ?? "enterprise",
+                        user.TenantEdition ?? "sports-ultra",
+                        user.IsSuperUser
+                            ? "Tenant Owner / Super User"
+                            : "Operations Operator",
                         true,
-                        admin.CreatedAt
+                        user.CreatedAt
                     )
                 );
             }
@@ -151,13 +151,13 @@ public sealed partial class SovereignAccountRepository
 
     /// <inheritdoc />
     public async Task<TenantResourceUsageCounts> GetResourceUsageCountsAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct = default
     )
     {
         using var _ = BeginSovereignScope(nameof(GetResourceUsageCountsAsync));
-        var activeAdmins = tenantId is null
+        var activeUsers = tenantId is null
             ? await _db
                 .Users.IgnoreQueryFilters()
                 .AsNoTracking()
@@ -183,7 +183,7 @@ public sealed partial class SovereignAccountRepository
         var activePasskeys = await _db
             .UserPasskeys.IgnoreQueryFilters()
             .AsNoTracking()
-            .CountAsync(p => p.UserId == adminId && !p.IsDeleted, ct);
+            .CountAsync(p => p.UserId == userId && !p.IsDeleted, ct);
 
         var activeBranches = tenantId is null
             ? 1
@@ -199,7 +199,7 @@ public sealed partial class SovereignAccountRepository
                 );
 
         return new TenantResourceUsageCounts(
-            activeAdmins,
+            activeUsers,
             activeRoles,
             activeBranches,
             activePasskeys
@@ -207,16 +207,16 @@ public sealed partial class SovereignAccountRepository
     }
 
     /// <inheritdoc />
-    public async Task<string?> ResolveAdminDisplayNameAsync(
-        Guid adminId,
+    public async Task<string?> ResolveUserDisplayNameAsync(
+        Guid userId,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginSovereignScope(nameof(ResolveAdminDisplayNameAsync));
-        var admin = await _db
+        using var _ = BeginSovereignScope(nameof(ResolveUserDisplayNameAsync));
+        var user = await _db
             .Users.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(a => a.Id == adminId && !a.IsDeleted)
+            .Where(a => a.Id == userId && !a.IsDeleted)
             .Select(a => new
             {
                 a.FirstName,
@@ -225,11 +225,11 @@ public sealed partial class SovereignAccountRepository
             })
             .FirstOrDefaultAsync(ct);
 
-        if (admin is null)
+        if (user is null)
             return null;
 
-        var full = $"{admin.FirstName} {admin.LastName}".Trim();
-        return string.IsNullOrWhiteSpace(full) ? admin.Username : full;
+        var full = $"{user.FirstName} {user.LastName}".Trim();
+        return string.IsNullOrWhiteSpace(full) ? user.Username : full;
     }
 
     private static string GenerateSupportPin()

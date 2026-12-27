@@ -30,7 +30,7 @@ public class CurrentTenantSubscriptionController : ControllerBase
 
     /// <summary>
     /// Get the active base subscription for the current user's tenant.
-    /// Accessible by any authenticated admin (including tenant admins) — no AdminOnly gate.
+    /// Accessible by any authenticated user (including tenant users) — no OperationalUserOnly gate.
     /// Returns 204 if the tenant has no active subscription.
     /// </summary>
     [HttpGet("subscriptions/current-tenant")]

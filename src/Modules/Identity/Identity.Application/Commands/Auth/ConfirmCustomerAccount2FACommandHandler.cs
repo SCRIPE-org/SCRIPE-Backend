@@ -88,8 +88,8 @@ public sealed class ConfirmCustomerAccount2FACommandHandler
             ct
         );
 
-        var user = await _customerAccountRepository.GetByIdAsync(request.CustomerAccountId, ct);
-        if (user == null || user.IsDeleted || !user.IsActive)
+        var customerAccount = await _customerAccountRepository.GetByIdAsync(request.CustomerAccountId, ct);
+        if (customerAccount == null || customerAccount.IsDeleted || !customerAccount.IsActive)
         {
             return Result.Failure<bool>(
                 Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
@@ -100,13 +100,13 @@ public sealed class ConfirmCustomerAccount2FACommandHandler
             _currentUser?.IsAuthenticated == true
             && _currentUser.Id is Guid callerId
             && callerId != Guid.Empty
-            && callerId != user.Id
+            && callerId != customerAccount.Id
             && (
-                !_currentUser.IsAdmin
+                !_currentUser.IsOperationalUser
                 || (
                     _currentUser.TenantId is Guid callerTenantId
                     && callerTenantId != Guid.Empty
-                    && callerTenantId != user.TenantId
+                    && callerTenantId != customerAccount.TenantId
                 )
             )
         )
@@ -116,20 +116,20 @@ public sealed class ConfirmCustomerAccount2FACommandHandler
             );
         }
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+        if (customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow)
         {
             return Result.Failure<bool>(
                 Error.Unauthorized(
                     ErrorCodes.AccountLocked,
-                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, customerAccount.LockoutEnd)
                 )
             );
         }
 
         if (
-            user.TenantId != Guid.Empty
+            customerAccount.TenantId != Guid.Empty
             && _featureChecker is not null
-            && !await _featureChecker.IsEnabledAsync(user.TenantId, "Identity.2FA.Enabled", ct)
+            && !await _featureChecker.IsEnabledAsync(customerAccount.TenantId, "Identity.2FA.Enabled", ct)
         )
         {
             return Result.Failure<bool>(
@@ -137,14 +137,14 @@ public sealed class ConfirmCustomerAccount2FACommandHandler
             );
         }
 
-        if (user.IsTwoFactorEnabled)
+        if (customerAccount.IsTwoFactorEnabled)
         {
             return Result.Failure<bool>(
                 Error.Conflict(ErrorCodes.TwoFactorAlreadyEnabled, _l["twoFactor.alreadyEnabled"])
             );
         }
 
-        if (string.IsNullOrEmpty(user.TwoFactorSecret))
+        if (string.IsNullOrEmpty(customerAccount.TwoFactorSecret))
         {
             return Result.Failure<bool>(
                 Error.Validation(ErrorCodes.TwoFactorNotInitiated, _l["twoFactor.notInitiated"])
@@ -152,7 +152,7 @@ public sealed class ConfirmCustomerAccount2FACommandHandler
         }
 
         var totpStatus = await TotpVerificationGuard.VerifyAndTrackCustomerAccountTotpAsync(
-            user,
+            customerAccount,
             request.Code,
             _tfaService,
             _distributedCache,
@@ -171,10 +171,10 @@ public sealed class ConfirmCustomerAccount2FACommandHandler
 
         if (totpStatus != TotpVerificationStatus.Valid)
         {
-            _customerAccountRepository.Update(user);
+            _customerAccountRepository.Update(customerAccount);
             await AccountLockoutRecordingHelper.RecordCustomerAccountFailureAsync(
-                user,
-                "Invalid TOTP code during user 2FA confirmation",
+                customerAccount,
+                "Invalid TOTP code during customer account 2FA confirmation",
                 _securityPolicyService,
                 _unitOfWork,
                 _auditService,
@@ -188,10 +188,10 @@ public sealed class ConfirmCustomerAccount2FACommandHandler
             );
         }
 
-        user.IsTwoFactorEnabled = true;
-        user.ResetFailedAttempts();
+        customerAccount.IsTwoFactorEnabled = true;
+        customerAccount.ResetFailedAttempts();
 
-        _customerAccountRepository.Update(user);
+        _customerAccountRepository.Update(customerAccount);
         await _unitOfWork.SaveChangesAsync(ct);
 
         if (_auditService is not null)
@@ -201,8 +201,8 @@ public sealed class ConfirmCustomerAccount2FACommandHandler
                 JsonSerializer.Serialize(
                     new
                     {
-                        UserId = user.Id,
-                        Username = user.Username,
+                        UserId = customerAccount.Id,
+                        Username = customerAccount.Username,
                         Stage = "Confirmed",
                     }
                 ),

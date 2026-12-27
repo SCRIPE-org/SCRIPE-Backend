@@ -23,12 +23,16 @@ namespace CRM.Infrastructure.Migrations.Oracle
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("CRM.Domain.Entities.CrmAccountPartyRef", b =>
+            modelBuilder.Entity("CRM.Domain.Entities.CrmAccountContactRef", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
+
+                    b.Property<Guid>("CanonicalContactId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CANONICAL_CONTACT_ID");
 
                     b.Property<string>("CommercialNotes")
                         .HasMaxLength(2000)
@@ -39,6 +43,10 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasMaxLength(64)
                         .HasColumnType("VARCHAR2(64)")
                         .HasColumnName("COMMERCIAL_TIER_CODE");
+
+                    b.Property<int>("ContactTypeSnapshot")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("CONTACT_TYPE_SNAPSHOT");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
@@ -85,14 +93,6 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("OWNER_USER_ID");
 
-                    b.Property<Guid>("PartyId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("PARTY_ID");
-
-                    b.Property<int>("PartyTypeSnapshot")
-                        .HasColumnType("NUMBER(10)")
-                        .HasColumnName("PARTY_TYPE_SNAPSHOT");
-
                     b.Property<string>("PreferredCurrencyCode")
                         .HasMaxLength(3)
                         .HasColumnType("VARCHAR2(3)")
@@ -112,13 +112,13 @@ namespace CRM.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "CanonicalContactId");
+
                     b.HasIndex("TenantId", "OwnerTeamId");
 
                     b.HasIndex("TenantId", "OwnerUserId");
 
-                    b.HasIndex("TenantId", "PartyId");
-
-                    b.ToTable("crm_account_party_refs", "CRM");
+                    b.ToTable("crm_account_contact_refs", "CRM");
                 });
 
             modelBuilder.Entity("CRM.Domain.Entities.CrmApprovalDecision", b =>
@@ -245,17 +245,26 @@ namespace CRM.Infrastructure.Migrations.Oracle
                     b.ToTable("crm_approval_decisions", "CRM");
                 });
 
-            modelBuilder.Entity("CRM.Domain.Entities.CrmContactPartyRef", b =>
+            modelBuilder.Entity("CRM.Domain.Entities.CrmContactOperationCorrelation", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
-                    b.Property<string>("CommercialNotes")
-                        .HasMaxLength(2000)
-                        .HasColumnType("VARCHAR2(2000)")
-                        .HasColumnName("COMMERCIAL_NOTES");
+                    b.Property<Guid>("CanonicalContactId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CANONICAL_CONTACT_ID");
+
+                    b.Property<DateTime>("CorrelatedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CORRELATED_AT_UTC");
+
+                    b.Property<string>("CorrelationKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("VARCHAR2(32)")
+                        .HasColumnName("CORRELATION_KIND");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
@@ -265,6 +274,16 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("CREATED_BY");
 
+                    b.Property<Guid>("CrmEntityId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CRM_ENTITY_ID");
+
+                    b.Property<string>("CrmEntityType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("VARCHAR2(32)")
+                        .HasColumnName("CRM_ENTITY_TYPE");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETED_AT");
@@ -273,11 +292,6 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETED_BY");
 
-                    b.Property<string>("DepartmentName")
-                        .HasMaxLength(120)
-                        .HasColumnType("VARCHAR2(120)")
-                        .HasColumnName("DEPARTMENT_NAME");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_ACTIVE");
@@ -285,11 +299,6 @@ namespace CRM.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_DELETED");
-
-                    b.Property<string>("JobTitleSnapshot")
-                        .HasMaxLength(120)
-                        .HasColumnType("VARCHAR2(120)")
-                        .HasColumnName("JOB_TITLE_SNAPSHOT");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
@@ -304,28 +313,6 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
-                    b.Property<Guid?>("OwnerTeamId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("OWNER_TEAM_ID");
-
-                    b.Property<Guid?>("OwnerUserId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("OWNER_USER_ID");
-
-                    b.Property<Guid>("PersonPartyId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("PERSON_PARTY_ID");
-
-                    b.Property<Guid?>("PrimaryAccountId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("PRIMARY_ACCOUNT_ID");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .HasMaxLength(16)
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ROW_VERSION");
-
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
@@ -334,15 +321,11 @@ namespace CRM.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "OwnerTeamId");
+                    b.HasIndex("TenantId", "CanonicalContactId");
 
-                    b.HasIndex("TenantId", "OwnerUserId");
+                    b.HasIndex("TenantId", "CrmEntityType", "CrmEntityId");
 
-                    b.HasIndex("TenantId", "PersonPartyId");
-
-                    b.HasIndex("TenantId", "PrimaryAccountId");
-
-                    b.ToTable("crm_contact_party_refs", "CRM");
+                    b.ToTable("crm_contact_operation_correlations", "CRM");
                 });
 
             modelBuilder.Entity("CRM.Domain.Entities.CrmDealContactRole", b =>
@@ -352,9 +335,9 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
-                    b.Property<Guid>("ContactPartyId")
+                    b.Property<Guid>("CanonicalContactId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("CONTACT_PARTY_ID");
+                        .HasColumnName("CANONICAL_CONTACT_ID");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
@@ -419,7 +402,7 @@ namespace CRM.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "OpportunityId", "ContactPartyId")
+                    b.HasIndex("TenantId", "OpportunityId", "CanonicalContactId")
                         .IsUnique();
 
                     b.HasIndex("TenantId", "OpportunityId", "StakeholderRole");
@@ -652,9 +635,9 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("NOTES");
 
-                    b.Property<Guid?>("OrganizationPartyId")
+                    b.Property<Guid?>("OrganizationContactId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("ORGANIZATION_PARTY_ID");
+                        .HasColumnName("ORGANIZATION_CONTACT_ID");
 
                     b.Property<Guid?>("OwnerTeamId")
                         .HasColumnType("RAW(16)")
@@ -664,9 +647,9 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("OWNER_USER_ID");
 
-                    b.Property<Guid?>("PersonPartyId")
+                    b.Property<Guid?>("PersonContactId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PERSON_PARTY_ID");
+                        .HasColumnName("PERSON_CONTACT_ID");
 
                     b.Property<string>("Phone")
                         .HasMaxLength(50)
@@ -772,9 +755,9 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("TITLE");
 
-                    b.Property<Guid?>("VerifiedPartyId")
+                    b.Property<Guid?>("VerifiedContactId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("VERIFIED_PARTY_ID");
+                        .HasColumnName("VERIFIED_CONTACT_ID");
 
                     b.HasKey("Id");
 
@@ -786,13 +769,13 @@ namespace CRM.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "Email");
 
-                    b.HasIndex("TenantId", "OrganizationPartyId");
+                    b.HasIndex("TenantId", "OrganizationContactId");
 
                     b.HasIndex("TenantId", "OwnerTeamId");
 
                     b.HasIndex("TenantId", "OwnerUserId");
 
-                    b.HasIndex("TenantId", "PersonPartyId");
+                    b.HasIndex("TenantId", "PersonContactId");
 
                     b.HasIndex("TenantId", "Status");
 
@@ -907,6 +890,10 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(512)")
                         .HasColumnName("APPROVAL_EVIDENCE_REF");
 
+                    b.Property<Guid?>("CanonicalContactId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CANONICAL_CONTACT_ID");
+
                     b.Property<string>("CloseNotes")
                         .HasMaxLength(4000)
                         .HasColumnType("VARCHAR2(4000)")
@@ -1020,10 +1007,6 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("OWNER_USER_ID");
 
-                    b.Property<Guid?>("PartyId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("PARTY_ID");
-
                     b.Property<Guid>("PipelineId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("PIPELINE_ID");
@@ -1098,13 +1081,13 @@ namespace CRM.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "AccountId");
 
+                    b.HasIndex("TenantId", "CanonicalContactId");
+
                     b.HasIndex("TenantId", "LeadId");
 
                     b.HasIndex("TenantId", "OwnerTeamId");
 
                     b.HasIndex("TenantId", "OwnerUserId");
-
-                    b.HasIndex("TenantId", "PartyId");
 
                     b.HasIndex("TenantId", "CurrencyCode", "Status");
 
@@ -1235,22 +1218,17 @@ namespace CRM.Infrastructure.Migrations.Oracle
                     b.ToTable("crm_opportunity_stage_history", "CRM");
                 });
 
-            modelBuilder.Entity("CRM.Domain.Entities.CrmPartyOperationCorrelation", b =>
+            modelBuilder.Entity("CRM.Domain.Entities.CrmPersonContactRef", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
-                    b.Property<DateTime>("CorrelatedAtUtc")
-                        .HasColumnType("TIMESTAMP")
-                        .HasColumnName("CORRELATED_AT_UTC");
-
-                    b.Property<string>("CorrelationKind")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("VARCHAR2(32)")
-                        .HasColumnName("CORRELATION_KIND");
+                    b.Property<string>("CommercialNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("COMMERCIAL_NOTES");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
@@ -1260,16 +1238,6 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("CREATED_BY");
 
-                    b.Property<Guid>("CrmEntityId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("CRM_ENTITY_ID");
-
-                    b.Property<string>("CrmEntityType")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("VARCHAR2(32)")
-                        .HasColumnName("CRM_ENTITY_TYPE");
-
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("DELETED_AT");
@@ -1278,6 +1246,11 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("DELETED_BY");
 
+                    b.Property<string>("DepartmentName")
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("DEPARTMENT_NAME");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_ACTIVE");
@@ -1285,6 +1258,11 @@ namespace CRM.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_DELETED");
+
+                    b.Property<string>("JobTitleSnapshot")
+                        .HasMaxLength(120)
+                        .HasColumnType("VARCHAR2(120)")
+                        .HasColumnName("JOB_TITLE_SNAPSHOT");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
@@ -1299,9 +1277,27 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
-                    b.Property<Guid>("PartyId")
+                    b.Property<Guid?>("OwnerTeamId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PARTY_ID");
+                        .HasColumnName("OWNER_TEAM_ID");
+
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OWNER_USER_ID");
+
+                    b.Property<Guid>("PersonContactId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PERSON_CONTACT_ID");
+
+                    b.Property<Guid?>("PrimaryAccountId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("PRIMARY_ACCOUNT_ID");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("RAW(16)")
@@ -1311,11 +1307,15 @@ namespace CRM.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "PartyId");
+                    b.HasIndex("TenantId", "OwnerTeamId");
 
-                    b.HasIndex("TenantId", "CrmEntityType", "CrmEntityId");
+                    b.HasIndex("TenantId", "OwnerUserId");
 
-                    b.ToTable("crm_party_operation_correlations", "CRM");
+                    b.HasIndex("TenantId", "PersonContactId");
+
+                    b.HasIndex("TenantId", "PrimaryAccountId");
+
+                    b.ToTable("crm_person_contact_refs", "CRM");
                 });
 
             modelBuilder.Entity("CRM.Domain.Entities.CrmPipeline", b =>
@@ -2004,6 +2004,10 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(4000)")
                         .HasColumnName("BODY_TEXT");
 
+                    b.Property<Guid?>("CanonicalContactId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CANONICAL_CONTACT_ID");
+
                     b.Property<Guid?>("CommunicationRefId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("COMMUNICATION_REF_ID");
@@ -2049,10 +2053,6 @@ namespace CRM.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("OpportunityId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("OPPORTUNITY_ID");
-
-                    b.Property<Guid?>("PartyId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("PARTY_ID");
 
                     b.Property<string>("Summary")
                         .IsRequired()
@@ -2130,9 +2130,9 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("AUTO_CREATE_WORK_ITEMS_ON_STAGE_MOVE");
 
-                    b.Property<bool>("AutoSyncPartyKernelOnConvert")
+                    b.Property<bool>("AutoSyncContactsOnConvert")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("AUTO_SYNC_PARTY_KERNEL_ON_CONVERT");
+                        .HasColumnName("AUTO_SYNC_CONTACTS_ON_CONVERT");
 
                     b.Property<string>("BaseCurrencyCode")
                         .IsRequired()
@@ -2269,9 +2269,9 @@ namespace CRM.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("REQUIRE_CLOSE_NOTES_ON_WIN");
 
-                    b.Property<bool>("RequireVerifiedPartyOnProposal")
+                    b.Property<bool>("RequireVerifiedContactOnProposal")
                         .HasColumnType("NUMBER(1)")
-                        .HasColumnName("REQUIRE_VERIFIED_PARTY_ON_PROPOSAL");
+                        .HasColumnName("REQUIRE_VERIFIED_CONTACT_ON_PROPOSAL");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -2596,7 +2596,7 @@ namespace CRM.Infrastructure.Migrations.Oracle
 
             modelBuilder.Entity("CRM.Domain.Entities.CrmSalesActivity", b =>
                 {
-                    b.HasOne("CRM.Domain.Entities.CrmAccountPartyRef", "Account")
+                    b.HasOne("CRM.Domain.Entities.CrmAccountContactRef", "Account")
                         .WithMany()
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Restrict);

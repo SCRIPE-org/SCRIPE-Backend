@@ -43,14 +43,14 @@ public class EntityFieldValueOption : AuditableEntity<Guid>, ITenantAwareEntity
     public virtual FieldOption FieldOptionNavigation { get; set; } = null!;
 
     /// <summary>The order the user selected in -- information that cannot be recovered later.
-    /// Display uses the admin-authored FieldOption.SortOrder instead, so a table column stays
+    /// Display uses the user-authored FieldOption.SortOrder instead, so a table column stays
     /// scannable and a value looks the same on every record: store more, display stable.</summary>
     public int SortOrder { get; set; }
 
     /// <summary>D12's text fallback, required rather than decorative. FieldOption.Key is a
     /// positional id ("opt-{i+1}" by definition-list order, not label-derived), and
     /// UpdateCustomFieldCommandHandler mutates LabelEn in place while preserving Id on an
-    /// admin reorder -- so a stored option id's meaning can silently change over time. Select
+    /// user reorder -- so a stored option id's meaning can silently change over time. Select
     /// survives this only because both its write paths also store the label text (D12); a
     /// child table holding only ids would have no equivalent fallback. Populated from
     /// FieldOption.LabelEn at write time.</summary>

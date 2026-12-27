@@ -6,10 +6,10 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Upload or replace admin profile avatar.
+/// Upload or replace user profile avatar.
 /// Returns the new image URL.
 /// </summary>
-public sealed record UpdateUserAvatarCommand(Guid AdminId, Stream ImageStream, string FileName)
+public sealed record UpdateUserAvatarCommand(Guid UserId, Stream ImageStream, string FileName)
     : ICommand<string>,
         IInvalidatesCache,
         IIdempotentCommand
@@ -17,9 +17,9 @@ public sealed record UpdateUserAvatarCommand(Guid AdminId, Stream ImageStream, s
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets or sets the optimistic concurrency token for the administrator record.</summary>
+    /// <summary>Gets or sets the optimistic concurrency token for the operator record.</summary>
     public byte[]? RowVersion { get; set; }
 
-    /// <summary>Gets the cache key prefixes invalidated when an administrator avatar is updated.</summary>
-    public string[] CachePrefixesToInvalidate => ["AdminAvatar:", "AccountDossier:", "Admin:"];
+    /// <summary>Gets the cache key prefixes invalidated when an operator avatar is updated.</summary>
+    public string[] CachePrefixesToInvalidate => ["UserAvatar:", "AccountDossier:", "User:"];
 }

@@ -33,7 +33,7 @@ public static class DependencyInjection
         // Required for AssignEditionSelfServiceCommandHandler composition pattern
         services.AddScoped<AssignEditionCommandHandler>();
 
-        // Explicit Platform-Admin RLS elevation pipeline behavior for StrictTenant Entitlements CRUD
+        // Explicit Platform-User RLS elevation pipeline behavior for StrictTenant Entitlements CRUD
         services.AddTransient(
             typeof(AstraFlow.Mediator.IPipelineBehavior<,>),
             typeof(Entitlements.Application.Behaviors.PlatformEntitlementsRlsElevationBehavior<,>)

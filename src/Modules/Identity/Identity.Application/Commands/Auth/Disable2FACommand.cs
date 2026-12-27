@@ -7,10 +7,10 @@ using Identity.Application.Behaviors;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command payload record used to disable two-factor authentication for an administrator.
+/// Command payload record used to disable two-factor authentication for an operator.
 /// Requires cryptographic session-bound Sudo step-up verification.
 /// </summary>
-public sealed record Disable2FACommand(Guid AdminId, string? Password, string? TwoFactorCode = null)
+public sealed record Disable2FACommand(Guid UserId, string? Password, string? TwoFactorCode = null)
     : ICommand<bool>,
         IInvalidatesCache,
         IIdempotentCommand,
@@ -25,6 +25,6 @@ public sealed record Disable2FACommand(Guid AdminId, string? Password, string? T
     /// <inheritdoc />
     public bool EnforceStrictStepUp => true;
 
-    /// <summary>Gets the cache key prefixes invalidated when admin 2FA is disabled.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "AccountDossier:"];
+    /// <summary>Gets the cache key prefixes invalidated when user 2FA is disabled.</summary>
+    public string[] CachePrefixesToInvalidate => ["Auth:", "User:", "AccountDossier:"];
 }

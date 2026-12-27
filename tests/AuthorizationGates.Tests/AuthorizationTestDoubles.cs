@@ -59,15 +59,15 @@ internal sealed class FakeIdEncryptionService : IIdEncryptionService
 /// <summary>
 /// A registry of two entity types owned by two different modules, which is what makes the
 /// cross-permission case testable: holding <c>message-templates.view</c> must not open
-/// <c>party.person</c>, and the two keys here are what a caller can hold the wrong one of.
+/// <c>contact.person</c>, and the two keys here are what a caller can hold the wrong one of.
 /// </summary>
 internal sealed class TwoModuleEntityTypeRegistry : IEntityTypeRegistry
 {
-    /// <summary>Owned by PartyKernel, guarded by the <c>party-people</c> resource.</summary>
-    public const string PartyPersonKey = "contacts.person";
+    /// <summary>Owned by Contacts, guarded by the <c>contact-people</c> resource.</summary>
+    public const string ContactPersonKey = "contacts.person";
 
-    /// <summary>The permission resource guarding <see cref="PartyPersonKey"/>.</summary>
-    public const string PartyPersonResource = "person-profiles";
+    /// <summary>The permission resource guarding <see cref="ContactPersonKey"/>.</summary>
+    public const string ContactPersonResource = "person-profiles";
 
     /// <summary>Owned by Communication, guarded by the <c>message-templates</c> resource.</summary>
     public const string MessageTemplateKey = "communication.message-template";
@@ -75,12 +75,12 @@ internal sealed class TwoModuleEntityTypeRegistry : IEntityTypeRegistry
     /// <summary>The permission resource guarding <see cref="MessageTemplateKey"/>.</summary>
     public const string MessageTemplateResource = "message-templates";
 
-    private static readonly EntityTypeItem PartyPerson = new(
-        PartyPersonKey,
+    private static readonly EntityTypeItem ContactPerson = new(
+        ContactPersonKey,
         "Contacts",
-        "Party Person",
+        "Contact Person",
         "الشخص",
-        PartyPersonResource
+        ContactPersonResource
     );
 
     private static readonly EntityTypeItem MessageTemplate = new(
@@ -108,12 +108,12 @@ internal sealed class TwoModuleEntityTypeRegistry : IEntityTypeRegistry
     public EntityTypeItem? Get(string key) =>
         key switch
         {
-            PartyPersonKey => PartyPerson,
+            ContactPersonKey => ContactPerson,
             MessageTemplateKey => MessageTemplate,
             _ => null,
         };
 
-    public IReadOnlyList<EntityTypeItem> GetAll() => new[] { MessageTemplate, PartyPerson };
+    public IReadOnlyList<EntityTypeItem> GetAll() => new[] { MessageTemplate, ContactPerson };
 }
 
 /// <summary>

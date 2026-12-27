@@ -17,17 +17,17 @@ namespace Identity.Application.Tests;
 
 public sealed class PhoneOtpLoginCommandHandlerTests
 {
-    private readonly IUserRepository _adminRepository = Substitute.For<IUserRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IOtpService _otpService = Substitute.For<IOtpService>();
     private readonly ISmsSender _smsSender = Substitute.For<ISmsSender>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-    private readonly IUserSecurityService _adminSecurityService =
+    private readonly IUserSecurityService _userSecurityService =
         Substitute.For<IUserSecurityService>();
-    private readonly IAdminPermissionCache _permissionCache =
-        Substitute.For<IAdminPermissionCache>();
+    private readonly IUserPermissionCache _permissionCache =
+        Substitute.For<IUserPermissionCache>();
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider =
         Substitute.For<ISubscriptionStatusProvider>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
@@ -57,7 +57,7 @@ public sealed class PhoneOtpLoginCommandHandlerTests
             ));
 
         _requestHandler = new RequestPhoneOtpLoginCommandHandler(
-            _adminRepository,
+            _userRepository,
             _otpService,
             _smsSender,
             _idEncryption,
@@ -66,12 +66,12 @@ public sealed class PhoneOtpLoginCommandHandlerTests
         );
 
         _verifyHandler = new VerifyPhoneOtpLoginCommandHandler(
-            _adminRepository,
+            _userRepository,
             _refreshTokenRepository,
             _otpService,
             _jwtService,
             _unitOfWork,
-            _adminSecurityService,
+            _userSecurityService,
             _permissionCache,
             _subscriptionStatusProvider,
             _auditService,
@@ -91,14 +91,14 @@ public sealed class PhoneOtpLoginCommandHandlerTests
             HierarchyPath: "",
             RestrictedFields: new Dictionary<string, List<string>>(),
             PermissionScopes: new Dictionary<string, string>(),
-            IsSystemProtectedAdmin: false
+            IsSystemProtectedUser: false
         );
 
     [Fact]
     public async Task RequestOtp_ShouldReturnUniformAntiEnumerationResponse_ForValidAndThrottledAndUnknown()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "coach",
@@ -110,9 +110,9 @@ public sealed class PhoneOtpLoginCommandHandlerTests
         };
 
         _idEncryption.TryDecrypt("enc-acme").Returns(tenantId);
-        _adminRepository
+        _userRepository
             .GetByIdentifierForLoginAsync("coach@acme.test", tenantId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+            .Returns(user);
         _otpService
             .CanSendOtpAsync(
                 "coach@acme.test",
@@ -123,9 +123,9 @@ public sealed class PhoneOtpLoginCommandHandlerTests
         _otpService
             .GenerateOtpAsync(
                 null,
-                admin.Id,
-                admin.Email,
-                admin.PhoneNumber,
+                user.Id,
+                user.Email,
+                user.PhoneNumber,
                 OtpPurpose.PhoneOtpLogin,
                 Arg.Any<CancellationToken>()
             )
@@ -176,10 +176,10 @@ public sealed class PhoneOtpLoginCommandHandlerTests
     }
 
     [Fact]
-    public async Task VerifyOtp_ShouldReturnRequires2FAWithPendingTicket_WhenAdminHasTwoFactorEnabled()
+    public async Task VerifyOtp_ShouldReturnRequires2FAWithPendingTicket_WhenUserHasTwoFactorEnabled()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "mfa-phone",
@@ -191,19 +191,19 @@ public sealed class PhoneOtpLoginCommandHandlerTests
         };
 
         _idEncryption.TryDecrypt("enc-acme").Returns(tenantId);
-        _adminRepository
+        _userRepository
             .GetByIdentifierForLoginAsync("mfa@acme.test", tenantId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+            .Returns(user);
         _otpService
             .VerifyOtpAsync(
-                admin.Email,
+                user.Email,
                 "654321",
                 OtpPurpose.PhoneOtpLogin,
                 Arg.Any<CancellationToken>()
             )
             .Returns(new OtpVerificationResult(true));
         _twoFactorTickets
-            .IssueAsync(admin.Id, "phone-otp", true, Arg.Any<CancellationToken>())
+            .IssueAsync(user.Id, "phone-otp", true, Arg.Any<CancellationToken>())
             .Returns("pending-2fa-ticket-otp");
 
         var result = await _verifyHandler.Handle(
@@ -231,7 +231,7 @@ public sealed class PhoneOtpLoginCommandHandlerTests
     [Fact]
     public async Task VerifyOtp_ShouldRejectLockedAccount_BeforeVerifyingOtp()
     {
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "locked-otp",
@@ -240,9 +240,9 @@ public sealed class PhoneOtpLoginCommandHandlerTests
             IsAccountActivated = true,
             LockoutEnd = DateTime.UtcNow.AddMinutes(15),
         };
-        _adminRepository
+        _userRepository
             .FindByIdentifierAcrossTenantsAsync("locked@example.test", Arg.Any<CancellationToken>())
-            .Returns(new List<global::Identity.Domain.Entities.User> { admin });
+            .Returns(new List<global::Identity.Domain.Entities.User> { user });
 
         var result = await _verifyHandler.Handle(
             new VerifyPhoneOtpLoginCommand(
@@ -280,7 +280,7 @@ public sealed class PhoneOtpLoginCommandHandlerTests
         badTenant.Error.Code.Should().Be(ErrorCodes.InvalidId);
 
         // Single-use replay: first call consumes OTP, second call gets IsValid = false from IOtpService.
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "single-use",
@@ -288,18 +288,18 @@ public sealed class PhoneOtpLoginCommandHandlerTests
             IsActive = true,
             IsAccountActivated = true,
         };
-        _adminRepository
+        _userRepository
             .FindByIdentifierAcrossTenantsAsync("single@example.test", Arg.Any<CancellationToken>())
-            .Returns(new List<global::Identity.Domain.Entities.User> { admin });
-        _adminRepository.GetWithRolesAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
-        _adminSecurityService.ExtractTokenData(admin).Returns(EmptyTokenData());
+            .Returns(new List<global::Identity.Domain.Entities.User> { user });
+        _userRepository.GetWithRolesAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _userSecurityService.ExtractTokenData(user).Returns(EmptyTokenData());
         _jwtService
-            .GenerateAdminToken(admin.Id, admin.Username, null, "", false)
+            .GenerateUserToken(user.Id, user.Username, null, "", false)
             .Returns("otp-access");
         _jwtService.GenerateRefreshToken().Returns("otp-refresh");
         _otpService
             .VerifyOtpAsync(
-                admin.Email,
+                user.Email,
                 "999888",
                 OtpPurpose.PhoneOtpLogin,
                 Arg.Any<CancellationToken>()
@@ -344,7 +344,7 @@ public sealed class PhoneOtpLoginCommandHandlerTests
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var adminA = new global::Identity.Domain.Entities.User
+        var userA = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "shared",
@@ -359,7 +359,7 @@ public sealed class PhoneOtpLoginCommandHandlerTests
             IsActive = true,
             IsAccountActivated = true,
         };
-        var adminB = new global::Identity.Domain.Entities.User
+        var userB = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "shared",
@@ -375,9 +375,9 @@ public sealed class PhoneOtpLoginCommandHandlerTests
             IsAccountActivated = true,
         };
 
-        _adminRepository
+        _userRepository
             .FindByIdentifierAcrossTenantsAsync("shared@example.test", Arg.Any<CancellationToken>())
-            .Returns(new List<global::Identity.Domain.Entities.User> { adminA, adminB });
+            .Returns(new List<global::Identity.Domain.Entities.User> { userA, userB });
         _otpService
             .PeekOtpAsync(
                 "shared@example.test",

@@ -36,7 +36,7 @@ public sealed class DashboardController : ControllerBase
     }
 
     /// <summary>
-    /// Gets dashboard KPI summary counts for admins, users, tenants, roles, and logins.
+    /// Gets dashboard KPI summary counts for users, customer accounts, tenants, roles, and logins.
     /// </summary>
     /// <param name="ct">Request cancellation token.</param>
     /// <returns>The dashboard summary KPIs.</returns>

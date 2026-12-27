@@ -6,7 +6,7 @@ namespace Hrms.Domain.Entities;
 
 /// <summary>
 /// Operational remuneration adjustment or deduction line item.
-/// Represents allowances, bonuses, commissions, or recorded administrative deductions.
+/// Represents allowances, bonuses, commissions, or recorded operational deductions.
 /// </summary>
 public class CompensationComponent : AuditableEntity<Guid>, ITenantAwareEntity
 {
@@ -56,7 +56,7 @@ public class CompensationComponent : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Timestamp when cancellation occurred.</summary>
     public DateTime? CancelledAt { get; set; }
 
-    /// <summary>Identifier of the administrative user who cancelled this component.</summary>
+    /// <summary>Identifier of the operational user who cancelled this component.</summary>
     public Guid? CancelledByUserId { get; set; }
 
     // Navigation property within HRMS

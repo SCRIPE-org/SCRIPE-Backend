@@ -5,7 +5,7 @@ using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.Workspace;
 
-/// <summary>Creates a new custom workspace (SuperAdmin only). Invalidates menu cache.</summary>
+/// <summary>Creates a new custom workspace (SuperUser only). Invalidates menu cache.</summary>
 public sealed record CreateWorkspaceCommand(
     string Key,
     string NameEn,

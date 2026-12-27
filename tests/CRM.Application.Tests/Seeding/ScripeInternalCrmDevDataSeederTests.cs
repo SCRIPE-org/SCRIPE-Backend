@@ -21,7 +21,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
     private static void RegisterScripeResolvers(
         ServiceCollection services,
         Guid scripeId,
-        Guid scripeAdminId
+        Guid scripeUserId
     )
     {
         var tenantResolver = Substitute.For<ITenantInfoResolver>();
@@ -37,21 +37,21 @@ public sealed class ScripeInternalCrmDevDataSeederTests
                 )
             );
 
-        var adminEmailResolver = Substitute.For<ITenantAdminEmailResolver>();
-        adminEmailResolver
+        var userEmailResolver = Substitute.For<ITenantUserEmailResolver>();
+        userEmailResolver
             .ResolveAsync(scripeId, Arg.Any<CancellationToken>())
             .Returns(
-                new TenantAdminContact(
-                    InternalTenantConstants.DefaultScripeTenantAdminEmail,
-                    "SCRIPE Admin",
+                new TenantUserContact(
+                    InternalTenantConstants.DefaultScripeTenantUserEmail,
+                    "SCRIPE User",
                     InternalTenantConstants.ScripeTenantName,
                     InternalTenantConstants.ScripeTenantCode,
-                    scripeAdminId
+                    scripeUserId
                 )
             );
 
         services.AddSingleton(tenantResolver);
-        services.AddSingleton(adminEmailResolver);
+        services.AddSingleton(userEmailResolver);
     }
 
     /// <summary>
@@ -64,7 +64,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
     public async Task SeedDevAsync_SeedsScripeEgpDogfoodingRecordsIdempotently_OutsideAllTenantIds()
     {
         var scripeId = Guid.NewGuid();
-        var scripeAdminId = Guid.NewGuid();
+        var scripeUserId = Guid.NewGuid();
         DevSeedConstants.AllTenantIds.Should().HaveCount(6);
         DevSeedConstants.AllTenantIds.Should().NotContain(scripeId);
 
@@ -75,7 +75,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
 
         var services = new ServiceCollection();
         services.AddLogging();
-        RegisterScripeResolvers(services, scripeId, scripeAdminId);
+        RegisterScripeResolvers(services, scripeId, scripeUserId);
         services.AddScoped<CRMDbContext>(_ => new SqlServerCRMDbContext(
             options,
             new DatabaseOptions()
@@ -114,11 +114,11 @@ public sealed class ScripeInternalCrmDevDataSeederTests
             pipeline!.Stages.Should().HaveCountGreaterThanOrEqualTo(5);
 
             var accounts = await firstVerify
-                .AccountPartyRefs.IgnoreQueryFilters()
+                .AccountContactRefs.IgnoreQueryFilters()
                 .Where(a => a.TenantId == scripeId && !a.IsDeleted)
                 .ToListAsync();
             var contacts = await firstVerify
-                .ContactPartyRefs.IgnoreQueryFilters()
+                .PersonContactRefs.IgnoreQueryFilters()
                 .Where(c => c.TenantId == scripeId && !c.IsDeleted)
                 .ToListAsync();
             var leads = await firstVerify
@@ -139,7 +139,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
                 .ToListAsync();
 
             accounts.Should().HaveCountGreaterThanOrEqualTo(6);
-            accounts.Select(a => a.PartyId).Distinct().Should().HaveCountGreaterThanOrEqualTo(6);
+            accounts.Select(a => a.CanonicalContactId).Distinct().Should().HaveCountGreaterThanOrEqualTo(6);
             contacts.Should().NotBeEmpty();
             leads.Should().HaveCountGreaterThanOrEqualTo(5);
             leads.Should().OnlyContain(l => l.Currency == "EGP");
@@ -156,14 +156,14 @@ public sealed class ScripeInternalCrmDevDataSeederTests
 
             opps.Should().HaveCount(6);
             opps.Should().OnlyContain(o => o.CurrencyCode == "EGP");
-            opps.Should().OnlyContain(o => o.AccountId.HasValue && o.PartyId.HasValue);
+            opps.Should().OnlyContain(o => o.AccountId.HasValue && o.CanonicalContactId.HasValue);
             opps.Select(o => o.AccountId!.Value).Distinct().Should().HaveCount(opps.Count);
-            opps.Select(o => o.PartyId!.Value).Distinct().Should().HaveCount(opps.Count);
+            opps.Select(o => o.CanonicalContactId!.Value).Distinct().Should().HaveCount(opps.Count);
             var accountsById = accounts.ToDictionary(a => a.Id);
             foreach (var opp in opps)
             {
                 accountsById.Should().ContainKey(opp.AccountId!.Value);
-                accountsById[opp.AccountId!.Value].PartyId.Should().Be(opp.PartyId!.Value);
+                accountsById[opp.AccountId!.Value].CanonicalContactId.Should().Be(opp.CanonicalContactId!.Value);
             }
             opps.Select(o => o.Status)
                 .Should()
@@ -176,7 +176,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
             );
             var redSeaActivity = activities.Single(a => a.OpportunityId == redSeaOpp.Id);
             redSeaActivity.AccountId.Should().Be(redSeaOpp.AccountId);
-            redSeaActivity.PartyId.Should().Be(redSeaOpp.PartyId);
+            redSeaActivity.CanonicalContactId.Should().Be(redSeaOpp.CanonicalContactId);
 
             firstAccounts = accounts.Count;
             firstContacts = contacts.Count;
@@ -191,10 +191,10 @@ public sealed class ScripeInternalCrmDevDataSeederTests
 
         await using var secondVerify = new SqlServerCRMDbContext(options, new DatabaseOptions());
         var id = scripeId;
-        (await secondVerify.AccountPartyRefs.IgnoreQueryFilters().CountAsync(a => a.TenantId == id))
+        (await secondVerify.AccountContactRefs.IgnoreQueryFilters().CountAsync(a => a.TenantId == id))
             .Should()
             .Be(firstAccounts);
-        (await secondVerify.ContactPartyRefs.IgnoreQueryFilters().CountAsync(c => c.TenantId == id))
+        (await secondVerify.PersonContactRefs.IgnoreQueryFilters().CountAsync(c => c.TenantId == id))
             .Should()
             .Be(firstContacts);
         (await secondVerify.Leads.IgnoreQueryFilters().CountAsync(l => l.TenantId == id))
@@ -225,7 +225,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
     public async Task SeedDevAsync_HealsLegacyScripeOpportunitiesPointingToSharedClubAccount_Idempotently()
     {
         var scripeId = Guid.NewGuid();
-        var scripeAdminId = Guid.NewGuid();
+        var scripeUserId = Guid.NewGuid();
         var dbName = $"ScripeCrmHeal_{Guid.NewGuid():N}";
         var options = new DbContextOptionsBuilder<SqlServerCRMDbContext>()
             .UseInMemoryDatabase(dbName)
@@ -233,7 +233,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
 
         var services = new ServiceCollection();
         services.AddLogging();
-        RegisterScripeResolvers(services, scripeId, scripeAdminId);
+        RegisterScripeResolvers(services, scripeId, scripeUserId);
         services.AddScoped<CRMDbContext>(_ => new SqlServerCRMDbContext(
             options,
             new DatabaseOptions()
@@ -246,12 +246,12 @@ public sealed class ScripeInternalCrmDevDataSeederTests
 
         var legacyClubAccountId = DevSeedConstants.CreateDeterministicGuid(
             scripeId,
-            "CrmAccountPartyRef",
+            "CrmAccountContactRef",
             1
         );
         var legacyFedAccountId = DevSeedConstants.CreateDeterministicGuid(
             scripeId,
-            "CrmAccountPartyRef",
+            "CrmAccountContactRef",
             2
         );
 
@@ -267,12 +267,12 @@ public sealed class ScripeInternalCrmDevDataSeederTests
                 if (opp.Title.StartsWith("Delta Regional", StringComparison.Ordinal))
                 {
                     opp.AccountId = legacyFedAccountId;
-                    opp.PartyId = DevSeedConstants.GetScripeDemoFederationOrgContactId(scripeId);
+                    opp.CanonicalContactId = DevSeedConstants.GetScripeDemoFederationOrgContactId(scripeId);
                 }
                 else if (!opp.Title.StartsWith("Egyptian Padel", StringComparison.Ordinal))
                 {
                     opp.AccountId = legacyClubAccountId;
-                    opp.PartyId = DevSeedConstants.GetScripeDemoClubOrgContactId(scripeId);
+                    opp.CanonicalContactId = DevSeedConstants.GetScripeDemoClubOrgContactId(scripeId);
                 }
             }
 
@@ -285,7 +285,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
                 .SalesActivities.IgnoreQueryFilters()
                 .FirstAsync(a => a.TenantId == scripeId && a.OpportunityId == redSeaOppId);
             redSeaActivity.AccountId = legacyClubAccountId;
-            redSeaActivity.PartyId = DevSeedConstants.GetScripeDemoClubOrgContactId(scripeId);
+            redSeaActivity.CanonicalContactId = DevSeedConstants.GetScripeDemoClubOrgContactId(scripeId);
 
             await staleCtx.SaveChangesAsync();
         }
@@ -302,7 +302,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
 
         healedOpps.Should().HaveCount(6);
         healedOpps.Select(o => o.AccountId!.Value).Distinct().Should().HaveCount(6);
-        healedOpps.Select(o => o.PartyId!.Value).Distinct().Should().HaveCount(6);
+        healedOpps.Select(o => o.CanonicalContactId!.Value).Distinct().Should().HaveCount(6);
 
         var healedRedSeaOpp = healedOpps.Single(o =>
             o.Title.StartsWith("Red Sea Resorts", StringComparison.Ordinal)
@@ -312,7 +312,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
             .AsNoTracking()
             .FirstAsync(a => a.TenantId == scripeId && a.OpportunityId == healedRedSeaOpp.Id);
         healedRedSeaActivity.AccountId.Should().Be(healedRedSeaOpp.AccountId);
-        healedRedSeaActivity.PartyId.Should().Be(healedRedSeaOpp.PartyId);
+        healedRedSeaActivity.CanonicalContactId.Should().Be(healedRedSeaOpp.CanonicalContactId);
 
         var settings = await verifyCtx
             .TenantSettings.IgnoreQueryFilters()
@@ -344,7 +344,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
     public async Task SeedDevAsync_UpgradesLegacyTwoRoleGovernanceJsonIdempotently_WhilePreservingCustomOverrides()
     {
         var scripeId = Guid.NewGuid();
-        var scripeAdminId = Guid.NewGuid();
+        var scripeUserId = Guid.NewGuid();
         var dbName = $"ScripeCrmGovUpgrade_{Guid.NewGuid():N}";
         var options = new DbContextOptionsBuilder<SqlServerCRMDbContext>()
             .UseInMemoryDatabase(dbName)
@@ -352,7 +352,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
 
         var services = new ServiceCollection();
         services.AddLogging();
-        RegisterScripeResolvers(services, scripeId, scripeAdminId);
+        RegisterScripeResolvers(services, scripeId, scripeUserId);
         services.AddScoped<CRMDbContext>(_ => new SqlServerCRMDbContext(
             options,
             new DatabaseOptions()
@@ -369,7 +369,7 @@ public sealed class ScripeInternalCrmDevDataSeederTests
                 .TenantSettings.IgnoreQueryFilters()
                 .FirstAsync(s => s.TenantId == scripeId && !s.IsDeleted);
             settings.CustomFieldsConfigJson =
-                "{\"customFields\":[{\"id\":\"cf-scripe-opp-rollout-sites\",\"entityTypeKey\":\"crm.opportunity\",\"key\":\"deployment_site_count\",\"labelEn\":\"Target Deployment Sites\",\"labelAr\":\"عدد الفروع المستهدفة\",\"valueType\":\"Number\",\"isRequired\":false,\"defaultStageGateKey\":\"default.proposal\",\"createdAtIso\":\"2026-01-01T00:00:00.000Z\"},{\"id\":\"cf-scripe-opp-msa-ref\",\"entityTypeKey\":\"crm.opportunity\",\"key\":\"msa_contract_reference\",\"labelEn\":\"MSA / Legal Reference ID\",\"labelAr\":\"رقم مرجع الاتفاقية القانونية\",\"valueType\":\"Text\",\"isRequired\":false,\"defaultStageGateKey\":\"default.negotiation\",\"createdAtIso\":\"2026-01-01T00:00:00.000Z\"}],\"crmRoles\":[{\"id\":\"pipe-role-deal-desk\",\"key\":\"pipe_role:deal_desk\",\"nameEn\":\"SCRIPE Deal Desk Approver\",\"nameAr\":\"معتمد مكتب صفقات سكرايب\",\"descriptionEn\":\"Reviews EGP pricing tiers, multi-branch discounts, and SLA commitments.\",\"descriptionAr\":\"يراجع خطط التسعير بالجنيه المصري وخصومات الفروع المتعددة ومستويات الخدمة.\",\"memberNames\":[\"Nourhan Zaki\",\"Karim El-Naggar\"],\"maxApprovalThresholdAmount\":500000,\"backupRoleKey\":\"pipe_role:commercial_director\",\"color\":\"blue\",\"permissions\":[\"crm.opportunities.read\",\"crm.opportunities.stage\",\"crm.opportunities.stage.override\"],\"isSystem\":true},{\"id\":\"pipe-role-commercial-director\",\"key\":\"pipe_role:commercial_director\",\"nameEn\":\"SCRIPE Commercial Director Sign-Off\",\"nameAr\":\"اعتماد المدير التجاري - سكرايب\",\"descriptionEn\":\"Executive commercial sign-off for enterprise club rollouts and federation deals.\",\"descriptionAr\":\"الاعتماد التجاري التنفيذي لعقود الأندية الكبرى والاتحادات الرياضية.\",\"memberNames\":[\"Karim El-Naggar\",\"SCRIPE Admin\"],\"maxApprovalThresholdAmount\":2000000,\"backupRoleKey\":null,\"color\":\"indigo\",\"permissions\":[\"crm.opportunities.read\",\"crm.opportunities.stage\",\"crm.opportunities.stage.override\",\"crm.opportunities.close\",\"crm.workflow_roles.manage\"],\"isSystem\":true}],\"buyingCommitteeRoles\":[{\"key\":\"DecisionMaker\",\"labelEn\":\"Club / Federation Decision Maker\",\"labelAr\":\"صانع القرار\",\"isSystem\":true},{\"key\":\"ExecutiveSponsor\",\"labelEn\":\"Board / Executive Sponsor\",\"labelAr\":\"الراعي التنفيذي\",\"isSystem\":true},{\"key\":\"TechnicalEvaluator\",\"labelEn\":\"IT & Ops Evaluator\",\"labelAr\":\"المقيّم التقني والتشغيلي\",\"isSystem\":true}],\"configuredLossReasons\":[{\"code\":\"TIMING_DEFERRED\",\"labelEn\":\"Timing / Budget Cycle Deferred\",\"labelAr\":\"تأجيل التوقيت أو دورة الميزانية\"},{\"code\":\"SCOPE_MISMATCH\",\"labelEn\":\"Scope / Facility Fit Mismatch\",\"labelAr\":\"عدم ملاءمة النطاق\"},{\"code\":\"COMPETITOR\",\"labelEn\":\"Lost to Competing System\",\"labelAr\":\"خسارة لصالح نظام منافس\"},{\"code\":\"PRICING\",\"labelEn\":\"Commercial Terms / Pricing\",\"labelAr\":\"التسعير أو الشروط التجارية\"}],\"configuredActivityTypes\":[{\"code\":\"Note\",\"labelEn\":\"Note\",\"labelAr\":\"ملاحظة\"},{\"code\":\"CallLog\",\"labelEn\":\"Call Log\",\"labelAr\":\"سجل مكالمة\"},{\"code\":\"MeetingLog\",\"labelEn\":\"Demo / Meeting Log\",\"labelAr\":\"سجل عرض أو اجتماع\"}]}";
+                "{\"customFields\":[{\"id\":\"cf-scripe-opp-rollout-sites\",\"entityTypeKey\":\"crm.opportunity\",\"key\":\"deployment_site_count\",\"labelEn\":\"Target Deployment Sites\",\"labelAr\":\"عدد الفروع المستهدفة\",\"valueType\":\"Number\",\"isRequired\":false,\"defaultStageGateKey\":\"default.proposal\",\"createdAtIso\":\"2026-01-01T00:00:00.000Z\"},{\"id\":\"cf-scripe-opp-msa-ref\",\"entityTypeKey\":\"crm.opportunity\",\"key\":\"msa_contract_reference\",\"labelEn\":\"MSA / Legal Reference ID\",\"labelAr\":\"رقم مرجع الاتفاقية القانونية\",\"valueType\":\"Text\",\"isRequired\":false,\"defaultStageGateKey\":\"default.negotiation\",\"createdAtIso\":\"2026-01-01T00:00:00.000Z\"}],\"crmRoles\":[{\"id\":\"pipe-role-deal-desk\",\"key\":\"pipe_role:deal_desk\",\"nameEn\":\"SCRIPE Deal Desk Approver\",\"nameAr\":\"معتمد مكتب صفقات سكرايب\",\"descriptionEn\":\"Reviews EGP pricing tiers, multi-branch discounts, and SLA commitments.\",\"descriptionAr\":\"يراجع خطط التسعير بالجنيه المصري وخصومات الفروع المتعددة ومستويات الخدمة.\",\"memberNames\":[\"Nourhan Zaki\",\"Karim El-Naggar\"],\"maxApprovalThresholdAmount\":500000,\"backupRoleKey\":\"pipe_role:commercial_director\",\"color\":\"blue\",\"permissions\":[\"crm.opportunities.read\",\"crm.opportunities.stage\",\"crm.opportunities.stage.override\"],\"isSystem\":true},{\"id\":\"pipe-role-commercial-director\",\"key\":\"pipe_role:commercial_director\",\"nameEn\":\"SCRIPE Commercial Director Sign-Off\",\"nameAr\":\"اعتماد المدير التجاري - سكرايب\",\"descriptionEn\":\"Executive commercial sign-off for enterprise club rollouts and federation deals.\",\"descriptionAr\":\"الاعتماد التجاري التنفيذي لعقود الأندية الكبرى والاتحادات الرياضية.\",\"memberNames\":[\"Karim El-Naggar\",\"SCRIPE User\"],\"maxApprovalThresholdAmount\":2000000,\"backupRoleKey\":null,\"color\":\"indigo\",\"permissions\":[\"crm.opportunities.read\",\"crm.opportunities.stage\",\"crm.opportunities.stage.override\",\"crm.opportunities.close\",\"crm.workflow_roles.manage\"],\"isSystem\":true}],\"buyingCommitteeRoles\":[{\"key\":\"DecisionMaker\",\"labelEn\":\"Club / Federation Decision Maker\",\"labelAr\":\"صانع القرار\",\"isSystem\":true},{\"key\":\"ExecutiveSponsor\",\"labelEn\":\"Board / Executive Sponsor\",\"labelAr\":\"الراعي التنفيذي\",\"isSystem\":true},{\"key\":\"TechnicalEvaluator\",\"labelEn\":\"IT & Ops Evaluator\",\"labelAr\":\"المقيّم التقني والتشغيلي\",\"isSystem\":true}],\"configuredLossReasons\":[{\"code\":\"TIMING_DEFERRED\",\"labelEn\":\"Timing / Budget Cycle Deferred\",\"labelAr\":\"تأجيل التوقيت أو دورة الميزانية\"},{\"code\":\"SCOPE_MISMATCH\",\"labelEn\":\"Scope / Facility Fit Mismatch\",\"labelAr\":\"عدم ملاءمة النطاق\"},{\"code\":\"COMPETITOR\",\"labelEn\":\"Lost to Competing System\",\"labelAr\":\"خسارة لصالح نظام منافس\"},{\"code\":\"PRICING\",\"labelEn\":\"Commercial Terms / Pricing\",\"labelAr\":\"التسعير أو الشروط التجارية\"}],\"configuredActivityTypes\":[{\"code\":\"Note\",\"labelEn\":\"Note\",\"labelAr\":\"ملاحظة\"},{\"code\":\"CallLog\",\"labelEn\":\"Call Log\",\"labelAr\":\"سجل مكالمة\"},{\"code\":\"MeetingLog\",\"labelEn\":\"Demo / Meeting Log\",\"labelAr\":\"سجل عرض أو اجتماع\"}]}";
             settings.AdvanceRowVersion();
             await staleCtx.SaveChangesAsync();
         }

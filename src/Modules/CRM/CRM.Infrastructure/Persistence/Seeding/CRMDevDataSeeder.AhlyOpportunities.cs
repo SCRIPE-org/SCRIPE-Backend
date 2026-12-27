@@ -14,7 +14,7 @@ public partial class CRMDevDataSeeder
     private static async Task SeedAhlyOpenOpportunitiesAsync(
         CRMDbContext context,
         Guid tenantId,
-        Guid adminUserId,
+        Guid userId,
         DateTime utcNow,
         CrmPipeline pipeline,
         Dictionary<string, CrmPipelineStage> stagesByKey,
@@ -42,7 +42,7 @@ public partial class CRMDevDataSeeder
                     DealKind = DealKind.NewBusiness,
                     LeadId = leadConvertedId,
                     AccountId = account1Id,
-                    PartyId = DevSeedConstants.VendorProSportPartyId,
+                    CanonicalContactId = DevSeedConstants.VendorProSportContactId,
                     PipelineId = pipeline.Id,
                     StageId = discoveryStage.Id,
                     StageKey = discoveryStage.StageKey,
@@ -53,7 +53,7 @@ public partial class CRMDevDataSeeder
                     EstimatedAmount = 450000m,
                     CurrencyCode = "EGP",
                     TargetCloseDate = utcNow.AddMonths(2),
-                    OwnerUserId = adminUserId,
+                    OwnerUserId = userId,
                     CreatedAt = utcNow.AddDays(-14),
                     ModifiedAt = utcNow.AddDays(-14),
                 },
@@ -70,7 +70,7 @@ public partial class CRMDevDataSeeder
                     null,
                     discoveryStage.LabelEn,
                     OpportunityStageTransitionKind.Created,
-                    adminUserId,
+                    userId,
                     utcNow.AddDays(-14),
                     "Initial intake upon conversion from Lead."
                 ),
@@ -85,7 +85,7 @@ public partial class CRMDevDataSeeder
             .FirstOrDefaultAsync(o => o.Id == opp2Id, ct);
         if (existingOpp2 != null)
         {
-            existingOpp2.OwnerUserId = DevSeedConstants.AhlyCrmSalesRepAdminId;
+            existingOpp2.OwnerUserId = DevSeedConstants.AhlyCrmSalesRepUserId;
         }
         else
         {
@@ -97,7 +97,7 @@ public partial class CRMDevDataSeeder
                     Title = "Telecom Egypt Academy Technology Partnership",
                     DealKind = DealKind.NewBusiness,
                     AccountId = account1Id,
-                    PartyId = DevSeedConstants.VendorProSportPartyId,
+                    CanonicalContactId = DevSeedConstants.VendorProSportContactId,
                     PipelineId = pipeline.Id,
                     StageId = qualificationStage.Id,
                     StageKey = qualificationStage.StageKey,
@@ -108,7 +108,7 @@ public partial class CRMDevDataSeeder
                     EstimatedAmount = 850000m,
                     CurrencyCode = "EGP",
                     TargetCloseDate = utcNow.AddMonths(1),
-                    OwnerUserId = DevSeedConstants.AhlyCrmSalesRepAdminId,
+                    OwnerUserId = DevSeedConstants.AhlyCrmSalesRepUserId,
                     CreatedAt = utcNow.AddDays(-18),
                     ModifiedAt = utcNow.AddDays(-10),
                 },
@@ -125,7 +125,7 @@ public partial class CRMDevDataSeeder
                     null,
                     discoveryStage.LabelEn,
                     OpportunityStageTransitionKind.Created,
-                    adminUserId,
+                    userId,
                     utcNow.AddDays(-18),
                     "Direct intake."
                 ),
@@ -138,7 +138,7 @@ public partial class CRMDevDataSeeder
                     discoveryStage.LabelEn,
                     qualificationStage.LabelEn,
                     OpportunityStageTransitionKind.AdjacentForward,
-                    adminUserId,
+                    userId,
                     utcNow.AddDays(-10),
                     "Qualification criteria met."
                 )
@@ -157,7 +157,7 @@ public partial class CRMDevDataSeeder
                     Title = "National Bank Facility Naming Rights",
                     DealKind = DealKind.Renewal,
                     AccountId = account1Id,
-                    PartyId = DevSeedConstants.VendorProSportPartyId,
+                    CanonicalContactId = DevSeedConstants.VendorProSportContactId,
                     PipelineId = pipeline.Id,
                     StageId = solutionFitStage.Id,
                     StageKey = solutionFitStage.StageKey,
@@ -168,7 +168,7 @@ public partial class CRMDevDataSeeder
                     EstimatedAmount = 1500000m,
                     CurrencyCode = "EGP",
                     TargetCloseDate = utcNow.AddDays(45),
-                    OwnerUserId = adminUserId,
+                    OwnerUserId = userId,
                     CreatedAt = utcNow.AddDays(-25),
                     ModifiedAt = utcNow.AddDays(-8),
                 },
@@ -185,7 +185,7 @@ public partial class CRMDevDataSeeder
                     null,
                     discoveryStage.LabelEn,
                     OpportunityStageTransitionKind.Created,
-                    adminUserId,
+                    userId,
                     utcNow.AddDays(-25),
                     "Annual contract renewal cycle."
                 ),
@@ -198,7 +198,7 @@ public partial class CRMDevDataSeeder
                     discoveryStage.LabelEn,
                     qualificationStage.LabelEn,
                     OpportunityStageTransitionKind.AdjacentForward,
-                    adminUserId,
+                    userId,
                     utcNow.AddDays(-15),
                     "Qualification confirmed."
                 ),
@@ -211,7 +211,7 @@ public partial class CRMDevDataSeeder
                     qualificationStage.LabelEn,
                     solutionFitStage.LabelEn,
                     OpportunityStageTransitionKind.AdjacentForward,
-                    adminUserId,
+                    userId,
                     utcNow.AddDays(-8),
                     "Naming rights inventory scope aligned."
                 )
@@ -230,7 +230,7 @@ public partial class CRMDevDataSeeder
                     Title = "Global Energy Annual Pitch Advertising",
                     DealKind = DealKind.NewBusiness,
                     AccountId = account1Id,
-                    PartyId = DevSeedConstants.VendorProSportPartyId,
+                    CanonicalContactId = DevSeedConstants.VendorProSportContactId,
                     PipelineId = pipeline.Id,
                     StageId = proposalStage.Id,
                     StageKey = proposalStage.StageKey,
@@ -241,7 +241,7 @@ public partial class CRMDevDataSeeder
                     EstimatedAmount = 620000m,
                     CurrencyCode = "EGP",
                     TargetCloseDate = utcNow.AddDays(20),
-                    OwnerUserId = adminUserId,
+                    OwnerUserId = userId,
                     CreatedAt = utcNow.AddDays(-30),
                     ModifiedAt = utcNow.AddDays(-4),
                 },
@@ -258,7 +258,7 @@ public partial class CRMDevDataSeeder
                     null,
                     discoveryStage.LabelEn,
                     OpportunityStageTransitionKind.Created,
-                    adminUserId,
+                    userId,
                     utcNow.AddDays(-30),
                     null
                 ),
@@ -271,7 +271,7 @@ public partial class CRMDevDataSeeder
                     discoveryStage.LabelEn,
                     proposalStage.LabelEn,
                     OpportunityStageTransitionKind.OverrideSkipForward,
-                    adminUserId,
+                    userId,
                     utcNow.AddDays(-4),
                     "Accelerated fast-track approval per commercial director.",
                     usedOverride: true

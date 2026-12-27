@@ -6,11 +6,11 @@ namespace Identity.Application.Services;
 
 /// <summary>
 /// Pure application-layer validation and context-scoped read resolution for
-/// <c>AdminPreference.RecordDisplayPreferencesJson</c> (S05 Amendment A).
+/// <c>UserPreference.RecordDisplayPreferencesJson</c> (S05 Amendment A).
 /// </summary>
 public static partial class RecordDisplayPreferencesHelper
 {
-    /// <summary>Maximum number of tenant/platform operating contexts retained per administrator.</summary>
+    /// <summary>Maximum number of tenant/platform operating contexts retained per operator.</summary>
     public const int MaxContextEntries = 50;
 
     /// <summary>Maximum number of per-registry overrides permitted within a single operating context.</summary>

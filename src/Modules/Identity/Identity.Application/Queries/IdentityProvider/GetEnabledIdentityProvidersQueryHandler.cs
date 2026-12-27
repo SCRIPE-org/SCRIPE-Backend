@@ -83,8 +83,8 @@ public sealed class GetEnabledIdentityProvidersQueryHandler
             mode = tenant.Settings?.IdentityProviderMode ?? "inherit";
         }
 
-        var providers = request.IsAdminFlow
-            ? await _idpRepository.GetEnabledForAdminsAsync(request.TenantId, mode, ct)
+        var providers = request.IsOperationalUserFlow
+            ? await _idpRepository.GetEnabledForOperationalUsersAsync(request.TenantId, mode, ct)
             : await _idpRepository.GetEnabledForCustomerAccountsAsync(request.TenantId, mode, ct);
 
         var result = await Task.WhenAll(

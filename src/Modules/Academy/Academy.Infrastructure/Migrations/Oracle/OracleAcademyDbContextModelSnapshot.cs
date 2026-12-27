@@ -34,6 +34,10 @@ namespace Academy.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ATHLETE_PROFILE_ID");
 
+                    b.Property<Guid>("ContactId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CONTACT_ID");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("CREATED_AT");
@@ -86,14 +90,14 @@ namespace Academy.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("GUARDIAN_CONSENT_SIGNED");
 
+                    b.Property<Guid?>("GuardianContactId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("GUARDIAN_CONTACT_ID");
+
                     b.Property<string>("GuardianName")
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("GUARDIAN_NAME");
-
-                    b.Property<Guid?>("GuardianPartyId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("GUARDIAN_PARTY_ID");
 
                     b.Property<string>("GuardianPhone")
                         .HasMaxLength(50)
@@ -165,10 +169,6 @@ namespace Academy.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
-                    b.Property<Guid>("PartyId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("PARTY_ID");
-
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(50)
                         .HasColumnType("VARCHAR2(50)")
@@ -201,11 +201,11 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "AthleteProfileId");
 
-                    b.HasIndex("TenantId", "MembershipNumber")
+                    b.HasIndex("TenantId", "ContactId")
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
-                    b.HasIndex("TenantId", "PartyId")
+                    b.HasIndex("TenantId", "MembershipNumber")
                         .IsUnique()
                         .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
@@ -316,9 +316,9 @@ namespace Academy.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE")
                         .HasColumnName("PAID_AT");
 
-                    b.Property<Guid?>("PayerPartyId")
+                    b.Property<Guid?>("PayerContactId")
                         .HasColumnType("RAW(16)")
-                        .HasColumnName("PAYER_PARTY_ID");
+                        .HasColumnName("PAYER_CONTACT_ID");
 
                     b.Property<decimal>("PriceAmount")
                         .HasPrecision(18, 2)
@@ -355,7 +355,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "OfferingId");
 
-                    b.HasIndex("TenantId", "PayerPartyId");
+                    b.HasIndex("TenantId", "PayerContactId");
 
                     b.HasIndex("TenantId", "Status");
 
@@ -648,11 +648,6 @@ namespace Academy.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
-                    b.Property<string>("AdminDecisionNotes")
-                        .HasMaxLength(1000)
-                        .HasColumnType("VARCHAR2(1000)")
-                        .HasColumnName("ADMIN_DECISION_NOTES");
-
                     b.Property<Guid>("AthleteId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ATHLETE_ID");
@@ -757,6 +752,11 @@ namespace Academy.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
+
+                    b.Property<string>("UserDecisionNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("USER_DECISION_NOTES");
 
                     b.HasKey("Id");
 

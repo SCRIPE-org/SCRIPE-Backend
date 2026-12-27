@@ -17,7 +17,7 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 
 /// <summary>
 /// Daily background job (6 AM UTC) — generates and emails analytics reports
-/// to admins based on their report preferences (cadence: Daily, Weekly, Monthly).
+/// to users based on their report preferences (cadence: Daily, Weekly, Monthly).
 /// Rate limited to 50 emails/minute.
 ///
 /// Provider-agnostic: implements IAutoRegisteredJob so it works with Native, Hangfire, and Quartz.

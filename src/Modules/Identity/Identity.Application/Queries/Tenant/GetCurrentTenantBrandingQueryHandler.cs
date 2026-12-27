@@ -57,7 +57,7 @@ public sealed class GetCurrentTenantBrandingQueryHandler
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
         {
-            // System admin — return canonical platform branding defaults
+            // System user — return canonical platform branding defaults
             var sysSettings = await _customizationRepository.GetSystemSettingsAsync(ct);
             var systemPolicy = await _securityPolicyService.GetPasswordPolicyAsync(null, ct);
             return Result<PublicTenantBrandingDto>.Success(
@@ -93,7 +93,7 @@ public sealed class GetCurrentTenantBrandingQueryHandler
                 status: null,
                 statusReason: null,
                 page: null,
-                includeAdminOverrideMetadata: true
+                includeUserOverrideMetadata: true
             )
         );
     }

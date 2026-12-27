@@ -10,7 +10,7 @@ using NSubstitute;
 namespace Compliance.Application.Tests;
 
 /// <summary>
-/// Only the owning tenant or a platform administrator may mark an inventory row deleted.
+/// Only the owning tenant or a platform operator may mark an inventory row deleted.
 /// </summary>
 public sealed class DeleteDataInventoryCommandHandlerTests
 {
@@ -78,7 +78,7 @@ public sealed class DeleteDataInventoryCommandHandlerTests
     public async Task Handle_GlobalRow_AllowedForPlatformLevelCaller()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         var item = new DataInventoryItem
         {
             Id = ItemId,

@@ -27,7 +27,7 @@ namespace API.IntegrationTests.BackgroundJobs;
 
 /// <summary>
 /// Verifies that the production monolith DI container injects a non-null <see cref="IEmailQueue"/>
-/// into <see cref="CreateAdminCommandHandler"/>, <see cref="RegisterTenantSelfServiceCommandHandler"/>,
+/// into <see cref="CreateUserCommandHandler"/>, <see cref="RegisterTenantSelfServiceCommandHandler"/>,
 /// and <see cref="SignupCheckoutCompletedEventHandler"/>.
 /// </summary>
 public sealed class EmailPipelineDependencyInjectionIntegrationTests
@@ -103,11 +103,11 @@ public sealed class EmailPipelineDependencyInjectionIntegrationTests
         var emailQueue = sp.GetRequiredService<IEmailQueue>();
         emailQueue.GetType().Should().Be(expectedQueueType);
 
-        var createAdminHandler = sp.GetRequiredService<
+        var createUserHandler = sp.GetRequiredService<
             IRequestHandler<CreateUserCommand, Core.Application.Common.Result<string>>
         >();
-        createAdminHandler.Should().BeOfType<CreateUserCommandHandler>();
-        AssertNonNullEmailQueueField(createAdminHandler);
+        createUserHandler.Should().BeOfType<CreateUserCommandHandler>();
+        AssertNonNullEmailQueueField(createUserHandler);
 
         var registerSelfServiceHandler = sp.GetRequiredService<
             IRequestHandler<

@@ -15,13 +15,13 @@ public class CustomerAgreementRateRepositoryTests
         await using var context = CatalogPricingTestDbContextFactory.Create(TenantId);
         var repo = new CustomerAgreementRateRepository(context);
         var offeringId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
         var rate = new CustomerAgreementRate
         {
             Id = Guid.NewGuid(),
             TenantId = TenantId,
             OfferingId = offeringId,
-            PartyId = partyId,
+            ContactId = contactId,
             AgreementId = null, // negotiated rate with no formal BookingAgreement -- must be allowed
             UnitPrice = 35m,
             CurrencyCode = "USD",
@@ -34,17 +34,17 @@ public class CustomerAgreementRateRepositoryTests
         var loaded = await repo.GetByIdAsync(rate.Id);
         loaded.Should().NotBeNull();
         loaded!.AgreementId.Should().BeNull();
-        loaded.PartyId.Should().Be(partyId);
+        loaded.ContactId.Should().Be(contactId);
         loaded.UnitPrice.Should().Be(35m);
     }
 
     [Fact]
-    public async Task GetByPartyAndOfferingAsync_ValidationPath_ScopesToBothIds()
+    public async Task GetByContactAndOfferingAsync_ValidationPath_ScopesToBothIds()
     {
         await using var context = CatalogPricingTestDbContextFactory.Create(TenantId);
         var repo = new CustomerAgreementRateRepository(context);
-        var partyA = Guid.NewGuid();
-        var partyB = Guid.NewGuid();
+        var contactA = Guid.NewGuid();
+        var contactB = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
 
         await repo.AddAsync(
@@ -53,7 +53,7 @@ public class CustomerAgreementRateRepositoryTests
                 Id = Guid.NewGuid(),
                 TenantId = TenantId,
                 OfferingId = offeringId,
-                PartyId = partyA,
+                ContactId = contactA,
                 UnitPrice = 10m,
                 CurrencyCode = "USD",
                 EffectiveFromUtc = DateTime.UtcNow,
@@ -65,7 +65,7 @@ public class CustomerAgreementRateRepositoryTests
                 Id = Guid.NewGuid(),
                 TenantId = TenantId,
                 OfferingId = offeringId,
-                PartyId = partyB,
+                ContactId = contactB,
                 UnitPrice = 20m,
                 CurrencyCode = "USD",
                 EffectiveFromUtc = DateTime.UtcNow,
@@ -73,9 +73,9 @@ public class CustomerAgreementRateRepositoryTests
         );
         await context.SaveChangesAsync();
 
-        var results = await repo.GetByPartyAndOfferingAsync(partyA, offeringId);
+        var results = await repo.GetByContactAndOfferingAsync(contactA, offeringId);
 
         results.Should().ContainSingle();
-        results[0].PartyId.Should().Be(partyA);
+        results[0].ContactId.Should().Be(contactA);
     }
 }

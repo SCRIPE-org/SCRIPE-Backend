@@ -59,7 +59,7 @@ public class StripePaymentGateway : IPaymentGateway
         );
 
         // Self-service signup path (R9-compliant): reference the pre-synced catalog Price
-        // so coupon applies_to.products scoping works. Legacy/admin path: ad-hoc price data.
+        // so coupon applies_to.products scoping works. Legacy/user path: ad-hoc price data.
         var lineItem = !string.IsNullOrEmpty(request.GatewayPriceId)
             ? new Stripe.Checkout.SessionLineItemOptions
             {
@@ -121,7 +121,7 @@ public class StripePaymentGateway : IPaymentGateway
         }
 
         // Self-service signup: promo codes are entered ONLY on the Stripe page.
-        // Admin payment links keep this false (their amount already bakes in a discount —
+        // User payment links keep this false (their amount already bakes in a discount —
         // enabling it would allow stacking a second discount on top).
         if (request.AllowPromotionCodes)
         {

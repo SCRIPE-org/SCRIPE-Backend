@@ -61,9 +61,9 @@ public partial class VenueDevDataSeeder
             RequestedStartUtc = startUtc,
             RequestedEndUtc = endUtc,
             Quantity = 1,
-            CustomerPartyId = customerId,
-            BookerPartyId = bookerId,
-            PayerPartyId = payerId,
+            CustomerContactId = customerId,
+            BookerContactId = bookerId,
+            PayerContactId = payerId,
             CreatedAt = DateTime.UtcNow.AddDays(-5),
         };
 
@@ -145,9 +145,9 @@ public partial class VenueDevDataSeeder
                 RequestedStartUtc = startUtc,
                 RequestedEndUtc = endUtc,
                 Quantity = 1,
-                CustomerPartyId = customerId,
-                BookerPartyId = bookerId,
-                PayerPartyId = payerId,
+                CustomerContactId = customerId,
+                BookerContactId = bookerId,
+                PayerContactId = payerId,
                 CreatedAt = DateTime.UtcNow,
             };
             res.TransitionTo(ReservationStatus.Held);

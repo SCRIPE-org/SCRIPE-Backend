@@ -9,8 +9,8 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 public partial class UserRepository
 {
     private async Task PopulateActiveScopeGrantsAsync(
-        global::Identity.Domain.Entities.User admin,
-        Guid adminId,
+        global::Identity.Domain.Entities.User user,
+        Guid userId,
         DateTime nowUtc,
         bool hasScopeGrants,
         bool hasOperationalScopeGrants,
@@ -20,12 +20,12 @@ public partial class UserRepository
         var context = (IdentityDbContext)Context;
         if (hasScopeGrants)
         {
-            admin.ActiveScopeGrants = await context
+            user.ActiveScopeGrants = await context
                 .ScopeGrants.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Include(sg => sg.Permission)
                 .Where(sg =>
-                    sg.UserId == adminId
+                    sg.UserId == userId
                     && !sg.IsDeleted
                     && !sg.IsRevoked
                     && (!sg.ExpiresAt.HasValue || sg.ExpiresAt > nowUtc)
@@ -38,11 +38,11 @@ public partial class UserRepository
 
         if (hasOperationalScopeGrants)
         {
-            admin.ActiveOperationalScopeGrants = await context
+            user.ActiveOperationalScopeGrants = await context
                 .OperationalScopeGrants.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(og =>
-                    og.UserId == adminId
+                    og.UserId == userId
                     && !og.IsDeleted
                     && !og.IsRevoked
                     && (!og.ExpiresAt.HasValue || og.ExpiresAt > nowUtc)

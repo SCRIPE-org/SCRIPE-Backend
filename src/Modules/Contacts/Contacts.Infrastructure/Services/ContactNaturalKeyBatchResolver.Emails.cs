@@ -93,7 +93,7 @@ internal static partial class ContactNaturalKeyBatchResolver
             if (foundCps.Count == 0)
                 continue;
 
-            var validPartyIds = new HashSet<Guid>();
+            var validContactIds = new HashSet<Guid>();
             foreach (var pChunk in foundCps.Select(c => c.ContactId).Distinct().Chunk(200))
             {
                 var pChunkIds = pChunk.ToList();
@@ -108,12 +108,12 @@ internal static partial class ContactNaturalKeyBatchResolver
                     .Select(p => p.Id)
                     .ToListAsync(cancellationToken);
                 foreach (var id in ids)
-                    validPartyIds.Add(id);
+                    validContactIds.Add(id);
             }
 
             foreach (var cp in foundCps)
             {
-                if (validPartyIds.Contains(cp.ContactId))
+                if (validContactIds.Contains(cp.ContactId))
                     byEmail.TryAdd(cp.Value.Trim(), cp.ContactId);
             }
         }

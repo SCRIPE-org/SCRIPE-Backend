@@ -77,7 +77,7 @@ public static class AnalyticsExportDataBuilder
                     ActiveSubscriptions = s.ActiveSubscriptions,
                     ActiveUserCount = s.ActiveUserCount,
                     TotalUserCount = s.TotalUserCount,
-                    AdminLoginCount = s.AdminLoginCount,
+                    UserLoginCount = s.UserLoginCount,
                     Currency = s.Currency,
                 })
                 .ToList();

@@ -1,10 +1,11 @@
 using Core.Application.Abstractions;
+using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Entitlements.Application.Abstractions;
-using Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
-using Entitlements.Application.Commands.UserSubscriptions.SelfServiceSubscribe;
-using Entitlements.Application.Queries.UserSubscriptions.GetCurrentUserSubscription;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions.CreateCustomerAccountSubscription;
+using Entitlements.Application.Commands.CustomerAccountSubscriptions.SelfServiceSubscribe;
+using Entitlements.Application.Queries.CustomerAccountSubscriptions.GetCurrentCustomerAccountSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -17,8 +18,8 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
     private readonly Guid _tenant = Guid.NewGuid();
     private readonly Guid _account = Guid.NewGuid();
     private readonly ICurrentUser _actor = Substitute.For<ICurrentUser>();
-    private readonly IUserSubscriptionRepository _subscriptions =
-        Substitute.For<IUserSubscriptionRepository>();
+    private readonly ICustomerAccountSubscriptionRepository _subscriptions =
+        Substitute.For<ICustomerAccountSubscriptionRepository>();
     private readonly ITenantPlanRepository _plans = Substitute.For<ITenantPlanRepository>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly ICustomerAccountInfoResolver _accounts =
@@ -35,7 +36,7 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
         _ids.Encrypt(_account).Returns("customer");
     }
 
-    private GetCurrentUserSubscriptionQueryHandler Current() =>
+    private GetCurrentCustomerAccountSubscriptionQueryHandler Current() =>
         new(_subscriptions, _ids, _actor, _accounts);
 
     private SelfServiceSubscribeCommandHandler Subscribe() =>
@@ -51,7 +52,7 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
 
     [Theory]
     [InlineData("legacy-family")]
-    [InlineData("admin")]
+    [InlineData("user")]
     [InlineData("impersonation")]
     [InlineData("anonymous")]
     [InlineData("other-claim")]
@@ -64,8 +65,8 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
             case "legacy-family":
                 _actor.GetClaim("principal_type").Returns("user");
                 break;
-            case "admin":
-                _actor.IsAdmin.Returns(true);
+            case "user":
+                _actor.IsOperationalUser.Returns(true);
                 break;
             case "impersonation":
                 _actor.IsImpersonating.Returns(true);
@@ -111,9 +112,9 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
         _subscriptions
             .GetActiveForCustomerAccountAsync(_account, _tenant, default)
             .Returns(
-                new UserSubscription
+                new CustomerAccountSubscription
                 {
-                    UserId = foreignTenant ? _account : Guid.NewGuid(),
+                    CustomerAccountId = foreignTenant ? _account : Guid.NewGuid(),
                     TenantId = foreignTenant ? Guid.NewGuid() : _tenant,
                 }
             );
@@ -138,15 +139,15 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
             );
         _subscriptions
             .GetActiveForCustomerAccountAsync(_account, _tenant, default)
-            .Returns((UserSubscription?)null);
+            .Returns((CustomerAccountSubscription?)null);
         _subscriptions
             .GetPendingForCustomerAccountAsync(_account, _tenant, default)
             .Returns(
-                new UserSubscription
+                new CustomerAccountSubscription
                 {
                     TenantId = _tenant,
-                    UserId = Guid.NewGuid(),
-                    Status = UserSubscriptionStatus.PendingPayment,
+                    CustomerAccountId = Guid.NewGuid(),
+                    Status = CustomerAccountSubscriptionStatus.PendingPayment,
                 }
             );
 
@@ -159,12 +160,12 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
     [Fact]
     public async Task PendingSubscriptionRemainsVisibleAndReusedByItsOwner()
     {
-        var pending = new UserSubscription
+        var pending = new CustomerAccountSubscription
         {
             Id = Guid.NewGuid(),
             TenantId = _tenant,
-            UserId = _account,
-            Status = UserSubscriptionStatus.PendingPayment,
+            CustomerAccountId = _account,
+            Status = CustomerAccountSubscriptionStatus.PendingPayment,
         };
         _plans
             .GetByNameAndTenantAsync("Plan", _tenant, default)
@@ -178,7 +179,7 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
             );
         _subscriptions
             .GetActiveForCustomerAccountAsync(_account, _tenant, default)
-            .Returns((UserSubscription?)null);
+            .Returns((CustomerAccountSubscription?)null);
         _subscriptions
             .GetPendingForCustomerAccountAsync(_account, _tenant, default)
             .Returns(pending);
@@ -189,17 +190,68 @@ public sealed class CustomerAccountSubscriptionOwnershipTests
             .Handle(new(_tenant, _account, "Plan", "Monthly"), default);
 
         Assert.True(current.IsSuccess);
-        Assert.Equal("customer", current.Value!.UserId);
+        Assert.Equal("customer", current.Value!.CustomerAccountId);
         Assert.Equal("pending", current.Value.Id);
         Assert.True(subscribe.IsSuccess);
         Assert.Equal("pending", subscribe.Value);
     }
 
     [Fact]
-    public void AssignmentWebhookKeepsItsReflectedUserIdField()
+    public async Task AssignmentWebhook_UsesOnlyTheCustomerAccountKey_AndDispatchesOnce()
     {
-        var command = typeof(CreateUserSubscriptionCommand);
-        Assert.NotNull(command.GetProperty("UserId"));
-        Assert.Null(command.GetProperty("CustomerAccountId"));
+        var operatorId = Guid.NewGuid();
+        _actor.Id.Returns(operatorId);
+        _actor.GetClaim("principal_type").Returns("user");
+        _actor.TenantId.Returns(_tenant);
+        var service = Substitute.For<IWebhookService>();
+        var services = Substitute.For<IServiceProvider>();
+        services.GetService(typeof(IWebhookService)).Returns(service);
+        var behavior = new WebhookDispatchBehavior<
+            CreateCustomerAccountSubscriptionCommand,
+            Result<string>
+        >(
+            services,
+            _actor,
+            _ids,
+            NullLogger<
+                WebhookDispatchBehavior<CreateCustomerAccountSubscriptionCommand, Result<string>>
+            >.Instance
+        );
+        var command = new CreateCustomerAccountSubscriptionCommand(
+            "tenant",
+            "customer",
+            "plan",
+            "Monthly",
+            false,
+            null,
+            null
+        );
+        Result<string> success = "subscription";
+        using var cancellation = new CancellationTokenSource();
+        await behavior.Handle(command, () => Task.FromResult(success), cancellation.Token);
+        var call = Assert.Single(service.ReceivedCalls());
+        Assert.Equal(nameof(IWebhookService.DispatchAsync), call.GetMethodInfo().Name);
+        var args = call.GetArguments();
+        Assert.Equal("customer_account_subscription.created", args[0]);
+        var payload = Assert.IsType<Dictionary<string, object?>>(args[1]);
+        Assert.Equal(args[0], payload["event"]);
+        Assert.Equal("customer", payload["customerAccountId"]);
+        Assert.DoesNotContain("userId", payload.Keys, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal("subscription", payload["resultId"]);
+        Assert.Equal(_tenant.ToString(), payload["tenantId"]);
+        Assert.Equal(_tenant, args[2]);
+        Assert.Equal(cancellation.Token, args[3]);
+        Assert.Equal(operatorId.ToString(), payload["actorId"]);
+        Assert.Equal(_tenant.ToString(), payload["actorTenantId"]);
+
+        service.ClearReceivedCalls();
+        await behavior.Handle(
+            command,
+            () => Task.FromResult(success.WithIdempotentReplay()),
+            cancellation.Token
+        );
+        Result<string> rejected = Error.NotFound("account", "Account not found");
+        await behavior.Handle(command, () => Task.FromResult(rejected), cancellation.Token);
+        Assert.Empty(service.ReceivedCalls());
     }
 }

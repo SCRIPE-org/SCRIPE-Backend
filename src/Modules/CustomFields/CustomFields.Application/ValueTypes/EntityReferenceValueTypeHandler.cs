@@ -7,7 +7,7 @@ namespace CustomFields.Application.ValueTypes;
 
 /// <summary>
 /// Wave 4. A custom field on one record that points at a record in another table — the capability the
-/// whole module was built toward. Concretely: a field on an Admin holding the id of an Employee, with
+/// whole module was built toward. Concretely: a field on an User holding the id of an Employee, with
 /// the id encrypted across the wire and the Employee's name resolved for display on read.
 ///
 /// <para>
@@ -27,7 +27,7 @@ namespace CustomFields.Application.ValueTypes;
 /// entity type it actually pointed at, because a stored value has to stay interpretable after the
 /// definition moves on; that is the same invariant <c>FieldVersionId</c> exists for. The DEFINITION
 /// carries an optional pin -- <c>CustomField.ReferenceTargetEntityTypeKey</c> -- naming the one entity
-/// type new values may name, which is what lets an admin declare "this field holds an Employee" and
+/// type new values may name, which is what lets a user declare "this field holds an Employee" and
 /// lets a picker know what to offer for a field that is still empty. <see cref="Validate"/> enforces
 /// agreement between the two at write time and then persists the VALUE's key, so re-pointing a
 /// definition constrains future writes without rewriting or invalidating one stored row.
@@ -64,8 +64,8 @@ namespace CustomFields.Application.ValueTypes;
 ///
 /// <para>
 /// WHAT A READ RETURNS WHEN THE TARGET IS GONE. A delete on the target row raises an
-/// <c>EntityDeletedEvent</c> (today from the <c>User</c>, <c>Admin</c>, <c>StaffMember</c> and
-/// <c>PartyPerson</c> delete handlers), swept into the outbox in the same transaction as the delete.
+/// <c>EntityDeletedEvent</c> (today from the <c>User</c>, <c>User</c>, <c>StaffMember</c> and
+/// <c>ContactPerson</c> delete handlers), swept into the outbox in the same transaction as the delete.
 /// <c>EntityDeletedEventHandler</c> subscribes to it and, via
 /// <c>IEntityReferenceCleanupService</c>, nulls both <c>ValueTargetEntityTypeKey</c> and
 /// <c>ValueTargetEntityId</c> on every value that pointed at the deleted row — so most references are

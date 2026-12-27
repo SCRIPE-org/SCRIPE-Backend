@@ -63,9 +63,9 @@ public sealed class GetReservationByIdQueryHandlerTests
             Id = decryptedGuid,
             ReservationNumber = "RES-20260808-ABC123",
             ResourceId = resourceId,
-            CustomerPartyId = customerId,
-            BookerPartyId = bookerId,
-            PayerPartyId = payerId,
+            CustomerContactId = customerId,
+            BookerContactId = bookerId,
+            PayerContactId = payerId,
             Quantity = 1,
         };
 
@@ -81,9 +81,9 @@ public sealed class GetReservationByIdQueryHandlerTests
         result.Value.ReservationNumber.Should().Be("RES-20260808-ABC123");
         result.Value.Status.Should().Be(ReservationStatus.Draft);
         result.Value.ResourceId.Should().Be($"enc-{resourceId}");
-        result.Value.CustomerPartyId.Should().Be($"enc-{customerId}");
-        result.Value.BookerPartyId.Should().Be($"enc-{bookerId}");
-        result.Value.PayerPartyId.Should().Be($"enc-{payerId}");
+        result.Value.CustomerContactId.Should().Be($"enc-{customerId}");
+        result.Value.BookerContactId.Should().Be($"enc-{bookerId}");
+        result.Value.PayerContactId.Should().Be($"enc-{payerId}");
         result.Value.Quantity.Should().Be(1);
     }
 

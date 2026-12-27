@@ -4,45 +4,45 @@ namespace Identity.Application.Abstractions;
 
 /// <summary>
 /// Guardian service for tenant protection rules.
-/// Validates operations that could leave a tenant without admins or super admin roles.
+/// Validates operations that could leave a tenant without users or super user roles.
 /// </summary>
 public interface ITenantGuardianService
 {
     /// <summary>
-    /// Validates whether an admin can be deleted.
-    /// Blocks: protected admins, last super admin in tenant.
+    /// Validates whether a user can be deleted.
+    /// Blocks: protected users, last super user in tenant.
     /// </summary>
-    Task<Result> ValidateAdminDeletion(Guid adminId, CancellationToken ct = default);
+    Task<Result> ValidateUserDeletion(Guid userId, CancellationToken ct = default);
 
     /// <summary>
-    /// Validates whether an admin can be transferred to another tenant.
-    /// Blocks: protected admins, last super admin in source tenant.
+    /// Validates whether a user can be transferred to another tenant.
+    /// Blocks: protected users, last super user in source tenant.
     /// </summary>
-    Task<Result> ValidateAdminTransfer(
-        Guid adminId,
+    Task<Result> ValidateUserTransfer(
+        Guid userId,
         Guid targetTenantId,
         CancellationToken ct = default
     );
 
     /// <summary>
-    /// Validates whether an admin can have a role removed.
-    /// Blocks if removing super admin role would leave tenant with no super admin.
+    /// Validates whether a user can have a role removed.
+    /// Blocks if removing super user role would leave tenant with no super user.
     /// </summary>
-    Task<Result> ValidateAdminRoleRemoval(
-        Guid adminId,
+    Task<Result> ValidateUserRoleRemoval(
+        Guid userId,
         Guid roleId,
         CancellationToken ct = default
     );
 
     /// <summary>
-    /// Validates whether an admin can be deactivated.
-    /// Blocks if this is the last active super admin in tenant.
+    /// Validates whether a user can be deactivated.
+    /// Blocks if this is the last active super user in tenant.
     /// </summary>
-    Task<Result> ValidateAdminDeactivation(Guid adminId, CancellationToken ct = default);
+    Task<Result> ValidateUserDeactivation(Guid userId, CancellationToken ct = default);
 
     /// <summary>
     /// Validates whether a role can be deleted.
-    /// Blocks: non-deletable, super admin, default roles.
+    /// Blocks: non-deletable, super user, default roles.
     /// </summary>
     Task<Result> ValidateRoleDeletion(Guid roleId, CancellationToken ct = default);
 
@@ -85,8 +85,8 @@ public interface ITenantGuardianService
     Task<Result> ValidateTenantPermissionMutation(Guid tenantId, CancellationToken ct = default);
 
     /// <summary>
-    /// Recalculates the IsLastSuperAdminInTenant flag for all admins in a tenant.
-    /// Should be called after admin create/delete/transfer/role change.
+    /// Recalculates the IsLastSuperUserInTenant flag for all users in a tenant.
+    /// Should be called after user create/delete/transfer/role change.
     /// </summary>
-    Task RecalculateLastSuperAdminFlags(Guid? tenantId, CancellationToken ct = default);
+    Task RecalculateLastSuperUserFlags(Guid? tenantId, CancellationToken ct = default);
 }

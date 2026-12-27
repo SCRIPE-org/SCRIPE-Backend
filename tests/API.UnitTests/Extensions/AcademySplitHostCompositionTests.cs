@@ -24,7 +24,7 @@ namespace API.UnitTests.Extensions;
 /// <summary>
 /// Verifies that the Academy module composes, resolves all enrollment/group/session/receivables
 /// handlers and controllers cleanly in split-host deployments without Hrms, CatalogPricing,
-/// Finance, Venue, or CRM loaded, falling back transparently to PartyKernel personnel lookup.
+/// Finance, Venue, or CRM loaded, falling back transparently to Contacts personnel lookup.
 /// </summary>
 public sealed class AcademySplitHostCompositionTests : IDisposable
 {
@@ -59,7 +59,7 @@ public sealed class AcademySplitHostCompositionTests : IDisposable
     }
 
     [Fact]
-    public void RegisterModules_AcademyWithoutHrmsCatalogPricingFinance_ResolvesDiCleanlyAndUsesPartyKernelFallback()
+    public void RegisterModules_AcademyWithoutHrmsCatalogPricingFinance_ResolvesDiCleanlyAndUsesContactsFallback()
     {
         using var sp = BuildSplitHostProvider(
             "Academy",
@@ -149,7 +149,7 @@ public sealed class AcademySplitHostCompositionTests : IDisposable
     }
 
     [Fact]
-    public void RegisterModules_AcademyWithHrmsAndPartyKernel_RegistersBothPersonnelSources()
+    public void RegisterModules_AcademyWithHrmsAndContacts_RegistersBothPersonnelSources()
     {
         using var sp = BuildSplitHostProvider(
             "AcademyFull",

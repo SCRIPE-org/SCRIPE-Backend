@@ -11,7 +11,7 @@ namespace Entitlements.Application.Queries.Onboarding.Rules.GetRecommendationRul
 /// Handler for retrieving the full details of a single RecommendationRule.
 /// </summary>
 public sealed class GetRecommendationRuleByIdQueryHandler
-    : IRequestHandler<GetRecommendationRuleByIdQuery, Result<AdminRecommendationRuleResponse>>
+    : IRequestHandler<GetRecommendationRuleByIdQuery, Result<UserRecommendationRuleResponse>>
 {
     private readonly IRecommendationRuleRepository _rulesRepo;
     private readonly IIdEncryptionService _idEncryption;
@@ -28,7 +28,7 @@ public sealed class GetRecommendationRuleByIdQueryHandler
         _l = localizer;
     }
 
-    public async Task<Result<AdminRecommendationRuleResponse>> Handle(
+    public async Task<Result<UserRecommendationRuleResponse>> Handle(
         GetRecommendationRuleByIdQuery request,
         CancellationToken ct
     )
@@ -52,7 +52,7 @@ public sealed class GetRecommendationRuleByIdQueryHandler
         }
 
         // 3. Map to response DTO
-        var response = new AdminRecommendationRuleResponse(
+        var response = new UserRecommendationRuleResponse(
             Id: _idEncryption.Encrypt(entity.Id),
             Name: entity.Name,
             EditionCategoryId: entity.EditionCategoryId.HasValue

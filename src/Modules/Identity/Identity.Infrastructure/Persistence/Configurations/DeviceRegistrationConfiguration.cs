@@ -45,7 +45,7 @@ public class DeviceRegistrationConfiguration : IEntityTypeConfiguration<DeviceRe
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // AdminId/UserId exclusivity (exactly one set) is enforced in the command handler,
+        // UserId/UserId exclusivity (exactly one set) is enforced in the command handler,
         // not via a DB check constraint — no other entity in this codebase uses provider-specific
         // check constraints, and Identity runs across SqlServer/Oracle/PostgreSql.
     }

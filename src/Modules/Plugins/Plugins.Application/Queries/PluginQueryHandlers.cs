@@ -82,9 +82,9 @@ public sealed class GetPluginCatalogQueryHandler(
 }
 
 /// <summary>
-/// Handles retrieval of ALL plugin definitions for platform admin management.
+/// Handles retrieval of ALL plugin definitions for platform user management.
 /// Returns every definition regardless of status (Draft, Published, Deprecated).
-/// This is the platform-admin "definitions registry" view — NOT the tenant catalog.
+/// This is the platform-user "definitions registry" view — NOT the tenant catalog.
 /// </summary>
 public sealed class GetPluginDefinitionsQueryHandler(
     IPluginDefinitionRepository pluginRepo,

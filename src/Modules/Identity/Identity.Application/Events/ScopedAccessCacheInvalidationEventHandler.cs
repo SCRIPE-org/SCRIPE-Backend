@@ -14,7 +14,7 @@ public sealed class ScopedAccessCacheInvalidationEventHandler
     : IDomainEventHandler<ScopedAccessGrantedEvent>,
         IDomainEventHandler<ScopedAccessRevokedEvent>
 {
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserPermissionCache? _permissionCache;
     private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
     private readonly INavigationCacheStampService? _navCacheStampService;
     private readonly ICacheService? _cacheService;
@@ -23,7 +23,7 @@ public sealed class ScopedAccessCacheInvalidationEventHandler
     /// Initializes a new instance of <see cref="ScopedAccessCacheInvalidationEventHandler"/>.
     /// </summary>
     public ScopedAccessCacheInvalidationEventHandler(
-        IAdminPermissionCache? permissionCache = null,
+        IUserPermissionCache? permissionCache = null,
         IOperationalScopeCacheStampService? scopeCacheStamp = null,
         INavigationCacheStampService? navCacheStampService = null,
         ICacheService? cacheService = null
@@ -39,28 +39,28 @@ public sealed class ScopedAccessCacheInvalidationEventHandler
     public Task Handle(
         DomainEventNotification<ScopedAccessGrantedEvent> notification,
         CancellationToken ct
-    ) => InvalidateAsync(notification.Event.AdminId, notification.Event.TenantId, ct);
+    ) => InvalidateAsync(notification.Event.UserId, notification.Event.TenantId, ct);
 
     /// <inheritdoc />
     public Task Handle(
         DomainEventNotification<ScopedAccessRevokedEvent> notification,
         CancellationToken ct
-    ) => InvalidateAsync(notification.Event.AdminId, notification.Event.TenantId, ct);
+    ) => InvalidateAsync(notification.Event.UserId, notification.Event.TenantId, ct);
 
-    private async Task InvalidateAsync(Guid adminId, Guid? tenantId, CancellationToken ct)
+    private async Task InvalidateAsync(Guid userId, Guid? tenantId, CancellationToken ct)
     {
-        _permissionCache?.InvalidateAdmin(adminId);
+        _permissionCache?.InvalidateUser(userId);
 
         if (_navCacheStampService is not null)
         {
-            await _navCacheStampService.BumpUserAsync(adminId, ct);
+            await _navCacheStampService.BumpUserAsync(userId, ct);
         }
 
         if (tenantId is Guid scopeTenantId && scopeTenantId != Guid.Empty)
         {
             if (_scopeCacheStamp is not null)
             {
-                await _scopeCacheStamp.BumpAsync(adminId, scopeTenantId, ct);
+                await _scopeCacheStamp.BumpAsync(userId, scopeTenantId, ct);
             }
 
             if (_cacheService is not null)
@@ -74,7 +74,7 @@ public sealed class ScopedAccessCacheInvalidationEventHandler
                     ct
                 );
                 await _cacheService.RemoveByPrefixAsync(
-                    TenantCacheScope.BuildScopedPrefix(scopeTenantId, "Admin:"),
+                    TenantCacheScope.BuildScopedPrefix(scopeTenantId, "User:"),
                     ct
                 );
             }

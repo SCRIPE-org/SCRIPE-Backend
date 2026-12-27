@@ -28,7 +28,7 @@ namespace Core.Application.Behaviors;
 /// explicitly sends <c>0</c> for a <c>decimal</c> field that is also the type's default, or
 /// explicitly sends <c>false</c> for a restricted <c>bool</c>) is indistinguishable from "not
 /// sent" by this check and will NOT be blocked. This mirrors the accidental protection
-/// <c>UpdateAdminCommandHandler</c>'s own <c>!= null</c> guards already have today (finding Â§4a)
+/// <c>UpdateUserCommandHandler</c>'s own <c>!= null</c> guards already have today (finding Â§4a)
 /// -- it is a real, narrow gap, not a claim of full coverage.
 /// </para>
 /// </summary>
@@ -83,7 +83,7 @@ public sealed class FieldRestrictionEnforcementBehavior<TRequest, TResponse>
         );
 
         // Covers both "resource has no restriction configured" (the overwhelmingly common case)
-        // and "caller is the system-protected admin" (already handled inside the resolver).
+        // and "caller is the system-protected user" (already handled inside the resolver).
         if (restrictedFields.Count == 0)
         {
             return await next();

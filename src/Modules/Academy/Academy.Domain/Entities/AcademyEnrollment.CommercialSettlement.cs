@@ -14,8 +14,8 @@ public sealed partial class AcademyEnrollment
     /// </summary>
     public void EstablishCommercialCommitment(
         CommercialSettlementMode settlementMode,
-        Guid customerPartyId,
-        Guid payerPartyId,
+        Guid customerContactId,
+        Guid payerContactId,
         Guid? branchId,
         Guid? siteId,
         Guid? departmentId,
@@ -96,8 +96,8 @@ public sealed partial class AcademyEnrollment
                 EnrollmentId: Id,
                 OfferingId: OfferingId,
                 AthleteId: AthleteId,
-                CustomerPartyId: customerPartyId,
-                PayerPartyId: payerPartyId,
+                CustomerContactId: customerContactId,
+                PayerContactId: payerContactId,
                 BranchId: branchId,
                 SiteId: siteId,
                 DepartmentId: departmentId,

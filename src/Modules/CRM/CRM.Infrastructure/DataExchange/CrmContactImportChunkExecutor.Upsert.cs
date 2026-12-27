@@ -10,11 +10,11 @@ namespace CRM.Infrastructure.DataExchange;
 internal static partial class CrmContactImportChunkExecutor
 {
     private static void ApplyFieldMaskUpdate(
-        CrmContactPartyRef existing,
+        CrmPersonContactRef existing,
         PreValidatedContactRow valid,
         DataExchangeRowPayload row,
         DataExchangeExecutionContext context,
-        List<BatchContactUpdateRequestItem> partyUpdates,
+        List<BatchContactUpdateRequestItem> contactUpdates,
         List<BatchContactPointRequestItem> contactUpserts
     )
     {
@@ -52,9 +52,9 @@ internal static partial class CrmContactImportChunkExecutor
             )
         )
         {
-            partyUpdates.Add(
+            contactUpdates.Add(
                 new BatchContactUpdateRequestItem(
-                    existing.PersonPartyId,
+                    existing.PersonContactId,
                     "Person",
                     valid.FullNameEn,
                     valid.FullNameAr
@@ -64,7 +64,7 @@ internal static partial class CrmContactImportChunkExecutor
 
         CrmDataExchangeHelpers.CollectContactPointUpdates(
             contactUpserts,
-            existing.PersonPartyId,
+            existing.PersonContactId,
             context,
             row.Values
         );

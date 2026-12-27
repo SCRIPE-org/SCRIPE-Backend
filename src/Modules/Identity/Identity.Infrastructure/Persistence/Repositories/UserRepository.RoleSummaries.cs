@@ -5,13 +5,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Single-query active role summary projection for <see cref="AdminRepository"/>.
+/// Single-query active role summary projection for <see cref="UserRepository"/>.
 /// </summary>
 public partial class UserRepository
 {
     /// <summary>
     /// Loads only the active, non-deleted role summaries (direct + group-inherited) and must-change-password flag
-    /// for an administrator in a single non-split SQL query for navigation and landing evaluation.
+    /// for an operator in a single non-split SQL query for navigation and landing evaluation.
     /// </summary>
     public async Task<UserActiveRoleSummariesLookup> GetActiveRoleSummariesAsync(
         Guid id,
@@ -51,7 +51,7 @@ public partial class UserRepository
                         RoleNameAr = ar.Role.NameAr,
                         RolePriority = ar.Role.Priority,
                         RoleTenantId = ar.Role.TenantId,
-                        ar.Role.IsTenantSuperAdmin,
+                        ar.Role.IsTenantSuperUser,
                         ar.Role.IsSystem,
                         ar.Role.DefaultLandingTarget,
                         ar.Role.IsLandingEnforced,
@@ -71,7 +71,7 @@ public partial class UserRepository
                         RoleNameAr = ugr.Role.NameAr,
                         RolePriority = ugr.Role.Priority,
                         RoleTenantId = ugr.Role.TenantId,
-                        ugr.Role.IsTenantSuperAdmin,
+                        ugr.Role.IsTenantSuperUser,
                         ugr.Role.IsSystem,
                         ugr.Role.DefaultLandingTarget,
                         ugr.Role.IsLandingEnforced,
@@ -81,16 +81,16 @@ public partial class UserRepository
             .FirstOrDefaultAsync(ct);
 
         if (projection is null)
-            return new UserActiveRoleSummariesLookup(Handled: true, Admin: null);
+            return new UserActiveRoleSummariesLookup(Handled: true, User: null);
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = projection.Id,
             TenantId = projection.TenantId,
             MustChangePassword = projection.MustChangePassword,
         };
 
-        var adminRoles = new List<UserRole>(
+        var userRoles = new List<UserRole>(
             projection.DirectRoles.Count + projection.GroupRoles.Count
         );
         var directRoleIds = new HashSet<Guid>();
@@ -98,7 +98,7 @@ public partial class UserRepository
         foreach (var d in projection.DirectRoles)
         {
             directRoleIds.Add(d.RoleId);
-            adminRoles.Add(
+            userRoles.Add(
                 new UserRole
                 {
                     Id = d.Id,
@@ -117,7 +117,7 @@ public partial class UserRepository
                         NameAr = d.RoleNameAr,
                         Priority = d.RolePriority,
                         TenantId = d.RoleTenantId,
-                        IsTenantSuperAdmin = d.IsTenantSuperAdmin,
+                        IsTenantSuperUser = d.IsTenantSuperUser,
                         IsSystem = d.IsSystem,
                         DefaultLandingTarget = d.DefaultLandingTarget,
                         IsLandingEnforced = d.IsLandingEnforced,
@@ -133,7 +133,7 @@ public partial class UserRepository
             if (!directRoleIds.Add(g.RoleId))
                 continue;
 
-            adminRoles.Add(
+            userRoles.Add(
                 new UserRole
                 {
                     Id = Guid.Empty,
@@ -151,7 +151,7 @@ public partial class UserRepository
                         NameAr = g.RoleNameAr,
                         Priority = g.RolePriority,
                         TenantId = g.RoleTenantId,
-                        IsTenantSuperAdmin = g.IsTenantSuperAdmin,
+                        IsTenantSuperUser = g.IsTenantSuperUser,
                         IsSystem = g.IsSystem,
                         DefaultLandingTarget = g.DefaultLandingTarget,
                         IsLandingEnforced = g.IsLandingEnforced,
@@ -162,7 +162,7 @@ public partial class UserRepository
             );
         }
 
-        admin.UserRoles = adminRoles;
-        return new UserActiveRoleSummariesLookup(Handled: true, Admin: admin);
+        user.UserRoles = userRoles;
+        return new UserActiveRoleSummariesLookup(Handled: true, User: user);
     }
 }

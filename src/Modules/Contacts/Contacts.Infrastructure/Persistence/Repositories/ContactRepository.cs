@@ -401,7 +401,7 @@ public class ContactRepository : Repository<Contact, Guid>, IContactRepository
             .Select(r => new { r.ContactId, r.RoleType })
             .ToListAsync(ct);
 
-        var personByParty = people
+        var personByContact = people
             .GroupBy(p => p.ContactId)
             .ToDictionary(
                 g => g.Key,
@@ -417,11 +417,11 @@ public class ContactRepository : Repository<Contact, Guid>, IContactRepository
                 }
             );
 
-        var orgByParty = organizations
+        var orgByContact = organizations
             .GroupBy(o => o.ContactId)
             .ToDictionary(g => g.Key, g => (string?)g.First().LegalName);
 
-        var contactsByParty = contacts
+        var contactsByContact = contacts
             .GroupBy(c => c.ContactId)
             .ToDictionary(
                 g => g.Key,
@@ -433,7 +433,7 @@ public class ContactRepository : Repository<Contact, Guid>, IContactRepository
                 }
             );
 
-        var rolesByParty = roles
+        var rolesByContact = roles
             .GroupBy(r => r.ContactId)
             .ToDictionary(
                 g => g.Key,
@@ -447,10 +447,10 @@ public class ContactRepository : Repository<Contact, Guid>, IContactRepository
         var result = new Dictionary<Guid, ContactDirectorySummary>(contactIds.Count);
         foreach (var contactId in contactIds)
         {
-            personByParty.TryGetValue(contactId, out var fullName);
-            orgByParty.TryGetValue(contactId, out var legalName);
-            contactsByParty.TryGetValue(contactId, out var contactPair);
-            rolesByParty.TryGetValue(contactId, out var roleList);
+            personByContact.TryGetValue(contactId, out var fullName);
+            orgByContact.TryGetValue(contactId, out var legalName);
+            contactsByContact.TryGetValue(contactId, out var contactPair);
+            rolesByContact.TryGetValue(contactId, out var roleList);
 
             result[contactId] = new ContactDirectorySummary(
                 fullName,

@@ -58,7 +58,7 @@ public class AgeEligibilityTests
     {
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.CanAccessTenant(_tenantId).Returns(true);
-        _currentUser.HasRole("TenantAdmin").Returns(true);
+        _currentUser.HasRole("TenantUser").Returns(true);
 
         _pricingContract
             .ValidateOrResolveQuoteAsync(

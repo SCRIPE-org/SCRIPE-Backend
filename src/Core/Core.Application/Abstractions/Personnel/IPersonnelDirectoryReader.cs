@@ -13,7 +13,7 @@ public enum PersonnelSource
 
 /// <summary>
 /// Minimal, tenant-scoped personnel fact shared across modules without importing Hrms
-/// or PartyKernel persistence models.
+/// or Contacts persistence models.
 /// </summary>
 public sealed record PersonnelSummary(
     Guid PersonnelId,
@@ -29,7 +29,7 @@ public sealed record PersonnelSummary(
 
 /// <summary>
 /// Capability-neutral cross-module personnel directory contract. Dispatches to HRMS when
-/// deployed and enabled for the tenant, or falls back to PartyKernel + OrganizationCore.
+/// deployed and enabled for the tenant, or falls back to Contacts + OrganizationCore.
 /// </summary>
 public interface IPersonnelDirectoryReader
 {

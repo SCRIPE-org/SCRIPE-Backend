@@ -139,11 +139,11 @@ public sealed partial class UniversalWorkflowEngine
     private static bool IsPromptedFieldPopulated(string field, WorkflowEvaluationContext context)
     {
         if (
-            string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase)
+            string.Equals(field, "canonicalContactId", StringComparison.OrdinalIgnoreCase)
             || string.Equals(field, "leadAccountOrContact", StringComparison.OrdinalIgnoreCase)
         )
         {
-            return context.HasVerifiedParty || HasRecordFieldValue(context.RecordFields, field);
+            return context.HasVerifiedContact || HasRecordFieldValue(context.RecordFields, field);
         }
 
         if (string.Equals(field, "estimatedAmount", StringComparison.OrdinalIgnoreCase))

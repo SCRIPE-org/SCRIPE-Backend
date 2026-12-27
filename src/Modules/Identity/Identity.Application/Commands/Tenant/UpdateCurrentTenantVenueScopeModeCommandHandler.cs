@@ -63,7 +63,7 @@ public sealed class UpdateCurrentTenantVenueScopeModeCommandHandler
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
-                "Venue scope mode cannot be modified while impersonating another admin."
+                "Venue scope mode cannot be modified while impersonating another user."
             );
         }
 

@@ -35,7 +35,7 @@ public sealed class TrialRubricScoringTests
     public TrialRubricScoringTests()
     {
         _currentUser.CanAccessTenant(Arg.Any<Guid>()).Returns(true);
-        _currentUser.HasRole("TenantAdmin").Returns(true);
+        _currentUser.HasRole("TenantUser").Returns(true);
         _currentUser.HasPermission("academy-overview.view").Returns(true);
         _currentUser.HasPermission("academy-programs.manage").Returns(true);
 

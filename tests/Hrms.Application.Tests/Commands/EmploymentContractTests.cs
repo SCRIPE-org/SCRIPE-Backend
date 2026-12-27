@@ -36,7 +36,7 @@ public class EmploymentContractTests
     public EmploymentContractTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _scopeResolver
             .HasTenantWideScopeAsync(
                 _tenantId,
@@ -455,7 +455,7 @@ public class EmploymentContractTests
             .Returns(new List<EmploymentContract> { contract });
 
         // User does NOT have view-salary permission!
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _currentUser.HasPermission("employment-contracts.view-salary").Returns(false);
 
         var handler = new GetEmploymentContractsByStaffMemberQueryHandler(

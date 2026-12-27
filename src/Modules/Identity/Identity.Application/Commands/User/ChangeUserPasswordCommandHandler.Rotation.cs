@@ -15,11 +15,11 @@ namespace Identity.Application.Commands.User;
 
 /// <summary>
 /// Data-scope verification, authoritative transactional mutation + in-place session rotation,
-/// and legacy fallback helpers for <see cref="ChangeAdminPasswordCommandHandler"/>.
+/// and legacy fallback helpers for <see cref="ChangeUserPasswordCommandHandler"/>.
 /// </summary>
 public sealed partial class ChangeUserPasswordCommandHandler
 {
-    private async Task<Error?> ValidateDataScopeAsync(DomainUser admin, CancellationToken ct)
+    private async Task<Error?> ValidateDataScopeAsync(DomainUser user, CancellationToken ct)
     {
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "users.update",
@@ -28,29 +28,29 @@ public sealed partial class ChangeUserPasswordCommandHandler
         if (accessibleTenantIds is null)
             return null;
 
-        var adminTenantIds = admin
+        var userTenantIds = user
             .UserRoles.Where(ar => ar.TenantId.HasValue)
             .Select(ar => ar.TenantId.GetValueOrDefault())
             .ToList();
 
-        if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        if (userTenantIds.Count == 0 && accessibleTenantIds.Any())
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
         if (
-            adminTenantIds.Count > 0
-            && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
+            userTenantIds.Count > 0
+            && !userTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
         )
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        if (admin.UserRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        if (user.UserRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
         return null;
     }
 
     private async Task<Result<TokenResponse>> RotateWithAuthoritativeServicesAsync(
-        DomainUser trackedAdmin,
-        DomainUser adminWithRoles,
+        DomainUser trackedUser,
+        DomainUser userWithRoles,
         Guid? policyTenantId,
         ChangeUserPasswordCommand request,
         CancellationToken ct
@@ -58,18 +58,18 @@ public sealed partial class ChangeUserPasswordCommandHandler
     {
         var validationContext = new PasswordValidationContext(
             TenantId: policyTenantId,
-            Email: adminWithRoles.Email,
-            Username: adminWithRoles.Username,
-            FirstName: adminWithRoles.FirstName,
-            LastName: adminWithRoles.LastName,
-            TenantName: adminWithRoles.Tenant?.Name,
-            TenantCode: adminWithRoles.Tenant?.Code
+            Email: userWithRoles.Email,
+            Username: userWithRoles.Username,
+            FirstName: userWithRoles.FirstName,
+            LastName: userWithRoles.LastName,
+            TenantName: userWithRoles.Tenant?.Name,
+            TenantCode: userWithRoles.Tenant?.Code
         );
 
         var candidateCheck = await _passwordMutationService!.ValidatePasswordCandidateAsync(
             PasswordPrincipalType.User,
-            trackedAdmin.Id,
-            trackedAdmin.PasswordHash,
+            trackedUser.Id,
+            trackedUser.PasswordHash,
             request.NewPassword,
             policyTenantId,
             validationContext,
@@ -85,7 +85,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
             var candidate = await _refreshTokenRepository.GetByTokenAsync(request.RefreshToken, ct);
             if (
                 candidate is null
-                || candidate.UserId != trackedAdmin.Id
+                || candidate.UserId != trackedUser.Id
                 || !candidate.IsActive
                 || candidate.ImpersonatorUserId.HasValue
             )
@@ -99,8 +99,8 @@ public sealed partial class ChangeUserPasswordCommandHandler
         var txResult = await _unitOfWork.ExecuteInTransactionAsync(
             async txCt =>
             {
-                var mutation = await _passwordMutationService.MutateAdminPasswordAsync(
-                    trackedAdmin,
+                var mutation = await _passwordMutationService.MutateUserPasswordAsync(
+                    trackedUser,
                     request.NewPassword,
                     new PasswordMutationOptions(
                         Kind: PasswordMutationKind.SelfChange,
@@ -131,8 +131,8 @@ public sealed partial class ChangeUserPasswordCommandHandler
                     }
                 }
 
-                await _refreshTokenRepository.RevokeAllForAdminAsync(
-                    trackedAdmin.Id,
+                await _refreshTokenRepository.RevokeAllForUserAsync(
+                    trackedUser.Id,
                     "Password changed — sibling sessions revoked (OWASP V3.3.3)",
                     txCt
                 );
@@ -145,24 +145,24 @@ public sealed partial class ChangeUserPasswordCommandHandler
         if (txResult.IsFailure)
             return txResult.Error;
 
-        _auditHubSubscriptions.RequestAdminRevocation(trackedAdmin.Id);
+        _auditHubSubscriptions.RequestUserRevocation(trackedUser.Id);
         if (_sudoService is not null)
-            await _sudoService.LockAsync(trackedAdmin.Id, ct);
+            await _sudoService.LockAsync(trackedUser.Id, ct);
         var auditDetail = JsonSerializer.Serialize(
             new
             {
-                AdminId = trackedAdmin.Id,
-                Username = adminWithRoles.Username,
+                UserId = trackedUser.Id,
+                Username = userWithRoles.Username,
                 Method = "SelfChange",
             }
         );
-        var displayName = $"{adminWithRoles.FirstName} {adminWithRoles.LastName}".Trim();
+        var displayName = $"{userWithRoles.FirstName} {userWithRoles.LastName}".Trim();
         var revokedAt = await _passwordMutationService.PublishPasswordChangedSideEffectsAsync(
             PasswordPrincipalType.User,
-            trackedAdmin.Id,
-            adminWithRoles.Email,
-            string.IsNullOrWhiteSpace(displayName) ? adminWithRoles.Username : displayName,
-            adminWithRoles.Username,
+            trackedUser.Id,
+            userWithRoles.Email,
+            string.IsNullOrWhiteSpace(displayName) ? userWithRoles.Username : displayName,
+            userWithRoles.Username,
             PasswordMutationKind.SelfChange,
             markRevocationCache: true,
             sendNotificationEmail: true,
@@ -170,14 +170,14 @@ public sealed partial class ChangeUserPasswordCommandHandler
             ct: ct
         );
 
-        await SendInAppRotationNotificationAsync(trackedAdmin.Id, ct);
+        await SendInAppRotationNotificationAsync(trackedUser.Id, ct);
 
-        adminWithRoles.MustChangePassword = false;
-        adminWithRoles.PasswordLastChanged = trackedAdmin.PasswordLastChanged;
-        var session = await _sessionIssuerService!.IssueAdminSessionAsync(
+        userWithRoles.MustChangePassword = false;
+        userWithRoles.PasswordLastChanged = trackedUser.PasswordLastChanged;
+        var session = await _sessionIssuerService!.IssueUserSessionAsync(
             new UserSessionIssueRequest(
-                Admin: trackedAdmin,
-                PreloadedAdminWithRoles: adminWithRoles,
+                User: trackedUser,
+                PreloadedUserWithRoles: userWithRoles,
                 StaySignedIn: existingToken?.StaySignedIn ?? false,
                 DeviceInfo: request.DeviceInfo ?? existingToken?.DeviceInfo,
                 IpAddress: request.IpAddress ?? existingToken?.IpAddress,
@@ -197,38 +197,38 @@ public sealed partial class ChangeUserPasswordCommandHandler
     }
 
     private async Task<Result<TokenResponse>> RotateLegacyFallbackAsync(
-        DomainUser admin,
+        DomainUser user,
         Guid id,
         string newPassword,
         CancellationToken ct
     )
     {
-        admin.PasswordHash = _passwordHasher.Hash(newPassword);
-        admin.PasswordLastChanged = DateTime.UtcNow;
-        admin.MustChangePassword = false;
+        user.PasswordHash = _passwordHasher.Hash(newPassword);
+        user.PasswordLastChanged = DateTime.UtcNow;
+        user.MustChangePassword = false;
 
-        await _refreshTokenRepository.RevokeAllForAdminAsync(
-            admin.Id,
+        await _refreshTokenRepository.RevokeAllForUserAsync(
+            user.Id,
             "Password changed — all sessions revoked (OWASP V3.3.3)",
             ct
         );
         _logger.LogInformation(
-            "All sessions revoked for admin {AdminId} after password change",
+            "All sessions revoked for user {UserId} after password change",
             id
         );
 
-        admin.Tenant = null;
-        admin.UserRoles = [];
-        _adminRepository.Update(admin);
+        user.Tenant = null;
+        user.UserRoles = [];
+        _userRepository.Update(user);
         await _unitOfWork.SaveChangesAsync(ct);
-        _auditHubSubscriptions.RequestAdminRevocation(admin.Id);
-        await _revocationCache.MarkRevokedAsync(admin.Id, ct);
+        _auditHubSubscriptions.RequestUserRevocation(user.Id);
+        await _revocationCache.MarkRevokedAsync(user.Id, ct);
         if (_sudoService is not null)
-            await _sudoService.LockAsync(admin.Id, ct);
+            await _sudoService.LockAsync(user.Id, ct);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.PasswordChanged,
-            JsonSerializer.Serialize(new { AdminId = id, Username = admin.Username }),
+            JsonSerializer.Serialize(new { UserId = id, Username = user.Username }),
             ct
         );
 
@@ -237,36 +237,36 @@ public sealed partial class ChangeUserPasswordCommandHandler
             await _emailSender
                 .ForRole(EmailSenderRole.Auth)
                 .SendTemplatedEmailAsync(
-                    admin.Email,
+                    user.Email,
                     "PasswordChanged",
                     new Dictionary<string, string>
                     {
-                        { "UserName", admin.FirstName ?? admin.Username },
+                        { "UserName", user.FirstName ?? user.Username },
                     },
                     ct
                 );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to send admin password-changed notification email");
+            _logger.LogError(ex, "Failed to send user password-changed notification email");
         }
 
-        await SendInAppRotationNotificationAsync(admin.Id, ct);
+        await SendInAppRotationNotificationAsync(user.Id, ct);
         return new TokenResponse(string.Empty, string.Empty, DateTime.UtcNow);
     }
 
-    private async Task SendInAppRotationNotificationAsync(Guid adminId, CancellationToken ct)
+    private async Task SendInAppRotationNotificationAsync(Guid userId, CancellationToken ct)
     {
         if (_notificationService is null)
             return;
         try
         {
             await _notificationService.SendAsync(
-                "Administrative Password Rotated",
-                "Your enterprise administrative password was changed and all prior sessions were revoked.",
+                "Operational Password Rotated",
+                "Your enterprise operational password was changed and all prior sessions were revoked.",
                 NotificationType.Warning,
                 NotificationTarget.User,
-                userId: adminId,
+                userId: userId,
                 tenantId: _currentUser.TenantId,
                 category: NotificationCategory.Security,
                 actionUrl: "/account/security",
@@ -277,8 +277,8 @@ public sealed partial class ChangeUserPasswordCommandHandler
         {
             _logger.LogWarning(
                 ex,
-                "Post-commit password rotation notification failed for admin {AdminId}.",
-                adminId
+                "Post-commit password rotation notification failed for user {UserId}.",
+                userId
             );
         }
     }

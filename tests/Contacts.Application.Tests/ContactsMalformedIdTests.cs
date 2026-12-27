@@ -48,7 +48,7 @@ public sealed class ContactsMalformedIdTests
     // ---- Contact ----
 
     [Fact]
-    public async Task GetPartyById_ReturnsEmptyInternalId_NotThrow()
+    public async Task GetContactById_ReturnsEmptyInternalId_NotThrow()
     {
         var handler = new GetContactByIdQueryHandler(
             Substitute.For<IContactRepository>(),
@@ -68,7 +68,7 @@ public sealed class ContactsMalformedIdTests
     }
 
     [Fact]
-    public async Task UpdateParty_ReturnsEmptyInternalId_AndDoesNotMutate()
+    public async Task UpdateContact_ReturnsEmptyInternalId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
         var handler = new UpdateContactCommandHandler(
@@ -89,7 +89,7 @@ public sealed class ContactsMalformedIdTests
     }
 
     [Fact]
-    public async Task DeleteParty_ReturnsEmptyInternalId_AndDoesNotMutate()
+    public async Task DeleteContact_ReturnsEmptyInternalId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
         var handler = new DeleteContactCommandHandler(
@@ -115,7 +115,7 @@ public sealed class ContactsMalformedIdTests
     // ---- PersonProfile ----
 
     [Fact]
-    public async Task GetPartyPersonById_ReturnsEmptyInternalId_NotThrow()
+    public async Task GetContactPersonById_ReturnsEmptyInternalId_NotThrow()
     {
         var handler = new GetPersonProfileByIdQueryHandler(
             Substitute.For<IPersonProfileRepository>(),
@@ -135,7 +135,7 @@ public sealed class ContactsMalformedIdTests
     }
 
     [Fact]
-    public async Task UpdatePartyPerson_ReturnsEmptyInternalId_AndDoesNotMutate()
+    public async Task UpdateContactPerson_ReturnsEmptyInternalId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
         var handler = new UpdatePersonProfileCommandHandler(
@@ -162,7 +162,7 @@ public sealed class ContactsMalformedIdTests
     }
 
     [Fact]
-    public async Task DeletePartyPerson_ReturnsEmptyInternalId_AndDoesNotMutate()
+    public async Task DeleteContactPerson_ReturnsEmptyInternalId_AndDoesNotMutate()
     {
         var handler = new DeletePersonProfileCommandHandler(
             Substitute.For<IPersonProfileRepository>(),
@@ -186,7 +186,7 @@ public sealed class ContactsMalformedIdTests
     // ---- OrganizationProfile ----
 
     [Fact]
-    public async Task GetPartyOrganizationById_ReturnsEmptyInternalId_NotThrow()
+    public async Task GetContactOrganizationById_ReturnsEmptyInternalId_NotThrow()
     {
         var handler = new GetOrganizationProfileByIdQueryHandler(
             Substitute.For<IOrganizationProfileRepository>(),
@@ -209,7 +209,7 @@ public sealed class ContactsMalformedIdTests
     }
 
     [Fact]
-    public async Task UpdatePartyOrganization_ReturnsEmptyInternalId_AndDoesNotMutate()
+    public async Task UpdateContactOrganization_ReturnsEmptyInternalId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
         var handler = new UpdateOrganizationProfileCommandHandler(
@@ -234,7 +234,7 @@ public sealed class ContactsMalformedIdTests
     }
 
     [Fact]
-    public async Task DeletePartyOrganization_ReturnsEmptyInternalId_AndDoesNotMutate()
+    public async Task DeleteContactOrganization_ReturnsEmptyInternalId_AndDoesNotMutate()
     {
         var handler = new DeleteOrganizationProfileCommandHandler(
             Substitute.For<IOrganizationProfileRepository>(),
@@ -258,7 +258,7 @@ public sealed class ContactsMalformedIdTests
     // ---- ContactRole ----
 
     [Fact]
-    public async Task GetPartyRoleById_ReturnsEmptyId_NotThrow()
+    public async Task GetContactRoleById_ReturnsEmptyId_NotThrow()
     {
         var handler = new GetContactRoleByIdQueryHandler(
             Substitute.For<IContactRoleRepository>(),
@@ -278,7 +278,7 @@ public sealed class ContactsMalformedIdTests
     }
 
     [Fact]
-    public async Task UpdatePartyRole_ReturnsEmptyId_AndDoesNotMutate()
+    public async Task UpdateContactRole_ReturnsEmptyId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
         var handler = new UpdateContactRoleCommandHandler(
@@ -305,7 +305,7 @@ public sealed class ContactsMalformedIdTests
     }
 
     [Fact]
-    public async Task DeletePartyRole_ReturnsEmptyId_AndDoesNotMutate()
+    public async Task DeleteContactRole_ReturnsEmptyId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
         var handler = new DeleteContactRoleCommandHandler(
@@ -330,7 +330,7 @@ public sealed class ContactsMalformedIdTests
     // ---- ContactRelationship ----
 
     [Fact]
-    public async Task GetPartyRelationshipById_ReturnsEmptyId_NotThrow()
+    public async Task GetContactRelationshipById_ReturnsEmptyId_NotThrow()
     {
         var handler = new GetContactRelationshipByIdQueryHandler(
             Substitute.For<IContactRelationshipRepository>(),
@@ -354,7 +354,7 @@ public sealed class ContactsMalformedIdTests
     }
 
     [Fact]
-    public async Task UpdatePartyRelationship_ReturnsEmptyId_AndDoesNotMutate()
+    public async Task UpdateContactRelationship_ReturnsEmptyId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
         var handler = new UpdateContactRelationshipCommandHandler(
@@ -382,7 +382,7 @@ public sealed class ContactsMalformedIdTests
     }
 
     [Fact]
-    public async Task DeletePartyRelationship_ReturnsEmptyId_AndDoesNotMutate()
+    public async Task DeleteContactRelationship_ReturnsEmptyId_AndDoesNotMutate()
     {
         var unitOfWork = Substitute.For<IContactsUnitOfWork>();
         var handler = new DeleteContactRelationshipCommandHandler(

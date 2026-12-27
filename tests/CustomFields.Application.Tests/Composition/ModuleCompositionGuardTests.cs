@@ -28,7 +28,7 @@ namespace CustomFields.Application.Tests.Composition;
 /// does; keeping this class in a different assembly (therefore a different test host process) means the
 /// two cannot race over that variable.
 ///
-/// The three older guards — Identity/CustomFields, ResourceSchedulingBooking/PartyKernel and
+/// The three older guards — Identity/CustomFields, ResourceSchedulingBooking/Contacts and
 /// FacilityOperations/OrganizationCore — still have no equivalent coverage.
 /// </summary>
 public sealed class ModuleCompositionGuardTests

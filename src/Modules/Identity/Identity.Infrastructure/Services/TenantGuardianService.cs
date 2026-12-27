@@ -11,7 +11,7 @@ namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// Guardian service implementation for tenant protection rules.
-/// Provides validation checks and recalculation of last-super-admin flags.
+/// Provides validation checks and recalculation of last-super-user flags.
 /// </summary>
 public partial class TenantGuardianService : ITenantGuardianService
 {
@@ -41,47 +41,47 @@ public partial class TenantGuardianService : ITenantGuardianService
     }
 
     /// <inheritdoc />
-    public async Task<Result> ValidateAdminDeletion(Guid adminId, CancellationToken ct = default)
+    public async Task<Result> ValidateUserDeletion(Guid userId, CancellationToken ct = default)
     {
-        using var rlsScope = BeginGuardianReadScope("TenantGuardianService.ValidateAdminDeletion");
-        var admin = await _db
+        using var rlsScope = BeginGuardianReadScope("TenantGuardianService.ValidateUserDeletion");
+        var user = await _db
             .Users.AsNoTracking()
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
+            .FirstOrDefaultAsync(a => a.Id == userId && !a.IsDeleted, ct);
 
-        if (admin == null)
-            return Error.NotFound("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
+        if (user == null)
+            return Error.NotFound("GUARDIAN_USER_NOT_FOUND", "User not found");
 
-        if (admin.IsProtected)
+        if (user.IsProtected)
         {
             await LogGuardianBlockedAction(
-                AuditEventTypes.GuardianAdminDeleteBlocked,
-                "Admin",
-                adminId,
-                "Protected admin",
-                admin.TenantId,
+                AuditEventTypes.GuardianUserDeleteBlocked,
+                "User",
+                userId,
+                "Protected user",
+                user.TenantId,
                 ct
             );
             return new Error(
-                "GUARDIAN_PROTECTED_ADMIN",
-                "Cannot delete protected super admin. This admin is required for tenant operation.",
+                "GUARDIAN_PROTECTED_USER",
+                "Cannot delete protected super user. This user is required for tenant operation.",
                 ErrorType.Forbidden
             );
         }
 
-        if (admin.IsLastSuperAdminInTenant)
+        if (user.IsLastSuperUserInTenant)
         {
             await LogGuardianBlockedAction(
-                AuditEventTypes.GuardianAdminDeleteBlocked,
-                "Admin",
-                adminId,
-                "Last super admin",
-                admin.TenantId,
+                AuditEventTypes.GuardianUserDeleteBlocked,
+                "User",
+                userId,
+                "Last super user",
+                user.TenantId,
                 ct
             );
             return new Error(
-                "GUARDIAN_LAST_SUPERADMIN",
-                "Cannot delete the last super admin in this tenant. At least one super admin must remain.",
+                "GUARDIAN_LAST_SUPERUSER",
+                "Cannot delete the last super user in this tenant. At least one super user must remain.",
                 ErrorType.Forbidden
             );
         }
@@ -90,51 +90,51 @@ public partial class TenantGuardianService : ITenantGuardianService
     }
 
     /// <inheritdoc />
-    public async Task<Result> ValidateAdminTransfer(
-        Guid adminId,
+    public async Task<Result> ValidateUserTransfer(
+        Guid userId,
         Guid targetTenantId,
         CancellationToken ct = default
     )
     {
-        using var rlsScope = BeginGuardianReadScope("TenantGuardianService.ValidateAdminTransfer");
-        var admin = await _db
+        using var rlsScope = BeginGuardianReadScope("TenantGuardianService.ValidateUserTransfer");
+        var user = await _db
             .Users.AsNoTracking()
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
+            .FirstOrDefaultAsync(a => a.Id == userId && !a.IsDeleted, ct);
 
-        if (admin == null)
-            return Error.NotFound("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
+        if (user == null)
+            return Error.NotFound("GUARDIAN_USER_NOT_FOUND", "User not found");
 
-        if (admin.IsProtected)
+        if (user.IsProtected)
         {
             await LogGuardianBlockedAction(
-                AuditEventTypes.GuardianAdminTransferBlocked,
-                "Admin",
-                adminId,
-                "Protected admin",
-                admin.TenantId,
+                AuditEventTypes.GuardianUserTransferBlocked,
+                "User",
+                userId,
+                "Protected user",
+                user.TenantId,
                 ct
             );
             return new Error(
-                "GUARDIAN_PROTECTED_ADMIN",
-                "Cannot transfer protected super admin",
+                "GUARDIAN_PROTECTED_USER",
+                "Cannot transfer protected super user",
                 ErrorType.Forbidden
             );
         }
 
-        if (admin.IsLastSuperAdminInTenant)
+        if (user.IsLastSuperUserInTenant)
         {
             await LogGuardianBlockedAction(
-                AuditEventTypes.GuardianAdminTransferBlocked,
-                "Admin",
-                adminId,
-                "Last super admin",
-                admin.TenantId,
+                AuditEventTypes.GuardianUserTransferBlocked,
+                "User",
+                userId,
+                "Last super user",
+                user.TenantId,
                 ct
             );
             return new Error(
-                "GUARDIAN_LAST_SUPERADMIN",
-                "Cannot transfer the last super admin out of this tenant",
+                "GUARDIAN_LAST_SUPERUSER",
+                "Cannot transfer the last super user out of this tenant",
                 ErrorType.Forbidden
             );
         }
@@ -143,52 +143,52 @@ public partial class TenantGuardianService : ITenantGuardianService
     }
 
     /// <inheritdoc />
-    public async Task<Result> ValidateAdminRoleRemoval(
-        Guid adminId,
+    public async Task<Result> ValidateUserRoleRemoval(
+        Guid userId,
         Guid roleId,
         CancellationToken ct = default
     )
     {
         using var rlsScope = BeginGuardianReadScope(
-            "TenantGuardianService.ValidateAdminRoleRemoval"
+            "TenantGuardianService.ValidateUserRoleRemoval"
         );
-        var adminInfo = await _db
+        var userInfo = await _db
             .Users.AsNoTracking()
             .IgnoreQueryFilters()
-            .Where(a => a.Id == adminId && !a.IsDeleted)
+            .Where(a => a.Id == userId && !a.IsDeleted)
             .Select(a => new
             {
-                a.IsLastSuperAdminInTenant,
-                HasOtherSuperAdminRole = a.UserRoles.Any(ar =>
+                a.IsLastSuperUserInTenant,
+                HasOtherSuperUserRole = a.UserRoles.Any(ar =>
                     !ar.IsDeleted
                     && ar.RoleId != roleId
                     && ar.Role != null
                     && !ar.Role.IsDeleted
-                    && ar.Role.IsTenantSuperAdmin
+                    && ar.Role.IsTenantSuperUser
                 ),
             })
             .FirstOrDefaultAsync(ct);
 
-        if (adminInfo == null)
-            return Error.NotFound("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
+        if (userInfo == null)
+            return Error.NotFound("GUARDIAN_USER_NOT_FOUND", "User not found");
 
-        var isTenantSuperAdminRole = await _db
+        var isTenantSuperUserRole = await _db
             .Roles.AsNoTracking()
             .IgnoreQueryFilters()
             .Where(r => r.Id == roleId && !r.IsDeleted)
-            .Select(r => (bool?)r.IsTenantSuperAdmin)
+            .Select(r => (bool?)r.IsTenantSuperUser)
             .FirstOrDefaultAsync(ct);
 
-        if (isTenantSuperAdminRole == null)
+        if (isTenantSuperUserRole == null)
             return Error.NotFound("GUARDIAN_ROLE_NOT_FOUND", "Role not found");
 
-        if (!isTenantSuperAdminRole.Value)
+        if (!isTenantSuperUserRole.Value)
             return Result.Success();
 
-        if (!adminInfo.HasOtherSuperAdminRole && adminInfo.IsLastSuperAdminInTenant)
+        if (!userInfo.HasOtherSuperUserRole && userInfo.IsLastSuperUserInTenant)
             return new Error(
-                "GUARDIAN_LAST_SUPERADMIN",
-                "Cannot remove super admin role from the last super admin in tenant",
+                "GUARDIAN_LAST_SUPERUSER",
+                "Cannot remove super user role from the last super user in tenant",
                 ErrorType.Forbidden
             );
 
@@ -196,52 +196,52 @@ public partial class TenantGuardianService : ITenantGuardianService
     }
 
     /// <inheritdoc />
-    public async Task<Result> ValidateAdminDeactivation(
-        Guid adminId,
+    public async Task<Result> ValidateUserDeactivation(
+        Guid userId,
         CancellationToken ct = default
     )
     {
         using var rlsScope = BeginGuardianReadScope(
-            "TenantGuardianService.ValidateAdminDeactivation"
+            "TenantGuardianService.ValidateUserDeactivation"
         );
-        var admin = await _db
+        var user = await _db
             .Users.AsNoTracking()
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
+            .FirstOrDefaultAsync(a => a.Id == userId && !a.IsDeleted, ct);
 
-        if (admin == null)
-            return Error.NotFound("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
+        if (user == null)
+            return Error.NotFound("GUARDIAN_USER_NOT_FOUND", "User not found");
 
-        if (admin.IsProtected)
+        if (user.IsProtected)
         {
             await LogGuardianBlockedAction(
-                AuditEventTypes.GuardianAdminDeactivateBlocked,
-                "Admin",
-                adminId,
-                "Protected admin cannot be deactivated",
-                admin.TenantId,
+                AuditEventTypes.GuardianUserDeactivateBlocked,
+                "User",
+                userId,
+                "Protected user cannot be deactivated",
+                user.TenantId,
                 ct
             );
             return new Error(
-                "GUARDIAN_PROTECTED_ADMIN",
-                "Protected admin cannot be deactivated",
+                "GUARDIAN_PROTECTED_USER",
+                "Protected user cannot be deactivated",
                 ErrorType.Forbidden
             );
         }
 
-        if (admin.IsLastSuperAdminInTenant)
+        if (user.IsLastSuperUserInTenant)
         {
             await LogGuardianBlockedAction(
-                AuditEventTypes.GuardianAdminDeactivateBlocked,
-                "Admin",
-                adminId,
-                "Last super admin",
-                admin.TenantId,
+                AuditEventTypes.GuardianUserDeactivateBlocked,
+                "User",
+                userId,
+                "Last super user",
+                user.TenantId,
                 ct
             );
             return new Error(
-                "GUARDIAN_LAST_SUPERADMIN",
-                "Cannot deactivate the last active super admin in tenant",
+                "GUARDIAN_LAST_SUPERUSER",
+                "Cannot deactivate the last active super user in tenant",
                 ErrorType.Forbidden
             );
         }

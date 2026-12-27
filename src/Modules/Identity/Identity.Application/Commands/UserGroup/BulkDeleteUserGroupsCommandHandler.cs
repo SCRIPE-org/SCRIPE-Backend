@@ -19,8 +19,8 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
     ILocalizer localizer,
-    IUserRepository? adminRepository = null,
-    IAdminPermissionCache? permissionCache = null,
+    IUserRepository? userRepository = null,
+    IUserPermissionCache? permissionCache = null,
     IDataScopeService? dataScopeService = null,
     IRoleRepository? roleRepository = null
 ) : IRequestHandler<BulkDeleteUserGroupsCommand, Result<int>>
@@ -38,7 +38,7 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
 
         if (
             request.CascadeUsers
-            && !currentUser.IsSystemProtectedAdmin
+            && !currentUser.IsSystemProtectedUser
             && !currentUser.HasPermissionForTenant("users.delete", currentUser.TenantId)
         )
             return Error.Forbidden(localizer["authorization.forbidden"]);
@@ -78,14 +78,14 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
                 )
                 : null;
 
-        var affectedAdminIds = new HashSet<Guid>();
+        var affectedUserIds = new HashSet<Guid>();
         var checkedCascadeUsers = new HashSet<Guid>();
         int? callerMinPriority = null;
-        if (request.CascadeUsers && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
+        if (request.CascadeUsers && !AccountScopePolicyHelper.IsSystemProtectedUser(currentUser))
         {
             callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
                 currentUser,
-                adminRepository,
+                userRepository,
                 roleRepository,
                 cancellationToken,
                 failClosedWhenCallerMissing: true
@@ -109,17 +109,17 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
                 return AccountScopePolicyHelper.Forbidden(localizer);
 
             foreach (var member in grp.UserGroupMemberships)
-                affectedAdminIds.Add(member.UserId);
+                affectedUserIds.Add(member.UserId);
 
             if (
                 request.CascadeUsers
-                && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser)
+                && !AccountScopePolicyHelper.IsSystemProtectedUser(currentUser)
             )
             {
                 var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeUsersAsync(
                     grp.UserGroupMemberships,
                     callerMinPriority,
-                    adminRepository,
+                    userRepository,
                     localizer,
                     checkedCascadeUsers,
                     cancellationToken
@@ -136,10 +136,10 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
         );
         if (count > 0 && permissionCache != null)
         {
-            if (affectedAdminIds.Count > 0)
+            if (affectedUserIds.Count > 0)
             {
-                foreach (var aid in affectedAdminIds)
-                    permissionCache.InvalidateAdmin(aid);
+                foreach (var aid in affectedUserIds)
+                    permissionCache.InvalidateUser(aid);
             }
             else
             {

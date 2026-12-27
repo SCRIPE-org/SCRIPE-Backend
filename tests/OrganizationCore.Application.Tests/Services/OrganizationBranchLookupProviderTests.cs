@@ -89,17 +89,17 @@ public class OrganizationBranchLookupProviderTests
         ScopedTo(DataScope.OwnTenant, CallerTenant);
     }
 
-    private OrganizationBranchLookupProvider Provider(bool systemProtectedAdmin = false)
+    private OrganizationBranchLookupProvider Provider(bool systemProtectedUser = false)
     {
-        if (!systemProtectedAdmin)
+        if (!systemProtectedUser)
         {
             return new(_branches, _restrictedFields, _currentUser, _scopeResolver);
         }
 
-        var admin = Substitute.For<ICurrentUser>();
-        admin.IsAuthenticated.Returns(true);
-        admin.IsSystemProtectedAdmin.Returns(true);
-        return new(_branches, _restrictedFields, admin, _scopeResolver);
+        var user = Substitute.For<ICurrentUser>();
+        user.IsAuthenticated.Returns(true);
+        user.IsSystemProtectedUser.Returns(true);
+        return new(_branches, _restrictedFields, user, _scopeResolver);
     }
 
     private void Restrict(params string[] fields) =>
@@ -131,7 +131,7 @@ public class OrganizationBranchLookupProviderTests
     private void ScopedToPlatform()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _dataScope
             .GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(DataScope.AllTenants);
@@ -417,7 +417,7 @@ public class OrganizationBranchLookupProviderTests
     {
         // BusinessUnitId is a raw foreign key, not a label. CreatedBy and ModifiedBy are person ids
         // wearing a structure's clothes -- BranchResponse exposes the timestamps and deliberately not
-        // the actors -- so a picker over branches must not become a way to learn who administers them.
+        // the actors -- so a picker over branches must not become a way to learn who useristers them.
         var branch = MakeBranch("Main", "Africa/Cairo");
         branch.CreatedBy = Guid.NewGuid();
         branch.ModifiedBy = Guid.NewGuid();
@@ -506,7 +506,7 @@ public class OrganizationBranchLookupProviderTests
             )
             .Returns(branch);
 
-        var row = await Provider(systemProtectedAdmin: true)
+        var row = await Provider(systemProtectedUser: true)
             .ResolveAsync(BranchKey, branch.Id, EntityLookupScope.PlatformWide, default);
 
         row!.TenantId.Should().BeNull();

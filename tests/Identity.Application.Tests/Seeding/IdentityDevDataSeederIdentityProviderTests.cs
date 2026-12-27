@@ -68,7 +68,7 @@ public sealed class IdentityDevDataSeederIdentityProviderTests
         falconEntra.Protocol.Should().Be("oidc");
         falconEntra.ButtonLabel.Should().Be("Sign in with Falcons SSO");
         falconEntra.ButtonColor.Should().Be("#E5A93C");
-        falconEntra.EnabledForAdmins.Should().BeTrue();
+        falconEntra.EnabledForOperationalUsers.Should().BeTrue();
         falconEntra.EnabledForCustomerAccounts.Should().BeTrue();
         falconEntra.IsActive.Should().BeTrue();
         falconEntra.ClientSecretEncrypted.Should().Be("enc:dev-falcon-entra-client-secret");
@@ -79,7 +79,7 @@ public sealed class IdentityDevDataSeederIdentityProviderTests
         acfcSaml.Protocol.Should().Be("saml");
         acfcSaml.ButtonLabel.Should().Be("Sign in with ACFC SAML ID");
         acfcSaml.ButtonColor.Should().Be("#FACC15");
-        acfcSaml.EnabledForAdmins.Should().BeTrue();
+        acfcSaml.EnabledForOperationalUsers.Should().BeTrue();
         acfcSaml.EnabledForCustomerAccounts.Should().BeTrue();
         acfcSaml.IsActive.Should().BeTrue();
         acfcSaml.SamlIdpEntityId.Should().NotBeNullOrWhiteSpace();
@@ -91,49 +91,49 @@ public sealed class IdentityDevDataSeederIdentityProviderTests
         cert.Should().NotBeNull();
         cert!.Dispose();
 
-        // Verify GetEnabledForAdminsAsync / GetEnabledForCustomerAccountsAsync respect modes & active filters.
+        // Verify GetEnabledForOperationalUsersAsync / GetEnabledForCustomerAccountsAsync respect modes & active filters.
         var idpRepo = new IdentityProviderRepository(verifyCtx);
 
-        var falconAdmins = await idpRepo.GetEnabledForAdminsAsync(
-            DevSeedConstants.FalconTenantId,
-            "custom"
-        );
-        falconAdmins.Select(p => p.Slug).Should().BeEquivalentTo(["falcon-entra"]);
-
-        var falconUsers = await idpRepo.GetEnabledForCustomerAccountsAsync(
+        var falconUsers = await idpRepo.GetEnabledForOperationalUsersAsync(
             DevSeedConstants.FalconTenantId,
             "custom"
         );
         falconUsers.Select(p => p.Slug).Should().BeEquivalentTo(["falcon-entra"]);
 
-        var acfcAdmins = await idpRepo.GetEnabledForAdminsAsync(
+        var falconCustomerAccounts = await idpRepo.GetEnabledForCustomerAccountsAsync(
+            DevSeedConstants.FalconTenantId,
+            "custom"
+        );
+        falconCustomerAccounts.Select(p => p.Slug).Should().BeEquivalentTo(["falcon-entra"]);
+
+        var acfcUsers = await idpRepo.GetEnabledForOperationalUsersAsync(
             DevSeedConstants.ArabContractorsTenantId,
             "inherit"
         );
-        acfcAdmins
+        acfcUsers
             .Select(p => p.Slug)
             .Should()
             .BeEquivalentTo(["google", "microsoft", "acfc-saml"]);
 
-        var acfcUsers = await idpRepo.GetEnabledForCustomerAccountsAsync(
+        var acfcCustomerAccounts = await idpRepo.GetEnabledForCustomerAccountsAsync(
             DevSeedConstants.ArabContractorsTenantId,
             "inherit"
         );
-        acfcUsers.Select(p => p.Slug).Should().BeEquivalentTo(["google", "microsoft", "acfc-saml"]);
+        acfcCustomerAccounts.Select(p => p.Slug).Should().BeEquivalentTo(["google", "microsoft", "acfc-saml"]);
 
-        var ahlyAdmins = await idpRepo.GetEnabledForAdminsAsync(
+        var ahlyUsers = await idpRepo.GetEnabledForOperationalUsersAsync(
             DevSeedConstants.AhlyTenantId,
             "inherit"
         );
-        ahlyAdmins
+        ahlyUsers
             .Select(p => p.Slug)
             .Should()
             .BeEquivalentTo(["google", "microsoft", "ahly-okta"]);
 
-        var cityAdmins = await idpRepo.GetEnabledForAdminsAsync(
+        var cityUsers = await idpRepo.GetEnabledForOperationalUsersAsync(
             DevSeedConstants.CityTenantId,
             "inherit"
         );
-        cityAdmins.Select(p => p.Slug).Should().BeEquivalentTo(["google", "microsoft"]);
+        cityUsers.Select(p => p.Slug).Should().BeEquivalentTo(["google", "microsoft"]);
     }
 }

@@ -147,10 +147,10 @@ public sealed partial class SamlClientController
         var pendingExternalLink =
             isLink
             && result.DeferExternalLinkCommit
-            && result.ExpectedLinkAdminId.HasValue
+            && result.ExpectedLinkUserId.HasValue
             && result.RawIdentityProviderId.HasValue
                 ? new ExternalAuthPendingLinkData(
-                    result.ExpectedLinkAdminId.Value,
+                    result.ExpectedLinkUserId.Value,
                     result.RawIdentityProviderId.Value,
                     result.ProviderName ?? string.Empty,
                     result.ProviderKey ?? string.Empty,
@@ -174,7 +174,7 @@ public sealed partial class SamlClientController
                 TargetTenantCode = result.TargetTenantCode ?? ticket.TargetTenantCode,
                 StaySignedIn = isLink ? false : result.StaySignedIn || ticket.StaySignedIn,
                 PrincipalType = result.Type,
-                ExpectedLinkAdminId = isLink ? ticket.LinkAdminId : null,
+                ExpectedLinkUserId = isLink ? ticket.LinkUserId : null,
                 Linked = isLink,
                 PendingExternalLink = pendingExternalLink,
                 ProviderName = result.ProviderName,

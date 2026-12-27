@@ -33,7 +33,7 @@ namespace Identity.Application.Tests.Security;
 
 /// <summary>
 /// Security regression tests covering invitation-only onboarding (<c>PWD-01</c>),
-/// single-admin reset token binding (<c>PWD-02</c>), <c>SsoOnly</c> &amp; audited break-glass
+/// single-user reset token binding (<c>PWD-02</c>), <c>SsoOnly</c> &amp; audited break-glass
 /// policy enforcement (<c>PWD-03</c>), unactivated disclosure removal (<c>PWD-04</c>),
 /// constant-time dummy verification (<c>PWD-06</c>), signup cooldown parity (<c>SIGNUP-ORACLE-01</c>),
 /// and bootstrap breached-password rejection (<c>CRED-02</c>).
@@ -91,12 +91,12 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
     }
 
     [Fact]
-    public async Task AdminResetWithOtp_ShouldBindStrictlyToTargetAdminId_EvenWhenSameEmailSharesTenantOrAnotherAdmin()
+    public async Task UserResetWithOtp_ShouldBindStrictlyToTargetUserId_EvenWhenSameEmailSharesTenantOrAnotherUser()
     {
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
-        var targetAdminId = Guid.NewGuid();
-        var otherAdminId = Guid.NewGuid();
+        var targetUserId = Guid.NewGuid();
+        var otherUserId = Guid.NewGuid();
         var l = CreateLocalizer();
 
         var enc = Substitute.For<IIdEncryptionService>();
@@ -104,10 +104,10 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         enc.Encrypt(tenantB).Returns("enc-b");
         enc.TryDecrypt("enc-b").Returns(tenantB);
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        var targetAdmin = new User
+        var userRepo = Substitute.For<IUserRepository>();
+        var targetUser = new User
         {
-            Id = targetAdminId,
+            Id = targetUserId,
             TenantId = tenantA,
             Username = "alice-a",
             Email = "alice@example.test",
@@ -121,9 +121,9 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
                 IsActive = true,
             },
         };
-        var siblingAdmin = new User
+        var siblingUser = new User
         {
-            Id = otherAdminId,
+            Id = otherUserId,
             TenantId = tenantB,
             Username = "alice-b",
             Email = "alice@example.test",
@@ -137,14 +137,14 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
                 IsActive = true,
             },
         };
-        adminRepo
+        userRepo
             .FindByEmailAcrossTenantsAsync("alice@example.test", Arg.Any<CancellationToken>())
-            .Returns([targetAdmin, siblingAdmin]);
-        adminRepo
+            .Returns([targetUser, siblingUser]);
+        userRepo
             .GetAllByEmailForPasswordResetAsync("alice@example.test", Arg.Any<CancellationToken>())
-            .Returns([targetAdmin, siblingAdmin]);
+            .Returns([targetUser, siblingUser]);
 
-        var rawToken = "secret-admin-reset-token-123";
+        var rawToken = "secret-user-reset-token-123";
         var tokenHash = PasswordRecoveryHelpers.ComputeLowerSha256Hex(rawToken);
         var tokenEntity = new PasswordResetToken
         {
@@ -153,11 +153,11 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             TokenHash = tokenHash,
             Purpose = PasswordResetToken.PurposeMagicLink,
             ScopedTenantId = tenantA,
-            TargetUserId = targetAdminId,
+            TargetUserId = targetUserId,
             AllowedTenantIdsJson = "[\"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\"]",
             ExpiresAt = DateTime.UtcNow.AddMinutes(30),
         };
-        // Include tenantA + tenantB in AllowedTenantIdsJson to prove TargetAdminId alone still binds tightly
+        // Include tenantA + tenantB in AllowedTenantIdsJson to prove TargetUserId alone still binds tightly
         tokenEntity.AllowedTenantIdsJson = System.Text.Json.JsonSerializer.Serialize(
             new[] { tenantA.ToString("D"), tenantB.ToString("D") }
         );
@@ -183,7 +183,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var verifyHandler = new UserVerifyResetOtpCommandHandler(
             Substitute.For<IOtpService>(),
-            adminRepo,
+            userRepo,
             resetTokenRepo,
             CreateHybridPolicyService(),
             enc,
@@ -202,7 +202,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
 
         var completeHandler = new UserResetPasswordWithOtpCommandHandler(
             Substitute.For<IOtpService>(),
-            adminRepo,
+            userRepo,
             resetTokenRepo,
             Substitute.For<IPasswordMutationService>(),
             uow,
@@ -262,7 +262,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
 
         var idpRepo = Substitute.For<IIdentityProviderRepository>();
         idpRepo
-            .GetEnabledForAdminsAsync(tenantId, "inherit", Arg.Any<CancellationToken>())
+            .GetEnabledForOperationalUsersAsync(tenantId, "inherit", Arg.Any<CancellationToken>())
             .Returns([]);
         idpRepo
             .GetEnabledForCustomerAccountsAsync(tenantId, "inherit", Arg.Any<CancellationToken>())
@@ -318,13 +318,13 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         blocked.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
 
         idpRepo
-            .GetEnabledForAdminsAsync(tenantId, "inherit", Arg.Any<CancellationToken>())
+            .GetEnabledForOperationalUsersAsync(tenantId, "inherit", Arg.Any<CancellationToken>())
             .Returns([
                 new IdentityProvider
                 {
                     Name = "Okta",
                     Slug = "okta",
-                    EnabledForAdmins = true,
+                    EnabledForOperationalUsers = true,
                 },
             ]);
 
@@ -343,7 +343,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
     }
 
     [Fact]
-    public async Task AdminLogin_ShouldRejectUnactivatedWithoutDisclosure_RunDummyVerify_AndEnforceSsoOnlyWithBreakGlass()
+    public async Task UserLogin_ShouldRejectUnactivatedWithoutDisclosure_RunDummyVerify_AndEnforceSsoOnlyWithBreakGlass()
     {
         var tenantId = Guid.NewGuid();
         var l = CreateLocalizer();
@@ -352,13 +352,13 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
 
         var setupService = Substitute.For<IAccountSetupService>();
         var audit = Substitute.For<IAuditService>();
-        var adminRepo = Substitute.For<IUserRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-tenant").Returns(tenantId);
 
-        var unactivatedAdmin = new User
+        var unactivatedUser = new User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -380,18 +380,18 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
                 },
             },
         };
-        adminRepo
+        userRepo
             .GetByIdentifierForLoginAsync("pending_admin", tenantId, Arg.Any<CancellationToken>())
-            .Returns(unactivatedAdmin);
+            .Returns(unactivatedUser);
 
         var handler = new UserLoginCommandHandler(
-            adminRepo,
+            userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
             hasher,
             uow,
             Substitute.For<IUserSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             enc,
             Microsoft.Extensions.Options.Options.Create(new SecurityOptions()),
             audit,
@@ -435,7 +435,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
                 AllowOwnerBreakGlassLocalLogin = true,
             },
         };
-        var staffAdmin = new User
+        var staffUser = new User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -445,13 +445,13 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             IsActive = true,
             IsAccountActivated = true,
             IsProtected = false,
-            IsSuperAdmin = false,
-            IsLastSuperAdminInTenant = false,
+            IsSuperUser = false,
+            IsLastSuperUserInTenant = false,
             Tenant = ssoTenant,
         };
-        adminRepo
+        userRepo
             .GetByIdentifierForLoginAsync("staff", tenantId, Arg.Any<CancellationToken>())
-            .Returns(staffAdmin);
+            .Returns(staffUser);
 
         var staffBreakGlassRes = await handler.Handle(
             new UserLoginCommand(
@@ -474,7 +474,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
                 Arg.Any<CancellationToken>()
             );
 
-        var ownerAdmin = new User
+        var ownerUser = new User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -486,13 +486,13 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             IsProtected = true,
             Tenant = ssoTenant,
         };
-        adminRepo
+        userRepo
             .GetByIdentifierForLoginAsync("owner", tenantId, Arg.Any<CancellationToken>())
-            .Returns(ownerAdmin);
+            .Returns(ownerUser);
         hasher.Verify("Owner#Pass123", "owner-hash").Returns(true);
         var expectedTokens = new TokenResponse("jwt", "rt", DateTime.UtcNow.AddMinutes(30));
         sessionIssuer
-            .IssueAdminSessionAsync(
+            .IssueUserSessionAsync(
                 Arg.Any<UserSessionIssueRequest>(),
                 Arg.Any<CancellationToken>()
             )
@@ -669,7 +669,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         Action act = () =>
             BootstrapCredentialPolicy.ValidateBootstrapPasswordComplexity(
                 "Password1234!",
-                "system super admin"
+                "system super user"
             );
         act.Should().Throw<InvalidOperationException>().WithMessage("*breached*");
     }

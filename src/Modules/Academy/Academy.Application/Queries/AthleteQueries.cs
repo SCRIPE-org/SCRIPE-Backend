@@ -77,14 +77,14 @@ public sealed class GetAthletesQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<IReadOnlyList<AthleteDto>>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
         }
 
-        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedAdmin)
+        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(
@@ -110,7 +110,7 @@ public sealed class GetAthletesQueryHandler
         {
             athletes = athletes.Where(a => a.PrimaryBranchId == request.BranchId.Value).ToList();
         }
-        else if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
+        else if (!_currentUser.IsSystemProtectedUser && _scopeResolver != null)
         {
             var distinctBranches = athletes
                 .Where(a => a.PrimaryBranchId.HasValue)
@@ -387,9 +387,9 @@ public sealed class GetAthletesQueryHandler
 
         return new AthleteDto(
             athlete.Id,
-            athlete.PartyId,
+            athlete.ContactId,
             athlete.AthleteProfileId,
-            athlete.GuardianPartyId,
+            athlete.GuardianContactId,
             athlete.PrimaryBranchId,
             athlete.MembershipNumber,
             isMinor ? null : athlete.PhoneNumber,
@@ -466,7 +466,7 @@ public sealed class GetAthleteByIdQueryHandler
         }
 
         var tenantId = _currentUser.TenantId.Value;
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<AthleteDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
@@ -491,7 +491,7 @@ public sealed class GetAthleteByIdQueryHandler
             return Result.Failure<AthleteDto>(Error.NotFound("Athlete not found."));
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin && !isAssignedCoach)
+        if (!_currentUser.IsSystemProtectedUser && !isAssignedCoach)
         {
             if (athlete.PrimaryBranchId.HasValue)
             {
@@ -551,9 +551,9 @@ public sealed class GetAthleteByIdQueryHandler
 
         var dto = new AthleteDto(
             athlete.Id,
-            athlete.PartyId,
+            athlete.ContactId,
             athlete.AthleteProfileId,
-            athlete.GuardianPartyId,
+            athlete.GuardianContactId,
             athlete.PrimaryBranchId,
             athlete.MembershipNumber,
             isMinor ? null : athlete.PhoneNumber,
@@ -789,7 +789,7 @@ public sealed class GetAthleteQrQueryHandler
             return Result.Failure<AthleteQrDto>(Error.NotFound("Athlete not found."));
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin && !isAssignedCoach)
+        if (!_currentUser.IsSystemProtectedUser && !isAssignedCoach)
         {
             if (athlete.PrimaryBranchId.HasValue)
             {
@@ -873,14 +873,14 @@ public sealed class SearchGuardiansQueryHandler
         }
 
         var tenantId = _currentUser.TenantId.Value;
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<IReadOnlyList<GuardianSummaryDto>>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
         }
 
-        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedAdmin)
+        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(
@@ -898,7 +898,7 @@ public sealed class SearchGuardiansQueryHandler
         }
 
         var athletes = await _athleteRepository.FindAsync(
-            a => a.TenantId == tenantId && !a.IsDeleted && a.GuardianPartyId != null,
+            a => a.TenantId == tenantId && !a.IsDeleted && a.GuardianContactId != null,
             ct
         );
 
@@ -906,7 +906,7 @@ public sealed class SearchGuardiansQueryHandler
         {
             athletes = athletes.Where(a => a.PrimaryBranchId == request.BranchId.Value).ToList();
         }
-        else if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
+        else if (!_currentUser.IsSystemProtectedUser && _scopeResolver != null)
         {
             var distinctBranches = athletes
                 .Where(a => a.PrimaryBranchId.HasValue)
@@ -994,7 +994,7 @@ public sealed class SearchGuardiansQueryHandler
         }
 
         var grouped = athletes
-            .GroupBy(a => a.GuardianPartyId!.Value)
+            .GroupBy(a => a.GuardianContactId!.Value)
             .Select(g =>
             {
                 var first = g.First();

@@ -4,11 +4,11 @@ using Identity.Domain.Entities;
 namespace Identity.Infrastructure.DataExchange;
 
 /// <summary>
-/// Administrator creation mutation routine for <see cref="UserDataExchangeProvider"/>.
+/// Operator creation mutation routine for <see cref="UserDataExchangeProvider"/>.
 /// </summary>
 public sealed partial class UserDataExchangeProvider
 {
-    private async Task<DataExchangeRowOutcome> CreateAdminFromRowAsync(
+    private async Task<DataExchangeRowOutcome> CreateUserFromRowAsync(
         DataExchangeRowPayload row,
         DataExchangeExecutionContext context,
         string? fullUsername,
@@ -18,12 +18,12 @@ public sealed partial class UserDataExchangeProvider
         bool? parsedAvailable,
         IReadOnlyCollection<Guid> resolvedRoleIds,
         IReadOnlyCollection<Guid> resolvedGroupIds,
-        ICollection<CollidingAdminProjection> collidingAdmins,
+        ICollection<CollidingUserProjection> collidingUsers,
         IDictionary<string, global::Identity.Domain.Entities.User> byEmail,
         IDictionary<string, global::Identity.Domain.Entities.User> byUsername,
         ICollection<DataExchangeGeneratedCredential> credentials,
         ICollection<(
-            Guid AdminId,
+            Guid UserId,
             string Email,
             string Username,
             string RawToken
@@ -39,12 +39,12 @@ public sealed partial class UserDataExchangeProvider
                 row.ExternalKey,
                 "REQUIRED_FIELD",
                 "Username",
-                "Username and Email are required for admin creation."
+                "Username and Email are required for user creation."
             );
 
         // Guard against soft-deleted or cross-tenant unique index collisions before SaveChangesAsync
         if (
-            collidingAdmins.Any(c =>
+            collidingUsers.Any(c =>
                 string.Equals(c.Username, fullUsername, StringComparison.OrdinalIgnoreCase)
                 || (
                     c.TenantId == context.TenantId
@@ -61,7 +61,7 @@ public sealed partial class UserDataExchangeProvider
                 row.ExternalKey,
                 "UNIQUE_CONSTRAINT_UNAVAILABLE",
                 "Username",
-                "An administrator with this username or email already exists (including archived records)."
+                "An operator with this username or email already exists (including archived records)."
             );
         }
 
@@ -106,7 +106,7 @@ public sealed partial class UserDataExchangeProvider
             }
         }
 
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = context.TenantId,
@@ -123,7 +123,7 @@ public sealed partial class UserDataExchangeProvider
             IsAvailableForOperations = parsedAvailable ?? true,
             Notes = IdentityDataExchangeHelpers.GetValue(row.Values, "Notes"),
             IsActive = parsedActive ?? true,
-            IsSuperAdmin = false,
+            IsSuperUser = false,
             IsProtected = false,
             IsAccountActivated = isAccountActivated,
             MustChangePassword = mustChangePassword,
@@ -135,11 +135,11 @@ public sealed partial class UserDataExchangeProvider
 
         foreach (var roleId in resolvedRoleIds.Distinct())
         {
-            admin.UserRoles.Add(
+            user.UserRoles.Add(
                 new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    UserId = admin.Id,
+                    UserId = user.Id,
                     RoleId = roleId,
                     TenantId = context.TenantId,
                     InheritToChildren = true,
@@ -151,11 +151,11 @@ public sealed partial class UserDataExchangeProvider
 
         foreach (var groupId in resolvedGroupIds)
         {
-            admin.UserGroupMemberships.Add(
+            user.UserGroupMemberships.Add(
                 new UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
-                    UserId = admin.Id,
+                    UserId = user.Id,
                     UserGroupId = groupId,
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,
@@ -164,12 +164,12 @@ public sealed partial class UserDataExchangeProvider
             );
         }
 
-        await db.Users.AddAsync(admin, context.CancellationToken);
-        byEmail[email] = admin;
-        byUsername[fullUsername.ToLowerInvariant()] = admin;
-        collidingAdmins.Add(
-            new CollidingAdminProjection(
-                admin.Id,
+        await db.Users.AddAsync(user, context.CancellationToken);
+        byEmail[email] = user;
+        byUsername[fullUsername.ToLowerInvariant()] = user;
+        collidingUsers.Add(
+            new CollidingUserProjection(
+                user.Id,
                 context.TenantId,
                 false,
                 fullUsername.ToLowerInvariant(),
@@ -182,13 +182,13 @@ public sealed partial class UserDataExchangeProvider
             && rawSetupToken is not null
         )
         {
-            pendingInviteEmails.Add((admin.Id, email, fullUsername, rawSetupToken));
+            pendingInviteEmails.Add((user.Id, email, fullUsername, rawSetupToken));
         }
 
         return new DataExchangeRowOutcome(
             row.RowNumber,
             true,
-            admin.Id,
+            user.Id,
             true,
             row.ExternalKey,
             null,

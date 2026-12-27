@@ -12,7 +12,7 @@ using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Final principal dispatch, legacy non-unified user session issuance, and login-attempt auditing helpers
+/// Final principal dispatch, legacy non-unified customer account session issuance, and login-attempt auditing helpers
 /// for <see cref="AuthenticateExternalSamlUserCommandHandler"/>.
 /// </summary>
 public sealed partial class AuthenticateExternalSamlUserCommandHandler
@@ -21,29 +21,29 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         IdentityProviderEntity provider,
         AuthenticateExternalSamlUserCommand request,
         string? email,
-        Guid? adminId,
         Guid? userId,
+        Guid? customerAccountId,
         ExternalLogin? matchedLogin,
         bool needsLink,
         CancellationToken ct
     )
     {
-        if (adminId.HasValue)
+        if (userId.HasValue)
         {
-            if (!provider.EnabledForAdmins)
+            if (!provider.EnabledForOperationalUsers)
             {
                 return Result.Failure<SamlAuthResult>(
                     Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
                 );
             }
 
-            var resolvedAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(adminId.Value, ct);
-            if (resolvedAdmin is not null)
+            var resolvedUser = await _userRepository.GetByIdIgnoreFiltersAsync(userId.Value, ct);
+            if (resolvedUser is not null)
             {
                 if (
                     provider.TenantId.HasValue
                     && !needsLink
-                    && resolvedAdmin.TenantId != provider.TenantId
+                    && resolvedUser.TenantId != provider.TenantId
                 )
                 {
                     return Result.Failure<SamlAuthResult>(
@@ -57,12 +57,12 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 if (
                     (
                         request.TargetTenantId.HasValue
-                        && resolvedAdmin.TenantId != request.TargetTenantId.Value
+                        && resolvedUser.TenantId != request.TargetTenantId.Value
                     )
                     || !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
                         provider.TenantId,
-                        resolvedAdmin.TenantId,
-                        resolvedAdmin.Tenant,
+                        resolvedUser.TenantId,
+                        resolvedUser.Tenant,
                         _tenantRepository,
                         ct,
                         provider.Slug,
@@ -76,25 +76,25 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 }
             }
 
-            var adminOutcome = await AuthenticateAdminAsync(
+            var userOutcome = await AuthenticateUserAsync(
                 provider,
                 request,
                 email,
-                adminId.Value,
+                userId.Value,
                 matchedLogin,
                 needsLink,
                 ct,
-                resolvedAdmin
+                resolvedUser
             );
             await BindTwoFactorReturnContextIfNeededAsync(
-                adminOutcome,
+                userOutcome,
                 request.BrowserBindingHash,
                 ct
             );
-            return adminOutcome;
+            return userOutcome;
         }
 
-        if (userId.HasValue)
+        if (customerAccountId.HasValue)
         {
             if (!provider.EnabledForCustomerAccounts)
             {
@@ -103,21 +103,21 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 );
             }
 
-            var userOutcome = await AuthenticateCustomerAccountAsync(
+            var customerAccountOutcome = await AuthenticateCustomerAccountAsync(
                 provider,
                 request,
                 email,
-                userId.Value,
+                customerAccountId.Value,
                 matchedLogin,
                 needsLink,
                 ct
             );
             await BindTwoFactorReturnContextIfNeededAsync(
-                userOutcome,
+                customerAccountOutcome,
                 request.BrowserBindingHash,
                 ct
             );
-            return userOutcome;
+            return customerAccountOutcome;
         }
 
         return Result.Failure<SamlAuthResult>(
@@ -154,14 +154,14 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     private async Task<SamlAuthResult> CompleteLegacySamlCustomerAccountSessionAsync(
         IdentityProviderEntity provider,
         AuthenticateExternalSamlUserCommand request,
-        CustomerAccountEntity user,
+        CustomerAccountEntity customerAccount,
         ExternalLogin? matchedLogin,
         bool needsLink,
         DateTime now,
         CancellationToken ct
     )
     {
-        if (user.IsTwoFactorEnabled && !(provider.TrustIdpMfa || request.MfaSatisfied))
+        if (customerAccount.IsTwoFactorEnabled && !(provider.TrustIdpMfa || request.MfaSatisfied))
         {
             if (needsLink)
                 await _unitOfWork.SaveChangesAsync(ct);
@@ -169,7 +169,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 await _externalLoginRepository.MarkUsedAsync(matchedLogin.Id, provider.Id, now, ct);
 
             var pendingToken = await _twoFactorTickets.IssueForCustomerAccountAsync(
-                user.Id,
+                customerAccount.Id,
                 TwoFactorSource,
                 staySignedIn: request.StaySignedIn,
                 ct
@@ -189,9 +189,9 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         }
 
         var accessToken = _jwtService.GenerateCustomerAccountToken(
-            user.Id,
-            user.Username,
-            user.TenantId
+            customerAccount.Id,
+            customerAccount.Username,
+            customerAccount.TenantId
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
@@ -199,8 +199,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                CustomerAccountId = user.Id,
-                TenantId = user.TenantId,
+                CustomerAccountId = customerAccount.Id,
+                TenantId = customerAccount.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
                 ExpiresAt = now.AddDays(7),
@@ -210,13 +210,13 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             ct
         );
 
-        user.LastLoginAt = now;
+        customerAccount.LastLoginAt = now;
         await _unitOfWork.SaveChangesAsync(ct);
 
         if (!needsLink && matchedLogin is not null)
             await _externalLoginRepository.MarkUsedAsync(matchedLogin.Id, provider.Id, now, ct);
 
-        await TryLogSamlCustomerAccountAttemptAsync(user.Username, true, $"SAML ({provider.Name})");
+        await TryLogSamlCustomerAccountAttemptAsync(customerAccount.Username, true, $"SAML ({provider.Name})");
 
         return new SamlAuthResult(
             AccessToken: accessToken,
@@ -255,8 +255,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         IdentityProviderEntity provider,
         AuthenticateExternalSamlUserCommand request,
         string? email,
-        Guid? adminId,
-        Guid? userId
+        Guid? userId,
+        Guid? customerAccountId
     )
     {
         var now = DateTime.UtcNow;
@@ -268,8 +268,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             ProviderKey = request.Subject,
             Email = email,
             DisplayName = string.IsNullOrWhiteSpace(request.Name) ? null : request.Name,
-            UserId = adminId,
-            CustomerAccountId = userId,
+            UserId = userId,
+            CustomerAccountId = customerAccountId,
             LinkedAt = now,
             LastUsedAt = now,
         };

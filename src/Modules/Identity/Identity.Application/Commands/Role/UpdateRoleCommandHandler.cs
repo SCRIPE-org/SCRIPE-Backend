@@ -15,32 +15,32 @@ namespace Identity.Application.Commands.Role;
 public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand, Result>
 {
     private readonly IRoleRepository _roleRepository;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly LandingTargetValidator? _landingTargetValidator;
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserPermissionCache? _permissionCache;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateRoleCommandHandler"/>.
     /// </summary>
     public UpdateRoleCommandHandler(
         IRoleRepository roleRepository,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
         ILocalizer localizer,
         LandingTargetValidator? landingTargetValidator = null,
-        IAdminPermissionCache? permissionCache = null
+        IUserPermissionCache? permissionCache = null
     )
     {
         _roleRepository = roleRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
@@ -100,7 +100,7 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
         // Priority validation: non-protected users cannot claim reserved priority <= 0,
         // modify a role at or above their own best priority, or raise a role above their own priority.
         var priorityResult = await RolePriorityPolicyHelper.ValidateRequestedPriorityAsync(
-            _adminRepository,
+            _userRepository,
             _roleRepository,
             _currentUser,
             request.Priority,

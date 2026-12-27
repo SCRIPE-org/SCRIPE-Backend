@@ -20,22 +20,22 @@ public sealed class ContactProfileAuthorizationRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetContactProfileByIdQueryHandler),
-        "person-profiles.view scoped to the Party tenant is required before reading a Person profile"
+        "person-profiles.view scoped to the Contact tenant is required before reading a Person profile"
     )]
     public async Task PersonProfile_ShouldRefuse_WhenTypedTenantPermissionIsMissing()
     {
         var tenantId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(tenantId)
             .WithPermissions("contacts.view", "organization-profiles.view");
-        var parties = PartyRepositoryFor(partyId, tenantId);
+        var contacts = ContactRepositoryFor(contactId, tenantId);
         var people = Substitute.For<IPersonProfileRepository>();
-        var handler = CreateHandler(caller, parties, people);
+        var handler = CreateHandler(caller, contacts, people);
 
         var result = await handler.Handle(
-            new GetContactProfileByIdQuery(partyId),
+            new GetContactProfileByIdQuery(contactId),
             CancellationToken.None
         );
 
@@ -50,45 +50,45 @@ public sealed class ContactProfileAuthorizationRefusalTests
     public async Task PersonProfile_ShouldPassTypedPermissionGate_WhenPermissionIsGranted()
     {
         var tenantId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var contactId = Guid.NewGuid();
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(tenantId)
             .WithPermissions("contacts.view", "person-profiles.view");
-        var parties = PartyRepositoryFor(partyId, tenantId);
+        var contacts = ContactRepositoryFor(contactId, tenantId);
         var people = Substitute.For<IPersonProfileRepository>();
-        var handler = CreateHandler(caller, parties, people);
+        var handler = CreateHandler(caller, contacts, people);
 
         var result = await handler.Handle(
-            new GetContactProfileByIdQuery(partyId),
+            new GetContactProfileByIdQuery(contactId),
             CancellationToken.None
         );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await people.Received(1).GetByContactIdAsync(partyId, Arg.Any<CancellationToken>());
+        await people.Received(1).GetByContactIdAsync(contactId, Arg.Any<CancellationToken>());
     }
 
-    private static IContactRepository PartyRepositoryFor(Guid partyId, Guid tenantId)
+    private static IContactRepository ContactRepositoryFor(Guid contactId, Guid tenantId)
     {
-        var parties = Substitute.For<IContactRepository>();
-        parties
-            .GetByIdAsync(partyId, Arg.Any<CancellationToken>())
+        var contacts = Substitute.For<IContactRepository>();
+        contacts
+            .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns(
                 new Contact
                 {
-                    Id = partyId,
+                    Id = contactId,
                     TenantId = tenantId,
                     Type = ContactType.Person,
                     DisplayName = "Test person",
                 }
             );
-        return parties;
+        return contacts;
     }
 
     private static GetContactProfileByIdQueryHandler CreateHandler(
         ICurrentUser caller,
-        IContactRepository parties,
+        IContactRepository contacts,
         IPersonProfileRepository people
     )
     {
@@ -98,7 +98,7 @@ public sealed class ContactProfileAuthorizationRefusalTests
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         return new(
-            parties,
+            contacts,
             people,
             Substitute.For<IOrganizationProfileRepository>(),
             new FakeIdEncryptionService(),

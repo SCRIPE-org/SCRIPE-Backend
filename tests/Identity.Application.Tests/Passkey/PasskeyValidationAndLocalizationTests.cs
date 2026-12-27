@@ -31,7 +31,7 @@ namespace Identity.Application.Tests.Passkey;
 public sealed class PasskeyValidationAndLocalizationTests
 {
     [Fact]
-    public void AdminPasskeyAndDtos_ShouldEnforce200CharDeviceNameMaxLength()
+    public void UserPasskeyAndDtos_ShouldEnforce200CharDeviceNameMaxLength()
     {
         typeof(UserPasskey)
             .GetProperty(nameof(UserPasskey.DeviceName))!
@@ -122,7 +122,7 @@ public sealed class PasskeyValidationAndLocalizationTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns((Guid?)null);
-        currentUser.IsAdmin.Returns(false);
+        currentUser.IsOperationalUser.Returns(false);
 
         var regBegin = new BeginPasskeyRegistrationHandler(
             currentUser,
@@ -201,7 +201,7 @@ public sealed class PasskeyValidationAndLocalizationTests
             new VerifySudoCommand(new VerifySudoRequest("password", Password: "x")),
             CancellationToken.None
         );
-        sudoCmdErr.Error.Message.Should().Be("AR:sudo.adminAuthRequired");
+        sudoCmdErr.Error.Message.Should().Be("AR:sudo.userAuthRequired");
 
         var sudoStatusHandler = new GetSudoStatusQueryHandler(
             Substitute.For<ISudoService>(),
@@ -212,13 +212,13 @@ public sealed class PasskeyValidationAndLocalizationTests
             new GetSudoStatusQuery(),
             CancellationToken.None
         );
-        statusErr.Error.Message.Should().Be("AR:sudo.adminAuthRequired");
+        statusErr.Error.Message.Should().Be("AR:sudo.userAuthRequired");
 
         // Verify SudoService also localizes its domain error responses via ILocalizer.
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var authUser = Substitute.For<ICurrentUser>();
-        authUser.Id.Returns(adminId);
-        authUser.IsAdmin.Returns(true);
+        authUser.Id.Returns(userId);
+        authUser.IsOperationalUser.Returns(true);
         authUser.IsImpersonating.Returns(true);
         var sudoSvc = new SudoService(
             new MemoryDistributedCache(
@@ -250,7 +250,7 @@ public sealed class PasskeyValidationAndLocalizationTests
             localizer: l
         );
         var impErr = await sudoSvc.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("password", Password: "pw")
         );
         impErr.Error.Message.Should().Be("AR:sudo.impersonationForbidden");

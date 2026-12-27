@@ -9,7 +9,7 @@ using NSubstitute;
 namespace Identity.Application.Tests.Account;
 
 /// <summary>
-/// Verifies schema version 5 defaults on <see cref="AdminPreference"/> and
+/// Verifies schema version 5 defaults on <see cref="UserPreference"/> and
 /// <see cref="GetAccountPreferencesQueryHandler"/>.
 /// </summary>
 public sealed class UserPreferenceSchemaVersionTests
@@ -20,12 +20,12 @@ public sealed class UserPreferenceSchemaVersionTests
         var preference = new UserPreference();
         preference.SchemaVersion.Should().Be(5);
 
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         var sovereignRepo = Substitute.For<ISovereignAccountRepository>();
         sovereignRepo
-            .GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns((UserPreference?)null);
         var localizer = Substitute.For<ILocalizer>();
 

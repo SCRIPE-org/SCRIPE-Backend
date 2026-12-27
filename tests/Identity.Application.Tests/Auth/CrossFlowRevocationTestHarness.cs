@@ -72,8 +72,8 @@ internal sealed class CrossFlowRevocationTestHarness : IAccountRevocationCache
         Task.FromResult(_sessionJtis.TryGetValue(refreshTokenId, out var jti) ? jti : null);
 
     public SudoService CreateSudoWithSession(
-        Guid adminId,
-        global::Identity.Domain.Entities.User admin,
+        Guid userId,
+        global::Identity.Domain.Entities.User user,
         string jti,
         IDistributedCache? sharedCache = null
     )
@@ -83,15 +83,15 @@ internal sealed class CrossFlowRevocationTestHarness : IAccountRevocationCache
             ?? new MemoryDistributedCache(
                 Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
             );
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
-        passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
+        passkeyRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns([]);
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify("Old!Pass1", "pw-hash").Returns(true);
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.Id.Returns(userId);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.IsAuthenticated.Returns(true);
         currentUser.GetClaim("jti").Returns(jti);
 
@@ -105,7 +105,7 @@ internal sealed class CrossFlowRevocationTestHarness : IAccountRevocationCache
 
         return new SudoService(
             cache,
-            adminRepo,
+            userRepo,
             passkeyRepo,
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<ITenantRepository>(),

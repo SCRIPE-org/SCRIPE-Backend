@@ -16,36 +16,36 @@ internal static partial class RolePriorityPolicyHelper
     internal static bool IsExcludedPlatformRoleCode(string? roleCode) =>
         !string.IsNullOrWhiteSpace(roleCode)
         && (
-            string.Equals(roleCode.Trim(), "SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
+            string.Equals(roleCode.Trim(), "SUPER_USER", StringComparison.OrdinalIgnoreCase)
             || string.Equals(
                 roleCode.Trim(),
-                "SYSTEM_SUPER_ADMIN",
+                "SYSTEM_SUPER_USER",
                 StringComparison.OrdinalIgnoreCase
             )
             || string.Equals(
                 roleCode.Trim(),
-                "PLATFORM_SUPER_ADMIN",
+                "PLATFORM_SUPER_USER",
                 StringComparison.OrdinalIgnoreCase
             )
         );
 
     /// <summary>
-    /// Filters an administrator's role assignments down to active, non-deleted, non-expired links
+    /// Filters an operator's role assignments down to active, non-deleted, non-expired links
     /// referencing active, non-deleted roles within the caller's active tenant scope.
     /// </summary>
-    internal static IEnumerable<UserRole> FilterScopedActiveAdminRoles(
-        global::Identity.Domain.Entities.User admin,
+    internal static IEnumerable<UserRole> FilterScopedActiveUserRoles(
+        global::Identity.Domain.Entities.User user,
         DateTime utcNow,
         Guid? activeTenantId = null,
-        bool isSystemProtectedAdmin = false
+        bool isSystemProtectedUser = false
     ) =>
-        admin.UserRoles.Where(ar =>
+        user.UserRoles.Where(ar =>
             ar.IsActive
             && !ar.IsDeleted
             && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > utcNow)
             && ar.Role is { IsActive: true, IsDeleted: false }
             && (
-                isSystemProtectedAdmin
+                isSystemProtectedUser
                 || !activeTenantId.HasValue
                 || !ar.TenantId.HasValue
                 || ar.TenantId == activeTenantId
@@ -59,19 +59,19 @@ internal static partial class RolePriorityPolicyHelper
     /// when none qualify.
     /// </summary>
     internal static int GetCallerMinActiveRolePriority(
-        global::Identity.Domain.Entities.User admin,
+        global::Identity.Domain.Entities.User user,
         DateTime utcNow,
         Guid? activeTenantId = null,
-        bool isSystemProtectedAdmin = false
+        bool isSystemProtectedUser = false
     ) =>
-        FilterScopedActiveAdminRoles(admin, utcNow, activeTenantId, isSystemProtectedAdmin)
+        FilterScopedActiveUserRoles(user, utcNow, activeTenantId, isSystemProtectedUser)
             .Select(ar => ar.Role!.Priority)
             .DefaultIfEmpty(int.MaxValue)
             .Min();
 
     /// <summary>
     /// Resolves target-tenant roles backing a standing <c>MembershipMode</c> context, excluding
-    /// platform super-admin codes and inactive/deleted definitions.
+    /// platform super-user codes and inactive/deleted definitions.
     /// </summary>
     internal static async Task<IReadOnlyList<Role>> ResolveMembershipScopedRolesAsync(
         ICurrentUser currentUser,
@@ -124,18 +124,18 @@ internal static partial class RolePriorityPolicyHelper
     /// <summary>
     /// Resolves the caller's highest-privilege active role priority, isolating standing
     /// <c>MembershipMode</c> callers strictly to target-tenant roles without reading home-tenant
-    /// <see cref="Admin.AdminRoles"/>. Returns <see cref="int.MaxValue"/> when zero active/scoped
+    /// <see cref="User.UserRoles"/>. Returns <see cref="int.MaxValue"/> when zero active/scoped
     /// roles qualify or when <paramref name="failClosedWhenCallerMissing"/> is set.
     /// </summary>
     internal static async Task<int?> ResolveCallerMinPriorityAsync(
         ICurrentUser currentUser,
-        IUserRepository? adminRepository,
+        IUserRepository? userRepository,
         IRoleRepository? roleRepository,
         CancellationToken ct,
         bool failClosedWhenCallerMissing = false
     )
     {
-        if (AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
+        if (AccountScopePolicyHelper.IsSystemProtectedUser(currentUser))
             return 0;
 
         if (currentUser.IsMembershipContext)
@@ -152,22 +152,22 @@ internal static partial class RolePriorityPolicyHelper
         }
 
         if (
-            adminRepository is null
+            userRepository is null
             || currentUser.Id is not Guid callerId
             || callerId == Guid.Empty
         )
             return failClosedWhenCallerMissing ? int.MaxValue : null;
 
-        var admin = await adminRepository.GetWithRolesAsync(callerId, ct);
-        if (admin is null)
+        var user = await userRepository.GetWithRolesAsync(callerId, ct);
+        if (user is null)
             return failClosedWhenCallerMissing ? int.MaxValue : null;
 
         var activeTenantId = currentUser.EffectiveTenantId ?? currentUser.TenantId;
         return GetCallerMinActiveRolePriority(
-            admin,
+            user,
             DateTime.UtcNow,
             activeTenantId,
-            isSystemProtectedAdmin: false
+            isSystemProtectedUser: false
         );
     }
 
@@ -185,7 +185,7 @@ internal static partial class RolePriorityPolicyHelper
     /// priority (failing closed whenever zero active scoped roles exist).
     /// </summary>
     internal static async Task<Result> ValidateRequestedPriorityAsync(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IRoleRepository? roleRepository,
         ICurrentUser currentUser,
         int requestedPriority,
@@ -194,7 +194,7 @@ internal static partial class RolePriorityPolicyHelper
         CancellationToken ct
     )
     {
-        if (AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
+        if (AccountScopePolicyHelper.IsSystemProtectedUser(currentUser))
             return Result.Success();
 
         if (requestedPriority <= 0)
@@ -210,7 +210,7 @@ internal static partial class RolePriorityPolicyHelper
 
         var callerMinPriority = await ResolveCallerMinPriorityAsync(
             currentUser,
-            adminRepository,
+            userRepository,
             roleRepository,
             ct
         );

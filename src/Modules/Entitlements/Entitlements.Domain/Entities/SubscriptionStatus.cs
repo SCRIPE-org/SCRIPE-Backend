@@ -15,7 +15,7 @@ public enum SubscriptionStatus
     /// <summary>Payment failed, in grace period (Phase 2).</summary>
     PastDue = 2,
 
-    /// <summary>Suspended by admin or system (Phase 2).</summary>
+    /// <summary>Suspended by user or system (Phase 2).</summary>
     Suspended = 3,
 
     /// <summary>Canceled by user (Phase 2).</summary>

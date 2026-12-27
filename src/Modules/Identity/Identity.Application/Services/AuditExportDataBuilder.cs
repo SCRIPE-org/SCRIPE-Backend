@@ -95,7 +95,7 @@ public static class AuditExportDataBuilder
                 a.EntityType,
                 a.EntityId,
                 a.Username,
-                a.IsAdmin,
+                a.IsOperationalUser,
                 a.IpAddress,
                 a.IsSuccess,
                 a.ErrorMessage,

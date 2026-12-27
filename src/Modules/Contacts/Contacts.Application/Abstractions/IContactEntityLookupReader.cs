@@ -30,7 +30,7 @@ public interface IContactEntityLookupReader
     /// <summary>Indexes one bounded batch of pre-existing Contact names without rewriting Contact rows.</summary>
     Task<int> BackfillAsync(int batchSize, CancellationToken ct = default);
 
-    /// <summary>Resolves a batch of natural keys to coherent party lookup rows within tenant scope.</summary>
+    /// <summary>Resolves a batch of natural keys to coherent contact lookup rows within tenant scope.</summary>
     Task<IReadOnlyDictionary<string, EntityLookupRow>> ResolveByNaturalKeysBatchAsync(
         ContactType type,
         IReadOnlyList<string> naturalKeys,

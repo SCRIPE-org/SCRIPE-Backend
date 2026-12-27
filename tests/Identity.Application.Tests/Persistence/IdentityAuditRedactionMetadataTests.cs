@@ -6,7 +6,7 @@ namespace Identity.Application.Tests.Persistence;
 public sealed class IdentityAuditRedactionMetadataTests
 {
     [Fact]
-    public void User_personal_and_authentication_values_are_marked_for_audit_redaction()
+    public void CustomerAccount_personal_and_authentication_values_are_marked_for_audit_redaction()
     {
         AssertRedacted<CustomerAccount>(nameof(CustomerAccount.FirstName));
         AssertRedacted<CustomerAccount>(nameof(CustomerAccount.LastName));
@@ -23,7 +23,7 @@ public sealed class IdentityAuditRedactionMetadataTests
     }
 
     [Fact]
-    public void Admin_personal_and_authentication_values_are_marked_for_audit_redaction()
+    public void User_personal_and_authentication_values_are_marked_for_audit_redaction()
     {
         AssertRedacted<global::Identity.Domain.Entities.User>(nameof(global::Identity.Domain.Entities.User.FirstName));
         AssertRedacted<global::Identity.Domain.Entities.User>(nameof(global::Identity.Domain.Entities.User.LastName));

@@ -8,7 +8,7 @@ namespace CRM.Application.Mapping;
 public class CrmContactDtoProjection
 {
     public string Id { get; set; } = string.Empty;
-    public string PersonPartyId { get; set; } = string.Empty;
+    public string PersonContactId { get; set; } = string.Empty;
     public string? PrimaryAccountId { get; set; }
     public string? PrimaryAccountNameEn { get; set; }
     public string? PrimaryAccountNameAr { get; set; }

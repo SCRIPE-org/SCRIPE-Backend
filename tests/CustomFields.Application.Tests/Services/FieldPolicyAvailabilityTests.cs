@@ -91,7 +91,7 @@ public sealed class FieldPolicyAvailabilityTests
         using var client = Client(handler);
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
-        var cache = new HttpAdminPermissionCache(client);
+        var cache = new HttpUserPermissionCache(client);
         Func<Task> fetch = () => cache.GetRestrictedFieldsAsync(Guid.NewGuid(), cts.Token);
         await fetch.Should().ThrowAsync<OperationCanceledException>();
     }
@@ -140,7 +140,7 @@ public sealed class FieldPolicyAvailabilityTests
                 {
                     new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
                     new(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
-                    new("admin", "true"),
+                    new("operational_user", "true"),
                 },
                 "test"
             )
@@ -151,7 +151,7 @@ public sealed class FieldPolicyAvailabilityTests
             accessor,
             NullLogger<CurrentUserService>.Instance,
             Substitute.For<IIdEncryptionService>(),
-            new HttpAdminPermissionCache(client)
+            new HttpUserPermissionCache(client)
         );
         return new CustomFieldRestrictionResolver(
             user,

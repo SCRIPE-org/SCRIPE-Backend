@@ -69,7 +69,7 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.pipelines.manage")
         )
         {
@@ -154,7 +154,7 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
             ?? request.Stages.FirstOrDefault(s =>
                 s.RequiredExitFields != null
                 && s.RequiredExitFields.Any(f =>
-                    string.Equals(f, "partyId", StringComparison.OrdinalIgnoreCase)
+                    string.Equals(f, "canonicalContactId", StringComparison.OrdinalIgnoreCase)
                 )
             );
         var proposalNewSortOrder = proposalItem?.SortOrder ?? int.MaxValue;
@@ -166,7 +166,7 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
 
         if (proposalNewSortOrder < int.MaxValue)
         {
-            var openUnlinkedOpportunities = await _opportunityRepository.GetOpenWithoutPartyAsync(
+            var openUnlinkedOpportunities = await _opportunityRepository.GetOpenWithoutContactAsync(
                 ct
             );
             foreach (var opp in openUnlinkedOpportunities)
@@ -177,7 +177,7 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
                 )
                 {
                     return Error.Validation(
-                        "CRM_OPPORTUNITY_PARTY_REQUIRED_ON_REORDER",
+                        "CRM_OPPORTUNITY_CONTACT_REQUIRED_ON_REORDER",
                         $"Cannot reorder pipeline: open opportunity '{opp.Title}' without a verified Customer Account or Contact would be moved to or after the Proposal stage."
                     );
                 }

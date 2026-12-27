@@ -73,7 +73,7 @@ public sealed class UpsertPipelineAccessCommandHandler
             return Error.NotFound("CRM_PIPELINE_NOT_FOUND", "Pipeline was not found.");
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.pipelines.manage")
             && !_currentUser.HasPermission("crm.pipelines.restricted.override")
         )

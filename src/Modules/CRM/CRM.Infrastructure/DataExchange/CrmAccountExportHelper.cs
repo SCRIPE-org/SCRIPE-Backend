@@ -16,7 +16,7 @@ internal static class CrmAccountExportHelper
 {
     public static async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
         CRMDbContext db,
-        ICrmContactDirectoryReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         DataExchangeExportQuery query,
         ICurrentUser? currentUser = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
@@ -42,7 +42,7 @@ internal static class CrmAccountExportHelper
         var canSearchNotes = !query.RestrictedFields.Contains("CommercialNotes");
 
         var scopedQuery = await CrmExportVisibilityHelper.TryApplyRecordVisibilityAsync(
-            db.AccountPartyRefs.AsNoTracking()
+            db.AccountContactRefs.AsNoTracking()
                 .Where(x => !x.IsDeleted && x.TenantId == query.TenantId),
             query.TenantId,
             CrmGrantEntityType.Account,
@@ -54,7 +54,7 @@ internal static class CrmAccountExportHelper
             yield break;
 
         var baseQuery = scopedQuery;
-        IReadOnlyCollection<Guid>? postFilterFallbackPartyIds = null;
+        IReadOnlyCollection<Guid>? postFilterFallbackContactIds = null;
 
         if (needle is not null)
         {
@@ -67,9 +67,9 @@ internal static class CrmAccountExportHelper
             )
                 yield break;
 
-            IReadOnlyList<Guid>? partyMatches =
+            IReadOnlyList<Guid>? contactMatches =
                 (canSearchOrgName || canSearchEmail || canSearchPhone)
-                    ? await partyReadService.SearchContactIdsAsync(
+                    ? await contactReadService.SearchContactIdsAsync(
                         needle,
                         "Organization",
                         canSearchOrgName,
@@ -80,13 +80,13 @@ internal static class CrmAccountExportHelper
                     )
                     : null;
 
-            if (partyMatches is not null)
+            if (contactMatches is not null)
             {
-                if (partyMatches.Count == 0 && !canSearchTier && !canSearchNotes)
+                if (contactMatches.Count == 0 && !canSearchTier && !canSearchNotes)
                     yield break;
 
                 baseQuery = baseQuery.Where(x =>
-                    partyMatches.Contains(x.PartyId)
+                    contactMatches.Contains(x.CanonicalContactId)
                     || (
                         canSearchTier
                         && x.CommercialTierCode != null
@@ -101,17 +101,17 @@ internal static class CrmAccountExportHelper
             }
             else
             {
-                postFilterFallbackPartyIds = Array.Empty<Guid>();
+                postFilterFallbackContactIds = Array.Empty<Guid>();
             }
         }
 
         var needSummary =
-            postFilterFallbackPartyIds is not null
+            postFilterFallbackContactIds is not null
             || selected is null
             || selected.Contains("OrganizationNameEn")
             || selected.Contains("OrganizationNameAr");
         var needContacts =
-            postFilterFallbackPartyIds is not null
+            postFilterFallbackContactIds is not null
             || selected is null
             || selected.Contains("Email")
             || selected.Contains("Phone");
@@ -143,18 +143,18 @@ internal static class CrmAccountExportHelper
             if (page.Count == 0)
                 yield break;
 
-            var pagePartyIds = page.Select(x => x.PartyId).Distinct().ToList();
+            var pageContactIds = page.Select(x => x.CanonicalContactId).Distinct().ToList();
             var summaries = needSummary
-                ? await CrmDataExchangeHelpers.BatchResolvePartySummariesAsync(
-                    partyReadService,
-                    pagePartyIds,
+                ? await CrmDataExchangeHelpers.BatchResolveContactSummariesAsync(
+                    contactReadService,
+                    pageContactIds,
                     ct
                 )
                 : new Dictionary<Guid, CrmContactMaskedSummaryDto>();
             var contacts = needContacts
-                ? await CrmDataExchangeHelpers.BatchResolvePartyPrimaryContactsAsync(
-                    partyReadService,
-                    pagePartyIds,
+                ? await CrmDataExchangeHelpers.BatchResolveContactPrimaryContactsAsync(
+                    contactReadService,
+                    pageContactIds,
                     ct
                 )
                 : new Dictionary<Guid, (string? Email, string? Phone)>();
@@ -164,12 +164,12 @@ internal static class CrmAccountExportHelper
                 if (remaining <= 0)
                     yield break;
 
-                summaries.TryGetValue(x.PartyId, out var summary);
-                contacts.TryGetValue(x.PartyId, out var contact);
+                summaries.TryGetValue(x.CanonicalContactId, out var summary);
+                contacts.TryGetValue(x.CanonicalContactId, out var contact);
                 var email = contact.Email;
                 var phone = contact.Phone;
 
-                if (postFilterFallbackPartyIds is not null && needle is not null)
+                if (postFilterFallbackContactIds is not null && needle is not null)
                 {
                     var matched =
                         (
@@ -292,8 +292,8 @@ internal static class CrmAccountExportHelper
                     row,
                     selected,
                     query.RestrictedFields,
-                    "PartyTypeSnapshot",
-                    x.PartyTypeSnapshot.ToString()
+                    "ContactTypeSnapshot",
+                    x.ContactTypeSnapshot.ToString()
                 );
                 CrmDataExchangeHelpers.AddAuditTimestampColumns(
                     row,

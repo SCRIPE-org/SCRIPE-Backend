@@ -8,12 +8,12 @@ namespace CRM.Infrastructure.DataExchange;
 
 /// <summary>
 /// SCRIPE Data Exchange provider for CRM Commercial Accounts (<c>crm.account</c>).
-/// Uses <see cref="ICrmContactDirectoryWriteFacade.EnsureContactsBatchAsync"/> in chunk scope to avoid N+1 Party creation.
+/// Uses <see cref="ICrmContactDirectoryWriteFacade.EnsureContactsBatchAsync"/> in chunk scope to avoid N+1 Contact creation.
 /// </summary>
 public sealed class CrmAccountDataExchangeProvider(
     CRMDbContext db,
-    ICrmContactDirectoryReadService partyReadService,
-    ICrmContactDirectoryWriteFacade? partyWriteFacade = null,
+    ICrmContactDirectoryReadService contactReadService,
+    ICrmContactDirectoryWriteFacade? contactWriteFacade = null,
     ICurrentUser? currentUser = null,
     ICrmRecordVisibilityPolicy? visibilityPolicy = null,
     IRestrictedFieldsResolver? restrictedFieldsResolver = null
@@ -112,8 +112,8 @@ public sealed class CrmAccountDataExchangeProvider(
                 Aliases: ["is_active", "active"]
             ),
             new(
-                "PartyTypeSnapshot",
-                "Party Type",
+                "ContactTypeSnapshot",
+                "Contact Type",
                 "نوع الطرف",
                 DataExchangeColumnType.Enum,
                 AllowedValues: ["Organization", "Person"],
@@ -123,7 +123,7 @@ public sealed class CrmAccountDataExchangeProvider(
                 IsMappable: false,
                 Direction: DataExchangeFieldDirection.ExportOnly,
                 SampleValueEn: "Organization",
-                Aliases: ["party_type", "party_kind"]
+                Aliases: ["contact_type", "contact_kind"]
             ),
             CrmDataExchangeHelpers.BuildCreatedAtColumn(),
             CrmDataExchangeHelpers.BuildUpdatedAtColumn(),
@@ -135,7 +135,7 @@ public sealed class CrmAccountDataExchangeProvider(
                 OwningModule: "CRM",
                 DisplayNameEn: "Commercial Accounts",
                 DisplayNameAr: "الحسابات التجارية",
-                DescriptionEn: "Import and export B2B accounts backed by PartyKernel organization records.",
+                DescriptionEn: "Import and export B2B accounts backed by Contacts organization records.",
                 DescriptionAr: "استيراد وتصدير الحسابات التجارية المرتبطة بكيانات المنظمات.",
                 RequiredFeatureKey: "CRM.Enabled",
                 ModuleImportFeatureKey: "CRM.DataImport",
@@ -267,8 +267,8 @@ public sealed class CrmAccountDataExchangeProvider(
     ) =>
         CrmAccountImportChunkExecutor.ExecuteChunkAsync(
             db,
-            partyReadService,
-            partyWriteFacade,
+            contactReadService,
+            contactWriteFacade,
             EntityKey,
             rows,
             context,
@@ -283,7 +283,7 @@ public sealed class CrmAccountDataExchangeProvider(
     ) =>
         CrmAccountExportHelper.ExportRowsAsync(
             db,
-            partyReadService,
+            contactReadService,
             query,
             currentUser,
             visibilityPolicy,

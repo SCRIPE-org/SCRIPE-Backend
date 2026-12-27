@@ -9,7 +9,7 @@ namespace API.IntegrationTests.RowLevelSecurity;
 public sealed partial class RlsCustomFieldsOpsAcceptanceTests
 {
     [RlsPostgreSqlFact]
-    public async Task MoveDateValuesToDateOnly_AsPlatformSuperAdmin_Migrates502TenantRowsPerStoreAndPlatformRows()
+    public async Task MoveDateValuesToDateOnly_AsPlatformSuperUser_Migrates502TenantRowsPerStoreAndPlatformRows()
     {
         const string entityTypeKey = "crm.lead";
         var suffix = Guid.NewGuid().ToString("N")[..8];
@@ -121,7 +121,7 @@ public sealed partial class RlsCustomFieldsOpsAcceptanceTests
             }
 
             var client = _hostFactory.ApiClient!;
-            var session = await _hostFactory.EnsureAuthenticatedSuperAdminAsync();
+            var session = await _hostFactory.EnsureAuthenticatedSuperUserAsync();
 
             var run1 = await PostOpsAsync<MoveDateValuesToDateOnlyResult>(
                 client,

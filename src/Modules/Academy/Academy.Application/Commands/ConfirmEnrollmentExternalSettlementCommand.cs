@@ -94,10 +94,10 @@ public sealed class ConfirmEnrollmentExternalSettlementCommandHandler
             );
         }
 
-        var isInteractiveSystemAdmin =
-            _currentUser.IsSystemProtectedAdmin && !_currentUser.IsPersonalAccessToken;
+        var isInteractiveSystemUser =
+            _currentUser.IsSystemProtectedUser && !_currentUser.IsPersonalAccessToken;
 
-        if (!isInteractiveSystemAdmin && _scopeResolver is null)
+        if (!isInteractiveSystemUser && _scopeResolver is null)
         {
             return Result.Failure<EnrollmentDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
@@ -130,7 +130,7 @@ public sealed class ConfirmEnrollmentExternalSettlementCommandHandler
         }
 
         if (
-            !isInteractiveSystemAdmin
+            !isInteractiveSystemUser
             && !await _scopeResolver!.CanAccessBranchAsync(
                 tenantId,
                 offering.BranchId,

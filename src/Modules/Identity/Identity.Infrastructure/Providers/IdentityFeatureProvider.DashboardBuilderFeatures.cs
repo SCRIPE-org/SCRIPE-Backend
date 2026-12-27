@@ -3,33 +3,33 @@ using Core.Application.Abstractions.Seeding;
 namespace Identity.Infrastructure.Providers;
 
 /// <summary>
-/// Admin override and shared admin/tenant pool feature and quota declarations.
+/// User override and shared user/tenant pool feature and quota declarations.
 /// Retired Dashboard Builder feature flags were removed under SCRIPE-834;
-/// <c>Identity.DashboardBuilder.AdminOverride.Enabled</c> is retained solely while
-/// <c>UserSettingsOverridePolicyHelper</c> and <c>Admin.AdminSettingsJson</c> remain live.
+/// <c>Identity.DashboardBuilder.UserOverride.Enabled</c> is retained solely while
+/// <c>UserSettingsOverridePolicyHelper</c> and <c>User.UserSettingsJson</c> remain live.
 /// </summary>
 public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
 {
     private static IReadOnlyList<FeatureDefinition> GetDashboardBuilderFeatures() =>
         [
-            // ── Admin Override Gate (retained until AdminSettingsJson column drop PR-2) ──
+            // ── User Override Gate (retained until UserSettingsJson column drop PR-2) ──
             new(
-                "Identity.DashboardBuilder.AdminOverride.Enabled",
-                "Admin Override Control",
+                "Identity.DashboardBuilder.UserOverride.Enabled",
+                "User Override Control",
                 "تحكم تجاوز المشرف",
-                "Allow tenants to toggle AllowAdminThemeOverride for per-admin customization",
+                "Allow tenants to toggle AllowUserThemeOverride for per-user customization",
                 null,
                 "Boolean",
                 "false",
                 "Security",
                 202
             ),
-            // ── Admin Pool (shared across Identity + Tenancy) ──
+            // ── User Pool (shared across Identity + Tenancy) ──
             new(
-                "Identity.AdminPoolMode",
-                "Admin Pool Mode",
+                "Identity.UserPoolMode",
+                "User Pool Mode",
                 "وضع تجمع المسؤولين",
-                "Admin quota allocation mode: shared, separate, or per_child",
+                "User quota allocation mode: shared, separate, or per_child",
                 null,
                 "String",
                 "per_child",
@@ -37,10 +37,10 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
                 211
             ),
             new(
-                "Identity.TotalAdminPool",
-                "Total Admin Pool",
+                "Identity.TotalUserPool",
+                "Total User Pool",
                 "إجمالي تجمع المسؤولين",
-                "Total admin pool shared across the tenant hierarchy tree (-1 = unlimited)",
+                "Total user pool shared across the tenant hierarchy tree (-1 = unlimited)",
                 null,
                 "Numeric",
                 "0",

@@ -10,7 +10,7 @@ namespace CRM.Application.Commands.Opportunities;
 public sealed partial class CreateOpportunityCommandHandler
 {
     private async Task<Core.Application.Common.Result<(
-        Guid? PartyId,
+        Guid? CanonicalContactId,
         Guid? AccountId,
         Guid? LeadId,
         Guid OwnerUserId,
@@ -22,34 +22,34 @@ public sealed partial class CreateOpportunityCommandHandler
         CancellationToken ct
     )
     {
-        Guid? partyId = null;
-        if (!string.IsNullOrWhiteSpace(request.PartyId))
+        Guid? canonicalContactId = null;
+        if (!string.IsNullOrWhiteSpace(request.CanonicalContactId))
         {
-            var decryptedParty = _idEncryption.TryDecrypt(request.PartyId);
-            if (!decryptedParty.HasValue || decryptedParty.Value == Guid.Empty)
+            var decryptedContact = _idEncryption.TryDecrypt(request.CanonicalContactId);
+            if (!decryptedContact.HasValue || decryptedContact.Value == Guid.Empty)
             {
                 return Core.Application.Common.Error.Validation(
-                    "CRM_INVALID_PARTY_ID",
-                    "The specified party ID is invalid."
+                    "CRM_INVALID_CONTACT_ID",
+                    "The specified contact ID is invalid."
                 );
             }
 
             if (_referenceGuard != null)
             {
-                var verifiedParty = await _referenceGuard.VerifyPartyAsync(
+                var verifiedContact = await _referenceGuard.VerifyContactAsync(
                     tenantId,
-                    decryptedParty.Value,
+                    decryptedContact.Value,
                     ct
                 );
-                if (verifiedParty.IsFailure)
+                if (verifiedContact.IsFailure)
                 {
-                    return verifiedParty.Error;
+                    return verifiedContact.Error;
                 }
-                partyId = verifiedParty.Value;
+                canonicalContactId = verifiedContact.Value;
             }
             else
             {
-                partyId = decryptedParty.Value;
+                canonicalContactId = decryptedContact.Value;
             }
         }
 
@@ -65,7 +65,7 @@ public sealed partial class CreateOpportunityCommandHandler
                 );
             }
 
-            var accountRef = await _accountPartyRefRepository.GetByIdAsync(decryptedAcc.Value, ct);
+            var accountRef = await _accountContactRefRepository.GetByIdAsync(decryptedAcc.Value, ct);
             if (accountRef == null || accountRef.IsDeleted || accountRef.TenantId != tenantId)
             {
                 return Core.Application.Common.Error.Validation(
@@ -75,9 +75,9 @@ public sealed partial class CreateOpportunityCommandHandler
             }
 
             accountId = accountRef.Id;
-            if (!partyId.HasValue && accountRef.PartyId != Guid.Empty)
+            if (!canonicalContactId.HasValue && accountRef.CanonicalContactId != Guid.Empty)
             {
-                partyId = accountRef.PartyId;
+                canonicalContactId = accountRef.CanonicalContactId;
             }
         }
 
@@ -122,7 +122,7 @@ public sealed partial class CreateOpportunityCommandHandler
 
             if (
                 decryptedOwner.Value != callerUserId
-                && !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.IsSystemProtectedUser
                 && !_currentUser.HasPermission("crm.records.assign")
             )
             {
@@ -187,7 +187,7 @@ public sealed partial class CreateOpportunityCommandHandler
             }
         }
 
-        return (partyId, accountId, leadId, ownerUserId, ownerTeamId);
+        return (canonicalContactId, accountId, leadId, ownerUserId, ownerTeamId);
     }
 
     private static (
@@ -199,7 +199,7 @@ public sealed partial class CreateOpportunityCommandHandler
         Guid callerUserId,
         CrmPipeline pipeline,
         CrmPipelineStage stage,
-        Guid? partyId,
+        Guid? canonicalContactId,
         Guid? accountId,
         Guid? leadId,
         Guid ownerUserId,
@@ -214,7 +214,7 @@ public sealed partial class CreateOpportunityCommandHandler
             Title = request.Title.Trim(),
             LeadId = leadId,
             AccountId = accountId,
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             PipelineId = pipeline.Id,
             StageId = stage.Id,
             StageKey = stage.StageKey,

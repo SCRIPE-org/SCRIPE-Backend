@@ -14,7 +14,7 @@ namespace API.Controllers;
 public sealed partial class UsersController
 {
     /// <summary>
-    /// Create new admin (with optional explicit TenantId)
+    /// Create new user (with optional explicit TenantId)
     /// </summary>
     [HttpPost]
     [PermissionRequired("users.create")]
@@ -54,8 +54,8 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Create admin for the current user's tenant (gets TenantId from JWT token)
-    /// If user is a system admin (no tenant), creates a system admin
+    /// Create user for the current user's tenant (gets TenantId from JWT token)
+    /// If user is a system user (no tenant), creates a system user
     /// </summary>
     [HttpPost("current-tenant")]
     [PermissionRequired("users.create")]
@@ -89,7 +89,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Update admin
+    /// Update user
     /// </summary>
     [HttpPut("{id}")]
     [PermissionRequired("users.update")]
@@ -116,7 +116,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Delete admin (soft delete)
+    /// Delete user (soft delete)
     /// </summary>
     [HttpDelete("{id}")]
     [PermissionRequired("users.delete")]
@@ -131,7 +131,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Activate or deactivate admin
+    /// Activate or deactivate user
     /// </summary>
     [HttpPatch("{id}/active")]
     [PermissionRequired("users.update")]
@@ -147,7 +147,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Change admin's own password and rotate the active session tokens in-place.
+    /// Change user's own password and rotate the active session tokens in-place.
     /// </summary>
     [HttpPost("{id}/change-password")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
@@ -182,7 +182,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Send a single-use password reset email link to an active administrator and revoke their active sessions.
+    /// Send a single-use password reset email link to an active operator and revoke their active sessions.
     /// </summary>
     [HttpPost("{id}/reset-password")]
     [PermissionRequired("users.reset_password")]
@@ -205,7 +205,7 @@ public sealed partial class UsersController
     }
 
     /// <summary>
-    /// Reset an administrator's MFA factors (TOTP and optionally passkeys), require re-enrollment on next login, and revoke active sessions.
+    /// Reset an operator's MFA factors (TOTP and optionally passkeys), require re-enrollment on next login, and revoke active sessions.
     /// </summary>
     [HttpPost("{id}/reset-mfa")]
     [PermissionRequired("users.update")]

@@ -311,7 +311,7 @@ public sealed class DirectSignupCheckoutRecoveryService(
             provision = await tenantProvisioner.ProvisionAsync(
                 name: ResolveTenantName(pendingSession),
                 code: ResolveDirectSignupCode(pendingSession.Id),
-                adminEmail: pendingSession.ContactEmail,
+                userEmail: pendingSession.ContactEmail,
                 encryptedEditionId: pendingSession.EditionId,
                 subscriptionType: ToSubscriptionType(billingCycle).ToString(),
                 currency: currency.ToString(),

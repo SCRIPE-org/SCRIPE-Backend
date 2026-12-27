@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.Account;
 
 /// <summary>
 /// Command handler for <see cref="SendTestAccountNotificationCommand"/>.
-/// Dispatches a real notification through <see cref="INotificationService"/> so the administrator
+/// Dispatches a real notification through <see cref="INotificationService"/> so the operator
 /// immediately sees a SignalR toast, navbar Bell badge increment, and email queue dispatch.
 /// </summary>
 public sealed class SendTestAccountNotificationCommandHandler
@@ -38,14 +38,14 @@ public sealed class SendTestAccountNotificationCommandHandler
     }
 
     /// <summary>
-    /// Sends a verification notification to the current administrator and returns the refreshed summary.
+    /// Sends a verification notification to the current operator and returns the refreshed summary.
     /// </summary>
     public async Task<Result<AccountNotificationsDto>> Handle(
         SendTestAccountNotificationCommand request,
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         if (_currentUser.IsImpersonating)
@@ -55,7 +55,7 @@ public sealed class SendTestAccountNotificationCommandHandler
                 ErrorCodes.ImpersonationWriteForbidden,
                 string.IsNullOrWhiteSpace(msg)
                 || string.Equals(msg, "auth.impersonationWriteForbidden", StringComparison.Ordinal)
-                    ? "Test account notifications cannot be dispatched while impersonating another admin."
+                    ? "Test account notifications cannot be dispatched while impersonating another user."
                     : msg
             );
         }
@@ -74,7 +74,7 @@ public sealed class SendTestAccountNotificationCommandHandler
             $"Real-time SignalR NotificationHub & Email Queue verification dispatched at {DateTime.UtcNow:HH:mm:ss} UTC.",
             type,
             NotificationTarget.User,
-            userId: adminId,
+            userId: userId,
             tenantId: _currentUser.TenantId,
             category: category,
             actionUrl: "/account/notifications",

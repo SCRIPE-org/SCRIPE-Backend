@@ -131,7 +131,7 @@ public sealed class ImageService : IImageService
         using var image = SKImage.FromBitmap(cropped);
         using var data = image.Encode(SKEncodedImageFormat.Webp, 85);
 
-        // preferredName can originate from an admin username. Use the file
+        // preferredName can originate from an operational username. Use the file
         // service's basename sanitizer and unique prefix before it reaches the
         // local filesystem/blob key sink.
         var outputFileName = _fileService.GenerateUniqueFileName($"{preferredName}.webp");

@@ -15,13 +15,13 @@ public sealed class CrmContactDirectoryFuzzySearchTests
     private static SqlServerContactsDbContext CreateContext(Guid tenantId, ICurrentUser currentUser)
     {
         var options = new DbContextOptionsBuilder<SqlServerContactsDbContext>()
-            .UseInMemoryDatabase($"PartyFuzzy_{Guid.NewGuid():N}")
+            .UseInMemoryDatabase($"ContactFuzzy_{Guid.NewGuid():N}")
             .Options;
         return new SqlServerContactsDbContext(options, new DatabaseOptions(), currentUser);
     }
 
     [Fact]
-    public async Task SearchPartyIdsAsync_MatchesHyphenInsensitiveReversedMultiTokenAndTypoQueries()
+    public async Task SearchContactIdsAsync_MatchesHyphenInsensitiveReversedMultiTokenAndTypoQueries()
     {
         var tenantId = Guid.NewGuid();
         var currentUser = Substitute.For<ICurrentUser>();

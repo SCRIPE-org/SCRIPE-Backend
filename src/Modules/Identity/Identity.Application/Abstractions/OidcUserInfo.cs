@@ -56,17 +56,17 @@ public class OidcUserInfo
     /// </summary>
     public string Purpose { get; init; } = ExternalAuthPurposes.Login;
 
-    /// <summary>For <see cref="ExternalAuthPurposes.Link"/>: the admin the ticket was issued for.</summary>
-    public Guid? LinkAdminId { get; init; }
+    /// <summary>For <see cref="ExternalAuthPurposes.Link"/>: the user the ticket was issued for.</summary>
+    public Guid? LinkUserId { get; init; }
 
-    /// <summary>For <see cref="ExternalAuthPurposes.Link"/>: that admin's tenant (null for platform admins).</summary>
+    /// <summary>For <see cref="ExternalAuthPurposes.Link"/>: that user's tenant (null for platform users).</summary>
     public Guid? LinkTenantId { get; init; }
 
     /// <summary>Whether the IdP is configured to be trusted as an MFA source (<c>IdentityProvider.TrustIdpMfa</c>).</summary>
     public bool TrustIdpMfa { get; init; }
 
-    /// <summary>Whether the IdP is enabled for administrator authentication (<c>IdentityProvider.EnabledForAdmins</c>).</summary>
-    public bool EnabledForAdmins { get; init; } = true;
+    /// <summary>Whether the IdP is enabled for operator authentication (<c>IdentityProvider.EnabledForOperationalUsers</c>).</summary>
+    public bool EnabledForOperationalUsers { get; init; } = true;
 
     /// <summary>Whether the IdP is enabled for end-user authentication (<c>IdentityProvider.EnabledForCustomerAccounts</c>).</summary>
     public bool EnabledForCustomerAccounts { get; init; } = true;
@@ -86,7 +86,7 @@ public class OidcUserInfo
     /// <summary>Persistent session preference persisted in the state ticket.</summary>
     public bool StaySignedIn { get; init; }
 
-    /// <summary>Expected principal type (<c>admin</c> or <c>user</c>).</summary>
+    /// <summary>Expected principal type (<c>user</c> or <c>user</c>).</summary>
     public string? ExpectedPrincipalType { get; init; }
 
     /// <summary>Federation protocol resolved from ticket (<c>oidc</c> or <c>oauth2</c>).</summary>

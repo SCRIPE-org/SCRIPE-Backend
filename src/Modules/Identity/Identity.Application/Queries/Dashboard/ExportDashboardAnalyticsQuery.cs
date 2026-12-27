@@ -5,7 +5,7 @@ using Core.Application.DTOs;
 namespace Identity.Application.Queries.Dashboard;
 
 /// <summary>
-/// Export analytics data (tenant metrics, admin distribution, login trends) as CSV/Excel/PDF.
+/// Export analytics data (tenant metrics, user distribution, login trends) as CSV/Excel/PDF.
 /// </summary>
 public sealed record ExportDashboardAnalyticsQuery(
     string Format = "csv",

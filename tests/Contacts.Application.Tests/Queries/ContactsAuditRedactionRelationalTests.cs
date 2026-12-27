@@ -97,7 +97,7 @@ public sealed class ContactsAuditRedactionRelationalTests
     };
 
     [Fact]
-    public void PartyKernel_person_organization_and_contact_values_are_marked_for_audit_redaction()
+    public void Contacts_person_organization_and_contact_values_are_marked_for_audit_redaction()
     {
         AssertRedacted<Contact>(nameof(Contact.DisplayName));
         AssertRedacted<PersonProfile>(nameof(PersonProfile.FullName));

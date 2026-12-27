@@ -26,15 +26,15 @@ namespace Identity.Application.Tests.Auth;
 /// </summary>
 public sealed class SessionIssuerServiceSecurityTests
 {
-    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
-    private readonly ICustomerAccountRepository _userRepo =
+    private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _customerAccountRepo =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IUserPasskeyRepository _passkeyRepo = Substitute.For<IUserPasskeyRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
-    private readonly IUserSecurityService _adminSec = Substitute.For<IUserSecurityService>();
-    private readonly IAdminPermissionCache _permCache = Substitute.For<IAdminPermissionCache>();
+    private readonly IUserSecurityService _userSec = Substitute.For<IUserSecurityService>();
+    private readonly IUserPermissionCache _permCache = Substitute.For<IUserPermissionCache>();
     private readonly ISecurityPolicyService _policySvc = Substitute.For<ISecurityPolicyService>();
     private readonly ITwoFactorPendingTicketService _tickets =
         Substitute.For<ITwoFactorPendingTicketService>();
@@ -50,7 +50,7 @@ public sealed class SessionIssuerServiceSecurityTests
         _l[Arg.Any<string>()].Returns(c => (string)c[0]);
         _jwtService.GenerateRefreshToken().Returns("rt-new-token");
         _jwtService
-            .GenerateAdminToken(
+            .GenerateUserToken(
                 Arg.Any<Guid>(),
                 Arg.Any<string>(),
                 Arg.Any<Guid?>(),
@@ -61,8 +61,8 @@ public sealed class SessionIssuerServiceSecurityTests
                 Arg.Any<DateTimeOffset?>(),
                 Arg.Any<int?>()
             )
-            .Returns("jwt-admin-token");
-        _adminSec
+            .Returns("jwt-user-token");
+        _userSec
             .ExtractTokenData(Arg.Any<global::Identity.Domain.Entities.User>())
             .Returns(c =>
             {
@@ -77,7 +77,7 @@ public sealed class SessionIssuerServiceSecurityTests
                     false
                 );
             });
-        _passkeyRepo.GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
+        _passkeyRepo.GetByUserIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
         _uow.ExecuteInTransactionAsync(
                 Arg.Any<Func<CancellationToken, Task<Result>>>(),
                 Arg.Any<CancellationToken>()
@@ -99,12 +99,12 @@ public sealed class SessionIssuerServiceSecurityTests
             .Returns(c => c.ArgAt<Func<CancellationToken, Task>>(0)(c.ArgAt<CancellationToken>(1)));
 
         return new SessionIssuerService(
-            _adminRepo,
             _userRepo,
+            _customerAccountRepo,
             _refreshRepo,
             _passkeyRepo,
             _jwtService,
-            _adminSec,
+            _userSec,
             _permCache,
             _policySvc,
             _tickets,
@@ -134,13 +134,13 @@ public sealed class SessionIssuerServiceSecurityTests
         );
 
     [Fact]
-    public async Task IssueAdminSession_ShouldApplySessionTimeout_AndPruneOldestWhenOverMaxConcurrent()
+    public async Task IssueUserSession_ShouldApplySessionTimeout_AndPruneOldestWhenOverMaxConcurrent()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "ops",
             Email = "ops@t.test",
             TenantId = tenantId,
@@ -155,7 +155,7 @@ public sealed class SessionIssuerServiceSecurityTests
         var older = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "old-1",
             CreatedAt = DateTime.UtcNow.AddHours(-3),
             ExpiresAt = DateTime.UtcNow.AddHours(3),
@@ -163,13 +163,13 @@ public sealed class SessionIssuerServiceSecurityTests
         var newer = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "old-2",
             CreatedAt = DateTime.UtcNow.AddHours(-1),
             ExpiresAt = DateTime.UtcNow.AddHours(5),
         };
         _refreshRepo
-            .GetActiveTrackedByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
+            .GetActiveTrackedByUserIdAsync(userId, Arg.Any<CancellationToken>())
             .Returns([older, newer]);
         _revCache
             .GetSessionJtiAsync(older.Id, Arg.Any<CancellationToken>())
@@ -180,8 +180,8 @@ public sealed class SessionIssuerServiceSecurityTests
             .When(r => r.AddAsync(Arg.Any<RefreshToken>(), Arg.Any<CancellationToken>()))
             .Do(c => persisted = c.Arg<RefreshToken>());
 
-        var result = await issuer.IssueAdminSessionAsync(
-            new UserSessionIssueRequest(admin, admin, StaySignedIn: false)
+        var result = await issuer.IssueUserSessionAsync(
+            new UserSessionIssueRequest(user, user, StaySignedIn: false)
         );
 
         result.IsSuccess.Should().BeTrue();
@@ -203,8 +203,8 @@ public sealed class SessionIssuerServiceSecurityTests
             );
         _jwtService
             .Received(1)
-            .GenerateAdminToken(
-                adminId,
+            .GenerateUserToken(
+                userId,
                 "ops",
                 tenantId,
                 "",
@@ -217,12 +217,12 @@ public sealed class SessionIssuerServiceSecurityTests
     }
 
     [Fact]
-    public async Task IssueAdminSession_Rotation_ShouldPreserveAbsoluteCeiling_AndRejectWhenAbsoluteCeilingElapsed()
+    public async Task IssueUserSession_Rotation_ShouldPreserveAbsoluteCeiling_AndRejectWhenAbsoluteCeilingElapsed()
     {
-        var adminId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var userId = Guid.NewGuid();
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "rot",
             Email = "rot@t.test",
             IsActive = true,
@@ -236,13 +236,13 @@ public sealed class SessionIssuerServiceSecurityTests
         var expiredCeilingToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "rt-expired",
             ExpiresAt = DateTime.UtcNow.AddMinutes(30),
             AbsoluteExpiresAt = DateTime.UtcNow.AddMinutes(-1),
         };
-        var rejected = await issuer.IssueAdminSessionAsync(
-            new UserSessionIssueRequest(admin, admin, ReplaceRefreshToken: expiredCeilingToken)
+        var rejected = await issuer.IssueUserSessionAsync(
+            new UserSessionIssueRequest(user, user, ReplaceRefreshToken: expiredCeilingToken)
         );
         rejected.IsFailure.Should().BeTrue();
         rejected.Error.Code.Should().Be(ErrorCodes.SessionExpired);
@@ -251,7 +251,7 @@ public sealed class SessionIssuerServiceSecurityTests
         var activeCeilingToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "rt-active",
             ExpiresAt = DateTime.UtcNow.AddMinutes(30),
             AbsoluteExpiresAt = fixedCeiling,
@@ -269,22 +269,22 @@ public sealed class SessionIssuerServiceSecurityTests
             .When(r => r.AddAsync(Arg.Any<RefreshToken>(), Arg.Any<CancellationToken>()))
             .Do(c => rotated = c.Arg<RefreshToken>());
 
-        var ok = await issuer.IssueAdminSessionAsync(
-            new UserSessionIssueRequest(admin, admin, ReplaceRefreshToken: activeCeilingToken)
+        var ok = await issuer.IssueUserSessionAsync(
+            new UserSessionIssueRequest(user, user, ReplaceRefreshToken: activeCeilingToken)
         );
         ok.IsSuccess.Should().BeTrue();
         rotated!.AbsoluteExpiresAt.Should().Be(fixedCeiling);
         rotated.ExpiresAt.Should().Be(fixedCeiling);
         await _refreshRepo
             .DidNotReceive()
-            .GetActiveTrackedByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+            .GetActiveTrackedByUserIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task IssueAdminSession_ShouldOrderMustChangePasswordBeforeMfaEnrollment_UnlessPasskeyExists()
+    public async Task IssueUserSession_ShouldOrderMustChangePasswordBeforeMfaEnrollment_UnlessPasskeyExists()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "stage",
@@ -298,33 +298,33 @@ public sealed class SessionIssuerServiceSecurityTests
             .GetEffectivePolicyAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(Policy(require2Fa: true));
 
-        var mcpPhase = await issuer.IssueAdminSessionAsync(
-            new UserSessionIssueRequest(admin, admin)
+        var mcpPhase = await issuer.IssueUserSessionAsync(
+            new UserSessionIssueRequest(user, user)
         );
         mcpPhase.IsSuccess.Should().BeTrue();
         mcpPhase.Value.Tokens.MustChangePassword.Should().BeTrue();
         mcpPhase.Value.Tokens.RequireMfaEnrollment.Should().BeFalse();
 
-        admin.MustChangePassword = false;
-        var enrollPhase = await issuer.IssueAdminSessionAsync(
-            new UserSessionIssueRequest(admin, admin)
+        user.MustChangePassword = false;
+        var enrollPhase = await issuer.IssueUserSessionAsync(
+            new UserSessionIssueRequest(user, user)
         );
         enrollPhase.IsSuccess.Should().BeTrue();
         enrollPhase.Value.Tokens.RequireMfaEnrollment.Should().BeTrue();
 
         _passkeyRepo
-            .GetByAdminIdAsync(admin.Id, Arg.Any<CancellationToken>())
+            .GetByUserIdAsync(user.Id, Arg.Any<CancellationToken>())
             .Returns([
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    UserId = admin.Id,
+                    UserId = user.Id,
                     CredentialId = "c",
                     PublicKey = "p",
                 },
             ]);
-        var withPasskey = await issuer.IssueAdminSessionAsync(
-            new UserSessionIssueRequest(admin, admin)
+        var withPasskey = await issuer.IssueUserSessionAsync(
+            new UserSessionIssueRequest(user, user)
         );
         withPasskey.Value.Tokens.RequireMfaEnrollment.Should().BeFalse();
     }
@@ -332,12 +332,12 @@ public sealed class SessionIssuerServiceSecurityTests
     [Fact]
     public async Task ForceChangePassword_WithAuthoritativeServices_ShouldDelegateCommitFalse_AndHandOffRevokedAtToSessionIssuer()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var roleTenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
-            Username = "forceadmin",
+            Id = userId,
+            Username = "forceuser",
             Email = "fa@t.test",
             PasswordHash = "old-hash",
             MustChangePassword = true,
@@ -348,23 +348,23 @@ public sealed class SessionIssuerServiceSecurityTests
             [
                 new UserRole
                 {
-                    UserId = adminId,
+                    UserId = userId,
                     TenantId = roleTenantId,
                     RoleId = Guid.NewGuid(),
                 },
             ],
         };
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.Id.Returns(userId);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.IsImpersonating.Returns(false);
 
         _l[Arg.Any<string>()].Returns(c => (string)c[0]);
-        _adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
+        _userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _uow.ExecuteInTransactionAsync(
                 Arg.Any<Func<CancellationToken, Task<Result>>>(),
                 Arg.Any<CancellationToken>()
@@ -389,7 +389,7 @@ public sealed class SessionIssuerServiceSecurityTests
         mutationSvc
             .ValidatePasswordCandidateAsync(
                 PasswordPrincipalType.User,
-                adminId,
+                userId,
                 "old-hash",
                 "StrongPass!9",
                 roleTenantId,
@@ -399,8 +399,8 @@ public sealed class SessionIssuerServiceSecurityTests
             )
             .Returns(Result.Success());
         mutationSvc
-            .MutateAdminPasswordAsync(
-                admin,
+            .MutateUserPasswordAsync(
+                user,
                 "StrongPass!9",
                 Arg.Any<PasswordMutationOptions>(),
                 Arg.Any<CancellationToken>()
@@ -408,7 +408,7 @@ public sealed class SessionIssuerServiceSecurityTests
             .Returns(
                 Result.Success(
                     new PasswordMutationOutcome(
-                        adminId,
+                        userId,
                         PasswordPrincipalType.User,
                         DateTime.UtcNow,
                         null
@@ -419,10 +419,10 @@ public sealed class SessionIssuerServiceSecurityTests
         mutationSvc
             .PublishPasswordChangedSideEffectsAsync(
                 PasswordPrincipalType.User,
-                adminId,
+                userId,
                 "fa@t.test",
                 Arg.Any<string>(),
-                "forceadmin",
+                "forceuser",
                 PasswordMutationKind.ForceChange,
                 true,
                 true,
@@ -434,7 +434,7 @@ public sealed class SessionIssuerServiceSecurityTests
         var sessionSvc = Substitute.For<ISessionIssuerService>();
         UserSessionIssueRequest? captured = null;
         sessionSvc
-            .IssueAdminSessionAsync(
+            .IssueUserSessionAsync(
                 Arg.Do<UserSessionIssueRequest>(r => captured = r),
                 Arg.Any<CancellationToken>()
             )
@@ -456,11 +456,11 @@ public sealed class SessionIssuerServiceSecurityTests
 
         var handler = new ForceChangePasswordCommandHandler(
             currentUser,
-            _adminRepo,
+            _userRepo,
             _refreshRepo,
             Substitute.For<IPasswordHasher>(),
             Substitute.For<ITenantPasswordValidator>(),
-            _adminSec,
+            _userSec,
             _permCache,
             _jwtService,
             Substitute.For<ISubscriptionStatusProvider>(),
@@ -485,8 +485,8 @@ public sealed class SessionIssuerServiceSecurityTests
         res.Value.RequireMfaEnrollment.Should().BeTrue();
         await mutationSvc
             .Received(1)
-            .MutateAdminPasswordAsync(
-                admin,
+            .MutateUserPasswordAsync(
+                user,
                 "StrongPass!9",
                 Arg.Is<PasswordMutationOptions>(o =>
                     o.Kind == PasswordMutationKind.ForceChange
@@ -504,11 +504,11 @@ public sealed class SessionIssuerServiceSecurityTests
     [Fact]
     public async Task SessionCeilingOverride_RefreshExpiryCheck_And_SwitchTenantGuards_ShouldEnforcePolicy()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "sw",
             Email = "sw@t.test",
             TenantId = tenantId,
@@ -521,10 +521,10 @@ public sealed class SessionIssuerServiceSecurityTests
             .Returns(Policy(refreshDays: 7, require2Fa: true));
 
         var ceiling = DateTime.UtcNow.AddHours(6);
-        var capped = await issuer.IssueAdminSessionAsync(
+        var capped = await issuer.IssueUserSessionAsync(
             new UserSessionIssueRequest(
-                admin,
-                admin,
+                user,
+                user,
                 StaySignedIn: true,
                 AbsoluteExpiresAtOverride: ceiling
             )
@@ -536,7 +536,7 @@ public sealed class SessionIssuerServiceSecurityTests
         var sessionMock = Substitute.For<ISessionIssuerService>();
         UserSessionIssueRequest? refreshReq = null;
         sessionMock
-            .IssueAdminSessionAsync(
+            .IssueUserSessionAsync(
                 Arg.Do<UserSessionIssueRequest>(r => refreshReq = r),
                 Arg.Any<CancellationToken>()
             )
@@ -558,20 +558,20 @@ public sealed class SessionIssuerServiceSecurityTests
         var rt = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Token = "rt-1",
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(1),
         };
         _refreshRepo.GetByTokenAsync("rt-1", Arg.Any<CancellationToken>()).Returns(rt);
-        _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         var refreshHandler = new RefreshTokenCommandHandler(
             _refreshRepo,
-            _adminRepo,
             _userRepo,
+            _customerAccountRepo,
             _jwtService,
             _uow,
-            _adminSec,
+            _userSec,
             _permCache,
             _revCache,
             Substitute.For<ISubscriptionStatusProvider>(),
@@ -591,15 +591,15 @@ public sealed class SessionIssuerServiceSecurityTests
         var idEnc = Substitute.For<IIdEncryptionService>();
         var pub = Substitute.For<AstraFlow.Mediator.IPublisher>();
         var cu = Substitute.For<ICurrentUser>();
-        cu.Id.Returns(adminId);
+        cu.Id.Returns(userId);
         cu.IsImpersonating.Returns(true);
         idEnc.TryDecrypt("enc-t").Returns(tenantId);
         memberships
-            .ExistsActiveAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .ExistsActiveAsync(userId, tenantId, Arg.Any<CancellationToken>())
             .Returns(true);
-        _adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        _userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
 
         var switchHandler =
             new Identity.Application.Commands.IdentityContext.SwitchTenantContextCommandHandler(
@@ -609,7 +609,7 @@ public sealed class SessionIssuerServiceSecurityTests
                 pub,
                 _l,
                 _policySvc,
-                _adminRepo,
+                _userRepo,
                 _passkeyRepo
             );
         var impRes = await switchHandler.Handle(

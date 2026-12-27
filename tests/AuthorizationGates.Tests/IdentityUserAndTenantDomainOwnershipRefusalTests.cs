@@ -29,14 +29,14 @@ namespace AuthorizationGates.Tests;
 /// &lt;refusal&gt;;</c> immediately after loading the row it is about to read or mutate -- a caller
 /// with no tenant claim at all skipped the check entirely and reached the row regardless of whose
 /// it was. The fix splits the null-tenant case into its own branch that refuses unless the caller
-/// is <c>IsSystemProtectedAdmin</c> (confirmed by reading each handler; none of the five reads
-/// <c>IsSuperAdmin</c> for this particular gate). That branch is new, untested code.
+/// is <c>IsSystemProtectedUser</c> (confirmed by reading each handler; none of the five reads
+/// <c>IsSuperUser</c> for this particular gate). That branch is new, untested code.
 /// </para>
 ///
 /// <para>
 /// <b>Two shapes, split by what the scanner in <see cref="AuthorizationRefusalCoverageTests"/> can
 /// see.</b> <see cref="SyncUserRolesCommandHandler"/> and <see cref="AddTenantDomainCommandHandler"/>
-/// each also call <c>Error.Forbidden</c> somewhere else in the same type (the SYSTEM_SUPER_ADMIN
+/// each also call <c>Error.Forbidden</c> somewhere else in the same type (the SYSTEM_SUPER_USER
 /// exclusivity check, and the custom-domains feature gate, respectively) -- so the scanner marks
 /// the whole TYPE as <c>ProducesRefusal</c> and counts it on the Forbidden-surface, which needs an
 /// <see cref="AuthorizationRefusalAttribute"/>-decorated test even though the specific refusal this
@@ -48,12 +48,12 @@ namespace AuthorizationGates.Tests;
 /// <c>Forbidden</c>) that the scanner's <c>ProducesRefusal</c> flag cannot see, because a
 /// <c>Forbidden</c> response here would confirm a cross-tenant row exists. Those three get a plain
 /// <c>[Fact]</c> with no attribute, following <c>FieldVisibilityRuleCrudTests</c>'s
-/// <c>Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin</c> shape.
+/// <c>Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser</c> shape.
 /// </para>
 ///
 /// <para>
 /// <b>Every refusal test is paired with a positive control</b> that flips only
-/// <c>IsSystemProtectedAdmin</c> and asserts the SAME refusal does NOT fire. None of the five needs
+/// <c>IsSystemProtectedUser</c> and asserts the SAME refusal does NOT fire. None of the five needs
 /// to reach full success to prove the gate was passed -- <see cref="SyncUserRolesCommandHandler"/>
 /// and <see cref="GetTenantDomainsQueryHandler"/> happen to reach it anyway (an empty role-sync and
 /// an empty domain list are both legitimately successful); the other three are asserted by the
@@ -63,7 +63,7 @@ namespace AuthorizationGates.Tests;
 /// </para>
 ///
 /// <para>
-/// Mutation-tested: for each handler, the null-tenant <c>else if (!_currentUser.IsSystemProtectedAdmin)</c>
+/// Mutation-tested: for each handler, the null-tenant <c>else if (!_currentUser.IsSystemProtectedUser)</c>
 /// branch was temporarily commented out, the corresponding refusal test was confirmed to go RED,
 /// and the handler was restored and confirmed GREEN again.
 /// </para>
@@ -77,20 +77,20 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
 
     // ── SyncUserRolesCommandHandler ─────────────────────────────────────────────
     //
-    // Forbidden-surface: the type also refuses SYSTEM_SUPER_ADMIN role assignment with
+    // Forbidden-surface: the type also refuses SYSTEM_SUPER_USER role assignment with
     // Error.Forbidden, so the scanner counts the whole type on RefusalSurface().
 
     [Fact]
     [AuthorizationRefusal(
         typeof(SyncUserRolesCommandHandler),
-        "a null-tenant caller may load and nuke-and-pave another admin's roles unless the caller is the system protected admin"
+        "a null-tenant caller may load and nuke-and-pave another user's roles unless the caller is the system protected user"
     )]
     public async Task SyncUserRoles_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSystemProtected()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var target = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "target",
             Email = "target@example.test",
             TenantId = TenantA,
@@ -98,34 +98,34 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
         var caller = FakeCurrentUser.Authenticated();
 
         var result = await BuildSyncUserRolesHandler(caller, target)
-            .Handle(new SyncUserRolesCommand(adminId.ToString(), []), CancellationToken.None);
+            .Handle(new SyncUserRolesCommand(userId.ToString(), []), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         // Pinning the message, not just the code: SyncUserRolesCommandHandler returns
         // ErrorCodes.NotFound from several different NotFound branches (bad ScopeTenantId, bad
-        // AdminId, missing admin, missing role), so only the exact "admin not found" message
+        // UserId, missing user, missing role), so only the exact "user not found" message
         // says THIS is the ownership branch and not one of the others firing for an unrelated
         // reason.
-        result.Error!.Message.Should().Be("admin not found");
+        result.Error!.Message.Should().Be("user not found");
     }
 
     [Fact]
     public async Task SyncUserRoles_ShouldReachPastTheGate_WhenCallerIsSystemProtected()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var target = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "target",
             Email = "target@example.test",
             TenantId = TenantA,
         };
-        var caller = FakeCurrentUser.SystemProtectedAdmin();
+        var caller = FakeCurrentUser.SystemProtectedUser();
 
         var result = await BuildSyncUserRolesHandler(caller, target)
-            .Handle(new SyncUserRolesCommand(adminId.ToString(), []), CancellationToken.None);
+            .Handle(new SyncUserRolesCommand(userId.ToString(), []), CancellationToken.None);
 
-        // An empty assignment list against an admin with no existing roles is a legitimately
+        // An empty assignment list against a user with no existing roles is a legitimately
         // successful no-op sync, so this reaches all the way through rather than needing a
         // second distinguishable refusal.
         result.IsSuccess.Should().BeTrue();
@@ -136,9 +136,9 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
         global::Identity.Domain.Entities.User target
     )
     {
-        var adminRepository = Substitute.For<IUserRepository>();
-        adminRepository.GetWithRolesAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
-        adminRepository
+        var userRepository = Substitute.For<IUserRepository>();
+        userRepository.GetWithRolesAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
+        userRepository
             .RemoveRolesByScopeAsync(target.Id, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(0);
 
@@ -160,19 +160,19 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
 
         var guardianService = Substitute.For<ITenantGuardianService>();
         guardianService
-            .RecalculateLastSuperAdminFlags(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .RecalculateLastSuperUserFlags(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
 
         var auditService = Substitute.For<IRoleAuditService>();
         auditService
-            .LogAdminRolesSyncAsync(
+            .LogUserRolesSyncAsync(
                 Arg.Any<Identity.Domain.Events.UserRolesSyncAuditEvent>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(Task.CompletedTask);
 
         return new SyncUserRolesCommandHandler(
-            adminRepository,
+            userRepository,
             roleRepository,
             _enc,
             caller,
@@ -180,7 +180,7 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
             unitOfWork,
             auditService,
             guardianService,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             _l
         );
     }
@@ -194,7 +194,7 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(AddTenantDomainCommandHandler),
-        "a null-tenant caller may add a custom domain to another tenant unless the caller is the system protected admin"
+        "a null-tenant caller may add a custom domain to another tenant unless the caller is the system protected user"
     )]
     public async Task AddTenantDomain_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSystemProtected()
     {
@@ -216,7 +216,7 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
     public async Task AddTenantDomain_ShouldReachPastTheGate_WhenCallerIsSystemProtected()
     {
         var tenantId = Guid.NewGuid();
-        var caller = FakeCurrentUser.SystemProtectedAdmin();
+        var caller = FakeCurrentUser.SystemProtectedUser();
 
         var result = await BuildAddTenantDomainHandler(caller, new Tenant { Id = tenantId })
             .Handle(
@@ -261,11 +261,11 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
     [Fact]
     public async Task RemoveRoleFromUser_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
         var target = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "target",
             Email = "target@example.test",
             TenantId = TenantA,
@@ -276,13 +276,13 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
         var handler = BuildRemoveRoleFromUserHandler(caller, target, unitOfWork);
 
         var result = await handler.Handle(
-            new RemoveRoleFromUserCommand(adminId.ToString(), roleId.ToString(), null),
+            new RemoveRoleFromUserCommand(userId.ToString(), roleId.ToString(), null),
             CancellationToken.None
         );
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Type.Should().Be(ErrorType.NotFound);
-        result.Error!.Message.Should().Be("admin not found");
+        result.Error!.Message.Should().Be("user not found");
         // Nothing was written -- the refusal precedes every effect.
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -290,16 +290,16 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
     [Fact]
     public async Task RemoveRoleFromUser_ShouldReachPastTheGate_WhenCallerIsSystemProtected()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
         var target = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "target",
             Email = "target@example.test",
             TenantId = TenantA,
         };
-        var caller = FakeCurrentUser.SystemProtectedAdmin();
+        var caller = FakeCurrentUser.SystemProtectedUser();
 
         var handler = BuildRemoveRoleFromUserHandler(
             caller,
@@ -308,12 +308,12 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
         );
 
         var result = await handler.Handle(
-            new RemoveRoleFromUserCommand(adminId.ToString(), roleId.ToString(), null),
+            new RemoveRoleFromUserCommand(userId.ToString(), roleId.ToString(), null),
             CancellationToken.None
         );
 
-        // Past the ownership gate the target admin genuinely has no matching role assignment
-        // (AdminRoles defaults empty), so the handler refuses at the NEXT gate instead -- a
+        // Past the ownership gate the target user genuinely has no matching role assignment
+        // (UserRoles defaults empty), so the handler refuses at the NEXT gate instead -- a
         // DIFFERENT NotFound message that proves the ownership check was actually passed.
         result.Error!.Message.Should().Be("roleAssignment not found");
     }
@@ -321,12 +321,12 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
     [Fact]
     public async Task RemoveRoleFromUser_ShouldDenyAssignmentOutsidePermissionScope()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
         var target = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "shared-target",
             Email = "shared@example.test",
             TenantId = TenantA,
@@ -342,7 +342,7 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
         var handler = BuildRemoveRoleFromUserHandler(caller, target, unitOfWork, dataScope);
         var result = await handler.Handle(
             new RemoveRoleFromUserCommand(
-                adminId.ToString(),
+                userId.ToString(),
                 roleId.ToString(),
                 tenantB.ToString()
             ),
@@ -361,18 +361,18 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
         IDataScopeService? dataScopeService = null
     )
     {
-        var adminRepository = Substitute.For<IUserRepository>();
-        adminRepository.GetWithRolesAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
+        var userRepository = Substitute.For<IUserRepository>();
+        userRepository.GetWithRolesAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
 
         return new RemoveRoleFromUserCommandHandler(
-            adminRepository,
+            userRepository,
             Substitute.For<IRoleRepository>(),
             _enc,
             caller,
             dataScopeService ?? Substitute.For<IDataScopeService>(),
             unitOfWork,
             Substitute.For<IRoleAuditService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             _l
         );
     }
@@ -384,10 +384,10 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
     [Fact]
     public async Task TransferProtection_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected()
     {
-        var toAdminId = Guid.NewGuid();
-        var toAdmin = new global::Identity.Domain.Entities.User
+        var toUserId = Guid.NewGuid();
+        var toUser = new global::Identity.Domain.Entities.User
         {
-            Id = toAdminId,
+            Id = toUserId,
             Username = "target",
             Email = "target@example.test",
             TenantId = TenantA,
@@ -395,16 +395,16 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
         var caller = FakeCurrentUser.Authenticated();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
 
-        var handler = BuildTransferProtectionHandler(caller, toAdmin, unitOfWork);
+        var handler = BuildTransferProtectionHandler(caller, toUser, unitOfWork);
 
         var result = await handler.Handle(
-            new TransferProtectionCommand(toAdminId.ToString()),
+            new TransferProtectionCommand(toUserId.ToString()),
             CancellationToken.None
         );
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Type.Should().Be(ErrorType.NotFound);
-        result.Error!.Message.Should().Be("admin not found");
+        result.Error!.Message.Should().Be("user not found");
         await unitOfWork
             .DidNotReceive()
             .ExecuteInTransactionAsync(
@@ -416,55 +416,55 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
     [Fact]
     public async Task TransferProtection_ShouldReachPastTheGate_WhenCallerIsSystemProtected()
     {
-        var toAdminId = Guid.NewGuid();
-        var toAdmin = new global::Identity.Domain.Entities.User
+        var toUserId = Guid.NewGuid();
+        var toUser = new global::Identity.Domain.Entities.User
         {
-            Id = toAdminId,
+            Id = toUserId,
             Username = "target",
             Email = "target@example.test",
             TenantId = TenantA,
         };
-        var caller = FakeCurrentUser.SystemProtectedAdmin();
+        var caller = FakeCurrentUser.SystemProtectedUser();
 
         var handler = BuildTransferProtectionHandler(
             caller,
-            toAdmin,
+            toUser,
             Substitute.For<IIdentityUnitOfWork>()
         );
 
         var result = await handler.Handle(
-            new TransferProtectionCommand(toAdminId.ToString()),
+            new TransferProtectionCommand(toUserId.ToString()),
             CancellationToken.None
         );
 
-        // Past the ownership gate the handler looks for the tenant's currently-protected admin.
-        // The repository substitute is left unconfigured for GetProtectedAdminAsync (returns
+        // Past the ownership gate the handler looks for the tenant's currently-protected user.
+        // The repository substitute is left unconfigured for GetProtectedUserAsync (returns
         // null), so the handler refuses at the NEXT gate instead -- a DIFFERENT message
-        // ("admin.noProtectedAdminFound" is a literal localization key, not an entity-not-found
-        // template, so it can never collide with "admin not found") that proves the ownership
+        // ("user.noProtectedUserFound" is a literal localization key, not an entity-not-found
+        // template, so it can never collide with "user not found") that proves the ownership
         // check was actually passed.
-        result.Error!.Message.Should().Be("admin.noProtectedAdminFound");
+        result.Error!.Message.Should().Be("user.noProtectedUserFound");
     }
 
     private TransferProtectionCommandHandler BuildTransferProtectionHandler(
         ICurrentUser caller,
-        global::Identity.Domain.Entities.User toAdmin,
+        global::Identity.Domain.Entities.User toUser,
         IIdentityUnitOfWork unitOfWork
     )
     {
-        var adminRepository = Substitute.For<IUserRepository>();
-        adminRepository
-            .GetByIdIgnoreFiltersAsync(toAdmin.Id, Arg.Any<CancellationToken>())
-            .Returns(toAdmin);
+        var userRepository = Substitute.For<IUserRepository>();
+        userRepository
+            .GetByIdIgnoreFiltersAsync(toUser.Id, Arg.Any<CancellationToken>())
+            .Returns(toUser);
 
         return new TransferProtectionCommandHandler(
-            adminRepository,
+            userRepository,
             Substitute.For<IRoleRepository>(),
             Substitute.For<ITenantGuardianService>(),
             _enc,
             unitOfWork,
             caller,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             _l
         );
     }
@@ -514,7 +514,7 @@ public sealed class IdentityUserAndTenantDomainOwnershipRefusalTests
         domainRepo
             .GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new List<TenantDomain>());
-        var caller = FakeCurrentUser.SystemProtectedAdmin();
+        var caller = FakeCurrentUser.SystemProtectedUser();
 
         var handler = new GetTenantDomainsQueryHandler(
             domainRepo,

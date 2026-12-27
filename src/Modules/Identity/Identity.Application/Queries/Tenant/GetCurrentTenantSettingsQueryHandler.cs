@@ -57,14 +57,14 @@ public sealed class GetCurrentTenantSettingsQueryHandler
         {
             if (
                 _currentUser.ContextTenantId.HasValue
-                || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                || !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
                 || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.view")
             )
             {
                 return AccountScopePolicyHelper.Forbidden(_l);
             }
 
-            // System admin → return effective system defaults as tenant settings
+            // System user → return effective system defaults as tenant settings
             var sysSettings = await _customizationRepo.GetSystemSettingsAsync(ct);
             var systemPolicy = await _securityPolicyService.GetEffectivePolicyAsync(null, ct);
             return new TenantSettingsResponse
@@ -72,7 +72,7 @@ public sealed class GetCurrentTenantSettingsQueryHandler
                 Mode = "system",
                 VenueOperatorScopeMode = Identity.Domain.Enums.VenueOperatorScopeMode.TenantWide,
                 // Quotas — use unlimited defaults for system level
-                MaxAdmins = -1,
+                MaxUsers = -1,
                 MaxRoles = -1,
                 MaxSubTenants = -1,
                 // Security defaults
@@ -111,7 +111,7 @@ public sealed class GetCurrentTenantSettingsQueryHandler
                 DefaultSidebarCollapsed = TenantDisplayDefaultsHelper.TryExtractSidebarCollapsed(
                     sysSettings?.DashboardThemeJson
                 ) ?? false,
-                AllowAdminThemeOverride = true,
+                AllowUserThemeOverride = true,
                 AllowUserPreferenceOverride = true,
                 DraftDashboardThemeJson = sysSettings?.DraftDashboardThemeJson,
                 SlotConfigJson = sysSettings?.SlotConfigJson,
@@ -146,7 +146,7 @@ public sealed class GetCurrentTenantSettingsQueryHandler
         {
             VenueOperatorScopeMode = settings?.VenueOperatorScopeMode
                 ?? Identity.Domain.Enums.VenueOperatorScopeMode.TenantWide,
-            MaxAdmins = settings?.MaxAdmins ?? -1,
+            MaxUsers = settings?.MaxUsers ?? -1,
             MaxRoles = settings?.MaxRoles ?? -1,
             MaxSubTenants = settings?.MaxSubTenants ?? -1,
             PasswordMinLength = effectivePolicy.Password.MinLength,
@@ -191,21 +191,21 @@ public sealed class GetCurrentTenantSettingsQueryHandler
                 settings?.DashboardThemeJson ?? systemSettings?.DashboardThemeJson
             ),
             AllowedLayoutsJson = settings?.AllowedLayoutsJson,
-            AllowAdminThemeOverride = settings?.AllowUserPreferenceOverride
-                ?? settings?.AllowAdminThemeOverride
+            AllowUserThemeOverride = settings?.AllowUserPreferenceOverride
+                ?? settings?.AllowUserThemeOverride
                 ?? false,
             AllowUserPreferenceOverride = settings?.AllowUserPreferenceOverride
-                ?? settings?.AllowAdminThemeOverride
+                ?? settings?.AllowUserThemeOverride
                 ?? false,
-            AllowedAdminSettingsJson =
+            AllowedUserSettingsJson =
                 TenantDisplayDefaultsHelper.ResolveAllowedUserPreferencePathsJson(
                     settings?.AllowedUserPreferencePathsJson,
-                    settings?.AllowedAdminSettingsJson
+                    settings?.AllowedUserSettingsJson
                 ),
             AllowedUserPreferencePathsJson =
                 TenantDisplayDefaultsHelper.ResolveAllowedUserPreferencePathsJson(
                     settings?.AllowedUserPreferencePathsJson,
-                    settings?.AllowedAdminSettingsJson
+                    settings?.AllowedUserSettingsJson
                 ),
             DraftBrandingJson = settings?.DraftBrandingJson,
             DraftDashboardThemeJson = settings?.DraftDashboardThemeJson,

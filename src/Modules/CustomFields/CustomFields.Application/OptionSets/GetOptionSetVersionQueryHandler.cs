@@ -8,7 +8,7 @@ namespace CustomFields.Application.OptionSets;
 
 /// <summary>
 /// Handler for <see cref="GetOptionSetVersionQuery"/> (P-4) -- one version with its full item list.
-/// This is what an admin reads before deciding to bind a field to it.
+/// This is what a user reads before deciding to bind a field to it.
 /// </summary>
 public sealed class GetOptionSetVersionQueryHandler
     : IRequestHandler<GetOptionSetVersionQuery, Result<OptionSetVersionResponse>>
@@ -68,7 +68,7 @@ public sealed class GetOptionSetVersionQueryHandler
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound(
                 ErrorCodes.NotFound,

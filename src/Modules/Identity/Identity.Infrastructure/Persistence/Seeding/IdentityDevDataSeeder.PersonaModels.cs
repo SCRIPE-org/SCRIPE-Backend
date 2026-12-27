@@ -8,7 +8,7 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 public partial class IdentityDevDataSeeder
 {
     private sealed record DepartmentalPersona(
-        Guid AdminId,
+        Guid UserId,
         Guid RoleId,
         string RoleSuffix,
         string RoleNameEn,

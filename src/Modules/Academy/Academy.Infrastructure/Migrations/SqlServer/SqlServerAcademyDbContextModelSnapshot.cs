@@ -34,6 +34,10 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("AthleteProfileId");
 
+                    b.Property<Guid>("ContactId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ContactId");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -86,14 +90,14 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("GuardianConsentSigned");
 
+                    b.Property<Guid?>("GuardianContactId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("GuardianContactId");
+
                     b.Property<string>("GuardianName")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("GuardianName");
-
-                    b.Property<Guid?>("GuardianPartyId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("GuardianPartyId");
 
                     b.Property<string>("GuardianPhone")
                         .HasMaxLength(50)
@@ -165,10 +169,6 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
-                    b.Property<Guid>("PartyId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PartyId");
-
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
@@ -201,11 +201,11 @@ namespace Academy.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "AthleteProfileId");
 
-                    b.HasIndex("TenantId", "MembershipNumber")
+                    b.HasIndex("TenantId", "ContactId")
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.HasIndex("TenantId", "PartyId")
+                    b.HasIndex("TenantId", "MembershipNumber")
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
@@ -316,9 +316,9 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("PaidAt");
 
-                    b.Property<Guid?>("PayerPartyId")
+                    b.Property<Guid?>("PayerContactId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PayerPartyId");
+                        .HasColumnName("PayerContactId");
 
                     b.Property<decimal>("PriceAmount")
                         .HasPrecision(18, 2)
@@ -355,7 +355,7 @@ namespace Academy.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "OfferingId");
 
-                    b.HasIndex("TenantId", "PayerPartyId");
+                    b.HasIndex("TenantId", "PayerContactId");
 
                     b.HasIndex("TenantId", "Status");
 
@@ -648,11 +648,6 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
-                    b.Property<string>("AdminDecisionNotes")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)")
-                        .HasColumnName("AdminDecisionNotes");
-
                     b.Property<Guid>("AthleteId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("AthleteId");
@@ -757,6 +752,11 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
+
+                    b.Property<string>("UserDecisionNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("UserDecisionNotes");
 
                     b.HasKey("Id");
 

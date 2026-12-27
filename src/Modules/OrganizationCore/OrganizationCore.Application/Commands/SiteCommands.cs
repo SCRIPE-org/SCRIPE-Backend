@@ -48,7 +48,7 @@ public sealed record UpdateSiteCommand(
     /// Known limitation: <see cref="Address"/> is nullable and assigned unconditionally by
     /// <c>UpdateSiteCommandHandler</c> (no <c>!= null</c> guard), so a caller restricted from
     /// Address can still send <c>null</c> to silently clear it -- the same patch-safety
-    /// trade-off <c>UpdateAdminCommand</c> documents for its own restricted fields.
+    /// trade-off <c>UpdateUserCommand</c> documents for its own restricted fields.
     /// </summary>
     public string RestrictableResource => "sites";
 }

@@ -9,7 +9,7 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
 /// Modular development data seeder for Identity.
-/// Seeds realistic platform admins, roles, user groups, and multi-tenant structures
+/// Seeds realistic platform users, roles, user groups, and multi-tenant structures
 /// with both activated and pending-activation accounts.
 /// </summary>
 public partial class IdentityDevDataSeeder : IModuleDevDataSeeder
@@ -41,13 +41,13 @@ public partial class IdentityDevDataSeeder : IModuleDevDataSeeder
 
         var hashedPassword = passwordHasher.Hash(DevSeedConstants.DefaultPassword);
 
-        // ── 1. Platform Super Admins ──────────────────────────────────────────
-        await SeedPlatformAdminsAsync(context, hashedPassword, logger, ct);
+        // ── 1. Platform Super Users ──────────────────────────────────────────
+        await SeedPlatformUsersAsync(context, hashedPassword, logger, ct);
 
         // ── 2. Tenants Hierarchy ──────────────────────────────────────────────
         await SeedTenantsAsync(context, logger, ct);
 
-        // ── 3. Tenant Content (Roles, Admins, Assignments, Groups) ───────────
+        // ── 3. Tenant Content (Roles, Users, Assignments, Groups) ───────────
         await SeedTenantContentAsync(context, hashedPassword, logger, ct);
 
         // ── 3b. SCRIPE Internal Dogfooding Team, Roles & Permissions ──────────

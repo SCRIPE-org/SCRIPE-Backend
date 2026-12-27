@@ -24,8 +24,8 @@ public sealed class SovereignAccountTestContext
     public ISovereignAccountRepository SovereignRepo { get; } =
         Substitute.For<ISovereignAccountRepository>();
 
-    /// <summary>Gets the substituted admin repository.</summary>
-    public IUserRepository AdminRepo { get; } = Substitute.For<IUserRepository>();
+    /// <summary>Gets the substituted user repository.</summary>
+    public IUserRepository UserRepo { get; } = Substitute.For<IUserRepository>();
 
     /// <summary>Gets the substituted passkey repository.</summary>
     public IUserPasskeyRepository PasskeyRepo { get; } = Substitute.For<IUserPasskeyRepository>();
@@ -86,7 +86,7 @@ public sealed class SovereignAccountTestContext
         );
 
     /// <summary>
-    /// Initializes deterministic encryption and <see cref="AdminResponse"/> mapping defaults.
+    /// Initializes deterministic encryption and <see cref="UserResponse"/> mapping defaults.
     /// </summary>
     public SovereignAccountTestContext()
     {
@@ -152,7 +152,7 @@ public sealed class SovereignAccountTestContext
                     [],
                     a.TenantId.HasValue ? $"enc_{a.TenantId.Value:N}" : null,
                     a.Tenant?.Name,
-                    a.IsSuperAdmin,
+                    a.IsSuperUser,
                     a.IsProtected,
                     a.IsAccountActivated,
                     a.MustChangePassword

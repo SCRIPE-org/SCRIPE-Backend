@@ -16,7 +16,7 @@ namespace CustomFields.Application.OptionSets;
 /// </param>
 /// <param name="Untouched">Set-owned rows already identical to their source item.</param>
 /// <param name="PreservedLocalOptions">
-/// Hand-authored rows left completely alone. Reported so an admin can be told what survived.
+/// Hand-authored rows left completely alone. Reported so a user can be told what survived.
 /// </param>
 /// <summary>
 /// Represents the OptionSetBindingResult type.
@@ -37,7 +37,7 @@ public sealed record OptionSetBindingResult(
 /// <b>Refuses when a hand-authored option would be overwritten.</b> The handler calls
 /// <see cref="OptionSetMaterialiser.FindLocalKeyCollisions"/> before it plans anything and returns the
 /// offending keys rather than writing. A materialised row takes its key straight from the source item,
-/// so a clash is a real conflict an admin has to resolve by renaming their own option -- a decision
+/// so a clash is a real conflict a user has to resolve by renaming their own option -- a decision
 /// only they can make.
 /// </para>
 ///
@@ -88,7 +88,7 @@ public sealed record RebindOptionSetCommand(string FieldVersionId, string Option
 /// <b>Why the rows are not touched.</b> Deactivating the set-owned rows would silently empty the
 /// field's picker while every stored value remains perfectly valid. Adopting them instead -- clearing
 /// <c>OptionSetItemId</c> so they become hand-authored -- would make a later rebind collide with
-/// itself on every single key, turning a reversible administrative choice into a one-way door.
+/// itself on every single key, turning a reversible operational choice into a one-way door.
 /// Leaving them untouched is the only option that neither loses data nor blocks a rebind.
 /// </para>
 ///

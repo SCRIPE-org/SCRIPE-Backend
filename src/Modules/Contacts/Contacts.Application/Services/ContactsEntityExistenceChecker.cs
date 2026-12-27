@@ -12,7 +12,7 @@ namespace Contacts.Application.Services;
 /// ambient filter already does the real enforcement.
 /// </summary>
 public sealed class ContactsEntityExistenceChecker(
-    IContactRepository parties,
+    IContactRepository contacts,
     IPersonProfileRepository personProfiles,
     IOrganizationProfileRepository organizationProfiles,
     IContactRoleRepository contactRoles,
@@ -41,7 +41,7 @@ public sealed class ContactsEntityExistenceChecker(
     {
         return entityTypeKey switch
         {
-            "contacts.contact" => await parties.GetByIdAsync(entityId, ct) is not null,
+            "contacts.contact" => await contacts.GetByIdAsync(entityId, ct) is not null,
             "contacts.person" => await personProfiles.GetByIdAsync(entityId, ct) is not null,
             "contacts.organization" => await organizationProfiles.GetByIdAsync(entityId, ct)
                 is not null,
@@ -69,7 +69,7 @@ public sealed class ContactsEntityExistenceChecker(
 
         IReadOnlyList<Guid> found = entityTypeKey switch
         {
-            "contacts.contact" => (await parties.FindAsync(e => entityIds.Contains(e.Id), ct))
+            "contacts.contact" => (await contacts.FindAsync(e => entityIds.Contains(e.Id), ct))
                 .Select(e => e.Id)
                 .ToList(),
             "contacts.person" => (await personProfiles.FindAsync(e => entityIds.Contains(e.Id), ct))

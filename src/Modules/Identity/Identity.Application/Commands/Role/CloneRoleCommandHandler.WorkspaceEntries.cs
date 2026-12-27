@@ -19,7 +19,7 @@ public sealed partial class CloneRoleCommandHandler
         CancellationToken ct
     )
     {
-        if (sourceRole.IsTenantSuperAdmin || _roleWorkspaceEntryPolicyRepository is null)
+        if (sourceRole.IsTenantSuperUser || _roleWorkspaceEntryPolicyRepository is null)
             return;
 
         var sourcePolicies = await _roleWorkspaceEntryPolicyRepository.GetByRoleIdAsync(
@@ -213,7 +213,7 @@ public sealed partial class CloneRoleCommandHandler
                                     );
                             }
                         }
-                        else if (!_currentUser.IsSuperAdmin)
+                        else if (!_currentUser.IsSuperUser)
                         {
                             recordScope = Core.Application.Authorization.RecordScopeNames.Own;
                         }

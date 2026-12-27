@@ -12,9 +12,9 @@ internal static class TransactionLockHelper
         StringComparer.Ordinal
     );
 
-    public static string BuildMenuHierarchyLockKey(Guid? tenantId, Guid? adminId) =>
+    public static string BuildMenuHierarchyLockKey(Guid? tenantId, Guid? userId) =>
         tenantId.HasValue ? $"menu-hierarchy:tenant:{tenantId.Value:N}"
-        : adminId.HasValue ? $"menu-hierarchy:platform-user:{adminId.Value:N}"
+        : userId.HasValue ? $"menu-hierarchy:platform-user:{userId.Value:N}"
         : "menu-hierarchy:platform-global";
 
     public static async Task<IAsyncDisposable> AcquireLocalGateAsync(

@@ -26,10 +26,10 @@ public sealed class ExternalAuthStateTicket
     /// <summary>Redirect / callback URI used for the authorization request. Must be re-presented unchanged.</summary>
     public string? RedirectUri { get; set; }
 
-    /// <summary>For <see cref="ExternalAuthPurposes.Link"/>: the admin that will receive the link.</summary>
-    public Guid? LinkAdminId { get; set; }
+    /// <summary>For <see cref="ExternalAuthPurposes.Link"/>: the user that will receive the link.</summary>
+    public Guid? LinkUserId { get; set; }
 
-    /// <summary>For <see cref="ExternalAuthPurposes.Link"/>: the tenant of that admin (null for platform admins).</summary>
+    /// <summary>For <see cref="ExternalAuthPurposes.Link"/>: the tenant of that user (null for platform users).</summary>
     public Guid? LinkTenantId { get; set; }
 
     /// <summary>
@@ -50,7 +50,7 @@ public sealed class ExternalAuthStateTicket
     /// <summary>Persistent session preference persisted across external IdP round-trip.</summary>
     public bool StaySignedIn { get; set; }
 
-    /// <summary>Expected principal type (<c>admin</c> or <c>user</c>).</summary>
+    /// <summary>Expected principal type (<c>user</c> or <c>user</c>).</summary>
     public string? ExpectedPrincipalType { get; set; }
 
     /// <summary>43-char base64url SHA-256 binding hash of the browser-held SSO nonce (<c>ASVS V10.2.2</c>).</summary>

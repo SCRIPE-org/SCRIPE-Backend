@@ -18,10 +18,10 @@ namespace API.Controllers;
 
 /// <summary>
 /// Manages tenant-specific payment gateway configurations.
-/// Tenant admins can configure their own Stripe, PayPal, or Paymob credentials.
+/// Tenant users can configure their own Stripe, PayPal, or Paymob credentials.
 ///
 /// SECURITY:
-/// - [AdminOnly] ensures only admin-level users (tenant admins) can access
+/// - [OperationalUserOnly] ensures only user-level users (tenant users) can access
 /// - Per-endpoint permission checks match seeded permissions
 /// - TenantId resolved from JWT — no cross-tenant access possible
 /// - Encrypted credentials are NEVER returned in responses
@@ -32,7 +32,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [API.Filters.Resource("tenant_payment_gateways")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class TenantPaymentGatewaysController : ControllerBase
 {

@@ -8,12 +8,12 @@ using Entitlements.Domain.Interfaces;
 namespace Entitlements.Application.Queries.Onboarding.Rules.GetRecommendationRules;
 
 /// <summary>
-/// Handler for retrieving a paginated list of RecommendationRules for admin management.
+/// Handler for retrieving a paginated list of RecommendationRules for user management.
 /// </summary>
 public sealed class GetRecommendationRulesQueryHandler
     : IRequestHandler<
         GetRecommendationRulesQuery,
-        Result<PagedResult<AdminRecommendationRuleListResponse>>
+        Result<PagedResult<UserRecommendationRuleListResponse>>
     >
 {
     private readonly IRecommendationRuleRepository _rulesRepo;
@@ -28,7 +28,7 @@ public sealed class GetRecommendationRulesQueryHandler
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<PagedResult<AdminRecommendationRuleListResponse>>> Handle(
+    public async Task<Result<PagedResult<UserRecommendationRuleListResponse>>> Handle(
         GetRecommendationRulesQuery request,
         CancellationToken ct
     )
@@ -44,7 +44,7 @@ public sealed class GetRecommendationRulesQueryHandler
             categoryId = g;
         }
 
-        var (items, totalCount) = await _rulesRepo.GetAdminPagedAsync(
+        var (items, totalCount) = await _rulesRepo.GetUserPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
@@ -54,7 +54,7 @@ public sealed class GetRecommendationRulesQueryHandler
         );
 
         var dtos = items
-            .Select(r => new AdminRecommendationRuleListResponse(
+            .Select(r => new UserRecommendationRuleListResponse(
                 Id: _idEncryption.Encrypt(r.Id),
                 Name: r.Name,
                 EditionCategoryId: r.EditionCategoryId.HasValue
@@ -69,7 +69,7 @@ public sealed class GetRecommendationRulesQueryHandler
             ))
             .ToList();
 
-        return new PagedResult<AdminRecommendationRuleListResponse>(
+        return new PagedResult<UserRecommendationRuleListResponse>(
             dtos,
             totalCount,
             request.Page,

@@ -27,22 +27,22 @@ public sealed class QrLoginMfaEnrollmentTests
     )
     {
         var sessionId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var session = new QrLoginSession
         {
             Id = sessionId,
             SessionToken = "qr-token-mfa",
             Status = QrSessionStatus.Approved,
-            ApprovedByUserId = adminId,
+            ApprovedByUserId = userId,
             TenantId = tenantId,
             InitiatorIp = "127.0.0.1",
             InitiatorUserAgent = "Mozilla/5.0",
             ExpiresAt = DateTime.UtcNow.AddMinutes(3),
         };
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "qr.mfa",
             FirstName = "Qr",
             LastName = "Approver",
@@ -67,12 +67,12 @@ public sealed class QrLoginMfaEnrollmentTests
         var idEncryption = Substitute.For<IIdEncryptionService>();
         idEncryption.TryDecrypt("qr-session-mfa").Returns(sessionId);
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         sessionIssuer
-            .IssueAdminSessionAsync(
+            .IssueUserSessionAsync(
                 Arg.Any<UserSessionIssueRequest>(),
                 Arg.Any<CancellationToken>()
             )
@@ -85,7 +85,7 @@ public sealed class QrLoginMfaEnrollmentTests
                         RequireMfaEnrollment: requireEnrollment
                     ),
                     IssuedRefreshToken: null,
-                    AdminTokenData: null,
+                    UserTokenData: null,
                     UsedPendingTicketChallenge: false
                 )
             );
@@ -95,12 +95,12 @@ public sealed class QrLoginMfaEnrollmentTests
 
         var handler = new CheckQrSessionStatusCommandHandler(
             sessionRepo,
-            adminRepo,
+            userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IUserSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<ITwoFactorPendingTicketService>(),
             idEncryption,
             Substitute.For<IMapper>(),

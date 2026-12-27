@@ -16,7 +16,7 @@ using Entity = Contacts.Domain.Entities.ContactRole;
 public sealed class CreateContactRoleCommandHandlerTests
 {
     private readonly IContactRoleRepository _repository = Substitute.For<IContactRoleRepository>();
-    private readonly IContactRepository _partyRepository = Substitute.For<IContactRepository>();
+    private readonly IContactRepository _contactRepository = Substitute.For<IContactRepository>();
     private readonly IContactsUnitOfWork _unitOfWork = Substitute.For<IContactsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -30,9 +30,9 @@ public sealed class CreateContactRoleCommandHandlerTests
         // below overrides this back to null to test that guard specifically).
         var defaultTenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(defaultTenantId);
-        // Default: any queried party resolves as a valid, same-tenant party so existing
+        // Default: any queried contact resolves as a valid, same-tenant contact so existing
         // happy-path tests below (which use inline Guid.NewGuid() ids) keep passing.
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new Contact
             {
@@ -41,7 +41,7 @@ public sealed class CreateContactRoleCommandHandlerTests
             });
         _handler = new CreateContactRoleCommandHandler(
             _repository,
-            _partyRepository,
+            _contactRepository,
             _unitOfWork,
             _l,
             _currentUser
@@ -94,7 +94,7 @@ public sealed class CreateContactRoleCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenPartyDoesNotExist()
+    public async Task Handle_ShouldReturnNotFound_WhenContactDoesNotExist()
     {
         // Recovery: ContactId was previously assigned with zero existence/tenant check.
         var contactId = Guid.NewGuid();
@@ -104,7 +104,7 @@ public sealed class CreateContactRoleCommandHandlerTests
             DateTime.UtcNow,
             null
         );
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -118,9 +118,9 @@ public sealed class CreateContactRoleCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenPartyBelongsToAnotherTenant()
+    public async Task Handle_ShouldReturnNotFound_WhenContactBelongsToAnotherTenant()
     {
-        // A cross-tenant party is invisible to the tenant-scoped repository query, so it
+        // A cross-tenant contact is invisible to the tenant-scoped repository query, so it
         // surfaces identically to a nonexistent id: GetByIdAsync returns null.
         var contactId = Guid.NewGuid();
         var command = new CreateContactRoleCommand(
@@ -129,7 +129,7 @@ public sealed class CreateContactRoleCommandHandlerTests
             DateTime.UtcNow,
             null
         );
-        _partyRepository
+        _contactRepository
             .GetByIdAsync(contactId, Arg.Any<CancellationToken>())
             .Returns((Contact?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
@@ -145,7 +145,7 @@ public sealed class CreateContactRoleCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnUnauthorized_WhenCurrentUserHasNoTenantContext()
     {
-        // P0 fix: a null TenantId (e.g. a platform Super Admin with no tenant context) must
+        // P0 fix: a null TenantId (e.g. a platform Super User with no tenant context) must
         // never reach entity construction — BaseDbContext's global tenant query filter treats a
         // NULL TenantId row as visible to every tenant, turning a missing guard into a live
         // cross-tenant leak.
@@ -161,7 +161,7 @@ public sealed class CreateContactRoleCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _partyRepository
+        await _contactRepository
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
@@ -183,7 +183,7 @@ public sealed class CreateContactRoleCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _partyRepository
+        await _contactRepository
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());

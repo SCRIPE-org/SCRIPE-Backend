@@ -18,11 +18,11 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Commission dashboard endpoints for platform administrators.
+/// Commission dashboard endpoints for platform operators.
 /// Provides analytics, trends, and reporting for Stripe Connect revenue sharing.
 ///
 /// SECURITY COMPLIANCE:
-/// - OWASP A01: [AdminOnly] + [PermissionRequired] — no unauthorized access
+/// - OWASP A01: [OperationalUserOnly] + [PermissionRequired] — no unauthorized access
 /// - OWASP A04: Pagination limits, date range guards, top-N caps
 /// - ASVS V4.1: Authorization on every endpoint
 /// - ASVS V13.1: RESTful pagination enforcement
@@ -34,7 +34,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [API.Filters.Resource("commissions")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class CommissionsController : ControllerBase
 {
@@ -55,7 +55,7 @@ public class CommissionsController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    /// <summary>Get all commissions (platform admin view).</summary>
+    /// <summary>Get all commissions (platform user view).</summary>
     [HttpGet]
     [PermissionRequired("commissions.view")]
     [ProducesResponseType(typeof(PagedResult<CommissionResponse>), StatusCodes.Status200OK)]
@@ -147,7 +147,7 @@ public class CommissionsController : ControllerBase
     /// <summary>
     /// Update the platform-wide global commission rate.
     /// This is the default rate applied to all tenants without a per-account override.
-    /// Requires commissions.view permission (platform admin only).
+    /// Requires commissions.view permission (platform user only).
     /// Rate is stored in DB (ConnectPlatformSettings singleton) — takes effect immediately.
     /// </summary>
     [HttpPut("global-rate")]

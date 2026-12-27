@@ -29,7 +29,7 @@ public sealed class BookingSlotPolicyLifecycleTests
         Substitute.For<ISchedulableResourceRepository>();
     private readonly IBookingStatusHistoryRepository _historyRepo =
         Substitute.For<IBookingStatusHistoryRepository>();
-    private readonly IContactReader _partyReader = Substitute.For<IContactReader>();
+    private readonly IContactReader _contactReader = Substitute.For<IContactReader>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly IVenueUnitOfWork _uow = Substitute.For<IVenueUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -59,7 +59,7 @@ public sealed class BookingSlotPolicyLifecycleTests
     private readonly BookingSlotPolicyValidator _slotValidator;
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _resourceId = Guid.NewGuid();
-    private readonly Guid _partyId = Guid.NewGuid();
+    private readonly Guid _contactId = Guid.NewGuid();
 
     private readonly SchedulableResource _resource60;
 
@@ -78,12 +78,12 @@ public sealed class BookingSlotPolicyLifecycleTests
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
 
         _ids.TryDecrypt("res-60").Returns(_resourceId);
-        _ids.TryDecrypt("party-1").Returns(_partyId);
+        _ids.TryDecrypt("contact-1").Returns(_contactId);
         _ids.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
-        _partyReader
-            .GetByIdAsync(_tenantId, _partyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new ContactSummary(_partyId, _tenantId, "Ahmed Customer")));
+        _contactReader
+            .GetByIdAsync(_tenantId, _contactId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new ContactSummary(_contactId, _tenantId, "Ahmed Customer")));
 
         _features
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -122,7 +122,7 @@ public sealed class BookingSlotPolicyLifecycleTests
             _reservationRepo,
             _resourceRepo,
             _historyRepo,
-            _partyReader,
+            _contactReader,
             _ids,
             _uow,
             _l,
@@ -138,7 +138,7 @@ public sealed class BookingSlotPolicyLifecycleTests
 
         var command = new CreateBookingDraftCommand(
             "res-60",
-            "party-1",
+            "contact-1",
             null,
             null,
             startUtc,
@@ -157,7 +157,7 @@ public sealed class BookingSlotPolicyLifecycleTests
             _reservationRepo,
             _resourceRepo,
             _historyRepo,
-            _partyReader,
+            _contactReader,
             _ids,
             _uow,
             _l,
@@ -174,7 +174,7 @@ public sealed class BookingSlotPolicyLifecycleTests
 
         var command = new CreateBookingDraftCommand(
             "res-60",
-            "party-1",
+            "contact-1",
             null,
             null,
             startUtc,
@@ -194,7 +194,7 @@ public sealed class BookingSlotPolicyLifecycleTests
             _reservationRepo,
             _resourceRepo,
             _historyRepo,
-            _partyReader,
+            _contactReader,
             _ids,
             _uow,
             _l,
@@ -211,7 +211,7 @@ public sealed class BookingSlotPolicyLifecycleTests
 
         var command = new CreateBookingDraftCommand(
             "res-60",
-            "party-1",
+            "contact-1",
             null,
             null,
             startUtc,

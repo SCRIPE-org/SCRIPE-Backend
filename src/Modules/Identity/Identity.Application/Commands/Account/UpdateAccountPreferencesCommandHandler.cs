@@ -60,7 +60,7 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         if (_currentUser.IsImpersonating)
@@ -68,7 +68,7 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
                 ErrorCodes.ImpersonationWriteForbidden,
                 ResolveText(
                     "auth.impersonationWriteForbidden",
-                    "Account preferences cannot be modified while impersonating another admin."
+                    "Account preferences cannot be modified while impersonating another user."
                 )
             );
 
@@ -87,7 +87,7 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
         {
             var (trackedPref, alreadyExisted) =
                 await _sovereignRepository.GetOrCreatePreferenceTrackedAsync(
-                    adminId,
+                    userId,
                     _currentUser.TenantId,
                     ct
                 );
@@ -111,7 +111,7 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
         else
         {
             pref = await _sovereignRepository.GetOrCreatePreferenceAsync(
-                adminId,
+                userId,
                 _currentUser.TenantId,
                 ct
             );
@@ -177,7 +177,7 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
 
                     var evaluation = await _menuEvaluationService.EvaluateForCurrentUserAsync(ct);
                     var validationResult =
-                        await _landingTargetValidator.ValidateForAdminPreferenceAsync(
+                        await _landingTargetValidator.ValidateForUserPreferenceAsync(
                             p.StartupTarget,
                             evaluation,
                             _l
@@ -259,7 +259,7 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
             return conflict;
 
         if (_navCacheStampService is not null)
-            await _navCacheStampService.BumpUserAsync(adminId, ct);
+            await _navCacheStampService.BumpUserAsync(userId, ct);
 
         return await _sender.Send(new GetAccountPreferencesQuery(), ct);
     }

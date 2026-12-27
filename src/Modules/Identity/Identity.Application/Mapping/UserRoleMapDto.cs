@@ -4,7 +4,7 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Mapping;
 
 /// <summary>
-/// Compile-time source-generated DTO projection for <see cref="AdminRole"/> records.
+/// Compile-time source-generated DTO projection for <see cref="UserRole"/> records.
 /// </summary>
 public sealed class UserRoleMapDto
 {
@@ -33,8 +33,8 @@ public sealed class UserRoleMapDto
     [AstraValueConverter(typeof(UserRoleMaps), nameof(UserRoleMaps.IdentityNullableDateTime))]
     public DateTime? ExpiresAt { get; set; }
 
-    /// <summary>Gets or sets whether this role confers tenant-level super admin status.</summary>
-    public bool IsTenantSuperAdmin { get; set; }
+    /// <summary>Gets or sets whether this role confers tenant-level super user status.</summary>
+    public bool IsTenantSuperUser { get; set; }
 
     /// <summary>Gets or sets the role priority rank.</summary>
     public int Priority { get; set; }

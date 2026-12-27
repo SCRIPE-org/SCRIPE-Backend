@@ -40,7 +40,7 @@ public interface ICommissionLedgerRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Paginated query for admin ledger dashboard (cross-tenant).</summary>
+    /// <summary>Paginated query for user ledger dashboard (cross-tenant).</summary>
     Task<(IReadOnlyList<CommissionLedgerEntry> Items, int TotalCount)> GetPagedAsync(
         Guid? tenantId,
         CommissionLedgerStatus? status,

@@ -97,13 +97,13 @@ public sealed partial class UserDataExchangeProvider
             if (items.Count == 0)
                 yield break;
 
-            var adminIds = items.Select(a => a.Id).ToList();
+            var userIds = items.Select(a => a.Id).ToList();
 
-            var rolesByAdminId = new Dictionary<Guid, string>();
+            var rolesByUserId = new Dictionary<Guid, string>();
             if (includeRoles)
             {
-                var roleRows = new List<(Guid AdminId, string Code)>();
-                foreach (var idBatch in adminIds.Chunk(200))
+                var roleRows = new List<(Guid UserId, string Code)>();
+                foreach (var idBatch in userIds.Chunk(200))
                 {
                     var batchRoles = await db
                         .UserRoles.AsNoTracking()
@@ -119,15 +119,15 @@ public sealed partial class UserDataExchangeProvider
                     roleRows.AddRange(batchRoles.Select(x => (x.UserId, x.Code)));
                 }
 
-                foreach (var grp in roleRows.GroupBy(x => x.AdminId))
-                    rolesByAdminId[grp.Key] = string.Join(",", grp.Select(x => x.Code));
+                foreach (var grp in roleRows.GroupBy(x => x.UserId))
+                    rolesByUserId[grp.Key] = string.Join(",", grp.Select(x => x.Code));
             }
 
-            var groupsByAdminId = new Dictionary<Guid, string>();
+            var groupsByUserId = new Dictionary<Guid, string>();
             if (includeGroups)
             {
-                var groupRows = new List<(Guid AdminId, string Code)>();
-                foreach (var idBatch in adminIds.Chunk(200))
+                var groupRows = new List<(Guid UserId, string Code)>();
+                foreach (var idBatch in userIds.Chunk(200))
                 {
                     var batchGroups = await db
                         .UserGroupMemberships.AsNoTracking()
@@ -144,14 +144,14 @@ public sealed partial class UserDataExchangeProvider
                     groupRows.AddRange(batchGroups.Select(x => (x.UserId, x.Code)));
                 }
 
-                foreach (var grp in groupRows.GroupBy(x => x.AdminId))
-                    groupsByAdminId[grp.Key] = string.Join(",", grp.Select(x => x.Code));
+                foreach (var grp in groupRows.GroupBy(x => x.UserId))
+                    groupsByUserId[grp.Key] = string.Join(",", grp.Select(x => x.Code));
             }
 
             foreach (var a in items)
             {
-                var roles = rolesByAdminId.GetValueOrDefault(a.Id, string.Empty);
-                var userGroups = groupsByAdminId.GetValueOrDefault(a.Id, string.Empty);
+                var roles = rolesByUserId.GetValueOrDefault(a.Id, string.Empty);
+                var userGroups = groupsByUserId.GetValueOrDefault(a.Id, string.Empty);
                 var row = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
                 IdentityDataExchangeHelpers.TryAddColumn(
                     row,

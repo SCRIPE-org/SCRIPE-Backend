@@ -12,7 +12,7 @@ namespace Identity.Infrastructure.DataExchange;
 /// </summary>
 public sealed partial class UserDataExchangeProvider
 {
-    private sealed record CollidingAdminProjection(
+    private sealed record CollidingUserProjection(
         Guid Id,
         Guid? TenantId,
         bool IsDeleted,
@@ -29,7 +29,7 @@ public sealed partial class UserDataExchangeProvider
         var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
         var credentials = new List<DataExchangeGeneratedCredential>();
         var pendingInviteEmails =
-            new List<(Guid AdminId, string Email, string Username, string RawToken)>();
+            new List<(Guid UserId, string Email, string Username, string RawToken)>();
         var createdCount = 0;
 
         var tenant = await db
@@ -57,7 +57,7 @@ public sealed partial class UserDataExchangeProvider
             return new DataExchangeChunkResult(outcomes, 0);
         }
 
-        var (collidingAdmins, byId, byEmail, byUsername, rolesByCode, groupsByCode) =
+        var (collidingUsers, byId, byEmail, byUsername, rolesByCode, groupsByCode) =
             await LoadImportLookupsAsync(rows, tenant.Code, context);
 
         var actorProxy =
@@ -79,7 +79,7 @@ public sealed partial class UserDataExchangeProvider
                 tenant.Code,
                 context,
                 preloadedAssignability,
-                collidingAdmins,
+                collidingUsers,
                 byId,
                 byEmail,
                 byUsername,
@@ -112,7 +112,7 @@ public sealed partial class UserDataExchangeProvider
     private async Task DispatchPendingInviteEmailsAsync(
         Tenant tenant,
         IReadOnlyList<(
-            Guid AdminId,
+            Guid UserId,
             string Email,
             string Username,
             string RawToken
@@ -169,8 +169,8 @@ public sealed partial class UserDataExchangeProvider
             {
                 logger.LogWarning(
                     ex,
-                    "Failed dispatching DataExchange activation email for Admin {AdminId}",
-                    invite.AdminId
+                    "Failed dispatching DataExchange activation email for User {UserId}",
+                    invite.UserId
                 );
             }
         }

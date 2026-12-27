@@ -60,7 +60,7 @@ public sealed record CancelTenantRewrapMigrationCommand(string SessionId)
 }
 
 /// <summary>
-/// SuperAdmin command to initiate or resume a cluster-wide rewrap migration across all tenant keys and confidential custom field values.
+/// SuperUser command to initiate or resume a cluster-wide rewrap migration across all tenant keys and confidential custom field values.
 /// </summary>
 public sealed record StartClusterRewrapMigrationCommand(
     int? TargetPlatformKeyId = null,

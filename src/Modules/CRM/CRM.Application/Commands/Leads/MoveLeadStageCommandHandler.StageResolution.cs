@@ -83,8 +83,8 @@ public sealed partial class MoveLeadStageCommandHandler
             await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForLeadsAsync(
                 tenantId,
                 [lead],
-                _partyReadService,
-                _accountPartyRefRepository,
+                _contactReadService,
+                _accountContactRefRepository,
                 _tenantUserLookupReader,
                 null,
                 ct

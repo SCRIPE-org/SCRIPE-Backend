@@ -2,7 +2,7 @@
 
 /// <summary>
 /// Provisions QuotaCounter rows when a subscription is assigned or changed.
-/// Reads edition features (MaxAdmins, TotalAdminPool, AdminPoolMode, etc.)
+/// Reads edition features (MaxUsers, TotalUserPool, UserPoolMode, etc.)
 /// and upserts QuotaCounter rows with the correct Max, PoolRootTenantId, and PoolMax.
 /// </summary>
 public interface IQuotaCounterProvisioner

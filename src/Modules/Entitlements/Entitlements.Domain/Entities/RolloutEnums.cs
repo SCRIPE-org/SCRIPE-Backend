@@ -35,6 +35,6 @@ public enum RolloutStatus
     /// <summary>Fully deployed to all tenants.</summary>
     Completed = 3,
 
-    /// <summary>Admin canceled before completion.</summary>
+    /// <summary>User canceled before completion.</summary>
     Canceled = 4,
 }

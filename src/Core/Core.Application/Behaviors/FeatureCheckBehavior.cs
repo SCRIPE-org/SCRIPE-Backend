@@ -55,33 +55,33 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
             return await next();
         }
 
-        // Platform-host system-protected admin bypasses tenant feature gates only outside tenant scope
-        if (!_currentUser.TenantId.HasValue && _currentUser.IsSystemProtectedAdmin)
+        // Platform-host system-protected user bypasses tenant feature gates only outside tenant scope
+        if (!_currentUser.TenantId.HasValue && _currentUser.IsSystemProtectedUser)
         {
             return await next();
         }
 
-        // Platform super admins (TenantId == null AND IsSuperAdmin) bypass feature checks.
-        // Feature gating is tenant-scoped; platform-level super admins operate above
+        // Platform super users (TenantId == null AND IsSuperUser) bypass feature checks.
+        // Feature gating is tenant-scoped; platform-level super users operate above
         // any single tenant and cannot be gated by edition features.
-        if (!_currentUser.TenantId.HasValue && _currentUser.IsSuperAdmin)
+        if (!_currentUser.TenantId.HasValue && _currentUser.IsSuperUser)
         {
             return await next();
         }
 
-        // Authenticated Platform Admins (no home tenant and not operating under standing membership)
+        // Authenticated Platform Users (no home tenant and not operating under standing membership)
         // may run platform-level identity-provider commands even while X-Tenant-Context points to a
         // target tenant (PBAC is still enforced at the controller). For Integrations.Enabled and
         // Marketplace.Enabled, only tenant-less platform catalog/singleton operations (TenantId == null)
         // bypass edition gating; tenant-scoped writes/reads under X-Tenant-Context still enforce
         // edition flags.
-        var isPlatformAdminContext =
+        var isPlatformUserContext =
             !_currentUser.ClaimTenantId.HasValue
             && !_currentUser.IsMembershipContext
             && _currentUser.IsAuthenticated
-            && _currentUser.IsAdmin;
+            && _currentUser.IsOperationalUser;
         if (
-            isPlatformAdminContext
+            isPlatformUserContext
             && (
                 IsPlatformLevelFeature(featureRequest.RequiredFeatureName)
                 || (
@@ -149,7 +149,7 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
     }
 
     /// <summary>
-    /// Feature gates that describe platform-level (tenant-independent) capabilities which a Platform Admin
+    /// Feature gates that describe platform-level (tenant-independent) capabilities which a Platform User
     /// may exercise without a tenant context.
     /// </summary>
     private static readonly string[] PlatformLevelFeaturePrefixes = ["Identity.IdentityProviders"];

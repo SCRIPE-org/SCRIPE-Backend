@@ -3,10 +3,10 @@ using Core.Domain.Abstractions;
 namespace CatalogPricing.Domain.Entities;
 
 /// <summary>
-/// An explicit, negotiated per-offering rate for a specific party (Architecture Map §4.3). Mirrors
+/// An explicit, negotiated per-offering rate for a specific contact (Architecture Map §4.3). Mirrors
 /// <c>CandidateAgreementRate</c> in <c>CatalogPricing.Domain.PricingEngine</c> — Tier 1 (highest
 /// precedence, Architecture Map §8 precedence steps 1-2), wins over everything else including
-/// discounts. <see cref="PartyId"/> is a cross-module <c>PartyKernel</c> reference (bare id, no FK).
+/// discounts. <see cref="ContactId"/> is a cross-module <c>Contacts</c> reference (bare id, no FK).
 /// <see cref="AgreementId"/> is a cross-module reference to <c>FacilityOperations.BookingAgreement</c>
 /// (Architecture Map §3 aggregate layering: "FacilityOperations.BookingAgreement ├─ ... ├─
 /// CatalogPricing.CustomerAgreementRate (reference)") — nullable because a negotiated rate does not
@@ -19,9 +19,9 @@ public class CustomerAgreementRate : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Same-module reference to the offering this negotiated rate applies to.</summary>
     public Guid OfferingId { get; set; }
 
-    /// <summary>Cross-module id (PartyKernel <c>PartyId</c>) — the party this rate was negotiated
+    /// <summary>Cross-module id (Contacts <c>ContactId</c>) — the contact this rate was negotiated
     /// with. Indexed, never FK'd.</summary>
-    public Guid PartyId { get; set; }
+    public Guid ContactId { get; set; }
 
     /// <summary>Cross-module id (<c>FacilityOperations.BookingAgreement</c>) — the commercial
     /// agreement this rate was negotiated under, when one exists. Indexed, never FK'd.</summary>

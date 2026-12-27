@@ -8,16 +8,16 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Validation;
 
 /// <summary>
-/// Shared enforcement helper validating <c>Identity.DashboardBuilder.AdminOverride.Enabled</c>,
-/// <c>AllowAdminThemeOverride</c>, and path-based <c>AllowedAdminSettingsJson</c> rules (including
+/// Shared enforcement helper validating <c>Identity.DashboardBuilder.UserOverride.Enabled</c>,
+/// <c>AllowUserThemeOverride</c>, and path-based <c>AllowedUserSettingsJson</c> rules (including
 /// root array, documented <c>allowedPaths</c> object format, and nested dotted JSON paths) across
-/// all administrator personalization writers.
+/// all operator personalization writers.
 /// </summary>
 internal static class UserSettingsOverridePolicyHelper
 {
     internal static async Task<Error?> ValidateOverridePolicyAsync(
         Guid? targetTenantId,
-        string? adminSettingsJson,
+        string? userSettingsJson,
         IFeatureChecker? featureChecker,
         ITenantRepository? tenantRepository,
         CancellationToken ct
@@ -32,14 +32,14 @@ internal static class UserSettingsOverridePolicyHelper
         {
             var overrideEnabled = await featureChecker.IsEnabledAsync(
                 targetTenantId.Value,
-                "Identity.DashboardBuilder.AdminOverride.Enabled",
+                "Identity.DashboardBuilder.UserOverride.Enabled",
                 ct
             );
             if (!overrideEnabled)
             {
                 return Error.Forbidden(
                     ErrorCodes.FeatureDisabled,
-                    "Administrator theme override is not enabled for this tenant's edition."
+                    "Operator theme override is not enabled for this tenant's edition."
                 );
             }
         }
@@ -60,26 +60,26 @@ internal static class UserSettingsOverridePolicyHelper
 
         var allowOverride = Services.TenantDisplayDefaultsHelper.ResolveAllowUserPreferenceOverride(
             settings.AllowUserPreferenceOverride,
-            settings.AllowAdminThemeOverride
+            settings.AllowUserThemeOverride
         );
         if (!allowOverride)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Administrator theme override has been disabled by your organization."
+                "Operator theme override has been disabled by your organization."
             );
         }
 
         var effectiveAllowlist =
             Services.TenantDisplayDefaultsHelper.ResolveAllowedUserPreferencePathsJson(
                 settings.AllowedUserPreferencePathsJson,
-                settings.AllowedAdminSettingsJson
+                settings.AllowedUserSettingsJson
             );
         if (
-            !string.IsNullOrWhiteSpace(adminSettingsJson)
+            !string.IsNullOrWhiteSpace(userSettingsJson)
             && !string.IsNullOrWhiteSpace(effectiveAllowlist)
             && !AreKeysPermittedByWhitelist(
-                adminSettingsJson,
+                userSettingsJson,
                 effectiveAllowlist,
                 out var disallowedKey
             )
@@ -87,7 +87,7 @@ internal static class UserSettingsOverridePolicyHelper
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                $"Setting '{disallowedKey}' is not allowed by your tenant's administrator override policy."
+                $"Setting '{disallowedKey}' is not allowed by your tenant's operator override policy."
             );
         }
 
@@ -95,13 +95,13 @@ internal static class UserSettingsOverridePolicyHelper
     }
 
     internal static bool AreKeysPermittedByWhitelist(
-        string adminSettingsJson,
-        string allowedAdminSettingsJson,
+        string userSettingsJson,
+        string allowedUserSettingsJson,
         out string? disallowedKey
     )
     {
         disallowedKey = null;
-        if (!TryParseWhitelist(allowedAdminSettingsJson, out var allowed, out var isEmptyAllowlist))
+        if (!TryParseWhitelist(allowedUserSettingsJson, out var allowed, out var isEmptyAllowlist))
         {
             disallowedKey = "*";
             return false;
@@ -114,7 +114,7 @@ internal static class UserSettingsOverridePolicyHelper
 
         try
         {
-            using var doc = JsonDocument.Parse(adminSettingsJson);
+            using var doc = JsonDocument.Parse(userSettingsJson);
             if (doc.RootElement.ValueKind != JsonValueKind.Object)
             {
                 disallowedKey = "*";
@@ -131,7 +131,7 @@ internal static class UserSettingsOverridePolicyHelper
     }
 
     private static bool TryParseWhitelist(
-        string allowedAdminSettingsJson,
+        string allowedUserSettingsJson,
         out HashSet<string> allowed,
         out bool isEmptyAllowlist
     )
@@ -140,7 +140,7 @@ internal static class UserSettingsOverridePolicyHelper
         isEmptyAllowlist = false;
         try
         {
-            using var allowDoc = JsonDocument.Parse(allowedAdminSettingsJson);
+            using var allowDoc = JsonDocument.Parse(allowedUserSettingsJson);
             JsonElement arrayElement;
             if (allowDoc.RootElement.ValueKind == JsonValueKind.Array)
             {

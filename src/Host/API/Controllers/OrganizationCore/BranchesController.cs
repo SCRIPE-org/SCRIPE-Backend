@@ -60,7 +60,7 @@ public class BranchesController : ControllerBase
     /// Restricted in the handler to platform operators; this is an explicit maintenance action.
     /// </summary>
     [HttpPost("search-index/backfill")]
-    [AdminOnly]
+    [OperationalUserOnly]
     public async Task<IActionResult> BackfillSearchIndex(
         [FromQuery] int batchSize = 200,
         CancellationToken ct = default

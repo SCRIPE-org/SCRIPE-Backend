@@ -6,12 +6,12 @@ using DomainUser = Identity.Domain.Entities.User;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Second-factor (TOTP, backup code, and Passkey Sudo) verification helper for <see cref="ChangeAdminPasswordCommandHandler"/>.
+/// Second-factor (TOTP, backup code, and Passkey Sudo) verification helper for <see cref="ChangeUserPasswordCommandHandler"/>.
 /// </summary>
 public sealed partial class ChangeUserPasswordCommandHandler
 {
     private async Task<Error?> VerifySecondFactorAsync(
-        DomainUser admin,
+        DomainUser user,
         Guid? policyTenantId,
         string? rawCode,
         bool allowPasskeySudoFallback,
@@ -24,7 +24,7 @@ public sealed partial class ChangeUserPasswordCommandHandler
             if (allowPasskeySudoFallback && _sudoService is not null)
             {
                 var sudo = await _sudoService.ValidateCurrentSessionElevationAsync(
-                    admin.Id,
+                    user.Id,
                     null,
                     ct
                 );
@@ -42,8 +42,8 @@ public sealed partial class ChangeUserPasswordCommandHandler
             return Error.Validation(ErrorCodes.TwoFactorCodeRequired, _l["twoFactor.codeRequired"]);
         }
 
-        var totpStatus = await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(
-            admin,
+        var totpStatus = await TotpVerificationGuard.VerifyAndTrackUserTotpAsync(
+            user,
             code,
             _tfaService,
             _distributedCache,
@@ -56,13 +56,13 @@ public sealed partial class ChangeUserPasswordCommandHandler
                 ErrorCodes.TwoFactorCodeAlreadyUsed,
                 _l["twoFactor.codeAlreadyUsed"]
             );
-        if (admin.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode))
+        if (user.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode))
             return null;
 
-        await AccountLockoutRecordingHelper.RecordAdminFailureAsync(
-            admin,
+        await AccountLockoutRecordingHelper.RecordUserFailureAsync(
+            user,
             policyTenantId,
-            "Invalid 2FA code on admin password change",
+            "Invalid 2FA code on user password change",
             _securityPolicyService,
             _unitOfWork,
             _auditService,

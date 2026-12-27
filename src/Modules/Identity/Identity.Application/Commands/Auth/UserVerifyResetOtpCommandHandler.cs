@@ -12,7 +12,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Verifies an OTP code or magic-link reset token during admin password reset, returning
+/// Verifies an OTP code or magic-link reset token during user password reset, returning
 /// authorized workspaces (scoped when recovery was tenant-scoped), strict effective password
 /// policy, and a single-use reset grant token bound to the backing OTP or magic-link credential.
 /// </summary>
@@ -20,7 +20,7 @@ public sealed class UserVerifyResetOtpCommandHandler
     : IRequestHandler<UserVerifyResetOtpCommand, Result<UserVerifyOtpResponse>>
 {
     private readonly IOtpService _otpService;
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IPasswordResetTokenRepository _passwordResetTokenRepository;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly IIdEncryptionService _idEncryption;
@@ -29,11 +29,11 @@ public sealed class UserVerifyResetOtpCommandHandler
     private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="AdminVerifyResetOtpCommandHandler"/> class.
+    /// Initializes a new instance of the <see cref="UserVerifyResetOtpCommandHandler"/> class.
     /// </summary>
     public UserVerifyResetOtpCommandHandler(
         IOtpService otpService,
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IPasswordResetTokenRepository passwordResetTokenRepository,
         ISecurityPolicyService securityPolicyService,
         IIdEncryptionService idEncryption,
@@ -43,7 +43,7 @@ public sealed class UserVerifyResetOtpCommandHandler
     )
     {
         _otpService = otpService;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _passwordResetTokenRepository = passwordResetTokenRepository;
         _securityPolicyService = securityPolicyService;
         _idEncryption = idEncryption;
@@ -53,7 +53,7 @@ public sealed class UserVerifyResetOtpCommandHandler
     }
 
     /// <summary>
-    /// Handles <see cref="AdminVerifyResetOtpCommand"/> by validating the OTP or magic-link token,
+    /// Handles <see cref="UserVerifyResetOtpCommand"/> by validating the OTP or magic-link token,
     /// scoping authorized workspaces, and minting a short-lived single-use reset grant token.
     /// </summary>
     public async Task<Result<UserVerifyOtpResponse>> Handle(
@@ -63,15 +63,15 @@ public sealed class UserVerifyResetOtpCommandHandler
     {
         var normalizedEmail = PasswordRecoveryHelpers.NormalizeEmail(request.Email);
         var method = PasswordRecoveryHelpers.ResolveMethod(request.Method, request.Code);
-        var eligibleAdmins = (
-            await _adminRepository.FindByEmailAcrossTenantsAsync(normalizedEmail, ct)
+        var eligibleUsers = (
+            await _userRepository.FindByEmailAcrossTenantsAsync(normalizedEmail, ct)
         )
-            .Where(PasswordRecoveryHelpers.IsEligibleAdmin)
+            .Where(PasswordRecoveryHelpers.IsEligibleUser)
             .ToList();
 
         Guid? sourceCredentialId;
-        Guid? targetAdminId = null;
-        IReadOnlyList<Domain.Entities.User> authorizedAdmins;
+        Guid? targetUserId = null;
+        IReadOnlyList<Domain.Entities.User> authorizedUsers;
         var now = DateTime.UtcNow;
 
         if (method == PasswordResetToken.PurposeMagicLink)
@@ -103,7 +103,7 @@ public sealed class UserVerifyResetOtpCommandHandler
             var allowedIds = PasswordRecoveryHelpers.DeserializeAllowedTenantIds(
                 resetToken.AllowedTenantIdsJson
             );
-            authorizedAdmins = eligibleAdmins
+            authorizedUsers = eligibleUsers
                 .Where(a =>
                     allowedIds.Contains(a.TenantId ?? Guid.Empty)
                     && (
@@ -111,7 +111,7 @@ public sealed class UserVerifyResetOtpCommandHandler
                     )
                 )
                 .ToList();
-            if (authorizedAdmins.Count == 0)
+            if (authorizedUsers.Count == 0)
             {
                 await _passwordResetTokenRepository.TryIncrementFailedAttemptsAsync(
                     resetToken.Id,
@@ -124,7 +124,7 @@ public sealed class UserVerifyResetOtpCommandHandler
             }
 
             sourceCredentialId = resetToken.Id;
-            targetAdminId = resetToken.TargetUserId;
+            targetUserId = resetToken.TargetUserId;
         }
         else
         {
@@ -134,14 +134,14 @@ public sealed class UserVerifyResetOtpCommandHandler
                 OtpPurpose.PasswordReset,
                 ct
             );
-            if (otpResult is null || !otpResult.IsValid || eligibleAdmins.Count == 0)
+            if (otpResult is null || !otpResult.IsValid || eligibleUsers.Count == 0)
             {
                 return Result.Failure<UserVerifyOtpResponse>(
                     Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
                 );
             }
 
-            authorizedAdmins = eligibleAdmins;
+            authorizedUsers = eligibleUsers;
             sourceCredentialId = otpResult.OtpId;
 
             if (otpResult.OtpId is Guid otpId)
@@ -168,10 +168,10 @@ public sealed class UserVerifyResetOtpCommandHandler
                     var scopedAllowedIds = PasswordRecoveryHelpers.DeserializeAllowedTenantIds(
                         scopeToken.AllowedTenantIdsJson
                     );
-                    authorizedAdmins = eligibleAdmins
+                    authorizedUsers = eligibleUsers
                         .Where(a => scopedAllowedIds.Contains(a.TenantId ?? Guid.Empty))
                         .ToList();
-                    if (authorizedAdmins.Count == 0)
+                    if (authorizedUsers.Count == 0)
                     {
                         return Result.Failure<UserVerifyOtpResponse>(
                             Error.Validation(
@@ -185,8 +185,8 @@ public sealed class UserVerifyResetOtpCommandHandler
         }
 
         // PWD-03: Exclude workspaces enforcing SsoOnly from local password reset completion.
-        var hybridAuthorizedAdmins = new List<Domain.Entities.User>(authorizedAdmins.Count);
-        foreach (var candidate in authorizedAdmins)
+        var hybridAuthorizedUsers = new List<Domain.Entities.User>(authorizedUsers.Count);
+        foreach (var candidate in authorizedUsers)
         {
             if (
                 !await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
@@ -198,10 +198,10 @@ public sealed class UserVerifyResetOtpCommandHandler
                 )
             )
             {
-                hybridAuthorizedAdmins.Add(candidate);
+                hybridAuthorizedUsers.Add(candidate);
             }
         }
-        if (hybridAuthorizedAdmins.Count == 0)
+        if (hybridAuthorizedUsers.Count == 0)
         {
             return Result.Failure<UserVerifyOtpResponse>(
                 Error.Forbidden(
@@ -210,24 +210,24 @@ public sealed class UserVerifyResetOtpCommandHandler
                 )
             );
         }
-        authorizedAdmins = hybridAuthorizedAdmins;
+        authorizedUsers = hybridAuthorizedUsers;
 
-        var workspaces = authorizedAdmins
-            .Select(admin => new WorkspaceChoiceDto(
-                TenantId: admin.TenantId.HasValue
-                    ? _idEncryption.Encrypt(admin.TenantId.Value)
+        var workspaces = authorizedUsers
+            .Select(user => new WorkspaceChoiceDto(
+                TenantId: user.TenantId.HasValue
+                    ? _idEncryption.Encrypt(user.TenantId.Value)
                     : _idEncryption.Encrypt(Guid.Empty),
-                TenantCode: admin.Tenant?.Code ?? "platform",
-                TenantName: admin.Tenant?.Name ?? "Platform Admin",
-                LogoUrl: admin.Tenant?.Settings?.LogoUrl,
-                IsPlatformAdmin: !admin.TenantId.HasValue,
-                IsActivated: admin.IsAccountActivated,
+                TenantCode: user.Tenant?.Code ?? "platform",
+                TenantName: user.Tenant?.Name ?? "Platform User",
+                LogoUrl: user.Tenant?.Settings?.LogoUrl,
+                IsPlatformUser: !user.TenantId.HasValue,
+                IsActivated: user.IsAccountActivated,
                 IsDisabled: false,
                 DisabledReason: null
             ))
             .ToList();
 
-        var distinctTenantIds = authorizedAdmins.Select(a => a.TenantId).Distinct().ToList();
+        var distinctTenantIds = authorizedUsers.Select(a => a.TenantId).Distinct().ToList();
         var passwordPolicies = new List<PasswordPolicyDto>(distinctTenantIds.Count);
         foreach (var tid in distinctTenantIds)
         {
@@ -257,10 +257,10 @@ public sealed class UserVerifyResetOtpCommandHandler
                     ? distinctTenantIds[0]
                     : null,
             AllowedTenantIdsJson = PasswordRecoveryHelpers.SerializeAllowedTenantIds(
-                authorizedAdmins.Select(a => a.TenantId)
+                authorizedUsers.Select(a => a.TenantId)
             ),
             SourceCredentialId = sourceCredentialId,
-            TargetUserId = targetAdminId,
+            TargetUserId = targetUserId,
             ExpiresAt = now.AddMinutes(grantTtlMinutes),
         };
 

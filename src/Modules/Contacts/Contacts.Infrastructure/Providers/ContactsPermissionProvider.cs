@@ -6,7 +6,7 @@ namespace Contacts.Infrastructure.Providers;
 /// Defines and registers access control permissions for the Contacts module.
 /// </summary>
 /// <remarks>
-/// Owns permission definitions for party entities (individuals and organizations),
+/// Owns permission definitions for contact entities (individuals and organizations),
 /// classification roles, relationships, contact mechanisms, and merge operations.
 /// Discovered dynamically at startup via <see cref="IModulePermissionProvider"/> for automatic database seeding.
 /// </remarks>
@@ -23,20 +23,20 @@ public sealed partial class ContactsPermissionProvider : IModulePermissionProvid
     /// <summary>
     /// Returns the complete collection of permission definitions owned by the Contacts module.
     /// </summary>
-    /// <returns>A read-only list containing all party entity and relationship permission definitions.</returns>
+    /// <returns>A read-only list containing all contact entity and relationship permission definitions.</returns>
     public IReadOnlyList<PermissionDefinition> GetPermissions()
     {
         var permissions = new List<PermissionDefinition>();
-        permissions.AddRange(GetCorePartyPermissions());
+        permissions.AddRange(GetCoreContactPermissions());
         permissions.AddRange(GetRoleAndRelationshipPermissions());
         return permissions.AsReadOnly();
     }
 
     /// <summary>
-    /// Retrieves permission definitions governing root parties, individuals (party people), and corporate entities (party organizations).
+    /// Retrieves permission definitions governing root contacts, individuals (contact people), and corporate entities (contact organizations).
     /// </summary>
-    /// <returns>A collection of permission definitions covering base party records, people, and organizations.</returns>
-    private static IEnumerable<PermissionDefinition> GetCorePartyPermissions() =>
+    /// <returns>A collection of permission definitions covering base contact records, people, and organizations.</returns>
+    private static IEnumerable<PermissionDefinition> GetCoreContactPermissions() =>
         new List<PermissionDefinition>
         {
             // ── Contacts (Contacts) ──
@@ -189,7 +189,7 @@ public sealed partial class ContactsPermissionProvider : IModulePermissionProvid
             new(
                 Resource: "contacts",
                 Action: "import",
-                DescriptionEn: "Bulk import root parties via Data Exchange Studio.",
+                DescriptionEn: "Bulk import root contacts via Data Exchange Studio.",
                 DescriptionAr: "استيراد الأطراف الأساسية بشكل جماعي عبر استوديو تبادل البيانات.",
                 NameEn: "Import Contacts Directory",
                 NameAr: "استيراد دليل جهات الاتصال",
@@ -200,7 +200,7 @@ public sealed partial class ContactsPermissionProvider : IModulePermissionProvid
             new(
                 Resource: "contacts",
                 Action: "export",
-                DescriptionEn: "Export root parties via Data Exchange Studio.",
+                DescriptionEn: "Export root contacts via Data Exchange Studio.",
                 DescriptionAr: "تصدير الأطراف الأساسية عبر استوديو تبادل البيانات.",
                 NameEn: "Export Contacts Directory",
                 NameAr: "تصدير دليل جهات الاتصال",

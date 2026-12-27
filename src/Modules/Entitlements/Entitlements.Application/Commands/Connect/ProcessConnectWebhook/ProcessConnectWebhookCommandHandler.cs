@@ -20,7 +20,7 @@ namespace Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
 /// <summary>
 /// Processes Stripe Connect webhook events.
 /// Handles: account.updated (KYC sync), payout.paid (stats tracking),
-///          payment_intent.succeeded (commission recording + UserSubscription activation).
+///          payment_intent.succeeded (commission recording + CustomerAccountSubscription activation).
 /// </summary>
 public sealed class ProcessConnectWebhookCommandHandler
     : IRequestHandler<ProcessConnectWebhookCommand, Result>
@@ -28,7 +28,7 @@ public sealed class ProcessConnectWebhookCommandHandler
     private readonly ITenantStripeAccountRepository _accountRepo;
     private readonly IPlatformCommissionRepository _commissionRepo;
     private readonly IConnectCommissionRateResolver _rateResolver;
-    private readonly IUserSubscriptionRepository _userSubRepo;
+    private readonly ICustomerAccountSubscriptionRepository _userSubRepo;
     private readonly IStripeEventLogRepository _stripeEventLogRepo;
     private readonly IStripeConnectService _connectService;
     private readonly IIdEncryptionService _enc;
@@ -43,7 +43,7 @@ public sealed class ProcessConnectWebhookCommandHandler
         ITenantStripeAccountRepository accountRepo,
         IPlatformCommissionRepository commissionRepo,
         IConnectCommissionRateResolver rateResolver,
-        IUserSubscriptionRepository userSubRepo,
+        ICustomerAccountSubscriptionRepository userSubRepo,
         IStripeEventLogRepository stripeEventLogRepo,
         IStripeConnectService connectService,
         IIdEncryptionService enc,
@@ -228,7 +228,7 @@ public sealed class ProcessConnectWebhookCommandHandler
     /// <summary>
     /// payment_intent.succeeded on a Connected Account.
     /// Records a PlatformCommission row using the application_fee_amount from Stripe.
-    /// Then checks metadata for scr_user_sub_id — if found, activates the UserSubscription.
+    /// Then checks metadata for scr_user_sub_id — if found, activates the CustomerAccountSubscription.
     /// Idempotent — uses PaymentIntentId to deduplicate.
     /// </summary>
     private async Task<Result> HandlePaymentIntentSucceeded(
@@ -297,7 +297,7 @@ public sealed class ProcessConnectWebhookCommandHandler
             _accountRepo.Update(tracked);
         }
 
-        // ── Tier 2: Activate UserSubscription if metadata contains scr_user_sub_id ──
+        // ── Tier 2: Activate CustomerAccountSubscription if metadata contains scr_user_sub_id ──
         const string userSubKey = "scr_user_sub_id";
         if (
             piEvent.Metadata.TryGetValue(userSubKey, out var userSubIdStr)
@@ -324,12 +324,12 @@ public sealed class ProcessConnectWebhookCommandHandler
                 if (
                     userSub != null
                     && userSub.TenantId == account.TenantId
-                    && userSub.Status == UserSubscriptionStatus.PendingPayment
+                    && userSub.Status == CustomerAccountSubscriptionStatus.PendingPayment
                 )
                 {
-                    commission.UserSubscriptionId = userSub.Id;
+                    commission.CustomerAccountSubscriptionId = userSub.Id;
 
-                    userSub.Status = UserSubscriptionStatus.Active;
+                    userSub.Status = CustomerAccountSubscriptionStatus.Active;
                     userSub.PaymentMethod = "stripe_connect";
                     userSub.ExternalPaymentId = piEvent.PaymentIntentId;
                     userSub.StartedAt = DateTime.UtcNow;
@@ -350,19 +350,19 @@ public sealed class ProcessConnectWebhookCommandHandler
                     _userSubRepo.Update(userSub);
 
                     _logger.LogInformation(
-                        "UserSubscription {Id} activated for User {UserId} — PI: {PaymentIntentId}, Cycle: {BillingCycle}",
+                        "CustomerAccountSubscription {Id} activated for User {CustomerAccountId} — PI: {PaymentIntentId}, Cycle: {BillingCycle}",
                         userSub.Id,
-                        userSub.UserId,
+                        userSub.CustomerAccountId,
                         piEvent.PaymentIntentId,
                         billingCycle
                     );
 
                     // ── Publish event to trigger confirmation email with PDF receipt ──
                     await _publisher.Publish(
-                        new DomainEventNotification<UserSubscriptionActivatedByPaymentEvent>(
-                            new UserSubscriptionActivatedByPaymentEvent(
-                                UserSubscriptionId: userSub.Id,
-                                UserId: userSub.UserId,
+                        new DomainEventNotification<CustomerAccountSubscriptionActivatedByPaymentEvent>(
+                            new CustomerAccountSubscriptionActivatedByPaymentEvent(
+                                CustomerAccountSubscriptionId: userSub.Id,
+                                CustomerAccountId: userSub.CustomerAccountId,
                                 TenantId: userSub.TenantId,
                                 TenantPlanId: userSub.TenantPlanId,
                                 PaymentIntentId: piEvent.PaymentIntentId,
@@ -377,7 +377,7 @@ public sealed class ProcessConnectWebhookCommandHandler
                 else
                 {
                     _logger.LogWarning(
-                        "UserSubscription {Id} not found, belongs to a different tenant, or is not in PendingPayment status — skipping activation",
+                        "CustomerAccountSubscription {Id} not found, belongs to a different tenant, or is not in PendingPayment status — skipping activation",
                         userSubId
                     );
                 }

@@ -22,7 +22,7 @@ public sealed class GetRecordedPaymentsQueryHandler
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
-    private readonly IContactReader _parties;
+    private readonly IContactReader _contacts;
     private readonly ILocalizer _l;
 
     public GetRecordedPaymentsQueryHandler(
@@ -30,7 +30,7 @@ public sealed class GetRecordedPaymentsQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IContactReader parties,
+        IContactReader contacts,
         ILocalizer localizer
     )
     {
@@ -38,7 +38,7 @@ public sealed class GetRecordedPaymentsQueryHandler
         _scope = scope;
         _currentUser = currentUser;
         _ids = ids;
-        _parties = parties;
+        _contacts = contacts;
         _l = localizer;
     }
 
@@ -53,7 +53,7 @@ public sealed class GetRecordedPaymentsQueryHandler
 
         var filters = FinanceQuerySupport.ResolveFilters(
             request.ReservationId,
-            request.PayerPartyId,
+            request.PayerContactId,
             request.BranchId,
             request.SiteId,
             request.DepartmentId,
@@ -85,7 +85,7 @@ public sealed class GetRecordedPaymentsQueryHandler
                 request.Page,
                 request.PageSize,
                 filters.Value.ReservationId,
-                filters.Value.PayerPartyId,
+                filters.Value.PayerContactId,
                 scopeFilter.Value,
                 sortBy: null,
                 sortDirection: null,
@@ -112,14 +112,14 @@ public sealed class GetRecordedPaymentsQueryHandler
                     () =>
                         _payments.GetScopedBoundedMatchingAsync(
                             filters.Value.ReservationId,
-                            filters.Value.PayerPartyId,
+                            filters.Value.PayerContactId,
                             scopeFilter.Value,
                             FinanceQuerySupport.MaxPayerSortRows,
                             ct
                         ),
-                    payment => payment.PayerPartyId,
+                    payment => payment.PayerContactId,
                     payment => payment.Id,
-                    _parties,
+                    _contacts,
                     tenant.Value,
                     ct
                 );
@@ -130,17 +130,17 @@ public sealed class GetRecordedPaymentsQueryHandler
                 request.Page,
                 request.PageSize,
                 filters.Value.ReservationId,
-                filters.Value.PayerPartyId,
+                filters.Value.PayerContactId,
                 scopeFilter.Value,
                 request.SortBy,
                 request.SortDirection,
                 ct
             );
 
-            payerDisplayNames = await FinanceQuerySupport.ResolvePartyDisplayNamesAsync(
-                _parties,
+            payerDisplayNames = await FinanceQuerySupport.ResolveContactDisplayNamesAsync(
+                _contacts,
                 tenant.Value,
-                items.Select(payment => payment.PayerPartyId),
+                items.Select(payment => payment.PayerContactId),
                 ct
             );
         }
@@ -152,7 +152,7 @@ public sealed class GetRecordedPaymentsQueryHandler
                     {
                         PayerDisplayName = FinanceQuerySupport.GetDisplayNameOrDefault(
                             payerDisplayNames,
-                            payment.PayerPartyId
+                            payment.PayerContactId
                         ),
                     }
                 )
@@ -176,7 +176,7 @@ public sealed class GetRecordedPaymentByIdQueryHandler
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
-    private readonly IContactReader _parties;
+    private readonly IContactReader _contacts;
     private readonly ILocalizer _l;
 
     public GetRecordedPaymentByIdQueryHandler(
@@ -184,7 +184,7 @@ public sealed class GetRecordedPaymentByIdQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IContactReader parties,
+        IContactReader contacts,
         ILocalizer localizer
     )
     {
@@ -192,7 +192,7 @@ public sealed class GetRecordedPaymentByIdQueryHandler
         _scope = scope;
         _currentUser = currentUser;
         _ids = ids;
-        _parties = parties;
+        _contacts = contacts;
         _l = localizer;
     }
 
@@ -217,10 +217,10 @@ public sealed class GetRecordedPaymentByIdQueryHandler
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
-        var payerDisplayName = await FinanceQuerySupport.ResolvePartyDisplayNameAsync(
-            _parties,
+        var payerDisplayName = await FinanceQuerySupport.ResolveContactDisplayNameAsync(
+            _contacts,
             tenant.Value,
-            payment.PayerPartyId,
+            payment.PayerContactId,
             ct
         );
         return FinanceResponseMapper.ToPayment(payment, _ids) with

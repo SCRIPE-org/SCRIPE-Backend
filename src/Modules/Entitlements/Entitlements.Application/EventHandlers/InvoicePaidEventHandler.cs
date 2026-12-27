@@ -13,7 +13,7 @@ namespace Entitlements.Application.EventHandlers;
 
 /// <summary>
 /// Handles InvoicePaidEvent: generates branded PDF invoice and sends an enterprise-grade
-/// welcome/payment confirmation email to the tenant admin.
+/// welcome/payment confirmation email to the tenant user.
 ///
 /// For FIRST payments (checkout.session.completed):
 ///   → Welcome email with system access link, edition info, and PDF invoice.
@@ -26,7 +26,7 @@ namespace Entitlements.Application.EventHandlers;
 public sealed class InvoicePaidEventHandler : IDomainEventHandler<InvoicePaidEvent>
 {
     private readonly IInvoiceRepository _invoiceRepo;
-    private readonly ITenantAdminEmailResolver _contactResolver;
+    private readonly ITenantUserEmailResolver _contactResolver;
     private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;
@@ -38,7 +38,7 @@ public sealed class InvoicePaidEventHandler : IDomainEventHandler<InvoicePaidEve
 
     public InvoicePaidEventHandler(
         IInvoiceRepository invoiceRepo,
-        ITenantAdminEmailResolver contactResolver,
+        ITenantUserEmailResolver contactResolver,
         ITenantInfoResolver tenantInfoResolver,
         ISubscriptionRepository subscriptionRepo,
         IEditionRepository editionRepo,
@@ -88,14 +88,14 @@ public sealed class InvoicePaidEventHandler : IDomainEventHandler<InvoicePaidEve
                 return;
             }
 
-            // ── 2. Find tenant's protected admin contact ──
+            // ── 2. Find tenant's protected user contact ──
             var contact = await _contactResolver.ResolveAsync(@event.TenantId, ct);
-            var adminEmail = contact?.Email;
-            var adminName = contact?.DisplayName ?? "Admin";
-            if (string.IsNullOrWhiteSpace(adminEmail))
+            var userEmail = contact?.Email;
+            var userName = contact?.DisplayName ?? "User";
+            if (string.IsNullOrWhiteSpace(userEmail))
             {
                 _logger.LogWarning(
-                    "No protected admin email found for Tenant {TenantId}, skipping invoice email",
+                    "No protected user email found for Tenant {TenantId}, skipping invoice email",
                     @event.TenantId
                 );
                 return;
@@ -162,7 +162,7 @@ public sealed class InvoicePaidEventHandler : IDomainEventHandler<InvoicePaidEve
 
             var body = isFirstPayment
                 ? BuildWelcomeEmail(
-                    adminName,
+                    userName,
                     tenantInfo.Name,
                     editionName,
                     subscriptionType,
@@ -174,7 +174,7 @@ public sealed class InvoicePaidEventHandler : IDomainEventHandler<InvoicePaidEve
                     logoUrl
                 )
                 : BuildRenewalEmail(
-                    adminName,
+                    userName,
                     tenantInfo.Name,
                     editionName,
                     subscriptionType,
@@ -198,7 +198,7 @@ public sealed class InvoicePaidEventHandler : IDomainEventHandler<InvoicePaidEve
             await _emailSender
                 .ForRole(EmailSenderRole.Billing)
                 .SendEmailAsync(
-                    recipient: adminEmail,
+                    recipient: userEmail,
                     subject: subject,
                     body: body,
                     cc: null,
@@ -231,7 +231,7 @@ public sealed class InvoicePaidEventHandler : IDomainEventHandler<InvoicePaidEve
     // ────────────────────────────────────────────────────────────────────────────
 
     private static string BuildWelcomeEmail(
-        string adminName,
+        string userName,
         string tenantName,
         string editionName,
         string subscriptionType,
@@ -259,7 +259,7 @@ public sealed class InvoicePaidEventHandler : IDomainEventHandler<InvoicePaidEve
         );
 
         var content =
-            P($"Hi {Strong(adminName)},")
+            P($"Hi {Strong(userName)},")
             + P(
                 $"Congratulations! Your payment has been processed and your organization {Strong(tenantName)} is now fully activated on the {Em(editionName)} plan. We're thrilled to have you on board."
             )
@@ -275,7 +275,7 @@ public sealed class InvoicePaidEventHandler : IDomainEventHandler<InvoicePaidEve
             + Button(loginUrl, "Access Your Dashboard →")
             + Steps(
                 ("Sign in", "click the button above or visit your login page"),
-                ("Invite your team", "add admins and configure roles from Settings"),
+                ("Invite your team", "add users and configure roles from Settings"),
                 ("Make it yours", "customize branding, modules and permissions")
             )
             + Callout(
@@ -298,7 +298,7 @@ public sealed class InvoicePaidEventHandler : IDomainEventHandler<InvoicePaidEve
     // ────────────────────────────────────────────────────────────────────────────
 
     private static string BuildRenewalEmail(
-        string adminName,
+        string userName,
         string tenantName,
         string editionName,
         string subscriptionType,
@@ -316,7 +316,7 @@ public sealed class InvoicePaidEventHandler : IDomainEventHandler<InvoicePaidEve
         };
 
         var content =
-            P($"Hi {Strong(adminName)},")
+            P($"Hi {Strong(userName)},")
             + P(
                 $"Your {billingCycle.ToLowerInvariant()} payment for {Strong(tenantName)} ({Em(editionName)}) was processed successfully. Everything keeps running without interruption."
             )

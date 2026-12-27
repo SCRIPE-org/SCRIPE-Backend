@@ -31,7 +31,7 @@ public sealed class FinanceCommandHandlersTests
     private readonly IFinanceUnitOfWork _unitOfWork = Substitute.For<IFinanceUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
-    private readonly IContactReader _parties = Substitute.For<IContactReader>();
+    private readonly IContactReader _contacts = Substitute.For<IContactReader>();
     private readonly IPriceSnapshotFinanceReader _priceSnapshots =
         Substitute.For<IPriceSnapshotFinanceReader>();
     private readonly IFacilityResourceProfileReader _profiles =
@@ -50,10 +50,10 @@ public sealed class FinanceCommandHandlersTests
         _ids.TryDecrypt("payer").Returns(_payerId);
         _ids.TryDecrypt("payment").Returns(Guid.NewGuid());
         _ids.TryDecrypt("invoice").Returns(Guid.NewGuid());
-        _parties
+        _contacts
             .GetByIdAsync(_tenantId, _customerId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new ContactSummary(_customerId, _tenantId, "Customer")));
-        _parties
+        _contacts
             .GetByIdAsync(_tenantId, _payerId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new ContactSummary(_payerId, _tenantId, "Payer")));
         _invoices
@@ -238,7 +238,7 @@ public sealed class FinanceCommandHandlersTests
     [Fact]
     public async Task IssueInvoice_FailsClosedWhenPayerDoesNotBelongToEffectiveTenant()
     {
-        _parties
+        _contacts
             .GetByIdAsync(_tenantId, _payerId, Arg.Any<CancellationToken>())
             .Returns(Result.Failure<ContactSummary>(Error.NotFound(ErrorCodes.NotFound, "missing")));
 
@@ -339,8 +339,8 @@ public sealed class FinanceCommandHandlersTests
             TenantId = _tenantId,
             InvoiceNumber = "INV-100",
             Status = InvoiceStatus.Issued,
-            CustomerPartyId = _customerId,
-            PayerPartyId = _payerId,
+            CustomerContactId = _customerId,
+            PayerContactId = _payerId,
             CurrencyCode = "USD",
             SubtotalAmount = 90m,
             DiscountAmount = 0m,
@@ -434,7 +434,7 @@ public sealed class FinanceCommandHandlersTests
             CurrencyCode = "USD",
             Amount = 50m,
             Method = PaymentMethod.Cash,
-            PayerPartyId = _payerId,
+            PayerContactId = _payerId,
             IdempotencyKey = "payment-key",
             ExternalReference = "receipt",
             Reason = "cash desk",
@@ -470,7 +470,7 @@ public sealed class FinanceCommandHandlersTests
                     CurrencyCode = "USD",
                     Amount = 49m,
                     Method = PaymentMethod.Cash,
-                    PayerPartyId = _payerId,
+                    PayerContactId = _payerId,
                     IdempotencyKey = "payment-key",
                     ExternalReference = "receipt",
                     Reason = "cash desk",
@@ -512,7 +512,7 @@ public sealed class FinanceCommandHandlersTests
             CurrencyCode = "USD",
             Amount = 50m,
             Method = PaymentMethod.Cash,
-            PayerPartyId = _payerId,
+            PayerContactId = _payerId,
             IdempotencyKey = "payment-key",
             ExternalReference = "receipt",
             Reason = "cash desk",
@@ -611,7 +611,7 @@ public sealed class FinanceCommandHandlersTests
             CurrencyCode = "USD",
             Amount = 49m,
             Method = PaymentMethod.Cash,
-            PayerPartyId = _payerId,
+            PayerContactId = _payerId,
             IdempotencyKey = "payment-key",
             ExternalReference = "receipt",
             Reason = "cash desk",
@@ -707,7 +707,7 @@ public sealed class FinanceCommandHandlersTests
             CurrencyCode = "USD",
             Amount = 100m,
             AllocatedAmount = 0m,
-            PayerPartyId = _payerId,
+            PayerContactId = _payerId,
             IdempotencyKey = "origin",
             RecordedAtUtc = DateTime.UtcNow,
         };
@@ -719,8 +719,8 @@ public sealed class FinanceCommandHandlersTests
             CurrencyCode = "USD",
             TotalAmount = 100m,
             PaidAmount = 0m,
-            CustomerPartyId = _customerId,
-            PayerPartyId = _payerId,
+            CustomerContactId = _customerId,
+            PayerContactId = _payerId,
             IssuedAtUtc = DateTime.UtcNow,
         };
         _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(payment);
@@ -773,7 +773,7 @@ public sealed class FinanceCommandHandlersTests
                     PaymentNumber = "PAY-1",
                     CurrencyCode = "USD",
                     Amount = 100m,
-                    PayerPartyId = _payerId,
+                    PayerContactId = _payerId,
                     IdempotencyKey = "origin",
                     RecordedAtUtc = DateTime.UtcNow,
                 }
@@ -788,8 +788,8 @@ public sealed class FinanceCommandHandlersTests
                     InvoiceNumber = "INV-1",
                     CurrencyCode = "USD",
                     TotalAmount = 100m,
-                    CustomerPartyId = _customerId,
-                    PayerPartyId = _payerId,
+                    CustomerContactId = _customerId,
+                    PayerContactId = _payerId,
                     IssuedAtUtc = DateTime.UtcNow,
                 }
             );
@@ -854,7 +854,7 @@ public sealed class FinanceCommandHandlersTests
                     PaymentNumber = "PAY-1",
                     CurrencyCode = "USD",
                     Amount = 10m,
-                    PayerPartyId = _payerId,
+                    PayerContactId = _payerId,
                     IdempotencyKey = "origin",
                     RecordedAtUtc = DateTime.UtcNow,
                 }
@@ -869,8 +869,8 @@ public sealed class FinanceCommandHandlersTests
                     InvoiceNumber = "INV-1",
                     CurrencyCode = "USD",
                     TotalAmount = 100m,
-                    CustomerPartyId = _customerId,
-                    PayerPartyId = _payerId,
+                    CustomerContactId = _customerId,
+                    PayerContactId = _payerId,
                     IssuedAtUtc = DateTime.UtcNow,
                 }
             );
@@ -904,7 +904,7 @@ public sealed class FinanceCommandHandlersTests
                     PaymentNumber = "PAY-1",
                     CurrencyCode = "USD",
                     Amount = 50m,
-                    PayerPartyId = _payerId,
+                    PayerContactId = _payerId,
                     IdempotencyKey = "origin",
                     RecordedAtUtc = DateTime.UtcNow,
                 }
@@ -963,7 +963,7 @@ public sealed class FinanceCommandHandlersTests
                     PaymentNumber = "PAY-1",
                     CurrencyCode = "USD",
                     Amount = 50m,
-                    PayerPartyId = _payerId,
+                    PayerContactId = _payerId,
                     IdempotencyKey = "origin",
                     RecordedAtUtc = DateTime.UtcNow,
                 }
@@ -1022,7 +1022,7 @@ public sealed class FinanceCommandHandlersTests
                     PaymentNumber = "PAY-1",
                     CurrencyCode = "USD",
                     Amount = 50m,
-                    PayerPartyId = _payerId,
+                    PayerContactId = _payerId,
                     IdempotencyKey = "origin",
                     RecordedAtUtc = DateTime.UtcNow,
                 }
@@ -1112,7 +1112,7 @@ public sealed class FinanceCommandHandlersTests
             Amount = 100m,
             AllocatedAmount = 100m,
             Status = PaymentStatus.Allocated,
-            PayerPartyId = _payerId,
+            PayerContactId = _payerId,
             IdempotencyKey = "origin",
             RecordedAtUtc = DateTime.UtcNow,
         };
@@ -1125,8 +1125,8 @@ public sealed class FinanceCommandHandlersTests
             TotalAmount = 100m,
             PaidAmount = 100m,
             Status = InvoiceStatus.Paid,
-            CustomerPartyId = _customerId,
-            PayerPartyId = _payerId,
+            CustomerContactId = _customerId,
+            PayerContactId = _payerId,
             IssuedAtUtc = DateTime.UtcNow,
         };
         _payments.GetByIdAsync(paymentId, Arg.Any<CancellationToken>()).Returns(payment);
@@ -1194,7 +1194,7 @@ public sealed class FinanceCommandHandlersTests
                     Amount = 100m,
                     AllocatedAmount = 100m,
                     Status = PaymentStatus.Allocated,
-                    PayerPartyId = _payerId,
+                    PayerContactId = _payerId,
                     IdempotencyKey = "origin",
                     RecordedAtUtc = DateTime.UtcNow,
                 }
@@ -1211,8 +1211,8 @@ public sealed class FinanceCommandHandlersTests
                     TotalAmount = 100m,
                     PaidAmount = 100m,
                     Status = InvoiceStatus.Paid,
-                    CustomerPartyId = _customerId,
-                    PayerPartyId = _payerId,
+                    CustomerContactId = _customerId,
+                    PayerContactId = _payerId,
                     IssuedAtUtc = DateTime.UtcNow,
                 }
             );
@@ -1308,7 +1308,7 @@ public sealed class FinanceCommandHandlersTests
                     Amount = 100m,
                     AllocatedAmount = 100m,
                     Status = PaymentStatus.Allocated,
-                    PayerPartyId = _payerId,
+                    PayerContactId = _payerId,
                     IdempotencyKey = "origin",
                     RecordedAtUtc = DateTime.UtcNow,
                 }
@@ -1325,8 +1325,8 @@ public sealed class FinanceCommandHandlersTests
                     TotalAmount = 100m,
                     PaidAmount = 100m,
                     Status = InvoiceStatus.Paid,
-                    CustomerPartyId = _customerId,
-                    PayerPartyId = _payerId,
+                    CustomerContactId = _customerId,
+                    PayerContactId = _payerId,
                     IssuedAtUtc = DateTime.UtcNow,
                 }
             );
@@ -1364,7 +1364,7 @@ public sealed class FinanceCommandHandlersTests
             _unitOfWork,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             _priceSnapshots,
             ScopeGuard(),
             _l,
@@ -1377,7 +1377,7 @@ public sealed class FinanceCommandHandlersTests
             _unitOfWork,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             ScopeGuard(),
             _l,
             Substitute.For<ILogger<RecordExternalPaymentCommandHandler>>()

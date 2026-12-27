@@ -29,7 +29,7 @@ namespace Identity.Application.Tests.Account;
 
 /// <summary>
 /// Unit and EF Core persistence tests for <c>BE-825-S1</c> (<c>SCRIPE-825</c>):
-/// <c>AdminPreference.{HighContrastEnabled, FontSizeScale}</c>, real IANA <c>OperatingTimezone</c>
+/// <c>UserPreference.{HighContrastEnabled, FontSizeScale}</c>, real IANA <c>OperatingTimezone</c>
 /// validation, <c>TenantSettings.OverviewLayoutJson</c> (<c>WGT-DEC-02</c>), and governed
 /// <c>VenueOperatorScopeMode</c> (<c>VETO-825-05</c> / <c>VETO-825-06</c>).
 /// </summary>
@@ -102,15 +102,15 @@ public sealed class AccountAndOverviewPreferencesTests
     [Fact]
     public async Task AccountPreferences_HighContrastAndFontSizeScale_EnforceImpersonationAndRowVersion()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var currentUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(adminId);
+        var currentUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(userId);
         var localizer = CreateLocalizer();
 
         var existing = new UserPreference
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             TenantId = tenantId,
             HighContrastEnabled = false,
             FontSizeScale = "medium",
@@ -118,9 +118,9 @@ public sealed class AccountAndOverviewPreferencesTests
         existing.AdvanceRowVersion();
 
         var repo = Substitute.For<ISovereignAccountRepository>();
-        repo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>()).Returns(existing);
+        repo.GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>()).Returns(existing);
         repo.GetOrCreatePreferenceTrackedAsync(
-                adminId,
+                userId,
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
@@ -173,7 +173,7 @@ public sealed class AccountAndOverviewPreferencesTests
 
         // 3. Impersonating caller is rejected with 403
         var impersonator = Substitute.For<ICurrentUser>();
-        impersonator.Id.Returns(adminId);
+        impersonator.Id.Returns(userId);
         impersonator.TenantId.Returns(tenantId);
         impersonator.IsImpersonating.Returns(true);
         var impHandler = new UpdateAccountPreferencesCommandHandler(
@@ -330,7 +330,7 @@ public sealed class AccountAndOverviewPreferencesTests
     public async Task OverviewLayoutHandlers_EnforceRbacImpersonationConcurrencyAndAudit()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var localizer = CreateLocalizer();
 
         var tenant = new Tenant
@@ -360,7 +360,7 @@ public sealed class AccountAndOverviewPreferencesTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
 
         // Missing tenant_settings.view -> 403 on read
-        var noPermUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(adminId);
+        var noPermUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(userId);
         var getDenied = await new GetCurrentTenantOverviewLayoutQueryHandler(
             tenantRepo,
             noPermUser,
@@ -383,7 +383,7 @@ public sealed class AccountAndOverviewPreferencesTests
         var viewer = FakeCurrentUser
             .Authenticated()
             .ForTenant(tenantId)
-            .WithId(adminId)
+            .WithId(userId)
             .WithPermissions("tenant_settings.view");
         var getRes = await new GetCurrentTenantOverviewLayoutQueryHandler(
             tenantRepo,
@@ -433,7 +433,7 @@ public sealed class AccountAndOverviewPreferencesTests
         var editor = FakeCurrentUser
             .Authenticated()
             .ForTenant(tenantId)
-            .WithId(adminId)
+            .WithId(userId)
             .WithPermissions("tenant_settings.update");
         var stale = await new UpdateCurrentTenantOverviewLayoutCommandHandler(
             tenantRepo,
@@ -485,7 +485,7 @@ public sealed class AccountAndOverviewPreferencesTests
     public async Task VenueScopeModeHandlers_RequireSecurityPolicyPermission_BlockImpersonation_AndAudit()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var localizer = CreateLocalizer();
 
         var tenant = new Tenant
@@ -519,7 +519,7 @@ public sealed class AccountAndOverviewPreferencesTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
 
         // Missing tenant_settings.view -> 403 on read
-        var noPermUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(adminId);
+        var noPermUser = FakeCurrentUser.Authenticated().ForTenant(tenantId).WithId(userId);
         var getDenied = await new GetCurrentTenantVenueScopeModeQueryHandler(
             tenantRepo,
             noPermUser,
@@ -539,16 +539,16 @@ public sealed class AccountAndOverviewPreferencesTests
         getNoTenant.IsFailure.Should().BeTrue();
         getNoTenant.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        // Branding-only admin (tenant_settings.update) cannot change VenueOperatorScopeMode
-        var brandingAdmin = FakeCurrentUser
+        // Branding-only user (tenant_settings.update) cannot change VenueOperatorScopeMode
+        var brandingUser = FakeCurrentUser
             .Authenticated()
             .ForTenant(tenantId)
-            .WithId(adminId)
+            .WithId(userId)
             .WithPermissions("tenant_settings.view", "tenant_settings.update");
 
         var getRes = await new GetCurrentTenantVenueScopeModeQueryHandler(
             tenantRepo,
-            brandingAdmin,
+            brandingUser,
             localizer
         ).Handle(new GetCurrentTenantVenueScopeModeQuery(), CancellationToken.None);
         getRes.IsSuccess.Should().BeTrue();
@@ -556,7 +556,7 @@ public sealed class AccountAndOverviewPreferencesTests
 
         var forbidden = await new UpdateCurrentTenantVenueScopeModeCommandHandler(
             tenantRepo,
-            brandingAdmin,
+            brandingUser,
             uow,
             localizer
         ).Handle(
@@ -569,15 +569,15 @@ public sealed class AccountAndOverviewPreferencesTests
         forbidden.IsFailure.Should().BeTrue();
         forbidden.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        // Security policy admin with valid RowVersion updates cleanly + stages audit
-        var secAdmin = FakeCurrentUser
+        // Security policy user with valid RowVersion updates cleanly + stages audit
+        var secUser = FakeCurrentUser
             .Authenticated()
             .ForTenant(tenantId)
-            .WithId(adminId)
+            .WithId(userId)
             .WithPermissions("tenant_security_policy.update");
         var ok = await new UpdateCurrentTenantVenueScopeModeCommandHandler(
             tenantRepo,
-            secAdmin,
+            secUser,
             uow,
             localizer,
             customizationRepository: customRepo
@@ -596,16 +596,16 @@ public sealed class AccountAndOverviewPreferencesTests
     }
 
     [Fact]
-    public async Task SqlitePersistence_RoundtripsNewAdminPreferenceAndTenantSettingsColumns()
+    public async Task SqlitePersistence_RoundtripsNewUserPreferenceAndTenantSettingsColumns()
     {
         await using var conn = new SqliteConnection("DataSource=:memory:");
         await conn.OpenAsync();
         var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
             .UseSqlite(conn)
             .Options;
-        var sysUser = FakeCurrentUser.SystemProtectedAdmin().WithId(Guid.NewGuid());
+        var sysUser = FakeCurrentUser.SystemProtectedUser().WithId(Guid.NewGuid());
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
 
         await using (
             var db = new SqlServerIdentityDbContext(
@@ -627,9 +627,9 @@ public sealed class AccountAndOverviewPreferencesTests
             db.Users.Add(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
-                    Username = "prefs.admin",
+                    Username = "prefs.user",
                     Email = "prefs@club.test",
                     PasswordHash = "hash",
                 }
@@ -646,7 +646,7 @@ public sealed class AccountAndOverviewPreferencesTests
                 new UserPreference
                 {
                     Id = Guid.NewGuid(),
-                    UserId = adminId,
+                    UserId = userId,
                     TenantId = tenantId,
                     HighContrastEnabled = true,
                     FontSizeScale = "xl",
@@ -678,7 +678,7 @@ public sealed class AccountAndOverviewPreferencesTests
         var parentId = Guid.NewGuid();
         var childId = Guid.NewGuid();
         var rootId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var localizer = CreateLocalizer();
 
         var parentLayout =
@@ -726,7 +726,7 @@ public sealed class AccountAndOverviewPreferencesTests
         var viewer = FakeCurrentUser
             .Authenticated()
             .ForTenant(childId)
-            .WithId(adminId)
+            .WithId(userId)
             .WithPermissions("tenant_settings.view", "tenant_settings.update");
 
         // 1. Child read inherits parent OverviewLayoutJson + Restricted VenueOperatorScopeMode while returning child RowVersion
@@ -772,20 +772,20 @@ public sealed class AccountAndOverviewPreferencesTests
         childWrite.Error.Code.Should().Be("Tenant.LocalSettingsRequired");
         child.Settings.Should().BeNull();
 
-        // 3. Tenantless Platform Admin updating root tenant triggers PlatformCrossTenant RLS elevation
-        var platformAdmin = Substitute.For<ICurrentUser>();
-        platformAdmin.Id.Returns(adminId);
-        platformAdmin.ClaimTenantId.Returns((Guid?)null);
-        platformAdmin.EffectiveTenantId.Returns(rootId);
-        platformAdmin.IsAdmin.Returns(true);
-        platformAdmin.IsImpersonating.Returns(false);
-        platformAdmin.HasPermission("tenant_settings.update").Returns(true);
-        platformAdmin.CanAccessTenant(rootId).Returns(true);
+        // 3. Tenantless Platform User updating root tenant triggers PlatformCrossTenant RLS elevation
+        var platformUser = Substitute.For<ICurrentUser>();
+        platformUser.Id.Returns(userId);
+        platformUser.ClaimTenantId.Returns((Guid?)null);
+        platformUser.EffectiveTenantId.Returns(rootId);
+        platformUser.IsOperationalUser.Returns(true);
+        platformUser.IsImpersonating.Returns(false);
+        platformUser.HasPermission("tenant_settings.update").Returns(true);
+        platformUser.CanAccessTenant(rootId).Returns(true);
 
         var rls = Substitute.For<IRlsElevationScope>();
         var rootWrite = await new UpdateCurrentTenantOverviewLayoutCommandHandler(
             tenantRepo,
-            platformAdmin,
+            platformUser,
             uow,
             localizer,
             rlsElevation: rls

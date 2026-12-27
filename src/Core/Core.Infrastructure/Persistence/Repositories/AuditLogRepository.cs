@@ -580,7 +580,7 @@ public sealed partial class AuditLogRepository : IAuditLogRepository
             ComplianceReportType.PIIAccessLog => query.Where(a =>
                 // Audit history is immutable. Keep pre-cutover User events alongside current accounts.
                 (
-                    a.EntityType == "Admin"
+                    a.EntityType == "Admin" // Preserve pre-cutover audit history.
                     || a.EntityType == "User"
                     || a.EntityType == "CustomerAccount"
                 )
@@ -589,7 +589,7 @@ public sealed partial class AuditLogRepository : IAuditLogRepository
             ComplianceReportType.PrivilegeEscalation => query.Where(a =>
                 a.EventType == AuditEventTypes.PrivilegeEscalationAttempt
                 || a.EventType == AuditEventTypes.AccessDenied
-                || a.EventType == AuditEventTypes.AdminImpersonation
+                || a.EventType == AuditEventTypes.UserImpersonation
             ),
             ComplianceReportType.DataModification => query.Where(a =>
                 a.EventType == AuditEventTypes.Create
@@ -653,9 +653,9 @@ public sealed partial class AuditLogRepository : IAuditLogRepository
         {
             AuditEventTypes.PrivilegeEscalationAttempt => "High",
             AuditEventTypes.AccessDenied => "High",
-            AuditEventTypes.AdminImpersonation => "High",
+            AuditEventTypes.UserImpersonation => "High",
             AuditEventTypes.AccountLocked => "High",
-            AuditEventTypes.BulkAdminDelete => "High",
+            AuditEventTypes.BulkUserDelete => "High",
             AuditEventTypes.LoginFailed => "Medium",
             AuditEventTypes.PasswordReset => "Medium",
             AuditEventTypes.SessionRevoked => "Medium",
@@ -739,7 +739,7 @@ public sealed partial class AuditLogRepository : IAuditLogRepository
     )
     {
         if (tenantIds == null)
-            return query.Where(a => a.TenantId == null); // System admin without drill-down sees only platform audit logs
+            return query.Where(a => a.TenantId == null); // System user without drill-down sees only platform audit logs
 
         return query.Where(new AuditByTenantScopeSpec(tenantIds));
     }

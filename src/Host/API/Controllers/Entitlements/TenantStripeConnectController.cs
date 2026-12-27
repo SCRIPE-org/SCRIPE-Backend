@@ -20,11 +20,11 @@ namespace API.Controllers;
 
 /// <summary>
 /// Tenant-facing Stripe Connect endpoints.
-/// Allows a tenant administrator to securely manage their own Stripe Connect onboarding,
+/// Allows a tenant operator to securely manage their own Stripe Connect onboarding,
 /// view their status, and access their Express dashboard.
 ///
 /// SECURITY COMPLIANCE:
-/// - OWASP A01: Broken Access Control ' [AdminOnly] ensures only tenant administrators can access.
+/// - OWASP A01: Broken Access Control ' [OperationalUserOnly] ensures only tenant operators can access.
 /// - OWASP A01: Tenant Isolation ' TenantId is securely extracted from JWT context (ICurrentUser).
 /// - OWASP A04: Rate limiting applied to prevent abuse.
 /// </summary>
@@ -34,7 +34,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [API.Filters.Resource("tenant_stripe_connect")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class TenantStripeConnectController : ControllerBase
 {

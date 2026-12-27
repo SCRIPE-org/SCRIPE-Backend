@@ -15,11 +15,11 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Initiates an administrator-requested password reset by emailing a short-lived (30-minute),
-/// single-use, SHA-256-hashed recovery link to the target administrator's verified email address.
+/// Initiates an operator-requested password reset by emailing a short-lived (30-minute),
+/// single-use, SHA-256-hashed recovery link to the target operator's verified email address.
 /// Enforces tenant data scope, strict Sudo elevation, protected-account defense, privilege ceiling,
 /// pending-account separation, SSO-only policy blocking, immediate session containment, and audit logging.
-/// Administrators never choose, generate, or see another person's password.
+/// Operators never choose, generate, or see another person's password.
 /// </summary>
 public sealed partial class ResetUserPasswordCommandHandler
     : IRequestHandler<ResetUserPasswordCommand, Result>
@@ -29,12 +29,12 @@ public sealed partial class ResetUserPasswordCommandHandler
     private const int MaxResetTtlMinutes = 30;
     private const int TargetCooldownSeconds = 60;
 
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPasswordResetTokenRepository _passwordResetTokenRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
-    private readonly IUserSecurityService _adminSecurityService;
+    private readonly IUserSecurityService _userSecurityService;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ITenantUrlResolver _tenantUrlResolver;
     private readonly IEmailSender _emailSender;
@@ -49,15 +49,15 @@ public sealed partial class ResetUserPasswordCommandHandler
     private readonly ICacheService? _cacheService;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ResetAdminPasswordCommandHandler"/> class.
+    /// Initializes a new instance of the <see cref="ResetUserPasswordCommandHandler"/> class.
     /// </summary>
     public ResetUserPasswordCommandHandler(
-        IUserRepository adminRepository,
+        IUserRepository userRepository,
         IIdEncryptionService idEncryption,
         IPasswordResetTokenRepository passwordResetTokenRepository,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
-        IUserSecurityService adminSecurityService,
+        IUserSecurityService userSecurityService,
         ISecurityPolicyService securityPolicyService,
         ITenantUrlResolver tenantUrlResolver,
         IEmailSender emailSender,
@@ -72,12 +72,12 @@ public sealed partial class ResetUserPasswordCommandHandler
         ICacheService? cacheService = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _idEncryption = idEncryption;
         _passwordResetTokenRepository = passwordResetTokenRepository;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
-        _adminSecurityService = adminSecurityService;
+        _userSecurityService = userSecurityService;
         _securityPolicyService = securityPolicyService;
         _tenantUrlResolver = tenantUrlResolver;
         _emailSender = emailSender;
@@ -94,7 +94,7 @@ public sealed partial class ResetUserPasswordCommandHandler
 
     /// <summary>
     /// Validates authorization and target eligibility, revokes active sessions, issues a single-use
-    /// reset token, and emails a trusted reset link to the target administrator.
+    /// reset token, and emails a trusted reset link to the target operator.
     /// </summary>
     public async Task<Result> Handle(ResetUserPasswordCommand request, CancellationToken ct)
     {
@@ -127,72 +127,72 @@ public sealed partial class ResetUserPasswordCommandHandler
             }
         }
 
-        var idDecrypted = _idEncryption.TryDecrypt(request.AdminId);
+        var idDecrypted = _idEncryption.TryDecrypt(request.UserId);
         if (idDecrypted is null || idDecrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+                _l["entity.invalidId", new { entity = _l.Entity("user") }]
             );
         }
 
-        var admin = await _adminRepository.GetWithRolesAsync(idDecrypted.Value, ct);
-        if (admin is null || admin.IsDeleted)
+        var user = await _userRepository.GetWithRolesAsync(idDecrypted.Value, ct);
+        if (user is null || user.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
         // Enforce scope, non-protected status, and 4-axis target privilege ceiling BEFORE state leakage.
-        var controlError = await UserPrivilegeGuard.ValidateAdminControlActionAsync(
+        var controlError = await UserPrivilegeGuard.ValidateUserControlActionAsync(
             _currentUser,
-            _adminSecurityService,
+            _userSecurityService,
             _dataScopeService,
             _auditService,
-            admin,
+            user,
             "users.reset_password",
             _l,
             ct,
-            errorKeyOverride: "admin.cannotResetHigherPrivilege"
+            errorKeyOverride: "user.cannotResetHigherPrivilege"
         );
         if (controlError is not null)
         {
             return controlError;
         }
 
-        if (!admin.IsActive)
+        if (!user.IsActive)
         {
             return Error.Validation(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
-        if (admin.Tenant is { IsDeleted: true } or { IsActive: false })
+        if (user.Tenant is { IsDeleted: true } or { IsActive: false })
         {
             return Error.Validation(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
         }
 
-        if (admin.Tenant is { IsSuspended: true })
+        if (user.Tenant is { IsSuspended: true })
         {
             return Error.Validation(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
         }
 
         // Never silently activate pending accounts via password reset — force explicit setup resend flow.
-        if (!admin.IsAccountActivated)
+        if (!user.IsAccountActivated)
         {
             return Error.Validation(
                 "Identity.AccountPendingActivation",
-                "This administrator has not completed initial account setup yet. Use Resend Account Setup Email instead."
+                "This operator has not completed initial account setup yet. Use Resend Account Setup Email instead."
             );
         }
 
-        if (string.IsNullOrWhiteSpace(admin.Email))
+        if (string.IsNullOrWhiteSpace(user.Email))
         {
             return Error.Validation(
                 ErrorCodes.Required,
-                "Target administrator does not have a verified email address."
+                "Target operator does not have a verified email address."
             );
         }
 
         var policyTenantId =
-            admin.TenantId ?? admin.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+            user.TenantId ?? user.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         var tenantSettings = await _securityPolicyService.GetEffectiveTenantSettingsAsync(
             policyTenantId,
@@ -209,8 +209,8 @@ public sealed partial class ResetUserPasswordCommandHandler
             );
         }
 
-        var normalizedEmail = PasswordRecoveryHelpers.NormalizeEmail(admin.Email);
-        var cooldownKey = $"auth:admin_reset_link_cooldown:{admin.Id}";
+        var normalizedEmail = PasswordRecoveryHelpers.NormalizeEmail(user.Email);
+        var cooldownKey = $"auth:user_reset_link_cooldown:{user.Id}";
         if (_cacheService is not null)
         {
             var recent = await _cacheService.GetAsync<string>(cooldownKey, ct);
@@ -218,7 +218,7 @@ public sealed partial class ResetUserPasswordCommandHandler
             {
                 return Error.Validation(
                     ErrorCodes.RateLimitExceeded,
-                    "A password reset link was recently sent to this administrator. Please wait before sending another."
+                    "A password reset link was recently sent to this operator. Please wait before sending another."
                 );
             }
         }
@@ -234,7 +234,7 @@ public sealed partial class ResetUserPasswordCommandHandler
                 : DefaultResetTtlMinutes;
         if (ttlMinutes < DefaultResetTtlMinutes && configuredMinutes == 10)
         {
-            // Default verification OTP window is 10m; admin-initiated recovery links use up to 30m.
+            // Default verification OTP window is 10m; user-initiated recovery links use up to 30m.
             ttlMinutes = DefaultResetTtlMinutes;
         }
 
@@ -248,17 +248,17 @@ public sealed partial class ResetUserPasswordCommandHandler
             NormalizedEmail = normalizedEmail,
             TokenHash = tokenHash,
             Purpose = PasswordResetToken.PurposeMagicLink,
-            ScopedTenantId = admin.TenantId,
+            ScopedTenantId = user.TenantId,
             AllowedTenantIdsJson = PasswordRecoveryHelpers.SerializeAllowedTenantIds([
-                admin.TenantId,
+                user.TenantId,
             ]),
-            TargetUserId = admin.Id,
+            TargetUserId = user.Id,
             InitiatedByUserId = _currentUser.Id,
             ExpiresAt = now.AddMinutes(ttlMinutes),
         };
 
         return await PersistAndDispatchResetLinkAsync(
-            admin,
+            user,
             normalizedEmail,
             rawToken,
             resetToken,

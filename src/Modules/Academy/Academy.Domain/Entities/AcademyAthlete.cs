@@ -5,7 +5,7 @@ namespace Academy.Domain.Entities;
 
 /// <summary>
 /// Operational athlete record in the Academy module.
-/// Links to PartyKernel for identity/relationships and SportsCore for sporting profile.
+/// Links to Contacts for identity/relationships and SportsCore for sporting profile.
 /// Enforces field-level youth safeguarding policies.
 /// </summary>
 public sealed class AcademyAthlete : AuditableEntity<Guid>, ITenantAwareEntity
@@ -13,9 +13,9 @@ public sealed class AcademyAthlete : AuditableEntity<Guid>, ITenantAwareEntity
     public Guid? TenantId { get; set; }
 
     /// <summary>
-    /// Person Party record in PartyKernel.
+    /// Person Contact record in Contacts.
     /// </summary>
-    public Guid PartyId { get; set; }
+    public Guid ContactId { get; set; }
 
     /// <summary>
     /// Athlete sporting profile in SportsCore.
@@ -23,9 +23,9 @@ public sealed class AcademyAthlete : AuditableEntity<Guid>, ITenantAwareEntity
     public Guid AthleteProfileId { get; set; }
 
     /// <summary>
-    /// Optional guardian Party in PartyKernel (null for self-paying adult athletes).
+    /// Optional guardian Contact in Contacts (null for self-paying adult athletes).
     /// </summary>
-    public Guid? GuardianPartyId { get; set; }
+    public Guid? GuardianContactId { get; set; }
 
     /// <summary>
     /// Optional primary operational branch (OrganizationCore).

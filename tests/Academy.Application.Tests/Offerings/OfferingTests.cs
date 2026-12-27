@@ -55,7 +55,7 @@ public class OfferingTests
 
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.CanAccessTenant(tenantId).Returns(true);
-        _currentUser.HasRole("TenantAdmin").Returns(true);
+        _currentUser.HasRole("TenantUser").Returns(true);
         // Leadership authority
         _currentUser.HasPermission("academy-programs.create").Returns(true);
         _currentUser.HasPermission("academy-overview.view").Returns(true);
@@ -152,7 +152,7 @@ public class OfferingTests
 
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.CanAccessTenant(tenantId).Returns(true);
-        _currentUser.HasRole("TenantAdmin").Returns(true);
+        _currentUser.HasRole("TenantUser").Returns(true);
         _currentUser.HasPermission("academy-programs.create").Returns(true);
         _currentUser.HasPermission("academy-overview.view").Returns(true);
 
@@ -185,7 +185,7 @@ public class OfferingTests
 
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.CanAccessTenant(tenantId).Returns(true);
-        _currentUser.HasRole("TenantAdmin").Returns(true);
+        _currentUser.HasRole("TenantUser").Returns(true);
         _currentUser.HasPermission("academy-programs.create").Returns(true);
         _currentUser.HasPermission("academy-overview.view").Returns(true);
 

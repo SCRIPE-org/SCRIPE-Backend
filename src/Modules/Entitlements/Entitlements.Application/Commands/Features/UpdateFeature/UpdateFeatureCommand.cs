@@ -16,7 +16,7 @@ namespace Entitlements.Application.Commands.Features.UpdateFeature;
 /// and assigned unconditionally by <c>UpdateFeatureCommandHandler</c> (no <c>!= null</c> guard)
 /// -- an omitted (null) restricted value therefore still clears the persisted field once any
 /// OTHER field on this command is legitimately updated. Accepted limitation, same trade-off
-/// already shipped on <c>UpdateAdminCommandHandler</c> and Wave 1's PartyKernel/Hrms commands;
+/// already shipped on <c>UpdateUserCommandHandler</c> and Wave 1's Contacts/Hrms commands;
 /// not a bug to fix here.
 /// </remarks>
 /// <summary>

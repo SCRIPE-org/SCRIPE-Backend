@@ -184,18 +184,18 @@ public sealed partial class PasswordMutationService
         return null;
     }
 
-    private static PasswordValidationContext BuildAdminValidationContext(
-        global::Identity.Domain.Entities.User admin,
+    private static PasswordValidationContext BuildUserValidationContext(
+        global::Identity.Domain.Entities.User user,
         PasswordValidationContext? overrideContext
     ) =>
         new(
-            TenantId: overrideContext?.TenantId ?? admin.TenantId,
-            Email: overrideContext?.Email ?? admin.Email,
-            Username: overrideContext?.Username ?? admin.Username,
-            FirstName: overrideContext?.FirstName ?? admin.FirstName,
-            LastName: overrideContext?.LastName ?? admin.LastName,
-            TenantName: overrideContext?.TenantName ?? admin.Tenant?.Name,
-            TenantCode: overrideContext?.TenantCode ?? admin.Tenant?.Code
+            TenantId: overrideContext?.TenantId ?? user.TenantId,
+            Email: overrideContext?.Email ?? user.Email,
+            Username: overrideContext?.Username ?? user.Username,
+            FirstName: overrideContext?.FirstName ?? user.FirstName,
+            LastName: overrideContext?.LastName ?? user.LastName,
+            TenantName: overrideContext?.TenantName ?? user.Tenant?.Name,
+            TenantCode: overrideContext?.TenantCode ?? user.Tenant?.Code
         );
 
     private IDisposable? BeginPreAuthScopeIfUnauthenticated(string operation) =>

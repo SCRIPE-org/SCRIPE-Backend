@@ -4,7 +4,7 @@ namespace Entitlements.Domain.Entities;
 
 /// <summary>
 /// Tracks resource usage per tenant with optional pooled quota support.
-/// One row per tenant per resource type (e.g. "admin", "role", "subtenant", "usergroup").
+/// One row per tenant per resource type (e.g. "user", "role", "subtenant", "usergroup").
 ///
 /// Supports two enforcement modes:
 ///   1. Per-tenant: (Used + Reserved) must stay below Max
@@ -18,7 +18,7 @@ public class QuotaCounter : AuditableEntity<Guid>
     /// <summary>The tenant this counter belongs to.</summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>Resource being tracked: "admin", "role", "subtenant", "usergroup".</summary>
+    /// <summary>Resource being tracked: "user", "role", "subtenant", "usergroup".</summary>
     [Required]
     [MaxLength(50)]
     public string ResourceType { get; set; } = null!;
@@ -61,7 +61,7 @@ public class QuotaCounter : AuditableEntity<Guid>
     /// which the first sweep repairs by adopting the current period. It is not a defect state.
     ///
     /// Only meaningful for counters whose quota is periodic. The Identity resource types
-    /// (admin/role/subtenant/usergroup) are standing counts of things that exist, not per-period
+    /// (user/role/subtenant/usergroup) are standing counts of things that exist, not per-period
     /// tallies, so their anchor stays null and nothing resets them.
     /// </summary>
     public DateTime? UsagePeriodStartUtc { get; set; }
