@@ -17,21 +17,21 @@ public sealed class CreatePersonProfileCommandHandler
     : IRequestHandler<CreatePersonProfileCommand, Result<Guid>>
 {
     private readonly IPersonProfileRepository _repository;
-    private readonly IContactRepository _partyRepository;
+    private readonly IContactRepository _contactRepository;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
 
     public CreatePersonProfileCommandHandler(
         IPersonProfileRepository repository,
-        IContactRepository partyRepository,
+        IContactRepository contactRepository,
         IContactsUnitOfWork unitOfWork,
         ILocalizer localizer,
         ICurrentUser currentUser
     )
     {
         _repository = repository;
-        _partyRepository = partyRepository;
+        _contactRepository = contactRepository;
         _unitOfWork = unitOfWork;
         _l = localizer;
         _currentUser = currentUser;
@@ -39,7 +39,7 @@ public sealed class CreatePersonProfileCommandHandler
 
     public async Task<Result<Guid>> Handle(CreatePersonProfileCommand request, CancellationToken ct)
     {
-        // Guard against a null tenant context (e.g. a platform Super Admin who hasn't drilled
+        // Guard against a null tenant context (e.g. a platform Super User who hasn't drilled
         // into/impersonated a tenant): BaseDbContext's global tenant query filter treats a NULL
         // TenantId row as visible to every tenant, so skipping this turns a missing guard into
         // a live cross-tenant leak. Must run before any entity construction.
@@ -49,21 +49,21 @@ public sealed class CreatePersonProfileCommandHandler
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
         }
 
-        var party = await _partyRepository.GetByIdAsync(request.ContactId, ct);
-        if (party == null || party.IsDeleted || party.TenantId != tenantId)
+        var contact = await _contactRepository.GetByIdAsync(request.ContactId, ct);
+        if (contact == null || contact.IsDeleted || contact.TenantId != tenantId)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("contact"));
         }
 
         // Type invariant: PersonProfile is the Person-side child table. Without this, a
-        // Type=Organization party could acquire a Person child row (and vice versa via
+        // Type=Organization contact could acquire a Person child row (and vice versa via
         // CreateOrganizationProfileCommandHandler), even though ContactType models the two as
         // mutually exclusive.
-        if (party.Type != ContactType.Person)
+        if (contact.Type != ContactType.Person)
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Only a party of type Person can have a PersonProfile record."
+                "Only a contact of type Person can have a PersonProfile record."
             );
         }
 

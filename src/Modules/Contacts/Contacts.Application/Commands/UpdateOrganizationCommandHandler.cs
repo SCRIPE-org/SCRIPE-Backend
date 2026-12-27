@@ -13,21 +13,21 @@ namespace Contacts.Application.Commands;
 public sealed class UpdateOrganizationCommandHandler
     : IRequestHandler<UpdateOrganizationCommand, Result>
 {
-    private readonly IContactRepository _parties;
+    private readonly IContactRepository _contacts;
     private readonly IOrganizationProfileRepository _organizations;
     private readonly IContactsUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _localizer;
 
     public UpdateOrganizationCommandHandler(
-        IContactRepository parties,
+        IContactRepository contacts,
         IOrganizationProfileRepository organizations,
         IContactsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer
     )
     {
-        _parties = parties;
+        _contacts = contacts;
         _organizations = organizations;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
@@ -46,17 +46,17 @@ public sealed class UpdateOrganizationCommandHandler
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _localizer["entity.invalidId", new { entity = _localizer.Entity("party") }]
+                _localizer["entity.invalidId", new { entity = _localizer.Entity("contact") }]
             );
         }
 
-        var party = await _parties.GetByIdAsync(request.ContactId, ct);
-        if (party is null || party.IsDeleted || party.TenantId != tenantId)
+        var contact = await _contacts.GetByIdAsync(request.ContactId, ct);
+        if (contact is null || contact.IsDeleted || contact.TenantId != tenantId)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("party"));
+            return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("contact"));
         }
 
-        if (party.Type != ContactType.Organization)
+        if (contact.Type != ContactType.Organization)
         {
             return Error.Conflict(
                 ErrorCodes.AlreadyExists,
@@ -66,7 +66,7 @@ public sealed class UpdateOrganizationCommandHandler
 
         if (
             request.RowVersion is not null
-            && !MatchesCurrentVersion(party.RowVersion, request.RowVersion)
+            && !MatchesCurrentVersion(contact.RowVersion, request.RowVersion)
         )
         {
             return Error.Conflict(
@@ -75,15 +75,15 @@ public sealed class UpdateOrganizationCommandHandler
             );
         }
 
-        var organization = await _organizations.GetByContactIdForUpdateAsync(party.Id, ct);
+        var organization = await _organizations.GetByContactIdForUpdateAsync(contact.Id, ct);
         if (
             organization is null
             || organization.IsDeleted
             || organization.TenantId != tenantId
-            || organization.ContactId != party.Id
+            || organization.ContactId != contact.Id
         )
         {
-            return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("partyProfile"));
+            return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("contactProfile"));
         }
 
         var previousLegalName = organization.LegalName;
@@ -92,17 +92,17 @@ public sealed class UpdateOrganizationCommandHandler
 
         if (!string.IsNullOrWhiteSpace(request.DisplayName))
         {
-            party.DisplayName = request.DisplayName;
+            contact.DisplayName = request.DisplayName;
         }
         else if (
-            string.IsNullOrWhiteSpace(party.DisplayName)
-            || string.Equals(party.DisplayName, previousLegalName, StringComparison.Ordinal)
+            string.IsNullOrWhiteSpace(contact.DisplayName)
+            || string.Equals(contact.DisplayName, previousLegalName, StringComparison.Ordinal)
         )
         {
-            party.DisplayName = request.LegalName;
+            contact.DisplayName = request.LegalName;
         }
 
-        party.AdvanceRowVersion();
+        contact.AdvanceRowVersion();
         var outcome = await _unitOfWork.SaveContactUpdateChangesAsync(ct);
         return outcome == ContactUpdateSaveOutcome.Saved
             ? Result.Success()

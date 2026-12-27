@@ -6,7 +6,7 @@ using Core.Application.Idempotency;
 namespace Contacts.Application.Commands;
 
 /// <summary>
-/// Create a new party
+/// Create a new contact
 /// </summary>
 public sealed record CreateContactCommand(
     ContactType Type,
@@ -24,7 +24,7 @@ public sealed record CreateContactCommand(
 }
 
 /// <summary>
-/// Update an existing party
+/// Update an existing contact
 /// </summary>
 public sealed record UpdateContactCommand(
     Guid Id,
@@ -52,7 +52,7 @@ public sealed record UpdateContactCommand(
 }
 
 /// <summary>
-/// Delete a party (soft delete)
+/// Delete a contact (soft delete)
 /// </summary>
 public sealed record DeleteContactCommand(Guid Id)
     : ICommand,

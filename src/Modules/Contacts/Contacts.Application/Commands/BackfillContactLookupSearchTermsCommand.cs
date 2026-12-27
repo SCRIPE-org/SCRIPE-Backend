@@ -8,24 +8,24 @@ using Core.Application.Localization;
 namespace Contacts.Application.Commands;
 
 /// <summary>Operator-invoked bounded migration of existing Contact names into the shared-search index.</summary>
-public sealed record BackfillPartyLookupSearchTermsCommand(int BatchSize)
+public sealed record BackfillContactLookupSearchTermsCommand(int BatchSize)
     : ICommand<int>,
         IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class BackfillPartyLookupSearchTermsCommandHandler(
+public sealed class BackfillContactLookupSearchTermsCommandHandler(
     IContactEntityLookupReader reader,
     ICurrentUser currentUser
-) : IRequestHandler<BackfillPartyLookupSearchTermsCommand, Result<int>>
+) : IRequestHandler<BackfillContactLookupSearchTermsCommand, Result<int>>
 {
     public async Task<Result<int>> Handle(
-        BackfillPartyLookupSearchTermsCommand request,
+        BackfillContactLookupSearchTermsCommand request,
         CancellationToken ct
     )
     {
-        if (!currentUser.IsSuperAdmin)
+        if (!currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
