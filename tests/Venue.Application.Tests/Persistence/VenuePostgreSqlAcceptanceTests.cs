@@ -4530,6 +4530,7 @@ public sealed class VenueSqlServerAcceptanceTests
                         TenantId = tenantId,
                         FacilityResourceProfileId = Guid.NewGuid(),
                         Name = "Synthetic SQL Server booking-key resource",
+                        PublicationStatus = PublicationStatus.Published,
                     }
                 );
                 await seed.SaveChangesAsync();
