@@ -17,7 +17,7 @@ public sealed record CreateOpportunityCommand(
     string? TargetStageKey = null,
     [property: RestrictableFieldAlias("ExpectedCloseDate")] DateTime? TargetCloseDate = null,
     DealKind DealKind = DealKind.NewBusiness,
-    string? PartyId = null,
+    string? CanonicalContactId = null,
     string? AccountId = null,
     string? LeadId = null,
     string? OwnerUserId = null,

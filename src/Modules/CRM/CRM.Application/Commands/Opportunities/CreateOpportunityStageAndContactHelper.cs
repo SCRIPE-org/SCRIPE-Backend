@@ -5,9 +5,9 @@ using CRM.Domain.Entities;
 namespace CRM.Application.Commands.Opportunities;
 
 /// <summary>
-/// Stage resolution, PD-1 party gate validation, and quota reservation helper for <see cref="CreateOpportunityCommandHandler"/>.
+/// Stage resolution, PD-1 contact gate validation, and quota reservation helper for <see cref="CreateOpportunityCommandHandler"/>.
 /// </summary>
-internal static class CreateOpportunityStageAndPartyHelper
+internal static class CreateOpportunityStageAndContactHelper
 {
     public static Result<CrmPipelineStage> ResolveInitialTargetStage(
         CrmPipeline pipeline,
@@ -45,21 +45,21 @@ internal static class CreateOpportunityStageAndPartyHelper
         return stage;
     }
 
-    public static Error? ValidateProposalPartyGate(
+    public static Error? ValidateProposalContactGate(
         CrmPipeline pipeline,
         CrmPipelineStage stage,
-        Guid? partyId
+        Guid? canonicalContactId
     )
     {
         var proposalStage = pipeline.Stages.FirstOrDefault(s => s.StageKey == "default.proposal");
         if (
             proposalStage != null
             && stage.SortOrder >= proposalStage.SortOrder
-            && !partyId.HasValue
+            && !canonicalContactId.HasValue
         )
         {
             return Error.Validation(
-                "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                "CRM_OPPORTUNITY_CONTACT_REQUIRED",
                 "A verified Customer Account or Contact must be linked before advancing to Proposal, closing Won, or requesting fulfillment."
             );
         }

@@ -18,7 +18,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
             ),
             ["primaryContactRole"] = opportunity.PrimaryContactRole,
             ["solutionFitConfirmed"] = opportunity.SolutionFitConfirmed ? "true" : "false",
-            ["partyId"] = opportunity.PartyId?.ToString(),
+            ["canonicalContactId"] = opportunity.CanonicalContactId?.ToString(),
             ["accountId"] = opportunity.AccountId?.ToString(),
             ["ownerUserId"] =
                 opportunity.OwnerUserId.HasValue && opportunity.OwnerUserId.Value != Guid.Empty
