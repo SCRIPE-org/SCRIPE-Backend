@@ -164,7 +164,11 @@ public sealed partial class AdminPermissionCache
         _logger.LogInformation("Invalidated ALL admin permission cache entries");
     }
 
-    private async Task LoadAndCacheAsync(Guid adminId, CancellationToken ct)
+    private async Task LoadAndCacheAsync(
+        Guid adminId,
+        CancellationToken ct,
+        bool requireRestrictedFields = false
+    )
     {
         var singleflight = _loadLocks.GetOrAdd(adminId, _ => new SemaphoreSlim(1, 1));
         await singleflight.WaitAsync(ct);
@@ -173,6 +177,7 @@ public sealed partial class AdminPermissionCache
             if (
                 _cache.TryGetValue(PermissionsKey(adminId), out HashSet<string>? _)
                 && _cache.TryGetValue(BoundGrantsKey(adminId), out IReadOnlyList<BoundGrant>? _)
+                && (!requireRestrictedFields || CachedRestrictedFields(adminId) is not null)
             )
             {
                 return;
@@ -180,13 +185,12 @@ public sealed partial class AdminPermissionCache
 
             // Create a scope since this service is singleton while repositories are scoped.
             using var scope = _serviceProvider.CreateScope();
-            using var rlsScope =
-                scope
-                    .ServiceProvider.GetService<IRlsElevationScope>()
-                    ?.Begin(
-                        RlsElevationReason.IdentityResolution,
-                        "AdminPermissionCache.LoadAndCacheAsync"
-                    )
+            using var rlsScope = scope
+                .ServiceProvider.GetService<IRlsElevationScope>()
+                ?.Begin(
+                    RlsElevationReason.IdentityResolution,
+                    "AdminPermissionCache.LoadAndCacheAsync"
+                )
                 ?? RlsElevationScope.BeginAmbient(
                     RlsElevationReason.IdentityResolution,
                     "AdminPermissionCache.LoadAndCacheAsync"
@@ -246,6 +250,10 @@ public sealed partial class AdminPermissionCache
                 adminId,
                 tokenData.Permissions.Count
             );
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
