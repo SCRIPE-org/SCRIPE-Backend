@@ -5,22 +5,22 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Specifications;
 
 /// <summary>
-/// Filters unused <see cref="OtpCode"/> entities by admin ID.
+/// Filters unused <see cref="OtpCode"/> entities by user ID.
 /// </summary>
 public sealed class OtpUnusedByUserSpec : Specification<OtpCode>
 {
-    private readonly Guid _adminId;
+    private readonly Guid _userId;
 
     /// <summary>
     /// Initializes a new instance of <see cref="OtpUnusedByUserSpec"/>.
     /// </summary>
-    /// <param name="adminId">The admin identifier to match.</param>
-    public OtpUnusedByUserSpec(Guid adminId) => _adminId = adminId;
+    /// <param name="userId">The user identifier to match.</param>
+    public OtpUnusedByUserSpec(Guid userId) => _userId = userId;
 
     /// <summary>
-    /// Builds the predicate expression matching unused OTP codes for the specified admin.
+    /// Builds the predicate expression matching unused OTP codes for the specified user.
     /// </summary>
-    /// <returns>An expression matching unused <see cref="OtpCode"/> entities by admin ID.</returns>
+    /// <returns>An expression matching unused <see cref="OtpCode"/> entities by user ID.</returns>
     public override Expression<Func<OtpCode, bool>> ToExpression() =>
-        o => o.UserId == _adminId && !o.IsUsed;
+        o => o.UserId == _userId && !o.IsUsed;
 }

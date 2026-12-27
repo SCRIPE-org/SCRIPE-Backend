@@ -5,7 +5,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Specifications;
 
 /// <summary>
-/// Filters <see cref="AdminRole"/> entities by role ID.
+/// Filters <see cref="UserRole"/> entities by role ID.
 /// </summary>
 public sealed class UserRoleByRoleSpec : Specification<UserRole>
 {
@@ -18,8 +18,8 @@ public sealed class UserRoleByRoleSpec : Specification<UserRole>
     public UserRoleByRoleSpec(Guid roleId) => _roleId = roleId;
 
     /// <summary>
-    /// Builds the predicate expression matching admin assignments for the specified role.
+    /// Builds the predicate expression matching user assignments for the specified role.
     /// </summary>
-    /// <returns>An expression matching <see cref="AdminRole"/> entities by role ID.</returns>
+    /// <returns>An expression matching <see cref="UserRole"/> entities by role ID.</returns>
     public override Expression<Func<UserRole, bool>> ToExpression() => ar => ar.RoleId == _roleId;
 }

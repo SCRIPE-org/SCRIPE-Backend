@@ -1,7 +1,7 @@
 namespace Identity.Domain.Interfaces;
 
 /// <summary>
-/// Read-only projection of an enterprise SSO Identity Provider and whether the administrator has linked it.
+/// Read-only projection of an enterprise SSO Identity Provider and whether the operator has linked it.
 /// </summary>
 public sealed record UserIdentityProviderLinkReadModel(
     Guid ProviderId,
