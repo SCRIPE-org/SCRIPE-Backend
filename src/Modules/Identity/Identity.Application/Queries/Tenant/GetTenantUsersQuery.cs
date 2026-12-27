@@ -3,8 +3,8 @@ using Identity.Application.DTOs.User;
 
 namespace Identity.Application.Queries.Tenant;
 
-/// <summary>Get admins for a specific tenant (paginated).</summary>
-public sealed record GetTenantAdminsQuery(
+/// <summary>Get users for a specific tenant (paginated).</summary>
+public sealed record GetTenantUsersQuery(
     string TenantId,
     int Page = 1,
     int PageSize = 20,

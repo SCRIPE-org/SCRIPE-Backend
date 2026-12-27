@@ -7,7 +7,7 @@ namespace Identity.Application.Queries.User;
 
 /// <summary>
 /// Handler for GetCurrentPrincipalSecurityLogQuery.
-/// Reads from AuditLog filtered by the admin's ID.
+/// Reads from AuditLog filtered by the user's ID.
 /// </summary>
 public sealed class GetCurrentPrincipalSecurityLogQueryHandler
     : IRequestHandler<GetCurrentPrincipalSecurityLogQuery, Result<IReadOnlyList<SecurityLogEntry>>>
@@ -34,9 +34,9 @@ public sealed class GetCurrentPrincipalSecurityLogQueryHandler
         CancellationToken ct
     )
     {
-        // Get audit logs for this admin (security events only)
+        // Get audit logs for this user (security events only)
         var logs = await _auditLogRepository.GetSecurityEventsForUserAsync(
-            request.AdminId,
+            request.UserId,
             request.Page,
             request.PageSize,
             ct

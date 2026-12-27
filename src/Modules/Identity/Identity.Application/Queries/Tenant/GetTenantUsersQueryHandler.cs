@@ -10,13 +10,13 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Tenant;
 
 /// <summary>
-/// Handler for GetTenantAdminsQuery - drill-down to view admins of a specific tenant
-/// Requires: tenants.view_admins permission
+/// Handler for GetTenantUsersQuery - drill-down to view users of a specific tenant
+/// Requires: tenants.view_users permission
 /// </summary>
-public sealed class GetTenantAdminsQueryHandler
-    : IRequestHandler<GetTenantAdminsQuery, Result<PagedResult<UserListResponse>>>
+public sealed class GetTenantUsersQueryHandler
+    : IRequestHandler<GetTenantUsersQuery, Result<PagedResult<UserListResponse>>>
 {
-    private readonly IUserRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
@@ -25,17 +25,17 @@ public sealed class GetTenantAdminsQueryHandler
     private readonly ILocalizer _l;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="GetTenantAdminsQueryHandler"/>.
+    /// Initializes a new instance of <see cref="GetTenantUsersQueryHandler"/>.
     /// </summary>
-    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="userRepository">Repository for querying operator entities.</param>
     /// <param name="tenantRepository">Repository for querying tenant aggregates and hierarchy relationships.</param>
     /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
-    public GetTenantAdminsQueryHandler(
-        IUserRepository adminRepository,
+    public GetTenantUsersQueryHandler(
+        IUserRepository userRepository,
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
@@ -44,7 +44,7 @@ public sealed class GetTenantAdminsQueryHandler
         ILocalizer localizer
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
@@ -54,13 +54,13 @@ public sealed class GetTenantAdminsQueryHandler
     }
 
     /// <summary>
-    /// Handles <see cref="GetTenantAdminsQuery"/> and returns the query output.
+    /// Handles <see cref="GetTenantUsersQuery"/> and returns the query output.
     /// </summary>
     /// <param name="request">The query request parameters.</param>
     /// <param name="ct">A token to cancel the asynchronous operation.</param>
     /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<PagedResult<UserListResponse>>> Handle(
-        GetTenantAdminsQuery request,
+        GetTenantUsersQuery request,
         CancellationToken ct
     )
     {
@@ -77,7 +77,7 @@ public sealed class GetTenantAdminsQueryHandler
         // Match the endpoint permission and tenant boundary. A null data scope can mean
         // unrestricted for tenantless principals, so it is not proof of tenant access.
         if (
-            !_currentUser.HasPermission("tenants.view_admins")
+            !_currentUser.HasPermission("tenants.view_users")
             || !_currentUser.CanAccessTenant(tenantId)
         )
         {
@@ -93,7 +93,7 @@ public sealed class GetTenantAdminsQueryHandler
 
         // Validate Data Scope - must have access to this tenant
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "tenants.view_admins",
+            "tenants.view_users",
             ct
         );
         if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
@@ -101,14 +101,14 @@ public sealed class GetTenantAdminsQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant")); // Don't reveal existence
         }
 
-        // Get admins for this specific tenant by passing single tenant ID as list
-        var (items, totalCount) = await _adminRepository.GetPagedAsync(
+        // Get users for this specific tenant by passing single tenant ID as list
+        var (items, totalCount) = await _userRepository.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
             null, // isActive - don't filter by status
             [tenantId], // Filter to this specific tenant only
-            false, // Not system admins only
+            false, // Not system users only
             ct
         );
 
