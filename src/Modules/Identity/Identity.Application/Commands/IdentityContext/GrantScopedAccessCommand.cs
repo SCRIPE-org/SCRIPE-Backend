@@ -4,9 +4,9 @@ using Core.Application.Idempotency;
 
 namespace Identity.Application.Commands.IdentityContext;
 
-/// <summary>Issues an ad-hoc ScopeGrant to an admin for a specific permission.</summary>
+/// <summary>Issues an ad-hoc ScopeGrant to a user for a specific permission.</summary>
 public sealed record GrantScopedAccessCommand(
-    string AdminId,
+    string UserId,
     string PermissionResource,
     string PermissionAction,
     string Scope,
@@ -21,5 +21,5 @@ public sealed record GrantScopedAccessCommand(
 
     /// <summary>Gets the cache key prefixes invalidated when scoped access is granted.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["OperationalScopes:", "Permissions:", "AuthorizedNavigation:", "Admin:"];
+        ["OperationalScopes:", "Permissions:", "AuthorizedNavigation:", "User:"];
 }

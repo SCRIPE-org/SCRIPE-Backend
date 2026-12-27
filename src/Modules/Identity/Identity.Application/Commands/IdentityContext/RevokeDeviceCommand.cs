@@ -14,5 +14,5 @@ public sealed record RevokeDeviceCommand(string DeviceRegistrationId)
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a device registration is revoked.</summary>
-    public string[] CachePrefixesToInvalidate => ["Devices:", "Admin:"];
+    public string[] CachePrefixesToInvalidate => ["Devices:", "User:"];
 }
