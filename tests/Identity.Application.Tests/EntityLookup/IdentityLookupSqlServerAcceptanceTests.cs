@@ -31,6 +31,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
             Environment.GetEnvironmentVariable(ConnectionVariable)
         );
         var tenantId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId);
@@ -72,7 +73,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
         {
             // Create fails if the catalog already exists. Never roll back an existing database.
             await migrationContext.GetService<IRelationalDatabaseCreator>().CreateAsync();
-            await VerifyContactsGrantsAsync(migrationContext, tenant, user, admin);
+            await VerifyContactsGrantsAsync(migrationContext, tenant, user, admin, groupId);
             await migrationContext.Database.OpenConnectionAsync();
             output.WriteLine(
                 $"Provider={migrationContext.Database.ProviderName}; "
@@ -157,16 +158,23 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 Assert.Equal(0, hiddenUserPage.TotalCount);
                 Assert.Empty(hiddenAdminPage.Items);
                 Assert.Equal(0, hiddenAdminPage.TotalCount);
-            }
 
-            await using (var migrationContext = CreateContext(connectionString, currentUser))
-            {
-                await migrationContext.Database.MigrateAsync();
-                Assert.Equal(
-                    migrationContext.Database.GetMigrations(),
-                    await migrationContext.Database.GetAppliedMigrationsAsync()
+                var resolvedCustomer = await userProvider.ResolveAsync(
+                    IdentityCustomerAccountLookupProvider.CustomerAccountKey,
+                    user.Id,
+                    scope,
+                    default
                 );
-                Assert.Empty(await migrationContext.Database.GetPendingMigrationsAsync());
+                var resolvedUser = await adminProvider.ResolveAsync(
+                    IdentityUserLookupProvider.AdminKey,
+                    admin.Id,
+                    scope,
+                    default
+                );
+                Assert.Equal(user.Id, resolvedCustomer?.Item.Id);
+                Assert.Equal(user.Username, resolvedCustomer?.Item.Secondary);
+                Assert.Equal(admin.Id, resolvedUser?.Item.Id);
+                Assert.Equal(admin.Username, resolvedUser?.Item.Secondary);
             }
 
             await using (var verificationContext = CreateContext(connectionString, currentUser))
@@ -179,6 +187,8 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                     .Users.IgnoreQueryFilters()
                     .AsNoTracking()
                     .SingleAsync(row => row.Id == admin.Id);
+                Assert.False(persistedUser.IsDeleted);
+                Assert.False(persistedAdmin.IsDeleted);
                 Assert.Equal(tenantId, persistedUser.TenantId);
                 Assert.Equal(tenantId, persistedAdmin.TenantId);
                 Assert.Equal(user.Email, persistedUser.Email);
@@ -196,6 +206,11 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 .Users.IgnoreQueryFilters()
                 .Where(row => row.Id == admin.Id)
                 .ExecuteDeleteAsync();
+            // Group restrictions cascade from the group, whose tenant FK restricts deletion.
+            await cleanup
+                .UserGroups.IgnoreQueryFilters()
+                .Where(row => row.Id == groupId && row.TenantId == tenantId)
+                .ExecuteDeleteAsync();
             await cleanup
                 .Tenants.IgnoreQueryFilters()
                 .Where(row => row.Id == tenant.Id)
@@ -207,7 +222,8 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
         SqlServerIdentityDbContext context,
         Tenant tenant,
         CustomerAccount customer,
-        global::Identity.Domain.Entities.User operationalUser
+        global::Identity.Domain.Entities.User operationalUser,
+        Guid groupId
     )
     {
         const string previous = "20261222194320_PreserveOperationalUserGrants";
@@ -256,12 +272,42 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 CreatedAt = DateTime.UtcNow,
             })
             .ToArray();
+        // Exercise the two persisted permission sources that share the scope-token check.
+        var group = new UserGroup
+        {
+            Id = groupId,
+            TenantId = tenant.Id,
+            Code = "synthetic-contact-group",
+            NameEn = role.NameEn,
+            NameAr = role.NameAr,
+            CreatedAt = DateTime.UtcNow,
+        };
+        var restriction = new UserGroupRestriction
+        {
+            Id = Guid.NewGuid(),
+            UserGroup = group,
+            PermissionCode = "parties.view",
+            RestrictedFieldsJson = "[\"linkedAdminId\",\"unchanged\"]",
+            CreatedAt = DateTime.UtcNow,
+        };
+        var workspace = new Workspace
+        {
+            Id = Guid.NewGuid(),
+            Key = "party-kernel",
+            NameEn = role.NameEn,
+            NameAr = role.NameAr,
+            RequiredPermission = "parties.view",
+            CreatedAt = DateTime.UtcNow,
+        };
+        context.UserGroupRestrictions.Add(restriction);
+        context.Workspaces.Add(workspace);
         context.Tenants.Add(tenant);
         context.CustomerAccounts.Add(customer);
         context.Users.Add(operationalUser);
         context.RolePermissions.AddRange(grants);
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
+        await AssertGrantsAsync(false);
 
         foreach (var target in new[] { contacts, previous, contacts })
         {
@@ -272,12 +318,55 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
             await AssertGrantsAsync(forward);
         }
 
-        await context.Database.MigrateAsync();
-        Assert.Equal(chain, await context.Database.GetAppliedMigrationsAsync());
-        await AssertGrantsAsync(true);
+        // The second head update must be a no-op for both history and persisted grants.
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            await context.Database.MigrateAsync();
+            Assert.Equal(chain, await context.Database.GetAppliedMigrationsAsync());
+            Assert.Empty(await context.Database.GetPendingMigrationsAsync());
+            await AssertGrantsAsync(true);
+        }
 
         async Task AssertGrantsAsync(bool forward)
         {
+            var expectedCode = forward ? "contacts.view" : "parties.view";
+            var mask = await context
+                .UserGroupRestrictions.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(row => row.UserGroupId == group.Id)
+                .Select(row => new
+                {
+                    row.Id,
+                    row.UserGroup.TenantId,
+                    row.PermissionCode,
+                    row.RestrictedFieldsJson,
+                    IsDeleted = row.IsDeleted || row.UserGroup.IsDeleted,
+                })
+                .SingleAsync();
+            Assert.Equal(restriction.Id, mask.Id);
+            Assert.Equal(tenant.Id, mask.TenantId);
+            Assert.False(mask.IsDeleted);
+            Assert.Equal(expectedCode, mask.PermissionCode);
+            Assert.Equal(
+                forward ? "[\"linkedUserId\",\"unchanged\"]" : "[\"linkedAdminId\",\"unchanged\"]",
+                mask.RestrictedFieldsJson
+            );
+
+            var entry = await context
+                .Workspaces.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(row => row.Id == workspace.Id)
+                .Select(row => new
+                {
+                    row.Key,
+                    row.RequiredPermission,
+                    row.IsDeleted,
+                })
+                .SingleAsync();
+            Assert.False(entry.IsDeleted);
+            Assert.Equal(forward ? "contacts" : "party-kernel", entry.Key);
+            Assert.Equal(expectedCode, entry.RequiredPermission);
+
             var rows = await context
                 .RolePermissions.IgnoreQueryFilters()
                 .AsNoTracking()
@@ -287,6 +376,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 {
                     row.Id,
                     row.PermissionId,
+                    IsDeleted = row.IsDeleted || row.Role.IsDeleted || row.Permission.IsDeleted,
                     row.Permission.Resource,
                     row.Permission.Action,
                     row.Permission.RequiredModule,
@@ -298,6 +388,7 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
             foreach (var (grant, item) in grants.Zip(cases))
             {
                 var row = Assert.Single(rows, row => row.Id == grant.Id);
+                Assert.False(row.IsDeleted);
                 Assert.Equal(grant.Permission.Id, row.PermissionId);
                 Assert.Equal(forward ? item.New : item.Old, row.Resource);
                 Assert.Equal("view", row.Action);
