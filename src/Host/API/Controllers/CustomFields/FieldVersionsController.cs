@@ -30,8 +30,8 @@ namespace API.Controllers;
 /// <c>FieldVisibilityRulesController</c> established: a literal sub-segment under
 /// <c>custom-fields</c> with the owning field arriving as a parameter after it. Hanging
 /// <c>{id}/versions/...</c> off <c>CustomFieldsController</c> would route just as well, but the flat
-/// form is the module's precedent and it keeps the version lifecycle — Super-Admin-only and
-/// cross-tenant — visibly separate from the definition CRUD any tenant admin performs.
+/// form is the module's precedent and it keeps the version lifecycle — Super-User-only and
+/// cross-tenant — visibly separate from the definition CRUD any tenant user performs.
 /// </para>
 ///
 /// <para>
@@ -71,7 +71,7 @@ namespace API.Controllers;
 [BelongsToModule("CustomFields")]
 [API.Filters.Resource("custom-fields")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class FieldVersionsController : ControllerBase
 {
@@ -135,7 +135,7 @@ public class FieldVersionsController : ControllerBase
     /// </para>
     /// <para>
     /// Refuses with 409 when the outgoing version carries visibility rules and the draft carries none.
-    /// There is no override — an admin who genuinely wants a field with no rules deletes the rules from
+    /// There is no override — a user who genuinely wants a field with no rules deletes the rules from
     /// the published version explicitly, which is a narrower and louder action than a publish.
     /// </para>
     /// <para>
@@ -171,7 +171,7 @@ public class FieldVersionsController : ControllerBase
     /// <para>
     /// Closes the dead end the other two routes created between them. A draft cannot be edited —
     /// nothing writes to a non-published version — and only one may exist per field, so before this
-    /// route the first draft an admin created blocked every future draft of that field permanently,
+    /// route the first draft a user created blocked every future draft of that field permanently,
     /// while the create route's own refusal told them to "publish or discard it first".
     /// </para>
     /// <para>
@@ -182,7 +182,7 @@ public class FieldVersionsController : ControllerBase
     /// </para>
     /// <para>
     /// Refuses with 404 when there is no draft. Deliberately not idempotent-by-silence: "there was
-    /// nothing to discard" and "your draft is gone" are different answers, and an admin who believes
+    /// nothing to discard" and "your draft is gone" are different answers, and a user who believes
     /// they have a draft needs to be told they do not.
     /// </para>
     /// </remarks>

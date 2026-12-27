@@ -34,7 +34,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [API.Filters.Resource("revenue_analytics")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryption)
     : ControllerBase
@@ -212,7 +212,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
     // ── Report Preferences ─────────────────────────────────────
 
     /// <summary>
-    /// Get the current admin's analytics report preference.
+    /// Get the current user's analytics report preference.
     /// </summary>
     [HttpGet("report-preference")]
     [PermissionRequired("revenue_analytics.manage_reports")]
@@ -225,7 +225,7 @@ public class AnalyticsController(ISender mediator, IIdEncryptionService idEncryp
     }
 
     /// <summary>
-    /// Update the current admin's analytics report preference.
+    /// Update the current user's analytics report preference.
     /// </summary>
     [HttpPut("report-preference")]
     [PermissionRequired("revenue_analytics.manage_reports")]

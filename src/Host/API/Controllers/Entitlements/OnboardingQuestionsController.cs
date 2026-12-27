@@ -26,7 +26,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/onboarding/questions")]
 [BelongsToModule("Entitlements")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class OnboardingQuestionsController : ControllerBase
 {
@@ -41,7 +41,7 @@ public class OnboardingQuestionsController : ControllerBase
     [HttpGet]
     [PermissionRequired("onboarding_questions.view")]
     [ProducesResponseType(
-        typeof(PagedResult<AdminOnboardingQuestionListResponse>),
+        typeof(PagedResult<UserOnboardingQuestionListResponse>),
         StatusCodes.Status200OK
     )]
     public async Task<IActionResult> GetQuestions(
@@ -64,7 +64,7 @@ public class OnboardingQuestionsController : ControllerBase
     /// <summary>Get a single onboarding question with all answer options.</summary>
     [HttpGet("{id}")]
     [PermissionRequired("onboarding_questions.view")]
-    [ProducesResponseType(typeof(AdminOnboardingQuestionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(UserOnboardingQuestionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetQuestionById(string id, CancellationToken ct = default)
     {
@@ -125,7 +125,7 @@ public class OnboardingQuestionsController : ControllerBase
     [HttpGet("{questionId}/options")]
     [PermissionRequired("onboarding_questions.view")]
     [ProducesResponseType(
-        typeof(IReadOnlyList<AdminAnswerOptionResponse>),
+        typeof(IReadOnlyList<UserAnswerOptionResponse>),
         StatusCodes.Status200OK
     )]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

@@ -30,7 +30,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [API.Filters.Resource("billing")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class BillingController : ControllerBase
 {
@@ -185,8 +185,8 @@ public class BillingController : ControllerBase
     }
 
     /// <summary>
-    /// Create a reusable payment link for admin-assisted / "Contact Sales" workflows.
-    /// Admin generates this link and shares it with the tenant to complete payment.
+    /// Create a reusable payment link for user-assisted / "Contact Sales" workflows.
+    /// User generates this link and shares it with the tenant to complete payment.
     /// </summary>
     [HttpPost("tenants/{tenantId}/payment-link")]
     [PermissionRequired("billing.manage")]
@@ -219,7 +219,7 @@ public class BillingController : ControllerBase
     /// All computation is done server-side.
     /// </summary>
     [HttpGet("dashboard")]
-    [PlatformAdminOnly]
+    [PlatformUserOnly]
     [PermissionRequired("billing.manage")]
     [ProducesResponseType(typeof(BillingDashboardResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDashboard(
