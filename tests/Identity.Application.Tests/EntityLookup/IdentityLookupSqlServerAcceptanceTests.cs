@@ -10,6 +10,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
 using NSubstitute;
 using Xunit.Abstractions;
 
@@ -26,7 +27,9 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
     [IdentitySqlServerFact]
     public async Task User_and_admin_lookup_match_unicode_queries_and_apply_email_field_restrictions()
     {
-        var connectionString = RequireApprovedConnection();
+        var connectionString = RequireApprovedConnection(
+            Environment.GetEnvironmentVariable(ConnectionVariable)
+        );
         var tenantId = Guid.NewGuid();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
@@ -65,26 +68,23 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
             .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
+        await using (var migrationContext = CreateContext(connectionString, currentUser))
+        {
+            // Create fails if the catalog already exists. Never roll back an existing database.
+            await migrationContext.GetService<IRelationalDatabaseCreator>().CreateAsync();
+            await VerifyContactsGrantsAsync(migrationContext, tenant, user, admin);
+            await migrationContext.Database.OpenConnectionAsync();
+            output.WriteLine(
+                $"Provider={migrationContext.Database.ProviderName}; "
+                    + $"ServerVersion={migrationContext.Database.GetDbConnection().ServerVersion}; "
+                    + $"Database={migrationContext.Database.GetDbConnection().Database}"
+            );
+        }
+
         try
         {
-            await using (var migrationContext = CreateContext(connectionString, currentUser))
-            {
-                await migrationContext.Database.MigrateAsync();
-                await migrationContext.Database.OpenConnectionAsync();
-                output.WriteLine(
-                    $"Provider={migrationContext.Database.ProviderName}; "
-                        + $"ServerVersion={migrationContext.Database.GetDbConnection().ServerVersion}; "
-                        + $"Database={migrationContext.Database.GetDbConnection().Database}"
-                );
-            }
-
             await using (var context = CreateContext(connectionString, currentUser))
             {
-                context.Tenants.Add(tenant);
-                context.CustomerAccounts.Add(user);
-                context.Users.Add(admin);
-                await context.SaveChangesAsync();
-
                 var userProvider = new IdentityCustomerAccountLookupProvider(
                     new CustomerAccountRepository(context),
                     restrictions
@@ -161,19 +161,12 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
 
             await using (var migrationContext = CreateContext(connectionString, currentUser))
             {
-                var appliedMigrations = (
-                    await migrationContext.Database.GetAppliedMigrationsAsync()
-                ).ToArray();
-                Assert.True(appliedMigrations.Length >= 2);
-                Assert.EndsWith(
-                    "_IdentityEnforceModuleSchema",
-                    appliedMigrations[^1],
-                    StringComparison.Ordinal
-                );
-
-                var migrator = migrationContext.GetService<IMigrator>();
-                await migrator.MigrateAsync(appliedMigrations[^2]);
                 await migrationContext.Database.MigrateAsync();
+                Assert.Equal(
+                    migrationContext.Database.GetMigrations(),
+                    await migrationContext.Database.GetAppliedMigrationsAsync()
+                );
+                Assert.Empty(await migrationContext.Database.GetPendingMigrationsAsync());
             }
 
             await using (var verificationContext = CreateContext(connectionString, currentUser))
@@ -186,6 +179,8 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                     .Users.IgnoreQueryFilters()
                     .AsNoTracking()
                     .SingleAsync(row => row.Id == admin.Id);
+                Assert.Equal(tenantId, persistedUser.TenantId);
+                Assert.Equal(tenantId, persistedAdmin.TenantId);
                 Assert.Equal(user.Email, persistedUser.Email);
                 Assert.Equal(admin.Email, persistedAdmin.Email);
             }
@@ -205,6 +200,111 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
                 .Tenants.IgnoreQueryFilters()
                 .Where(row => row.Id == tenant.Id)
                 .ExecuteDeleteAsync();
+        }
+    }
+
+    private static async Task VerifyContactsGrantsAsync(
+        SqlServerIdentityDbContext context,
+        Tenant tenant,
+        CustomerAccount customer,
+        global::Identity.Domain.Entities.User operationalUser
+    )
+    {
+        const string previous = "20261222194320_PreserveOperationalUserGrants";
+        const string contacts = "20261226000205_PreserveContactsIdentityGrants";
+        var chain = context.Database.GetMigrations().ToArray();
+        var index = Array.IndexOf(chain, contacts);
+        Assert.True(index > 0);
+        Assert.Equal(previous, chain[index - 1]);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync(previous);
+        Assert.Equal(chain[..index], await context.Database.GetAppliedMigrationsAsync());
+
+        var role = new Role
+        {
+            Id = Guid.NewGuid(),
+            Code = "synthetic-contact-reader",
+            NameEn = "Synthetic reader",
+            NameAr = "\u0642\u0627\u0631\u0626 \u062a\u062c\u0631\u064a\u0628\u064a",
+            CreatedAt = DateTime.UtcNow,
+        };
+        var cases = new[]
+        {
+            (Old: "parties", New: "contacts", Before: "linkedAdminId", After: "linkedUserId"),
+            (Old: "contact-points", New: "contact-points", Before: "partyId", After: "contactId"),
+            (
+                Old: "merge-candidates",
+                New: "merge-candidates",
+                Before: "primaryPartyId",
+                After: "primaryContactId"
+            ),
+        };
+        var grants = cases
+            .Select(item => new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                Role = role,
+                Permission = new Permission
+                {
+                    Id = Guid.NewGuid(),
+                    Resource = item.Old,
+                    Action = "view",
+                    RequiredModule = "PartyKernel",
+                    CreatedAt = DateTime.UtcNow,
+                },
+                RestrictedFieldsJson = $"[\"{item.Before}\",\"unchanged\"]",
+                CreatedAt = DateTime.UtcNow,
+            })
+            .ToArray();
+        context.Tenants.Add(tenant);
+        context.CustomerAccounts.Add(customer);
+        context.Users.Add(operationalUser);
+        context.RolePermissions.AddRange(grants);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        foreach (var target in new[] { contacts, previous, contacts })
+        {
+            await migrator.MigrateAsync(target);
+            var forward = target == contacts;
+            var expected = forward ? index + 1 : index;
+            Assert.Equal(chain[..expected], await context.Database.GetAppliedMigrationsAsync());
+            await AssertGrantsAsync(forward);
+        }
+
+        await context.Database.MigrateAsync();
+        Assert.Equal(chain, await context.Database.GetAppliedMigrationsAsync());
+        await AssertGrantsAsync(true);
+
+        async Task AssertGrantsAsync(bool forward)
+        {
+            var rows = await context
+                .RolePermissions.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(row => row.RoleId == role.Id)
+                .OrderBy(row => row.Id)
+                .Select(row => new
+                {
+                    row.Id,
+                    row.PermissionId,
+                    row.Permission.Resource,
+                    row.Permission.Action,
+                    row.Permission.RequiredModule,
+                    row.RestrictedFieldsJson,
+                })
+                .Take(grants.Length + 1)
+                .ToListAsync();
+            Assert.Equal(grants.Length, rows.Count);
+            foreach (var (grant, item) in grants.Zip(cases))
+            {
+                var row = Assert.Single(rows, row => row.Id == grant.Id);
+                Assert.Equal(grant.Permission.Id, row.PermissionId);
+                Assert.Equal(forward ? item.New : item.Old, row.Resource);
+                Assert.Equal("view", row.Action);
+                Assert.Equal(forward ? "Contacts" : "PartyKernel", row.RequiredModule);
+                var field = forward ? item.After : item.Before;
+                Assert.Equal($"[\"{field}\",\"unchanged\"]", row.RestrictedFieldsJson);
+            }
         }
     }
 
@@ -230,9 +330,43 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
         );
     }
 
-    private static string RequireApprovedConnection()
+    [Fact]
+    public void ScratchCatalogMustBelongToTheNamedLocalInstance()
     {
-        var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
+        var suffix = Guid.NewGuid().ToString("N");
+        var target = new SqlConnectionStringBuilder
+        {
+            DataSource = $@"(localdb)\IdentityLookup_{suffix}",
+            InitialCatalog = $"{ApprovedDatabase}_{suffix}",
+            IntegratedSecurity = true,
+        };
+        Assert.Equal(target.ConnectionString, RequireApprovedConnection(target.ConnectionString));
+
+        void Reject(Action<SqlConnectionStringBuilder> change)
+        {
+            var other = new SqlConnectionStringBuilder(target.ConnectionString);
+            change(other);
+            Assert.Throws<InvalidOperationException>(() =>
+                RequireApprovedConnection(other.ConnectionString)
+            );
+        }
+
+        Reject(c => c.DataSource = @"remote\(localdb)\other");
+        Reject(c => c.DataSource = @"(localdb)\MSSQLLocalDB");
+        Reject(c => c.InitialCatalog = $"{ApprovedDatabase}_{Guid.NewGuid():N}");
+        Reject(c => c.InitialCatalog = ApprovedDatabase);
+        Reject(c =>
+        {
+            c.DataSource = target.DataSource.ToUpperInvariant();
+            c.InitialCatalog = ApprovedDatabase;
+        });
+        Reject(c => c.AttachDBFilename = "other.mdf");
+        Reject(c => c.FailoverPartner = "other");
+        Reject(c => c.IntegratedSecurity = false);
+    }
+
+    private static string RequireApprovedConnection(string? connectionString)
+    {
         if (string.IsNullOrWhiteSpace(connectionString))
         {
             throw new InvalidOperationException(
@@ -241,15 +375,34 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
         }
 
         var parsed = new SqlConnectionStringBuilder(connectionString);
-        var isLocalDb = parsed.DataSource.Contains("(localdb)", StringComparison.OrdinalIgnoreCase);
+        const string prefix = @"(localdb)\";
+        const string isolated = "IdentityLookup_";
+        var instance = parsed.DataSource.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            ? parsed.DataSource[prefix.Length..]
+            : "";
+        var validInstance =
+            instance.Length is > 0 and <= 128
+            && instance.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
+        var approved = parsed.InitialCatalog == ApprovedDatabase;
+        if (instance.StartsWith(isolated, StringComparison.OrdinalIgnoreCase))
+        {
+            var suffix = instance[isolated.Length..];
+            approved =
+                Guid.TryParseExact(suffix, "N", out var id)
+                && id.ToString("N") == suffix
+                && parsed.InitialCatalog == $"{ApprovedDatabase}_{suffix}";
+        }
         var usesIntegratedAuth =
             parsed.IntegratedSecurity
             && string.IsNullOrWhiteSpace(parsed.UserID)
             && string.IsNullOrWhiteSpace(parsed.Password);
         if (
-            !isLocalDb
+            !validInstance
+            || !approved
+            || parsed.AttachDBFilename.Length != 0
+            || parsed.FailoverPartner.Length != 0
+            || parsed.Authentication != SqlAuthenticationMethod.NotSpecified
             || !usesIntegratedAuth
-            || !string.Equals(parsed.InitialCatalog, ApprovedDatabase, StringComparison.Ordinal)
         )
         {
             throw new InvalidOperationException(
