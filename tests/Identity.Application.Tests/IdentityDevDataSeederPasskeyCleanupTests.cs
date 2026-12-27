@@ -14,21 +14,21 @@ namespace Identity.Application.Tests;
 
 /// <summary>
 /// Regression tests proving <see cref="IdentityDevDataSeeder"/> cleans up orphaned QA/UAT passkeys
-/// on seeded development administrators (such as <c>ahly.admin@scripe-dev.local</c>) while preserving
+/// on seeded development operators (such as <c>ahly.admin@scripe-dev.local</c>) while preserving
 /// personal non-QA passkeys and remaining idempotent across repeated executions.
 /// </summary>
 public sealed class IdentityDevDataSeederPasskeyCleanupTests
 {
     /// <summary>
     /// Verifies that running <see cref="IdentityDevDataSeeder.SeedDevAsync"/> soft-deletes leftover
-    /// <c>QA *</c> and <c>UAT *</c> passkeys on <c>ahly.admin@scripe-dev.local</c> so the admin is not
+    /// <c>QA *</c> and <c>UAT *</c> passkeys on <c>ahly.admin@scripe-dev.local</c> so the user is not
     /// trapped in <c>PasskeyRequired</c>, preserves non-QA passkeys, and is idempotent on repeat runs.
     /// </summary>
     [Fact]
-    public async Task SeedDevAsync_SoftDeletesOrphanedQaPasskeysOnAhlyAdmin_WhilePreservingGenuinePasskeysAndRemainingIdempotent()
+    public async Task SeedDevAsync_SoftDeletesOrphanedQaPasskeysOnAhlyUser_WhilePreservingGenuinePasskeysAndRemainingIdempotent()
     {
         var dbName = $"IdentityDevSeedPasskeyCleanup_{Guid.NewGuid():N}";
-        var customAhlyAdminId = Guid.NewGuid();
+        var customAhlyUserId = Guid.NewGuid();
 
         await using (var setupCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName))
         {
@@ -42,27 +42,27 @@ public sealed class IdentityDevDataSeederPasskeyCleanupTests
                 IsActive = true,
             };
 
-            var ahlyAdmin = new global::Identity.Domain.Entities.User
+            var ahlyUser = new global::Identity.Domain.Entities.User
             {
-                Id = customAhlyAdminId,
+                Id = customAhlyUserId,
                 TenantId = DevSeedConstants.AhlyTenantId,
-                Username = "ahly.admin",
+                Username = "ahly.user",
                 Email = "ahly.admin@scripe-dev.local",
                 FirstName = "Ahmed",
                 LastName = "El-Shenawy",
                 PasswordHash = "initial-hash",
                 IsActive = true,
-                IsSuperAdmin = true,
+                IsSuperUser = true,
                 IsAccountActivated = true,
             };
 
             setupCtx.Tenants.Add(ahlyTenant);
-            setupCtx.Users.Add(ahlyAdmin);
+            setupCtx.Users.Add(ahlyUser);
             setupCtx.UserPasskeys.AddRange(
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    UserId = customAhlyAdminId,
+                    UserId = customAhlyUserId,
                     CredentialId = "cred_qa_renamed_303307",
                     PublicKey = "cose_key_1",
                     DeviceName = "QA Renamed Key 303307",
@@ -71,7 +71,7 @@ public sealed class IdentityDevDataSeederPasskeyCleanupTests
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    UserId = customAhlyAdminId,
+                    UserId = customAhlyUserId,
                     CredentialId = "cred_qa_platform_366985",
                     PublicKey = "cose_key_2",
                     DeviceName = "QA Platform Key 366985",
@@ -80,7 +80,7 @@ public sealed class IdentityDevDataSeederPasskeyCleanupTests
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    UserId = DevSeedConstants.AhlySuperAdminId,
+                    UserId = DevSeedConstants.AhlySuperUserId,
                     CredentialId = "cred_qa_platform_821523",
                     PublicKey = "cose_key_3",
                     DeviceName = "QA Platform Key 821523",
@@ -89,7 +89,7 @@ public sealed class IdentityDevDataSeederPasskeyCleanupTests
                 new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    UserId = customAhlyAdminId,
+                    UserId = customAhlyUserId,
                     CredentialId = "cred_founder_touchid",
                     PublicKey = "cose_key_genuine",
                     DeviceName = "Founder MacBook Touch ID",

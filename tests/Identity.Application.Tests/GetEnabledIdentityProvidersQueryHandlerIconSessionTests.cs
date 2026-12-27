@@ -10,7 +10,7 @@ namespace Identity.Application.Tests;
 
 /// <summary>
 /// GetEnabledIdentityProvidersQueryHandler is served anonymously (see
-/// OidcClientController.GetAdminProviders/GetCustomerAccountProviders, both
+/// OidcClientController.GetUserProviders/GetCustomerAccountProviders, both
 /// [AllowAnonymous]) to populate the pre-login SSO button row. Before this
 /// fix, IconUrl was the raw stored path — unusable pre-auth since
 /// /api/files/* and DownloadsController.CreateSession both require
@@ -57,7 +57,7 @@ public sealed class GetEnabledIdentityProvidersQueryHandlerIconSessionTests
         const string rawIconPath = "/api/files/idp-icons/okta_icon.png";
         var provider = Provider("okta-prod", rawIconPath);
         _idpRepository
-            .GetEnabledForAdminsAsync(null, "inherit", Arg.Any<CancellationToken>())
+            .GetEnabledForOperationalUsersAsync(null, "inherit", Arg.Any<CancellationToken>())
             .Returns(new[] { provider });
         _idEncryption.Encrypt(provider.Id).Returns("encrypted-id");
         _downloadService
@@ -70,7 +70,7 @@ public sealed class GetEnabledIdentityProvidersQueryHandlerIconSessionTests
 
         // Act
         var result = await _handler.Handle(
-            new GetEnabledIdentityProvidersQuery(TenantId: null, IsAdminFlow: true),
+            new GetEnabledIdentityProvidersQuery(TenantId: null, IsOperationalUserFlow: true),
             CancellationToken.None
         );
 
@@ -94,7 +94,7 @@ public sealed class GetEnabledIdentityProvidersQueryHandlerIconSessionTests
         _idEncryption.Encrypt(provider.Id).Returns("encrypted-id");
 
         var result = await _handler.Handle(
-            new GetEnabledIdentityProvidersQuery(TenantId: null, IsAdminFlow: false),
+            new GetEnabledIdentityProvidersQuery(TenantId: null, IsOperationalUserFlow: false),
             CancellationToken.None
         );
 
@@ -112,7 +112,7 @@ public sealed class GetEnabledIdentityProvidersQueryHandlerIconSessionTests
         const string rawIconPath = "/api/files/idp-icons/azure_icon.png";
         var provider = Provider("azure-ad", rawIconPath);
         _idpRepository
-            .GetEnabledForAdminsAsync(null, "inherit", Arg.Any<CancellationToken>())
+            .GetEnabledForOperationalUsersAsync(null, "inherit", Arg.Any<CancellationToken>())
             .Returns(new[] { provider });
         _idEncryption.Encrypt(provider.Id).Returns("encrypted-id");
         _downloadService
@@ -126,7 +126,7 @@ public sealed class GetEnabledIdentityProvidersQueryHandlerIconSessionTests
             );
 
         var result = await _handler.Handle(
-            new GetEnabledIdentityProvidersQuery(TenantId: null, IsAdminFlow: true),
+            new GetEnabledIdentityProvidersQuery(TenantId: null, IsOperationalUserFlow: true),
             CancellationToken.None
         );
 
@@ -139,12 +139,12 @@ public sealed class GetEnabledIdentityProvidersQueryHandlerIconSessionTests
         const string absoluteIconPath = "https://cdn.example.com/idp-icons/github.png";
         var provider = Provider("github", absoluteIconPath);
         _idpRepository
-            .GetEnabledForAdminsAsync(null, "inherit", Arg.Any<CancellationToken>())
+            .GetEnabledForOperationalUsersAsync(null, "inherit", Arg.Any<CancellationToken>())
             .Returns(new[] { provider });
         _idEncryption.Encrypt(provider.Id).Returns("encrypted-id");
 
         var result = await _handler.Handle(
-            new GetEnabledIdentityProvidersQuery(TenantId: null, IsAdminFlow: true),
+            new GetEnabledIdentityProvidersQuery(TenantId: null, IsOperationalUserFlow: true),
             CancellationToken.None
         );
 

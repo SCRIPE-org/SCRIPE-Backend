@@ -22,12 +22,12 @@ namespace Identity.Application.Tests.Landing;
 
 /// <summary>
 /// Tests for personal per-workspace start-page commands
-/// (<see cref="SetAdminWorkspaceEntryCommandHandler"/> and <see cref="ResetAdminWorkspaceEntryCommandHandler"/>),
+/// (<see cref="SetUserWorkspaceEntryCommandHandler"/> and <see cref="ResetUserWorkspaceEntryCommandHandler"/>),
 /// covering impersonation blocking, server-derived contextKey isolation, RBAC/rail/static-leaf validation,
-/// role enforcement blocking (with Super Admin immunity), soft-delete reactivation, RowVersion conflicts,
+/// role enforcement blocking (with Super User immunity), soft-delete reactivation, RowVersion conflicts,
 /// and per-user cache stamp isolation.
 /// </summary>
-public sealed class AdminWorkspaceEntryCommandsTests
+public sealed class UserWorkspaceEntryCommandsTests
 {
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid TenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
@@ -204,7 +204,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
     }
 
     [Fact]
-    public async Task SetAndReset_RejectImpersonatingAdmin_With403()
+    public async Task SetAndReset_RejectImpersonatingUser_With403()
     {
         var caller = Substitute.For<ICurrentUser>();
         caller.Id.Returns(Guid.NewGuid());
@@ -217,7 +217,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var l = CreateLocalizer();
 
-        var setHandler = new SetAdminWorkspaceEntryCommandHandler(
+        var setHandler = new SetUserWorkspaceEntryCommandHandler(
             caller,
             evalSvc,
             prefRepo,
@@ -225,7 +225,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             uow,
             l
         );
-        var resetHandler = new ResetAdminWorkspaceEntryCommandHandler(
+        var resetHandler = new ResetUserWorkspaceEntryCommandHandler(
             caller,
             evalSvc,
             prefRepo,
@@ -235,14 +235,14 @@ public sealed class AdminWorkspaceEntryCommandsTests
         );
 
         var setResult = await setHandler.Handle(
-            new SetAdminWorkspaceEntryCommand(
+            new SetUserWorkspaceEntryCommand(
                 "crm",
                 new SetUserWorkspaceEntryRequest("menu:crm-leads")
             ),
             CancellationToken.None
         );
         var resetResult = await resetHandler.Handle(
-            new ResetAdminWorkspaceEntryCommand("crm"),
+            new ResetUserWorkspaceEntryCommand("crm"),
             CancellationToken.None
         );
 
@@ -276,7 +276,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         evalSvc.EvaluateForCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(eval);
         var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
 
-        var handler = new SetAdminWorkspaceEntryCommandHandler(
+        var handler = new SetUserWorkspaceEntryCommandHandler(
             caller,
             evalSvc,
             Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
@@ -298,7 +298,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         foreach (var (wsKey, target) in invalidTargets)
         {
             var res = await handler.Handle(
-                new SetAdminWorkspaceEntryCommand(wsKey, new SetUserWorkspaceEntryRequest(target)),
+                new SetUserWorkspaceEntryCommand(wsKey, new SetUserWorkspaceEntryRequest(target)),
                 CancellationToken.None
             );
             res.IsFailure.Should().BeTrue($"target {wsKey}/{target} should be rejected");
@@ -317,7 +317,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         );
         evalSvc.EvaluateForCurrentUserAsync(Arg.Any<CancellationToken>()).Returns(unlockedDynEval);
         var dynRes = await handler.Handle(
-            new SetAdminWorkspaceEntryCommand(
+            new SetUserWorkspaceEntryCommand(
                 "analytics",
                 new SetUserWorkspaceEntryRequest("menu:analytics-detail")
             ),
@@ -328,7 +328,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
     }
 
     [Fact]
-    public async Task SetAndReset_NonSuperAdminBlockedWhenRoleEnforced_TenantSuperAdminDrillDownImmune()
+    public async Task SetAndReset_NonSuperUserBlockedWhenRoleEnforced_TenantSuperUserDrillDownImmune()
     {
         var crmWsId = Guid.NewGuid();
         var leadsId = Guid.NewGuid();
@@ -340,7 +340,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             NameAr = "موظف",
             Code = "STAFF",
             Priority = 10,
-            IsTenantSuperAdmin = false,
+            IsTenantSuperUser = false,
         };
         var eval = BuildEvaluation(
             crmWsId,
@@ -363,7 +363,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
 
         var nonSuperCaller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
         var l = CreateLocalizer();
-        var setNonSuper = new SetAdminWorkspaceEntryCommandHandler(
+        var setNonSuper = new SetUserWorkspaceEntryCommandHandler(
             nonSuperCaller,
             evalSvc,
             Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
@@ -371,7 +371,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             Substitute.For<IIdentityUnitOfWork>(),
             l
         );
-        var delNonSuper = new ResetAdminWorkspaceEntryCommandHandler(
+        var delNonSuper = new ResetUserWorkspaceEntryCommandHandler(
             nonSuperCaller,
             evalSvc,
             Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
@@ -381,14 +381,14 @@ public sealed class AdminWorkspaceEntryCommandsTests
         );
 
         var setBlocked = await setNonSuper.Handle(
-            new SetAdminWorkspaceEntryCommand(
+            new SetUserWorkspaceEntryCommand(
                 "crm",
                 new SetUserWorkspaceEntryRequest("menu:crm-leads")
             ),
             CancellationToken.None
         );
         var delBlocked = await delNonSuper.Handle(
-            new ResetAdminWorkspaceEntryCommand("crm"),
+            new ResetUserWorkspaceEntryCommand("crm"),
             CancellationToken.None
         );
 
@@ -407,17 +407,17 @@ public sealed class AdminWorkspaceEntryCommandsTests
                 "This workspace's start page is enforced by an assigned role and cannot be overridden personally."
             );
 
-        // Tenant Super Admin drilled down into ChildTenant remains immune to secondary enforced roles
+        // Tenant Super User drilled down into ChildTenant remains immune to secondary enforced roles
         var tenantSuperCaller = Substitute.For<ICurrentUser>();
         tenantSuperCaller.Id.Returns(Guid.NewGuid());
-        tenantSuperCaller.IsSuperAdmin.Returns(true);
-        tenantSuperCaller.IsSystemProtectedAdmin.Returns(false);
+        tenantSuperCaller.IsSuperUser.Returns(true);
+        tenantSuperCaller.IsSystemProtectedUser.Returns(false);
         tenantSuperCaller.IsMembershipContext.Returns(false);
         tenantSuperCaller.ClaimTenantId.Returns(TenantA);
         tenantSuperCaller.ContextTenantId.Returns(ChildTenant);
 
         var stampSvc = Substitute.For<INavigationCacheStampService>();
-        var setTenantSuper = new SetAdminWorkspaceEntryCommandHandler(
+        var setTenantSuper = new SetUserWorkspaceEntryCommandHandler(
             tenantSuperCaller,
             evalSvc,
             Substitute.For<IUserWorkspaceEntryPreferenceRepository>(),
@@ -428,7 +428,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         );
 
         var allowed = await setTenantSuper.Handle(
-            new SetAdminWorkspaceEntryCommand(
+            new SetUserWorkspaceEntryCommand(
                 "crm",
                 new SetUserWorkspaceEntryRequest("menu:crm-leads")
             ),
@@ -452,7 +452,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         using var conn = new SqliteConnection("DataSource=:memory:");
         await conn.OpenAsync();
 
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var crmWsId = Guid.NewGuid();
         var leadsId = Guid.NewGuid();
         var dealsId = Guid.NewGuid();
@@ -465,7 +465,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var seedDb = new SqlServerIdentityDbContext(
                 options,
                 new DatabaseOptions { Provider = "SqlServer" },
-                FakeCurrentUser.SystemProtectedAdmin()
+                FakeCurrentUser.SystemProtectedUser()
             )
         )
         {
@@ -482,7 +482,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             seedDb.Users.Add(
                 new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = TenantA,
                     Username = "ws_admin",
                     Email = "ws@club.test",
@@ -606,7 +606,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
 
         var stampSvc = Substitute.For<INavigationCacheStampService>();
         var platformCaller = Substitute.For<ICurrentUser>();
-        platformCaller.Id.Returns(adminId);
+        platformCaller.Id.Returns(userId);
         platformCaller.ClaimTenantId.Returns((Guid?)null);
         platformCaller.ContextTenantId.Returns((Guid?)null);
         platformCaller.TenantId.Returns((Guid?)null);
@@ -620,7 +620,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             )
         )
         {
-            var handler = new SetAdminWorkspaceEntryCommandHandler(
+            var handler = new SetUserWorkspaceEntryCommandHandler(
                 platformCaller,
                 evalSvc,
                 new UserWorkspaceEntryPreferenceRepository(db),
@@ -630,7 +630,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
                 stampSvc
             );
             var created = await handler.Handle(
-                new SetAdminWorkspaceEntryCommand(
+                new SetUserWorkspaceEntryCommand(
                     "crm",
                     new SetUserWorkspaceEntryRequest("menu:crm-leads")
                 ),
@@ -641,7 +641,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
         }
 
         // 2. Save in TenantA context independently
-        var tenantACaller = FakeCurrentUser.Authenticated().ForTenant(TenantA).WithId(adminId);
+        var tenantACaller = FakeCurrentUser.Authenticated().ForTenant(TenantA).WithId(userId);
         await using (
             var db = new SqlServerIdentityDbContext(
                 options,
@@ -650,7 +650,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             )
         )
         {
-            var handler = new SetAdminWorkspaceEntryCommandHandler(
+            var handler = new SetUserWorkspaceEntryCommandHandler(
                 tenantACaller,
                 evalSvc,
                 new UserWorkspaceEntryPreferenceRepository(db),
@@ -660,7 +660,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
                 stampSvc
             );
             var tenantCreated = await handler.Handle(
-                new SetAdminWorkspaceEntryCommand(
+                new SetUserWorkspaceEntryCommand(
                     "crm",
                     new SetUserWorkspaceEntryRequest("menu:crm-deals")
                 ),
@@ -671,7 +671,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
 
             // Wrong RowVersion triggers 409 Conflict
             var conflict = await handler.Handle(
-                new SetAdminWorkspaceEntryCommand(
+                new SetUserWorkspaceEntryCommand(
                     "crm",
                     new SetUserWorkspaceEntryRequest("menu:crm-leads", [9, 9, 9])
                 ),
@@ -693,7 +693,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             var prefRepo = new UserWorkspaceEntryPreferenceRepository(db);
             var rolePolicyRepo = new RoleWorkspaceEntryPolicyRepository(db);
             var uow = new IdentityUnitOfWork(db);
-            var delHandler = new ResetAdminWorkspaceEntryCommandHandler(
+            var delHandler = new ResetUserWorkspaceEntryCommandHandler(
                 platformCaller,
                 evalSvc,
                 prefRepo,
@@ -704,7 +704,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             );
             (
                 await delHandler.Handle(
-                    new ResetAdminWorkspaceEntryCommand("crm"),
+                    new ResetUserWorkspaceEntryCommand("crm"),
                     CancellationToken.None
                 )
             )
@@ -714,7 +714,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             // Idempotent repeat DELETE returns Success
             (
                 await delHandler.Handle(
-                    new ResetAdminWorkspaceEntryCommand("crm"),
+                    new ResetUserWorkspaceEntryCommand("crm"),
                     CancellationToken.None
                 )
             )
@@ -730,7 +730,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
             )
         )
         {
-            var handler = new SetAdminWorkspaceEntryCommandHandler(
+            var handler = new SetUserWorkspaceEntryCommandHandler(
                 platformCaller,
                 evalSvc,
                 new UserWorkspaceEntryPreferenceRepository(db),
@@ -740,7 +740,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
                 stampSvc
             );
             var reactivated = await handler.Handle(
-                new SetAdminWorkspaceEntryCommand(
+                new SetUserWorkspaceEntryCommand(
                     "crm",
                     new SetUserWorkspaceEntryRequest("menu:crm-deals")
                 ),
@@ -751,7 +751,7 @@ public sealed class AdminWorkspaceEntryCommandsTests
 
             var allPlatformAndTenant = await db
                 .UserWorkspaceEntryPreferences.IgnoreQueryFilters()
-                .Where(p => p.UserId == adminId)
+                .Where(p => p.UserId == userId)
                 .ToListAsync();
             allPlatformAndTenant.Should().HaveCount(2);
             allPlatformAndTenant.Should().OnlyContain(p => !p.IsDeleted);

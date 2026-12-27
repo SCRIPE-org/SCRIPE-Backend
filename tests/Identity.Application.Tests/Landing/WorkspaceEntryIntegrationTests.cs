@@ -22,7 +22,7 @@ namespace Identity.Application.Tests.Landing;
 /// <see cref="GetAuthorizedNavigationQueryHandler"/> (bootstrap + JIT),
 /// <see cref="GetAuthorizedWorkspacesQueryHandler"/>,
 /// <see cref="CloneRoleCommandHandler"/>,
-/// <see cref="GetAdminEffectiveLandingQueryHandler"/> (<c>?workspaceKey=</c> &amp; redaction),
+/// <see cref="GetUserEffectiveLandingQueryHandler"/> (<c>?workspaceKey=</c> &amp; redaction),
 /// and OpenTelemetry <c>scripe.nav.workspace_entry.*</c> counters.
 /// </summary>
 public sealed class WorkspaceEntryIntegrationTests
@@ -31,7 +31,7 @@ public sealed class WorkspaceEntryIntegrationTests
     public async Task NavigationBootstrap_JitFetch_And_Workspaces_EmitConsistentWorkspaceEntryFields_AndTelemetry()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var crmWs = CreateCrmWorkspace();
         var leads = CreateLeaf("crm-leads", "/crm/leads", crmWs, "crm.leads");
         var deals = CreateLeaf("crm-deals", "/crm/deals", crmWs, "crm.deals");
@@ -46,9 +46,9 @@ public sealed class WorkspaceEntryIntegrationTests
             Priority = 5,
             IsActive = true,
         };
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "mgr",
             Email = "mgr@test.local",
@@ -56,7 +56,7 @@ public sealed class WorkspaceEntryIntegrationTests
             [
                 new UserRole
                 {
-                    UserId = adminId,
+                    UserId = userId,
                     RoleId = role.Id,
                     TenantId = tenantId,
                     Role = role,
@@ -75,20 +75,20 @@ public sealed class WorkspaceEntryIntegrationTests
         workspacesRepo.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([crmWs]);
         var menuRepo = Substitute.For<IMenuItemRepository>();
         menuRepo.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns([leads, deals]);
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo
-            .GetActiveRoleSummariesAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new UserActiveRoleSummariesLookup(true, admin));
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetActiveRoleSummariesAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(new UserActiveRoleSummariesLookup(true, user));
         var pinRepo = Substitute.For<IUserWorkspacePinRepository>();
-        pinRepo.GetByAdminIdAsync(adminId, tenantId, Arg.Any<CancellationToken>()).Returns([]);
+        pinRepo.GetByUserIdAsync(userId, tenantId, Arg.Any<CancellationToken>()).Returns([]);
         var polRepo = Substitute.For<IRoleWorkspaceEntryPolicyRepository>();
         polRepo
             .GetByRoleIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([enforcedPol]);
         var prefRepo = Substitute.For<IUserWorkspaceEntryPreferenceRepository>();
         prefRepo
-            .GetByAdminAndContextAsync(
-                adminId,
+            .GetByUserAndContextAsync(
+                userId,
                 tenantId.ToString("D"),
                 Arg.Any<CancellationToken>()
             )
@@ -99,7 +99,7 @@ public sealed class WorkspaceEntryIntegrationTests
         idEnc.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>().ToString("N"));
 
         var cu = Substitute.For<ICurrentUser>();
-        cu.Id.Returns(adminId);
+        cu.Id.Returns(userId);
         cu.TenantId.Returns(tenantId);
         cu.ClaimTenantId.Returns(tenantId);
         cu.ContextTenantId.Returns(tenantId);
@@ -132,13 +132,13 @@ public sealed class WorkspaceEntryIntegrationTests
         var navHandler = new GetAuthorizedNavigationQueryHandler(
             menuRepo,
             Substitute.For<IRoleMenuItemRepository>(),
-            adminRepo,
+            userRepo,
             workspacesRepo,
             cu,
             fc,
             idEnc,
             pinRepo,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             new MenuAccessEvaluator(),
             landingSvc,
             Substitute.For<ISovereignAccountRepository>(),
@@ -186,8 +186,8 @@ public sealed class WorkspaceEntryIntegrationTests
             idEnc,
             pinRepo,
             Substitute.For<IRoleMenuItemRepository>(),
-            adminRepo,
-            Substitute.For<IAdminPermissionCache>(),
+            userRepo,
+            Substitute.For<IUserPermissionCache>(),
             new MenuAccessEvaluator(),
             Substitute.For<ITenantMembershipRepository>(),
             Substitute.For<IRoleRepository>(),
@@ -223,7 +223,7 @@ public sealed class WorkspaceEntryIntegrationTests
             Key = "platform-only",
             NameEn = "Platform",
             NameAr = "منصة",
-            Type = WorkspaceType.Admin,
+            Type = WorkspaceType.User,
             ContextScope = WorkspaceContextScope.PlatformOnly,
             SortOrder = 1,
             IsEnabled = true,
@@ -351,7 +351,7 @@ public sealed class WorkspaceEntryIntegrationTests
     {
         var childTenantId = Guid.NewGuid();
         var parentTenantId = Guid.NewGuid();
-        var targetAdminId = Guid.NewGuid();
+        var targetUserId = Guid.NewGuid();
         var crmWs = CreateCrmWorkspace();
         var venueWs = new Workspace
         {
@@ -368,7 +368,7 @@ public sealed class WorkspaceEntryIntegrationTests
         var leads = CreateLeaf("crm-leads", "/crm/leads", crmWs, "crm.leads");
         var bookings = CreateLeaf("venue-bookings", "/venue/bookings", venueWs, "venue.bookings");
 
-        // Parent ancestor role (Priority 1) enforces crm-leads on childTenant admin
+        // Parent ancestor role (Priority 1) enforces crm-leads on childTenant user
         var ancestorRole = new Role
         {
             Id = Guid.NewGuid(),
@@ -389,9 +389,9 @@ public sealed class WorkspaceEntryIntegrationTests
             Priority = 20,
             IsActive = true,
         };
-        var admin = new global::Identity.Domain.Entities.User
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = targetAdminId,
+            Id = targetUserId,
             TenantId = childTenantId,
             Username = "branch_user",
             Email = "branch@test.local",
@@ -399,7 +399,7 @@ public sealed class WorkspaceEntryIntegrationTests
             [
                 new UserRole
                 {
-                    UserId = targetAdminId,
+                    UserId = targetUserId,
                     RoleId = ancestorRole.Id,
                     TenantId = parentTenantId,
                     InheritToChildren = true,
@@ -408,7 +408,7 @@ public sealed class WorkspaceEntryIntegrationTests
                 },
                 new UserRole
                 {
-                    UserId = targetAdminId,
+                    UserId = targetUserId,
                     RoleId = childRole.Id,
                     TenantId = childTenantId,
                     Role = childRole,
@@ -431,14 +431,14 @@ public sealed class WorkspaceEntryIntegrationTests
         );
 
         var idEnc = Substitute.For<IIdEncryptionService>();
-        idEnc.TryDecrypt("enc-admin").Returns(targetAdminId);
+        idEnc.TryDecrypt("enc-user").Returns(targetUserId);
         idEnc.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>().ToString("N"));
 
-        var adminRepo = Substitute.For<IUserRepository>();
-        adminRepo.GetWithRolesAsync(targetAdminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo
-            .GetActiveRoleSummariesAsync(targetAdminId, Arg.Any<CancellationToken>())
-            .Returns(new UserActiveRoleSummariesLookup(true, admin));
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(targetUserId, Arg.Any<CancellationToken>()).Returns(user);
+        userRepo
+            .GetActiveRoleSummariesAsync(targetUserId, Arg.Any<CancellationToken>())
+            .Returns(new UserActiveRoleSummariesLookup(true, user));
 
         // Caller is restricted to childTenantId ONLY (never parentTenantId)
         var dataScope = Substitute.For<IDataScopeService>();
@@ -447,7 +447,7 @@ public sealed class WorkspaceEntryIntegrationTests
             .Returns([childTenantId]);
 
         var sec = Substitute.For<IUserSecurityService>();
-        sec.ExtractTokenData(admin)
+        sec.ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
                     ["HOLDING_OPS", "BRANCH_SALES"],
@@ -477,8 +477,8 @@ public sealed class WorkspaceEntryIntegrationTests
 
         var prefRepo = Substitute.For<IUserWorkspaceEntryPreferenceRepository>();
         prefRepo
-            .GetByAdminAndContextAsync(
-                targetAdminId,
+            .GetByUserAndContextAsync(
+                targetUserId,
                 childTenantId.ToString("D"),
                 Arg.Any<CancellationToken>()
             )
@@ -486,14 +486,14 @@ public sealed class WorkspaceEntryIntegrationTests
 
         var sovRepo = Substitute.For<ISovereignAccountRepository>();
         sovRepo
-            .GetPreferenceReadOnlyAsync(targetAdminId, Arg.Any<CancellationToken>())
+            .GetPreferenceReadOnlyAsync(targetUserId, Arg.Any<CancellationToken>())
             .Returns((UserPreference?)null);
 
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
 
         var handler = new GetUserEffectiveLandingQueryHandler(
-            adminRepo,
+            userRepo,
             idEnc,
             dataScope,
             sec,
@@ -504,7 +504,7 @@ public sealed class WorkspaceEntryIntegrationTests
             sovRepo,
             localizer,
             new UserLandingResolutionService(NullLogger<UserLandingResolutionService>.Instance),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             new MenuAccessEvaluator(),
             Substitute.For<ITenantMembershipRepository>(),
             Substitute.For<IRoleRepository>(),
@@ -517,7 +517,7 @@ public sealed class WorkspaceEntryIntegrationTests
         );
 
         var result = await handler.Handle(
-            new GetUserEffectiveLandingQuery("enc-admin", WorkspaceKey: "crm"),
+            new GetUserEffectiveLandingQuery("enc-user", WorkspaceKey: "crm"),
             CancellationToken.None
         );
 

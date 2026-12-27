@@ -27,7 +27,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem>());
         _pinRepository
-            .GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .GetByUserIdAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new List<UserWorkspacePin>());
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
         _featureChecker
@@ -47,9 +47,9 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ExcludesTenantOnlyModuleWorkspace_WhenSuperAdminHasNoTenantContext()
+    public async Task Handle_ExcludesTenantOnlyModuleWorkspace_WhenSuperUserHasNoTenantContext()
     {
-        // When SuperAdmin is in platform context (no tenant), TenantOnly module workspaces
+        // When SuperUser is in platform context (no tenant), TenantOnly module workspaces
         // (e.g. Venue, CRM, Contacts) must be excluded from WorkspaceStubs so they are not
         // displayed with locked/upgrade badges in Platform context.
         var workspace = new Workspace
@@ -65,7 +65,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
         _workspaceRepository
             .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(
@@ -95,7 +95,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
         _workspaceRepository
             .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _currentUser.Permissions.Returns(new[] { "some.other.permission" });
         _currentUser.TenantId.Returns((Guid?)null);
 
@@ -109,7 +109,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ExcludesModuleWorkspace_WhenSuperAdminHasNoTenantContext()
+    public async Task Handle_ExcludesModuleWorkspace_WhenSuperUserHasNoTenantContext()
     {
         // Same parity as GetAuthorizedNavigationQueryHandler: a Both-scoped Module workspace
         // locked with TenantContextRequired must be excluded in Platform context (no active tenant).
@@ -126,7 +126,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
         _workspaceRepository
             .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(
@@ -139,9 +139,9 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_IncludesTenantOnlyWorkspace_WhenSuperAdminHasRealTenantContext()
+    public async Task Handle_IncludesTenantOnlyWorkspace_WhenSuperUserHasRealTenantContext()
     {
-        // Overcorrection guard: the fix must not lock SuperAdmin out of a TenantOnly
+        // Overcorrection guard: the fix must not lock SuperUser out of a TenantOnly
         // workspace once they've genuinely drilled into a tenant -- only the "no tenant
         // context at all" case should exclude/lock it.
         var workspace = new Workspace
@@ -157,7 +157,7 @@ public sealed class GetAuthorizedWorkspacesQueryHandlerTests
         _workspaceRepository
             .GetAllEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Workspace> { workspace });
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         var tenantId = Guid.NewGuid();
         _currentUser.ContextTenantId.Returns(tenantId);
         _currentUser.TenantId.Returns(tenantId);

@@ -10,7 +10,7 @@ namespace Identity.Application.Tests;
 public class IdentityEntityTypeCatalogTests
 {
     [Fact]
-    public void Register_AddsUser_WithNonEmptyPermissionResource()
+    public void Register_AddsCustomerAccount_WithNonEmptyPermissionResource()
     {
         var services = new ServiceCollection();
         services.AddSingleton<IEntityTypeRegistry, Core.Application.Services.EntityTypeRegistry>();
@@ -26,7 +26,7 @@ public class IdentityEntityTypeCatalogTests
     }
 
     [Fact]
-    public void Register_AddsAdmin_WithNonEmptyPermissionResource()
+    public void Register_AddsUser_WithNonEmptyPermissionResource()
     {
         var services = new ServiceCollection();
         services.AddSingleton<IEntityTypeRegistry, Core.Application.Services.EntityTypeRegistry>();
@@ -55,7 +55,7 @@ public class IdentityEntityTypeCatalogTests
         // Tenant is platform/identity infrastructure (the container every
         // tenant's data lives inside) -- exactly one row per tenant, not a
         // collection a tenant creates many of. Fails D7 the same way
-        // Entitlements.Edition/Feature do. Unlike Admin, this exclusion was
+        // Entitlements.Edition/Feature do. Unlike User, this exclusion was
         // never reversed.
         registry.Get("identity.tenant").Should().BeNull();
     }
