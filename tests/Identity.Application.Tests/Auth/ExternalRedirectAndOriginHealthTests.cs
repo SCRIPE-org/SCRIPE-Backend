@@ -15,7 +15,7 @@ namespace Identity.Application.Tests.Auth;
 /// <summary>
 /// Security and domain health tests for <see cref="TenantDomainRepository"/> and
 /// <see cref="ExternalRedirectUriValidator"/> covering verified custom domains,
-/// tenant health enforcement, admin domain-management reads, and platform host matching.
+/// tenant health enforcement, user domain-management reads, and platform host matching.
 /// </summary>
 public sealed class ExternalRedirectAndOriginHealthTests
 {
@@ -103,13 +103,13 @@ public sealed class ExternalRedirectAndOriginHealthTests
     }
 
     [Fact]
-    public async Task AdminManagementAndStatusReads_PreserveUnverifiedAndSuspendedDomains()
+    public async Task UserManagementAndStatusReads_PreserveUnverifiedAndSuspendedDomains()
     {
         var dbName = Guid.NewGuid().ToString("N");
         var activeTenant = new Tenant
         {
             Id = Guid.NewGuid(),
-            Name = "Admin Managed",
+            Name = "User Managed",
             Code = "managed",
         };
         var suspendedTenant = new Tenant

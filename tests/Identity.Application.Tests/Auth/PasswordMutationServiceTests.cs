@@ -29,8 +29,8 @@ public sealed class PasswordMutationServiceTests
         Substitute.For<ISecurityPolicyService>();
     private readonly IPasswordHistoryRepository _historyRepo =
         Substitute.For<IPasswordHistoryRepository>();
-    private readonly IUserRepository _adminRepo = Substitute.For<IUserRepository>();
-    private readonly ICustomerAccountRepository _userRepo =
+    private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _customerAccountRepo =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
@@ -68,8 +68,8 @@ public sealed class PasswordMutationServiceTests
             _validator,
             _policyService,
             _historyRepo,
-            _adminRepo,
             _userRepo,
+            _customerAccountRepo,
             _refreshRepo,
             _unitOfWork,
             _revocationCache,
@@ -83,10 +83,10 @@ public sealed class PasswordMutationServiceTests
     }
 
     [Fact]
-    public async Task MutateAdminPasswordAsync_ShouldRejectImpersonationUnlessExplicitlyAllowed()
+    public async Task MutateUserPasswordAsync_ShouldRejectImpersonationUnlessExplicitlyAllowed()
     {
         var tenantId = Guid.NewGuid();
-        var admin = new User
+        var operationalUser = new User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -100,19 +100,19 @@ public sealed class PasswordMutationServiceTests
             .GetPasswordPolicyAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(new PasswordPolicyDto(8, 128, true, true, true, true, null, 0, true));
 
-        var blocked = await _sut.MutateAdminPasswordAsync(
-            admin,
+        var blocked = await _sut.MutateUserPasswordAsync(
+            operationalUser,
             "BrandNew!Pass123",
             new PasswordMutationOptions(PasswordMutationKind.SelfChange)
         );
         blocked.IsFailure.Should().BeTrue();
         blocked.Error.Code.Should().Be(ErrorCodes.ImpersonationWriteForbidden);
 
-        var allowed = await _sut.MutateAdminPasswordAsync(
-            admin,
+        var allowed = await _sut.MutateUserPasswordAsync(
+            operationalUser,
             "BrandNew!Pass123",
             new PasswordMutationOptions(
-                PasswordMutationKind.AdminReset,
+                PasswordMutationKind.UserReset,
                 AllowDuringImpersonation: true,
                 SendNotificationEmail: false
             )
@@ -121,12 +121,12 @@ public sealed class PasswordMutationServiceTests
     }
 
     [Fact]
-    public async Task MutateAdminPasswordAsync_ShouldRejectCurrentAndHistoryReuseThenBackfillAndPrune()
+    public async Task MutateUserPasswordAsync_ShouldRejectCurrentAndHistoryReuseThenBackfillAndPrune()
     {
         var tenantId = Guid.NewGuid();
         var currentHash = _hasher.Hash("Current!Pass9");
         var historyHash = _hasher.Hash("Older!Pass8");
-        var admin = new User
+        var operationalUser = new User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -157,22 +157,22 @@ public sealed class PasswordMutationServiceTests
         _historyRepo
             .GetRecentHashesAsync(
                 PasswordPrincipalType.User,
-                admin.Id,
+                operationalUser.Id,
                 3,
                 Arg.Any<CancellationToken>()
             )
             .Returns([historyHash]);
 
-        var sameAsCurrent = await _sut.MutateAdminPasswordAsync(
-            admin,
+        var sameAsCurrent = await _sut.MutateUserPasswordAsync(
+            operationalUser,
             "Current!Pass9",
             new PasswordMutationOptions(PasswordMutationKind.SelfChange)
         );
         sameAsCurrent.IsFailure.Should().BeTrue();
         sameAsCurrent.Error.Code.Should().Be(ErrorCodes.PasswordHistoryReuse);
 
-        var historyReuse = await _sut.MutateAdminPasswordAsync(
-            admin,
+        var historyReuse = await _sut.MutateUserPasswordAsync(
+            operationalUser,
             "Older!Pass8",
             new PasswordMutationOptions(PasswordMutationKind.SelfChange)
         );
@@ -183,7 +183,7 @@ public sealed class PasswordMutationServiceTests
         _historyRepo
             .GetRecentHashesAsync(
                 PasswordPrincipalType.User,
-                admin.Id,
+                operationalUser.Id,
                 3,
                 Arg.Any<CancellationToken>()
             )
@@ -191,15 +191,15 @@ public sealed class PasswordMutationServiceTests
         _historyRepo
             .GetRecentHashesAsync(
                 PasswordPrincipalType.User,
-                admin.Id,
+                operationalUser.Id,
                 1,
                 Arg.Any<CancellationToken>()
             )
             .Returns([]);
 
         // Wrong current password must fail before hashing/mutating anything
-        var wrongCurrent = await _sut.MutateAdminPasswordAsync(
-            admin,
+        var wrongCurrent = await _sut.MutateUserPasswordAsync(
+            operationalUser,
             "FreshVault!Pass10",
             new PasswordMutationOptions(
                 PasswordMutationKind.SelfChange,
@@ -210,8 +210,8 @@ public sealed class PasswordMutationServiceTests
         wrongCurrent.IsFailure.Should().BeTrue();
         wrongCurrent.Error.Code.Should().Be(ErrorCodes.PasswordIncorrect);
 
-        var rotated = await _sut.MutateAdminPasswordAsync(
-            admin,
+        var rotated = await _sut.MutateUserPasswordAsync(
+            operationalUser,
             "FreshVault!Pass10",
             new PasswordMutationOptions(
                 PasswordMutationKind.SelfChange,
@@ -222,11 +222,11 @@ public sealed class PasswordMutationServiceTests
 
         rotated.IsSuccess.Should().BeTrue();
         rotated.Value.RevocationCutoffUtc.Should().NotBeNull();
-        admin.PasswordLastChanged.Should().NotBeNull();
-        admin.MustChangePassword.Should().BeFalse();
-        admin.FailedLoginAttempts.Should().Be(0);
-        admin.LockoutEnd.Should().BeNull();
-        _hasher.Verify("FreshVault!Pass10", admin.PasswordHash).Should().BeTrue();
+        operationalUser.PasswordLastChanged.Should().NotBeNull();
+        operationalUser.MustChangePassword.Should().BeFalse();
+        operationalUser.FailedLoginAttempts.Should().Be(0);
+        operationalUser.LockoutEnd.Should().BeNull();
+        _hasher.Verify("FreshVault!Pass10", operationalUser.PasswordHash).Should().BeTrue();
 
         await _historyRepo
             .Received(2)
@@ -235,16 +235,16 @@ public sealed class PasswordMutationServiceTests
             .Received(1)
             .PruneExcessAsync(
                 PasswordPrincipalType.User,
-                admin.Id,
+                operationalUser.Id,
                 1,
                 Arg.Any<CancellationToken>()
             );
         await _refreshRepo
             .Received(1)
-            .RevokeAllForAdminAsync(admin.Id, Arg.Any<string?>(), Arg.Any<CancellationToken>());
+            .RevokeAllForUserAsync(operationalUser.Id, Arg.Any<string?>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        _auditHub.Received(1).RequestAdminRevocation(admin.Id);
-        await _revocationCache.Received(1).MarkRevokedAsync(admin.Id, Arg.Any<CancellationToken>());
+        _auditHub.Received(1).RequestUserRevocation(operationalUser.Id);
+        await _revocationCache.Received(1).MarkRevokedAsync(operationalUser.Id, Arg.Any<CancellationToken>());
         await _auditService
             .Received(1)
             .LogSecurityEventAsync(
@@ -311,7 +311,7 @@ public sealed class PasswordMutationServiceTests
         user.FailedLoginAttempts.Should().Be(0);
         user.LockoutEnd.Should().BeNull();
 
-        _userRepo.Received(1).MarkPasswordCredentialsUpdated(user);
+        _customerAccountRepo.Received(1).MarkPasswordCredentialsUpdated(user);
         await _historyRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
         await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
         await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default, default);
@@ -319,7 +319,7 @@ public sealed class PasswordMutationServiceTests
             .DidNotReceiveWithAnyArgs()
             .LogSecurityEventAsync(default!, default!, default);
 
-        // Post-commit publication triggers revocation, audit, and notification without admin SignalR hub call
+        // Post-commit publication triggers revocation, audit, and notification without user SignalR hub call
         var cutoff = await _sut.PublishPasswordChangedSideEffectsAsync(
             PasswordPrincipalType.CustomerAccount,
             user.Id,
@@ -330,7 +330,7 @@ public sealed class PasswordMutationServiceTests
         );
 
         cutoff.Should().NotBeNull();
-        _auditHub.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
+        _auditHub.DidNotReceiveWithAnyArgs().RequestUserRevocation(default);
         await _revocationCache.Received(1).MarkRevokedAsync(user.Id, Arg.Any<CancellationToken>());
         await _auditService
             .Received(1)
