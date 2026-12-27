@@ -18,7 +18,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IWorkManagementUnitOfWork _unitOfWork =
         Substitute.For<IWorkManagementUnitOfWork>();
-    private readonly IUserReader _adminReader = Substitute.For<IUserReader>();
+    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly ICustomerAccountReader _customerAccountReader =
         Substitute.For<ICustomerAccountReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -31,7 +31,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
             _repository,
             _idEncryption,
             _unitOfWork,
-            _adminReader,
+            _userReader,
             _customerAccountReader,
             _currentUser,
             _l
@@ -159,7 +159,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenTenantPrincipalTargetsSystemLevelTask()
     {
-        // P1 ownership guard: tenant admin must not mutate a TenantId=null system task.
+        // P1 ownership guard: tenant user must not mutate a TenantId=null system task.
         var decryptedGuid = Guid.NewGuid();
         var systemTask = new Entity
         {
@@ -186,10 +186,10 @@ public sealed class UpdateWorkItemCommandHandlerTests
     // F-29: AssignedToId existence/tenant-ownership validation.
 
     [Fact]
-    public async Task Handle_ShouldUpdateAssignedToId_WhenAdminExistsInEntitysTenant()
+    public async Task Handle_ShouldUpdateAssignedToId_WhenUserExistsInEntitysTenant()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var decryptedGuid = Guid.NewGuid();
         var existing = new Entity
         {
@@ -203,14 +203,14 @@ public sealed class UpdateWorkItemCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existing);
         _currentUser.TenantId.Returns(tenantId);
-        _adminReader
-            .GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
-            .Returns(new UserSummary(adminId, tenantId, "admin1", "admin1@example.com"));
+        _userReader
+            .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
+            .Returns(new UserSummary(userId, tenantId, "user1", "admin1@example.com"));
 
-        var result = await _handler.Handle(Command(assignedToId: adminId), CancellationToken.None);
+        var result = await _handler.Handle(Command(assignedToId: userId), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        existing.AssignedToId.Should().Be(adminId);
+        existing.AssignedToId.Should().Be(userId);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -232,9 +232,9 @@ public sealed class UpdateWorkItemCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existing);
         _currentUser.TenantId.Returns(tenantId);
-        _adminReader
+        _userReader
             .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
-            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _customerAccountReader
             .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
@@ -395,7 +395,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldExemptSuperAdmin_FromOwnScopeOnUpdate()
+    public async Task Handle_ShouldExemptSuperUser_FromOwnScopeOnUpdate()
     {
         var tenantId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
@@ -415,7 +415,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existing);
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.Id.Returns(actorId);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.PermissionScopes.Returns(
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
@@ -430,7 +430,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenTenantlessSuperAdminTargetsTenantOwnedTask()
+    public async Task Handle_ShouldReturnNotFound_WhenTenantlessSuperUserTargetsTenantOwnedTask()
     {
         var decryptedGuid = Guid.NewGuid();
         var tenantTask = new Entity
@@ -445,7 +445,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(tenantTask);
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
@@ -457,7 +457,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldAllowUpdate_WhenTenantlessSuperAdminTargetsSystemLevelTask()
+    public async Task Handle_ShouldAllowUpdate_WhenTenantlessSuperUserTargetsSystemLevelTask()
     {
         var decryptedGuid = Guid.NewGuid();
         var systemTask = new Entity
@@ -472,7 +472,7 @@ public sealed class UpdateWorkItemCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(systemTask);
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
 

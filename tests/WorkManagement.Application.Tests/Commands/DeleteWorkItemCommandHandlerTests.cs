@@ -97,7 +97,7 @@ public sealed class DeleteWorkItemCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenTenantPrincipalDeletesSystemLevelTask()
     {
-        // P1 ownership guard: tenant admin must not delete a TenantId=null system task.
+        // P1 ownership guard: tenant user must not delete a TenantId=null system task.
         var decryptedGuid = Guid.NewGuid();
         var systemTask = new Entity
         {
@@ -135,7 +135,7 @@ public sealed class DeleteWorkItemCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(systemTask);
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true); // system principal, not merely tenant-less
+        _currentUser.IsSuperUser.Returns(true); // system principal, not merely tenant-less
 
         var result = await _handler.Handle(
             new DeleteWorkItemCommand("encrypted-id"),
@@ -295,7 +295,7 @@ public sealed class DeleteWorkItemCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldExemptSystemProtectedAdmin_FromOwnScopeOnDelete()
+    public async Task Handle_ShouldExemptSystemProtectedUser_FromOwnScopeOnDelete()
     {
         var tenantId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
@@ -313,7 +313,7 @@ public sealed class DeleteWorkItemCommandHandlerTests
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existing);
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.Id.Returns(actorId);
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _currentUser.PermissionScopes.Returns(
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
@@ -332,7 +332,7 @@ public sealed class DeleteWorkItemCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnNotFound_WhenTenantlessSuperAdminTargetsTenantOwnedTask()
+    public async Task Handle_ShouldReturnNotFound_WhenTenantlessSuperUserTargetsTenantOwnedTask()
     {
         var decryptedGuid = Guid.NewGuid();
         var tenantTask = new Entity
@@ -345,7 +345,7 @@ public sealed class DeleteWorkItemCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-id").Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(tenantTask);
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(
