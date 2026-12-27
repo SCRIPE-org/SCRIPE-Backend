@@ -18,18 +18,18 @@ public sealed class TenantDrilldownTenantAccessTests
     private static readonly Guid TenantId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 
     [Fact]
-    public async Task GetTenantAdmins_RejectsTenantlessCallerEvenWhenPermissionScopeIsUnrestricted()
+    public async Task GetTenantUsers_RejectsTenantlessCallerEvenWhenPermissionScopeIsUnrestricted()
     {
-        var adminRepository = Substitute.For<IUserRepository>();
+        var userRepository = Substitute.For<IUserRepository>();
         var tenantRepository = Substitute.For<ITenantRepository>();
         var encryption = Substitute.For<IIdEncryptionService>();
         encryption.TryDecrypt("tenant").Returns(TenantId);
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.HasPermission("tenants.view_admins").Returns(true);
+        currentUser.HasPermission("tenants.view_users").Returns(true);
         currentUser.CanAccessTenant(TenantId).Returns(false);
 
-        var handler = new GetTenantAdminsQueryHandler(
-            adminRepository,
+        var handler = new GetTenantUsersQueryHandler(
+            userRepository,
             tenantRepository,
             encryption,
             Substitute.For<IDataScopeService>(),
@@ -39,13 +39,13 @@ public sealed class TenantDrilldownTenantAccessTests
         );
 
         var result = await handler.Handle(
-            new GetTenantAdminsQuery("tenant", 1, 20, null),
+            new GetTenantUsersQuery("tenant", 1, 20, null),
             CancellationToken.None
         );
 
         result.IsSuccess.Should().BeFalse();
         await tenantRepository.DidNotReceive().GetByIdAsync(TenantId, Arg.Any<CancellationToken>());
-        await adminRepository
+        await userRepository
             .DidNotReceive()
             .GetPagedAsync(
                 Arg.Any<int>(),
@@ -93,7 +93,7 @@ public sealed class TenantDrilldownTenantAccessTests
         var tenantRepository = Substitute.For<ITenantRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("tenants.view").Returns(true);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.ClaimTenantId.Returns((Guid?)null);
 
         var handler = new GetTenantsQueryHandler(
@@ -221,7 +221,7 @@ public sealed class TenantDrilldownTenantAccessTests
             encryption,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IDataScopeService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             currentUser,
             Substitute.For<ILocalizer>()
         );
@@ -255,7 +255,7 @@ public sealed class TenantDrilldownTenantAccessTests
             Substitute.For<IDataScopeService>(),
             Substitute.For<IAuditService>(),
             currentUser,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IFeatureChecker>(),
             Substitute.For<ITenantQuotaService>(),
             Substitute.For<ITenantPermissionRepository>(),
@@ -280,7 +280,7 @@ public sealed class TenantDrilldownTenantAccessTests
         var tenantRepository = Substitute.For<ITenantRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("tenants.view").Returns(true);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.ClaimTenantId.Returns((Guid?)null);
 
         var handler = new GetCurrentTenantChildrenQueryHandler(
@@ -307,7 +307,7 @@ public sealed class TenantDrilldownTenantAccessTests
         var tenantRepository = Substitute.For<ITenantRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("users.transfer").Returns(true);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.ClaimTenantId.Returns((Guid?)null);
 
         var handler = new GetCurrentTenantHierarchyQueryHandler(
