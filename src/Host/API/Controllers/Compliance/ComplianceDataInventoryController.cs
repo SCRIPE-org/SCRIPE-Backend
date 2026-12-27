@@ -112,7 +112,10 @@ public class ComplianceDataInventoryController(
             request.IsErasable,
             request.IsExportable,
             request.LegalBasis
-        );
+        )
+        {
+            DescriptionOmitted = !request.DescriptionSpecified,
+        };
         var result = await mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }

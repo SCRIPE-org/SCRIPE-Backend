@@ -47,7 +47,11 @@ public sealed class DeleteDataInventoryCommandHandler(
             );
         }
 
-        repository.Delete(item);
+        // Removing a tracked entity marks every column modified during soft deletion.
+        // Persist only deletion metadata so concurrent inventory edits survive.
+        item.IsDeleted = true;
+        item.DeletedAt = DateTime.UtcNow;
+        item.DeletedBy = currentUser.Id;
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

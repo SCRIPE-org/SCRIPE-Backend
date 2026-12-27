@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
@@ -17,12 +18,17 @@ public sealed record UpdateDataInventoryCommand(
     string FieldName,
     string Category,
     string? Description,
-    [property: DeferRestrictedWriteCheckToHandler] bool IsErasable,
-    [property: DeferRestrictedWriteCheckToHandler] bool IsExportable,
+    [property: DeferRestrictedWriteCheckToHandler] bool? IsErasable,
+    [property: DeferRestrictedWriteCheckToHandler] bool? IsExportable,
     string LegalBasis
 ) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
+    // Keep complete updates compatible with receipts written before omission was tracked.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DescriptionOmitted { get; init; }
+
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["DataInventory:"];

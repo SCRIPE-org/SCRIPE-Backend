@@ -12,6 +12,7 @@ using Compliance.Infrastructure.Persistence.Repositories;
 using Compliance.Infrastructure.Reporting;
 using Core.Application.Abstractions;
 using Core.Application.Documents;
+using Core.Application.Services;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.DataExchange;
 using Core.Infrastructure.Documents;
@@ -315,6 +316,79 @@ public sealed class ComplianceDashboardReportAndProjectionTests
             );
             csv.Should().Contain("ComplianceDashboardSummary");
             csv.Should().Contain("'=CMD(");
+        }
+    }
+
+    [Theory]
+    [InlineData("IsErasable", "Erasure=[REDACTED];Export=False")]
+    [InlineData("IsIncludedInExport", "Erasure=True;Export=[REDACTED]")]
+    [InlineData(null, "Erasure=True;Export=False")]
+    [InlineData("MissingResolver", "Erasure=[REDACTED];Export=[REDACTED]")]
+    public async Task InventoryReport_AppliesFieldPoliciesBeforeJsonAndCsvProjection(
+        string? restrictedFlag,
+        string expectedFlags
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        await using var db = CreateDbContext(tenantId);
+        db.DataInventoryItems.Add(
+            new DataInventoryItem
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ModuleName = "Identity",
+                EntityName = "CustomerAccount",
+                FieldName = "ControlledField",
+                DataCategory = "ControlledCategory",
+                IsAnonymizedOnErasure = true,
+                IsIncludedInExport = false,
+            }
+        );
+        await db.SaveChangesAsync();
+
+        var user = Substitute.For<ICurrentUser>();
+        var rules = new Dictionary<string, List<string>>();
+        if (restrictedFlag is not null)
+            rules["ComplianceDataInventory"] = ["FieldName", "Category", restrictedFlag];
+        user.RestrictedFields.Returns(rules);
+        var builder = new ComplianceReportDatasetBuilder(
+            new ComplianceReportRepository(db),
+            dataInventoryRepo: new DataInventoryRepository(db),
+            restrictedFieldsResolver: restrictedFlag == "MissingResolver"
+                ? null
+                : new RestrictedFieldsResolver(user)
+        );
+        var report = new ComplianceReport { TenantId = tenantId, ReportType = "Data_Inventory" };
+        var projected = ComplianceReportExportRedactionHelper.Project(
+            report,
+            "tenant",
+            DateTime.UtcNow,
+            new HashSet<string>()
+        );
+        var json = Encoding.UTF8.GetString(await builder.BuildJsonBytesAsync(report, projected));
+        var csv = await builder.BuildForReportAsync(
+            report,
+            projected,
+            requestedFormat: CoreDocumentFormat.Csv
+        );
+        var summary = csv.Sections!.Single().Rows[^1]["detailSummary"]!;
+        foreach (var output in new[] { json, summary })
+        {
+            if (restrictedFlag == "MissingResolver")
+                output.Should().NotContain("CustomerAccount");
+            else
+                output.Should().Contain("CustomerAccount");
+            output.Should().Contain(expectedFlags);
+            if (restrictedFlag is null)
+            {
+                output.Should().Contain("ControlledField");
+                output.Should().Contain("ControlledCategory");
+            }
+            else
+            {
+                output.Should().NotContain("ControlledField");
+                output.Should().NotContain("ControlledCategory");
+            }
         }
     }
 

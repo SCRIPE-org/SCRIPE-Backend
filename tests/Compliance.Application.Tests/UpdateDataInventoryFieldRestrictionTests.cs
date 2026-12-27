@@ -1,13 +1,21 @@
+using System.Text.Json;
 using AstraFlow.Assertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.DataInventory;
+using Compliance.Application.DTOs;
+using Compliance.Application.Tests.Idempotency;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
+using Compliance.Infrastructure.Persistence.Repositories;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Core.Application.Services;
+using Core.Infrastructure.Database;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -151,6 +159,197 @@ public sealed class UpdateDataInventoryFieldRestrictionTests
         _item.IsIncludedInExport.Should().Be(initial);
         _item.IsAnonymizedOnErasure.Should().Be(initial);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task DirectEdit_OmittedRestrictedTextCannotClearStoredValues()
+    {
+        _restrictions["compliance_data_inventory"] =
+        [
+            "ModuleName",
+            "EntityName",
+            "FieldName",
+            "DataCategory",
+            "LegalBasis",
+        ];
+        var command = Command("visible edit") with
+        {
+            ModuleName = null!,
+            EntityName = null!,
+            FieldName = null!,
+            Category = null!,
+            LegalBasis = null!,
+        };
+
+        (await _handler.Handle(command, default)).ShouldBeSuccess();
+
+        _item.ModuleName.Should().Be("Identity");
+        _item.EntityName.Should().Be("User");
+        _item.FieldName.Should().Be("Email");
+        _item.DataCategory.Should().Be("Profile");
+        _item.LegalBasis.Should().Be("Contract");
+        _item.Description.Should().Be("visible edit");
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task RestrictedWrite_PreservesConcurrentChangesToProtectedFields(
+        bool initial,
+        bool delete
+    )
+    {
+        var actor = Guid.NewGuid();
+        _currentUser.Id.Returns(actor);
+        _restrictions["compliance_data_inventory"] =
+        [
+            "IsErasable",
+            "IsIncludedInExport",
+            "Description",
+        ];
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<TestComplianceDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        TestComplianceDbContext Open() =>
+            new(options, new DatabaseOptions { Provider = "Sqlite" }, _currentUser);
+        await using var writer = Open();
+        await writer.Database.EnsureCreatedAsync();
+        _item.IsAnonymizedOnErasure = initial;
+        _item.IsIncludedInExport = initial;
+        writer.Add(_item);
+        await writer.SaveChangesAsync();
+
+        await using var restricted = Open();
+        var repository = new DataInventoryRepository(restricted);
+        // Commit another writer's changes after authorization, before the restricted save.
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                var ct = call.Arg<CancellationToken>();
+                _item.IsAnonymizedOnErasure = !initial;
+                _item.IsIncludedInExport = !initial;
+                _item.Description = "concurrent change";
+                await writer.SaveChangesAsync(ct);
+                return await restricted.SaveChangesAsync(ct);
+            });
+
+        var command = Command(null) with { IsErasable = initial, IsExportable = initial };
+        var result = delete
+            ? await new DeleteDataInventoryCommandHandler(
+                _unitOfWork,
+                repository,
+                _currentUser
+            ).Handle(new DeleteDataInventoryCommand(ItemId), default)
+            : await new UpdateDataInventoryCommandHandler(
+                _unitOfWork,
+                repository,
+                _currentUser
+            ).Handle(command, default);
+        result.ShouldBeSuccess();
+
+        await using var reader = Open();
+        var saved = await reader.DataInventoryItems.AsNoTracking().SingleAsync(x => x.Id == ItemId);
+        saved.IsAnonymizedOnErasure.Should().Be(!initial);
+        saved.IsIncludedInExport.Should().Be(!initial);
+        saved.Description.Should().Be("concurrent change");
+        saved.IsDeleted.Should().Be(delete);
+        if (delete)
+        {
+            saved.DeletedAt.HasValue.Should().BeTrue();
+            saved.DeletedBy.Should().Be(actor);
+            saved.LegalBasis.Should().Be("Contract");
+        }
+        else
+        {
+            saved.LegalBasis.Should().Be(command.LegalBasis);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task UpdateRequest_OmittedFlagsPreserveStoredValues(bool restricted, bool initial)
+    {
+        if (restricted)
+            _restrictions["compliance_data_inventory"] = ["IsErasable", "IsIncludedInExport"];
+        _item.IsAnonymizedOnErasure = initial;
+        _item.IsIncludedInExport = !initial;
+
+        var request = JsonSerializer.Deserialize<UpdateDataInventoryRequest>(
+            """
+            {"moduleName":"Identity","entityName":"User","fieldName":"Email",
+             "dataCategory":"PII","description":"edited","legalBasis":"Consent"}
+            """,
+            JsonSerializerOptions.Web
+        )!;
+        var command = Command(request.Description) with
+        {
+            IsErasable = request.IsErasable,
+            IsExportable = request.IsExportable,
+        };
+
+        (await RunThroughBehavior(command)).ShouldBeSuccess();
+        _item.Description.Should().Be("edited");
+        _item.IsAnonymizedOnErasure.Should().Be(initial);
+        _item.IsIncludedInExport.Should().Be(!initial);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task OmittedDescriptionAndExportFlagSurviveAnExplicitErasureChange()
+    {
+        _item.IsAnonymizedOnErasure = true;
+        _item.IsIncludedInExport = true;
+        var command = Command(null) with
+        {
+            DescriptionOmitted = true,
+            IsErasable = false,
+            IsExportable = null,
+        };
+
+        (await RunThroughBehavior(command)).ShouldBeSuccess();
+
+        _item.Description.Should().Be(OriginalDescription);
+        _item.IsAnonymizedOnErasure.Should().BeFalse();
+        _item.IsIncludedInExport.Should().BeTrue();
+    }
+
+    [Fact]
+    public void CompleteUpdateKeepsTheLegacyReceiptWhileOmissionIsDistinct()
+    {
+        var command = Command(null);
+        var legacy = new
+        {
+            command.Id,
+            command.ModuleName,
+            command.EntityName,
+            command.FieldName,
+            command.Category,
+            command.Description,
+            IsErasable = true,
+            IsExportable = true,
+            command.LegalBasis,
+            command.CachePrefixesToInvalidate,
+            command.RequiredFeatureName,
+            command.RestrictableResource,
+        };
+        var previous = IdempotencyFingerprint.ComputeFromJson(legacy);
+        IdempotencyFingerprint.ComputeFromJson(command).Should().Be(previous);
+        IdempotencyFingerprint
+            .ComputeFromJson(command with { DescriptionOmitted = true })
+            .Should()
+            .NotBe(previous);
+        IdempotencyFingerprint
+            .ComputeFromJson(command with { IsErasable = null })
+            .Should()
+            .NotBe(previous);
     }
 
     [Fact]
