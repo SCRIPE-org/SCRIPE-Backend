@@ -14,7 +14,7 @@ namespace API.UnitTests.Controllers;
 public sealed class MenusControllerNavigationZeroWriteTests
 {
     [Fact]
-    public async Task GetAuthorizedWorkspaces_DoesNotDispatchBootstrapAdminPinsWriteCommand()
+    public async Task GetAuthorizedWorkspaces_DoesNotDispatchBootstrapUserPinsWriteCommand()
     {
         var sender = Substitute.For<ISender>();
         var idEncryption = Substitute.For<IIdEncryptionService>();

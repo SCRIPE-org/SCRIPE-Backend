@@ -36,7 +36,7 @@ public sealed class DevSmsSenderTests
         var sender = new DevSmsSender(logger);
 
         await sender.SendSmsAsync(
-            "+201012345678\r\nForgedLogLine: admin",
+            "+201012345678\r\nForgedLogLine: user",
             "Your Scripe login code is: 482913. It expires in 10 minutes."
         );
 

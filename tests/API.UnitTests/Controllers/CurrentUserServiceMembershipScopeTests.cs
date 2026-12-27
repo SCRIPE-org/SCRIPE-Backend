@@ -33,7 +33,7 @@ public sealed class CurrentUserServiceMembershipScopeTests
     [Fact]
     public async Task MembershipMode_SuppressesIncludeChildTenants_AndBlocksDescendantAccessAcrossCurrentUserAndDataScope()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var context = new DefaultHttpContext();
         context.Request.Headers["X-Tenant-Scope"] = "Hierarchy";
         context.Items[TenantContextRequestItemKeys.ValidatedTenantId] = _memberTenantId;
@@ -56,11 +56,11 @@ public sealed class CurrentUserServiceMembershipScopeTests
             new ClaimsIdentity(
                 new[]
                 {
-                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                     new Claim("tenantId", _homeTenantId.ToString()),
                     new Claim("hierarchy_path", $"/{_homeTenantId}/"),
                     new Claim("principal_type", "user"),
-                    new Claim("admin", "true"),
+                    new Claim("operational_user", "true"),
                 },
                 "Bearer"
             )
@@ -70,14 +70,14 @@ public sealed class CurrentUserServiceMembershipScopeTests
         httpContextAccessor.HttpContext.Returns(context);
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
+        var permissionCache = Substitute.For<IUserPermissionCache>();
         var cachedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "identity_context.switch",
             "crm.leads.view",
         };
         permissionCache
-            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+            .TryGetCachedPermissions(userId, out Arg.Any<HashSet<string>>()!)
             .Returns(x =>
             {
                 x[1] = cachedPerms;
@@ -118,7 +118,7 @@ public sealed class CurrentUserServiceMembershipScopeTests
     [Fact]
     public async Task DrillDownMode_RetainsDescendantScope_InDataScopeService()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var context = new DefaultHttpContext();
         context.Items[TenantContextRequestItemKeys.ValidatedTenantId] = _memberTenantId;
         context.Items[TenantContextRequestItemKeys.ValidatedContextMode] =
@@ -127,11 +127,11 @@ public sealed class CurrentUserServiceMembershipScopeTests
             new ClaimsIdentity(
                 new[]
                 {
-                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                     new Claim("tenantId", _homeTenantId.ToString()),
                     new Claim("hierarchy_path", $"/{_homeTenantId}/"),
                     new Claim("principal_type", "user"),
-                    new Claim("admin", "true"),
+                    new Claim("operational_user", "true"),
                 },
                 "Bearer"
             )
@@ -141,14 +141,14 @@ public sealed class CurrentUserServiceMembershipScopeTests
         httpContextAccessor.HttpContext.Returns(context);
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
+        var permissionCache = Substitute.For<IUserPermissionCache>();
         var cachedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "tenants.drill_down",
             "crm.leads.view",
         };
         permissionCache
-            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+            .TryGetCachedPermissions(userId, out Arg.Any<HashSet<string>>()!)
             .Returns(x =>
             {
                 x[1] = cachedPerms;
@@ -179,7 +179,7 @@ public sealed class CurrentUserServiceMembershipScopeTests
     [Fact]
     public void MembershipMode_DoesNotLeakHomeTenantOwnScope_WhenTargetMembershipHasNoOwnScope()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var context = new DefaultHttpContext();
         context.Items[TenantContextRequestItemKeys.ValidatedTenantId] = _memberTenantId;
         context.Items[TenantContextRequestItemKeys.ValidatedContextMode] =
@@ -199,10 +199,10 @@ public sealed class CurrentUserServiceMembershipScopeTests
         context.User = new ClaimsPrincipal(
             new ClaimsIdentity(
                 [
-                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                     new Claim("tenantId", _homeTenantId.ToString()),
                     new Claim("principal_type", "user"),
-                    new Claim("admin", "true"),
+                    new Claim("operational_user", "true"),
                 ],
                 "Bearer"
             )
@@ -211,9 +211,9 @@ public sealed class CurrentUserServiceMembershipScopeTests
         var httpContextAccessor = Substitute.For<IHttpContextAccessor>();
         httpContextAccessor.HttpContext.Returns(context);
 
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
+        var permissionCache = Substitute.For<IUserPermissionCache>();
         permissionCache
-            .GetPermissionScopesAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPermissionScopesAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {
@@ -231,13 +231,13 @@ public sealed class CurrentUserServiceMembershipScopeTests
         currentUser.PermissionScopes.Should().NotContainKey("work-items.view");
         permissionCache
             .DidNotReceive()
-            .GetPermissionScopesAsync(adminId, Arg.Any<CancellationToken>());
+            .GetPermissionScopesAsync(userId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task TenantContextMiddleware_PopulatesAndClearsEffectivePermissionScopes_AndEnforcesTargetOwnScope()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var otherCreatorId = Guid.NewGuid();
         var ownWorkItemId = Guid.NewGuid();
         var otherWorkItemId = Guid.NewGuid();
@@ -256,7 +256,7 @@ public sealed class CurrentUserServiceMembershipScopeTests
 
         var membershipResolver = Substitute.For<ITenantMembershipContextResolver>();
         membershipResolver
-            .ResolveAsync(adminId, _memberTenantId, Arg.Any<CancellationToken>())
+            .ResolveAsync(userId, _memberTenantId, Arg.Any<CancellationToken>())
             .Returns(
                 new TenantMembershipSecurityContext(
                     ["SUPPORT_OWN"],
@@ -275,9 +275,9 @@ public sealed class CurrentUserServiceMembershipScopeTests
 
         // Home-tenant permission cache grants broad access on work-items.view and "own" on crm.leads.view:
         // MembershipMode MUST apply target-tenant "own" to work-items.view and NEVER leak home-tenant scopes.
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
+        var permissionCache = Substitute.For<IUserPermissionCache>();
         permissionCache
-            .GetPermissionScopesAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPermissionScopesAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {
@@ -289,17 +289,17 @@ public sealed class CurrentUserServiceMembershipScopeTests
         var callerPrincipal = new ClaimsPrincipal(
             new ClaimsIdentity(
                 [
-                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                     new Claim("tenantId", _homeTenantId.ToString()),
                     new Claim("principal_type", "user"),
-                    new Claim("admin", "true"),
+                    new Claim("operational_user", "true"),
                 ],
                 "Bearer"
             )
         );
 
         var middlewareCaller = Substitute.For<ICurrentUser>();
-        middlewareCaller.Id.Returns(adminId);
+        middlewareCaller.Id.Returns(userId);
         middlewareCaller.HasPermission("tenants.drill_down").Returns(false);
         middlewareCaller.HasPermission("identity_context.switch").Returns(true);
 
@@ -312,7 +312,7 @@ public sealed class CurrentUserServiceMembershipScopeTests
                     Id = ownWorkItemId,
                     TenantId = _memberTenantId,
                     Title = "My Task",
-                    CreatedBy = adminId,
+                    CreatedBy = userId,
                 }
             );
         workItemRepo
@@ -398,7 +398,7 @@ public sealed class CurrentUserServiceMembershipScopeTests
         otherResult.Error.Code.Should().Be(ErrorCodes.NotFound);
         await permissionCache
             .DidNotReceive()
-            .GetPermissionScopesAsync(adminId, Arg.Any<CancellationToken>());
+            .GetPermissionScopesAsync(userId, Arg.Any<CancellationToken>());
 
         // Next request on the same HttpContext without X-Tenant-Context clears EffectivePermissionScopes.
         context.Request.Headers.Remove("X-Tenant-Context");
@@ -427,10 +427,10 @@ public sealed class CurrentUserServiceMembershipScopeTests
         bool isMembershipContext
     )
     {
-        var adminId = Guid.NewGuid();
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
+        var userId = Guid.NewGuid();
+        var permissionCache = Substitute.For<IUserPermissionCache>();
         permissionCache
-            .GetPermissionScopesAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPermissionScopesAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {
@@ -449,11 +449,11 @@ public sealed class CurrentUserServiceMembershipScopeTests
         );
 
         var snapshot = new DataTransferActorSnapshot(
-            UserId: adminId,
-            Username: "worker.admin",
-            IsAdmin: true,
-            IsSuperAdmin: false,
-            IsSystemProtectedAdmin: true,
+            UserId: userId,
+            Username: "worker.user",
+            IsOperationalUser: true,
+            IsSuperUser: false,
+            IsSystemProtectedUser: true,
             ClaimTenantId: _homeTenantId,
             ContextTenantId: isMembershipContext ? _memberTenantId : _homeTenantId,
             TenantHierarchyPath: $"/{_homeTenantId}/",
@@ -474,21 +474,21 @@ public sealed class CurrentUserServiceMembershipScopeTests
         currentUser.PermissionScopes.Should().BeEmpty();
         permissionCache
             .DidNotReceive()
-            .GetPermissionScopesAsync(adminId, Arg.Any<CancellationToken>());
+            .GetPermissionScopesAsync(userId, Arg.Any<CancellationToken>());
         if (isMembershipContext)
         {
-            currentUser.IsSystemProtectedAdmin.Should().BeFalse();
+            currentUser.IsSystemProtectedUser.Should().BeFalse();
         }
         else
         {
-            currentUser.IsSystemProtectedAdmin.Should().BeTrue();
+            currentUser.IsSystemProtectedUser.Should().BeTrue();
         }
     }
 
     [Fact]
-    public void HttpMembershipMode_SuppressesIsSystemProtectedAdmin_EvenWhenCacheReportsTrue()
+    public void HttpMembershipMode_SuppressesIsSystemProtectedUser_EvenWhenCacheReportsTrue()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var context = new DefaultHttpContext();
         context.Items[TenantContextRequestItemKeys.ValidatedTenantId] = _memberTenantId;
         context.Items[TenantContextRequestItemKeys.ValidatedContextMode] =
@@ -496,10 +496,10 @@ public sealed class CurrentUserServiceMembershipScopeTests
         context.User = new ClaimsPrincipal(
             new ClaimsIdentity(
                 [
-                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                     new Claim("tenantId", _homeTenantId.ToString()),
                     new Claim("principal_type", "user"),
-                    new Claim("admin", "true"),
+                    new Claim("operational_user", "true"),
                 ],
                 "Bearer"
             )
@@ -508,9 +508,9 @@ public sealed class CurrentUserServiceMembershipScopeTests
         var httpContextAccessor = Substitute.For<IHttpContextAccessor>();
         httpContextAccessor.HttpContext.Returns(context);
 
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
+        var permissionCache = Substitute.For<IUserPermissionCache>();
         permissionCache
-            .TryGetCachedIsSystemProtectedAdmin(adminId, out Arg.Any<bool>())
+            .TryGetCachedIsSystemProtectedUser(userId, out Arg.Any<bool>())
             .Returns(ci =>
             {
                 ci[1] = true;
@@ -525,7 +525,7 @@ public sealed class CurrentUserServiceMembershipScopeTests
         );
 
         currentUser.IsMembershipContext.Should().BeTrue();
-        currentUser.IsSystemProtectedAdmin.Should().BeFalse();
-        currentUser.IsSuperAdmin.Should().BeFalse();
+        currentUser.IsSystemProtectedUser.Should().BeFalse();
+        currentUser.IsSuperUser.Should().BeFalse();
     }
 }

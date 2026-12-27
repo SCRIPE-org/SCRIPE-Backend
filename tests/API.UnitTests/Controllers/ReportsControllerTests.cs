@@ -42,7 +42,7 @@ public sealed class ReportsControllerTests
         resourceAttr!.ResourceName.Should().Be("datatransfer");
 
         type.GetCustomAttributes<AuthorizeAttribute>(inherit: false).Should().NotBeEmpty();
-        type.GetCustomAttribute<AdminOnlyAttribute>(inherit: false).Should().NotBeNull();
+        type.GetCustomAttribute<OperationalUserOnlyAttribute>(inherit: false).Should().NotBeNull();
 
         var rateLimit = type.GetCustomAttribute<EnableRateLimitingAttribute>();
         rateLimit.Should().NotBeNull();
