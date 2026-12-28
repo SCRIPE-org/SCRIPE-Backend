@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <PackageReference Include="Bogus" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="AstraFlow.Testing" />
     <PackageReference Include="AstraFlow.Contracts" />
