@@ -91,8 +91,8 @@ public sealed class SignupSessionConcurrencyTests
         Assert.Contains("used_at =", parts[0]);
         Assert.Contains("row_version =", parts[0]);
         Assert.Contains("tenant_id", parts[1]);
-        Assert.Contains("is_deleted", parts[1]);
-        Assert.Contains("status", parts[1]);
+        Assert.Contains(" AND NOT (s.is_deleted) AND ", parts[1]);
+        Assert.Contains($" AND s.status = {(int)SignupSessionStatus.Active} AND ", parts[1]);
         Assert.Contains("used_at IS NULL", parts[1]);
         Assert.Contains("expires_at >", parts[1]);
     }
