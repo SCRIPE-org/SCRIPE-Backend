@@ -25,6 +25,7 @@ using Core.Infrastructure.Idempotency;
 using Core.Infrastructure.Persistence;
 using Core.Infrastructure.Services;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,6 +35,7 @@ using Npgsql;
 using NSubstitute;
 using Oracle.EntityFrameworkCore.Infrastructure;
 using TestCommon.Authorization;
+using TestCommon.Persistence;
 
 namespace Academy.Application.Tests.Concurrency;
 
@@ -1411,19 +1413,31 @@ public sealed class AcademySequenceAndConcurrencyTests
     {
         var raw = Environment.GetEnvironmentVariable(SqlServerConnectionVar);
         Assert.False(string.IsNullOrWhiteSpace(raw), $"{SqlServerConnectionVar} is required.");
-        var builder = new DbConnectionStringBuilder { ConnectionString = raw };
-        var server = builder.TryGetValue("Server", out var s)
-            ? s?.ToString()
-            : (builder.TryGetValue("Data Source", out var ds) ? ds?.ToString() : null);
+        var builder = new SqlConnectionStringBuilder(raw);
+        if (IsolatedLocalDb.IsMatch(builder, "Academy"))
+            return builder.ConnectionString;
+
+        var server = builder.DataSource;
+        var isLoopback =
+            server.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || (
+                server.StartsWith("localhost,", StringComparison.OrdinalIgnoreCase)
+                && ushort.TryParse(server["localhost,".Length..], out var port)
+                && port != 0
+            )
+            || (
+                server.StartsWith(@"localhost\", StringComparison.OrdinalIgnoreCase)
+                && server.Length > @"localhost\".Length
+                && server[@"localhost\".Length..]
+                    .All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')
+            );
         Assert.True(
-            !string.IsNullOrWhiteSpace(server)
-                && server.StartsWith("localhost", StringComparison.OrdinalIgnoreCase),
-            "SQL Server disposable tests must target localhost."
+            isLoopback
+                && builder.FailoverPartner.Length == 0
+                && builder.AttachDBFilename.Length == 0,
+            "SQL Server disposable tests require localhost or a dedicated Academy LocalDB target."
         );
-        var database = builder.TryGetValue("Database", out var db)
-            ? db?.ToString()
-            : (builder.TryGetValue("Initial Catalog", out var ic) ? ic?.ToString() : null);
-        AssertDisposableDatabaseName(database);
+        AssertDisposableDatabaseName(builder.InitialCatalog);
         return builder.ConnectionString;
     }
 

@@ -30,4 +30,5 @@
     <ProjectReference Include="../../src/Modules/Venue/Venue.Infrastructure/Venue.Infrastructure.csproj" />
     <ProjectReference Include="../TestCommon/TestCommon.csproj" />
   </ItemGroup>
+  <Import Project="../RetainedMigrations.targets" />
 </Project>
