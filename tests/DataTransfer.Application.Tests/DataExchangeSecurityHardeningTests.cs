@@ -164,6 +164,97 @@ public sealed class DataExchangeSecurityHardeningTests
             .ReconcileReservationLeaseAsync(leaseId, 0, Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(DataTransferJobKind.Import, true)]
+    [InlineData(DataTransferJobKind.Export, true)]
+    [InlineData(DataTransferJobKind.Import, false)]
+    [InlineData(DataTransferJobKind.Export, false)]
+    public async Task QueuedJob_WithoutOperationalActorProof_RefusesReplayAndReleasesOnlyTheOriginalLease(
+        DataTransferJobKind kind,
+        bool historical
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var dbName = Guid.NewGuid().ToString("N");
+        var actor = new HardeningCurrentUser(
+            tenantId,
+            actorId,
+            ["users.import", "users.export", "users.create", "users.update", "users.view"]
+        );
+        var snapshot = JsonSerializer
+            .SerializeToNode(DataExchangeAmbientContext.Capture(actor), WebJson)!
+            .AsObject();
+        if (historical)
+        {
+            // Before the account split, identity.user and users.* described customer records.
+            // Preserve the original wire flags in this fixture only.
+            snapshot.Remove("isOperationalUser");
+            snapshot.Remove("isSuperUser");
+            snapshot.Remove("isSystemProtectedUser");
+            snapshot["isAdmin"] = true;
+            snapshot["isSuperAdmin"] = false;
+            snapshot["isSystemProtectedAdmin"] = false;
+        }
+        else
+        {
+            snapshot["isOperationalUser"] = false;
+        }
+
+        var actorJson = snapshot.ToJsonString();
+        var leaseId = Guid.NewGuid();
+        var import = kind == DataTransferJobKind.Import;
+        var job = new DataTransferJob
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EntityKey = "identity.user",
+            Kind = kind,
+            ActorSnapshotJson = actorJson,
+            QuotaLeaseId = import ? leaseId : null,
+            QuotaResourceType = import ? "user" : null,
+            ReservedQuotaSlots = import ? 1 : 0,
+            ExpiresAtUtc = DateTime.UtcNow.AddHours(1),
+        };
+        await using var db = CreateDataTransferDb(dbName, actor);
+        db.Jobs.Add(job);
+        await db.SaveChangesAsync();
+
+        // The same GUID may resolve to an active operator. Identity must be verified first.
+        var users = Substitute.For<IUserInfoResolver>();
+        users.IsActiveUserAsync(actorId, Arg.Any<CancellationToken>()).Returns(true);
+        var provider = Substitute.For<IEntityDataExchangeProvider>();
+        provider.EntityKey.Returns(job.EntityKey);
+        var quota = Substitute.For<IQuotaCounterService>();
+        var (worker, workerDb, _) = CreateOrchestrator(
+            dbName,
+            new UnauthenticatedWorkerUser(),
+            new RecordingBlobStorage(),
+            [provider],
+            quotaCounter: quota,
+            userInfoResolver: users
+        );
+        await using var workerContext = workerDb;
+        provider.ClearReceivedCalls();
+
+        (await worker.ProcessSingleJobAsync(job.Id)).Should().BeFalse();
+        (await worker.ProcessSingleJobAsync(job.Id)).Should().BeFalse();
+        users.ReceivedCalls().Should().BeEmpty();
+        provider.ReceivedCalls().Should().BeEmpty();
+        quota.ReceivedCalls().Should().HaveCount(import ? 1 : 0);
+        if (import)
+            await quota
+                .Received(1)
+                .ReconcileReservationLeaseAsync(leaseId, 0, Arg.Any<CancellationToken>());
+
+        var persisted = await db.Jobs.AsNoTracking().SingleAsync(x => x.Id == job.Id);
+        persisted.Status.Should().Be(DataTransferJobStatus.Failed);
+        persisted.CommittedRows.Should().Be(0);
+        persisted.ActorSnapshotJson.Should().Be(actorJson);
+        persisted.EntityKey.Should().Be(job.EntityKey);
+        persisted.ExportBlobKey.Should().BeNull();
+    }
+
     [Fact]
     public async Task RevalidateQueuedActor_WhenRequiredSecurityResolversMissing_FailsClosed()
     {
@@ -1613,8 +1704,7 @@ public sealed class DataExchangeSecurityHardeningTests
 
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == _tenantId;
 
-        public bool HasRole(string role) =>
-            role.Equals("User", StringComparison.OrdinalIgnoreCase);
+        public bool HasRole(string role) => role.Equals("User", StringComparison.OrdinalIgnoreCase);
 
         public string? GetClaim(string claimType) =>
             claimType switch
