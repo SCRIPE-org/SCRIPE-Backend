@@ -23,7 +23,7 @@ public partial class CustomerAccountRepository
         : base(context) { }
 
     /// <summary>
-    /// Retrieves a tracked user and tenant by username or email, bypassing ambient tenant filters for login flows.
+    /// Retrieves a tracked customer account and tenant by username or email, bypassing ambient tenant filters for login flows.
     /// </summary>
     public async Task<CustomerAccount?> GetByUsernameOrEmailAsync(
         string identifier,
@@ -48,7 +48,7 @@ public partial class CustomerAccountRepository
     }
 
     /// <summary>
-    /// Retrieves a user by email without tracking, optionally scoped to a specific tenant.
+    /// Retrieves a customer account by email without tracking, optionally scoped to a specific tenant.
     /// </summary>
     public async Task<CustomerAccount?> GetByEmailAsync(
         string email,
@@ -143,7 +143,7 @@ public partial class CustomerAccountRepository
     }
 
     /// <summary>
-    /// Retrieves a user by phone number without tracking, bypassing ambient tenant filters.
+    /// Retrieves a customer account by phone number without tracking, bypassing ambient tenant filters.
     /// </summary>
     public async Task<CustomerAccount?> GetByPhoneAsync(
         string phone,
@@ -157,7 +157,7 @@ public partial class CustomerAccountRepository
     }
 
     /// <summary>
-    /// Retrieves a user by phone number without tracking (alias for <see cref="GetByPhoneAsync"/>).
+    /// Retrieves a customer account by phone number without tracking (alias for <see cref="GetByPhoneAsync"/>).
     /// </summary>
     public Task<CustomerAccount?> GetByPhoneNumberAsync(
         string phoneNumber,
@@ -168,7 +168,7 @@ public partial class CustomerAccountRepository
     }
 
     /// <summary>
-    /// Checks whether a username is already registered across all tenants, optionally excluding a user ID.
+    /// Checks whether a username is already registered across all tenants, optionally excluding a customer account ID.
     /// </summary>
     public async Task<bool> UsernameExistsAsync(
         string username,
@@ -189,7 +189,7 @@ public partial class CustomerAccountRepository
     }
 
     /// <summary>
-    /// Checks whether an email address is already registered across all tenants, optionally excluding a user ID.
+    /// Checks whether an email address is already registered across all tenants, optionally excluding a customer account ID.
     /// </summary>
     public async Task<bool> EmailExistsAsync(
         string email,
@@ -212,7 +212,7 @@ public partial class CustomerAccountRepository
     }
 
     /// <summary>
-    /// Counts users matching the optional status and tenant-scope filters without loading entities.
+    /// Counts customer accounts matching the optional status and tenant-scope filters without loading entities.
     /// </summary>
     public async Task<int> CountAsync(
         bool? isActive = null,

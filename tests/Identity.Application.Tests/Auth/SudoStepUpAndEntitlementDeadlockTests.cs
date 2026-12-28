@@ -449,9 +449,9 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             .IsSuccess.Should()
             .BeTrue();
 
-        // Passwordless SSO end-user
+        // Passwordless SSO customer account
         var customerAccountId = Guid.NewGuid();
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = customerAccountId,
             TenantId = tenantId,
@@ -463,7 +463,9 @@ public sealed class SudoStepUpAndEntitlementDeadlockTests
             TwoFactorSecret = "USEC",
         };
         var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
-        customerAccountRepo.GetByIdTrackedWithTenantAsync(customerAccountId, Arg.Any<CancellationToken>()).Returns(user);
+        customerAccountRepo
+            .GetByIdTrackedWithTenantAsync(customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
         currentUser.Id.Returns(customerAccountId);
         tfa.VerifyCode("USEC", "654321").Returns(true);
         tfa.HashCode("654321").Returns("UH-1");

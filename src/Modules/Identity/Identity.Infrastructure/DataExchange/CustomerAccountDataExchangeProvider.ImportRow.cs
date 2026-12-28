@@ -98,9 +98,9 @@ public sealed partial class CustomerAccountDataExchangeProvider
             existing = foundById;
         else if (
             username is not null
-            && byUsername.TryGetValue(username.ToLowerInvariant(), out var foundByUser)
+            && byUsername.TryGetValue(username.ToLowerInvariant(), out var foundByUsername)
         )
-            existing = foundByUser;
+            existing = foundByUsername;
         else if (email is not null && byEmail.TryGetValue(email, out var foundByEmail))
             existing = foundByEmail;
 

@@ -7,7 +7,7 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.CustomerAccount;
 
 /// <summary>
-/// Command payload record used to execute state changes for updating a user.
+/// Command payload record used to execute state changes for updating a customer account.
 /// </summary>
 public sealed record UpdateCustomerAccountCommand(
     string Id,
@@ -25,10 +25,10 @@ public sealed record UpdateCustomerAccountCommand(
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets or sets the optimistic concurrency token for the user record.</summary>
+    /// <summary>Gets or sets the optimistic concurrency token for the customer account record.</summary>
     public byte[]? RowVersion { get; set; }
 
-    /// <summary>Gets the cache key prefixes invalidated when a user is updated.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when a customer account is updated.</summary>
     public string[] CachePrefixesToInvalidate => ["CustomerAccount:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>

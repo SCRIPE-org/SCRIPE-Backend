@@ -492,10 +492,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         hasher.Verify("Owner#Pass123", "owner-hash").Returns(true);
         var expectedTokens = new TokenResponse("jwt", "rt", DateTime.UtcNow.AddMinutes(30));
         sessionIssuer
-            .IssueUserSessionAsync(
-                Arg.Any<UserSessionIssueRequest>(),
-                Arg.Any<CancellationToken>()
-            )
+            .IssueUserSessionAsync(Arg.Any<UserSessionIssueRequest>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(new SessionIssueResult(expectedTokens, null, null, false)));
 
         var ownerNormalRes = await handler.Handle(
@@ -541,13 +538,13 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
 
-        var userRepo = Substitute.For<ICustomerAccountRepository>();
-        userRepo
+        var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
+        customerAccountRepo
             .GetByUsernameOrEmailAsync("ghost", Arg.Any<CancellationToken>())
             .Returns((CustomerAccountEntity?)null);
 
-        var userLoginHandler = new CustomerAccountLoginCommandHandler(
-            userRepo,
+        var customerAccountLoginHandler = new CustomerAccountLoginCommandHandler(
+            customerAccountRepo,
             Substitute.For<IRefreshTokenRepository>(),
             hasher,
             Substitute.For<IJwtService>(),
@@ -560,7 +557,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             )
         );
 
-        var ghostRes = await userLoginHandler.Handle(
+        var ghostRes = await customerAccountLoginHandler.Handle(
             new CustomerAccountLoginCommand("ghost", "AnyPass#1", null, "127.0.0.1"),
             CancellationToken.None
         );
@@ -570,7 +567,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             .Received(1)
             .Verify("AnyPass#1", ConstantTimePasswordVerificationHelper.DummyPasswordHash);
 
-        var ssoUser = new CustomerAccountEntity
+        var ssoCustomerAccount = new CustomerAccountEntity
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -593,10 +590,10 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
                 },
             },
         };
-        userRepo
+        customerAccountRepo
             .GetByUsernameOrEmailAsync("member1", Arg.Any<CancellationToken>())
-            .Returns(ssoUser);
-        var ssoLoginRes = await userLoginHandler.Handle(
+            .Returns(ssoCustomerAccount);
+        var ssoLoginRes = await customerAccountLoginHandler.Handle(
             new CustomerAccountLoginCommand("member1", "AnyPass#1", null, "127.0.0.1"),
             CancellationToken.None
         );
@@ -605,15 +602,15 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
 
         // User forced password change must also refuse when SsoOnly is active.
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(ssoUser.Id);
+        currentUser.Id.Returns(ssoCustomerAccount.Id);
         currentUser.IsImpersonating.Returns(false);
-        userRepo
-            .GetByIdTrackedWithTenantAsync(ssoUser.Id, Arg.Any<CancellationToken>())
-            .Returns(ssoUser);
+        customerAccountRepo
+            .GetByIdTrackedWithTenantAsync(ssoCustomerAccount.Id, Arg.Any<CancellationToken>())
+            .Returns(ssoCustomerAccount);
 
-        var forceUserChange = new ForceCustomerAccountChangePasswordCommandHandler(
+        var forceCustomerAccountChange = new ForceCustomerAccountChangePasswordCommandHandler(
             currentUser,
-            userRepo,
+            customerAccountRepo,
             hasher,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
@@ -621,7 +618,7 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             Substitute.For<ISessionIssuerService>(),
             l
         );
-        var forceRes = await forceUserChange.Handle(
+        var forceRes = await forceCustomerAccountChange.Handle(
             new ForceCustomerAccountChangePasswordCommand(
                 "NewPass!1234",
                 "NewPass!1234",

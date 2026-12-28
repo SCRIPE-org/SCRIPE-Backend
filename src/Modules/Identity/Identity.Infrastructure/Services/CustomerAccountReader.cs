@@ -8,7 +8,7 @@ namespace Identity.Infrastructure.Services;
 /// <summary>
 /// Default <see cref="ICustomerAccountReader"/>: delegates to <see cref="ICustomerAccountRepository"/>,
 /// which is already tenant-filtered at the DbContext level. The explicit
-/// <c>user.TenantId != tenantId</c> check below is defense in depth — the loaded row's
+/// <c>account.TenantId != tenantId</c> check below is defense in depth — the loaded row's
 /// tenant is verified rather than trusted as the only authorization, so a caller-supplied
 /// <paramref name="tenantId"/>/<c>userId</c> mismatch can never appear valid even if the
 /// ambient query filter were ever bypassed.

@@ -195,7 +195,7 @@ public sealed class ExternalAccountLinkingTests
         var idpTenantId = Guid.NewGuid();
         var idpId = Guid.NewGuid();
 
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = userId,
             Username = "athlete",
@@ -213,7 +213,9 @@ public sealed class ExternalAccountLinkingTests
         };
 
         _idpRepo.GetByIdAsync(idpId, Arg.Any<CancellationToken>()).Returns(idp);
-        _customerAccountRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepo
+            .GetByIdAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
 
         var handler = new LinkCustomerAccountExternalAccountCommandHandler(
             _externalLoginRepo,
@@ -248,7 +250,7 @@ public sealed class ExternalAccountLinkingTests
         var tenantId = Guid.NewGuid();
         var idpId = Guid.NewGuid();
 
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = userId,
             Username = "athlete",
@@ -266,7 +268,9 @@ public sealed class ExternalAccountLinkingTests
         };
 
         _idpRepo.GetByIdAsync(idpId, Arg.Any<CancellationToken>()).Returns(idp);
-        _customerAccountRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepo
+            .GetByIdAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
         _externalLoginRepo
             .GetByProviderAsync("Academy Azure AD", "azure-sub-789", Arg.Any<CancellationToken>())
             .Returns((ExternalLogin?)null);

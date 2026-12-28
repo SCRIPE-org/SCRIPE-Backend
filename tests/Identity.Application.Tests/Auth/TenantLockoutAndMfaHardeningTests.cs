@@ -289,12 +289,45 @@ public sealed class TenantLockoutAndMfaHardeningTests
     }
 
     [Fact]
-    public async Task UserLogin_ShouldIssuePending2FATicket_EnforceTenantLockout_AndLogLoginAttempts()
+    public async Task CustomerAccountLockoutAuditIdentifiesTheCustomerSubject()
+    {
+        var customerAccount = new CustomerAccount
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            Username = "member1",
+        };
+
+        await AccountLockoutRecordingHelper.RecordCustomerAccountFailureAsync(
+            customerAccount,
+            "Invalid verification code",
+            null,
+            _uow,
+            _audit,
+            fallbackMaxAttempts: 1
+        );
+
+        await _audit
+            .Received(1)
+            .LogSecurityEventAsync(
+                Core.Domain.Entities.AuditEventTypes.AccountLocked,
+                Arg.Is<string>(details =>
+                    details.StartsWith(
+                        "Customer account 'member1' locked",
+                        StringComparison.Ordinal
+                    )
+                ),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Fact]
+    public async Task CustomerAccountLogin_ShouldIssuePending2FATicket_EnforceTenantLockout_AndLogLoginAttempts()
     {
         _l[Arg.Any<string>(), Arg.Any<object[]>()].Returns(c => (string)c[0]);
         _l[Arg.Any<string>()].Returns(c => (string)c[0]);
         var tenantId = Guid.NewGuid();
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             Username = "member1",
@@ -306,7 +339,9 @@ public sealed class TenantLockoutAndMfaHardeningTests
             IsTwoFactorEnabled = true,
             Tenant = new Tenant { Id = tenantId, IsActive = true },
         };
-        _customerAccountRepo.GetByUsernameOrEmailAsync("member1", Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepo
+            .GetByUsernameOrEmailAsync("member1", Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
         _hasher.Verify("bad", "uh").Returns(false);
         _hasher.Verify("good", "uh").Returns(true);
 
@@ -327,7 +362,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
         var tickets = Substitute.For<ITwoFactorPendingTicketService>();
         tickets
             .IssueForCustomerAccountAsync(
-                user.Id,
+                customerAccount.Id,
                 "customer_account:login",
                 true,
                 Arg.Any<CancellationToken>()
@@ -373,7 +408,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
         );
         fail1.IsFailure.Should().BeTrue();
         fail2.IsFailure.Should().BeTrue();
-        user.LockoutEnd.Should().NotBeNull();
+        customerAccount.LockoutEnd.Should().NotBeNull();
         await _audit
             .Received()
             .LogLoginAttemptAsync(
