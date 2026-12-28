@@ -205,7 +205,7 @@ public partial class UserRepository
     }
 
     /// <summary>
-    /// Counts platform super-useristrators bypassing ambient tenant filters.
+    /// Counts platform super users bypassing ambient tenant filters.
     /// </summary>
     public async Task<int> CountSystemUsersAsync(CancellationToken ct = default)
     {

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Default super-useristrator provisioning and system tenant domain synchronization.
+/// Default super user provisioning and system tenant domain synchronization.
 /// </summary>
 public static partial class RoleAndUserSeeder
 {

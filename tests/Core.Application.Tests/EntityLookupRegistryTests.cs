@@ -147,7 +147,7 @@ public class EntityLookupRegistryTests
     [Fact]
     public async Task Holding_an_unrelated_module_permission_does_not_grant_the_lookup()
     {
-        // The property in one test: useristering custom fields must not confer the ability to
+        // The property in one test: managing custom fields must not confer the ability to
         // enumerate staff. A registry that checked "any permission", or that checked the CALLING
         // module's resource instead of the TARGET's, would pass every other test and fail here.
         _currentUser.HasPermission("custom-fields.manage").Returns(true);
