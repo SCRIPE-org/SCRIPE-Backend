@@ -19,6 +19,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using TestCommon.Persistence;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
 using Venue.Application.Commands;
@@ -3082,8 +3083,35 @@ public sealed class VenueSqlServerAcceptanceTests
 
             await using (var migrationContext = CreateContext(connectionString, tenantId, actorId))
             {
-                await migrationContext.Database.MigrateAsync("20261007193640_FixVenueIssues");
-                await migrationContext.Database.MigrateAsync();
+                var transfer =
+                    new global::Venue.Infrastructure.Migrations.SqlServer.AlignVenueSqlServerModuleSchema();
+                await using var transaction =
+                    await migrationContext.Database.BeginTransactionAsync();
+                await RetainedSqlServerOperation.ApplyAsync(
+                    migrationContext,
+                    transfer,
+                    reverse: true
+                );
+                var resourceInOriginalSchema = await migrationContext
+                    .Database.SqlQuery<Guid>(
+                        $"SELECT [Id] AS [Value] FROM [dbo].[SchedulableResources] WHERE [Id] = {resourceId} AND [TenantId] = {tenantId}"
+                    )
+                    .SingleAsync();
+                Assert.Equal(resourceId, resourceInOriginalSchema);
+
+                await RetainedSqlServerOperation.ApplyAsync(
+                    migrationContext,
+                    transfer,
+                    reverse: false
+                );
+                Assert.True(
+                    await migrationContext
+                        .SchedulableResources.AsNoTracking()
+                        .AnyAsync(resource =>
+                            resource.TenantId == tenantId && resource.Id == resourceId
+                        )
+                );
+                await transaction.RollbackAsync();
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);

@@ -32,4 +32,7 @@
     <ProjectReference Include="../../src/Modules/CatalogPricing/CatalogPricing.Infrastructure/CatalogPricing.Infrastructure.csproj" />
     <ProjectReference Include="../TestCommon/TestCommon.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Fixtures/IsolatedLocalDb.cs" Link="Fixtures/IsolatedLocalDb.cs" />
+  </ItemGroup>
 </Project>
