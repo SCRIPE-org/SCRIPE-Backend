@@ -25,8 +25,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NSubstitute;
 using Oracle.EntityFrameworkCore.Infrastructure;
 
 namespace Core.Application.Tests.Ecosystem;
@@ -471,9 +472,10 @@ public sealed class AstraFlow16PackageEcosystemIntegrationTests
     public void AstraFlowDiagnosticsAndOpenTelemetry_GeneratesReportsAndConfiguresTelemetry()
     {
         var services = new ServiceCollection();
-        services.AddSingleton<Microsoft.Extensions.Logging.ILoggerFactory>(
-            NullLoggerFactory.Instance
-        );
+        var factory = Substitute.For<ILoggerFactory>();
+        var logger = Substitute.For<ILogger>();
+        factory.CreateLogger("AstraFlow.Diagnostics").Returns(logger);
+        services.AddSingleton(factory);
         services.AddAstraFlowMediator(typeof(ApplicationServiceExtensions));
         services.AddScoped<
             IRequestHandler<EcosystemPingQuery, string>,
@@ -513,6 +515,15 @@ public sealed class AstraFlow16PackageEcosystemIntegrationTests
         AstraFlowStartupDiagnostics.RunAndLog(
             provider,
             new ScripeAstraFlowDiagnosticsOptions { ThrowOnErrors = true }
+        );
+
+        var expectedVersion = GetPinnedPackageVersion("AstraFlow.Diagnostics");
+        Assert.Contains(logger.ReceivedCalls(), call =>
+            call.GetMethodInfo().Name == nameof(ILogger.Log)
+            && call.GetArguments()[2]
+                ?.ToString()
+                ?.StartsWith($"AstraFlow Diagnostics ({expectedVersion})", StringComparison.Ordinal)
+                == true
         );
     }
 

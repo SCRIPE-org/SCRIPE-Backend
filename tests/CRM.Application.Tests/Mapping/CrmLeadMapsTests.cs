@@ -11,7 +11,7 @@ using Xunit;
 namespace CRM.Application.Tests.Mapping;
 
 /// <summary>
-/// Comprehensive test suite for AstraFlow 2.4.7 compile-time source-generated mapping
+/// Comprehensive test suite for AstraFlow compile-time source-generated mapping
 /// and AstraFlow.Security field-level classification in CRM.Application.
 /// </summary>
 public class CrmLeadMapsTests

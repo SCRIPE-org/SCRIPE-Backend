@@ -24,7 +24,7 @@ namespace Core.Application;
 
 /// <summary>
 /// Extension methods for registering Core.Application services.
-/// Uses AstraFlow 2.4.7 mediator registration with active assembly markers,
+/// Uses AstraFlow mediator registration with active assembly markers,
 /// explicit pipeline configuration, convention mapping profiles, and generated mapper metadata.
 /// </summary>
 public static class ApplicationServiceExtensions
@@ -72,7 +72,7 @@ public static class ApplicationServiceExtensions
             OperationalScopeCacheStampService
         >();
 
-        // ── AstraFlow Mediator 2.4.7 (generated registrations, explicit pipeline) ──
+        // ── AstraFlow Mediator (generated registrations, explicit pipeline) ──
         // ORDERING IS SECURITY-CRITICAL. Post-handler unwinds in reverse.
         // DO NOT reorder without a full security review.
         var generatedMediatorRegistrarAssembly = handlerAssemblyMarkerTypes
@@ -151,7 +151,7 @@ public static class ApplicationServiceExtensions
             );
         }
 
-        // ── Notification publish strategy (AstraFlow 2.4.7+ concurrency safety) ───
+        // ── Notification publish strategy (AstraFlow concurrency safety) ───
         // Sequential strategy is mandatory to eliminate EF Core DbContext thread-safety races
         // when multiple handlers in the same request scope access scoped repositories.
         // Continue failure policy: all handlers run even if one fails.
@@ -194,7 +194,7 @@ public static class ApplicationServiceExtensions
             sp.GetRequiredService<SecureIdEncryptResolver>()
         );
 
-        // Register the base mapper before convention mapping profiles, as required by AstraFlow 2.4.7.
+        // Register the base mapper before convention mapping profiles, as required by AstraFlow.
         services.AddAstraFlowMapper(handlerAssemblyMarkerTypes);
 
         services.AddAstraFlowConventionMapping(
@@ -256,7 +256,7 @@ public static class ApplicationServiceExtensions
             );
         }
 
-        // ── AstraFlow Diagnostics (2.4.7) ──────────────────────────────────────
+        // ── AstraFlow Diagnostics ──────────────────────────────────────
         var diagnosticsOptions = configuration
             ?.GetSection(ScripeAstraFlowDiagnosticsOptions.SectionName)
             .Get<ScripeAstraFlowDiagnosticsOptions>()

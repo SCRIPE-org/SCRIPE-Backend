@@ -61,7 +61,7 @@ public sealed class ContactRoleListDto
 }
 
 /// <summary>
-/// Compile-time source-generated mapper for <see cref="ContactRole"/> using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated mapper for <see cref="ContactRole"/> using AstraFlow Roslyn generator.
 /// </summary>
 public static partial class ContactRoleMaps
 {

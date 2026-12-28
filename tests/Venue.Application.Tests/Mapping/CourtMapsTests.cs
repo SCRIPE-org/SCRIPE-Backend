@@ -96,7 +96,7 @@ public class CourtMapsTests
     [Fact]
     public void ToClusterDto_ShouldMapCollectionProjections_AccuratelyWithZeroReflection()
     {
-        // Arrange - AstraFlow 2.4.7 collection mapping test
+        // Arrange - AstraFlow collection mapping test
         var clusterId = Guid.NewGuid();
         var court1Id = Guid.NewGuid();
         var court2Id = Guid.NewGuid();

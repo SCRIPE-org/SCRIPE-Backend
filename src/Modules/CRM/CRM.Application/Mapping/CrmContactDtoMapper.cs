@@ -8,7 +8,7 @@ namespace CRM.Application.Mapping;
 
 /// <summary>
 /// Maps <see cref="CrmPersonContactRef"/> entities to <see cref="CrmContactDto"/> projections
-/// via AstraFlow 2.4.7 compile-time <see cref="ToDtoProjection"/>.
+/// via AstraFlow compile-time <see cref="ToDtoProjection"/>.
 /// </summary>
 public static partial class CrmContactDtoMapper
 {
