@@ -9,7 +9,7 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Repository for <see cref="SignupSession"/> — ephemeral signup sessions.
 ///
-/// AtomicConsumeAsync is implemented as a raw parameterized SQL UPDATE
+/// AtomicConsumeAsync uses a single conditional update
 /// to guarantee single-use without a read-then-update TOCTOU race
 /// across all three database providers (G16).
 /// </summary>
@@ -164,7 +164,7 @@ public class SignupSessionRepository : ISignupSessionRepository
     /// Executes:
     ///   UPDATE SignupSessions
     ///   SET Status = Consumed, UsedAt = UTC_NOW
-    ///   WHERE Ref = @ref AND Status = Active AND UsedAt IS NULL AND ExpiresAt > UTC_NOW
+    ///   WHERE IsDeleted = false AND Ref = @ref AND Status = Active AND UsedAt IS NULL AND ExpiresAt > UTC_NOW
     ///
     /// Uses EF Core ExecuteUpdateAsync (EF 7+) which translates to a provider-native single-round-trip UPDATE.
     /// Returns the consumed session if exactly 1 row was affected, null otherwise.
@@ -181,15 +181,23 @@ public class SignupSessionRepository : ISignupSessionRepository
         var now = DateTime.UtcNow;
         var rowsAffected = await _db
             .SignupSessions.Where(s =>
-                s.Ref == sessionRef
+                !s.IsDeleted
+                && s.Ref == sessionRef
                 && s.Status == SignupSessionStatus.Active
                 && s.UsedAt == null
                 && s.ExpiresAt > now
             )
             .ExecuteUpdateAsync(
-                s =>
-                    s.SetProperty(x => x.Status, SignupSessionStatus.Consumed)
-                        .SetProperty(x => x.UsedAt, now),
+                setters =>
+                {
+                    setters
+                        .SetProperty(x => x.Status, SignupSessionStatus.Consumed)
+                        .SetProperty(x => x.UsedAt, now);
+
+                    // ExecuteUpdate bypasses SaveChanges. The other providers rotate in the database.
+                    if (_db.Database.IsNpgsql())
+                        setters.SetProperty(x => x.RowVersion, Guid.NewGuid().ToByteArray());
+                },
                 ct
             );
 
@@ -199,6 +207,6 @@ public class SignupSessionRepository : ISignupSessionRepository
         // Re-fetch the consumed row for the caller to extract TenantId etc.
         return await _db
             .SignupSessions.AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Ref == sessionRef, ct);
+            .FirstOrDefaultAsync(s => !s.IsDeleted && s.Ref == sessionRef, ct);
     }
 }
