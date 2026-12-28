@@ -52,11 +52,12 @@ public static class AstraFlowStartupDiagnostics
 
         // ── Summary banner ────────────────────────────────────────────────
         logger.LogInformation(
-            "AstraFlow Diagnostics (2.4.7) — "
+            "AstraFlow Diagnostics ({Version}) — "
                 + "Handlers: {Handlers} | NotificationHandlers: {NotificationHandlers} | "
                 + "Behaviors: {Behaviors} | MappingRules: {MappingRules} | "
                 + "MappingPlans: {MappingPlans} | Projections: {Projections} | "
                 + "Findings: {Total} (Warn: {Warnings}, Error: {Errors})",
+            typeof(IAstraFlowDiagnosticsReporter).Assembly.GetName().Version?.ToString(3),
             summary.RequestHandlerCount,
             summary.NotificationHandlerCount,
             summary.PipelineBehaviorCount,
