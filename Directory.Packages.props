@@ -26,7 +26,7 @@
 
     <!-- Shared Infrastructure Package (Directory.Build.props) -->
     <PackageVersion Include="Microsoft.Bcl.Memory" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
 
     <!-- Third-Party Packages Catalog -->
     <PackageVersion Include="Ardalis.Specification" Version="10.0.0" />
