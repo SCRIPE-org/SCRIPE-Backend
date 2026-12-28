@@ -13,7 +13,7 @@ using Microsoft.Extensions.Caching.Distributed;
 namespace Identity.Application.Commands.CustomerAccount;
 
 /// <summary>
-/// Handles authenticated self-service password rotation for an end-user, enforcing current password,
+/// Handles authenticated self-service password rotation for a customer account, enforcing current password,
 /// optional 2FA/backup code with replay and lockout guards, and in-place session rotation.
 /// </summary>
 public sealed class ChangeCustomerAccountPasswordCommandHandler
@@ -112,7 +112,10 @@ public sealed class ChangeCustomerAccountPasswordCommandHandler
             ct
         );
 
-        var customerAccount = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(customerAccountId, ct);
+        var customerAccount = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(
+            customerAccountId,
+            ct
+        );
         if (customerAccount is null || customerAccount.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
 

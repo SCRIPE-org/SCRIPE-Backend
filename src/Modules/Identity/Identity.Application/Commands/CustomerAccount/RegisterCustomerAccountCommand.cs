@@ -9,7 +9,7 @@ using Identity.Application.DTOs.Auth;
 namespace Identity.Application.Commands.CustomerAccount;
 
 /// <summary>
-/// Register user (client) command.
+/// Registers a customer account.
 /// </summary>
 public sealed record RegisterCustomerAccountCommand(
     string Username,
@@ -28,7 +28,7 @@ public sealed record RegisterCustomerAccountCommand(
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when a new user registers.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when a customer account is registered.</summary>
     public string[] CachePrefixesToInvalidate => ["CustomerAccount:", "Auth:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>

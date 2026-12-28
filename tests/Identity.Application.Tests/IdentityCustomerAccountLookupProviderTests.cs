@@ -45,7 +45,7 @@ public class IdentityCustomerAccountLookupProviderTests
     private static readonly EntityLookupScope Scope = EntityLookupScope.ForTenants([TenantId]);
     private const string CustomerAccountResource = "customer-accounts";
 
-    private readonly ICustomerAccountRepository _users =
+    private readonly ICustomerAccountRepository _customerAccounts =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IRestrictedFieldsResolver _restrictedFields =
         Substitute.For<IRestrictedFieldsResolver>();
@@ -57,7 +57,8 @@ public class IdentityCustomerAccountLookupProviderTests
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
     }
 
-    private IdentityCustomerAccountLookupProvider Provider() => new(_users, _restrictedFields);
+    private IdentityCustomerAccountLookupProvider Provider() =>
+        new(_customerAccounts, _restrictedFields);
 
     private void Restrict(params string[] fields) =>
         _restrictedFields
@@ -66,7 +67,7 @@ public class IdentityCustomerAccountLookupProviderTests
                 Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase))
             );
 
-    private static CustomerAccount MakeUser(
+    private static CustomerAccount MakeCustomerAccount(
         string? first,
         string? last,
         string username = "auser"
@@ -82,7 +83,7 @@ public class IdentityCustomerAccountLookupProviderTests
         };
 
     private void Paged(params CustomerAccount[] items) =>
-        _users
+        _customerAccounts
             .GetLookupPagedAsync(
                 Arg.Any<int>(),
                 Arg.Any<int>(),
@@ -102,7 +103,7 @@ public class IdentityCustomerAccountLookupProviderTests
     )
     {
         Restrict(field);
-        Paged(MakeUser("Protected", "User"));
+        Paged(MakeCustomerAccount("Protected", "User"));
 
         var page = await Provider()
             .SearchAsync(
@@ -118,7 +119,7 @@ public class IdentityCustomerAccountLookupProviderTests
 
         page.Items.Should().BeEmpty();
         page.TotalCount.Should().Be(0);
-        await _users
+        await _customerAccounts
             .DidNotReceive()
             .GetLookupPagedAsync(
                 Arg.Any<int>(),
@@ -133,25 +134,25 @@ public class IdentityCustomerAccountLookupProviderTests
     public async Task Resolve_does_not_return_a_label_when_a_projected_user_field_is_restricted()
     {
         Restrict(nameof(CustomerAccount.FirstName));
-        var user = MakeUser("Protected", "User");
-        _users
+        var customerAccount = MakeCustomerAccount("Protected", "User");
+        _customerAccounts
             .GetLookupByIdAsync(
-                user.Id,
+                customerAccount.Id,
                 Arg.Any<IReadOnlyList<Guid>?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(user);
+            .Returns(customerAccount);
 
         var row = await Provider()
             .ResolveAsync(
                 IdentityCustomerAccountLookupProvider.CustomerAccountKey,
-                user.Id,
+                customerAccount.Id,
                 Scope,
                 default
             );
 
         row.Should().BeNull();
-        await _users
+        await _customerAccounts
             .DidNotReceive()
             .GetLookupByIdAsync(
                 Arg.Any<Guid>(),
@@ -173,7 +174,7 @@ public class IdentityCustomerAccountLookupProviderTests
     [Fact]
     public async Task It_reads_through_the_repository_the_users_list_screen_uses()
     {
-        Paged(MakeUser("Sara", "Nabil"));
+        Paged(MakeCustomerAccount("Sara", "Nabil"));
 
         await Provider()
             .SearchAsync(
@@ -187,7 +188,7 @@ public class IdentityCustomerAccountLookupProviderTests
                 default
             );
 
-        await _users
+        await _customerAccounts
             .Received(1)
             .GetLookupPagedAsync(
                 2,
@@ -205,7 +206,7 @@ public class IdentityCustomerAccountLookupProviderTests
         // would make an existing reference unresolvable rather than merely dormant, which is the
         // difference between "this person has left" and "this record is broken". IsActive on the
         // projection carries that state instead.
-        Paged(MakeUser("Sara", "Nabil"));
+        Paged(MakeCustomerAccount("Sara", "Nabil"));
 
         await Provider()
             .SearchAsync(
@@ -219,7 +220,7 @@ public class IdentityCustomerAccountLookupProviderTests
                 default
             );
 
-        await _users
+        await _customerAccounts
             .Received(1)
             .GetLookupPagedAsync(
                 Arg.Any<int>(),
@@ -235,7 +236,7 @@ public class IdentityCustomerAccountLookupProviderTests
     {
         // The repository-level scope protects count and page boundaries. The registry rejects a
         // contradictory out-of-scope page rather than returning its untrusted count.
-        Paged(MakeUser("Sara", "Nabil"));
+        Paged(MakeCustomerAccount("Sara", "Nabil"));
 
         await Provider()
             .SearchAsync(
@@ -249,7 +250,7 @@ public class IdentityCustomerAccountLookupProviderTests
                 default
             );
 
-        await _users
+        await _customerAccounts
             .Received(1)
             .GetLookupPagedAsync(
                 Arg.Any<int>(),
@@ -267,7 +268,7 @@ public class IdentityCustomerAccountLookupProviderTests
     {
         // Null is the registry's platform-wide scope token. Users are tenant-owned and cannot be
         // returned from platform scope; the owning repository interprets this as an empty lookup.
-        Paged(MakeUser("Sara", "Nabil"));
+        Paged(MakeCustomerAccount("Sara", "Nabil"));
 
         await Provider()
             .SearchAsync(
@@ -281,7 +282,7 @@ public class IdentityCustomerAccountLookupProviderTests
                 default
             );
 
-        await _users
+        await _customerAccounts
             .Received(1)
             .GetLookupPagedAsync(
                 Arg.Any<int>(),
@@ -299,7 +300,7 @@ public class IdentityCustomerAccountLookupProviderTests
         // still reported rather than hardcoded, because what the registry checks is the row's REAL
         // owner against the caller's tenant list. Hardcoding "not platform-owned" would stop being
         // true the day this provider grows a second key.
-        Paged(MakeUser("Sara", "Nabil"));
+        Paged(MakeCustomerAccount("Sara", "Nabil"));
 
         var page = await Provider()
             .SearchAsync(
@@ -319,19 +320,19 @@ public class IdentityCustomerAccountLookupProviderTests
     [Fact]
     public async Task Resolve_reports_the_tenant_that_owns_the_row_too()
     {
-        var user = MakeUser("Sara", "Nabil");
-        _users
+        var customerAccount = MakeCustomerAccount("Sara", "Nabil");
+        _customerAccounts
             .GetLookupByIdAsync(
-                user.Id,
+                customerAccount.Id,
                 Arg.Any<IReadOnlyList<Guid>?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(user);
+            .Returns(customerAccount);
 
         var row = await Provider()
             .ResolveAsync(
                 IdentityCustomerAccountLookupProvider.CustomerAccountKey,
-                user.Id,
+                customerAccount.Id,
                 Scope,
                 default
             );
@@ -342,27 +343,27 @@ public class IdentityCustomerAccountLookupProviderTests
     [Fact]
     public async Task Resolve_reads_through_the_same_repository_and_projects_the_same_shape()
     {
-        var user = MakeUser("Sara", "Nabil", "snabil");
-        _users
+        var customerAccount = MakeCustomerAccount("Sara", "Nabil", "snabil");
+        _customerAccounts
             .GetLookupByIdAsync(
-                user.Id,
+                customerAccount.Id,
                 Arg.Any<IReadOnlyList<Guid>?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(user);
+            .Returns(customerAccount);
 
         var item = await Provider()
             .ResolveAsync(
                 IdentityCustomerAccountLookupProvider.CustomerAccountKey,
-                user.Id,
+                customerAccount.Id,
                 Scope,
                 default
             );
 
-        await _users
+        await _customerAccounts
             .Received(1)
             .GetLookupByIdAsync(
-                user.Id,
+                customerAccount.Id,
                 Arg.Any<IReadOnlyList<Guid>?>(),
                 Arg.Any<CancellationToken>()
             );
@@ -374,7 +375,7 @@ public class IdentityCustomerAccountLookupProviderTests
     [Fact]
     public async Task Resolve_returns_null_when_the_repository_does_not_return_the_row()
     {
-        _users
+        _customerAccounts
             .GetLookupByIdAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<IReadOnlyList<Guid>?>(),
@@ -402,7 +403,7 @@ public class IdentityCustomerAccountLookupProviderTests
         var item = await Provider().ResolveAsync("identity.user", Guid.NewGuid(), Scope, default);
 
         item.Should().BeNull();
-        await _users
+        await _customerAccounts
             .DidNotReceive()
             .GetLookupByIdAsync(
                 Arg.Any<Guid>(),
@@ -416,20 +417,20 @@ public class IdentityCustomerAccountLookupProviderTests
     {
         // The secondary line is the username, which disambiguates without publishing a contact
         // address to every holder of customer-accounts.view.
-        var user = MakeUser("Sara", "Nabil", "snabil");
-        user.Email = "sara.nabil@example.test";
-        _users
+        var customerAccount = MakeCustomerAccount("Sara", "Nabil", "snabil");
+        customerAccount.Email = "sara.nabil@example.test";
+        _customerAccounts
             .GetLookupByIdAsync(
-                user.Id,
+                customerAccount.Id,
                 Arg.Any<IReadOnlyList<Guid>?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(user);
+            .Returns(customerAccount);
 
         var item = await Provider()
             .ResolveAsync(
                 IdentityCustomerAccountLookupProvider.CustomerAccountKey,
-                user.Id,
+                customerAccount.Id,
                 Scope,
                 default
             );
@@ -443,19 +444,19 @@ public class IdentityCustomerAccountLookupProviderTests
     {
         // Unlike the staff and contact providers, which go straight to the id: a username is
         // non-nullable and is what the person logs in with, so it is a strictly better last resort.
-        var user = MakeUser("", "   ", "snabil");
-        _users
+        var customerAccount = MakeCustomerAccount("", "   ", "snabil");
+        _customerAccounts
             .GetLookupByIdAsync(
-                user.Id,
+                customerAccount.Id,
                 Arg.Any<IReadOnlyList<Guid>?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(user);
+            .Returns(customerAccount);
 
         var item = await Provider()
             .ResolveAsync(
                 IdentityCustomerAccountLookupProvider.CustomerAccountKey,
-                user.Id,
+                customerAccount.Id,
                 Scope,
                 default
             );
@@ -468,9 +469,9 @@ public class IdentityCustomerAccountLookupProviderTests
     {
         // user.IsActive, the real user-controlled column, not a hardcoded true. Mirrors
         // OrganizationTeamLookupProviderTests' equivalent assertion for the paged path.
-        var user = MakeUser("Sara", "Nabil");
-        user.IsActive = false;
-        Paged(user);
+        var customerAccount = MakeCustomerAccount("Sara", "Nabil");
+        customerAccount.IsActive = false;
+        Paged(customerAccount);
 
         var page = await Provider()
             .SearchAsync(
@@ -493,20 +494,20 @@ public class IdentityCustomerAccountLookupProviderTests
         // user.IsActive is a real, user-controlled column (SetCustomerAccountActiveCommandHandler,
         // BulkUpdateCustomerAccountsStatusCommandHandler) rendered on the users list screen -- this is what a
         // hardcoded true, or a LockoutEnd-derived value, would silently misreport.
-        var user = MakeUser("Sara", "Nabil");
-        user.IsActive = false;
-        _users
+        var customerAccount = MakeCustomerAccount("Sara", "Nabil");
+        customerAccount.IsActive = false;
+        _customerAccounts
             .GetLookupByIdAsync(
-                user.Id,
+                customerAccount.Id,
                 Arg.Any<IReadOnlyList<Guid>?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(user);
+            .Returns(customerAccount);
 
         var item = await Provider()
             .ResolveAsync(
                 IdentityCustomerAccountLookupProvider.CustomerAccountKey,
-                user.Id,
+                customerAccount.Id,
                 Scope,
                 default
             );
@@ -522,20 +523,20 @@ public class IdentityCustomerAccountLookupProviderTests
         // renders it. Folding it into IsActive would let a picker publish "this account is currently
         // being brute-forced" to anyone holding customer-accounts.view -- the same reasoning
         // IdentityUserLookupProvider applies to User.LockoutEnd.
-        var user = MakeUser("Sara", "Nabil");
-        user.LockoutEnd = DateTime.UtcNow.AddHours(1);
-        _users
+        var customerAccount = MakeCustomerAccount("Sara", "Nabil");
+        customerAccount.LockoutEnd = DateTime.UtcNow.AddHours(1);
+        _customerAccounts
             .GetLookupByIdAsync(
-                user.Id,
+                customerAccount.Id,
                 Arg.Any<IReadOnlyList<Guid>?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(user);
+            .Returns(customerAccount);
 
         var item = await Provider()
             .ResolveAsync(
                 IdentityCustomerAccountLookupProvider.CustomerAccountKey,
-                user.Id,
+                customerAccount.Id,
                 Scope,
                 default
             );

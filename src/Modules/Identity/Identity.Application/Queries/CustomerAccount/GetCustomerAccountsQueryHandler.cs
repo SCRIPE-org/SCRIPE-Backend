@@ -8,7 +8,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.CustomerAccount;
 
 /// <summary>
-/// Handler for GetCustomerAccountsQuery - paginated list of users with tenant filtering
+/// Handler for GetCustomerAccountsQuery - paginated list of customer accounts with tenant filtering
 /// </summary>
 public sealed class GetCustomerAccountsQueryHandler
     : IRequestHandler<GetCustomerAccountsQuery, Result<PagedResult<CustomerAccountListResponse>>>
@@ -20,7 +20,7 @@ public sealed class GetCustomerAccountsQueryHandler
     /// <summary>
     /// Initializes a new instance of <see cref="GetCustomerAccountsQueryHandler"/>.
     /// </summary>
-    /// <param name="customerAccountRepository">Repository for querying user entities.</param>
+    /// <param name="customerAccountRepository">Repository for querying customer accounts.</param>
     /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     public GetCustomerAccountsQueryHandler(
@@ -45,7 +45,7 @@ public sealed class GetCustomerAccountsQueryHandler
         CancellationToken ct
     )
     {
-        // Get accessible tenant IDs based on user's data scope
+        // Get accessible tenant IDs based on the caller's data scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
             "customer-accounts.view",
             ct

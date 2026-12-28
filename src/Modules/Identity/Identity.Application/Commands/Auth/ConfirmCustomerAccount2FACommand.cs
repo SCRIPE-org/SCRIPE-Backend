@@ -16,6 +16,6 @@ public sealed record ConfirmCustomerAccount2FACommand(Guid CustomerAccountId, st
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when user 2FA is confirmed.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when customer account 2FA is confirmed.</summary>
     public string[] CachePrefixesToInvalidate => ["Auth:", "CustomerAccount:"];
 }

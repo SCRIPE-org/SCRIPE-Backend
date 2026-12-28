@@ -17,9 +17,11 @@ public partial class CustomerAccountRepository
             return;
 
         using var _ = BeginPreAuthLookup("CustomerAccountRepository.RecordSuccessfulSession");
-        var query = DbSet.IgnoreQueryFilters().Where(u => u.Id == customerAccountId && !u.IsDeleted);
+        var query = DbSet
+            .IgnoreQueryFilters()
+            .Where(u => u.Id == customerAccountId && !u.IsDeleted);
 
-        // Set-based UPDATE intentionally leaves RowVersion untouched so parallel user sessions do not
+        // Set-based UPDATE intentionally leaves RowVersion untouched so parallel customer account sessions do not
         // collide on optimistic concurrency tokens while still maintaining ModifiedAt accuracy.
         if (recordLoginActivity && markPasswordExpired)
         {

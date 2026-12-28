@@ -6,7 +6,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Auth;
 
 /// <summary>
-/// Handles retrieving all external logins linked to a User account.
+/// Handles retrieving all external logins linked to a customer account.
 /// </summary>
 /// <param name="externalLoginRepo">Repository for retrieving linked external login accounts.</param>
 public sealed class GetCustomerAccountExternalLoginsQueryHandler(

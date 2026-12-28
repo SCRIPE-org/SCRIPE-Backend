@@ -28,7 +28,7 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
     public IdentityLookupPostgreSqlAcceptanceTests(ITestOutputHelper output) => _output = output;
 
     [IdentityPostgreSqlFact]
-    public async Task User_and_user_lookup_match_unicode_queries_to_ascii_idna_emails()
+    public async Task User_and_customer_account_lookup_match_unicode_queries_to_ascii_idna_emails()
     {
         var connectionString = RequireApprovedConnection();
         var tenantId = Guid.NewGuid();
@@ -50,7 +50,7 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
             HierarchyLevel = 0,
             CreatedAt = DateTime.UtcNow,
         };
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -88,7 +88,7 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
             await using (var context = CreateContext(connectionString, currentUser))
             {
                 context.Tenants.Add(tenant);
-                context.CustomerAccounts.Add(user);
+                context.CustomerAccounts.Add(customerAccount);
                 context.Users.Add(operationalUser);
                 await context.SaveChangesAsync();
 
@@ -119,7 +119,7 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
                 );
 
                 Assert.Equal(1, customerAccountPage.TotalCount);
-                Assert.Equal(user.Id, Assert.Single(customerAccountPage.Items).Item.Id);
+                Assert.Equal(customerAccount.Id, Assert.Single(customerAccountPage.Items).Item.Id);
                 Assert.Equal(1, userPage.TotalCount);
                 Assert.Equal(operationalUser.Id, Assert.Single(userPage.Items).Item.Id);
 
@@ -167,7 +167,7 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
 
                 var resolvedCustomerAccount = await customerAccountProvider.ResolveAsync(
                     IdentityCustomerAccountLookupProvider.CustomerAccountKey,
-                    user.Id,
+                    customerAccount.Id,
                     scope,
                     default
                 );
@@ -177,8 +177,8 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
                     scope,
                     default
                 );
-                Assert.Equal(user.Id, resolvedCustomerAccount?.Item.Id);
-                Assert.Equal(user.Username, resolvedCustomerAccount?.Item.Secondary);
+                Assert.Equal(customerAccount.Id, resolvedCustomerAccount?.Item.Id);
+                Assert.Equal(customerAccount.Username, resolvedCustomerAccount?.Item.Secondary);
                 Assert.Equal(operationalUser.Id, resolvedUser?.Item.Id);
                 Assert.Equal(operationalUser.Username, resolvedUser?.Item.Secondary);
             }
@@ -188,7 +188,7 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
             await using var cleanup = CreateContext(connectionString, currentUser);
             await cleanup
                 .CustomerAccounts.IgnoreQueryFilters()
-                .Where(row => row.Id == user.Id)
+                .Where(row => row.Id == customerAccount.Id)
                 .ExecuteDeleteAsync();
             await cleanup
                 .Users.IgnoreQueryFilters()
