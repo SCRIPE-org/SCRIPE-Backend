@@ -199,7 +199,9 @@ public sealed partial class DataExchangeOrchestrator
             return null;
         }
 
-        if (snapshot is null || snapshot.UserId == Guid.Empty)
+        // The queued API requires an operational actor. A retained snapshot without
+        // that proof cannot safely select today's provider from a reused entity key.
+        if (snapshot is not { IsOperationalUser: true } || snapshot.UserId == Guid.Empty)
             return null;
 
         if (job.TenantId.HasValue)

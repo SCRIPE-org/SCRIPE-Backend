@@ -79,16 +79,13 @@ public sealed class EssentialCatalogSyncService
                 .ToList();
             var menuProviders = scope.ServiceProvider.GetServices<IModuleMenuProvider>().ToList();
 
-            var activePermissions =
-                permissionProviders.Count > 0
-                    ? await PermissionSeeder.SyncFromProvidersAsync(
-                        identityDb,
-                        permissionProviders,
-                        _logger,
-                        ct,
-                        pruneOrphans
-                    )
-                    : [];
+            var activePermissions = await PermissionSeeder.SyncForRoleBootstrapAsync(
+                identityDb,
+                permissionProviders,
+                _logger,
+                ct,
+                pruneOrphans
+            );
 
             await ScripeInternalTenantSeeder.SyncAsync(
                 identityDb,
