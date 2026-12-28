@@ -234,7 +234,7 @@
                        Designer="deda15a0db8d776d819d8e1bc4a491962a99d5f6761c8d5825278a361c06a49c" />
   </ItemGroup>
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Identity.Application.Tests'">
-    <_RetainedExpectedCount>16</_RetainedExpectedCount>
+    <_RetainedExpectedCount>18</_RetainedExpectedCount>
   </PropertyGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'Identity.Application.Tests'">
     <RetainedMigration Include="20261123164517" Module="Identity" Provider="PostgreSql" Mode="Compile"
@@ -261,5 +261,24 @@
     <RetainedMigration Include="20261226041823" Module="Identity" Provider="Oracle" Mode="Read"
                        Source="9461c1acfdb6e5068d1aab0a06e666cf64b724e04eec4262c1fef67b824a549b"
                        Designer="84519f5a3544a3630f3d9be67acc52aff687ec1d4c9db49e00fcfa88274dabcd" />
+    <RetainedMigration Include="20261226000205" Module="Identity" Provider="SqlServer" Mode="Operation"
+                       Source="20967371ef79e55edbf17fc7bfd66c76cc4ef67d89aeb1d6fab9c6d426fb6db8"
+                       Designer="b36b4a4a981d466f2f2ac01f67c84de833e94ce7cfe77bec533cdfee1c67227d" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'OrganizationCore.Application.Tests'">
+    <_RetainedExpectedCount>2</_RetainedExpectedCount>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'OrganizationCore.Application.Tests'">
+    <RetainedMigration Include="20261016173000" Module="OrganizationCore" Provider="SqlServer" Mode="Operation"
+                       Source="b7ad8473f3178fdc716f875761a1404f21b6facf11c88017d94bf3c908538d60"
+                       Designer="71fcd2cd2531aec4d712a2720aaa76a2d0af8e5b193f084a73484ed5204bb419" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Venue.Application.Tests'">
+    <_RetainedExpectedCount>2</_RetainedExpectedCount>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Venue.Application.Tests'">
+    <RetainedMigration Include="20261016211543" Module="Venue" Provider="SqlServer" Mode="Operation"
+                       Source="6a25dd3f99e225c7061766b42904bf70b74215f0cdda4c1b033e6da1d84db162"
+                       Designer="9fe54e3c36c0c5cb68a6821eddfbd513ec03fd9e3cec539b17cb3b78f35dfed7" />
   </ItemGroup>
 </Project>

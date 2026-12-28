@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
 using NSubstitute;
+using TestCommon.Persistence;
 using Xunit.Abstractions;
 
 namespace Identity.Application.Tests.EntityLookup;
@@ -232,15 +233,13 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
         Guid groupId
     )
     {
-        const string previous = "20261222194320_PreserveOperationalUserGrants";
-        const string contacts = "20261226000205_PreserveContactsIdentityGrants";
+        // Start on the real Init schema. Archived operations must not change its history.
         var chain = context.Database.GetMigrations().ToArray();
-        var index = Array.IndexOf(chain, contacts);
-        Assert.True(index > 0);
-        Assert.Equal(previous, chain[index - 1]);
-        var migrator = context.GetService<IMigrator>();
-        await migrator.MigrateAsync(previous);
-        Assert.Equal(chain[..index], await context.Database.GetAppliedMigrationsAsync());
+        Assert.Equal("20261227142506_Init", chain.First());
+        Assert.DoesNotContain("20261222194320_PreserveOperationalUserGrants", chain);
+        Assert.DoesNotContain("20261226000205_PreserveContactsIdentityGrants", chain);
+        await context.Database.MigrateAsync();
+        Assert.Equal(chain, await context.Database.GetAppliedMigrationsAsync());
 
         var role = new Role
         {
@@ -315,12 +314,26 @@ public sealed class IdentityLookupSqlServerAcceptanceTests(ITestOutputHelper out
         context.ChangeTracker.Clear();
         await AssertGrantsAsync(false);
 
-        foreach (var target in new[] { contacts, previous, contacts })
+        // First prove that a rolled-back conversion leaves the original grants intact.
+        var migration =
+            new global::Identity.Infrastructure.Migrations.SqlServer.PreserveContactsIdentityGrants();
+        await using (var trial = await context.Database.BeginTransactionAsync())
         {
-            await migrator.MigrateAsync(target);
-            var forward = target == contacts;
-            var expected = forward ? index + 1 : index;
-            Assert.Equal(chain[..expected], await context.Database.GetAppliedMigrationsAsync());
+            await RetainedSqlServerOperation.ApplyAsync(context, migration, reverse: false);
+            await AssertGrantsAsync(true);
+            await trial.RollbackAsync();
+        }
+        await AssertGrantsAsync(false);
+
+        foreach (var forward in new[] { true, false, true })
+        {
+            await using (var transaction = await context.Database.BeginTransactionAsync())
+            {
+                await RetainedSqlServerOperation.ApplyAsync(context, migration, reverse: !forward);
+                await AssertGrantsAsync(forward);
+                await transaction.CommitAsync();
+            }
+            Assert.Equal(chain, await context.Database.GetAppliedMigrationsAsync());
             await AssertGrantsAsync(forward);
         }
 

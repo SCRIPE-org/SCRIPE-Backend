@@ -29,4 +29,7 @@
     <ProjectReference Include="../../src/Modules/Academy/Academy.Infrastructure/Academy.Infrastructure.csproj" />
     <ProjectReference Include="../TestCommon/TestCommon.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Fixtures/IsolatedLocalDb.cs" Link="Fixtures/IsolatedLocalDb.cs" />
+  </ItemGroup>
 </Project>

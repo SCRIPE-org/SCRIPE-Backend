@@ -21,6 +21,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NSubstitute;
 using TestCommon.Authorization;
+using TestCommon.Persistence;
 
 namespace CatalogPricing.Application.Tests.Integration;
 
@@ -1136,32 +1137,63 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         return connectionString;
     }
 
-    private static string RequireApprovedSqlServerConnection()
+    private static string RequireApprovedSqlServerConnection() =>
+        RequireSqlServerTarget(Environment.GetEnvironmentVariable(SqlServerConnectionVariable));
+
+    private static string RequireSqlServerTarget(string? connectionString)
     {
-        var connectionString = Environment.GetEnvironmentVariable(SqlServerConnectionVariable);
         if (string.IsNullOrWhiteSpace(connectionString))
             throw new InvalidOperationException(
                 $"Set {SqlServerConnectionVariable} to the approved disposable SQL Server LocalDB database."
             );
 
         var builder = new SqlConnectionStringBuilder(connectionString);
-        if (
-            !builder.DataSource.Contains(
-                "(localdb)\\MSSQLLocalDB",
-                StringComparison.OrdinalIgnoreCase
-            )
-            || !builder.IntegratedSecurity
-            || !string.Equals(
-                builder.InitialCatalog,
-                ApprovedSqlServerDatabase,
-                StringComparison.Ordinal
-            )
-        )
+        var approvedDefault =
+            builder.DataSource.Equals(@"(localdb)\MSSQLLocalDB", StringComparison.OrdinalIgnoreCase)
+            && builder.InitialCatalog == ApprovedSqlServerDatabase
+            && IsolatedLocalDb.UsesLocalAuthentication(builder);
+        if (!approvedDefault && !IsolatedLocalDb.IsMatch(builder, "Catalog"))
             throw new InvalidOperationException(
                 "CatalogPricing acceptance requires the exact approved LocalDB scratch database with integrated security."
             );
 
-        return connectionString;
+        return builder.ConnectionString;
+    }
+
+    [Fact]
+    public void ScratchCatalogMustMatchTheDedicatedInstance()
+    {
+        var suffix = Guid.NewGuid().ToString("N");
+        var target = new SqlConnectionStringBuilder
+        {
+            DataSource = $@"(localdb)\ScripeCatalog_{suffix}",
+            InitialCatalog = $"{ApprovedSqlServerDatabase}_{suffix}",
+            IntegratedSecurity = true,
+        };
+        Assert.Equal(target.ConnectionString, RequireSqlServerTarget(target.ConnectionString));
+        Assert.False(IsolatedLocalDb.IsMatch(target, "Academy"));
+
+        void Reject(Action<SqlConnectionStringBuilder> edit)
+        {
+            var altered = new SqlConnectionStringBuilder(target.ConnectionString);
+            edit(altered);
+            Assert.Throws<InvalidOperationException>(() =>
+                RequireSqlServerTarget(altered.ConnectionString)
+            );
+        }
+
+        Reject(c => c.DataSource = @"remote\(localdb)\MSSQLLocalDB");
+        Reject(c => c.DataSource = @"(localdb)\MSSQLLocalDB");
+        Reject(c => c.InitialCatalog = ApprovedSqlServerDatabase);
+        Reject(c => c.InitialCatalog = $"{ApprovedSqlServerDatabase}_{Guid.NewGuid():N}");
+        Reject(c => c.AttachDBFilename = "other.mdf");
+        Reject(c => c.FailoverPartner = "other");
+        Reject(c => c.IntegratedSecurity = false);
+        Reject(c => c.UserID = "other");
+        target.DataSource = @"(localdb)\MSSQLLocalDB";
+        target.InitialCatalog = ApprovedSqlServerDatabase;
+        Assert.Equal(target.ConnectionString, RequireSqlServerTarget(target.ConnectionString));
+        Reject(c => c.DataSource += "other");
     }
 
     private sealed class FailOnceCatalogItemSaveInterceptor(Guid catalogItemId)
