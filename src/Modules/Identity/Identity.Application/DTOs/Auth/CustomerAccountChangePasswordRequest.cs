@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Identity.Application.DTOs.Auth;
 
 /// <summary>
-/// Authenticated self-service password change request for an end-user.
+/// Authenticated self-service password change request for a customer account.
 /// </summary>
 /// <param name="CurrentPassword">Caller's current password for re-authentication.</param>
 /// <param name="NewPassword">Replacement password complying with tenant security policy.</param>

@@ -105,10 +105,10 @@ public sealed class TwoFactorOriginPolicyTests
         bool expectForbidden
     )
     {
-        var userId = Guid.NewGuid();
-        var user = new CustomerAccount
+        var customerAccountId = Guid.NewGuid();
+        var customerAccount = new CustomerAccount
         {
-            Id = userId,
+            Id = customerAccountId,
             TenantId = TenantAId,
             Username = "member.a",
             Email = "member@cluba.test",
@@ -127,9 +127,12 @@ public sealed class TwoFactorOriginPolicyTests
         };
 
         var repo = Substitute.For<ICustomerAccountRepository>();
-        repo.GetByUsernameOrEmailAsync("member.a", Arg.Any<CancellationToken>()).Returns(user);
-        repo.GetByIdTrackedWithTenantAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
-        repo.GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        repo.GetByUsernameOrEmailAsync("member.a", Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
+        repo.GetByIdTrackedWithTenantAsync(customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
+        repo.GetByIdIgnoreFiltersAsync(customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
 
@@ -204,7 +207,8 @@ public sealed class TwoFactorOriginPolicyTests
         var repo = Substitute.For<IUserRepository>();
         repo.GetByIdentifierForLoginAsync("op.a", Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(operationalUser);
-        repo.GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
+        repo.GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
 

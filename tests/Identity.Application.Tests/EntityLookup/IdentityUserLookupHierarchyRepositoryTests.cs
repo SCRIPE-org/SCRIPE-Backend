@@ -18,10 +18,10 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
             Guid.NewGuid().ToString("N")
         );
 
-        var user = CreateCustomerAccount(tenantId, "MixedCaseUser");
-        user.FirstName = "MixedCase Given";
-        user.Email = "Mixed.Case@Example.Test";
-        context.CustomerAccounts.Add(user);
+        var customerAccount = CreateCustomerAccount(tenantId, "MixedCaseUser");
+        customerAccount.FirstName = "MixedCase Given";
+        customerAccount.Email = "Mixed.Case@Example.Test";
+        context.CustomerAccounts.Add(customerAccount);
         await context.SaveChangesAsync();
 
         var repository = new CustomerAccountRepository(context);
@@ -43,9 +43,9 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
         );
 
         Assert.Equal(1, byName.TotalCount);
-        Assert.Equal(user.Id, Assert.Single(byName.Items).Id);
+        Assert.Equal(customerAccount.Id, Assert.Single(byName.Items).Id);
         Assert.Equal(1, byEmail.TotalCount);
-        Assert.Equal(user.Id, Assert.Single(byEmail.Items).Id);
+        Assert.Equal(customerAccount.Id, Assert.Single(byEmail.Items).Id);
     }
 
     [Fact]
@@ -57,12 +57,17 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
         var databaseName = Guid.NewGuid().ToString("N");
         await using var context = IdentityTestDbContextFactory.Create(homeTenant, databaseName);
 
-        var homeUser = CreateCustomerAccount(homeTenant, "home needle");
-        var childUser = CreateCustomerAccount(childTenant, "child needle");
-        var siblingUser = CreateCustomerAccount(siblingTenant, "sibling needle");
-        var deletedChildUser = CreateCustomerAccount(childTenant, "deleted needle");
-        deletedChildUser.IsDeleted = true;
-        context.CustomerAccounts.AddRange(homeUser, childUser, siblingUser, deletedChildUser);
+        var homeCustomerAccount = CreateCustomerAccount(homeTenant, "home needle");
+        var childCustomerAccount = CreateCustomerAccount(childTenant, "child needle");
+        var siblingCustomerAccount = CreateCustomerAccount(siblingTenant, "sibling needle");
+        var deletedChildCustomerAccount = CreateCustomerAccount(childTenant, "deleted needle");
+        deletedChildCustomerAccount.IsDeleted = true;
+        context.CustomerAccounts.AddRange(
+            homeCustomerAccount,
+            childCustomerAccount,
+            siblingCustomerAccount,
+            deletedChildCustomerAccount
+        );
         await context.SaveChangesAsync();
 
         var repository = new CustomerAccountRepository(context);
@@ -76,25 +81,25 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
             default
         );
         var resolvedChild = await repository.GetLookupByIdAsync(
-            childUser.Id,
+            childCustomerAccount.Id,
             authorizedTenants,
             default
         );
         var rejectedSibling = await repository.GetLookupByIdAsync(
-            siblingUser.Id,
+            siblingCustomerAccount.Id,
             authorizedTenants,
             default
         );
         var rejectedDeleted = await repository.GetLookupByIdAsync(
-            deletedChildUser.Id,
+            deletedChildCustomerAccount.Id,
             authorizedTenants,
             default
         );
 
         Assert.Equal(2, totalCount);
         Assert.Equal(
-            new[] { homeUser.Id, childUser.Id }.OrderBy(id => id),
-            items.Select(user => user.Id).OrderBy(id => id)
+            new[] { homeCustomerAccount.Id, childCustomerAccount.Id }.OrderBy(id => id),
+            items.Select(customerAccount => customerAccount.Id).OrderBy(id => id)
         );
         Assert.NotNull(resolvedChild);
         Assert.Null(rejectedSibling);
@@ -194,7 +199,7 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
     }
 
     [Fact]
-    public async Task Identity_user_and_user_lookup_match_unicode_and_ascii_email_domains()
+    public async Task Identity_user_and_customer_account_lookup_match_unicode_and_ascii_email_domains()
     {
         Assert.True(
             ContactSearchNormalizer.TryNormalizeEmail("member@bücher.test", out var normalizedEmail)
@@ -206,11 +211,11 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
             Guid.NewGuid().ToString("N")
         );
 
-        var user = CreateCustomerAccount(tenantId, "user-member");
-        user.Email = "member@xn--bcher-kva.test";
+        var customerAccount = CreateCustomerAccount(tenantId, "user-member");
+        customerAccount.Email = "member@xn--bcher-kva.test";
         var operationalUser = CreateUser(tenantId, "operationalUser-member");
         operationalUser.Email = "member@xn--bcher-kva.test";
-        context.CustomerAccounts.Add(user);
+        context.CustomerAccounts.Add(customerAccount);
         context.Users.Add(operationalUser);
         await context.SaveChangesAsync();
 
@@ -237,7 +242,7 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
             emailSearchAliases: aliases
         );
 
-        Assert.Equal(user.Id, Assert.Single(customerAccountMatches.Items).Id);
+        Assert.Equal(customerAccount.Id, Assert.Single(customerAccountMatches.Items).Id);
         Assert.Equal(operationalUser.Id, Assert.Single(userMatches.Items).Id);
     }
 
@@ -251,7 +256,10 @@ public sealed class IdentityUserLookupHierarchyRepositoryTests
             FirstName = username,
         };
 
-    private static global::Identity.Domain.Entities.User CreateUser(Guid? tenantId, string username) =>
+    private static global::Identity.Domain.Entities.User CreateUser(
+        Guid? tenantId,
+        string username
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),

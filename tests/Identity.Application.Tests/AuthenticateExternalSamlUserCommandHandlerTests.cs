@@ -12,7 +12,7 @@ namespace Identity.Application.Tests;
 /// <summary>
 /// Security tests for the SAML SP login / link handler: (IdentityProviderId, ProviderKey) priority, subject-swap takeover
 /// guard, shared <see cref="IExternalUserSessionService"/> hybrid MFA delegation, link-ticket semantics, end-user 2FA/lockout
-/// and the "never both UserId and UserId" invariant.
+/// and the "never both UserId and CustomerAccountId" invariant.
 /// </summary>
 public sealed class AuthenticateExternalSamlUserCommandHandlerTests
 {
@@ -132,7 +132,9 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
         _logins
             .ListByIdentityProviderAndKeyAsync(_provider.Id, Subject, Arg.Any<CancellationToken>())
             .Returns([login]);
-        _users.GetByIdIgnoreFiltersAsync(operationalUser.Id, Arg.Any<CancellationToken>()).Returns(operationalUser);
+        _users
+            .GetByIdIgnoreFiltersAsync(operationalUser.Id, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
         return login;
     }
 
@@ -174,10 +176,7 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
         GivenSessionSuccess(operationalUser.Id);
 
         // Even if assertion email does not match any user, (IdentityProviderId, ProviderKey) wins first.
-        var command = LoginCommand(mfaSatisfied: true) with
-        {
-            Email = "changed@corp.example",
-        };
+        var command = LoginCommand(mfaSatisfied: true) with { Email = "changed@corp.example" };
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
@@ -337,7 +336,9 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
         var tenantId = Guid.NewGuid();
         _provider.TenantId = tenantId;
         var operationalUser = NewUser(tenantId);
-        _users.GetByEmailAsync(Email, tenantId, Arg.Any<CancellationToken>()).Returns(operationalUser);
+        _users
+            .GetByEmailAsync(Email, tenantId, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
         GivenSessionSuccess(operationalUser.Id);
 
         var result = await _handler.Handle(LoginCommand(), CancellationToken.None);
@@ -376,20 +377,27 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         _provider.TenantId = tenantId;
-        var user = NewCustomerAccount(tenantId, twoFactor: true);
+        var customerAccount = NewCustomerAccount(tenantId, twoFactor: true);
         _logins
             .ListByIdentityProviderAndKeyAsync(_provider.Id, Subject, Arg.Any<CancellationToken>())
             .Returns([
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    CustomerAccountId = user.Id,
+                    CustomerAccountId = customerAccount.Id,
                     ProviderKey = Subject,
                 },
             ]);
-        _customerAccounts.GetByIdTrackedWithTenantAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccounts
+            .GetByIdTrackedWithTenantAsync(customerAccount.Id, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
         _tickets
-            .IssueForCustomerAccountAsync(user.Id, "saml", false, Arg.Any<CancellationToken>())
+            .IssueForCustomerAccountAsync(
+                customerAccount.Id,
+                "saml",
+                false,
+                Arg.Any<CancellationToken>()
+            )
             .Returns("user-2fa-ticket");
 
         var result = await _handler.Handle(
@@ -410,19 +418,21 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
     public async Task Login_LockedUser_IsRejected()
     {
         var tenantId = Guid.NewGuid();
-        var user = NewCustomerAccount(tenantId);
-        user.LockoutEnd = DateTime.UtcNow.AddMinutes(10);
+        var customerAccount = NewCustomerAccount(tenantId);
+        customerAccount.LockoutEnd = DateTime.UtcNow.AddMinutes(10);
         _logins
             .ListByIdentityProviderAndKeyAsync(_provider.Id, Subject, Arg.Any<CancellationToken>())
             .Returns([
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    CustomerAccountId = user.Id,
+                    CustomerAccountId = customerAccount.Id,
                     ProviderKey = Subject,
                 },
             ]);
-        _customerAccounts.GetByIdTrackedWithTenantAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccounts
+            .GetByIdTrackedWithTenantAsync(customerAccount.Id, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
 
         var result = await _handler.Handle(LoginCommand(), CancellationToken.None);
 
@@ -437,7 +447,9 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
         var tenantId = Guid.NewGuid();
         _provider.TenantId = tenantId;
         var operationalUser = NewUser(tenantId);
-        _users.GetByIdIgnoreFiltersAsync(operationalUser.Id, Arg.Any<CancellationToken>()).Returns(operationalUser);
+        _users
+            .GetByIdIgnoreFiltersAsync(operationalUser.Id, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
 
         var command = LoginCommand() with
         {
@@ -473,7 +485,9 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
     public async Task Link_SubjectAlreadyLinkedToAnotherAccount_Fails()
     {
         var operationalUser = NewUser();
-        _users.GetByIdIgnoreFiltersAsync(operationalUser.Id, Arg.Any<CancellationToken>()).Returns(operationalUser);
+        _users
+            .GetByIdIgnoreFiltersAsync(operationalUser.Id, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
         _logins
             .ListByIdentityProviderAndKeyAsync(_provider.Id, Subject, Arg.Any<CancellationToken>())
             .Returns([new ExternalLogin { UserId = Guid.NewGuid(), ProviderKey = Subject }]);
@@ -496,7 +510,9 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
     public async Task Link_UserAlreadyHasDifferentKeyForProvider_Fails()
     {
         var operationalUser = NewUser();
-        _users.GetByIdIgnoreFiltersAsync(operationalUser.Id, Arg.Any<CancellationToken>()).Returns(operationalUser);
+        _users
+            .GetByIdIgnoreFiltersAsync(operationalUser.Id, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
         _logins
             .GetByUserAndIdentityProviderAsync(
                 operationalUser.Id,
@@ -504,7 +520,9 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
                 "corp-saml",
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new ExternalLogin { UserId = operationalUser.Id, ProviderKey = "someone-else" });
+            .Returns(
+                new ExternalLogin { UserId = operationalUser.Id, ProviderKey = "someone-else" }
+            );
 
         var command = LoginCommand() with
         {
@@ -523,7 +541,9 @@ public sealed class AuthenticateExternalSamlUserCommandHandlerTests
     public async Task Link_TicketTenantDiffersFromUserTenant_Fails()
     {
         var operationalUser = NewUser(Guid.NewGuid());
-        _users.GetByIdIgnoreFiltersAsync(operationalUser.Id, Arg.Any<CancellationToken>()).Returns(operationalUser);
+        _users
+            .GetByIdIgnoreFiltersAsync(operationalUser.Id, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
 
         var command = LoginCommand() with
         {

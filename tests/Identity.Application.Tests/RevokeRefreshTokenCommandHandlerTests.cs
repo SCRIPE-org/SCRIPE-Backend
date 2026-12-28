@@ -14,8 +14,7 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
     private readonly IRefreshTokenRepository _refreshTokens =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-    private readonly IUserPermissionCache _permissionCache =
-        Substitute.For<IUserPermissionCache>();
+    private readonly IUserPermissionCache _permissionCache = Substitute.For<IUserPermissionCache>();
     private readonly IAccountRevocationCache _accountRevocationCache =
         Substitute.For<IAccountRevocationCache>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -83,17 +82,17 @@ public sealed class RevokeRefreshTokenCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_RevokesOnlyPresentedRefreshTokenAndDeviceJti_ForUserLogout()
+    public async Task Handle_RevokesOnlyPresentedRefreshTokenAndDeviceJti_ForCustomerAccountLogout()
     {
-        var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            CustomerAccountId = userId,
+            CustomerAccountId = customerAccountId,
             Token = "presented-refresh-token",
             ExpiresAt = DateTime.UtcNow.AddHours(1),
         };
-        _currentUser.Id.Returns(userId);
+        _currentUser.Id.Returns(customerAccountId);
         _currentUser.GetClaim("jti").Returns("user-device-a-jti");
         _refreshTokens.GetByTokenAsync(token.Token, Arg.Any<CancellationToken>()).Returns(token);
         _refreshTokens

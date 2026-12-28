@@ -69,7 +69,10 @@ public sealed class EnableCustomerAccount2FACommandHandler
                 );
         }
 
-        var customerAccount = await _customerAccountRepository.GetByIdAsync(request.CustomerAccountId, ct);
+        var customerAccount = await _customerAccountRepository.GetByIdAsync(
+            request.CustomerAccountId,
+            ct
+        );
         if (customerAccount == null)
         {
             return Result.Failure<Enable2FAResult>(
@@ -77,10 +80,10 @@ public sealed class EnableCustomerAccount2FACommandHandler
             );
         }
 
-        // Validate Access: Self or User
+        // Allow self-service or an authorized operational user
         if (customerAccount.Id != _currentUser.Id)
         {
-            // If acting on another user, must have permission and scope access
+            // Acting on a customer account requires permission and scope access
             var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
                 "customer-accounts.update",
                 ct
@@ -104,7 +107,9 @@ public sealed class EnableCustomerAccount2FACommandHandler
         }
 
         // 1. Generate Setup Info (Secret + QR Code)
-        var setupInfo = _tfaService.GenerateSetupInfo(customerAccount.Email ?? customerAccount.Username);
+        var setupInfo = _tfaService.GenerateSetupInfo(
+            customerAccount.Email ?? customerAccount.Username
+        );
 
         // 2. Generate Backup Codes
         var backupCodes = _tfaService.GenerateBackupCodes();
@@ -118,7 +123,7 @@ public sealed class EnableCustomerAccount2FACommandHandler
             persistedSecret = setupInfo.Secret;
         customerAccount.TwoFactorSecret = persistedSecret; // Plaintext QR/ManualEntryKey returned below
         customerAccount.BackupCodesJson = JsonSerializer.Serialize(hashedBackupCodes);
-        // Note: IsTwoFactorEnabled remains false until user confirms with ConfirmCustomerAccount2FACommand
+        // Note: IsTwoFactorEnabled remains false until the customer confirms with ConfirmCustomerAccount2FACommand
 
         _customerAccountRepository.Update(customerAccount);
         await _unitOfWork.SaveChangesAsync(ct);

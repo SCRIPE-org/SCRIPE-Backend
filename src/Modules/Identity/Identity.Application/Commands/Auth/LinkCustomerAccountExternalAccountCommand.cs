@@ -5,7 +5,7 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command to link an external identity provider to a user account.
+/// Command to link an external identity provider to a customer account.
 /// </summary>
 public sealed record LinkCustomerAccountExternalAccountCommand(
     Guid CustomerAccountId,
@@ -21,6 +21,6 @@ public sealed record LinkCustomerAccountExternalAccountCommand(
     public string? IdempotencyKey { get; init; } =
         IdempotencyContext.ResolveAmbientKey(IdempotencyKey);
 
-    /// <summary>Gets the cache key prefixes invalidated when a user external login is linked.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when an external login for a customer account is linked.</summary>
     public string[] CachePrefixesToInvalidate => ["Auth:", "CustomerAccount:"];
 }
