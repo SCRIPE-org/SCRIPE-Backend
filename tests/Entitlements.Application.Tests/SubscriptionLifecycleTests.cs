@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Events;
@@ -115,10 +116,10 @@ public sealed class SubscriptionLifecycleTests
 
             var info = await provider.GetTenantSubscriptionInfoAsync(TenantId);
 
-            Assert.NotNull(info);
-            Assert.Equal(status.ToString(), info.Status);
-            Assert.Equal(expectedPhase, info.GracePhase);
-            Assert.Equal(cutoff, info.GracePeriodEndsAt);
+            info.Should().NotBeNull();
+            info!.Status.Should().Be(status.ToString());
+            info.GracePhase.Should().Be(expectedPhase);
+            info.GracePeriodEndsAt.Should().Be(cutoff);
         }
 
         // Stay at least a day away from each time threshold.
@@ -138,23 +139,28 @@ public sealed class SubscriptionLifecycleTests
 
         var result = await Renewal().Handle(new("current", "tenant"), default);
 
-        Assert.True(result.IsSuccess);
+        result.IsSuccess.Should().BeTrue();
         AssertPurchaseUnchanged();
-        Assert.Equal(CustomerAccountSubscriptionStatus.Active, _existing.Status);
-        Assert.Equal(paidThrough.AddMonths(1), _existing.ExpiresAt);
+        _existing.Status.Should().Be(CustomerAccountSubscriptionStatus.Active);
+        _existing.ExpiresAt.Should().Be(paidThrough.AddMonths(1));
         _subscriptions.Received(1).Update(_existing);
         await _subscriptions
             .DidNotReceive()
             .AddAsync(Arg.Any<CustomerAccountSubscription>(), default);
         await _work.Received(1).SaveChangesAsync(default);
-        var notification = Assert.IsType<
-            DomainEventNotification<CustomerAccountSubscriptionRenewedEvent>
-        >(Assert.Single(_publisher.ReceivedCalls()).GetArguments()[0]);
-        Assert.Equal(SubscriptionId, notification.Event.SubscriptionId);
-        Assert.Equal(CustomerId, notification.Event.CustomerAccountId);
-        Assert.Equal(TenantId, notification.Event.TenantId);
-        Assert.Equal(paidThrough.AddMonths(1), notification.Event.NewExpiresAt);
-        Assert.False(notification.Event.IsAutoRenew);
+        var calls = _publisher.ReceivedCalls().ToArray();
+        calls.Should().ContainSingle();
+        var published = calls.Single().GetArguments()[0];
+        published
+            .Should()
+            .BeOfType<DomainEventNotification<CustomerAccountSubscriptionRenewedEvent>>();
+        var notification =
+            (DomainEventNotification<CustomerAccountSubscriptionRenewedEvent>)published!;
+        notification.Event.SubscriptionId.Should().Be(SubscriptionId);
+        notification.Event.CustomerAccountId.Should().Be(CustomerId);
+        notification.Event.TenantId.Should().Be(TenantId);
+        notification.Event.NewExpiresAt.Should().Be(paidThrough.AddMonths(1));
+        notification.Event.IsAutoRenew.Should().BeFalse();
     }
 
     [Theory]
@@ -169,9 +175,9 @@ public sealed class SubscriptionLifecycleTests
 
         var result = await Renewal().Handle(new("current", "tenant"), default);
 
-        Assert.True(result.IsFailure);
-        Assert.Equal(status, _existing.Status);
-        Assert.Equal(Started.AddMonths(1), _existing.ExpiresAt);
+        result.IsFailure.Should().BeTrue();
+        _existing.Status.Should().Be(status);
+        _existing.ExpiresAt.Should().Be(Started.AddMonths(1));
         AssertPurchaseUnchanged();
         await AssertNoWrites();
     }
@@ -189,29 +195,34 @@ public sealed class SubscriptionLifecycleTests
         var result = await ChangePlan()
             .Handle(new("current", "tenant", "lower", "Monthly"), default);
 
-        Assert.True(result.IsSuccess);
+        result.IsSuccess.Should().BeTrue();
         AssertPurchaseUnchanged();
-        Assert.Equal(CustomerAccountSubscriptionStatus.Cancelled, _existing.Status);
-        Assert.NotNull(_existing.CancelledAt);
-        Assert.NotNull(added);
-        Assert.NotEqual(Guid.Empty, added.Id);
-        Assert.NotEqual(SubscriptionId, added.Id);
-        Assert.Equal(added.Id.ToString("N"), result.Value);
-        Assert.Equal(CustomerId, added.CustomerAccountId);
-        Assert.Equal(TenantId, added.TenantId);
-        Assert.Equal(_lower.Id, added.TenantPlanId);
-        Assert.Equal(CustomerAccountSubscriptionStatus.Active, added.Status);
+        _existing.Status.Should().Be(CustomerAccountSubscriptionStatus.Cancelled);
+        _existing.CancelledAt.Should().NotBeNull();
+        added.Should().NotBeNull();
+        added!.Id.Should().NotBe(Guid.Empty);
+        added.Id.Should().NotBe(SubscriptionId);
+        result.Value.Should().Be(added.Id.ToString("N"));
+        added.CustomerAccountId.Should().Be(CustomerId);
+        added.TenantId.Should().Be(TenantId);
+        added.TenantPlanId.Should().Be(_lower.Id);
+        added.Status.Should().Be(CustomerAccountSubscriptionStatus.Active);
         _subscriptions.Received(1).Update(_existing);
         _subscriptions.DidNotReceive().Delete(Arg.Any<CustomerAccountSubscription>());
         await _subscriptions.Received(1).AddAsync(Arg.Any<CustomerAccountSubscription>(), default);
         await _work.Received(1).SaveChangesAsync(default);
-        var notification = Assert.IsType<
-            DomainEventNotification<CustomerAccountSubscriptionPlanChangedEvent>
-        >(Assert.Single(_publisher.ReceivedCalls()).GetArguments()[0]);
-        Assert.Equal(SubscriptionId, notification.Event.OldSubscriptionId);
-        Assert.Equal(added.Id, notification.Event.NewSubscriptionId);
-        Assert.Equal(CustomerId, notification.Event.CustomerAccountId);
-        Assert.Equal(TenantId, notification.Event.TenantId);
+        var calls = _publisher.ReceivedCalls().ToArray();
+        calls.Should().ContainSingle();
+        var published = calls.Single().GetArguments()[0];
+        published
+            .Should()
+            .BeOfType<DomainEventNotification<CustomerAccountSubscriptionPlanChangedEvent>>();
+        var notification =
+            (DomainEventNotification<CustomerAccountSubscriptionPlanChangedEvent>)published!;
+        notification.Event.OldSubscriptionId.Should().Be(SubscriptionId);
+        notification.Event.NewSubscriptionId.Should().Be(added.Id);
+        notification.Event.CustomerAccountId.Should().Be(CustomerId);
+        notification.Event.TenantId.Should().Be(TenantId);
     }
 
     [Theory]
@@ -226,10 +237,10 @@ public sealed class SubscriptionLifecycleTests
         var result = await ChangePlan()
             .Handle(new("current", "tenant", "lower", "Monthly"), default);
 
-        Assert.True(result.IsFailure);
+        result.IsFailure.Should().BeTrue();
         AssertPurchaseUnchanged();
-        Assert.Equal(CustomerAccountSubscriptionStatus.Active, _existing.Status);
-        Assert.Null(_existing.CancelledAt);
+        _existing.Status.Should().Be(CustomerAccountSubscriptionStatus.Active);
+        _existing.CancelledAt.Should().BeNull();
         await _subscriptions
             .Received(foreignTenant ? 0 : 1)
             .CountActiveByPlanAsync(_lower.Id, default);
@@ -244,14 +255,14 @@ public sealed class SubscriptionLifecycleTests
 
     private void AssertPurchaseUnchanged()
     {
-        Assert.Equal(SubscriptionId, _existing.Id);
-        Assert.Equal(TenantId, _existing.TenantId);
-        Assert.Equal(CustomerId, _existing.CustomerAccountId);
-        Assert.Equal(PlanId, _existing.TenantPlanId);
-        Assert.Equal(3, _existing.TenantPlanVersionNumber);
-        Assert.Equal(50m, _existing.OriginalPrice);
-        Assert.Equal(Started, _existing.StartedAt);
-        Assert.False(_existing.IsDeleted);
+        _existing.Id.Should().Be(SubscriptionId);
+        _existing.TenantId.Should().Be(TenantId);
+        _existing.CustomerAccountId.Should().Be(CustomerId);
+        _existing.TenantPlanId.Should().Be(PlanId);
+        _existing.TenantPlanVersionNumber.Should().Be(3);
+        _existing.OriginalPrice.Should().Be(50m);
+        _existing.StartedAt.Should().Be(Started);
+        _existing.IsDeleted.Should().BeFalse();
     }
 
     private async Task AssertNoWrites()
@@ -261,7 +272,7 @@ public sealed class SubscriptionLifecycleTests
         await _subscriptions
             .DidNotReceive()
             .AddAsync(Arg.Any<CustomerAccountSubscription>(), default);
-        Assert.Empty(_work.ReceivedCalls());
-        Assert.Empty(_publisher.ReceivedCalls());
+        _work.ReceivedCalls().Should().BeEmpty();
+        _publisher.ReceivedCalls().Should().BeEmpty();
     }
 }
