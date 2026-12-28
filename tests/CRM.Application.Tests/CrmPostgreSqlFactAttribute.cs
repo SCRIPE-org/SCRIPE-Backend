@@ -24,13 +24,19 @@ public sealed class CrmPostgreSqlFactAttribute : FactAttribute
             SELECT current_database() = @database
                 AND current_user = session_user
                 AND current_user = @username
+                -- A dedicated scratch owner needs no granted roles. Every indirect grant
+                -- starts with an explicit membership, including predefined server roles.
                 AND NOT EXISTS (
-                    SELECT 1 FROM pg_roles
+                    SELECT 1 FROM pg_catalog.pg_auth_members
+                    WHERE member = current_user::regrole
+                )
+                AND NOT EXISTS (
+                    SELECT 1 FROM pg_catalog.pg_roles
                     WHERE pg_has_role(current_user, oid, 'MEMBER')
                       AND (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls OR rolreplication)
                 )
                 AND NOT EXISTS (
-                    SELECT 1 FROM pg_database
+                    SELECT 1 FROM pg_catalog.pg_database
                     WHERE datname <> current_database() AND datallowconn
                       AND has_database_privilege(current_user, datname, 'CONNECT')
                 )
@@ -46,7 +52,10 @@ public sealed class CrmPostgreSqlFactAttribute : FactAttribute
         return connectionString;
     }
 
-    internal static string RequireTestDatabase(string? configuration)
+    internal static string RequireTestDatabase(string? configuration) =>
+        RequireTestDatabase(configuration, Environment.GetEnvironmentVariable("PGOPTIONS"));
+
+    internal static string RequireTestDatabase(string? configuration, string? inheritedOptions)
     {
         const string prefix = "scripe_crm_test_";
         if (string.IsNullOrWhiteSpace(configuration))
@@ -57,6 +66,8 @@ public sealed class CrmPostgreSqlFactAttribute : FactAttribute
             target.Host != "127.0.0.1"
             || target.Port == 5432
             || target.Port <= 0
+            || !string.IsNullOrWhiteSpace(inheritedOptions)
+            || !string.IsNullOrWhiteSpace(target.SearchPath)
             || !string.IsNullOrWhiteSpace(target.Options)
             || string.IsNullOrWhiteSpace(target.Username)
             || string.Equals(target.Username, "postgres", StringComparison.OrdinalIgnoreCase)

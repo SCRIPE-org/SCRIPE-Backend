@@ -12,6 +12,7 @@ public sealed class CrmPostgreSqlTargetTests
     [InlineData("")]
     [InlineData(" ")]
     [InlineData(Local + "Database=" + Database + ";Options=-c search_path=public")]
+    [InlineData(Local + "Database=" + Database + ";Search Path=public,pg_catalog")]
     [InlineData(Local + "Database=postgres")]
     [InlineData(Local + "Database=scripe_crm_test_00000000000000000000000000000000")]
     [InlineData(Local + "Database=scripe_crm_test_shared")]
@@ -24,14 +25,28 @@ public sealed class CrmPostgreSqlTargetTests
     public void RefusesUnidentifiedOrSharedTargets(string? target)
     {
         Assert.Throws<InvalidOperationException>(() =>
-            CrmPostgreSqlFactAttribute.RequireTestDatabase(target)
+            CrmPostgreSqlFactAttribute.RequireTestDatabase(target, null)
+        );
+    }
+
+    [Fact]
+    public void RefusesInheritedStartupOptionsBeforeOpeningAConnection()
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            CrmPostgreSqlFactAttribute.RequireTestDatabase(
+                Local + "Database=" + Database,
+                "-c default_transaction_read_only=on"
+            )
         );
     }
 
     [Fact]
     public void AcceptsExplicitLocalScratchDatabaseWithoutConnecting()
     {
-        var target = CrmPostgreSqlFactAttribute.RequireTestDatabase(Local + "Database=" + Database);
+        var target = CrmPostgreSqlFactAttribute.RequireTestDatabase(
+            Local + "Database=" + Database,
+            null
+        );
         Assert.Equal(Database, new Npgsql.NpgsqlConnectionStringBuilder(target).Database);
     }
 }
