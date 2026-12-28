@@ -12,7 +12,6 @@ using CRM.Infrastructure.Persistence;
 using CRM.Infrastructure.Persistence.Repositories;
 using CRM.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using NSubstitute;
 using Xunit;
 
@@ -21,135 +20,19 @@ namespace CRM.Application.Tests;
 /// <summary>
 /// Real relational database integration tests for SCRIPE CRM (SCRIPE-733 / SCRIPE-746 / SCRIPE-748).
 /// Executes real EF Core migrations, persistence, tenant isolation, and concurrency checks
-/// against a dedicated disposable local relational PostgreSQL database (SCRIPE_CRM_DISPOSABLE_TEST).
+/// against an explicit disposable database configured through SCRIPE_CRM_POSTGRESQL_TEST.
 /// </summary>
 public class CrmRelationalDatabaseIntegrationTests
 {
-    private static string? _resolvedConnectionString;
-    private static bool? _isDatabaseAvailable;
-
-    private static string ResolveConnectionString()
-    {
-        if (!string.IsNullOrWhiteSpace(_resolvedConnectionString))
-            return _resolvedConnectionString;
-
-        var envConn = Environment.GetEnvironmentVariable("SCRIPE_CRM_POSTGRESQL_TEST")
-            ?? Environment.GetEnvironmentVariable("SCRIPE_TEST_DATABASE_CONNECTION_STRING")
-            ?? Environment.GetEnvironmentVariable("Database__ConnectionString");
-
-        if (!string.IsNullOrWhiteSpace(envConn))
-        {
-            _resolvedConnectionString = envConn;
-            return _resolvedConnectionString;
-        }
-
-        // Try candidate passwords on localhost:5432 against maintenance database
-        string[] candidates = ["1598741258", "postgres", "user", "root"];
-        foreach (var pwd in candidates)
-        {
-            var testConn =
-                $"Host=localhost;Port=5432;Database=postgres;Username=postgres;Password={pwd};";
-            try
-            {
-                using var conn = new NpgsqlConnection(testConn);
-                conn.Open();
-                _resolvedConnectionString =
-                    $"Host=localhost;Port=5432;Database=SCRIPE_CRM_DISPOSABLE_TEST;Username=postgres;Password={pwd};";
-                return _resolvedConnectionString;
-            }
-            catch
-            {
-                // try next candidate
-            }
-        }
-
-        _resolvedConnectionString =
-            "Host=localhost;Port=5432;Database=SCRIPE_CRM_DISPOSABLE_TEST;Username=postgres;Password=1598741258;";
-        return _resolvedConnectionString;
-    }
-
-    private static void EnsureDatabaseExists(string connectionString)
-    {
-        try
-        {
-            var builder = new NpgsqlConnectionStringBuilder(connectionString);
-            var targetDb = builder.Database;
-            if (
-                string.IsNullOrWhiteSpace(targetDb)
-                || string.Equals(targetDb, "postgres", StringComparison.OrdinalIgnoreCase)
-            )
-                return;
-
-            builder.Database = "postgres";
-            using var conn = new NpgsqlConnection(builder.ConnectionString);
-            conn.Open();
-            using var checkCmd = conn.CreateCommand();
-            checkCmd.CommandText = $"SELECT 1 FROM pg_database WHERE datname = '{targetDb}'";
-            var exists = checkCmd.ExecuteScalar() != null;
-            if (!exists)
-            {
-                using var createCmd = conn.CreateCommand();
-                createCmd.CommandText = $"CREATE DATABASE \"{targetDb}\"";
-                createCmd.ExecuteNonQuery();
-            }
-        }
-        catch
-        {
-            // If postgres operational db is unreachable or database already exists, proceed to EF Core
-        }
-    }
-
-    private static bool CheckDatabaseAvailability()
-    {
-        if (_isDatabaseAvailable.HasValue)
-            return _isDatabaseAvailable.Value;
-        try
-        {
-            var connStr = ResolveConnectionString();
-            EnsureDatabaseExists(connStr);
-            var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlCRMDbContext>();
-            optionsBuilder.UseNpgsql(connStr, o =>
-                o.MigrationsAssembly(typeof(PostgreSqlCRMDbContext).Assembly.GetName().Name)
-            );
-            var dbOptions = new DatabaseOptions
-            {
-                Provider = "PostgreSql",
-                ConnectionString = connStr,
-                Schema = "crm",
-            };
-            using var context = new PostgreSqlCRMDbContext(optionsBuilder.Options, dbOptions);
-            _isDatabaseAvailable = context.Database.CanConnect();
-            if (_isDatabaseAvailable.Value)
-            {
-                var pending = context.Database.GetPendingMigrations().ToList();
-                if (
-                    pending.Any(m =>
-                        m.Contains(
-                            "Add_Opportunity_Stage_Gate_Fields",
-                            StringComparison.OrdinalIgnoreCase
-                        )
-                    )
-                )
-                {
-                    context.Database.ExecuteSqlRaw(
-                        "DROP TABLE IF EXISTS crm.crm_sales_activities CASCADE;"
-                    );
-                }
-            }
-        }
-        catch
-        {
-            _isDatabaseAvailable = false;
-        }
-        return _isDatabaseAvailable.Value;
-    }
-
     private PostgreSqlCRMDbContext CreateContext(Guid? tenantId = null)
     {
-        var connStr = ResolveConnectionString();
+        var connStr = CrmPostgreSqlFactAttribute.VerifyExistingDatabase(
+            Environment.GetEnvironmentVariable(CrmPostgreSqlFactAttribute.ConnectionVariable)
+        );
         var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlCRMDbContext>();
-        optionsBuilder.UseNpgsql(connStr, o =>
-            o.MigrationsAssembly(typeof(PostgreSqlCRMDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseNpgsql(
+            connStr,
+            o => o.MigrationsAssembly(typeof(PostgreSqlCRMDbContext).Assembly.GetName().Name)
         );
 
         var dbOptions = new DatabaseOptions
@@ -170,12 +53,9 @@ public class CrmRelationalDatabaseIntegrationTests
         return new PostgreSqlCRMDbContext(optionsBuilder.Options, dbOptions, currentUser);
     }
 
-    [Fact]
+    [CrmPostgreSqlFact]
     public async Task ApplyMigrations_AndSeedDefaultPipeline_ShouldSucceedOnRealRelationalDatabase()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = DevSeedConstants.AhlyTenantId;
 
         // Arrange & Act - Apply EF Core Migrations
@@ -210,12 +90,9 @@ public class CrmRelationalDatabaseIntegrationTests
         }
     }
 
-    [Fact]
+    [CrmPostgreSqlFact]
     public async Task RealDatabase_CreateLeadAndIdempotencyReceipt_ShouldPersistAtomically()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = Guid.NewGuid();
         var leadId = Guid.NewGuid();
         var receiptId = Guid.NewGuid();
@@ -271,12 +148,9 @@ public class CrmRelationalDatabaseIntegrationTests
         }
     }
 
-    [Fact]
+    [CrmPostgreSqlFact]
     public async Task RealDatabase_TenantIsolation_QueryFilter_ShouldHideOtherTenantsRecords()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
         var leadAId = Guid.NewGuid();
@@ -324,12 +198,9 @@ public class CrmRelationalDatabaseIntegrationTests
         }
     }
 
-    [Fact]
+    [CrmPostgreSqlFact]
     public async Task RealDatabase_IdempotencyStore_ShouldFilterExpiredReceipts()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = Guid.NewGuid();
         var keyHash = "key_" + Guid.NewGuid().ToString("N");
         var activeReceiptId = Guid.NewGuid();
@@ -386,12 +257,9 @@ public class CrmRelationalDatabaseIntegrationTests
         }
     }
 
-    [Fact]
+    [CrmPostgreSqlFact]
     public async Task RealDatabase_OpportunitiesAndContactRefs_ShouldMigrateAndPersistAtomically()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = Guid.NewGuid();
         var leadId = Guid.NewGuid();
         var opportunityId = Guid.NewGuid();
@@ -500,12 +368,9 @@ public class CrmRelationalDatabaseIntegrationTests
         }
     }
 
-    [Fact]
+    [CrmPostgreSqlFact]
     public async Task RealDatabase_CompleteLifecycle_LeadIntake_Qualify_LinkContact_ConvertToOpportunity_AndConcurrency()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = Guid.NewGuid();
         var leadId = Guid.NewGuid();
         var orgContactId = Guid.NewGuid();
@@ -677,12 +542,9 @@ public class CrmRelationalDatabaseIntegrationTests
         }
     }
 
-    [Fact]
+    [CrmPostgreSqlFact]
     public async Task RealDatabase_ContactOperationCorrelation_ContactRefs_AndRetryRecovery_ShouldPersistAtomically()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = Guid.NewGuid();
         var leadId = Guid.NewGuid();
         var orgContactId = Guid.NewGuid();
@@ -905,12 +767,9 @@ public class CrmRelationalDatabaseIntegrationTests
         }
     }
 
-    [Fact]
+    [CrmPostgreSqlFact]
     public async Task RealDatabase_DefaultPipelineManagement_GetUpdate_RowVersionConcurrency_AndReorderContactProtection()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = Guid.NewGuid();
         var userId = Guid.NewGuid();
 
@@ -1239,12 +1098,9 @@ public class CrmRelationalDatabaseIntegrationTests
         }
     }
 
-    [Fact]
+    [CrmPostgreSqlFact]
     public async Task RealDatabase_SalesActivities_And_FollowUpLinkage_ShouldPersistAtomically()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
         var canonicalContactId = Guid.NewGuid();

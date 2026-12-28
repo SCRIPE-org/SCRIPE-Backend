@@ -11,7 +11,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.CustomerAccount;
 
 /// <summary>
-/// Completes a forced first-login password change for an end-user authenticated with <c>mcp=true</c>,
+/// Completes a forced first-login password change for a customer account authenticated with <c>mcp=true</c>,
 /// revoking prior sessions and rotating tokens in-place (advancing to <c>mfa_enroll=true</c> if required).
 /// </summary>
 public sealed class ForceCustomerAccountChangePasswordCommandHandler
@@ -57,7 +57,7 @@ public sealed class ForceCustomerAccountChangePasswordCommandHandler
     }
 
     /// <summary>
-    /// Validates and commits the forced replacement password and rotates user tokens in-place.
+    /// Validates and commits the forced replacement password and rotates customer account tokens in-place.
     /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         ForceCustomerAccountChangePasswordCommand request,
@@ -83,7 +83,10 @@ public sealed class ForceCustomerAccountChangePasswordCommandHandler
             );
         }
 
-        var customerAccount = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(customerAccountId, ct);
+        var customerAccount = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(
+            customerAccountId,
+            ct
+        );
         if (customerAccount is null || customerAccount.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
 

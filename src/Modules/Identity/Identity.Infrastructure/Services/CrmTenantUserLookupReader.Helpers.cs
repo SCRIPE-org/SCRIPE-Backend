@@ -89,14 +89,14 @@ public sealed partial class CrmTenantUserLookupReader
         CancellationToken ct
     )
     {
-        var userQuery = _dbContext
+        var customerAccountQuery = _dbContext
             .CustomerAccounts.AsNoTracking()
             .Where(u => u.TenantId == tenantId && !u.IsDeleted && u.IsActive);
 
         foreach (var tok in searchTokens)
         {
             var token = tok;
-            userQuery = userQuery.Where(u =>
+            customerAccountQuery = customerAccountQuery.Where(u =>
                 (u.FirstName != null && u.FirstName.ToLower().Contains(token))
                 || (u.LastName != null && u.LastName.ToLower().Contains(token))
                 || u.Username.ToLower().Contains(token)
@@ -104,7 +104,7 @@ public sealed partial class CrmTenantUserLookupReader
             );
         }
 
-        var userRows = await userQuery
+        var customerAccountRows = await customerAccountQuery
             .OrderBy(u => u.FirstName)
             .ThenBy(u => u.LastName)
             .ThenBy(u => u.Username)
@@ -119,7 +119,7 @@ public sealed partial class CrmTenantUserLookupReader
             })
             .ToListAsync(ct);
 
-        foreach (var u in userRows)
+        foreach (var u in customerAccountRows)
         {
             if (!seenIds.Add(u.Id))
                 continue;

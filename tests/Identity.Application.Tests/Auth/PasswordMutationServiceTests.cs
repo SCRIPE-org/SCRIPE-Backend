@@ -241,10 +241,16 @@ public sealed class PasswordMutationServiceTests
             );
         await _refreshRepo
             .Received(1)
-            .RevokeAllForUserAsync(operationalUser.Id, Arg.Any<string?>(), Arg.Any<CancellationToken>());
+            .RevokeAllForUserAsync(
+                operationalUser.Id,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         _auditHub.Received(1).RequestUserRevocation(operationalUser.Id);
-        await _revocationCache.Received(1).MarkRevokedAsync(operationalUser.Id, Arg.Any<CancellationToken>());
+        await _revocationCache
+            .Received(1)
+            .MarkRevokedAsync(operationalUser.Id, Arg.Any<CancellationToken>());
         await _auditService
             .Received(1)
             .LogSecurityEventAsync(
@@ -266,7 +272,7 @@ public sealed class PasswordMutationServiceTests
     public async Task MutateCustomerAccountPasswordAsync_ShouldDeferSideEffectsWhenCommitIsFalseAndSkipHistoryWhenZero()
     {
         var tenantId = Guid.NewGuid();
-        var user = new CustomerAccountEntity
+        var customerAccount = new CustomerAccountEntity
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -296,7 +302,7 @@ public sealed class PasswordMutationServiceTests
             );
 
         var staged = await _sut.MutateCustomerAccountPasswordAsync(
-            user,
+            customerAccount,
             "NewAthlete!Pass99",
             new PasswordMutationOptions(
                 PasswordMutationKind.PasswordResetOtp,
@@ -306,12 +312,12 @@ public sealed class PasswordMutationServiceTests
 
         staged.IsSuccess.Should().BeTrue();
         staged.Value.RevocationCutoffUtc.Should().BeNull();
-        user.PasswordLastChanged.Should().NotBeNull();
-        user.MustChangePassword.Should().BeFalse();
-        user.FailedLoginAttempts.Should().Be(0);
-        user.LockoutEnd.Should().BeNull();
+        customerAccount.PasswordLastChanged.Should().NotBeNull();
+        customerAccount.MustChangePassword.Should().BeFalse();
+        customerAccount.FailedLoginAttempts.Should().Be(0);
+        customerAccount.LockoutEnd.Should().BeNull();
 
-        _customerAccountRepo.Received(1).MarkPasswordCredentialsUpdated(user);
+        _customerAccountRepo.Received(1).MarkPasswordCredentialsUpdated(customerAccount);
         await _historyRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
         await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
         await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default, default);
@@ -322,16 +328,18 @@ public sealed class PasswordMutationServiceTests
         // Post-commit publication triggers revocation, audit, and notification without user SignalR hub call
         var cutoff = await _sut.PublishPasswordChangedSideEffectsAsync(
             PasswordPrincipalType.CustomerAccount,
-            user.Id,
-            user.Email,
-            user.FirstName!,
-            user.Username,
+            customerAccount.Id,
+            customerAccount.Email,
+            customerAccount.FirstName!,
+            customerAccount.Username,
             PasswordMutationKind.PasswordResetMagicLink
         );
 
         cutoff.Should().NotBeNull();
         _auditHub.DidNotReceiveWithAnyArgs().RequestUserRevocation(default);
-        await _revocationCache.Received(1).MarkRevokedAsync(user.Id, Arg.Any<CancellationToken>());
+        await _revocationCache
+            .Received(1)
+            .MarkRevokedAsync(customerAccount.Id, Arg.Any<CancellationToken>());
         await _auditService
             .Received(1)
             .LogSecurityEventAsync(
@@ -351,8 +359,8 @@ public sealed class PasswordMutationServiceTests
         // RecordInitialPasswordHistoryAsync skips when HistoryCount is 0 and records when positive
         await _sut.RecordInitialPasswordHistoryAsync(
             PasswordPrincipalType.CustomerAccount,
-            user.Id,
-            user.PasswordHash,
+            customerAccount.Id,
+            customerAccount.PasswordHash,
             tenantId
         );
         await _historyRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
@@ -375,8 +383,8 @@ public sealed class PasswordMutationServiceTests
             );
         await _sut.RecordInitialPasswordHistoryAsync(
             PasswordPrincipalType.CustomerAccount,
-            user.Id,
-            user.PasswordHash,
+            customerAccount.Id,
+            customerAccount.PasswordHash,
             retainedTenantId
         );
         await _historyRepo
@@ -384,8 +392,8 @@ public sealed class PasswordMutationServiceTests
             .AddAsync(
                 Arg.Is<PasswordHistory>(h =>
                     h.PrincipalType == PasswordPrincipalType.CustomerAccount
-                    && h.PrincipalId == user.Id
-                    && h.PasswordHash == user.PasswordHash
+                    && h.PrincipalId == customerAccount.Id
+                    && h.PasswordHash == customerAccount.PasswordHash
                 ),
                 Arg.Any<CancellationToken>()
             );

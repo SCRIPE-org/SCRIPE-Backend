@@ -98,7 +98,7 @@ public class IdentityUserDataProvider(
         }
         else
         {
-            var user = await context
+            var customerAccount = await context
                 .CustomerAccounts.AsNoTracking()
                 .IgnoreQueryFilters()
                 .Where(u =>
@@ -115,8 +115,8 @@ public class IdentityUserDataProvider(
                 })
                 .FirstOrDefaultAsync(ct);
 
-            if (user is not null)
-                data["profile"] = user;
+            if (customerAccount is not null)
+                data["profile"] = customerAccount;
         }
 
         return new UserDataExportSection(ModuleName, data);

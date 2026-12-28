@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Identity.Application.DTOs.CustomerAccount;
 
 /// <summary>
-/// Request DTO for creating a new user (Registration)
+/// Request DTO for creating a new customer account (registration)
 /// </summary>
 public sealed record CreateCustomerAccountRequest(
     [Required] [MaxLength(100)] string Username,

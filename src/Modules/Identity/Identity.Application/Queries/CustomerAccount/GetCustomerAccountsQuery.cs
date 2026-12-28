@@ -4,7 +4,7 @@ using Identity.Application.DTOs.CustomerAccount;
 namespace Identity.Application.Queries.CustomerAccount;
 
 /// <summary>
-/// Query to get paginated list of users
+/// Query to get paginated list of customer accounts
 /// </summary>
 public sealed record GetCustomerAccountsQuery(
     int Page = 1,

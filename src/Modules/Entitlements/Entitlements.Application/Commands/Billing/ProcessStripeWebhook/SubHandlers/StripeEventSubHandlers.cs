@@ -1152,7 +1152,10 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
             if (userSubId != Guid.Empty)
             {
                 var userSub = await _userSubRepo.GetByIdAsync(userSubId, ct);
-                if (userSub != null && userSub.Status == CustomerAccountSubscriptionStatus.PendingPayment)
+                if (
+                    userSub != null
+                    && userSub.Status == CustomerAccountSubscriptionStatus.PendingPayment
+                )
                 {
                     userSub.Status = CustomerAccountSubscriptionStatus.Active;
                     userSub.PaymentMethod = "stripe_connect";
@@ -1176,7 +1179,7 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
                     _userSubRepo.Update(userSub);
 
                     _logger.LogInformation(
-                        "CustomerAccountSubscription {Id} activated for User {CustomerAccountId} — PI: {PaymentIntentId}, Cycle: {BillingCycle}",
+                        "CustomerAccountSubscription {Id} activated for customer account {CustomerAccountId} — PI: {PaymentIntentId}, Cycle: {BillingCycle}",
                         userSub.Id,
                         userSub.CustomerAccountId,
                         paymentIntentId,

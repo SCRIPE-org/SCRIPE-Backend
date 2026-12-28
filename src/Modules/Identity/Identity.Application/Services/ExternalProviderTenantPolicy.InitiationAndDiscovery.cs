@@ -52,15 +52,15 @@ public static partial class ExternalProviderTenantPolicy
                 ct
             );
             var allowed = new List<CustomerAccountEntity>();
-            foreach (var user in crossTenant)
+            foreach (var customerAccount in crossTenant)
             {
                 if (
-                    user.IsDeleted
-                    || !IsTenantHealthy(user.Tenant)
+                    customerAccount.IsDeleted
+                    || !IsTenantHealthy(customerAccount.Tenant)
                     || !await IsProviderAllowedForPrincipalAsync(
                         providerTenantId: null,
-                        user.TenantId,
-                        user.Tenant,
+                        customerAccount.TenantId,
+                        customerAccount.Tenant,
                         tenantRepository,
                         ct,
                         providerSlug,
@@ -71,7 +71,7 @@ public static partial class ExternalProviderTenantPolicy
                     continue;
                 }
 
-                allowed.Add(user);
+                allowed.Add(customerAccount);
             }
 
             if (allowed.Count > 1)

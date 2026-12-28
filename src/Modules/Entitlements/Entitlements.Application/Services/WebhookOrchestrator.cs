@@ -498,7 +498,7 @@ public sealed class WebhookOrchestrator : IWebhookOrchestrator
         );
 
         _logger.LogInformation(
-            "CustomerAccountSubscription {Id} activated via {Gateway} for User {CustomerAccountId}",
+            "CustomerAccountSubscription {Id} activated via {Gateway} for customer account {CustomerAccountId}",
             userSub.Id,
             gateway,
             userSub.CustomerAccountId
