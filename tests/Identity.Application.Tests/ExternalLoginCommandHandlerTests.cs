@@ -20,7 +20,7 @@ public sealed class ExternalLoginCommandHandlerTests
         Substitute.For<IExternalAuthService>();
     private readonly IExternalLoginRepository _externalLoginRepo =
         Substitute.For<IExternalLoginRepository>();
-    private readonly ICustomerAccountRepository _userRepo =
+    private readonly ICustomerAccountRepository _customerAccountRepo =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepo =
         Substitute.For<IRefreshTokenRepository>();
@@ -43,11 +43,11 @@ public sealed class ExternalLoginCommandHandlerTests
     public async Task Handle_ShouldResolveByExistingExternalLoginFirst_EvenWithoutEmail()
     {
         var tenantId = Guid.NewGuid();
-        var user = CreateActiveUser(tenantId);
+        var customerAccount = CreateActiveCustomerAccount(tenantId);
         var linked = new ExternalLogin
         {
             Id = Guid.NewGuid(),
-            CustomerAccountId = user.Id,
+            CustomerAccountId = customerAccount.Id,
             ProviderName = "facebook",
             ProviderKey = "fb-sub-1",
         };
@@ -60,9 +60,9 @@ public sealed class ExternalLoginCommandHandlerTests
         _externalLoginRepo
             .GetByProviderAsync("facebook", "fb-sub-1", Arg.Any<CancellationToken>())
             .Returns(linked);
-        _userRepo
-            .GetByIdTrackedWithTenantAsync(user.Id, Arg.Any<CancellationToken>())
-            .Returns(user);
+        _customerAccountRepo
+            .GetByIdTrackedWithTenantAsync(customerAccount.Id, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
 
         var result = await CreateSut()
             .Handle(
@@ -72,7 +72,9 @@ public sealed class ExternalLoginCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.AccessToken.Should().Be("user-access-jwt");
-        await _userRepo.DidNotReceiveWithAnyArgs().FindByEmailAcrossTenantsAsync(default!, default);
+        await _customerAccountRepo
+            .DidNotReceiveWithAnyArgs()
+            .FindByEmailAcrossTenantsAsync(default!, default);
     }
 
     [Fact]
@@ -103,14 +105,16 @@ public sealed class ExternalLoginCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("NO_LINKED_ACCOUNT");
-        await _userRepo.DidNotReceiveWithAnyArgs().FindByEmailAcrossTenantsAsync(default!, default);
+        await _customerAccountRepo
+            .DidNotReceiveWithAnyArgs()
+            .FindByEmailAcrossTenantsAsync(default!, default);
     }
 
     [Fact]
     public async Task Handle_ShouldRejectAutoLink_WhenEmailMatchesUsersInMultipleTenants()
     {
-        var userA = CreateActiveUser(Guid.NewGuid(), "shared@club.com");
-        var userB = CreateActiveUser(Guid.NewGuid(), "shared@club.com");
+        var customerAccountA = CreateActiveCustomerAccount(Guid.NewGuid(), "shared@club.com");
+        var customerAccountB = CreateActiveCustomerAccount(Guid.NewGuid(), "shared@club.com");
 
         _externalAuthService
             .ValidateTokenAsync("google", "g-tok", Arg.Any<CancellationToken>())
@@ -128,9 +132,9 @@ public sealed class ExternalLoginCommandHandlerTests
         _externalLoginRepo
             .GetByProviderAsync("google", "g-sub-1", Arg.Any<CancellationToken>())
             .Returns((ExternalLogin?)null);
-        _userRepo
+        _customerAccountRepo
             .FindByEmailAcrossTenantsAsync("shared@club.com", Arg.Any<CancellationToken>())
-            .Returns([userA, userB]);
+            .Returns([customerAccountA, customerAccountB]);
 
         var result = await CreateSut()
             .Handle(
@@ -146,7 +150,7 @@ public sealed class ExternalLoginCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldBlockSubjectSwap_WhenUserAlreadyLinkedToDifferentProviderKey()
     {
-        var user = CreateActiveUser(Guid.NewGuid(), "player@club.com");
+        var customerAccount = CreateActiveCustomerAccount(Guid.NewGuid(), "player@club.com");
 
         _externalAuthService
             .ValidateTokenAsync("google", "g-tok", Arg.Any<CancellationToken>())
@@ -164,16 +168,20 @@ public sealed class ExternalLoginCommandHandlerTests
         _externalLoginRepo
             .GetByProviderAsync("google", "attacker-sub", Arg.Any<CancellationToken>())
             .Returns((ExternalLogin?)null);
-        _userRepo
+        _customerAccountRepo
             .FindByEmailAcrossTenantsAsync("player@club.com", Arg.Any<CancellationToken>())
-            .Returns([user]);
+            .Returns([customerAccount]);
         _externalLoginRepo
-            .GetByCustomerAccountAndProviderAsync(user.Id, "google", Arg.Any<CancellationToken>())
+            .GetByCustomerAccountAndProviderAsync(
+                customerAccount.Id,
+                "google",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    CustomerAccountId = user.Id,
+                    CustomerAccountId = customerAccount.Id,
                     ProviderName = "google",
                     ProviderKey = "legit-original-sub",
                 }
@@ -194,8 +202,8 @@ public sealed class ExternalLoginCommandHandlerTests
     public async Task Handle_ShouldEnforceLockoutSuspendedTenantAndInactiveStatus()
     {
         var tenantId = Guid.NewGuid();
-        var lockedUser = CreateActiveUser(tenantId);
-        lockedUser.LockoutEnd = DateTime.UtcNow.AddMinutes(10);
+        var lockedCustomerAccount = CreateActiveCustomerAccount(tenantId);
+        lockedCustomerAccount.LockoutEnd = DateTime.UtcNow.AddMinutes(10);
 
         _externalAuthService
             .ValidateTokenAsync("google", "tok", Arg.Any<CancellationToken>())
@@ -203,7 +211,7 @@ public sealed class ExternalLoginCommandHandlerTests
                 new ExternalUserInfo(
                     "g-sub",
                     AuthProvider.Google,
-                    lockedUser.Email,
+                    lockedCustomerAccount.Email,
                     true,
                     null,
                     null,
@@ -215,14 +223,14 @@ public sealed class ExternalLoginCommandHandlerTests
             .Returns(
                 new ExternalLogin
                 {
-                    CustomerAccountId = lockedUser.Id,
+                    CustomerAccountId = lockedCustomerAccount.Id,
                     ProviderName = "google",
                     ProviderKey = "g-sub",
                 }
             );
-        _userRepo
-            .GetByIdTrackedWithTenantAsync(lockedUser.Id, Arg.Any<CancellationToken>())
-            .Returns(lockedUser);
+        _customerAccountRepo
+            .GetByIdTrackedWithTenantAsync(lockedCustomerAccount.Id, Arg.Any<CancellationToken>())
+            .Returns(lockedCustomerAccount);
 
         var lockedResult = await CreateSut()
             .Handle(new ExternalLoginCommand("google", "tok", null, null), CancellationToken.None);
@@ -230,8 +238,8 @@ public sealed class ExternalLoginCommandHandlerTests
         lockedResult.Error.Code.Should().Be(ErrorCodes.AccountLocked);
 
         // Suspended tenant
-        lockedUser.LockoutEnd = null;
-        lockedUser.Tenant.Suspend("Billing overdue");
+        lockedCustomerAccount.LockoutEnd = null;
+        lockedCustomerAccount.Tenant.Suspend("Billing overdue");
         var suspendedResult = await CreateSut()
             .Handle(new ExternalLoginCommand("google", "tok", null, null), CancellationToken.None);
         suspendedResult.IsSuccess.Should().BeFalse();
@@ -241,9 +249,9 @@ public sealed class ExternalLoginCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnTwoFactorPendingTicket_WhenUserHas2FaEnabled()
     {
-        var user = CreateActiveUser(Guid.NewGuid(), "mfa@club.com");
-        user.IsTwoFactorEnabled = true;
-        user.TwoFactorSecret = "BASE32SECRET";
+        var customerAccount = CreateActiveCustomerAccount(Guid.NewGuid(), "mfa@club.com");
+        customerAccount.IsTwoFactorEnabled = true;
+        customerAccount.TwoFactorSecret = "BASE32SECRET";
 
         _externalAuthService
             .ValidateTokenAsync("google", "tok", Arg.Any<CancellationToken>())
@@ -261,15 +269,19 @@ public sealed class ExternalLoginCommandHandlerTests
         _externalLoginRepo
             .GetByProviderAsync("google", "g-mfa-sub", Arg.Any<CancellationToken>())
             .Returns((ExternalLogin?)null);
-        _userRepo
+        _customerAccountRepo
             .FindByEmailAcrossTenantsAsync("mfa@club.com", Arg.Any<CancellationToken>())
-            .Returns([user]);
+            .Returns([customerAccount]);
         _externalLoginRepo
-            .GetByCustomerAccountAndProviderAsync(user.Id, "google", Arg.Any<CancellationToken>())
+            .GetByCustomerAccountAndProviderAsync(
+                customerAccount.Id,
+                "google",
+                Arg.Any<CancellationToken>()
+            )
             .Returns((ExternalLogin?)null);
         _pendingTickets
             .IssueForCustomerAccountAsync(
-                user.Id,
+                customerAccount.Id,
                 "user:external:google",
                 false,
                 Arg.Any<CancellationToken>()
@@ -289,7 +301,7 @@ public sealed class ExternalLoginCommandHandlerTests
             .Received(1)
             .AddAsync(
                 Arg.Is<ExternalLogin>(e =>
-                    e.CustomerAccountId == user.Id
+                    e.CustomerAccountId == customerAccount.Id
                     && e.ProviderName == "google"
                     && e.ProviderKey == "g-mfa-sub"
                 ),
@@ -313,7 +325,7 @@ public sealed class ExternalLoginCommandHandlerTests
         new(
             _externalAuthService,
             _externalLoginRepo,
-            _userRepo,
+            _customerAccountRepo,
             _refreshTokenRepo,
             _jwtService,
             _pendingTickets,
@@ -321,7 +333,7 @@ public sealed class ExternalLoginCommandHandlerTests
             _localizer
         );
 
-    private static CustomerAccount CreateActiveUser(
+    private static CustomerAccount CreateActiveCustomerAccount(
         Guid tenantId,
         string email = "athlete@club.com"
     ) =>
