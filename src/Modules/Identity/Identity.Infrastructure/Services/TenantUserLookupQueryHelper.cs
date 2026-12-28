@@ -64,7 +64,7 @@ internal static class TenantUserLookupQueryHelper
         if (results.Count >= clampedLimit)
             return;
 
-        var fuzzyUsers = await dbContext
+        var fuzzyCustomerAccounts = await dbContext
             .CustomerAccounts.AsNoTracking()
             .Where(u => u.TenantId == tenantId && !u.IsDeleted && u.IsActive)
             .OrderBy(u => u.FirstName)
@@ -80,7 +80,7 @@ internal static class TenantUserLookupQueryHelper
             })
             .ToListAsync(ct);
 
-        foreach (var u in fuzzyUsers)
+        foreach (var u in fuzzyCustomerAccounts)
         {
             var fullText =
                 $"{u.FirstName} {u.LastName} {u.Username} {(includeEmailInSearch ? u.Email : null)}";

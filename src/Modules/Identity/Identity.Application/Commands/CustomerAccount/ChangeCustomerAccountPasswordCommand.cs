@@ -7,7 +7,7 @@ using Identity.Application.DTOs.Auth;
 namespace Identity.Application.Commands.CustomerAccount;
 
 /// <summary>
-/// Authenticated self-service password change command for end-users returning rotated session tokens.
+/// Authenticated self-service password change command for customer accounts returning rotated session tokens.
 /// </summary>
 public sealed record ChangeCustomerAccountPasswordCommand(
     string CurrentPassword,
@@ -22,6 +22,6 @@ public sealed record ChangeCustomerAccountPasswordCommand(
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when a user password changes.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when a customer account password changes.</summary>
     public string[] CachePrefixesToInvalidate => ["Auth:", "CustomerAccount:"];
 }

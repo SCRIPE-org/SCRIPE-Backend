@@ -18,7 +18,7 @@ namespace Identity.Application.Commands.Auth;
 /// Executes the business operations for processing <see cref="VerifyCustomerAccount2FACommand"/>.
 /// Mirrors <see cref="Verify2FACommandHandler"/> security gates: tenant suspension, account active/activated
 /// status, <c>LockoutEnd</c> enforcement, failed password and TOTP attempt counting with lockout,
-/// TOTP replay protection, and user-bound passwordless pending-ticket redemption.
+/// TOTP replay protection, and account-bound passwordless pending-ticket redemption.
 /// </summary>
 public sealed partial class VerifyCustomerAccount2FACommandHandler
     : IRequestHandler<VerifyCustomerAccount2FACommand, Result<TokenResponse>>
@@ -96,7 +96,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
     }
 
     /// <summary>
-    /// Handles the user two-factor authentication verification operation.
+    /// Verifies two-factor authentication for a customer account.
     /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         VerifyCustomerAccount2FACommand request,
@@ -137,7 +137,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             }
 
             ticket = await _pendingTickets.PeekAsync(pendingToken!, ct);
-            // Cross-account guard: user redemption MUST reject tickets without a UserId or bound to an User.
+            // Require a customer account ticket with no operational user binding.
             if (
                 ticket is null
                 || ticket.CustomerAccountId is null
@@ -154,16 +154,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
                 ticket.CustomerAccountId.Value,
                 ct
             );
-            if (
-                customerAccount is not null
-                && !string.IsNullOrWhiteSpace(request.Username)
-                && !string.Equals(
-                    request.Username,
-                    customerAccount.Username,
-                    StringComparison.OrdinalIgnoreCase
-                )
-                && !string.Equals(request.Username, customerAccount.Email, StringComparison.OrdinalIgnoreCase)
-            )
+            if (HasConflictingIdentifier(customerAccount, request.Username))
             {
                 return Result.Failure<TokenResponse>(
                     Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"])
@@ -172,7 +163,10 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         }
         else
         {
-            customerAccount = await _customerAccountRepository.GetByUsernameOrEmailAsync(request.Username, ct);
+            customerAccount = await _customerAccountRepository.GetByUsernameOrEmailAsync(
+                request.Username,
+                ct
+            );
         }
 
         if (customerAccount is null || customerAccount.IsDeleted)
@@ -188,7 +182,9 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             _distributedLock,
             ct
         );
-        customerAccount = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(customerAccount.Id, ct) ?? customerAccount;
+        customerAccount =
+            await _customerAccountRepository.GetByIdTrackedWithTenantAsync(customerAccount.Id, ct)
+            ?? customerAccount;
         SyncFreshCustomerAccountState(
             customerAccount,
             await _customerAccountRepository.GetByIdIgnoreFiltersAsync(customerAccount.Id, ct)
@@ -218,13 +214,20 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             )
         )
         {
-            await RecordCustomerAccount2FAFailureAsync(customerAccount, "Invalid password during 2FA", ct);
+            await RecordCustomerAccount2FAFailureAsync(
+                customerAccount,
+                "Invalid password during 2FA",
+                ct
+            );
             return Result.Failure<TokenResponse>(
                 Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"])
             );
         }
 
-        if (!customerAccount.IsTwoFactorEnabled || string.IsNullOrEmpty(customerAccount.TwoFactorSecret))
+        if (
+            !customerAccount.IsTwoFactorEnabled
+            || string.IsNullOrEmpty(customerAccount.TwoFactorSecret)
+        )
         {
             return Result.Failure<TokenResponse>(
                 Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"])

@@ -444,25 +444,38 @@ public sealed class TotpReplayWindowAndLockingTests
             IsTwoFactorEnabled = true,
             BackupCodesJson = JsonSerializer.Serialize(new[] { hmacHash, legacySha }),
         };
-        operationalUser.VerifyAndConsumeBackupCode(compactLower, tfa.HashBackupCode).Should().BeTrue();
-        operationalUser.VerifyAndConsumeBackupCode(compactLower, tfa.HashBackupCode).Should().BeFalse(); // single-use
-        operationalUser.VerifyAndConsumeBackupCode("LEGACY88", tfa.HashBackupCode).Should().BeTrue();
+        operationalUser
+            .VerifyAndConsumeBackupCode(compactLower, tfa.HashBackupCode)
+            .Should()
+            .BeTrue();
+        operationalUser
+            .VerifyAndConsumeBackupCode(compactLower, tfa.HashBackupCode)
+            .Should()
+            .BeFalse(); // single-use
+        operationalUser
+            .VerifyAndConsumeBackupCode("LEGACY88", tfa.HashBackupCode)
+            .Should()
+            .BeTrue();
 
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             IsTwoFactorEnabled = true,
             BackupCodesJson = JsonSerializer.Serialize(
                 new[] { tfa.HashBackupCode(codes[1]), legacySha }
             ),
         };
-        user.VerifyAndConsumeBackupCode(codes[1].ToLowerInvariant(), tfa.HashBackupCode)
+        customerAccount
+            .VerifyAndConsumeBackupCode(codes[1].ToLowerInvariant(), tfa.HashBackupCode)
             .Should()
             .BeTrue();
-        user.VerifyAndConsumeBackupCode("LEGACY88", tfa.HashBackupCode).Should().BeTrue();
+        customerAccount
+            .VerifyAndConsumeBackupCode("LEGACY88", tfa.HashBackupCode)
+            .Should()
+            .BeTrue();
     }
 
     [Fact]
-    public async Task Enable2FA_UserAndUser_ShouldPersistEncryptedSecret_WhileReturningPlaintextSetupInfo()
+    public async Task Enable2FA_UserAndCustomerAccount_ShouldPersistEncryptedSecret_WhileReturningPlaintextSetupInfo()
     {
         var tfa = CreateHardenedTfaService();
         var userId = Guid.NewGuid();
@@ -482,10 +495,7 @@ public sealed class TotpReplayWindowAndLockingTests
             Substitute.For<IAuditService>(),
             CreateLocalizer()
         );
-        var userRes = await enableUser.Handle(
-            new Enable2FACommand(userId),
-            CancellationToken.None
-        );
+        var userRes = await enableUser.Handle(new Enable2FACommand(userId), CancellationToken.None);
         userRes.IsSuccess.Should().BeTrue();
         operationalUser.TwoFactorSecret.Should().StartWith("$tfa1$");
         userRes.Value.ManualEntryKey.Should().NotStartWith("$tfa1$");
@@ -493,7 +503,7 @@ public sealed class TotpReplayWindowAndLockingTests
 
         var customerAccountId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = customerAccountId,
             TenantId = tenantId,
@@ -502,7 +512,9 @@ public sealed class TotpReplayWindowAndLockingTests
             IsActive = true,
         };
         var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
-        customerAccountRepo.GetByIdAsync(customerAccountId, Arg.Any<CancellationToken>()).Returns(user);
+        customerAccountRepo
+            .GetByIdAsync(customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
         var current = Substitute.For<ICurrentUser>();
         current.Id.Returns(customerAccountId);
         current.TenantId.Returns(tenantId);
@@ -525,8 +537,8 @@ public sealed class TotpReplayWindowAndLockingTests
             CancellationToken.None
         );
         customerAccountRes.IsSuccess.Should().BeTrue();
-        user.TwoFactorSecret.Should().StartWith("$tfa1$");
+        customerAccount.TwoFactorSecret.Should().StartWith("$tfa1$");
         customerAccountRes.Value.ManualEntryKey.Should().NotStartWith("$tfa1$");
-        user.BackupCodesJson.Should().Contain("$h1$");
+        customerAccount.BackupCodesJson.Should().Contain("$h1$");
     }
 }

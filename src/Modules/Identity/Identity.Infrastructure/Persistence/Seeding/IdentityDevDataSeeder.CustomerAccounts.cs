@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Development end-user account seeding across seeded organizations and access profiles.
+/// Seeds development customer accounts across organizations and access profiles.
 /// </summary>
 public partial class IdentityDevDataSeeder
 {
@@ -24,12 +24,12 @@ public partial class IdentityDevDataSeeder
                 .ToListAsync(ct)
         ).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var existingUserIds = (
+        var existingCustomerAccountIds = (
             await context.CustomerAccounts.IgnoreQueryFilters().Select(u => u.Id).ToListAsync(ct)
         ).ToHashSet();
 
-        // 1. Well-known shared cross-tenant users
-        var wellKnownUsers = new[]
+        // 1. Well-known shared cross-tenant customer accounts
+        var wellKnownCustomerAccounts = new[]
         {
             new
             {
@@ -117,9 +117,12 @@ public partial class IdentityDevDataSeeder
             },
         };
 
-        foreach (var u in wellKnownUsers)
+        foreach (var u in wellKnownCustomerAccounts)
         {
-            if (!existingUserIds.Contains(u.Id) && !existingUsernames.Contains(u.Username))
+            if (
+                !existingCustomerAccountIds.Contains(u.Id)
+                && !existingUsernames.Contains(u.Username)
+            )
             {
                 await context.CustomerAccounts.AddAsync(
                     new CustomerAccount
@@ -140,13 +143,13 @@ public partial class IdentityDevDataSeeder
                     },
                     ct
                 );
-                existingUserIds.Add(u.Id);
+                existingCustomerAccountIds.Add(u.Id);
                 existingUsernames.Add(u.Username);
             }
         }
         await context.SaveChangesAsync(ct);
 
-        // 2. Seed 300 portal user accounts per tenant aligned 1:1 with Contacts records
+        // 2. Seed 300 portal customer accounts per tenant aligned 1:1 with Contacts records
         var tenantData = new[]
         {
             (DevSeedConstants.AhlyTenantId, "AHLY", "+2010", "ahly-sports.example"),
@@ -157,13 +160,17 @@ public partial class IdentityDevDataSeeder
             (DevSeedConstants.ArabContractorsTenantId, "ACFC", "+2011", "arabcontractors.example"),
         };
 
-        var newUsers = new List<CustomerAccount>();
+        var newCustomerAccounts = new List<CustomerAccount>();
         foreach (var (tenantId, code, phonePrefix, emailDomain) in tenantData)
         {
             for (int i = 1; i <= 300; i++)
             {
-                var customerAccountId = DevSeedConstants.CreateDeterministicGuid(tenantId, "person", i);
-                if (existingUserIds.Contains(customerAccountId))
+                var customerAccountId = DevSeedConstants.CreateDeterministicGuid(
+                    tenantId,
+                    "person",
+                    i
+                );
+                if (existingCustomerAccountIds.Contains(customerAccountId))
                     continue;
 
                 var username = $"{code.ToLower()}_user_{i:D3}";
@@ -178,7 +185,7 @@ public partial class IdentityDevDataSeeder
                     ? DateTime.UtcNow.AddYears(-8 - (i % 9)).Date
                     : DateTime.UtcNow.AddYears(-20 - (i % 35)).Date;
 
-                newUsers.Add(
+                newCustomerAccounts.Add(
                     new CustomerAccount
                     {
                         Id = customerAccountId,
@@ -196,18 +203,18 @@ public partial class IdentityDevDataSeeder
                     }
                 );
 
-                existingUserIds.Add(customerAccountId);
+                existingCustomerAccountIds.Add(customerAccountId);
                 existingUsernames.Add(username);
             }
         }
 
-        if (newUsers.Count > 0)
+        if (newCustomerAccounts.Count > 0)
         {
-            await context.CustomerAccounts.AddRangeAsync(newUsers, ct);
+            await context.CustomerAccounts.AddRangeAsync(newCustomerAccounts, ct);
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
                 "Seeded {Count} expanded multi-tenant customer accounts aligned with Contacts ✅",
-                newUsers.Count
+                newCustomerAccounts.Count
             );
         }
     }

@@ -64,6 +64,39 @@ public sealed partial class CustomerAccountLoginCommandHandler
         }
     }
 
+    private async Task RecordInvalidPasswordAsync(
+        Domain.Entities.CustomerAccount customerAccount,
+        string identifier,
+        CancellationToken ct
+    )
+    {
+        var maxAttempts = Math.Max(1, _securityOptions.MaxFailedAttempts);
+        var lockoutMinutes = Math.Max(1, _securityOptions.LockoutMinutes);
+        if (_securityPolicyService is not null)
+        {
+            var policy = await _securityPolicyService.GetEffectivePolicyAsync(
+                customerAccount.TenantId != Guid.Empty ? customerAccount.TenantId : null,
+                ct
+            );
+            if (policy.Lockout.MaxAttempts > 0)
+                maxAttempts = policy.Lockout.MaxAttempts;
+            if (policy.Lockout.LockoutMinutes > 0)
+                lockoutMinutes = policy.Lockout.LockoutMinutes;
+        }
+
+        customerAccount.RecordFailedAttempt(maxAttempts, lockoutMinutes);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        var locked =
+            customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow;
+        await LogAttemptAsync(
+            identifier,
+            false,
+            locked ? "Account locked" : "Invalid password",
+            ct
+        );
+    }
+
     private Task LogAttemptAsync(
         string identifier,
         bool succeeded,
@@ -72,5 +105,11 @@ public sealed partial class CustomerAccountLoginCommandHandler
     ) =>
         _auditService is null
             ? Task.CompletedTask
-            : _auditService.LogLoginAttemptAsync(identifier, succeeded, isOperationalUser: false, reason, ct);
+            : _auditService.LogLoginAttemptAsync(
+                identifier,
+                succeeded,
+                isOperationalUser: false,
+                reason,
+                ct
+            );
 }

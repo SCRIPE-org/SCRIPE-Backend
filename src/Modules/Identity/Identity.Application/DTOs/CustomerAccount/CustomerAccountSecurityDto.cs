@@ -3,7 +3,7 @@ using AstraFlow.Security;
 namespace Identity.Application.DTOs.CustomerAccount;
 
 /// <summary>
-/// User security governance DTO explicitly demonstrating AstraFlow.Security integration.
+/// Customer account security governance DTO explicitly demonstrating AstraFlow.Security integration.
 /// Contains credentials and authentication secrets decorated with [AstraSensitive] for FLS governance.
 /// </summary>
 public class CustomerAccountSecurityDto

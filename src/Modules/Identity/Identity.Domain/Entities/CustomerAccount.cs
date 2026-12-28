@@ -8,31 +8,31 @@ namespace Identity.Domain.Entities;
 /// </summary>
 public class CustomerAccount : AggregateRoot<Guid>, IConcurrencyAwareEntity
 {
-    /// <summary>The user's first name.</summary>
+    /// <summary>The customer account's first name.</summary>
     [AuditRedacted]
     [MaxLength(100)]
     public string? FirstName { get; set; }
 
-    /// <summary>The user's last name.</summary>
+    /// <summary>The customer account's last name.</summary>
     [AuditRedacted]
     [MaxLength(100)]
     public string? LastName { get; set; }
 
-    /// <summary>The user's middle name.</summary>
+    /// <summary>The customer account's middle name.</summary>
     [AuditRedacted]
     [MaxLength(100)]
     public string? MiddleName { get; set; }
 
-    /// <summary>The user's date of birth.</summary>
+    /// <summary>The customer's date of birth.</summary>
     [AuditRedacted]
     public DateTime? BirthDate { get; set; }
 
-    /// <summary>The user's email address.</summary>
+    /// <summary>The customer account's email address.</summary>
     [AuditRedacted]
     [MaxLength(100)]
     public string? Email { get; set; }
 
-    /// <summary>The user's government national identifier.</summary>
+    /// <summary>The customer's government national identifier.</summary>
     [AuditRedacted]
     [MaxLength(50)]
     public string? NationalId { get; set; }
@@ -77,13 +77,13 @@ public class CustomerAccount : AggregateRoot<Guid>, IConcurrencyAwareEntity
     [MaxLength(200)]
     public string PasswordHash { get; set; } = null!;
 
-    /// <summary>Bitmask of external identity providers linked to this user.</summary>
+    /// <summary>Bitmask of external identity providers linked to this customer account.</summary>
     public int Providers { get; set; }
 
-    /// <summary>Whether the user's email address has been verified.</summary>
+    /// <summary>Whether the customer account's email address has been verified.</summary>
     public bool IsEmailVerified { get; set; }
 
-    /// <summary>Whether the user's phone number has been verified.</summary>
+    /// <summary>Whether the customer account's phone number has been verified.</summary>
     public bool IsPhoneVerified { get; set; }
 
     /// <summary>UTC timestamp of the last successful login.</summary>
@@ -95,7 +95,7 @@ public class CustomerAccount : AggregateRoot<Guid>, IConcurrencyAwareEntity
     /// <summary>UTC timestamp when account lockout expires, if locked.</summary>
     public DateTime? LockoutEnd { get; set; }
 
-    /// <summary>Identifier of the tenant that owns this user.</summary>
+    /// <summary>Identifier of the tenant that owns this customer account.</summary>
     public Guid TenantId { get; set; }
 
     // 2FA Fields
@@ -104,7 +104,7 @@ public class CustomerAccount : AggregateRoot<Guid>, IConcurrencyAwareEntity
     [MaxLength(512)]
     public string? TwoFactorSecret { get; set; }
 
-    /// <summary>Whether two-factor authentication is enabled for this user.</summary>
+    /// <summary>Whether two-factor authentication is enabled for this customer account.</summary>
     public bool IsTwoFactorEnabled { get; set; }
 
     /// <summary>Serialized JSON store of hashed two-factor backup codes.</summary>
@@ -121,19 +121,19 @@ public class CustomerAccount : AggregateRoot<Guid>, IConcurrencyAwareEntity
     public DateTime? LastTwoFactorCodeUsedAt { get; set; }
 
     /// <summary>
-    /// Set to true when a DSR Restriction request is active for this user.
+    /// Set to true when a DSR Restriction request is active for this customer account.
     /// Managed by IdentityUserDataRestrictor via DSR workflow.
     /// </summary>
     public bool IsProcessingRestricted { get; set; }
 
     /// <summary>
-    /// Whether the user has completed initial account activation and established credentials.
-    /// Existing active users remain activated (default true).
+    /// Whether the customer has completed account activation and established credentials.
+    /// Existing active customer accounts remain activated (default true).
     /// </summary>
     public bool IsAccountActivated { get; set; } = true;
 
     /// <summary>
-    /// When true, the user must change their password upon next login.
+    /// When true, the customer must change their password upon next login.
     /// </summary>
     public bool MustChangePassword { get; set; }
 
@@ -257,7 +257,7 @@ public class CustomerAccount : AggregateRoot<Guid>, IConcurrencyAwareEntity
     }
 
     /// <summary>
-    /// Records that this user is being deleted, so modules holding a cross-module reference pointer at
+    /// Records that this customer account is being deleted, so modules holding a cross-module reference pointer at
     /// it — such as CustomFields, for <c>UserReference</c>/<c>EntityReference</c> values — can clear
     /// that pointer. Call this IMMEDIATELY BEFORE the repository delete, in the same unit of work:
     /// <c>BaseDbContext.CaptureOutboxMessages</c> sweeps domain events into the outbox before

@@ -35,13 +35,17 @@ internal static class PasswordRecoveryHelpers
             || (user.Tenant.IsActive && !user.Tenant.IsSuspended && !user.Tenant.IsDeleted)
         );
 
-    internal static bool IsEligibleCustomerAccount(CustomerAccountEntity user) =>
-        !user.IsDeleted
-        && user.IsActive
-        && user.IsAccountActivated
+    internal static bool IsEligibleCustomerAccount(CustomerAccountEntity customerAccount) =>
+        !customerAccount.IsDeleted
+        && customerAccount.IsActive
+        && customerAccount.IsAccountActivated
         && (
-            user.Tenant is null
-            || (user.Tenant.IsActive && !user.Tenant.IsSuspended && !user.Tenant.IsDeleted)
+            customerAccount.Tenant is null
+            || (
+                customerAccount.Tenant.IsActive
+                && !customerAccount.Tenant.IsSuspended
+                && !customerAccount.Tenant.IsDeleted
+            )
         );
 
     internal static string ResolveMethod(string? explicitMethod, string? code)
