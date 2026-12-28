@@ -18,12 +18,41 @@ public static partial class PermissionSeeder
     /// <summary>
     /// Aggregates and synchronizes permission definitions from all registered module permission providers.
     /// </summary>
-    public static async Task<List<Permission>> SyncFromProvidersAsync(
+    public static Task<List<Permission>> SyncFromProvidersAsync(
         IdentityDbContext context,
         IEnumerable<IModulePermissionProvider> providers,
         ILogger logger,
         CancellationToken ct,
         bool pruneOrphans = false
+    ) => SyncProvidersAsync(context, providers, logger, pruneOrphans, forRoleBootstrap: false, ct);
+
+    /// <summary>
+    /// Role reconciliation treats omitted permissions as revoked, even when orphan
+    /// pruning is disabled. Check the complete account catalog before either write.
+    /// </summary>
+    public static Task<List<Permission>> SyncForRoleBootstrapAsync(
+        IdentityDbContext context,
+        IReadOnlyCollection<IModulePermissionProvider> providers,
+        ILogger logger,
+        CancellationToken ct,
+        bool pruneOrphans = false
+    ) =>
+        SyncProvidersAsync(
+            context,
+            providers,
+            logger,
+            pruneOrphans && providers.Count > 0,
+            forRoleBootstrap: true,
+            ct
+        );
+
+    private static async Task<List<Permission>> SyncProvidersAsync(
+        IdentityDbContext context,
+        IEnumerable<IModulePermissionProvider> providers,
+        ILogger logger,
+        bool pruneOrphans,
+        bool forRoleBootstrap,
+        CancellationToken ct
     )
     {
         var definitions = providers
@@ -51,7 +80,14 @@ public static partial class PermissionSeeder
             providers.Count()
         );
 
-        return await SyncDefinitionsAsync(context, definitions, logger, pruneOrphans, ct);
+        return await SyncDefinitionsAsync(
+            context,
+            definitions,
+            logger,
+            pruneOrphans,
+            forRoleBootstrap,
+            ct
+        );
     }
 
     private static async Task<List<Permission>> SyncDefinitionsAsync(
@@ -59,10 +95,16 @@ public static partial class PermissionSeeder
         List<(PermissionDefinition Def, int Order)> definitions,
         ILogger logger,
         bool pruneOrphans,
+        bool forRoleBootstrap,
         CancellationToken ct
     )
     {
         var existingPermissions = await context.Permissions.IgnoreQueryFilters().ToListAsync(ct);
+        RequireAccountPermissionOwnership(
+            definitions,
+            existingPermissions,
+            pruneOrphans || forRoleBootstrap
+        );
 
         var existingByKey = new Dictionary<string, Permission>(StringComparer.OrdinalIgnoreCase);
         foreach (var perm in existingPermissions)
