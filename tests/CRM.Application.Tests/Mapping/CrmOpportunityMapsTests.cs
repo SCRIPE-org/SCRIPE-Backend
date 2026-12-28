@@ -12,7 +12,7 @@ using Xunit;
 namespace CRM.Application.Tests.Mapping;
 
 /// <summary>
-/// Unit tests for AstraFlow 2.4.7 compile-time source-generated mapping
+/// Unit tests for AstraFlow compile-time source-generated mapping
 /// and AstraFlow.Security sensitive data classification for CRM Opportunities (Deals).
 /// </summary>
 public class CrmOpportunityMapsTests

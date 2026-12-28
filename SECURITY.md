@@ -6,7 +6,7 @@
 
 | Version / Branch | Supported | Status |
 |---|---|---|
-| `development` / active `.NET 10` (`AstraFlow 2.4.7`) stream | Yes | Active security maintenance |
+| `development` / active `.NET 10` (`AstraFlow`) stream | Yes | Active security maintenance |
 | Older pre-release branches | No | Not supported |
 
 ---
