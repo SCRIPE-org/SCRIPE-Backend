@@ -5,6 +5,8 @@
   <Target Name="PrepareRetainedMigrations" BeforeTargets="BeforeCompile">
     <PropertyGroup>
       <_RetainedRevision>6a4592698389e1cfd3b95f7570a37ff26bd87f18</_RetainedRevision>
+      <!-- The two schema transfers predate the consolidated grant migration archive. -->
+      <_RetainedRevision Condition="'$(MSBuildProjectName)' == 'Venue.Application.Tests' or '$(MSBuildProjectName)' == 'OrganizationCore.Application.Tests'">18f6a96a6451da9285d1988220924c49efd58af6</_RetainedRevision>
       <_RetainedRoot>$(IntermediateOutputPath)retained/</_RetainedRoot>
       <_RetainedArchive>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(_RetainedRoot)', 'source.zip'))</_RetainedArchive>
     </PropertyGroup>

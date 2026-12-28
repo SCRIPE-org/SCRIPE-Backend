@@ -31,4 +31,5 @@
     <ProjectReference Include="..\..\src\Modules\OrganizationCore\OrganizationCore.Infrastructure\OrganizationCore.Infrastructure.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
   </ItemGroup>
+  <Import Project="../RetainedMigrations.targets" />
 </Project>
