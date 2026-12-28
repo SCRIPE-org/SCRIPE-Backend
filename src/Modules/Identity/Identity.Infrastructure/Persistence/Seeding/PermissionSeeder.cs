@@ -63,6 +63,7 @@ public static partial class PermissionSeeder
     )
     {
         var existingPermissions = await context.Permissions.IgnoreQueryFilters().ToListAsync(ct);
+        RequireAccountPermissionOwnership(definitions, existingPermissions, pruneOrphans);
 
         var existingByKey = new Dictionary<string, Permission>(StringComparer.OrdinalIgnoreCase);
         foreach (var perm in existingPermissions)

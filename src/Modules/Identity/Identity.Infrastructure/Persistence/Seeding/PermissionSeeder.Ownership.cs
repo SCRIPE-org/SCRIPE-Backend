@@ -1,0 +1,123 @@
+using Core.Application.Abstractions.Seeding;
+using Identity.Domain.Entities;
+
+namespace Identity.Infrastructure.Persistence.Seeding;
+
+public static partial class PermissionSeeder
+{
+    // These historical actions now exist on both account families. Their code,
+    // category and even feature can coincide across generations.
+    private static readonly HashSet<string> ReusedAccountActions = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "view",
+        "create",
+        "update",
+        "delete",
+        "import",
+        "export",
+        "reset_password",
+        "impersonate",
+    };
+
+    private static void RequireAccountPermissionOwnership(
+        List<(PermissionDefinition Def, int Order)> definitions,
+        List<Permission> existingPermissions,
+        bool pruneOrphans
+    )
+    {
+        if (existingPermissions.Count == 0)
+            return;
+
+        var declared = new Dictionary<string, PermissionDefinition>(
+            StringComparer.OrdinalIgnoreCase
+        );
+        var protectedAliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (def, _) in definitions)
+        {
+            var account = IsAccountResource(def.Resource);
+            if (account && ReusedAccountActions.Contains(def.Action))
+                declared.TryAdd(def.Code, def);
+
+            // A partial provider could otherwise move or copy grants through the
+            // generic rename path without declaring the original account resource.
+            if (def.RenamedFrom is not { Count: > 0 } aliases)
+                continue;
+            foreach (var alias in aliases)
+            {
+                if (
+                    account
+                    || alias.StartsWith("users.", StringComparison.OrdinalIgnoreCase)
+                    || alias.StartsWith("customer-accounts.", StringComparison.OrdinalIgnoreCase)
+                    || alias.StartsWith("admins.", StringComparison.OrdinalIgnoreCase)
+                )
+                    protectedAliases.Add(alias);
+            }
+        }
+        if (declared.Count == 0 && protectedAliases.Count == 0 && !pruneOrphans)
+            return;
+
+        var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var permission in existingPermissions)
+        {
+            // Include retired database keys even if soft-deleted. Never prune the
+            // evidence or adopt a destination before the IDs have been reconciled.
+            var code = $"{permission.Resource}.{permission.Action}";
+            if (
+                protectedAliases.Contains(code)
+                || permission.Resource.Equals("admins", StringComparison.OrdinalIgnoreCase)
+                || code.Equals("users.unlock", StringComparison.OrdinalIgnoreCase)
+                || code.Equals("users.assign_group", StringComparison.OrdinalIgnoreCase)
+            )
+                throw UnresolvedOwnership();
+
+            if (!IsAccountResource(permission.Resource))
+                continue;
+
+            if (!ReusedAccountActions.Contains(permission.Action))
+            {
+                // These distinct actions identify separate catalog families. Their
+                // descriptions and feature metadata can still be refreshed normally.
+                if (permission.IsSystem && permission.IsActive && !permission.IsDeleted)
+                    present.Add(code);
+                continue;
+            }
+
+            if (
+                !present.Add(code)
+                || !permission.IsSystem
+                || permission.IsDeleted
+                || !permission.IsActive
+                || !declared.TryGetValue(code, out var definition)
+                || permission.RequiredModule != definition.RequiredModule
+                || permission.RequiredFeature != definition.RequiredFeature
+            )
+                throw UnresolvedOwnership();
+        }
+
+        foreach (var action in ReusedAccountActions)
+        {
+            if (!present.Contains($"users.{action}"))
+                continue;
+
+            // A pair alone is ambiguous. Require separate, system-owned actions
+            // unique to each family. This cannot recover previously misassigned IDs.
+            if (
+                !present.Contains($"customer-accounts.{action}")
+                || !present.Contains("users.assign_roles")
+                || !present.Contains("customer-accounts.unlock")
+            )
+                throw UnresolvedOwnership();
+        }
+
+        static bool IsAccountResource(string resource) =>
+            resource.Equals("users", StringComparison.OrdinalIgnoreCase)
+            || resource.Equals("customer-accounts", StringComparison.OrdinalIgnoreCase);
+
+        static InvalidOperationException UnresolvedOwnership() =>
+            new(
+                "Cannot verify retained account permission ownership. Reconcile customer account and operational user IDs and grants before retrying permission sync."
+            );
+    }
+}
