@@ -14,7 +14,7 @@ namespace Core.Application.Tests.Idempotency;
 public sealed partial class IdempotencyMigrationPresenceTests
 {
     /// <summary>
-    /// Verifies that all 19 registered receipt DbContexts across SQL Server, Oracle, and
+    /// Verifies that all 20 registered receipt DbContexts across SQL Server, Oracle, and
     /// PostgreSQL build with zero pending unmigrated model changes against their snapshots.
     /// </summary>
     [Fact]
@@ -125,34 +125,35 @@ public sealed partial class IdempotencyMigrationPresenceTests
         Assert.Equal(20 * 3, testedCombinationsCount); // Exactly 60 verified provider-context combinations
     }
 
+    private static readonly string[] InfrastructureAssemblies =
+    [
+        "Academy.Infrastructure",
+        "Analytics.Infrastructure",
+        "CatalogPricing.Infrastructure",
+        "Communication.Infrastructure",
+        "Compliance.Infrastructure",
+        "CRM.Infrastructure",
+        "Core.Infrastructure",
+        "CustomFields.Infrastructure",
+        "DataTransfer.Infrastructure",
+        "Entitlements.Infrastructure",
+        "Finance.Infrastructure",
+        "Hrms.Infrastructure",
+        "Identity.Infrastructure",
+        "Integrations.Infrastructure",
+        "Marketplace.Infrastructure",
+        "Media.Infrastructure",
+        "OrganizationCore.Infrastructure",
+        "Contacts.Infrastructure",
+        "Plugins.Infrastructure",
+        "SportsCore.Infrastructure",
+        "Venue.Infrastructure",
+        "WorkManagement.Infrastructure",
+    ];
+
     private static void EnsureAllInfrastructureAssembliesLoaded()
     {
-        string[] infraAssemblies =
-        [
-            "Academy.Infrastructure",
-            "Analytics.Infrastructure",
-            "CatalogPricing.Infrastructure",
-            "Communication.Infrastructure",
-            "Compliance.Infrastructure",
-            "Core.Infrastructure",
-            "CustomFields.Infrastructure",
-            "DataTransfer.Infrastructure",
-            "Entitlements.Infrastructure",
-            "Finance.Infrastructure",
-            "Hrms.Infrastructure",
-            "Identity.Infrastructure",
-            "Integrations.Infrastructure",
-            "Marketplace.Infrastructure",
-            "Media.Infrastructure",
-            "OrganizationCore.Infrastructure",
-            "Contacts.Infrastructure",
-            "Plugins.Infrastructure",
-            "SportsCore.Infrastructure",
-            "Venue.Infrastructure",
-            "WorkManagement.Infrastructure",
-        ];
-
-        foreach (var asmName in infraAssemblies)
+        foreach (var asmName in InfrastructureAssemblies)
         {
             try
             {
