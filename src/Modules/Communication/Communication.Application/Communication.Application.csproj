@@ -28,6 +28,5 @@
     <PackageReference Include="AstraFlow.Mediator" />
     <PackageReference Include="AstraFlow.Mapper" />
     <PackageReference Include="AstraFlow.Analyzers" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
   </ItemGroup>
 </Project>
