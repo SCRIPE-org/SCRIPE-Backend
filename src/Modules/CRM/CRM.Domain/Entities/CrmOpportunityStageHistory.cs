@@ -76,7 +76,7 @@ public class CrmOpportunityStageHistory : Entity<Guid>, ITenantAwareEntity
     public OpportunityStageTransitionKind TransitionKind { get; set; }
 
     /// <summary>
-    /// Indicates whether this transition was a useristrative override bypassing contiguous ordering.
+    /// Indicates whether this transition was an operational override bypassing contiguous ordering.
     /// </summary>
     public bool UsedStageOverride { get; set; }
 

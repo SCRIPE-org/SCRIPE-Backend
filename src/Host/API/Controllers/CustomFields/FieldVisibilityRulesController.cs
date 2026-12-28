@@ -27,7 +27,7 @@ namespace API.Controllers;
 ///
 /// THESE RULES ARE PRESENTATION, NOT SECURITY
 /// -----------------------------------------
-/// Its own permission resource, deliberately separate from <c>custom-fields</c>: useristering which
+/// Its own permission resource, deliberately separate from <c>custom-fields</c>: managing which
 /// fields apply to which records is a different job from defining the fields themselves. It is also NOT
 /// the resource that governs who may SEE a field — that is field-level security on the role or group,
 /// and the create endpoint refuses role-shaped rules with a message saying so.
