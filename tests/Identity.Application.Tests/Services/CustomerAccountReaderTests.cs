@@ -23,60 +23,72 @@ public sealed class CustomerAccountReaderTests
     public async Task GetByIdAsync_MatchingTenant_ReturnsSummary()
     {
         var tenantId = Guid.NewGuid();
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             Username = "user1",
             Email = "user1@example.com",
         };
-        _repository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _repository
+            .GetByIdAsync(customerAccount.Id, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
 
-        var result = await _reader.GetByIdAsync(tenantId, user.Id, CancellationToken.None);
+        var result = await _reader.GetByIdAsync(
+            tenantId,
+            customerAccount.Id,
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.CustomerAccountId.Should().Be(user.Id);
+        result.Value.CustomerAccountId.Should().Be(customerAccount.Id);
         result.Value.TenantId.Should().Be(tenantId);
         result.Value.Username.Should().Be("user1");
         result.Value.Email.Should().Be("user1@example.com");
     }
 
     [Fact]
-    public async Task GetByIdAsync_NonExistentUser_ReturnsNotFound()
+    public async Task GetByIdAsync_NonExistentCustomerAccount_ReturnsNotFound()
     {
         var tenantId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         _repository
-            .GetByIdAsync(userId, Arg.Any<CancellationToken>())
+            .GetByIdAsync(customerAccountId, Arg.Any<CancellationToken>())
             .Returns((CustomerAccount?)null);
 
-        var result = await _reader.GetByIdAsync(tenantId, userId, CancellationToken.None);
+        var result = await _reader.GetByIdAsync(
+            tenantId,
+            customerAccountId,
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
     }
 
     [Fact]
-    public async Task GetByIdAsync_UserBelongsToAnotherTenant_ReturnsTheIdenticalNotFoundOutcomeAsAbsent()
+    public async Task GetByIdAsync_CustomerAccountBelongsToAnotherTenant_ReturnsTheIdenticalNotFoundOutcomeAsAbsent()
     {
         var callerTenantId = Guid.NewGuid();
         var foreignTenantId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
-        var foreignUser = new CustomerAccount
+        var customerAccountId = Guid.NewGuid();
+        var foreignCustomerAccount = new CustomerAccount
         {
-            Id = userId,
+            Id = customerAccountId,
             TenantId = foreignTenantId,
             Username = "foreign-user",
             Email = "foreign@example.com",
         };
-        _repository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(foreignUser);
+        _repository
+            .GetByIdAsync(customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(foreignCustomerAccount);
         _repository
             .GetByIdAsync(Guid.Empty, Arg.Any<CancellationToken>())
             .Returns((CustomerAccount?)null);
 
         var foreignResult = await _reader.GetByIdAsync(
             callerTenantId,
-            userId,
+            customerAccountId,
             CancellationToken.None
         );
         var absentResult = await _reader.GetByIdAsync(

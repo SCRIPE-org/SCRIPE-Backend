@@ -39,7 +39,7 @@ public sealed class UpdateCustomerAccountCommandHandler
     }
 
     /// <summary>
-    /// Updates profile attributes for an existing end user.
+    /// Updates an existing customer account profile.
     /// </summary>
     public async Task<Result> Handle(UpdateCustomerAccountCommand request, CancellationToken ct)
     {

@@ -8,7 +8,7 @@ using CRM.Application.DTOs.Settings;
 namespace CRM.Application.Queries.Settings;
 
 /// <summary>
-/// Resolves active, tenant-scoped CRM assignee candidates (Operational users and Organizational Teams)
+/// Resolves tenant CRM assignees (operational users, customer accounts and teams)
 /// with encrypted wire IDs and field-level restriction enforcement.
 /// </summary>
 public sealed class LookupCrmAssigneesQueryHandler
@@ -101,19 +101,20 @@ public sealed class LookupCrmAssigneesQueryHandler
 
         if (includeUsers)
         {
-            var restrictedUserFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
-                "customer-accounts",
-                ct
-            ) ?? new HashSet<string>();
+            // The reader searches both account types before paging and returns a shared display
+            // name. Apply both policies before matching, including the username fallback.
+            var restricted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            restricted.UnionWith(
+                await _restrictedFieldsResolver.GetRestrictedFieldsAsync("users", ct) ?? []
+            );
+            restricted.UnionWith(
+                await _restrictedFieldsResolver.GetRestrictedFieldsAsync("customer-accounts", ct)
+                    ?? []
+            );
 
-            var identityRestricted =
-                ContainsIgnoreCase(restrictedUserFields, "firstName")
-                && ContainsIgnoreCase(restrictedUserFields, "lastName")
-                && ContainsIgnoreCase(restrictedUserFields, "username");
-
-            if (!identityRestricted)
+            if (!restricted.Overlaps(["firstName", "lastName", "username"]))
             {
-                var emailMasked = ContainsIgnoreCase(restrictedUserFields, "email");
+                var emailMasked = restricted.Contains("email");
                 var userLimit = includeTeams ? MaxResults / 2 : MaxResults;
                 var userCandidates = await _userLookupReader.SearchActiveUsersAsync(
                     tenantId.Value,
@@ -152,10 +153,9 @@ public sealed class LookupCrmAssigneesQueryHandler
 
         if (includeTeams)
         {
-            var restrictedTeamFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
-                "teams",
-                ct
-            ) ?? new HashSet<string>();
+            var restrictedTeamFields =
+                await _restrictedFieldsResolver.GetRestrictedFieldsAsync("teams", ct)
+                ?? new HashSet<string>();
 
             if (!ContainsIgnoreCase(restrictedTeamFields, "name"))
             {

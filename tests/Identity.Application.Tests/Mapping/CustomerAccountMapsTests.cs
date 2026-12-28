@@ -8,10 +8,10 @@ namespace Identity.Application.Tests.Mapping;
 public class CustomerAccountMapsTests
 {
     [Fact]
-    public void ToDto_FromFlatUserModel_MapsAllScalarPropertiesWithZeroReflection()
+    public void ToDto_FromFlatCustomerAccountModel_MapsAllScalarPropertiesWithZeroReflection()
     {
         // Arrange
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Username = "alex.morgan",
             FirstName = "Alex",
@@ -31,7 +31,7 @@ public class CustomerAccountMapsTests
         };
 
         // Act - Invoke compile-time generated mapping method
-        var dto = user.ToDto();
+        var dto = customerAccount.ToDto();
 
         // Assert - Verify exact scalar value copy
         dto.Should().NotBeNull();
@@ -53,13 +53,13 @@ public class CustomerAccountMapsTests
     }
 
     [Fact]
-    public void ToDto_FromFlatUserModel_WhenNull_ThrowsArgumentNullException()
+    public void ToDto_FromFlatCustomerAccountModel_WhenNull_ThrowsArgumentNullException()
     {
         // Arrange
-        CustomerAccount? nullUser = null;
+        CustomerAccount? nullCustomerAccount = null;
 
         // Act & Assert
-        var act = () => nullUser!.ToDto();
+        var act = () => nullCustomerAccount!.ToDto();
         act.Should().Throw<ArgumentNullException>();
     }
 
@@ -104,7 +104,7 @@ public class CustomerAccountMapsTests
     }
 
     [Fact]
-    public void UserDto_And_UserSecurityDto_SensitiveFields_AreDecoratedWithAstraSensitiveAttribute()
+    public void CustomerAccountDto_And_CustomerAccountSecurityDto_SensitiveFields_AreDecoratedWithAstraSensitiveAttribute()
     {
         // Assert - CustomerAccountDto PII fields
         typeof(CustomerAccountDto)

@@ -3,7 +3,7 @@ using AstraFlow.Security;
 namespace Identity.Application.DTOs.CustomerAccount;
 
 /// <summary>
-/// Flat User DTO designed for zero-allocation compile-time mapping via [AstraGenerateMapping].
+/// Flat customer account DTO designed for zero-allocation compile-time mapping via [AstraGenerateMapping].
 /// Adheres strictly to AstraFlow 2.4.7 Roslyn source generator requirements:
 /// public parameterless constructor, public { get; set; } properties, identical supported scalar types,
 /// and strictly omits all sensitive security members (AFM001 compliance).
@@ -23,7 +23,7 @@ public class CustomerAccountDto
     /// <summary>Gets or sets the middle name.</summary>
     public string? MiddleName { get; set; }
 
-    /// <summary>Gets or sets the email address of the user or SSO principal.</summary>
+    /// <summary>Gets or sets the email address of the customer account or SSO principal.</summary>
     [AstraSensitive]
     public string? Email { get; set; }
 

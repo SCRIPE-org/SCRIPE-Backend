@@ -46,7 +46,7 @@ public sealed class BulkDeleteCustomerAccountsCommandHandler
     }
 
     /// <summary>
-    /// Handles the bulk delete users operation.
+    /// Deletes the selected customer accounts.
     /// </summary>
     public async Task<Result<int>> Handle(
         BulkDeleteCustomerAccountsCommand request,
