@@ -6,7 +6,7 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// User and end-user external login auto-linking helpers for <see cref="ProcessOidcCallbackCommandHandler"/>.
+/// Operational user and customer account external login auto-linking helpers for <see cref="ProcessOidcCallbackCommandHandler"/>.
 /// </summary>
 public sealed partial class ProcessOidcCallbackCommandHandler
 {
@@ -70,7 +70,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
         if (string.IsNullOrEmpty(email))
             return default;
 
-        var (existingUser, failure) =
+        var (existingCustomerAccount, failure) =
             await ExternalProviderTenantPolicy.ResolveCustomerAccountForAutoLinkAsync(
                 _customerAccountRepository,
                 _tenantRepository,
@@ -84,11 +84,11 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             );
         if (failure is not null)
             return new LinkAttempt(null, failure);
-        if (existingUser is null)
+        if (existingCustomerAccount is null)
             return default;
 
         var existing = await _externalLoginRepository.GetByCustomerAccountAndIdentityProviderAsync(
-            existingUser.Id,
+            existingCustomerAccount.Id,
             userInfo.IdentityProviderId,
             userInfo.ProviderName,
             ct
@@ -105,7 +105,7 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         var link = new ExternalLogin
         {
-            CustomerAccountId = existingUser.Id,
+            CustomerAccountId = existingCustomerAccount.Id,
             ProviderName = userInfo.ProviderName,
             IdentityProviderId = userInfo.IdentityProviderId,
             ProviderKey = userInfo.Subject,

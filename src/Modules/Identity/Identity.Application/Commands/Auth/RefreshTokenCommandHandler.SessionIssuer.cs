@@ -103,19 +103,19 @@ public sealed partial class RefreshTokenCommandHandler
 
         if (token.CustomerAccountId.HasValue)
         {
-            var userResult = await LoadEligibleCustomerAccountAsync(
+            var customerAccountResult = await LoadEligibleCustomerAccountAsync(
                 token.CustomerAccountId.Value,
                 ct
             );
-            if (userResult.IsFailure)
-                return userResult.Error;
+            if (customerAccountResult.IsFailure)
+                return customerAccountResult.Error;
 
             if (_authOriginPolicyEvaluator is not null)
             {
                 var originError = await _authOriginPolicyEvaluator.ValidateRefreshOriginAsync(
                     request.RequestOrigin,
-                    userResult.Value.TenantId,
-                    userResult.Value.Tenant?.Code,
+                    customerAccountResult.Value.TenantId,
+                    customerAccountResult.Value.Tenant?.Code,
                     isOperationalUser: false,
                     ct
                 );
@@ -125,7 +125,7 @@ public sealed partial class RefreshTokenCommandHandler
 
             var session = await _sessionIssuerService!.IssueCustomerAccountSessionAsync(
                 new CustomerAccountSessionIssueRequest(
-                    CustomerAccount: userResult.Value,
+                    CustomerAccount: customerAccountResult.Value,
                     StaySignedIn: token.StaySignedIn,
                     DeviceInfo: request.DeviceInfo,
                     IpAddress: request.IpAddress,
@@ -205,20 +205,28 @@ public sealed partial class RefreshTokenCommandHandler
         Result<Identity.Domain.Entities.CustomerAccount>
     > LoadEligibleCustomerAccountAsync(Guid customerAccountId, CancellationToken ct)
     {
-        var customerAccount =
-            await _customerAccountRepository.GetByIdIgnoreFiltersAsync(customerAccountId, ct)
-            ?? await _customerAccountRepository.GetByIdAsync(customerAccountId, ct);
+        var customerAccount = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(
+            customerAccountId,
+            ct
+        ) ?? await _customerAccountRepository.GetByIdAsync(customerAccountId, ct);
         if (customerAccount == null)
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
 
-        if (!customerAccount.IsActive || customerAccount.IsDeleted || !customerAccount.IsAccountActivated)
+        if (
+            !customerAccount.IsActive
+            || customerAccount.IsDeleted
+            || !customerAccount.IsAccountActivated
+        )
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
 
         if (customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow)
         {
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, customerAccount.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(
+                    _l,
+                    customerAccount.LockoutEnd
+                )
             );
         }
 

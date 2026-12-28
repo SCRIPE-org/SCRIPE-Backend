@@ -1,7 +1,7 @@
 ﻿namespace Identity.Application.DTOs.CustomerAccount;
 
 /// <summary>
-/// Response DTO for user details (GET)
+/// Response DTO for customer account details (GET)
 /// </summary>
 /// <example>
 /// {
