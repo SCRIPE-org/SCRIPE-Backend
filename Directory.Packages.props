@@ -13,7 +13,7 @@
     <PackageVersion Include="AstraFlow.Analyzers" Version="2.6.0" />
     <PackageVersion Include="AstraFlow" Version="2.6.0" />
     <PackageVersion Include="AstraFlow.Cli" Version="2.4.7" />
-    <PackageVersion Include="AstraFlow.Contracts" Version="2.4.7" />
+    <PackageVersion Include="AstraFlow.Contracts" Version="2.6.0" />
     <PackageVersion Include="AstraFlow.Diagnostics" Version="2.4.7" />
     <PackageVersion Include="AstraFlow.FluentValidation" Version="2.4.7" />
     <PackageVersion Include="AstraFlow.Generators" Version="2.4.7" />
