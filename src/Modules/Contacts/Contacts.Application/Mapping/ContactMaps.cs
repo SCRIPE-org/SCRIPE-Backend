@@ -38,7 +38,7 @@ public sealed class ContactDto
 }
 
 /// <summary>
-/// Compile-time source-generated mapper for <see cref="Contact"/> using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated mapper for <see cref="Contact"/> using AstraFlow Roslyn generator.
 /// </summary>
 public static partial class ContactMaps
 {

@@ -76,7 +76,7 @@ public sealed class EmploymentRecordListDto
 }
 
 /// <summary>
-/// Compile-time source-generated mapper for <see cref="EmploymentRecord"/> using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated mapper for <see cref="EmploymentRecord"/> using AstraFlow Roslyn generator.
 /// </summary>
 public static partial class EmploymentRecordMaps
 {

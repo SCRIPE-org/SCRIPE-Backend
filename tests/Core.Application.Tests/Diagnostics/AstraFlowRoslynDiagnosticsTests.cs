@@ -254,7 +254,7 @@ public sealed class AstraFlowRoslynDiagnosticsTests
         diagnostics
             .Where(diagnostic => diagnostic.Id == "AFM001")
             .Should()
-            .BeEmpty("AstraFlow 2.4.7 maps public scalar properties inherited by the source type.");
+            .BeEmpty("AstraFlow maps public scalar properties inherited by the source type.");
 
         driver
             .GetRunResult()
