@@ -59,7 +59,7 @@ public sealed class StaffAvailabilityListDto
 }
 
 /// <summary>
-/// Compile-time source-generated mapper for <see cref="StaffAvailability"/> using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated mapper for <see cref="StaffAvailability"/> using AstraFlow Roslyn generator.
 /// </summary>
 public static partial class StaffAvailabilityMaps
 {

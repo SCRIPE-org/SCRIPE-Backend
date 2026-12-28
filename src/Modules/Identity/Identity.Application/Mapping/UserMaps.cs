@@ -6,7 +6,7 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Mapping;
 
 /// <summary>
-/// Compile-time source-generated detail mapper for <see cref="User"/> using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated detail mapper for <see cref="User"/> using AstraFlow Roslyn generator.
 /// </summary>
 public static partial class UserMaps
 {
