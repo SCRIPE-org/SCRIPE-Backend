@@ -184,6 +184,110 @@ public sealed class PermissionGrantReconciliationTests
         AssertBlocked(db, error);
     }
 
+    [Theory]
+    [InlineData("view")]
+    [InlineData("create")]
+    [InlineData("update")]
+    [InlineData("delete")]
+    [InlineData("import")]
+    [InlineData("export")]
+    [InlineData("reset_password")]
+    [InlineData("impersonate")]
+    public async Task MatchingMetadataAloneCannotAuthorizeAUsersOnlyGrant(string action)
+    {
+        await using var db = IdentityTestDbContextFactory.Create(null);
+        await RetainAccountGrantsAsync(db, action, includeCustomer: false);
+        var before = await SnapshotAsync(db);
+
+        var error = await Record.ExceptionAsync(() =>
+            PermissionSeeder.SyncFromProvidersAsync(
+                db,
+                [new IdentityPermissionProvider()],
+                NullLogger.Instance,
+                CancellationToken.None
+            )
+        );
+
+        AssertBlocked(db, error);
+        Assert.Equivalent(before, await SnapshotAsync(db), strict: true);
+    }
+
+    [Fact]
+    public async Task MarkerOnlyProviderCannotManufactureOwnershipForTheNextBootstrap()
+    {
+        await using var db = IdentityTestDbContextFactory.Create(null);
+        await RetainAccountGrantsAsync(db, "view", includeCustomer: true);
+        var before = await SnapshotAsync(db);
+
+        var markerError = await Record.ExceptionAsync(() =>
+            PermissionSeeder.SyncFromProvidersAsync(
+                db,
+                [new MarkerProvider()],
+                NullLogger.Instance,
+                CancellationToken.None
+            )
+        );
+        var afterMarkers = await SnapshotAsync(db);
+        Assert.False(db.ChangeTracker.HasChanges());
+        db.ChangeTracker.Clear();
+        var bootstrapError = await Record.ExceptionAsync(() => SyncAsync(db));
+
+        AssertBlocked(db, markerError);
+        AssertBlocked(db, bootstrapError);
+        Assert.Equivalent(before, afterMarkers, strict: true);
+        Assert.Equivalent(before, await SnapshotAsync(db), strict: true);
+    }
+
+    private sealed class MarkerProvider : IModulePermissionProvider
+    {
+        public string ModuleName => "Identity";
+
+        public IReadOnlyList<PermissionDefinition> GetPermissions() =>
+            new IdentityPermissionProvider()
+                .GetPermissions()
+                .Where(d => d.Code is "users.assign_roles" or "customer-accounts.unlock")
+                .ToList();
+    }
+
+    private static async Task RetainAccountGrantsAsync(
+        IdentityDbContext db,
+        string action,
+        bool includeCustomer
+    )
+    {
+        // Copy real normalized catalog metadata, retaining only the ambiguous keys.
+        await using var source = IdentityTestDbContextFactory.Create(null);
+        await SyncAsync(source);
+        var retained = await source
+            .Permissions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(p =>
+                p.Action == action
+                && (p.Resource == "users" || (includeCustomer && p.Resource == "customer-accounts"))
+            )
+            .ToListAsync();
+        Assert.Equal(includeCustomer ? 2 : 1, retained.Count);
+        db.Permissions.AddRange(retained);
+        foreach (var permission in retained)
+            AddGrants(db, permission.Id);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+    }
+
+    private static async Task<object> SnapshotAsync(IdentityDbContext db) =>
+        new
+        {
+            Permissions = await db.Permissions.IgnoreQueryFilters().AsNoTracking().ToListAsync(),
+            Roles = await db.Set<RolePermission>()
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .ToListAsync(),
+            Tenants = await db.Set<TenantPermission>()
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .ToListAsync(),
+        };
+
     [Fact]
     public async Task CurrentCatalogCanRefreshUnrelatedMetadata()
     {

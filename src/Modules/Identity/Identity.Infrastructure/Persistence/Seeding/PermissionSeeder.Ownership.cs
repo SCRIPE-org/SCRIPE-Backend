@@ -27,6 +27,9 @@ public static partial class PermissionSeeder
         bool requireCompleteCatalog
     )
     {
+        const string UserMarker = "users.assign_roles";
+        const string CustomerMarker = "customer-accounts.unlock";
+
         if (!requireCompleteCatalog && existingPermissions.Count == 0)
             return;
 
@@ -40,7 +43,17 @@ public static partial class PermissionSeeder
             if (requireCompleteCatalog && IsRetiredKey(def.Resource, def.Code))
                 throw UnresolvedOwnership();
 
-            if (account && (requireCompleteCatalog || ReusedAccountActions.Contains(def.Action)))
+            // A partial provider must not manufacture the ownership markers that
+            // would let a subsequent full sync adopt an ambiguous retained pair.
+            if (
+                account
+                && (
+                    requireCompleteCatalog
+                    || ReusedAccountActions.Contains(def.Action)
+                    || def.Code.Equals(UserMarker, StringComparison.OrdinalIgnoreCase)
+                    || def.Code.Equals(CustomerMarker, StringComparison.OrdinalIgnoreCase)
+                )
+            )
                 declared.TryAdd(def.Code, def);
 
             // A partial provider could otherwise move or copy grants through the
@@ -114,8 +127,8 @@ public static partial class PermissionSeeder
                 // unique to each family. This cannot recover previously misassigned IDs.
                 if (
                     !contains($"customer-accounts.{action}")
-                    || !contains("users.assign_roles")
-                    || !contains("customer-accounts.unlock")
+                    || !contains(UserMarker)
+                    || !contains(CustomerMarker)
                 )
                     throw UnresolvedOwnership();
             }
