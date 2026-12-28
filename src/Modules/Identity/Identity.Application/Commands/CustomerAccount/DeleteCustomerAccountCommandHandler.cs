@@ -39,7 +39,7 @@ public sealed class DeleteCustomerAccountCommandHandler
     }
 
     /// <summary>
-    /// Handles the delete user operation.
+    /// Deletes a customer account.
     /// </summary>
     public async Task<Result> Handle(DeleteCustomerAccountCommand request, CancellationToken ct)
     {
@@ -75,7 +75,7 @@ public sealed class DeleteCustomerAccountCommandHandler
         // Raised BEFORE Delete and inside the same unit of work: BaseDbContext sweeps
         // domain events into the outbox before base.SaveChangesAsync, so the "identity.customer-account deleted"
         // record commits in the same transaction as the delete. Publishing after SaveChangesAsync
-        // instead would leave a window where the user is gone and nothing says so, which is exactly
+        // instead would leave a window where the customer account is gone and nothing says so, which is exactly
         // the dangling reference this event exists to prevent.
         customerAccount.RaiseDeletedEvent();
 

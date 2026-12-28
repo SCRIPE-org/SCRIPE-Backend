@@ -462,9 +462,7 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
         };
         _currentUser.Id.Returns(userId);
         _currentUser.IsImpersonating.Returns(false);
-        _userRepo
-            .GetWithRolesAsync(userId, Arg.Any<CancellationToken>())
-            .Returns(multiTenantUser);
+        _userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(multiTenantUser);
         _userRepo
             .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
             .Returns(operationalUser);
@@ -577,12 +575,12 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
         crossCustomerAccount.Error.Code.Should().Be(ErrorCodes.Forbidden);
         _currentUser.Id.Returns(customerAccountId);
 
-        var userBlocked = await customerAccountDisable.Handle(
+        var customerAccountBlocked = await customerAccountDisable.Handle(
             new DisableCustomerAccount2FACommand(customerAccountId, "upw", "654321"),
             CancellationToken.None
         );
-        userBlocked.IsFailure.Should().BeTrue();
-        userBlocked.Error.Code.Should().Be(ErrorCodes.MfaEnrollmentRequired);
+        customerAccountBlocked.IsFailure.Should().BeTrue();
+        customerAccountBlocked.Error.Code.Should().Be(ErrorCodes.MfaEnrollmentRequired);
 
         _policySvc
             .GetEffectivePolicyAsync(tenantId, Arg.Any<CancellationToken>())
@@ -615,11 +613,11 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
 
         _tfa.VerifyCode("S2", "654321").Returns(true);
         _tfa.HashCode("654321").Returns("H-654321");
-        var userDisabled = await customerAccountDisable.Handle(
+        var customerAccountDisabled = await customerAccountDisable.Handle(
             new DisableCustomerAccount2FACommand(customerAccountId, "upw", "654321"),
             CancellationToken.None
         );
-        userDisabled.IsSuccess.Should().BeTrue();
+        customerAccountDisabled.IsSuccess.Should().BeTrue();
         customerAccount.IsTwoFactorEnabled.Should().BeFalse();
         await _refreshRepo
             .Received(1)
@@ -628,7 +626,9 @@ public sealed class ChangeUserPasswordAndUserAuthParityTests
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
             );
-        await _revCache.Received(1).MarkRevokedAsync(customerAccountId, Arg.Any<CancellationToken>());
+        await _revCache
+            .Received(1)
+            .MarkRevokedAsync(customerAccountId, Arg.Any<CancellationToken>());
         await _audit
             .Received(1)
             .LogSecurityEventAsync(

@@ -63,9 +63,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             IsActive = true,
             IsAccountActivated = false,
         };
-        userRepo
-            .GetWithRolesAsync(userId, Arg.Any<CancellationToken>())
-            .Returns(unactivatedUser);
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(unactivatedUser);
 
         var service = new ExternalUserSessionService(
             userRepo,
@@ -232,7 +230,12 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                 }
             );
         twoFactorTickets
-            .IssueForCustomerAccountAsync(customerAccountId, "oidc", false, Arg.Any<CancellationToken>())
+            .IssueForCustomerAccountAsync(
+                customerAccountId,
+                "oidc",
+                false,
+                Arg.Any<CancellationToken>()
+            )
             .Returns("2fa-pending-user");
 
         var user2fa = await handler.Handle(
@@ -301,7 +304,8 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                     },
                 }
             );
-        jwt.GenerateCustomerAccountToken(customerAccountId, "u1", tenantId).Returns("jwt-with-tenant");
+        jwt.GenerateCustomerAccountToken(customerAccountId, "u1", tenantId)
+            .Returns("jwt-with-tenant");
         jwt.GenerateRefreshToken().Returns("rt-1");
 
         var handler = new AuthenticateExternalSamlUserCommandHandler(
@@ -386,7 +390,10 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         );
         res1.IsSuccess.Should().BeTrue();
         res1.Value.Count.Should().Be(10);
-        operationalUser.VerifyAndConsumeBackupCode(res1.Value[0], tfa.HashBackupCode).Should().BeTrue();
+        operationalUser
+            .VerifyAndConsumeBackupCode(res1.Value[0], tfa.HashBackupCode)
+            .Should()
+            .BeTrue();
         userRepo.Received(1).Update(operationalUser);
 
         // Same TOTP code replayed in same window is rejected
@@ -965,7 +972,9 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(1),
         };
         var userRepo = Substitute.For<IUserRepository>();
-        userRepo.GetBySetupTokenHashAsync(tokHash, Arg.Any<CancellationToken>()).Returns(operationalUser);
+        userRepo
+            .GetBySetupTokenHashAsync(tokHash, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
         userRepo
             .TryConsumeSetupTokenAsync(
                 operationalUser.Id,
@@ -1033,7 +1042,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
     [Fact]
     public async Task PasswordResetUser2faAndDeviceHijack_ShouldEnforceAllSecurityControls()
     {
-        // 1. ResetPasswordWithOtpCommandHandler calls MarkPasswordCredentialsUpdated(user) & validates password policy BEFORE burning OTP
+        // 1. ResetPasswordWithOtpCommandHandler calls MarkPasswordCredentialsUpdated(customerAccount) & validates password policy BEFORE burning OTP
         var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
         var otp = Substitute.For<IOtpService>();
         var resetOtpId = Guid.NewGuid();
@@ -1052,7 +1061,7 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             Email = "u@t.test",
@@ -1062,15 +1071,15 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         };
         customerAccountRepo
             .GetByEmailForPasswordResetAsync("u@t.test", null, Arg.Any<CancellationToken>())
-            .Returns(user);
+            .Returns(customerAccount);
         var pwVal = Substitute.For<ITenantPasswordValidator>();
         pwVal
-            .ValidateAsync("weak", user.TenantId, Arg.Any<CancellationToken>())
+            .ValidateAsync("weak", customerAccount.TenantId, Arg.Any<CancellationToken>())
             .Returns(Result.Failure(Error.Validation("weak_pw", "Weak")));
         pwVal
             .ValidateAsync(
                 "weak",
-                user.TenantId,
+                customerAccount.TenantId,
                 Arg.Any<PasswordValidationContext?>(),
                 Arg.Any<CancellationToken>()
             )
@@ -1129,12 +1138,12 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                 Arg.Any<CancellationToken>()
             );
         pwVal
-            .ValidateAsync("Strong@123", user.TenantId, Arg.Any<CancellationToken>())
+            .ValidateAsync("Strong@123", customerAccount.TenantId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         pwVal
             .ValidateAsync(
                 "Strong@123",
-                user.TenantId,
+                customerAccount.TenantId,
                 Arg.Any<PasswordValidationContext?>(),
                 Arg.Any<CancellationToken>()
             )
@@ -1144,14 +1153,16 @@ public sealed class AuthSsoPasskeySignupSecurityTests
             CancellationToken.None
         );
         okReset.IsSuccess.Should().BeTrue();
-        customerAccountRepo.Received(1).MarkPasswordCredentialsUpdated(user);
+        customerAccountRepo.Received(1).MarkPasswordCredentialsUpdated(customerAccount);
 
         // 2. ConfirmCustomerAccount2FACommandHandler records failed attempts and blocks TOTP replay
         var tfa = new TfaService();
         var setup = tfa.GenerateSetupInfo("u@t.test");
         var code = new Totp(Base32Encoding.ToBytes(setup.Secret)).ComputeTotp();
-        user.TwoFactorSecret = setup.Secret;
-        customerAccountRepo.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        customerAccount.TwoFactorSecret = setup.Secret;
+        customerAccountRepo
+            .GetByIdAsync(customerAccount.Id, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
 
         var confirm2Fa = new ConfirmCustomerAccount2FACommandHandler(
             customerAccountRepo,
@@ -1161,20 +1172,20 @@ public sealed class AuthSsoPasskeySignupSecurityTests
         );
 
         var badCode = await confirm2Fa.Handle(
-            new ConfirmCustomerAccount2FACommand(user.Id, "000000"),
+            new ConfirmCustomerAccount2FACommand(customerAccount.Id, "000000"),
             CancellationToken.None
         );
         badCode.IsSuccess.Should().BeFalse();
-        user.FailedLoginAttempts.Should().Be(1);
+        customerAccount.FailedLoginAttempts.Should().Be(1);
 
         var goodCode = await confirm2Fa.Handle(
-            new ConfirmCustomerAccount2FACommand(user.Id, code),
+            new ConfirmCustomerAccount2FACommand(customerAccount.Id, code),
             CancellationToken.None
         );
         goodCode.IsSuccess.Should().BeTrue();
 
         var replayCode = await confirm2Fa.Handle(
-            new ConfirmCustomerAccount2FACommand(user.Id, code),
+            new ConfirmCustomerAccount2FACommand(customerAccount.Id, code),
             CancellationToken.None
         );
         replayCode.IsSuccess.Should().BeFalse();

@@ -39,7 +39,7 @@ public sealed class SetCustomerAccountActiveCommandHandler
     }
 
     /// <summary>
-    /// Activates or deactivates an end-user account.
+    /// Activates or deactivates a customer account.
     /// </summary>
     public async Task<Result> Handle(SetCustomerAccountActiveCommand request, CancellationToken ct)
     {

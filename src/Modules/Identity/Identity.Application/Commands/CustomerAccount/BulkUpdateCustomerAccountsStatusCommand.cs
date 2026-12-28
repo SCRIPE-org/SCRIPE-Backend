@@ -6,7 +6,7 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.CustomerAccount;
 
 /// <summary>
-/// Command payload record used to execute state changes for bulk updating user status.
+/// Command payload record used to execute state changes for bulk updating customer account status.
 /// </summary>
 public sealed record BulkUpdateCustomerAccountsStatusCommand(
     IEnumerable<Guid>? Ids,
@@ -18,6 +18,6 @@ public sealed record BulkUpdateCustomerAccountsStatusCommand(
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated by bulk user status updates.</summary>
+    /// <summary>Gets the cache key prefixes invalidated by bulk customer account status updates.</summary>
     public string[] CachePrefixesToInvalidate => ["CustomerAccount:"];
 }

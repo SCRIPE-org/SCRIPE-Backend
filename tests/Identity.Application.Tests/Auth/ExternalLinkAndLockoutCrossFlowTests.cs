@@ -32,7 +32,7 @@ namespace Identity.Application.Tests.Auth;
 public sealed class ExternalLinkAndLockoutCrossFlowTests
 {
     [Fact]
-    public async Task UnlinkExternalAccount_ShouldBlockRemovingSoleLoginMethod_ForUserAndUser()
+    public async Task UnlinkExternalAccount_ShouldBlockRemovingSoleLoginMethod_ForUserAndCustomerAccount()
     {
         var userId = Guid.NewGuid();
         var linkId = Guid.NewGuid();
@@ -88,7 +88,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
         // User unlink: no password, no verified phone, single external link -> blocked!
         var customerAccountId = Guid.NewGuid();
         var userLinkId = Guid.NewGuid();
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = customerAccountId,
             Username = "u.sso",
@@ -106,9 +106,13 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
                     ProviderKey = "u-1",
                 }
             );
-        extRepo.CountByCustomerAccountIdAsync(customerAccountId, Arg.Any<CancellationToken>()).Returns(1);
+        extRepo
+            .CountByCustomerAccountIdAsync(customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(1);
         var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
-        customerAccountRepo.GetByIdAsync(customerAccountId, Arg.Any<CancellationToken>()).Returns(user);
+        customerAccountRepo
+            .GetByIdAsync(customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
 
         var customerAccountUnlink = new UnlinkCustomerAccountExternalAccountCommandHandler(
             extRepo,
@@ -124,8 +128,8 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
             .IsFailure.Should()
             .BeTrue();
 
-        user.IsPhoneVerified = true;
-        user.PhoneNumber = "+201000000001";
+        customerAccount.IsPhoneVerified = true;
+        customerAccount.PhoneNumber = "+201000000001";
         (
             await customerAccountUnlink.Handle(
                 new UnlinkCustomerAccountExternalAccountCommand(customerAccountId, userLinkId),
@@ -141,7 +145,7 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
     {
         var customerAccountId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = customerAccountId,
             TenantId = tenantId,
@@ -183,7 +187,9 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
             );
 
         var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
-        customerAccountRepo.GetByIdTrackedWithTenantAsync(customerAccountId, Arg.Any<CancellationToken>()).Returns(user);
+        customerAccountRepo
+            .GetByIdTrackedWithTenantAsync(customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
 
         var pendingTickets = Substitute.For<ITwoFactorPendingTicketService>();
         pendingTickets
@@ -237,7 +243,9 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
 
         var userRepo = Substitute.For<IUserRepository>();
         userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
-        userRepo.GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
+        userRepo
+            .GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
         var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns([]);
         var hasher = Substitute.For<IPasswordHasher>();

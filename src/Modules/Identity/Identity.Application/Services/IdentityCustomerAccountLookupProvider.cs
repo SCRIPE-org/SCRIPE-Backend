@@ -58,7 +58,7 @@ public sealed class IdentityCustomerAccountLookupProvider(
         {
             // Unreachable through the registry, which resolves by HandledKeys. Guarded so a future
             // second key added to HandledKeys without a branch here fails closed rather than
-            // returning users under some other entity type's name.
+            // returning customer accounts under some other entity type's name.
             return PagedResult<EntityLookupRow>.Empty(request.Page, request.PageSize);
         }
 
@@ -113,7 +113,11 @@ public sealed class IdentityCustomerAccountLookupProvider(
             return null;
         }
 
-        var customerAccount = await customerAccounts.GetLookupByIdAsync(entityId, scope.TenantIds, ct);
+        var customerAccount = await customerAccounts.GetLookupByIdAsync(
+            entityId,
+            scope.TenantIds,
+            ct
+        );
 
         // The owning repository applies the same exact tenant set as paged search while restoring
         // the soft-delete predicate after bypassing the narrower ambient home-tenant filter.
@@ -158,7 +162,11 @@ public sealed class IdentityCustomerAccountLookupProvider(
             return result;
         }
 
-        var matches = await customerAccounts.GetLookupByNaturalKeysAsync(cleanKeys, scope.TenantIds, ct);
+        var matches = await customerAccounts.GetLookupByNaturalKeysAsync(
+            cleanKeys,
+            scope.TenantIds,
+            ct
+        );
         foreach (var key in cleanKeys)
         {
             var found = matches.FirstOrDefault(u =>
@@ -184,7 +192,12 @@ public sealed class IdentityCustomerAccountLookupProvider(
         new(
             new EntityLookupItem(
                 customerAccount.Id,
-                BuildDisplayName(customerAccount.FirstName, customerAccount.LastName, customerAccount.Username, customerAccount.Id),
+                BuildDisplayName(
+                    customerAccount.FirstName,
+                    customerAccount.LastName,
+                    customerAccount.Username,
+                    customerAccount.Id
+                ),
                 customerAccount.Username,
                 IsActive: customerAccount.IsActive
             ),
@@ -212,7 +225,7 @@ public sealed class IdentityCustomerAccountLookupProvider(
 
     /// <summary>
     /// Never returns blank. Falls back through username before the id, unlike the staff/contact
-    /// providers which go straight to the id — a user always HAS a username (it is non-nullable and
+    /// providers which go straight to the id — a customer account always has a username (it is non-nullable and
     /// is what they log in with), so it is a strictly better last resort than a raw Guid, and reaching
     /// the id at all would mean the row is malformed.
     /// </summary>
