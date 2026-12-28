@@ -45,5 +45,6 @@
       ReferenceOutputAssembly="false"
       PrivateAssets="all"
     />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
   </ItemGroup>
 </Project>
