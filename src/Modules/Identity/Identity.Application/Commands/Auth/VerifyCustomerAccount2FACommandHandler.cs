@@ -154,20 +154,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
                 ticket.CustomerAccountId.Value,
                 ct
             );
-            if (
-                customerAccount is not null
-                && !string.IsNullOrWhiteSpace(request.Username)
-                && !string.Equals(
-                    request.Username,
-                    customerAccount.Username,
-                    StringComparison.OrdinalIgnoreCase
-                )
-                && !string.Equals(
-                    request.Username,
-                    customerAccount.Email,
-                    StringComparison.OrdinalIgnoreCase
-                )
-            )
+            if (HasConflictingIdentifier(customerAccount, request.Username))
             {
                 return Result.Failure<TokenResponse>(
                     Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"])
@@ -195,10 +182,9 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             _distributedLock,
             ct
         );
-        customerAccount = await _customerAccountRepository.GetByIdTrackedWithTenantAsync(
-            customerAccount.Id,
-            ct
-        ) ?? customerAccount;
+        customerAccount =
+            await _customerAccountRepository.GetByIdTrackedWithTenantAsync(customerAccount.Id, ct)
+            ?? customerAccount;
         SyncFreshCustomerAccountState(
             customerAccount,
             await _customerAccountRepository.GetByIdIgnoreFiltersAsync(customerAccount.Id, ct)

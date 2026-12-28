@@ -175,32 +175,7 @@ public sealed partial class CustomerAccountLoginCommandHandler
 
         if (!customerAccount.VerifyPassword(request.Password, _passwordHasher.Verify))
         {
-            var maxAttempts = Math.Max(1, _securityOptions.MaxFailedAttempts);
-            var lockoutMinutes = Math.Max(1, _securityOptions.LockoutMinutes);
-            if (_securityPolicyService is not null)
-            {
-                var policy = await _securityPolicyService.GetEffectivePolicyAsync(
-                    customerAccount.TenantId != Guid.Empty ? customerAccount.TenantId : null,
-                    ct
-                );
-                if (policy.Lockout.MaxAttempts > 0)
-                    maxAttempts = policy.Lockout.MaxAttempts;
-                if (policy.Lockout.LockoutMinutes > 0)
-                    lockoutMinutes = policy.Lockout.LockoutMinutes;
-            }
-
-            customerAccount.RecordFailedAttempt(maxAttempts, lockoutMinutes);
-            await _unitOfWork.SaveChangesAsync(ct);
-
-            var locked =
-                customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow;
-            await LogAttemptAsync(
-                request.Username,
-                false,
-                locked ? "Account locked" : "Invalid password",
-                ct
-            );
-
+            await RecordInvalidPasswordAsync(customerAccount, request.Username, ct);
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 

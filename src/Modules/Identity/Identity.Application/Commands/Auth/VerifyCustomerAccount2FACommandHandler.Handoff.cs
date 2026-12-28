@@ -94,6 +94,15 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         };
     }
 
+    private static bool HasConflictingIdentifier(
+        CustomerAccountEntity? customerAccount,
+        string? identifier
+    ) =>
+        customerAccount is not null
+        && !string.IsNullOrWhiteSpace(identifier)
+        && !string.Equals(identifier, customerAccount.Username, StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(identifier, customerAccount.Email, StringComparison.OrdinalIgnoreCase);
+
     private Error? ValidateCustomerAccountEligibility(CustomerAccountEntity customerAccount)
     {
         if (customerAccount.Tenant is not null && customerAccount.Tenant.IsSuspended)
