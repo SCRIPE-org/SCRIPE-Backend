@@ -113,7 +113,8 @@ public sealed class RlsPolicyProvisioner : IRlsPolicyProvisioner
         string appRoleName = "scripe_app",
         string migratorRoleName = "scripe_migrator",
         string? appRolePassword = null,
-        string? migratorRolePassword = null
+        string? migratorRolePassword = null,
+        bool grantsOnly = false
     )
     {
         var safeAppRole = SqlIdentifier.Require(appRoleName);
@@ -125,19 +126,22 @@ public sealed class RlsPolicyProvisioner : IRlsPolicyProvisioner
                 safeAppRole,
                 safeMigratorRole,
                 appRolePassword,
-                migratorRolePassword
+                migratorRolePassword,
+                grantsOnly
             ),
             DatabaseProvider.SqlServer => SqlServerRlsBootstrapAndRoleBuilder.BuildDevRoleSetupSql(
                 safeAppRole,
                 safeMigratorRole,
                 appRolePassword,
-                migratorRolePassword
+                migratorRolePassword,
+                grantsOnly
             ),
             DatabaseProvider.Oracle => OracleRlsBootstrapAndRoleBuilder.BuildDevRoleSetupSql(
                 safeAppRole,
                 safeMigratorRole,
                 appRolePassword,
-                migratorRolePassword
+                migratorRolePassword,
+                grantsOnly
             ),
             _ => throw new NotSupportedException($"Unsupported RLS provider '{provider}'."),
         };
@@ -199,6 +203,7 @@ public sealed class RlsPolicyProvisioner : IRlsPolicyProvisioner
         string migratorRoleName = "scripe_migrator",
         string? appRolePassword = null,
         string? migratorRolePassword = null,
+        bool grantsOnly = false,
         CancellationToken cancellationToken = default
     )
     {
@@ -229,7 +234,8 @@ public sealed class RlsPolicyProvisioner : IRlsPolicyProvisioner
             appRoleName,
             migratorRoleName,
             appRolePassword,
-            migratorRolePassword
+            migratorRolePassword,
+            grantsOnly
         );
 
         if (dryRun)
