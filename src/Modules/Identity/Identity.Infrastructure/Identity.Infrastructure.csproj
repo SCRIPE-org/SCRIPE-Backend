@@ -31,6 +31,7 @@
   <ItemGroup>
     <PackageReference Include="ITfoxtec.Identity.Saml2" />
     <PackageReference Include="ITfoxtec.Identity.Saml2.MvcCore" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
