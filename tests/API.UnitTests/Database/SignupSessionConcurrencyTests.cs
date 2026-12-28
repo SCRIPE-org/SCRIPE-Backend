@@ -111,7 +111,8 @@ public sealed class SignupSessionConcurrencyTests
 
         foreach (var context in new IdentityDbContext[] { sqlServer, oracle })
         {
-            var version = context.Model.FindEntityType(typeof(SignupSession))!
+            var version = context
+                .Model.FindEntityType(typeof(SignupSession))!
                 .FindProperty(nameof(SignupSession.RowVersion))!;
             Assert.True(version.IsConcurrencyToken);
             Assert.Equal(ValueGenerated.OnAddOrUpdate, version.ValueGenerated);
