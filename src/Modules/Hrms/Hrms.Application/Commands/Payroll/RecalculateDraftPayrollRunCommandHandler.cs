@@ -134,7 +134,8 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
         var allStaff = await _staffRepository.GetAllAsync(ct);
         var eligibleStaff = allStaff
             .Where(s =>
-                DateOnly.FromDateTime(s.HireDate) <= period.EndDate
+                s.IsActive
+                && DateOnly.FromDateTime(s.HireDate) <= period.EndDate
                 && (
                     !s.EndDate.HasValue
                     || DateOnly.FromDateTime(s.EndDate.Value) >= period.StartDate
@@ -234,6 +235,35 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
                 calcResult.EmployeeResult.ApprovedOvertimeEarnings = sheetOt;
                 calcResult.EmployeeResult.GrossEarnings =
                     calcResult.EmployeeResult.GrossEarnings - oldBase - oldOt + sheetBase + sheetOt;
+                calcResult.EmployeeResult.LineItems.Add(
+                    new Domain.Entities.PayrollLineItem
+                    {
+                        TenantId = staff.TenantId,
+                        PayrollEmployeeResultId = calcResult.EmployeeResult.Id,
+                        LineType = PayrollLineType.BaseWage,
+                        Description =
+                            $"Approved Daily-Wage Sheet ({staffDaily.Sum(d => d.PayableUnits):0.##} units)",
+                        Amount = sheetBase - oldBase,
+                        CalculationDetails =
+                            $"Reconciled to {staffDaily.Count} approved daily-wage entries totaling {sheetBase + sheetOt:0.00}.",
+                    }
+                );
+                if (sheetOt - oldOt != 0m)
+                {
+                    calcResult.EmployeeResult.LineItems.Add(
+                        new Domain.Entities.PayrollLineItem
+                        {
+                            TenantId = staff.TenantId,
+                            PayrollEmployeeResultId = calcResult.EmployeeResult.Id,
+                            LineType = PayrollLineType.Overtime,
+                            Description =
+                                $"Daily-Wage Overtime ({staffDaily.Sum(d => d.OvertimeUnits):0.##} hrs)",
+                            Amount = sheetOt - oldOt,
+                            CalculationDetails =
+                                $"Reconciled to {staffDaily.Count} approved daily-wage overtime units.",
+                        }
+                    );
+                }
             }
 
             var personalRecord = await _personalRecordRepository.GetByStaffMemberIdAsync(
@@ -356,6 +386,11 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
             run.NeedsReviewCount
         );
 
+        var canViewSensitive =
+            _currentUser.IsSuperAdmin
+            || _currentUser.HasPermission("payroll.view-sensitive")
+            || _currentUser.HasPermission("compensation.view");
+
         var response = new PayrollRunListResponse(
             _idEncryption.Encrypt(run.Id),
             _idEncryption.Encrypt(period.Id),
@@ -365,12 +400,12 @@ public sealed class RecalculateDraftPayrollRunCommandHandler
             run.RunNumber,
             run.RunDate,
             run.Status,
-            run.TotalGrossEarnings,
-            run.TotalNetPayable,
+            canViewSensitive ? run.TotalGrossEarnings : null,
+            canViewSensitive ? run.TotalNetPayable : null,
             run.TotalEmployeesCount,
             run.NeedsReviewCount,
             run.Notes,
-            IsRedacted: false
+            IsRedacted: !canViewSensitive
         );
 
         return Result<PayrollRunListResponse>.Success(response);

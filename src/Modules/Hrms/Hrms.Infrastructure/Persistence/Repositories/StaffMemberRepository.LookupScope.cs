@@ -156,8 +156,16 @@ public partial class StaffMemberRepository
                 ? query.OrderByDescending(e => e.Phone).ThenBy(e => e.Id)
                 : query.OrderBy(e => e.Phone).ThenBy(e => e.Id),
             "status" => descending
-                ? query.OrderByDescending(e => e.Status).ThenBy(e => e.Id)
-                : query.OrderBy(e => e.Status).ThenBy(e => e.Id),
+                ? query
+                    .OrderByDescending(e => e.IsActive)
+                    .ThenBy(e => e.EndDate)
+                    .ThenBy(e => e.HireDate)
+                    .ThenBy(e => e.Id)
+                : query
+                    .OrderBy(e => e.IsActive)
+                    .ThenByDescending(e => e.EndDate)
+                    .ThenBy(e => e.HireDate)
+                    .ThenBy(e => e.Id),
             "jobtitle" => descending
                 ? query.OrderByDescending(e => e.JobTitle).ThenBy(e => e.Id)
                 : query.OrderBy(e => e.JobTitle).ThenBy(e => e.Id),

@@ -244,6 +244,8 @@ public sealed class RecordGpsCheckOutCommandHandler(
             if (!siteId.HasValue)
                 return Error.Validation("InvalidSiteId", "Invalid construction site ID.");
             site = await siteRepo.GetByIdAsync(siteId.Value, ct);
+            if (site is null || site.IsDeleted || site.TenantId != tenantId)
+                return Error.NotFound("SiteNotFound", "Construction site not found.");
         }
 
         var tzId = !string.IsNullOrWhiteSpace(site?.TimeZone) ? site!.TimeZone : "Africa/Cairo";
@@ -260,7 +262,11 @@ public sealed class RecordGpsCheckOutCommandHandler(
             return Error.Conflict("AlreadyCheckedOut", "Employee has already checked out.");
 
         if (site is null && record.ConstructionSiteId.HasValue)
+        {
             site = await siteRepo.GetByIdAsync(record.ConstructionSiteId.Value, ct);
+            if (site is not null && site.TenantId != tenantId)
+                site = null;
+        }
 
         var (geofenceStatus, distanceMeters) = GpsDistanceCalculator.EvaluateSiteGeofence(
             site,

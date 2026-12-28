@@ -65,7 +65,8 @@ public record HrmsOverviewRawData(
     List<PendingLeaveSummary> PendingLeaves,
     int UnassignedCompensationCount,
     AttendanceOverviewCounts Attendance,
-    CompensationOverviewCounts Compensation
+    CompensationOverviewCounts Compensation,
+    int? PendingLeaveRequestsTotalCount = null
 );
 
 public record WorkforceCensusRow(

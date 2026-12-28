@@ -72,12 +72,21 @@ public sealed class ChangeEmployeeManagerCommandHandler
             return accessError;
         }
 
+        if (!entity.IsActive)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Cannot change direct manager for an inactive or terminated staff member."
+            );
+        }
+
         var tenantId = HrmsBranchScopeHelper.ResolveEffectiveTenantId(
             _currentUser,
             entity.TenantId
         );
 
         Guid? newManagerGuid = null;
+        string? newManagerName = null;
         if (!string.IsNullOrWhiteSpace(request.NewDirectManagerId))
         {
             var decMgr = _idEncryption.TryDecrypt(request.NewDirectManagerId);
@@ -116,11 +125,32 @@ public sealed class ChangeEmployeeManagerCommandHandler
             {
                 return Error.NotFound(ErrorCodes.NotFound, "Direct manager not found in tenant.");
             }
+            if (!manager.IsActive)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "An inactive or terminated employee cannot be assigned as direct manager."
+                );
+            }
 
             newManagerGuid = decMgr.Value;
+            newManagerName = !string.IsNullOrWhiteSpace(manager.FullName)
+                ? manager.FullName
+                : $"{manager.FirstName} {manager.LastName}".Trim();
         }
 
         var prevManager = entity.DirectManagerId;
+        string? prevManagerName = null;
+        if (prevManager.HasValue)
+        {
+            var prevMgrEntity = await _repository.GetByIdAsync(prevManager.Value, ct);
+            if (prevMgrEntity is not null)
+            {
+                prevManagerName = !string.IsNullOrWhiteSpace(prevMgrEntity.FullName)
+                    ? prevMgrEntity.FullName
+                    : $"{prevMgrEntity.FirstName} {prevMgrEntity.LastName}".Trim();
+            }
+        }
         entity.DirectManagerId = newManagerGuid;
 
         var change = new EmploymentLifecycleChange
@@ -134,10 +164,10 @@ public sealed class ChangeEmployeeManagerCommandHandler
             PreviousDirectManagerId = prevManager,
             NewDirectManagerId = newManagerGuid,
             PreviousSummary = prevManager.HasValue
-                ? $"Manager: {prevManager.Value}"
+                ? $"Manager: {prevManagerName ?? "Previous manager"}"
                 : "No manager assigned",
             NewSummary = newManagerGuid.HasValue
-                ? $"Manager: {newManagerGuid.Value}"
+                ? $"Manager: {newManagerName ?? "Assigned manager"}"
                 : "No manager assigned",
         };
 

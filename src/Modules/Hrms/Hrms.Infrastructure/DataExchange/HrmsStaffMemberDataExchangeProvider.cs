@@ -115,8 +115,11 @@ public sealed class HrmsStaffMemberDataExchangeProvider(
             errors.Add(Err(row, "HireDate", "INVALID_DATE", "Hire date must be a valid date (YYYY-MM-DD)."));
 
         var nid = Get("NationalId");
-        if (!string.IsNullOrWhiteSpace(nid) && (nid.Length != 14 || !nid.All(char.IsDigit)))
-            errors.Add(Err(row, "NationalId", "INVALID_NATIONAL_ID", "National ID must be exactly 14 digits."));
+        if (
+            !string.IsNullOrWhiteSpace(nid)
+            && !Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.IsValidEgyptianNationalId(nid)
+        )
+            errors.Add(Err(row, "NationalId", "INVALID_NATIONAL_ID", "Invalid Egyptian National ID (must be 14 valid digits with valid birth date and governorate code)."));
 
         var iban = Get("Iban").Replace(" ", "");
         if (!string.IsNullOrWhiteSpace(iban) && (iban.Length < 15 || iban.Length > 34 || !iban.All(char.IsLetterOrDigit)))
@@ -134,8 +137,12 @@ public sealed class HrmsStaffMemberDataExchangeProvider(
                 errors.Add(Err(row, "Email", "DUPLICATE_EMAIL", "An employee with this email already exists."));
         }
         var normPhone = NormalizePhone(phone);
-        if (normPhone is not null && await db.StaffMembers.AnyAsync(s => s.TenantId == context.TenantId && !s.IsDeleted && s.Phone == normPhone, context.CancellationToken))
-            errors.Add(Err(row, "Phone", "DUPLICATE_PHONE", "An employee with this phone number already exists."));
+        if (normPhone is not null)
+        {
+            var phoneCandidates = Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.GetEquivalentPhoneCandidates(normPhone);
+            if (await db.StaffMembers.AnyAsync(s => s.TenantId == context.TenantId && !s.IsDeleted && s.Phone != null && phoneCandidates.Contains(s.Phone), context.CancellationToken))
+                errors.Add(Err(row, "Phone", "DUPLICATE_PHONE", "An employee with this phone number already exists."));
+        }
 
         var empCode = Get("EmployeeCode").ToUpperInvariant();
         if (!string.IsNullOrWhiteSpace(empCode) && await db.StaffMembers.AnyAsync(s => s.TenantId == context.TenantId && !s.IsDeleted && s.EmployeeCode.ToUpper() == empCode, context.CancellationToken))
@@ -392,19 +399,12 @@ public sealed class HrmsStaffMemberDataExchangeProvider(
     public static string? NormalizePhone(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return null;
-        var digits = new string(raw.Where(char.IsDigit).ToArray());
-        if (raw.Trim().StartsWith("+20"))
-        {
-            var local = digits.Length > 2 ? digits[2..] : "";
-            if (local.StartsWith('0')) local = local[1..];
-            if (local.Length == 10 && (local.StartsWith("10") || local.StartsWith("11") || local.StartsWith("12") || local.StartsWith("15")))
-                return $"+20{local}";
+        var trimmed = raw.Trim();
+        // Reject unexpected letters immediately (previous char.IsDigit strip silently accepted "010-abc-12345678")
+        if (trimmed.Any(c => !char.IsDigit(c) && c != '+' && c != ' ' && c != '-' && c != '(' && c != ')'))
             return null;
-        }
-        if (digits.Length == 11 && (digits.StartsWith("010") || digits.StartsWith("011") || digits.StartsWith("012") || digits.StartsWith("015")))
-            return $"+20{digits[1..]}";
-        if (digits.Length >= 8 && digits.Length <= 15 && raw.Trim().StartsWith('+'))
-            return $"+{digits}";
-        return null;
+        if (!Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.IsValidPhone(trimmed))
+            return null;
+        return Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.NormalizePhoneOrTrim(trimmed);
     }
 }

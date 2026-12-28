@@ -29,7 +29,7 @@ internal static class LeaveRequestResponseExtensions
             StaffFullName = staff is not null
                 ? $"{staff.FirstName} {staff.LastName}".Trim()
                 : string.Empty,
-            DepartmentName = staff?.JobTitle,
+            DepartmentName = null,
             LeaveTypeCode = leaveType?.Code ?? string.Empty,
             LeaveTypeNameEn = leaveType?.NameEn ?? string.Empty,
             LeaveTypeNameAr = leaveType?.NameAr ?? string.Empty,

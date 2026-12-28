@@ -130,12 +130,14 @@ public sealed class CreateManualAttendancePunchCommandHandler
         );
         if (existing != null)
         {
-            existing.CheckInTime = req.CheckInTime?.ToUniversalTime();
-            existing.CheckOutTime = req.CheckOutTime?.ToUniversalTime();
+            existing.CheckInTime = req.CheckInTime?.ToUniversalTime() ?? existing.CheckInTime;
+            existing.CheckOutTime = req.CheckOutTime?.ToUniversalTime() ?? existing.CheckOutTime;
             existing.Source = AttendanceSource.Manual;
             existing.ShiftTemplateId = shiftTemplateId ?? existing.ShiftTemplateId;
             existing.WorkScheduleId = primarySchedule?.WorkScheduleId ?? existing.WorkScheduleId;
-            existing.Timezone = req.Timezone;
+            existing.Timezone = !string.IsNullOrWhiteSpace(req.Timezone)
+                ? req.Timezone
+                : existing.Timezone;
             existing.Notes = req.Notes ?? existing.Notes;
             existing.IsManuallyCorrected = true;
 
@@ -234,8 +236,14 @@ public sealed class UpdateAttendancePunchCommandHandler
             return staffAccess.Error;
         }
 
-        record.CheckInTime = command.Request.CheckInTime?.ToUniversalTime();
-        record.CheckOutTime = command.Request.CheckOutTime?.ToUniversalTime();
+        if (command.Request.CheckInTime.HasValue)
+        {
+            record.CheckInTime = command.Request.CheckInTime.Value.ToUniversalTime();
+        }
+        if (command.Request.CheckOutTime.HasValue)
+        {
+            record.CheckOutTime = command.Request.CheckOutTime.Value.ToUniversalTime();
+        }
 
         if (record.CheckInTime.HasValue && record.CheckOutTime.HasValue)
         {

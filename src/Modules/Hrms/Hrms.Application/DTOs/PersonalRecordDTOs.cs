@@ -42,6 +42,22 @@ public sealed class UpsertStaffPersonalRecordRequest
 {
     private readonly HashSet<string> _providedFields = new(StringComparer.OrdinalIgnoreCase);
 
+    private DateTime? _dateOfBirth;
+    private string? _gender;
+    private string? _nationality;
+    private string? _maritalStatus;
+    private string? _militaryStatus;
+    private string? _emergencyContactName;
+    private string? _emergencyContactRelationship;
+    private string? _emergencyContactPhone;
+    private int _dependentsCount;
+    private string? _bankName;
+    private string? _swiftCode;
+    private string? _medicalFitnessStatus;
+    private DateTime? _medicalCertificateExpiryDate;
+    private string? _medicalRestrictions;
+    private string? _notes;
+
     private string? _nationalId;
     private string? _socialInsuranceNumber;
     private string? _taxId;
@@ -98,11 +114,55 @@ public sealed class UpsertStaffPersonalRecordRequest
         this.ClearFields = ClearFields;
     }
 
-    public DateTime? DateOfBirth { get; set; }
-    public string? Gender { get; set; }
-    public string? Nationality { get; set; }
-    public string? MaritalStatus { get; set; }
-    public string? MilitaryStatus { get; set; }
+    public DateTime? DateOfBirth
+    {
+        get => _dateOfBirth;
+        set
+        {
+            _dateOfBirth = value;
+            _providedFields.Add(nameof(DateOfBirth));
+        }
+    }
+
+    public string? Gender
+    {
+        get => _gender;
+        set
+        {
+            _gender = value;
+            _providedFields.Add(nameof(Gender));
+        }
+    }
+
+    public string? Nationality
+    {
+        get => _nationality;
+        set
+        {
+            _nationality = value;
+            _providedFields.Add(nameof(Nationality));
+        }
+    }
+
+    public string? MaritalStatus
+    {
+        get => _maritalStatus;
+        set
+        {
+            _maritalStatus = value;
+            _providedFields.Add(nameof(MaritalStatus));
+        }
+    }
+
+    public string? MilitaryStatus
+    {
+        get => _militaryStatus;
+        set
+        {
+            _militaryStatus = value;
+            _providedFields.Add(nameof(MilitaryStatus));
+        }
+    }
 
     public string? NationalId
     {
@@ -134,11 +194,55 @@ public sealed class UpsertStaffPersonalRecordRequest
         }
     }
 
-    public string? EmergencyContactName { get; set; }
-    public string? EmergencyContactRelationship { get; set; }
-    public string? EmergencyContactPhone { get; set; }
-    public int DependentsCount { get; set; }
-    public string? BankName { get; set; }
+    public string? EmergencyContactName
+    {
+        get => _emergencyContactName;
+        set
+        {
+            _emergencyContactName = value;
+            _providedFields.Add(nameof(EmergencyContactName));
+        }
+    }
+
+    public string? EmergencyContactRelationship
+    {
+        get => _emergencyContactRelationship;
+        set
+        {
+            _emergencyContactRelationship = value;
+            _providedFields.Add(nameof(EmergencyContactRelationship));
+        }
+    }
+
+    public string? EmergencyContactPhone
+    {
+        get => _emergencyContactPhone;
+        set
+        {
+            _emergencyContactPhone = value;
+            _providedFields.Add(nameof(EmergencyContactPhone));
+        }
+    }
+
+    public int DependentsCount
+    {
+        get => _dependentsCount;
+        set
+        {
+            _dependentsCount = value;
+            _providedFields.Add(nameof(DependentsCount));
+        }
+    }
+
+    public string? BankName
+    {
+        get => _bankName;
+        set
+        {
+            _bankName = value;
+            _providedFields.Add(nameof(BankName));
+        }
+    }
 
     public string? BankAccountNumber
     {
@@ -160,11 +264,55 @@ public sealed class UpsertStaffPersonalRecordRequest
         }
     }
 
-    public string? SwiftCode { get; set; }
-    public string? MedicalFitnessStatus { get; set; }
-    public DateTime? MedicalCertificateExpiryDate { get; set; }
-    public string? MedicalRestrictions { get; set; }
-    public string? Notes { get; set; }
+    public string? SwiftCode
+    {
+        get => _swiftCode;
+        set
+        {
+            _swiftCode = value;
+            _providedFields.Add(nameof(SwiftCode));
+        }
+    }
+
+    public string? MedicalFitnessStatus
+    {
+        get => _medicalFitnessStatus;
+        set
+        {
+            _medicalFitnessStatus = value;
+            _providedFields.Add(nameof(MedicalFitnessStatus));
+        }
+    }
+
+    public DateTime? MedicalCertificateExpiryDate
+    {
+        get => _medicalCertificateExpiryDate;
+        set
+        {
+            _medicalCertificateExpiryDate = value;
+            _providedFields.Add(nameof(MedicalCertificateExpiryDate));
+        }
+    }
+
+    public string? MedicalRestrictions
+    {
+        get => _medicalRestrictions;
+        set
+        {
+            _medicalRestrictions = value;
+            _providedFields.Add(nameof(MedicalRestrictions));
+        }
+    }
+
+    public string? Notes
+    {
+        get => _notes;
+        set
+        {
+            _notes = value;
+            _providedFields.Add(nameof(Notes));
+        }
+    }
 
     /// <summary>
     /// Optional explicit list of sensitive fields to clear (e.g. "NationalId", "Iban").

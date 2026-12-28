@@ -13,6 +13,22 @@
   },
   "entities": {
     "staffMember": "الموظف",
-    "organizationUnit": "الوحدة التنظيمية"
+    "organizationUnit": "الوحدة التنظيمية",
+    "certification": "الشهادة",
+    "employmentRecord": "سجل التوظيف",
+    "qualification": "المؤهل",
+    "staffAssignment": "التكليف الوظيفي",
+    "staffAvailability": "التوفر",
+    "staffCompetency": "الكفاءة",
+    "branch": "الفرع",
+    "department": "القسم",
+    "jobPosition": "المسمى الوظيفي",
+    "jobGrade": "الدرجة الوظيفية",
+    "candidate": "المرشح",
+    "contract": "عقد العمل",
+    "leaveRequest": "طلب الإجازة",
+    "payrollRun": "مسير الرواتب",
+    "project": "المشروع",
+    "site": "موقع العمل"
   }
 }

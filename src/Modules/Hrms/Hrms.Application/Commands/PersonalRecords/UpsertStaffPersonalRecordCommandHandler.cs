@@ -60,7 +60,7 @@ public sealed class UpsertStaffPersonalRecordCommandHandler
         }
 
         var staff = await _staffRepository.GetByIdAsync(staffId.Value, ct);
-        if (staff is null)
+        if (staff is null || staff.IsDeleted)
         {
             return Error.NotFound("StaffNotFound", "Staff member not found.");
         }
@@ -263,26 +263,41 @@ public sealed class UpsertStaffPersonalRecordCommandHandler
         else
         {
             record = existing;
-            record.DateOfBirth = req.DateOfBirth;
-            record.Gender = req.Gender;
-            record.Nationality = req.Nationality;
-            record.MaritalStatus = req.MaritalStatus;
-            record.MilitaryStatus = militaryStatus;
+            if (req.ProvidedFields.Contains(nameof(req.DateOfBirth)))
+                record.DateOfBirth = req.DateOfBirth;
+            if (req.ProvidedFields.Contains(nameof(req.Gender)))
+                record.Gender = req.Gender;
+            if (req.ProvidedFields.Contains(nameof(req.Nationality)))
+                record.Nationality = req.Nationality;
+            if (req.ProvidedFields.Contains(nameof(req.MaritalStatus)))
+                record.MaritalStatus = req.MaritalStatus;
+            if (req.ProvidedFields.Contains(nameof(req.MilitaryStatus)))
+                record.MilitaryStatus = militaryStatus;
             record.NationalId = resolvedNationalId;
             record.SocialInsuranceNumber = resolvedSocialInsurance;
             record.TaxId = resolvedTaxId;
-            record.EmergencyContactName = req.EmergencyContactName?.Trim();
-            record.EmergencyContactRelationship = req.EmergencyContactRelationship?.Trim();
-            record.EmergencyContactPhone = normalizedEmergencyPhone;
-            record.DependentsCount = req.DependentsCount;
-            record.BankName = req.BankName;
+            if (req.ProvidedFields.Contains(nameof(req.EmergencyContactName)))
+                record.EmergencyContactName = req.EmergencyContactName?.Trim();
+            if (req.ProvidedFields.Contains(nameof(req.EmergencyContactRelationship)))
+                record.EmergencyContactRelationship = req.EmergencyContactRelationship?.Trim();
+            if (req.ProvidedFields.Contains(nameof(req.EmergencyContactPhone)))
+                record.EmergencyContactPhone = normalizedEmergencyPhone;
+            if (req.ProvidedFields.Contains(nameof(req.DependentsCount)))
+                record.DependentsCount = req.DependentsCount;
+            if (req.ProvidedFields.Contains(nameof(req.BankName)))
+                record.BankName = req.BankName;
             record.BankAccountNumber = resolvedBankAccount;
             record.Iban = resolvedIban;
-            record.SwiftCode = req.SwiftCode;
-            record.MedicalFitnessStatus = fitnessStatus;
-            record.MedicalCertificateExpiryDate = req.MedicalCertificateExpiryDate;
-            record.MedicalRestrictions = req.MedicalRestrictions;
-            record.Notes = req.Notes;
+            if (req.ProvidedFields.Contains(nameof(req.SwiftCode)))
+                record.SwiftCode = req.SwiftCode;
+            if (req.ProvidedFields.Contains(nameof(req.MedicalFitnessStatus)))
+                record.MedicalFitnessStatus = fitnessStatus;
+            if (req.ProvidedFields.Contains(nameof(req.MedicalCertificateExpiryDate)))
+                record.MedicalCertificateExpiryDate = req.MedicalCertificateExpiryDate;
+            if (req.ProvidedFields.Contains(nameof(req.MedicalRestrictions)))
+                record.MedicalRestrictions = req.MedicalRestrictions;
+            if (req.ProvidedFields.Contains(nameof(req.Notes)))
+                record.Notes = req.Notes;
 
             _personalRecordRepository.Update(record);
         }

@@ -212,7 +212,7 @@ public sealed class GetHrmsOverviewQueryHandler
             raw.ContractsExpiring30DaysCount,
             raw.ContractsExpiring60DaysCount,
             expiringContracts,
-            raw.PendingLeaves.Count,
+            raw.PendingLeaveRequestsTotalCount ?? raw.PendingLeaves.Count,
             pendingLeaves,
             raw.UnassignedCompensationCount
         );
@@ -232,7 +232,8 @@ public sealed class GetHrmsOverviewQueryHandler
         );
 
         // ── 4. Compensation Overview (Strictly Permission-Guarded) ─────────────
-        bool canViewComp = _currentUser.HasPermission("compensation.view");
+        bool canViewComp =
+            _currentUser.IsSuperAdmin || _currentUser.HasPermission("compensation.view");
 
         CompensationOverviewDto compensation;
         if (canViewComp)

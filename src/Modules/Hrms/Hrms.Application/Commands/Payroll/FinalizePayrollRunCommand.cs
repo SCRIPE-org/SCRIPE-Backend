@@ -134,18 +134,18 @@ public sealed class FinalizePayrollRunCommandHandler
         }
 
         await _runRepository.UpdateRunAsync(run, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
 
         bool canViewSensitive =
-            _currentUser.HasPermission("payroll.view-sensitive")
+            _currentUser.IsSuperAdmin
+            || _currentUser.HasPermission("payroll.view-sensitive")
             || _currentUser.HasPermission("compensation.view");
 
         var employees = await _runRepository.GetEmployeeResultsByRunIdAsync(run.Id, ct);
         var period = run.PayrollPeriod;
+        var empIds = employees.Select(e => e.StaffMemberId).Distinct().ToList();
 
         if (_dailyWageRepository is not null && period is not null)
         {
-            var empIds = employees.Select(e => e.StaffMemberId).Distinct().ToList();
             var dueDaily = await _dailyWageRepository.GetApprovedForPayrollPeriodAsync(
                 empIds,
                 period.StartDate,
@@ -158,17 +158,10 @@ public sealed class FinalizePayrollRunCommandHandler
                 entry.PayrollRunId = run.Id;
                 await _dailyWageRepository.UpdateAsync(entry, ct);
             }
-            if (dueDaily.Count > 0)
-            {
-                await _unitOfWork.SaveChangesAsync(ct);
-            }
         }
 
         if (period is not null && (_advanceRepository is not null || _penaltyRepository is not null))
         {
-            var empIds = employees.Select(e => e.StaffMemberId).Distinct().ToList();
-            bool dirty = false;
-
             if (_advanceRepository is not null)
             {
                 var repayments = await _advanceRepository.GetDueRepaymentsForPeriodAsync(
@@ -194,7 +187,6 @@ public sealed class FinalizePayrollRunCommandHandler
                         : EmployeeAdvanceStatus.Repaying;
                     await _advanceRepository.UpdateRepaymentAsync(rep, ct);
                     await _advanceRepository.UpdateAsync(rep.Advance, ct);
-                    dirty = true;
                 }
             }
 
@@ -211,15 +203,12 @@ public sealed class FinalizePayrollRunCommandHandler
                     pen.Status = EmployeePenaltyStatus.AppliedInPayroll;
                     pen.PayrollRunId = run.Id;
                     await _penaltyRepository.UpdateAsync(pen, ct);
-                    dirty = true;
                 }
             }
-
-            if (dirty)
-            {
-                await _unitOfWork.SaveChangesAsync(ct);
-            }
         }
+
+        // Single atomic commit covering run finalization and all linked daily-wage/advance/penalty updates
+        await _unitOfWork.SaveChangesAsync(ct);
 
         var employeeSummaries = employees
             .Select(e => new PayrollEmployeeSummaryDto(

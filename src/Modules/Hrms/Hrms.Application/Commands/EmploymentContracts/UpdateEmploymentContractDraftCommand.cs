@@ -122,7 +122,7 @@ public sealed class UpdateEmploymentContractDraftCommandHandler
         }
 
         var contract = await _contractRepository.GetByIdAsync(contractId.Value, ct);
-        if (contract is null)
+        if (contract is null || contract.IsDeleted)
         {
             return Error.NotFound("NotFound", "Contract not found.");
         }
@@ -162,7 +162,15 @@ public sealed class UpdateEmploymentContractDraftCommandHandler
                 )
                 || (req.StartDate.HasValue && req.StartDate.Value.Date != contract.StartDate.Date)
                 || (req.EndDate.HasValue && req.EndDate.Value.Date != contract.EndDate?.Date)
-                || (req.BaseSalary.HasValue && req.BaseSalary.Value != contract.BaseSalary);
+                || (req.BaseSalary.HasValue && req.BaseSalary.Value != contract.BaseSalary)
+                || (
+                    !string.IsNullOrWhiteSpace(req.Currency)
+                    && !string.Equals(
+                        req.Currency.Trim(),
+                        contract.Currency,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                );
 
             if (attemptsToChangeCoreTerms)
             {
@@ -191,6 +199,14 @@ public sealed class UpdateEmploymentContractDraftCommandHandler
             if (req.EndDate.HasValue)
             {
                 contract.EndDate = req.EndDate.Value.Date;
+            }
+
+            if (contract.EndDate.HasValue && contract.EndDate.Value.Date < contract.StartDate.Date)
+            {
+                return Error.Validation(
+                    "InvalidDates",
+                    "Contract end date cannot be earlier than contract start date."
+                );
             }
 
             if (req.BaseSalary.HasValue)

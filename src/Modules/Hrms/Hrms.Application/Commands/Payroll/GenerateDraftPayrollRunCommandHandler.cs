@@ -155,7 +155,8 @@ public sealed class GenerateDraftPayrollRunCommandHandler
         var allStaff = await _staffRepository.GetAllAsync(ct);
         var eligibleStaff = allStaff
             .Where(s =>
-                DateOnly.FromDateTime(s.HireDate) <= period.EndDate
+                s.IsActive
+                && DateOnly.FromDateTime(s.HireDate) <= period.EndDate
                 && (
                     !s.EndDate.HasValue
                     || DateOnly.FromDateTime(s.EndDate.Value) >= period.StartDate
@@ -409,6 +410,11 @@ public sealed class GenerateDraftPayrollRunCommandHandler
             run.NeedsReviewCount
         );
 
+        var canViewSensitive =
+            _currentUser.IsSuperAdmin
+            || _currentUser.HasPermission("payroll.view-sensitive")
+            || _currentUser.HasPermission("compensation.view");
+
         var response = new PayrollRunListResponse(
             _idEncryption.Encrypt(run.Id),
             _idEncryption.Encrypt(period.Id),
@@ -418,12 +424,12 @@ public sealed class GenerateDraftPayrollRunCommandHandler
             run.RunNumber,
             run.RunDate,
             run.Status,
-            run.TotalGrossEarnings,
-            run.TotalNetPayable,
+            canViewSensitive ? run.TotalGrossEarnings : null,
+            canViewSensitive ? run.TotalNetPayable : null,
             run.TotalEmployeesCount,
             run.NeedsReviewCount,
             run.Notes,
-            IsRedacted: false
+            IsRedacted: !canViewSensitive
         );
 
         return Result<PayrollRunListResponse>.Success(response);
