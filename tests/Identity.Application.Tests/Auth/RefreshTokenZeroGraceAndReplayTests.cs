@@ -148,10 +148,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
 
         // Concurrent CAS failure from ISessionIssuerService
         _sessionIssuer
-            .IssueUserSessionAsync(
-                Arg.Any<UserSessionIssueRequest>(),
-                Arg.Any<CancellationToken>()
-            )
+            .IssueUserSessionAsync(Arg.Any<UserSessionIssueRequest>(), Arg.Any<CancellationToken>())
             .Returns(
                 Result.Failure<SessionIssueResult>(
                     Error.Unauthorized(ErrorCodes.SessionRevoked, "session.revoked")
@@ -243,10 +240,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                 }
             );
         _sessionIssuer
-            .IssueUserSessionAsync(
-                Arg.Any<UserSessionIssueRequest>(),
-                Arg.Any<CancellationToken>()
-            )
+            .IssueUserSessionAsync(Arg.Any<UserSessionIssueRequest>(), Arg.Any<CancellationToken>())
             .Returns(
                 Result.Failure<SessionIssueResult>(
                     Error.Unauthorized(ErrorCodes.SessionRevoked, "session.revoked")
@@ -303,9 +297,9 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
     }
 
     [Fact]
-    public async Task UserRefresh_NativeMobileNullOrigin_SucceedsAndEmitsTerminalErrorCodes()
+    public async Task CustomerAccountRefresh_NativeMobileNullOrigin_SucceedsAndEmitsTerminalErrorCodes()
     {
-        var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var domainRepo = Substitute.For<ITenantDomainRepository>();
         var realOriginEvaluator = new AuthOriginPolicyEvaluator(
@@ -313,9 +307,9 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
             Microsoft.Extensions.Options.Options.Create(new TenancySettings())
         );
 
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
-            Id = userId,
+            Id = customerAccountId,
             TenantId = tenantId,
             Username = "coach.mobile",
             Email = "coach@club.test",
@@ -332,7 +326,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         var userToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            CustomerAccountId = userId,
+            CustomerAccountId = customerAccountId,
             TenantId = tenantId,
             Token = "mobile-rt-1",
             CreatedAt = DateTime.UtcNow.AddMinutes(-10),
@@ -342,7 +336,9 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         _refreshRepo
             .GetByTokenAsync("mobile-rt-1", Arg.Any<CancellationToken>())
             .Returns(userToken);
-        _customerAccountRepo.GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepo
+            .GetByIdIgnoreFiltersAsync(customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
         _sessionIssuer
             .IssueCustomerAccountSessionAsync(
                 Arg.Any<CustomerAccountSessionIssueRequest>(),

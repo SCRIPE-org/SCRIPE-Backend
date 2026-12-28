@@ -23,7 +23,7 @@ public sealed class GetCustomerAccountByIdQueryHandler
     /// <summary>
     /// Initializes a new instance of <see cref="GetCustomerAccountByIdQueryHandler"/>.
     /// </summary>
-    /// <param name="customerAccountRepository">Repository for querying user entities.</param>
+    /// <param name="customerAccountRepository">Repository for querying customer accounts.</param>
     /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>

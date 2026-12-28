@@ -7,7 +7,7 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.CustomerAccount;
 
 /// <summary>
-/// Command payload record used to activate or deactivate a user.
+/// Command payload record used to activate or deactivate a customer account.
 /// </summary>
 public sealed record SetCustomerAccountActiveCommand(string Id, bool IsActive)
     : ICommand,
@@ -15,13 +15,13 @@ public sealed record SetCustomerAccountActiveCommand(string Id, bool IsActive)
         IInvalidatesCache,
         IIdempotentCommand
 {
-    /// <summary>Gets or sets the optimistic concurrency token for the user record.</summary>
+    /// <summary>Gets or sets the optimistic concurrency token for the customer account record.</summary>
     public byte[]? RowVersion { get; set; }
 
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when a user's active status changes.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when a customer account's active status changes.</summary>
     public string[] CachePrefixesToInvalidate => ["CustomerAccount:"];
 
     /// <summary>Resolves the webhook event type for activation vs deactivation.</summary>

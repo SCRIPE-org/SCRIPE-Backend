@@ -350,7 +350,7 @@ public sealed class ProcessConnectWebhookCommandHandler
                     _userSubRepo.Update(userSub);
 
                     _logger.LogInformation(
-                        "CustomerAccountSubscription {Id} activated for User {CustomerAccountId} — PI: {PaymentIntentId}, Cycle: {BillingCycle}",
+                        "CustomerAccountSubscription {Id} activated for customer account {CustomerAccountId} — PI: {PaymentIntentId}, Cycle: {BillingCycle}",
                         userSub.Id,
                         userSub.CustomerAccountId,
                         piEvent.PaymentIntentId,

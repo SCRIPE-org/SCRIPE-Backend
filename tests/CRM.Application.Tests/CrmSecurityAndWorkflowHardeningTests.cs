@@ -366,6 +366,138 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
         teamItem.DisplayName.Should().Be("Enterprise Ali Pod");
     }
 
+    [Theory]
+    [InlineData("users", false)]
+    [InlineData("customer-accounts", false)]
+    [InlineData("teams", true)]
+    public async Task LookupCrmAssignees_EmailPolicyControlsSearchAndSubtitle(
+        string resource,
+        bool allowEmail
+    )
+    {
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .ForTenant(_tenantId)
+            .WithPermissions("crm.records.assign")
+            .WithRestrictedFields(resource, "EMAIL");
+        var reader = Substitute.For<ICrmTenantUserLookupReader>();
+        var candidate = new CrmAssigneeCandidateDto(
+            Guid.NewGuid(),
+            "user",
+            "Ali Hassan",
+            "Member",
+            "ali@tenant.test"
+        );
+        reader
+            .SearchActiveUsersAsync(
+                _tenantId,
+                "ali",
+                50,
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(new[] { candidate });
+        var handler = new LookupCrmAssigneesQueryHandler(
+            reader,
+            Substitute.For<ICrmTenantTeamLookupReader>(),
+            caller,
+            CreateStrictEncryptor(),
+            new Core.Application.Services.RestrictedFieldsResolver(caller)
+        );
+
+        var result = await handler.Handle(
+            new LookupCrmAssigneesQuery("ali", "user"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        var item = result.Value.Single();
+        item.Kind.Should().Be("user");
+        item.Subtitle.Should().Be(allowEmail ? "Member · ali@tenant.test" : "Member");
+        await reader
+            .Received(1)
+            .SearchActiveUsersAsync(_tenantId, "ali", 50, allowEmail, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("users", "FirstName")]
+    [InlineData("users", "lastName")]
+    [InlineData("users", "Username")]
+    [InlineData("customer-accounts", "firstName")]
+    [InlineData("customer-accounts", "LastName")]
+    [InlineData("customer-accounts", "username")]
+    public async Task LookupCrmAssignees_RestrictedNameSkipsMixedSearchAndLeavesTeamCapacity(
+        string resource,
+        string field
+    )
+    {
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .ForTenant(_tenantId)
+            .WithPermissions("crm.records.assign")
+            .WithRestrictedFields(resource, field);
+        var reader = Substitute.For<ICrmTenantUserLookupReader>();
+        var teams = Substitute.For<ICrmTenantTeamLookupReader>();
+        teams
+            .SearchActiveTeamsAsync(_tenantId, "ali", 50, Arg.Any<CancellationToken>())
+            .Returns(
+                new[] { new CrmAssigneeCandidateDto(Guid.NewGuid(), "team", "Ali Pod", null) }
+            );
+        var handler = new LookupCrmAssigneesQueryHandler(
+            reader,
+            teams,
+            caller,
+            CreateStrictEncryptor(),
+            new Core.Application.Services.RestrictedFieldsResolver(caller)
+        );
+
+        var result = await handler.Handle(
+            new LookupCrmAssigneesQuery("ali", "all"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Single().Kind.Should().Be("team");
+        reader.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false, true, "all", "Unauthorized")]
+    [InlineData(true, false, "all", "Unauthorized")]
+    [InlineData(true, true, "customer-account", "CRM_INVALID_ASSIGNEE_KIND")]
+    public async Task LookupCrmAssignees_InvalidContextOrKindStopsBeforeLookup(
+        bool authenticated,
+        bool hasTenant,
+        string kind,
+        string errorCode
+    )
+    {
+        var caller = (authenticated ? FakeCurrentUser.Authenticated() : FakeCurrentUser.Anonymous())
+            .ForTenant(hasTenant ? _tenantId : null)
+            .WithPermissions("crm.records.assign");
+        var reader = Substitute.For<ICrmTenantUserLookupReader>();
+        var teams = Substitute.For<ICrmTenantTeamLookupReader>();
+        var fields = Substitute.For<IRestrictedFieldsResolver>();
+        var handler = new LookupCrmAssigneesQueryHandler(
+            reader,
+            teams,
+            caller,
+            CreateStrictEncryptor(),
+            fields
+        );
+
+        var result = await handler.Handle(
+            new LookupCrmAssigneesQuery(null, kind),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(errorCode);
+        fields.ReceivedCalls().Should().BeEmpty();
+        reader.ReceivedCalls().Should().BeEmpty();
+        teams.ReceivedCalls().Should().BeEmpty();
+    }
+
     [Fact]
     public async Task LookupCrmAssignees_WithoutCrmPermissions_ReturnsForbidden()
     {
@@ -1904,7 +2036,13 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
                         "Organization",
                         true
                     ),
-                    [canonicalContactId] = new(canonicalContactId, "Hossam Eldin", null, "Person", true),
+                    [canonicalContactId] = new(
+                        canonicalContactId,
+                        "Hossam Eldin",
+                        null,
+                        "Person",
+                        true
+                    ),
                 }
             );
         customerAccountReader
@@ -2945,7 +3083,9 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             accountContactRefRepository: accountRepo,
             visibilityPolicy: visibility,
             personContactRefRepository: contactRepo,
-            governanceDependencies: new CrmStageGovernanceDependencies(contactWriteFacade: contactWrite)
+            governanceDependencies: new CrmStageGovernanceDependencies(
+                contactWriteFacade: contactWrite
+            )
         );
 
         var moveLeadRes = await moveLeadHandler.Handle(
@@ -3217,8 +3357,20 @@ public sealed class CrmSecurityAndWorkflowHardeningTests
             .Returns(
                 new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
-                    [acc1.CanonicalContactId] = new(acc1.CanonicalContactId, "Alpha Corp", null, "Organization", true),
-                    [acc2.CanonicalContactId] = new(acc2.CanonicalContactId, "Beta Corp", null, "Organization", true),
+                    [acc1.CanonicalContactId] = new(
+                        acc1.CanonicalContactId,
+                        "Alpha Corp",
+                        null,
+                        "Organization",
+                        true
+                    ),
+                    [acc2.CanonicalContactId] = new(
+                        acc2.CanonicalContactId,
+                        "Beta Corp",
+                        null,
+                        "Organization",
+                        true
+                    ),
                 }
             );
 

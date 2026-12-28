@@ -65,7 +65,7 @@ public sealed class RegisterCustomerAccountCommandHandler
     }
 
     /// <summary>
-    /// Handles the register user operation.
+    /// Registers a customer account.
     /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         RegisterCustomerAccountCommand request,

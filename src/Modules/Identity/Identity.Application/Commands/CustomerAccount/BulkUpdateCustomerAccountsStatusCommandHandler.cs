@@ -45,7 +45,7 @@ public sealed class BulkUpdateCustomerAccountsStatusCommandHandler
     }
 
     /// <summary>
-    /// Bulk activates or deactivates matching end users within accessible tenant scope.
+    /// Bulk activates or deactivates matching customer accounts within accessible tenant scope.
     /// </summary>
     public async Task<Result<int>> Handle(
         BulkUpdateCustomerAccountsStatusCommand request,

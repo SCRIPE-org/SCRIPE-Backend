@@ -4,6 +4,6 @@ using Identity.Application.DTOs.CustomerAccount;
 namespace Identity.Application.Queries.CustomerAccount;
 
 /// <summary>
-/// Query to get current user (for authenticated users)
+/// Retrieves the authenticated customer account.
 /// </summary>
 public sealed record GetCurrentCustomerAccountQuery() : IQuery<Result<CustomerAccountResponse>>;

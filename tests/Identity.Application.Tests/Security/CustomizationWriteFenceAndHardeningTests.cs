@@ -627,7 +627,11 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             .Returns(tenant);
         var idpRepo = Substitute.For<IIdentityProviderRepository>();
         idpRepo
-            .GetEnabledForOperationalUsersAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .GetEnabledForOperationalUsersAsync(
+                tenantId,
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns([]);
         idpRepo
             .GetEnabledForCustomerAccountsAsync(
@@ -4201,7 +4205,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
                 userDepth = Volatile.Read(ref activeTxDepth);
                 return Result.Failure(Error.Validation(ErrorCodes.QuotaExceeded, "Quota hit"));
             });
-        var userRes = await new RegisterCustomerAccountCommandHandler(
+        var customerAccountRes = await new RegisterCustomerAccountCommandHandler(
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             tenantRepo,
@@ -4223,7 +4227,7 @@ public sealed class CustomizationWriteFenceAndHardeningTests
             ),
             CancellationToken.None
         );
-        userRes.IsFailure.Should().BeTrue();
+        customerAccountRes.IsFailure.Should().BeTrue();
         userDepth.Should().Be(1);
     }
 
