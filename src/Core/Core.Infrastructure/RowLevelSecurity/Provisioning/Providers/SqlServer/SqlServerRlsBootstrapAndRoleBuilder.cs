@@ -36,7 +36,7 @@ internal static class SqlServerRlsBootstrapAndRoleBuilder
         var qMigrator = RlsDdlIdentifierHelper.QuoteSqlServer(migratorRoleName);
 
         var createLoginsSql = grantsOnly
-            ? "-- --grants-only: skipping CREATE LOGIN statements; assuming logins already exist."
+            ? "-- --grants-only: skipping server-login provisioning; assuming logins already exist."
             : $"""
                 IF SUSER_ID(N'{RlsDdlIdentifierHelper.EscapeSqlLiteral(appRoleName)}') IS NULL
                     CREATE LOGIN {qApp} WITH PASSWORD = N'{effectiveAppPwd}', CHECK_POLICY = OFF;
