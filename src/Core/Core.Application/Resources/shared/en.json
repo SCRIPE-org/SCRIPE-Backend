@@ -102,7 +102,7 @@
     "updated": "Tenant settings updated successfully",
     "suspended": "This tenant has been suspended. Contact your operator",
     "noSettingsForSystem": "System operators do not have tenant settings",
-    "noTenantSettingsForSysAdmin": "System operators do not have tenant settings. Please select a specific tenant",
+    "noSettingsForSystemSelectTenant": "System operators do not have tenant settings. Please select a specific tenant",
     "noSettingsForSystemUseManagement": "System operators do not have tenant settings. Use the tenant management page to configure specific tenant settings",
     "cannotDeleteWithChildren": "Cannot delete a tenant that has child tenants. Delete children first",
     "permissionModifyDenied": "You don't have permission to modify this tenant",

@@ -12,10 +12,21 @@ namespace API.IntegrationTests;
 public class LocalizationTests
 {
     [Theory]
-    [InlineData("en", "Invalid username or password")]
-    [InlineData("ar", "اسم المستخدم أو كلمة المرور غير صحيحة")]
-    public void SharedLocalizer_ShouldResolveLocalizedInvalidCredentials(
+    [InlineData("en", "auth.invalidCredentials", "Invalid username or password")]
+    [InlineData("ar", "auth.invalidCredentials", "اسم المستخدم أو كلمة المرور غير صحيحة")]
+    [InlineData(
+        "en",
+        "tenant.noSettingsForSystemSelectTenant",
+        "System operators do not have tenant settings. Please select a specific tenant"
+    )]
+    [InlineData(
+        "ar",
+        "tenant.noSettingsForSystemSelectTenant",
+        "مديرو النظام ليس لديهم إعدادات مستأجر. يرجى اختيار مستأجر محدد"
+    )]
+    public void SharedLocalizer_ShouldResolveLocalizedMessage(
         string cultureName,
+        string resourceKey,
         string expectedTranslation
     )
     {
@@ -58,7 +69,7 @@ public class LocalizationTests
             CultureInfo.CurrentCulture = culture;
             CultureInfo.CurrentUICulture = culture;
 
-            var localizedString = localizer["auth.invalidCredentials"];
+            var localizedString = localizer[resourceKey];
 
             // Assert
             localizedString.ResourceNotFound.Should().BeFalse();
