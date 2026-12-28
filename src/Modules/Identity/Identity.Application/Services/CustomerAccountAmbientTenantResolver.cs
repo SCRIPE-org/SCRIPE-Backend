@@ -5,7 +5,7 @@ using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Resolves the active tenant scope and principal/tenant eligibility for multi-tenant end-user
+/// Resolves the active tenant scope and principal/tenant eligibility for multi-tenant customer account
 /// password recovery and email/phone verification workflows, failing closed on invalid explicit
 /// encrypted tenant IDs or tenant codes while honoring ambient <see cref="ICurrentUser"/> context.
 /// </summary>
@@ -77,7 +77,9 @@ internal static class CustomerAccountAmbientTenantResolver
 
         if (customerAccount.Tenant is not null)
         {
-            return customerAccount.Tenant.IsActive && !customerAccount.Tenant.IsSuspended && !customerAccount.Tenant.IsDeleted;
+            return customerAccount.Tenant.IsActive
+                && !customerAccount.Tenant.IsSuspended
+                && !customerAccount.Tenant.IsDeleted;
         }
 
         if (customerAccount.TenantId != Guid.Empty && tenantRepository is not null)

@@ -89,7 +89,7 @@ internal static class AccountLockoutRecordingHelper
     }
 
     public static async Task RecordCustomerAccountFailureAsync(
-        CustomerAccountEntity user,
+        CustomerAccountEntity customerAccount,
         string reason,
         ISecurityPolicyService? securityPolicyService,
         IIdentityUnitOfWork unitOfWork,
@@ -99,7 +99,8 @@ internal static class AccountLockoutRecordingHelper
         CancellationToken ct = default
     )
     {
-        var policyTenantId = user.TenantId != Guid.Empty ? user.TenantId : (Guid?)null;
+        var policyTenantId =
+            customerAccount.TenantId != Guid.Empty ? customerAccount.TenantId : (Guid?)null;
         var (maxAttempts, lockoutMinutes) = await ResolveLockoutThresholdsAsync(
             policyTenantId,
             securityPolicyService,
@@ -108,24 +109,26 @@ internal static class AccountLockoutRecordingHelper
             ct
         );
 
-        var wasLocked = user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow;
-        user.RecordFailedAttempt(maxAttempts, lockoutMinutes);
+        var wasLocked =
+            customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow;
+        customerAccount.RecordFailedAttempt(maxAttempts, lockoutMinutes);
         await unitOfWork.SaveChangesAsync(ct);
 
         if (auditService is not null)
         {
-            var isLockedNow = user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow;
+            var isLockedNow =
+                customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow;
             if (isLockedNow && !wasLocked)
             {
                 await auditService.LogSecurityEventAsync(
                     AuditEventTypes.AccountLocked,
-                    $"User '{user.Username}' locked after {user.FailedLoginAttempts} failed verification attempts",
+                    $"Customer account '{customerAccount.Username}' locked after {customerAccount.FailedLoginAttempts} failed verification attempts",
                     ct
                 );
             }
 
             await auditService.LogLoginAttemptAsync(
-                user.Username,
+                customerAccount.Username,
                 isSuccess: false,
                 isOperationalUser: false,
                 errorMessage: isLockedNow ? "Account locked" : reason,

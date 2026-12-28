@@ -1,11 +1,11 @@
 using AstraFlow.Mapper;
 using Identity.Application.DTOs;
-using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.CustomerAccount;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
@@ -73,13 +73,10 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
                 userRole.ToResponse(_ids),
             UserPasskey userPasskey when destinationType == typeof(PasskeyListResponse) =>
                 userPasskey.ToResponse(_ids),
-            global::Identity.Domain.Entities.User user when destinationType == typeof(UserResponse) => user.ToResponse(
-                _ids,
-                mapper
-            ),
-            global::Identity.Domain.Entities.User user when destinationType == typeof(UserListResponse) => user.ToListResponse(
-                _ids
-            ),
+            global::Identity.Domain.Entities.User user
+                when destinationType == typeof(UserResponse) => user.ToResponse(_ids, mapper),
+            global::Identity.Domain.Entities.User user
+                when destinationType == typeof(UserListResponse) => user.ToListResponse(_ids),
             Permission permission when destinationType == typeof(PermissionResponse) =>
                 permission.ToResponse(_ids),
             Permission permission when destinationType == typeof(PermissionListResponse) =>
@@ -97,12 +94,12 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
                 _ids,
                 mapper
             ),
-            CustomerAccountEntity user
-                when destinationType == typeof(CustomerAccountListResponse) => user.ToListResponse(
-                _ids
-            ),
-            CustomerAccountEntity user when destinationType == typeof(CustomerAccountResponse) =>
-                user.ToResponse(_ids),
+            CustomerAccountEntity customerAccount
+                when destinationType == typeof(CustomerAccountListResponse) =>
+                customerAccount.ToListResponse(_ids),
+            CustomerAccountEntity customerAccount
+                when destinationType == typeof(CustomerAccountResponse) =>
+                customerAccount.ToResponse(_ids),
             _ => throw new InvalidOperationException(
                 $"No Identity mapping from '{source?.GetType().FullName}' to '{destinationType.FullName}'."
             ),

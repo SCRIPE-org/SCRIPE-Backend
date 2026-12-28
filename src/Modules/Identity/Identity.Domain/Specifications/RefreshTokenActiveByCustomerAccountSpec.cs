@@ -5,7 +5,7 @@ using Identity.Domain.Entities;
 namespace Identity.Domain.Specifications;
 
 /// <summary>
-/// Filters active (non-revoked, non-expired) <see cref="RefreshToken"/> entities by end-user ID.
+/// Filters active (non-revoked, non-expired) <see cref="RefreshToken"/> entities by customer account ID.
 /// </summary>
 public sealed class RefreshTokenActiveByCustomerAccountSpec : Specification<RefreshToken>
 {
@@ -14,13 +14,14 @@ public sealed class RefreshTokenActiveByCustomerAccountSpec : Specification<Refr
     /// <summary>
     /// Initializes a new instance of <see cref="RefreshTokenActiveByCustomerAccountSpec"/>.
     /// </summary>
-    /// <param name="customerAccountId">The user identifier to match.</param>
-    public RefreshTokenActiveByCustomerAccountSpec(Guid customerAccountId) => _customerAccountId = customerAccountId;
+    /// <param name="customerAccountId">The customer account identifier to match.</param>
+    public RefreshTokenActiveByCustomerAccountSpec(Guid customerAccountId) =>
+        _customerAccountId = customerAccountId;
 
     /// <summary>
-    /// Builds the predicate expression matching active, non-expired refresh tokens for the user.
+    /// Builds the predicate expression matching active, non-expired refresh tokens for the customer account.
     /// </summary>
-    /// <returns>An expression matching active <see cref="RefreshToken"/> entities by user ID.</returns>
+    /// <returns>An expression matching active <see cref="RefreshToken"/> entities by customer account ID.</returns>
     public override Expression<Func<RefreshToken, bool>> ToExpression() =>
         rt =>
             rt.CustomerAccountId == _customerAccountId

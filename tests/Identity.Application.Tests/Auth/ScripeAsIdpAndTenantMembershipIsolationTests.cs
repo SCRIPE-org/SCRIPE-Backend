@@ -160,7 +160,7 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
             IsActive = true,
             IsAccountActivated = true,
         };
-        var userB = new CustomerAccount
+        var customerAccountB = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = tenantB.Id,
@@ -198,7 +198,7 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
         {
             setupCtx.Tenants.AddRange(tenantA, tenantB);
             setupCtx.Users.Add(userA);
-            setupCtx.CustomerAccounts.Add(userB);
+            setupCtx.CustomerAccounts.Add(customerAccountB);
             setupCtx.IdentityProviders.AddRange(
                 new IdentityProvider
                 {
@@ -285,7 +285,11 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
         );
         (
             await validatePrincipal.Handle(
-                new ValidateOidcTokenPrincipalQuery(userA.Id, IsOperationalUser: true, appTenantA.ClientId),
+                new ValidateOidcTokenPrincipalQuery(
+                    userA.Id,
+                    IsOperationalUser: true,
+                    appTenantA.ClientId
+                ),
                 CancellationToken.None
             )
         )
@@ -293,7 +297,11 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
             .BeTrue();
         (
             await validatePrincipal.Handle(
-                new ValidateOidcTokenPrincipalQuery(userB.Id, IsOperationalUser: false, appTenantA.ClientId),
+                new ValidateOidcTokenPrincipalQuery(
+                    customerAccountB.Id,
+                    IsOperationalUser: false,
+                    appTenantA.ClientId
+                ),
                 CancellationToken.None
             )
         )
@@ -301,7 +309,11 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
             .BeTrue();
         (
             await validatePrincipal.Handle(
-                new ValidateOidcTokenPrincipalQuery(userB.Id, IsOperationalUser: false, appGlobal.ClientId),
+                new ValidateOidcTokenPrincipalQuery(
+                    customerAccountB.Id,
+                    IsOperationalUser: false,
+                    appGlobal.ClientId
+                ),
                 CancellationToken.None
             )
         )

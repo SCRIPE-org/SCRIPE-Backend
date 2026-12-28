@@ -32,11 +32,10 @@ public sealed class IdentityDsrSubjectOwnershipVerifier(
             );
         }
 
-        using var rlsScope =
-            rlsElevation?.Begin(
-                RlsElevationReason.ComplianceDsr,
-                "IdentityDsrSubjectOwnershipVerifier.VerifySubject"
-            )
+        using var rlsScope = rlsElevation?.Begin(
+            RlsElevationReason.ComplianceDsr,
+            "IdentityDsrSubjectOwnershipVerifier.VerifySubject"
+        )
             ?? RlsElevationScope.BeginAmbient(
                 RlsElevationReason.ComplianceDsr,
                 "IdentityDsrSubjectOwnershipVerifier.VerifySubject"
@@ -53,18 +52,22 @@ public sealed class IdentityDsrSubjectOwnershipVerifier(
 
             return operationalUser is null
                 ? new DsrSubjectOwnershipResult(false, null, false)
-                : new DsrSubjectOwnershipResult(true, operationalUser.TenantId, operationalUser.IsProtected);
+                : new DsrSubjectOwnershipResult(
+                    true,
+                    operationalUser.TenantId,
+                    operationalUser.IsProtected
+                );
         }
 
-        var user = await context
+        var customerAccount = await context
             .CustomerAccounts.AsNoTracking()
             .IgnoreQueryFilters()
             .Where(u => u.Id == subjectId && !u.IsDeleted)
             .Select(u => new { u.TenantId })
             .FirstOrDefaultAsync(ct);
 
-        return user is null
+        return customerAccount is null
             ? new DsrSubjectOwnershipResult(false, null, false)
-            : new DsrSubjectOwnershipResult(true, user.TenantId, false);
+            : new DsrSubjectOwnershipResult(true, customerAccount.TenantId, false);
     }
 }
