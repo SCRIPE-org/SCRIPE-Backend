@@ -46,7 +46,7 @@ public sealed class BranchListDto
 }
 
 /// <summary>
-/// Compile-time source-generated mapper for <see cref="Branch"/> using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated mapper for <see cref="Branch"/> using AstraFlow Roslyn generator.
 /// </summary>
 public static partial class BranchMaps
 {
