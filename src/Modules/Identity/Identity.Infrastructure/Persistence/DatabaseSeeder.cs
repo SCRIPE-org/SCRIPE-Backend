@@ -198,16 +198,12 @@ public partial class DatabaseSeeder : IHostedService
         );
 
         // ── 2. Permissions — provider-based smart sync ──────────────────────
-        List<Identity.Domain.Entities.Permission> allPermissions = new();
-        if (permissionProviders.Count > 0)
-        {
-            allPermissions = await PermissionSeeder.SyncFromProvidersAsync(
-                context,
-                permissionProviders,
-                _logger,
-                cancellationToken
-            );
-        }
+        var allPermissions = await PermissionSeeder.SyncForRoleBootstrapAsync(
+            context,
+            permissionProviders,
+            _logger,
+            cancellationToken
+        );
 
         // ── 3. SCRIPE Internal Tenant + Roles + Super User — smart recovery ─
         await ScripeInternalTenantSeeder.SyncAsync(
