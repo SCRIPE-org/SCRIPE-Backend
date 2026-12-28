@@ -59,7 +59,7 @@ public sealed class OrganizationProfileListDto
 }
 
 /// <summary>
-/// Compile-time source-generated mapper for <see cref="OrganizationProfile"/> using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated mapper for <see cref="OrganizationProfile"/> using AstraFlow Roslyn generator.
 /// </summary>
 public static partial class OrganizationProfileMaps
 {

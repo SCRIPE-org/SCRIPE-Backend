@@ -8,7 +8,7 @@ namespace CRM.Application.Mapping;
 
 /// <summary>
 /// Centralized mapper for Opportunity and StageHistory entities to DTOs
-/// via AstraFlow 2.4.7 compile-time <see cref="ToDtoProjection"/> and <see cref="ToStageHistoryProjection"/>.
+/// via AstraFlow compile-time <see cref="ToDtoProjection"/> and <see cref="ToStageHistoryProjection"/>.
 /// </summary>
 public static partial class CrmOpportunityDtoMapper
 {
