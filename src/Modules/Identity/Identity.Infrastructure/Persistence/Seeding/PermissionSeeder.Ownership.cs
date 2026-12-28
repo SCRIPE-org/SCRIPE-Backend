@@ -24,10 +24,10 @@ public static partial class PermissionSeeder
     private static void RequireAccountPermissionOwnership(
         List<(PermissionDefinition Def, int Order)> definitions,
         List<Permission> existingPermissions,
-        bool pruneOrphans
+        bool requireCompleteCatalog
     )
     {
-        if (existingPermissions.Count == 0)
+        if (!requireCompleteCatalog && existingPermissions.Count == 0)
             return;
 
         var declared = new Dictionary<string, PermissionDefinition>(
@@ -37,7 +37,10 @@ public static partial class PermissionSeeder
         foreach (var (def, _) in definitions)
         {
             var account = IsAccountResource(def.Resource);
-            if (account && ReusedAccountActions.Contains(def.Action))
+            if (requireCompleteCatalog && IsRetiredKey(def.Resource, def.Code))
+                throw UnresolvedOwnership();
+
+            if (account && (requireCompleteCatalog || ReusedAccountActions.Contains(def.Action)))
                 declared.TryAdd(def.Code, def);
 
             // A partial provider could otherwise move or copy grants through the
@@ -55,7 +58,11 @@ public static partial class PermissionSeeder
                     protectedAliases.Add(alias);
             }
         }
-        if (declared.Count == 0 && protectedAliases.Count == 0 && !pruneOrphans)
+        // Reject an incomplete first install before persisting a catalog that
+        // the next startup would be unable to distinguish from a legacy one.
+        if (requireCompleteCatalog)
+            RequireDistinctFamilies(declared.ContainsKey);
+        else if (declared.Count == 0 && protectedAliases.Count == 0)
             return;
 
         var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -64,16 +71,14 @@ public static partial class PermissionSeeder
             // Include retired database keys even if soft-deleted. Never prune the
             // evidence or adopt a destination before the IDs have been reconciled.
             var code = $"{permission.Resource}.{permission.Action}";
-            if (
-                protectedAliases.Contains(code)
-                || permission.Resource.Equals("admins", StringComparison.OrdinalIgnoreCase)
-                || code.Equals("users.unlock", StringComparison.OrdinalIgnoreCase)
-                || code.Equals("users.assign_group", StringComparison.OrdinalIgnoreCase)
-            )
+            if (protectedAliases.Contains(code) || IsRetiredKey(permission.Resource, code))
                 throw UnresolvedOwnership();
 
             if (!IsAccountResource(permission.Resource))
                 continue;
+
+            if (requireCompleteCatalog && !declared.ContainsKey(code))
+                throw UnresolvedOwnership();
 
             if (!ReusedAccountActions.Contains(permission.Action))
             {
@@ -96,20 +101,30 @@ public static partial class PermissionSeeder
                 throw UnresolvedOwnership();
         }
 
-        foreach (var action in ReusedAccountActions)
-        {
-            if (!present.Contains($"users.{action}"))
-                continue;
+        RequireDistinctFamilies(present.Contains);
 
-            // A pair alone is ambiguous. Require separate, system-owned actions
-            // unique to each family. This cannot recover previously misassigned IDs.
-            if (
-                !present.Contains($"customer-accounts.{action}")
-                || !present.Contains("users.assign_roles")
-                || !present.Contains("customer-accounts.unlock")
-            )
-                throw UnresolvedOwnership();
+        static void RequireDistinctFamilies(Func<string, bool> contains)
+        {
+            foreach (var action in ReusedAccountActions)
+            {
+                if (!contains($"users.{action}"))
+                    continue;
+
+                // A pair alone is ambiguous. Require separate, system-owned actions
+                // unique to each family. This cannot recover previously misassigned IDs.
+                if (
+                    !contains($"customer-accounts.{action}")
+                    || !contains("users.assign_roles")
+                    || !contains("customer-accounts.unlock")
+                )
+                    throw UnresolvedOwnership();
+            }
         }
+
+        static bool IsRetiredKey(string resource, string code) =>
+            resource.Equals("admins", StringComparison.OrdinalIgnoreCase)
+            || code.Equals("users.unlock", StringComparison.OrdinalIgnoreCase)
+            || code.Equals("users.assign_group", StringComparison.OrdinalIgnoreCase);
 
         static bool IsAccountResource(string resource) =>
             resource.Equals("users", StringComparison.OrdinalIgnoreCase)
