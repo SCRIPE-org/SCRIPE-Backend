@@ -168,6 +168,27 @@ public sealed class ApiKeyLifecycleTests
     }
 
     [Fact]
+    public async Task OneDayExpiryIsPersistedWithinTheIssuanceWindow()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var services = BuildProvider(tenantId);
+        var before = DateTime.UtcNow;
+        await CreateRestrictedKeyAsync(services, tenantId);
+        var after = DateTime.UtcNow;
+
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+        var saved = await db.ApiKeys.AsNoTracking().SingleAsync();
+
+        // The audit layer stamps CreatedAt on save, after the expiry calculation.
+        saved.ExpiresAt.HasValue.Should().BeTrue();
+        var expiry = saved.ExpiresAt.GetValueOrDefault();
+        expiry.Kind.Should().Be(DateTimeKind.Utc);
+        (expiry >= before.AddDays(1)).Should().BeTrue();
+        (expiry <= after.AddDays(1)).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task ExpiredKeyStopsBeforePermissionLookupAfterPreviousDispatch()
     {
         var tenantId = Guid.NewGuid();
