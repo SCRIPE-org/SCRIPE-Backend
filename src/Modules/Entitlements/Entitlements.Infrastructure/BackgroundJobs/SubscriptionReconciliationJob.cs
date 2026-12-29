@@ -116,6 +116,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 ct
             );
 
+            var reconciledIds = new HashSet<Guid>();
             foreach (var sub in trialingSubscriptions)
             {
                 if (
@@ -162,6 +163,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                             ct
                         );
 
+                        reconciledIds.Add(sub.Id);
                         if (wasDowngraded)
                             downgraded++;
                         else
@@ -184,6 +186,11 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             var graceExpired = await subscriptionRepo.GetExpiredGracePeriodsAsync(now, ct);
             foreach (var sub in graceExpired)
             {
+                // The grace query runs before SaveChanges and may return the same row.
+                // Skip only transitions completed in the first pass of this run.
+                if (reconciledIds.Contains(sub.Id))
+                    continue;
+
                 if (
                     internalTenantIds.Contains(sub.TenantId)
                     || sub.Edition?.Scope == EditionScope.Internal

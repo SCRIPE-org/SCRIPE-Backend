@@ -160,6 +160,127 @@ public sealed class SubscriptionReconciliationTests
         earlier.EditionId.Should().Be(editionId);
     }
 
+    [Theory]
+    [InlineData(SubscriptionStatus.Trialing)]
+    [InlineData(SubscriptionStatus.Active)]
+    public async Task OverlappingGraceCutoffExpiresOnceWhenFallbackIsRetired(
+        SubscriptionStatus status
+    )
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var publisher = Substitute.For<IPublisher>();
+        await using var services = BuildProvider(connection, publisher);
+        var tenantId = Guid.NewGuid();
+        var subscriptionId = Guid.NewGuid();
+        var editionId = Guid.NewGuid();
+        var fallbackId = Guid.NewGuid();
+        var today = DateTime.UtcNow.Date;
+        var cutoff = today.AddDays(-2);
+        var graceEnd = today.AddDays(2);
+
+        await using (var seed = services.CreateAsyncScope())
+        {
+            var db = seed.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
+            await db.Database.EnsureCreatedAsync();
+            db.Editions.AddRange(
+                new Edition
+                {
+                    Id = fallbackId,
+                    Name = "retired",
+                    DisplayNameEn = "Retired",
+                    IsRetired = true,
+                },
+                new Edition
+                {
+                    Id = editionId,
+                    Name = "commercial",
+                    DisplayNameEn = "Commercial",
+                    Scope = EditionScope.Commercial,
+                    FallbackEditionId = fallbackId,
+                }
+            );
+            db.TenantSubscriptions.Add(
+                new TenantSubscription
+                {
+                    Id = subscriptionId,
+                    TenantId = tenantId,
+                    EditionId = editionId,
+                    Type =
+                        status == SubscriptionStatus.Trialing
+                            ? SubscriptionType.Trial
+                            : SubscriptionType.Monthly,
+                    Status = status,
+                    StartDate = cutoff.AddDays(-14),
+                    TrialEndsAt = status == SubscriptionStatus.Trialing ? cutoff : null,
+                    EndDate = status == SubscriptionStatus.Active ? cutoff : null,
+                    GracePeriodEndsAt = graceEnd,
+                    ExpiryBehavior = ExpiryBehavior.Fallback,
+                    IsActive = true,
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+
+        await using var scope = services.CreateAsyncScope();
+        var job = scope.ServiceProvider.GetRequiredService<SubscriptionReconciliationJob>();
+        await job.ExecuteAsync();
+        publisher.ReceivedCalls().Should().BeEmpty();
+
+        await using (var change = services.CreateAsyncScope())
+        {
+            var subscriptions =
+                change.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
+            var before = await subscriptions.GetExpiredSubscriptionsAsync(cutoff.AddTicks(-1));
+            before.Should().BeEmpty();
+            var due = await subscriptions.GetExpiredSubscriptionsAsync(cutoff);
+            due.Should().ContainSingle();
+            var subscription = due.Single();
+            subscription.Id.Should().Be(subscriptionId);
+            subscription.Status.Should().Be(status);
+            subscription.IsActive.Should().BeTrue();
+            subscription.GracePeriodEndsAt.Should().Be(graceEnd);
+            subscription.Edition.FallbackEditionId.Should().Be(fallbackId);
+            var editions = change.ServiceProvider.GetRequiredService<IEditionRepository>();
+            var fallback = await editions.GetByIdAsync(fallbackId);
+            fallback!.IsDeleted.Should().BeFalse();
+            fallback.IsRetired.Should().BeTrue();
+
+            subscription.GracePeriodEndsAt = today.AddDays(-1);
+            await change
+                .ServiceProvider.GetRequiredService<EntitlementsDbContext>()
+                .SaveChangesAsync();
+        }
+
+        await job.ExecuteAsync();
+        var firstPass = publisher.ReceivedCalls().ToArray();
+        await job.ExecuteAsync();
+
+        await using var verify = services.CreateAsyncScope();
+        var repository = verify.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
+        var history = await repository.GetAllForTenantAsync(tenantId);
+        history.Should().ContainSingle();
+        var expired = history.Single();
+        expired.Id.Should().Be(subscriptionId);
+        expired.Status.Should().Be(SubscriptionStatus.Expired);
+        expired.IsActive.Should().BeFalse();
+        expired.EditionId.Should().Be(editionId);
+        expired
+            .TrialEndsAt.Should()
+            .Be(status == SubscriptionStatus.Trialing ? cutoff : (DateTime?)null);
+        publisher.ReceivedCalls().Count().Should().Be(firstPass.Length);
+        foreach (var call in firstPass)
+        {
+            var published = call.GetArguments()[0];
+            published.Should().BeOfType<DomainEventNotification<SubscriptionExpiredEvent>>();
+            var expiry = ((DomainEventNotification<SubscriptionExpiredEvent>)published!).Event;
+            expiry.TenantId.Should().Be(tenantId);
+            expiry.EditionId.Should().Be(editionId);
+            expired.EndDate.Should().Be(expiry.ExpiredAt);
+        }
+        firstPass.Length.Should().Be(1);
+    }
+
     private static async Task AssertPurchaseRetainedAsync(
         SqliteConnection connection,
         CustomerAccountSubscription expected
