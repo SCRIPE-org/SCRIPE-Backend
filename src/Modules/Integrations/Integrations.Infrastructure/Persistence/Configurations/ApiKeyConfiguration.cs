@@ -23,6 +23,11 @@ public class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
         // Unbounded IpWhitelist to handle arbitrary CIDRs across all providers
         builder.Property(x => x.IpWhitelist);
 
+        // Reject tracked writes that loaded an active key before another request
+        // committed revocation or soft deletion. Usage updates do not retire a key.
+        builder.Property(x => x.RevokedAt).IsConcurrencyToken();
+        builder.Property(x => x.IsDeleted).IsConcurrencyToken();
+
         builder.HasIndex(x => x.KeyHash).IsUnique();
         builder.HasIndex(x => x.TenantId);
         builder.HasIndex(x => new { x.TenantId, x.Prefix });
