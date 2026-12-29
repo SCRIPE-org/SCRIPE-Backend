@@ -38,7 +38,7 @@ The exact ordering in `ConfigureMiddlewarePipeline` is a security invariant:
 11. `UseCloudflareOriginVerification`.
 12. Anonymous-only `UseResponseCaching` + `CacheHeadersMiddleware`.
 13. `UseCookieAuth` — Cookie/session relay extraction (`CookieAuthMiddleware`).
-14. `UseAuthentication` — JWT / API key / cookie principal hydration, followed immediately by `ApiKeyUsageMiddleware` (`14b`).
+14. `UseAuthentication` — JWT / API key / cookie principal hydration, followed immediately by `ApiKeyUsageMiddleware` (`14b`). Requests without an X-API-Key header continue to the next policy without resolving the optional Integrations context. Empty or multiple values return 401. A key presented without the required verification services returns 503 even when another principal is authenticated. Configured hosts retain creator, tenant, scope, field and usage checks.
 15. `UseRateLimitingConfiguration` — Partitioned by authenticated principal/tenant or client IP.
 16. `UseCsrfProtection` — Double-submit CSRF enforcement on cookie-authenticated mutations.
 17. `UseInputSanitization` + `TrustedCidrEnforcementMiddleware` (`17b`).

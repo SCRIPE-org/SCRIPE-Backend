@@ -183,8 +183,13 @@ public sealed class RuntimeSecurityMiddlewareTests
         nextCalled.Should().BeTrue();
     }
 
-    [Fact]
-    public async Task ApiKeyUsageMiddleware_ShouldFindTenantKeyIgnoringAmbientFilter_AndCsrfShouldAllowApiKeyAuth()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(AccountPrincipalTypes.User)]
+    [InlineData(AccountPrincipalTypes.CustomerAccount)]
+    public async Task ApiKeyUsageMiddleware_ShouldFindTenantKeyIgnoringAmbientFilter_AndCsrfShouldAllowApiKeyAuth(
+        string? ambientFamily
+    )
     {
         var tenantId = Guid.NewGuid();
         var rawKey = "scr_live_test_api_key_12345";
@@ -196,6 +201,7 @@ public sealed class RuntimeSecurityMiddlewareTests
         var ambientNullUser = Substitute.For<ICurrentUser>();
         ambientNullUser.TenantId.Returns((Guid?)null);
 
+        var keyId = Guid.NewGuid();
         var creatorId = Guid.NewGuid();
         ambientNullUser.Id.Returns((Guid?)creatorId);
         await using var db = new SqlServerIntegrationsDbContext(
@@ -206,7 +212,7 @@ public sealed class RuntimeSecurityMiddlewareTests
         db.ApiKeys.Add(
             new ApiKey
             {
-                Id = Guid.NewGuid(),
+                Id = keyId,
                 TenantId = tenantId,
                 CreatedBy = creatorId,
                 Name = "Tenant Key",
@@ -217,9 +223,13 @@ public sealed class RuntimeSecurityMiddlewareTests
         );
         await db.SaveChangesAsync();
 
-        var services = new ServiceCollection().BuildServiceProvider();
-        var cache = Substitute.For<ICacheService>();
         var permCache = Substitute.For<IUserPermissionCache>();
+        await using var services = new ServiceCollection()
+            .AddSingleton<IntegrationsDbContext>(db)
+            .AddSingleton(Substitute.For<ICacheService>())
+            .AddSingleton(permCache)
+            .BuildServiceProvider();
+
         permCache
             .GetPermissionsAsync(creatorId, Arg.Any<CancellationToken>())
             .Returns(
@@ -266,14 +276,40 @@ public sealed class RuntimeSecurityMiddlewareTests
         httpCtx.Request.Headers["X-API-Key"] = rawKey;
         httpCtx.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.10");
 
-        await apiMw.InvokeAsync(httpCtx, db, cache, permCache);
+        // The host authenticates the session before running API-key middleware.
+        if (ambientFamily is not null)
+        {
+            httpCtx.User = new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    [
+                        new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+                        new Claim(AccountPrincipalTypes.ClaimName, ambientFamily),
+                        new Claim(
+                            "operational_user",
+                            ambientFamily == AccountPrincipalTypes.User ? "true" : "false"
+                        ),
+                        new Claim("tenantId", Guid.NewGuid().ToString()),
+                    ],
+                    "Cookies"
+                )
+            );
+            AccountPrincipalTypes.TryReadSessionPrincipal(httpCtx.User, out _).Should().BeTrue();
+        }
+
+        httpCtx.RequestServices = services;
+        await apiMw.InvokeAsync(httpCtx);
         httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
         httpCtx.User.Identity?.IsAuthenticated.Should().BeTrue();
         httpCtx.User.FindFirst("tenantId")?.Value.Should().Be(tenantId.ToString());
+        httpCtx.User.FindFirst(ClaimTypes.NameIdentifier)?.Value.Should().Be(keyId.ToString());
+        httpCtx.User.FindFirst("auth_method")?.Value.Should().Be("api_key");
+        httpCtx.User.HasClaim(c => c.Type == AccountPrincipalTypes.ClaimName).Should().BeFalse();
+        AccountPrincipalTypes.HasOperationalUserOrApiKeyClaim(httpCtx.User).Should().BeTrue();
+        AccountPrincipalTypes.TryReadSessionPrincipal(httpCtx.User, out _).Should().BeFalse();
         permCache
             .Received(1)
             .PrimeCache(
-                Arg.Any<Guid>(),
+                keyId,
                 Arg.Is<IReadOnlyList<string>>(r => r.Count == 1 && r[0] == "TENANT_ANALYST"),
                 Arg.Is<IReadOnlyList<string>>(s =>
                     s.Count == 2 && s[0] == "analytics.read" && s[1] == "venue.view"
