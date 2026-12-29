@@ -51,6 +51,46 @@ namespace Core.Infrastructure;
 public static class DependencyInjection
 {
     /// <summary>
+    /// Validates <c>Cache:RedisConnectionString</c> offline before registering Redis services so
+    /// unexpanded template placeholders (e.g., <c>${{Redis.REDISHOST}}</c> from <c>.env.production</c>)
+    /// or endpoint-less strings fail fast at startup with an actionable error instead of crashing
+    /// later inside Hangfire or DI resolution.
+    /// </summary>
+    /// <param name="redisConnection">Configured <c>Cache:RedisConnectionString</c> value.</param>
+    public static void ValidateRedisConnectionString(string? redisConnection)
+    {
+        if (string.IsNullOrWhiteSpace(redisConnection))
+        {
+            throw new InvalidOperationException(
+                "Cache:Mode is Redis, but Cache:RedisConnectionString is not configured. "
+                    + "Refusing to silently downgrade distributed cache operations to process-local memory."
+            );
+        }
+
+        if (
+            redisConnection.Contains("${{", StringComparison.Ordinal)
+            || redisConnection.Contains("${", StringComparison.Ordinal)
+        )
+        {
+            throw new InvalidOperationException(
+                "Cache:Mode is Redis, but Cache:RedisConnectionString contains unexpanded template "
+                    + "placeholders (such as '${{Redis.REDISHOST}}' from '.env.production'). "
+                    + "For local development, run with ASPNETCORE_ENVIRONMENT=Development "
+                    + "('scripe dev backend -e development'). For Redis mode, supply a concrete host:port endpoint."
+            );
+        }
+
+        var parsed = StackExchange.Redis.ConfigurationOptions.Parse(redisConnection);
+        if (parsed.EndPoints.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "Cache:Mode is Redis, but Cache:RedisConnectionString specifies no valid Redis endpoints. "
+                    + "Provide at least one host:port endpoint (e.g., 'localhost:6379')."
+            );
+        }
+    }
+
+    /// <summary>
     /// Add Core Infrastructure services to the DI container
     /// </summary>
     public static IServiceCollection AddCoreInfrastructure(
@@ -74,8 +114,8 @@ public static class DependencyInjection
             configuration.GetSection(DatabaseOptions.SectionName).Bind(options);
             if (string.IsNullOrEmpty(options.ConnectionString))
             {
-                options.ConnectionString =
-                    configuration.GetConnectionString("DefaultConnection") ?? "";
+                options.ConnectionString = configuration.GetConnectionString("DefaultConnection")
+                    ?? "";
             }
         });
         services.Configure<RowLevelSecurityOptions>(
@@ -108,8 +148,8 @@ public static class DependencyInjection
         configuration.GetSection(DatabaseOptions.SectionName).Bind(rootDbOptions);
         if (string.IsNullOrEmpty(rootDbOptions.ConnectionString))
         {
-            rootDbOptions.ConnectionString =
-                configuration.GetConnectionString("DefaultConnection") ?? "";
+            rootDbOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection")
+                ?? "";
         }
         services.TryAddSingleton(rootDbOptions);
 
@@ -205,8 +245,8 @@ public static class DependencyInjection
         }
         else
         {
-            var identityUrl =
-                configuration["ServiceDiscovery:Services:Identity"] ?? "http://localhost:5001";
+            var identityUrl = configuration["ServiceDiscovery:Services:Identity"]
+                ?? "http://localhost:5001";
             var internalKey = InternalApiKeyProvider.Resolve(configuration);
 
             // Register the request signer as a transient so each HttpClient factory call gets its own instance
@@ -247,8 +287,9 @@ public static class DependencyInjection
         configuration.GetSection(DatabaseOptions.SectionName).Bind(defaultDbOptions);
         if (string.IsNullOrEmpty(defaultDbOptions.ConnectionString))
         {
-            defaultDbOptions.ConnectionString =
-                configuration.GetConnectionString("DefaultConnection") ?? "";
+            defaultDbOptions.ConnectionString = configuration.GetConnectionString(
+                "DefaultConnection"
+            ) ?? "";
         }
         services.AddSingleton(defaultDbOptions);
 
@@ -268,8 +309,8 @@ public static class DependencyInjection
         }
         else
         {
-            var entitlementsUrl =
-                configuration["ServiceDiscovery:Services:Entitlements"] ?? "http://localhost:5004";
+            var entitlementsUrl = configuration["ServiceDiscovery:Services:Entitlements"]
+                ?? "http://localhost:5004";
             var internalKey = InternalApiKeyProvider.Resolve(configuration);
 
             // Signer may already be registered from the Identity block above; AddTransient is idempotent
@@ -387,33 +428,24 @@ public static class DependencyInjection
             var redisConnection = configuration[
                 $"{CacheSettings.SectionName}:RedisConnectionString"
             ];
-            if (!string.IsNullOrEmpty(redisConnection))
+            ValidateRedisConnectionString(redisConnection);
+
+            var instanceName = configuration[$"{CacheSettings.SectionName}:InstanceName"] ?? "app:";
+
+            services.PostConfigure<CacheSettings>(opts => opts.InstanceName = instanceName);
+
+            services.AddStackExchangeRedisCache(options =>
             {
-                var instanceName =
-                    configuration[$"{CacheSettings.SectionName}:InstanceName"] ?? "app:";
+                options.Configuration = redisConnection;
+                options.InstanceName = instanceName;
+            });
 
-                services.PostConfigure<CacheSettings>(opts => opts.InstanceName = instanceName);
+            // Register ConnectionMultiplexer for advanced Redis operations (e.g. pattern deletion)
+            services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(sp =>
+                StackExchange.Redis.ConnectionMultiplexer.Connect(redisConnection!)
+            );
 
-                services.AddStackExchangeRedisCache(options =>
-                {
-                    options.Configuration = redisConnection;
-                    options.InstanceName = instanceName;
-                });
-
-                // Register ConnectionMultiplexer for advanced Redis operations (e.g. pattern deletion)
-                services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(sp =>
-                    StackExchange.Redis.ConnectionMultiplexer.Connect(redisConnection)
-                );
-
-                services.AddSingleton<ICacheService, RedisCacheService>();
-            }
-            else
-            {
-                throw new InvalidOperationException(
-                    "Cache:Mode is Redis, but Cache:RedisConnectionString is not configured. "
-                        + "Refusing to silently downgrade distributed cache operations to process-local memory."
-                );
-            }
+            services.AddSingleton<ICacheService, RedisCacheService>();
         }
         else
         {
@@ -467,8 +499,8 @@ public static class DependencyInjection
 
         // ── Event Bus (config-driven: InProcess | RabbitMQ) ──
         services.Configure<EventBusOptions>(configuration.GetSection(EventBusOptions.SectionName));
-        var eventBusProvider =
-            configuration[$"{EventBusOptions.SectionName}:Provider"] ?? "InProcess";
+        var eventBusProvider = configuration[$"{EventBusOptions.SectionName}:Provider"]
+            ?? "InProcess";
 
         services.AddSingleton<InProcessEventBus>(); // Always register (used as fallback)
         if (eventBusProvider.Equals("RabbitMQ", StringComparison.OrdinalIgnoreCase))
@@ -535,10 +567,9 @@ public static class DependencyInjection
                 x.UsingRabbitMq(
                     (context, cfg) =>
                     {
-                        var options =
-                            configuration
-                                .GetSection(EventBusOptions.SectionName)
-                                .Get<EventBusOptions>()
+                        var options = configuration
+                            .GetSection(EventBusOptions.SectionName)
+                            .Get<EventBusOptions>()
                             ?? new EventBusOptions();
                         if (!string.IsNullOrWhiteSpace(options.RabbitMqConnectionString))
                         {
@@ -573,15 +604,11 @@ public static class DependencyInjection
                                 )
                             )
                             {
-                                cfg.Host(
-                                    options.RabbitMqHost ?? "localhost",
-                                    "/",
-                                    h =>
-                                    {
-                                        h.Username(options.RabbitMqUsername);
-                                        h.Password(options.RabbitMqPassword);
-                                    }
-                                );
+                                cfg.Host(options.RabbitMqHost ?? "localhost", "/", h =>
+                                {
+                                    h.Username(options.RabbitMqUsername);
+                                    h.Password(options.RabbitMqPassword);
+                                });
                             }
                             else
                             {
@@ -634,8 +661,8 @@ public static class DependencyInjection
         services.AddScoped<IIdempotencyReceiptPurger, RegisteredModuleReceiptPurger>();
 
         // ── Distributed Locking (config-driven: InMemory | Redis) ──
-        var lockProvider =
-            configuration[$"{DistributedLockOptions.SectionName}:Provider"] ?? "InMemory";
+        var lockProvider = configuration[$"{DistributedLockOptions.SectionName}:Provider"]
+            ?? "InMemory";
 
         if (lockProvider.Equals("Redis", StringComparison.OrdinalIgnoreCase))
         {
@@ -700,29 +727,25 @@ public static class DependencyInjection
                 options.DefaultChallengeScheme = combinedScheme;
                 options.DefaultForbidScheme = combinedScheme;
             })
-            .AddPolicyScheme(
-                combinedScheme,
-                "JWT Bearer or Personal Access Token",
-                options =>
+            .AddPolicyScheme(combinedScheme, "JWT Bearer or Personal Access Token", options =>
+            {
+                options.ForwardDefaultSelector = context =>
                 {
-                    options.ForwardDefaultSelector = context =>
-                    {
-                        var auth = context.Request.Headers.Authorization.FirstOrDefault();
-                        if (
-                            !string.IsNullOrEmpty(auth)
-                            && auth.StartsWith(
-                                "Bearer " + PersonalAccessTokenDefaults.TokenPrefix,
-                                StringComparison.Ordinal
-                            )
+                    var auth = context.Request.Headers.Authorization.FirstOrDefault();
+                    if (
+                        !string.IsNullOrEmpty(auth)
+                        && auth.StartsWith(
+                            "Bearer " + PersonalAccessTokenDefaults.TokenPrefix,
+                            StringComparison.Ordinal
                         )
-                        {
-                            return PersonalAccessTokenDefaults.AuthenticationScheme;
-                        }
+                    )
+                    {
+                        return PersonalAccessTokenDefaults.AuthenticationScheme;
+                    }
 
-                        return JwtBearerDefaults.AuthenticationScheme;
-                    };
-                }
-            )
+                    return JwtBearerDefaults.AuthenticationScheme;
+                };
+            })
             .AddScheme<AuthenticationSchemeOptions, PersonalAccessTokenAuthenticationHandler>(
                 PersonalAccessTokenDefaults.AuthenticationScheme,
                 _ => { }
@@ -735,12 +758,10 @@ public static class DependencyInjection
                     ValidateAudience = true,
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    ValidIssuer =
-                        configuration["Jwt:Issuer"]
+                    ValidIssuer = configuration["Jwt:Issuer"]
                         ?? configuration["Branding:PlatformName"]
                         ?? "SCRIPE",
-                    ValidAudience =
-                        configuration["Jwt:Audience"]
+                    ValidAudience = configuration["Jwt:Audience"]
                         ?? configuration["Branding:PlatformName"]
                         ?? "SCRIPE",
                     IssuerSigningKey = key,
