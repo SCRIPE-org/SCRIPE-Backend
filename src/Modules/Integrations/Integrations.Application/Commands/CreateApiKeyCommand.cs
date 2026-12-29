@@ -26,12 +26,36 @@ public record CreateApiKeyCommand(
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Integrations.Enabled";
+
+    internal const string InvalidExpiryMessage =
+        "Expiry days must be positive and yield a valid UTC date.";
+
+    internal static bool TryResolveExpiry(
+        int? expiryDays,
+        DateTime issuedAt,
+        out DateTime? expiresAt
+    )
+    {
+        expiresAt = null;
+        if (expiryDays is not int days)
+            return true;
+
+        if (days <= 0 || days > (DateTime.MaxValue.Date - issuedAt.Date).Days)
+            return false;
+
+        expiresAt = issuedAt.AddDays(days);
+        return true;
+    }
 }
 
 /// <summary>
 /// Represents the CreateApiKeyResult type.
 /// </summary>
-public record CreateApiKeyResult(string PlainTextKey, string Id);
+public record CreateApiKeyResult(string PlainTextKey, string Id)
+{
+    // Keep the one-time response serializable without exposing it in formatted messages.
+    public sealed override string ToString() => nameof(CreateApiKeyResult) + " [REDACTED]";
+}
 
 /// <summary>
 /// Represents the CreateApiKeyCommandHandler type.
@@ -85,6 +109,16 @@ public sealed class CreateApiKeyCommandHandler
             }
         }
 
+        var issuedAt = DateTime.UtcNow;
+        if (
+            !CreateApiKeyCommand.TryResolveExpiry(request.ExpiryDays, issuedAt, out var expiresAt)
+        )
+        {
+            return Result.Failure<CreateApiKeyResult>(
+                Error.Validation("ApiKey.InvalidExpiryDays", CreateApiKeyCommand.InvalidExpiryMessage)
+            );
+        }
+
         // 1. Generate secure random bytes
         var randomBytes = new byte[32];
         using (var rng = RandomNumberGenerator.Create())
@@ -108,10 +142,6 @@ public sealed class CreateApiKeyCommandHandler
         var hashedBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(plainTextKey));
         var keyHash = Convert.ToBase64String(hashedBytes);
 
-        var expiresAt = request.ExpiryDays.HasValue
-            ? DateTime.UtcNow.AddDays(request.ExpiryDays.Value)
-            : (DateTime?)null;
-
         var apiKey = new ApiKey
         {
             Id = Guid.NewGuid(),
@@ -121,7 +151,7 @@ public sealed class CreateApiKeyCommandHandler
             Scopes = request.Scopes,
             ExpiresAt = expiresAt,
             TenantId = request.TenantId,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = issuedAt,
             Description = request.Description ?? string.Empty,
             RateLimitPerMinute = request.RateLimitPerMinute,
             MonthlyQuota = request.MonthlyQuota,

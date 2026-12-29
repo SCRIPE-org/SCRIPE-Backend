@@ -12,7 +12,14 @@ public sealed class CreateApiKeyCommandValidator : AbstractValidator<CreateApiKe
         RuleFor(v => v.TenantId).NotEmpty();
         RuleFor(v => v.Name).NotEmpty().MaximumLength(100);
         RuleFor(v => v.Scopes).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.ExpiryDays)
+            .Must(days => CreateApiKeyCommand.TryResolveExpiry(days, DateTime.UtcNow, out _))
+            .WithMessage(CreateApiKeyCommand.InvalidExpiryMessage);
         RuleFor(v => v.Description).MaximumLength(500).When(v => v.Description != null);
-        RuleFor(v => v.IpWhitelist).MaximumLength(200).When(v => v.IpWhitelist != null);
+        RuleFor(v => v.IpWhitelist)
+            .Cascade(CascadeMode.Stop)
+            .MaximumLength(200)
+            .Must(ApiKeyAddressList.IsValid)
+            .WithMessage(ApiKeyAddressList.InvalidMessage);
     }
 }

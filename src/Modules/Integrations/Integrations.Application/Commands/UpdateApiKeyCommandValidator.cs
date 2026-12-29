@@ -14,7 +14,11 @@ public sealed class UpdateApiKeyCommandValidator : AbstractValidator<UpdateApiKe
         RuleFor(v => v.Name).MaximumLength(100).When(v => v.Name != null);
         RuleFor(v => v.Description).MaximumLength(500).When(v => v.Description != null);
         RuleFor(v => v.Scopes).MaximumLength(200).When(v => v.Scopes != null);
-        RuleFor(v => v.IpWhitelist).MaximumLength(200).When(v => v.IpWhitelist != null);
+        RuleFor(v => v.IpWhitelist)
+            .Cascade(CascadeMode.Stop)
+            .MaximumLength(200)
+            .Must(ApiKeyAddressList.IsValid)
+            .WithMessage(ApiKeyAddressList.InvalidMessage);
         RuleFor(v => v.ChangedByUserId).NotEmpty();
         RuleFor(v => v.ChangedByUserName).NotEmpty().MaximumLength(200);
     }

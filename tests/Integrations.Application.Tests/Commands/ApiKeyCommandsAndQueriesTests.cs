@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -42,6 +43,72 @@ public sealed class ApiKeyCommandsAndQueriesTests
                 var s = x.Arg<string>();
                 return Guid.TryParse(s, out var g) ? g : (Guid?)null;
             });
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(int.MinValue)]
+    [InlineData(int.MaxValue)]
+    public async Task CreationExpiryRejectsUnusableDatesBeforeSaving(int days)
+    {
+        var handler = new CreateApiKeyCommandHandler(
+            _apiKeyRepo,
+            _unitOfWork,
+            _idEncryption,
+            _featureChecker
+        );
+        var command = new CreateApiKeyCommand(Guid.NewGuid(), "Test", "apikeys.view", days);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("ApiKey.InvalidExpiryDays");
+        await _apiKeyRepo.DidNotReceive().AddAsync(Arg.Any<ApiKey>(), Arg.Any<CancellationToken>());
+        _unitOfWork.ReceivedCalls().Should().BeEmpty();
+        _idEncryption.DidNotReceive().Encrypt(Arg.Any<Guid>());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(1)]
+    [InlineData(366)]
+    public async Task CreationExpiryUsesTheIssueInstantWhenSpecified(int? days)
+    {
+        var handler = new CreateApiKeyCommandHandler(
+            _apiKeyRepo,
+            _unitOfWork,
+            _idEncryption,
+            _featureChecker
+        );
+        var command = new CreateApiKeyCommand(Guid.NewGuid(), "Test", "apikeys.view", days);
+        ApiKey? saved = null;
+        await _apiKeyRepo.AddAsync(Arg.Do<ApiKey>(key => saved = key), Arg.Any<CancellationToken>());
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        saved.Should().NotBeNull();
+        saved!.CreatedAt.Kind.Should().Be(DateTimeKind.Utc);
+        DateTime? expected = days is int count ? saved.CreatedAt.AddDays(count) : null;
+        saved.ExpiresAt.Should().Be(expected);
+    }
+
+    [Fact]
+    public void IssuanceResultKeepsCredentialOutOfDiagnosticsAndPreservesWireContract()
+    {
+        const string credential = "synthetic-credential";
+        const string id = "synthetic-record-id";
+        var receipt = new CreateApiKeyResult(credential, id);
+
+        var diagnostic = $"{receipt}";
+        diagnostic.Contains(credential, StringComparison.Ordinal).Should().BeFalse();
+        diagnostic.Contains(id, StringComparison.Ordinal).Should().BeFalse();
+
+        var wire = JsonSerializer.SerializeToElement(receipt, JsonSerializerOptions.Web);
+        wire.GetProperty("plainTextKey").GetString().Should().Be(credential);
+        wire.GetProperty("id").GetString().Should().Be(id);
+        wire.EnumerateObject().Count().Should().Be(2);
     }
 
     [Fact]
