@@ -165,6 +165,7 @@ public partial class HrmsOverviewRepository
                     l.EndDate,
                     l.TotalDays,
                     HasType = t != null,
+                    LeaveTypeCode = t != null ? t.Code : null,
                     LeaveTypeEn = t != null ? t.NameEn : null,
                     LeaveTypeAr = t != null ? t.NameAr : null,
                 }
@@ -189,7 +190,9 @@ public partial class HrmsOverviewRepository
                     ),
                 l.StartDate,
                 l.EndDate,
-                l.TotalDays
+                l.TotalDays,
+                l.HasType ? l.LeaveTypeAr : null,
+                l.HasType ? l.LeaveTypeCode : null
             ))
             .ToList();
 

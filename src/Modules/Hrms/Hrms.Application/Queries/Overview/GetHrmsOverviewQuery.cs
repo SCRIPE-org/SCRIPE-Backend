@@ -204,7 +204,9 @@ public sealed class GetHrmsOverviewQueryHandler
                 l.LeaveTypeName,
                 l.StartDate,
                 l.EndDate,
-                l.TotalDays
+                l.TotalDays,
+                l.LeaveTypeNameAr,
+                l.LeaveTypeCode
             ))
             .ToList();
 

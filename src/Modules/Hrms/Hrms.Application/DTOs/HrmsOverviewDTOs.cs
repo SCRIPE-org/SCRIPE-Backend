@@ -49,7 +49,9 @@ public record PendingLeaveSummaryDto(
     string LeaveTypeName,
     DateOnly StartDate,
     DateOnly EndDate,
-    decimal TotalDays
+    decimal TotalDays,
+    string? LeaveTypeNameAr = null,
+    string? LeaveTypeCode = null
 );
 
 public record AttendanceSnapshotDto(

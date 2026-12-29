@@ -500,7 +500,8 @@ public sealed class GetUpcomingApprovedLeavesQueryHandler
                     StartDate: r.StartDate,
                     EndDate: r.EndDate,
                     TotalDays: r.TotalDays,
-                    Reason: r.Reason
+                    Reason: r.Reason,
+                    LeaveTypeNameAr: lt?.NameAr
                 );
             })
             .ToList();
