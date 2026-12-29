@@ -19,6 +19,7 @@ using Identity.Infrastructure.Services;
 using Integrations.Application.Abstractions;
 using Integrations.Application.Commands;
 using Integrations.Domain.Entities;
+using Integrations.Domain.Interfaces;
 using Integrations.Infrastructure;
 using Integrations.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
@@ -186,23 +187,14 @@ public sealed class ApiKeyLifecycleTests
                 return await unit.SaveChangesAsync(ct);
             });
 
-        var pipeline = new ServiceCollection();
-        pipeline.AddLogging();
-        pipeline.AddAstraFlowMediator(typeof(RotateApiKeyCommandHandler));
-        pipeline.AddScoped(typeof(IRequestExceptionHandler<,,>), typeof(DomainExceptionHandler<,,>));
-        pipeline.AddSingleton(provider.GetRequiredService<IRepository<ApiKey, Guid>>());
-        pipeline.AddSingleton(provider.GetRequiredService<IIdEncryptionService>());
-        pipeline.AddSingleton(boundary);
-        await using var mediator = pipeline.BuildServiceProvider();
-        var rotationResult = await mediator.GetRequiredService<ISender>().Send(
+        var rotationResult = await SendAtSaveBoundaryAsync(
+            provider,
+            boundary,
             new RotateApiKeyCommand(original.Id, tenantId)
         );
-
         await boundary.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        rotationResult.IsSuccess.Should().BeFalse();
-        var response = ErrorResponse.FromError(rotationResult.Error);
-        response.StatusCode.Should().Be(StatusCodes.Status409Conflict);
-        response.ErrorCode.Should().Be(ErrorCodes.ConcurrencyConflict);
+        VerifyConcurrencyConflict(rotationResult);
+        (rotationResult.ValueOrDefault is null).Should().BeTrue();
 
         await using var check = services.CreateAsyncScope();
         var persisted = await check.ServiceProvider.GetRequiredService<IntegrationsDbContext>()
@@ -214,6 +206,169 @@ public sealed class ApiKeyLifecycleTests
         // Keep both credential fingerprints out of assertion diagnostics.
         string.Equals(before.KeyHash, persisted.KeyHash, StringComparison.Ordinal).Should().BeTrue();
         await VerifyDenialAsync(services, original, StatusCodes.Status401Unauthorized, "192.0.2.1");
+    }
+
+    [Fact]
+    public async Task RotationCommittedBeforeMetadataSaveRejectsStaleEdit()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var services = BuildCreatorHost(tenantId, CreateKeyReader(tenantId));
+        var original = await CreateRestrictedKeyAsync(services, tenantId);
+        var change = new UpdateApiKeyCommand(
+            original.Id,
+            tenantId,
+            Name: "Stale name",
+            Description: null,
+            Scopes: null,
+            RateLimitPerMinute: null,
+            BurstAllowancePercent: null,
+            MonthlyQuota: null,
+            QuotaResetDay: null,
+            AlertThresholdPercent: null,
+            IpWhitelist: null,
+            ChangedByUserId: Guid.NewGuid().ToString(),
+            ChangedByUserName: "Metadata editor"
+        );
+
+        var (stale, winner) = await CommitRotationBeforeSaveAsync(services, tenantId, original.Id, change);
+        VerifyConcurrencyConflict(stale);
+        await using var check = services.CreateAsyncScope();
+        var db = check.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+        var name = await db.ApiKeys.AsNoTracking().Select(key => key.Name).SingleAsync();
+        name.Should().NotBe(change.Name);
+        winner.Id.Should().Be(original.Id);
+    }
+
+    [Fact]
+    public async Task ConcurrentRotationCannotReplaceTheCommittedCredential()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var services = BuildCreatorHost(tenantId, CreateKeyReader(tenantId));
+        var original = await CreateRestrictedKeyAsync(services, tenantId, "apikeys.view,webhooks.view");
+        var expiry = await VerifyAuthorizedDispatchAsync(services, original, tenantId);
+
+        var (losing, winner) = await CommitRotationBeforeSaveAsync(
+            services,
+            tenantId,
+            original.Id,
+            new RotateApiKeyCommand(original.Id, tenantId)
+        );
+
+        VerifyConcurrencyConflict(losing);
+        (losing.ValueOrDefault is null).Should().BeTrue();
+        winner.Id.Should().Be(original.Id);
+        await VerifyDenialAsync(services, original, StatusCodes.Status401Unauthorized, "192.0.2.1");
+        var rotatedExpiry = await VerifyAuthorizedDispatchAsync(services, winner, tenantId);
+        rotatedExpiry.Should().Be(expiry);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RotationCommittedBeforeRetirementRequiresFreshRevocation(bool delete)
+    {
+        var tenantId = Guid.NewGuid();
+        await using var services = BuildCreatorHost(tenantId, CreateKeyReader(tenantId));
+        var original = await CreateRestrictedKeyAsync(services, tenantId, "apikeys.view,webhooks.view");
+        IRequest<Result> retirement = delete
+            ? new DeleteApiKeyCommand(original.Id, tenantId)
+            : new RevokeApiKeyCommand(tenantId, original.Id);
+
+        var (stale, winner) = await CommitRotationBeforeSaveAsync(
+            services,
+            tenantId,
+            original.Id,
+            retirement
+        );
+
+        VerifyConcurrencyConflict(stale);
+        winner.Id.Should().Be(original.Id);
+        await VerifyDenialAsync(services, original, StatusCodes.Status401Unauthorized, "192.0.2.1");
+        await VerifyAuthorizedDispatchAsync(services, winner, tenantId);
+
+        // Only a new, explicit command against the current row can confirm retirement.
+        await using (var fresh = services.CreateAsyncScope())
+        {
+            var revoke = ActivatorUtilities.CreateInstance<RevokeApiKeyCommandHandler>(
+                fresh.ServiceProvider
+            );
+            var result = await revoke.Handle(
+                new RevokeApiKeyCommand(tenantId, winner.Id),
+                CancellationToken.None
+            );
+            result.IsSuccess.Should().BeTrue();
+        }
+
+        await VerifyDenialAsync(services, winner, StatusCodes.Status401Unauthorized, "192.0.2.1");
+        await VerifyDenialAsync(services, original, StatusCodes.Status401Unauthorized, "192.0.2.1");
+    }
+
+    private static void VerifyConcurrencyConflict(Result result)
+    {
+        result.IsSuccess.Should().BeFalse();
+        var response = ErrorResponse.FromError(result.Error);
+        response.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+        response.ErrorCode.Should().Be(ErrorCodes.ConcurrencyConflict);
+        // Compare as a boolean so unexpected provider details stay out of diagnostics.
+        (response.Message == "The entity was modified or deleted by another operation.")
+            .Should().BeTrue();
+    }
+
+    private static async Task<(TResult Stale, CreateApiKeyResult Winner)> CommitRotationBeforeSaveAsync<TResult>(
+        ServiceProvider services,
+        Guid tenantId,
+        string keyId,
+        IRequest<TResult> staleCommand
+    )
+        where TResult : Result
+    {
+        await using var stale = services.CreateAsyncScope();
+        var provider = stale.ServiceProvider;
+        var unit = provider.GetRequiredService<IIntegrationsUnitOfWork>();
+        var boundary = Substitute.For<IIntegrationsUnitOfWork>();
+        CreateApiKeyResult? winner = null;
+        // Both handlers read the original credential. Commit the other rotation first.
+        boundary
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                var ct = call.Arg<CancellationToken>();
+                await using var other = services.CreateAsyncScope();
+                var rotate = ActivatorUtilities.CreateInstance<RotateApiKeyCommandHandler>(
+                    other.ServiceProvider
+                );
+                var committed = await rotate.Handle(new RotateApiKeyCommand(keyId, tenantId), ct);
+                committed.IsSuccess.Should().BeTrue();
+                winner = committed.Value;
+                return await unit.SaveChangesAsync(ct);
+            });
+
+        var result = await SendAtSaveBoundaryAsync(provider, boundary, staleCommand);
+        await boundary.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        (winner is not null).Should().BeTrue();
+        return (result, winner!);
+    }
+
+    private static async Task<TResult> SendAtSaveBoundaryAsync<TResult>(
+        IServiceProvider provider,
+        IIntegrationsUnitOfWork boundary,
+        IRequest<TResult> command
+    )
+        where TResult : Result
+    {
+        var pipeline = new ServiceCollection();
+        pipeline.AddLogging();
+        pipeline.AddAstraFlowMediator(typeof(RotateApiKeyCommandHandler));
+        pipeline.AddScoped(typeof(IRequestExceptionHandler<,,>), typeof(DomainExceptionHandler<,,>));
+        pipeline.AddSingleton(provider.GetRequiredService<IRepository<ApiKey, Guid>>());
+        pipeline.AddSingleton(provider.GetRequiredService<IRepository<ApiKeyUsageLog, Guid>>());
+        pipeline.AddSingleton(provider.GetRequiredService<IRepository<ApiKeyDailyStats, Guid>>());
+        pipeline.AddSingleton(provider.GetRequiredService<IRepository<ApiKeyScopeChangeLog, Guid>>());
+        pipeline.AddSingleton(provider.GetRequiredService<IApiKeyReadRepository>());
+        pipeline.AddSingleton(provider.GetRequiredService<IIdEncryptionService>());
+        pipeline.AddSingleton(boundary);
+        await using var mediator = pipeline.BuildServiceProvider();
+        return await mediator.GetRequiredService<ISender>().Send(command);
     }
 
     [Fact]
