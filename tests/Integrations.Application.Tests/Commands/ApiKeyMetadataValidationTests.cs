@@ -93,4 +93,88 @@ public sealed class ApiKeyMetadataValidationTests
             result.Errors.Single().PropertyName.Should().Be(invalidField);
         }
     }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("", true)]
+    [InlineData("   ", true)]
+    [InlineData("192.0.2.1, 2001:DB8::1, 192.0.2.0/24", true)]
+    [InlineData("0.0.0.0/0,192.0.2.1/32,::/0,::1/128", true)]
+    [InlineData("::ffff:192.0.2.1,2001:db8::1/48", true)]
+    [InlineData("192.0.2.1, 192.0.2.1", false)]
+    [InlineData("192.0.2.1,,::1", false)]
+    [InlineData(",::1", false)]
+    [InlineData("192.0.2.1,", false)]
+    [InlineData("192.0.2.1,invalid", false)]
+    [InlineData("127.1", false)]
+    [InlineData("2130706433", false)]
+    [InlineData("010.0.0.1", false)]
+    [InlineData("192.0.2.256", false)]
+    [InlineData("192.0.2.1:443", false)]
+    [InlineData("2001:::1", false)]
+    [InlineData("fe80::1%4", false)]
+    [InlineData("[::1]", false)]
+    [InlineData("192.0.2.0/33", false)]
+    [InlineData("192.0.2.0/-1", false)]
+    [InlineData("192.0.2.0/+1", false)]
+    [InlineData("192.0.2.0/01", false)]
+    [InlineData("192.0.2.1/24/8", false)]
+    [InlineData("::1/", false)]
+    [InlineData("::/129", false)]
+    [InlineData("::/NaN", false)]
+    [InlineData("2001:db8::/64.5", false)]
+    [InlineData("2001:db8::/2147483648", false)]
+    public void CreationAndUpdateValidateAllSubmittedAddresses(string? value, bool valid)
+    {
+        CheckAddressList(value, valid);
+    }
+
+    [Fact]
+    public void BothWritesCountSeparatorsInTheAddressLimit()
+    {
+        var exact = string.Join(",", Enumerable.Range(1, 20).Select(i => $"10.0.0.{i + 80}"));
+        exact.Length.Should().Be(200);
+        CheckAddressList(exact, true);
+        CheckAddressList(exact + " ", false);
+    }
+
+    private static void CheckAddressList(string? value, bool valid)
+    {
+        var tenant = Guid.NewGuid();
+        var create = new CreateApiKeyCommand(
+            tenant,
+            "Test",
+            "apikeys.view",
+            ExpiryDays: null,
+            IpWhitelist: value
+        );
+        var update = new UpdateApiKeyCommand(
+            KeyId: "encoded-id",
+            TenantId: tenant,
+            Name: null,
+            Description: null,
+            Scopes: null,
+            RateLimitPerMinute: null,
+            BurstAllowancePercent: null,
+            MonthlyQuota: null,
+            QuotaResetDay: null,
+            AlertThresholdPercent: null,
+            IpWhitelist: value,
+            ChangedByUserId: "operator-id",
+            ChangedByUserName: "Operator"
+        );
+
+        var creation = new CreateApiKeyCommandValidator().Validate(create);
+        var edit = new UpdateApiKeyCommandValidator().Validate(update);
+        foreach (var result in new[] { creation, edit })
+        {
+            result.IsValid.Should().Be(valid);
+            if (valid)
+                continue;
+
+            var failure = result.Errors.Single();
+            failure.PropertyName.Should().Be(nameof(CreateApiKeyCommand.IpWhitelist));
+            failure.ErrorMessage.Contains(value!, StringComparison.Ordinal).Should().BeFalse();
+        }
+    }
 }
