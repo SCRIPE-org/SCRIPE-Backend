@@ -13,6 +13,8 @@ using Core.Application.Common;
 using Core.Application.Events;
 using Core.Domain.Events;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Services;
+using Entitlements.Infrastructure.Services;
 using Finance.Application.Authorization;
 using Finance.Application.Commands;
 using Microsoft.AspNetCore.Builder;
@@ -91,6 +93,30 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
         modules.Equals(missing, StringComparison.OrdinalIgnoreCase).Should().BeFalse();
         var register = () => builder.RegisterModules();
         register.Should().Throw<InvalidOperationException>().WithMessage($"*{missing}*");
+    }
+
+    [Fact]
+    public void IntegrationsAloneResolvesHttpFeatureChecker()
+    {
+        using var host = BuildSplitHostProvider("Integrations", ["Integrations"]);
+        using var scope = host.CreateScope();
+
+        scope
+            .ServiceProvider.GetRequiredService<IFeatureChecker>()
+            .Should()
+            .BeOfType<HttpFeatureChecker>();
+    }
+
+    [Fact]
+    public void IntegrationsWithEntitlementsResolvesLocalFeatureChecker()
+    {
+        using var host = BuildSplitHostProvider("Integrations", ["Integrations", "Entitlements"]);
+        using var scope = host.CreateScope();
+
+        scope
+            .ServiceProvider.GetRequiredService<IFeatureChecker>()
+            .Should()
+            .BeOfType<FeatureChecker>();
     }
 
     [Fact]
