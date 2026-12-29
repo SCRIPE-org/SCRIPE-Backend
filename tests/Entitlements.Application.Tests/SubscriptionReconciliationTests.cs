@@ -281,6 +281,148 @@ public sealed class SubscriptionReconciliationTests
         firstPass.Length.Should().Be(1);
     }
 
+    [Fact]
+    public async Task OverlappingExpiryPreservesOtherTenantsGraceProcessingAndInternalAccess()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var publisher = Substitute.For<IPublisher>();
+        await using var services = BuildProvider(connection, publisher);
+        var cache = services.GetRequiredService<FeatureCache>();
+        var commercialId = Guid.NewGuid();
+        var internalId = Guid.NewGuid();
+        var today = DateTime.UtcNow.Date;
+        const string feature = "Integrations.Webhooks.Enabled";
+
+        TenantSubscription Subscription(Guid editionId, SubscriptionStatus status) =>
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = Guid.NewGuid(),
+                EditionId = editionId,
+                Type =
+                    status == SubscriptionStatus.Trialing
+                        ? SubscriptionType.Trial
+                        : SubscriptionType.Monthly,
+                Status = status,
+                IsActive = status != SubscriptionStatus.Suspended,
+                StartDate = today.AddDays(-21),
+                TrialEndsAt = status == SubscriptionStatus.Trialing ? today.AddDays(-5) : null,
+                EndDate = status == SubscriptionStatus.Active ? today.AddDays(-4) : null,
+                GracePeriodEndsAt = today.AddDays(-1),
+                ExpiryBehavior = ExpiryBehavior.Suspend,
+            };
+
+        var trial = Subscription(commercialId, SubscriptionStatus.Trialing);
+        var suspended = Subscription(commercialId, SubscriptionStatus.Suspended);
+        var protectedTenant = Subscription(internalId, SubscriptionStatus.Active);
+        TenantSubscription[] subscriptions = [trial, suspended, protectedTenant];
+        await using (var seed = services.CreateAsyncScope())
+        {
+            var db = seed.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
+            await db.Database.EnsureCreatedAsync();
+            db.Editions.AddRange(
+                new Edition
+                {
+                    Id = commercialId,
+                    Name = "commercial",
+                    DisplayNameEn = "Commercial",
+                    Scope = EditionScope.Commercial,
+                },
+                new Edition
+                {
+                    Id = internalId,
+                    Name = "internal",
+                    DisplayNameEn = "Internal",
+                    Scope = EditionScope.Internal,
+                }
+            );
+            db.TenantSubscriptions.AddRange(subscriptions);
+            await db.SaveChangesAsync();
+        }
+
+        // Only the trial overlaps both selectors among the two commercial tenants.
+        await using (var control = services.CreateAsyncScope())
+        {
+            var repository = control.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
+            var due = await repository.GetExpiredSubscriptionsAsync(today);
+            due.Count.Should().Be(2);
+            due.Select(s => s.Id)
+                .ToHashSet()
+                .SetEquals([trial.Id, protectedTenant.Id])
+                .Should()
+                .BeTrue();
+            var grace = await repository.GetExpiredGracePeriodsAsync(today);
+            grace.Count.Should().Be(3);
+            grace
+                .Select(s => s.Id)
+                .ToHashSet()
+                .SetEquals(subscriptions.Select(s => s.Id))
+                .Should()
+                .BeTrue();
+        }
+
+        await using var scope = services.CreateAsyncScope();
+        var job = scope.ServiceProvider.GetRequiredService<SubscriptionReconciliationJob>();
+        for (var run = 0; run < 2; run++)
+        {
+            foreach (var subscription in subscriptions)
+                cache.Set(subscription.TenantId, new() { [feature] = "true" });
+
+            await job.ExecuteAsync();
+
+            var calls = publisher.ReceivedCalls().ToArray();
+            calls.Length.Should().Be(2);
+            var events = calls
+                .Select(call =>
+                {
+                    var published = call.GetArguments()[0];
+                    published
+                        .Should()
+                        .BeOfType<DomainEventNotification<SubscriptionExpiredEvent>>();
+                    return ((DomainEventNotification<SubscriptionExpiredEvent>)published!).Event;
+                })
+                .ToArray();
+
+            await using var verify = services.CreateAsyncScope();
+            var repository = verify.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
+            foreach (var expected in subscriptions)
+            {
+                var history = await repository.GetAllForTenantAsync(expected.TenantId);
+                history.Should().ContainSingle();
+                var actual = history.Single();
+                actual.Id.Should().Be(expected.Id);
+                actual.TenantId.Should().Be(expected.TenantId);
+                actual.EditionId.Should().Be(expected.EditionId);
+                actual.StartDate.Should().Be(expected.StartDate);
+                actual.TrialEndsAt.Should().Be(expected.TrialEndsAt);
+                actual.GracePeriodEndsAt.Should().Be(expected.GracePeriodEndsAt);
+                actual.Type.Should().Be(expected.Type);
+                var cached = cache.Get(expected.TenantId);
+                if (expected.Id == protectedTenant.Id)
+                {
+                    actual.Status.Should().Be(SubscriptionStatus.Active);
+                    actual.IsActive.Should().BeTrue();
+                    actual.EndDate.Should().Be(expected.EndDate);
+                    cached![feature].Should().Be("true");
+                    continue;
+                }
+
+                actual.Status.Should().Be(SubscriptionStatus.Expired);
+                actual.IsActive.Should().BeFalse();
+                var expiry = events.Single(e => e.TenantId == expected.TenantId);
+                expiry.EditionId.Should().Be(commercialId);
+                expiry.EditionName.Should().Be("commercial");
+                actual.EndDate.Should().Be(expiry.ExpiredAt);
+                // The first transition evicts its tenant. Replay must leave a fresh entry alone.
+                if (run == 0)
+                    cached.Should().BeNull();
+                else
+                    cached![feature].Should().Be("true");
+            }
+        }
+    }
+
     private static async Task AssertPurchaseRetainedAsync(
         SqliteConnection connection,
         CustomerAccountSubscription expected
