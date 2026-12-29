@@ -5,6 +5,81 @@ namespace Integrations.Application.Tests.Commands;
 public sealed class ApiKeyMetadataValidationTests
 {
     [Theory]
+    [InlineData(null, null, null)]
+    [InlineData(0, 0, null)]
+    [InlineData(int.MaxValue, int.MaxValue, null)]
+    [InlineData(-1, null, nameof(CreateApiKeyCommand.RateLimitPerMinute))]
+    [InlineData(null, -1, nameof(CreateApiKeyCommand.MonthlyQuota))]
+    public void CreateAndEditRespectTheSameUsageLimits(int? rate, int? quota, string? invalidField)
+    {
+        var create = new CreateApiKeyCommand(
+            Guid.NewGuid(),
+            "Test",
+            "apikeys.view",
+            ExpiryDays: null,
+            RateLimitPerMinute: rate,
+            MonthlyQuota: quota
+        );
+        var update = EditLimits() with { RateLimitPerMinute = rate, MonthlyQuota = quota };
+
+        var creation = new CreateApiKeyCommandValidator().Validate(create);
+        var edit = new UpdateApiKeyCommandValidator().Validate(update);
+
+        foreach (var result in new[] { creation, edit })
+        {
+            if (invalidField is not null)
+                result.Errors.Single().PropertyName.Should().Be(invalidField);
+            result.IsValid.Should().Be(invalidField is null);
+        }
+    }
+
+    [Theory]
+    [InlineData(1, 0, 0, null)]
+    [InlineData(28, 100, 150, null)]
+    [InlineData(0, null, null, nameof(UpdateApiKeyCommand.QuotaResetDay))]
+    [InlineData(29, null, null, nameof(UpdateApiKeyCommand.QuotaResetDay))]
+    [InlineData(null, -1, null, nameof(UpdateApiKeyCommand.AlertThresholdPercent))]
+    [InlineData(null, 101, null, nameof(UpdateApiKeyCommand.AlertThresholdPercent))]
+    [InlineData(null, null, -1, nameof(UpdateApiKeyCommand.BurstAllowancePercent))]
+    public void InvalidSettingsAreRejectedInsteadOfSilentlyAdjusted(
+        int? resetDay,
+        int? alert,
+        int? burst,
+        string? invalidField
+    )
+    {
+        var command = EditLimits() with
+        {
+            QuotaResetDay = resetDay,
+            AlertThresholdPercent = alert,
+            BurstAllowancePercent = burst,
+        };
+
+        var result = new UpdateApiKeyCommandValidator().Validate(command);
+
+        result.IsValid.Should().Be(invalidField is null);
+        if (invalidField is not null)
+            result.Errors.Single().PropertyName.Should().Be(invalidField);
+    }
+
+    private static UpdateApiKeyCommand EditLimits() =>
+        new(
+            KeyId: "encoded-id",
+            TenantId: Guid.NewGuid(),
+            Name: null,
+            Description: null,
+            Scopes: null,
+            RateLimitPerMinute: null,
+            BurstAllowancePercent: null,
+            MonthlyQuota: null,
+            QuotaResetDay: null,
+            AlertThresholdPercent: null,
+            IpWhitelist: null,
+            ChangedByUserId: "operator-id",
+            ChangedByUserName: "Operator"
+        );
+
+    [Theory]
     [InlineData(null, true)]
     [InlineData(1, true)]
     [InlineData(30, true)]

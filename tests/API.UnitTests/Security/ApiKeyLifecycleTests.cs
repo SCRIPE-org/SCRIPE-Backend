@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using API.Middleware;
@@ -22,6 +23,119 @@ namespace API.UnitTests.Security;
 
 public sealed class ApiKeyLifecycleTests
 {
+    [Theory]
+    [InlineData(11, 15, 12L, true)]
+    [InlineData(11, 15, 13L, false)]
+    [InlineData(int.MaxValue, 100, 4294967294L, true)]
+    [InlineData(int.MaxValue, 100, 4294967295L, false)]
+    [InlineData(0, 100, 1L, false)]
+    public async Task MinuteLimitIncludesOnlyWholeBurstRequests(
+        int limit,
+        int burst,
+        long requestNumber,
+        bool allowed
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        var creatorId = Guid.NewGuid();
+        var transport = new IdentityPermissionTransport(creatorId);
+        using var client = new HttpClient(transport)
+        {
+            BaseAddress = new Uri("https://identity.invalid/"),
+        };
+        await using var services = BuildSplitHost(tenantId, creatorId, client);
+        var credential = await CreateRestrictedKeyAsync(services, tenantId);
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+            var key = await db.ApiKeys.SingleAsync();
+            key.RateLimitPerMinute = limit;
+            key.BurstAllowancePercent = burst;
+            await db.SaveChangesAsync();
+        }
+
+        var cache = services.GetRequiredService<ICacheService>();
+        cache
+            .GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((string?)null);
+        cache
+            .GetAsync<string>(
+                Arg.Is<string>(key => key.StartsWith("ratelimit:apikey:", StringComparison.Ordinal)),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((requestNumber - 1).ToString(CultureInfo.InvariantCulture));
+        if (allowed)
+        {
+            await VerifyInitialDispatchAsync(services, credential, transport);
+            return;
+        }
+
+        await using var next = services.CreateAsyncScope();
+        var context = CreateRequest(next.ServiceProvider, credential);
+        var middleware = new ApiKeyUsageMiddleware(_ => throw new InvalidOperationException(), services);
+        await middleware.InvokeAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
+        context.Response.Headers.RetryAfter.ToString().Should().NotBeEmpty();
+        transport.PermissionReads.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("2001:0DB8:0:0:0:0:0:1", "2001:db8::1", true)]
+    [InlineData("192.0.2.7, 2001:DB8::1", "2001:db8::1", true)]
+    [InlineData("2001:db8::1", "2001:db8::2", false)]
+    [InlineData("192.0.2.7", "::ffff:192.0.2.7", false)]
+    [InlineData("192.0.2.7/25", "192.0.2.127", true)]
+    [InlineData("192.0.2.7/25", "192.0.2.128", false)]
+    [InlineData("2001:db8::/65", "2001:db8:0:0:7fff::1", true)]
+    [InlineData("2001:db8::/65", "2001:db8:0:0:8000::1", false)]
+    [InlineData("2001:db8::1/128", "2001:db8::1", true)]
+    [InlineData("0.0.0.0/0", "2001:db8::1", false)]
+    [InlineData("192.0.2.0/-1", "192.0.2.7", false)]
+    [InlineData("192.0.2.0/33", "192.0.2.7", false)]
+    [InlineData("2001:db8::/129", "2001:db8::1", false)]
+    [InlineData("192.0.2.7,invalid", "192.0.2.7", false)]
+    [InlineData("192.0.2.7,192.0.2.7", "192.0.2.7", false)]
+    [InlineData("192.0.2.7", null, false)]
+    public async Task AddressRestrictionsUseValidatedSameFamilyAddressesBeforeCreatorLookup(
+        string storedList,
+        string? remote,
+        bool allowed
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        var creatorId = Guid.NewGuid();
+        var transport = new IdentityPermissionTransport(creatorId);
+        using var client = new HttpClient(transport)
+        {
+            BaseAddress = new Uri("https://identity.invalid/"),
+        };
+        await using var services = BuildSplitHost(tenantId, creatorId, client);
+        // Call the handler directly to cover stored values predating write validation.
+        var credential = await CreateRestrictedKeyAsync(services, tenantId, ipWhitelist: storedList);
+        await using var scope = services.CreateAsyncScope();
+        var context = CreateRequest(scope.ServiceProvider, credential);
+        context.Connection.RemoteIpAddress = remote is null ? null : IPAddress.Parse(remote);
+        // Stop at downstream entry before the background usage writer starts.
+        var stop = new OperationCanceledException();
+        var middleware = new ApiKeyUsageMiddleware(_ => Task.FromException(stop), services);
+        var reached = await Record.ExceptionAsync(() => middleware.InvokeAsync(context));
+        if (allowed)
+        {
+            ReferenceEquals(reached, stop).Should().BeTrue();
+            context.User.Identity!.IsAuthenticated.Should().BeTrue();
+            transport.PermissionReads.Should().Be(1);
+        }
+        else
+        {
+            reached.Should().BeNull();
+            context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+            context.User.Identity!.IsAuthenticated.Should().BeFalse();
+            transport.PermissionReads.Should().Be(0);
+            scope.ServiceProvider.GetRequiredService<ICacheService>().ReceivedCalls().Should().BeEmpty();
+        }
+    }
+
     [Fact]
     public async Task RotationAndRevocationRetireCredentialsAcrossRequestScopes()
     {
@@ -432,7 +546,8 @@ public sealed class ApiKeyLifecycleTests
     private static async Task<CreateApiKeyResult> CreateRestrictedKeyAsync(
         ServiceProvider services,
         Guid tenantId,
-        string scopes = "apikeys.view"
+        string scopes = "apikeys.view",
+        string ipWhitelist = "192.0.2.1"
     )
     {
         await using var scope = services.CreateAsyncScope();
@@ -445,7 +560,7 @@ public sealed class ApiKeyLifecycleTests
                 "Restricted client",
                 scopes,
                 ExpiryDays: 1,
-                IpWhitelist: "192.0.2.1"
+                IpWhitelist: ipWhitelist
             ),
             CancellationToken.None
         );

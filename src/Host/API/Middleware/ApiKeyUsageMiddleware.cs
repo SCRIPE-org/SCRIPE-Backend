@@ -5,6 +5,7 @@ using Core.Application.RowLevelSecurity;
 using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Integrations.Application.Commands;
 using Integrations.Domain.Entities;
 using Integrations.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -93,19 +94,15 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
 
         // IP Whitelist check
         var callerIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        if (!string.IsNullOrWhiteSpace(apiKey.IpWhitelist))
+        if (!ApiKeyAddressList.Allows(apiKey.IpWhitelist, context.Connection.RemoteIpAddress))
         {
-            var whitelist = apiKey.IpWhitelist.Split(",").Select(s => s.Trim()).ToArray();
-            if (!IsIpAllowed(callerIp, whitelist))
-            {
-                await WriteErrorResponseAsync(
-                    context,
-                    StatusCodes.Status403Forbidden,
-                    "Forbidden",
-                    "Client IP is not whitelisted."
-                );
-                return;
-            }
+            await WriteErrorResponseAsync(
+                context,
+                StatusCodes.Status403Forbidden,
+                "Forbidden",
+                "Client IP is not whitelisted."
+            );
+            return;
         }
 
         // Rate limit check
@@ -115,7 +112,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var currentMinuteHits = await IncrementAsync(cache, minuteKey, TimeSpan.FromMinutes(2));
 
         var burstLimit =
-            effectiveLimit + (int)(effectiveLimit * (apiKey.BurstAllowancePercent ?? 0) / 100.0);
+            effectiveLimit + (long)effectiveLimit * (apiKey.BurstAllowancePercent ?? 0) / 100;
         if (currentMinuteHits > burstLimit)
         {
             var secondsToNextMinute = 60 - now.Second;
@@ -543,62 +540,6 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         finally
         {
             _incrementLock.Release();
-        }
-    }
-
-    private static bool IsIpAllowed(string callerIp, string[] whitelist)
-    {
-        if (whitelist.Contains(callerIp))
-            return true;
-        foreach (var entry in whitelist)
-        {
-            if (entry.Contains('/'))
-            {
-                var parts = entry.Split('/');
-                if (parts.Length == 2 && int.TryParse(parts[1], out var prefixLen))
-                {
-                    if (IsInCidr(callerIp, parts[0], prefixLen))
-                        return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    private static bool IsInCidr(string ip, string cidrBase, int prefixLen)
-    {
-        try
-        {
-            var ipAddress = System.Net.IPAddress.Parse(ip);
-            var cidrAddress = System.Net.IPAddress.Parse(cidrBase);
-
-            if (ipAddress.AddressFamily != cidrAddress.AddressFamily)
-                return false;
-
-            var ipBytes = ipAddress.GetAddressBytes();
-            var baseBytes = cidrAddress.GetAddressBytes();
-
-            var fullBytes = prefixLen / 8;
-            var remBits = prefixLen % 8;
-
-            for (int i = 0; i < fullBytes; i++)
-            {
-                if (ipBytes[i] != baseBytes[i])
-                    return false;
-            }
-
-            if (remBits > 0)
-            {
-                var mask = (byte)(0xFF << (8 - remBits));
-                if ((ipBytes[fullBytes] & mask) != (baseBytes[fullBytes] & mask))
-                    return false;
-            }
-
-            return true;
-        }
-        catch
-        {
-            return false;
         }
     }
 
