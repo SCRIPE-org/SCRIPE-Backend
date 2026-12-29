@@ -153,7 +153,96 @@ public sealed class ApiKeyLifecycleTests
         {
             BaseAddress = new Uri("https://identity.invalid/"),
         };
-        await using var services = BuildProvider(
+        await using var services = BuildSplitHost(tenantId, creatorId, client);
+        var credential = await CreateRestrictedKeyAsync(services, tenantId);
+
+        var middleware = await VerifyInitialDispatchAsync(services, credential, transport);
+
+        transport.Permissions = removeAll ? [] : ["webhooks.view"];
+        await using var second = services.CreateAsyncScope();
+        var denied = CreateRequest(second.ServiceProvider, credential);
+        await middleware.InvokeAsync(denied);
+        transport.PermissionReads.Should().Be(2);
+        denied.Response.StatusCode.Should().Be(expectedStatus);
+        denied.User.Identity!.IsAuthenticated.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task NarrowedKeyScopesTakeEffectWithoutChangingTheCreatorGrant()
+    {
+        const string before = "apikeys.view,webhooks.view";
+        const string after = "webhooks.view";
+        var tenantId = Guid.NewGuid();
+        var creatorId = Guid.NewGuid();
+        var editor = Guid.NewGuid().ToString();
+        var transport = new IdentityPermissionTransport(creatorId)
+        {
+            Permissions = ["apikeys.view"],
+        };
+        using var client = new HttpClient(transport)
+        {
+            BaseAddress = new Uri("https://identity.invalid/"),
+        };
+        await using var services = BuildSplitHost(tenantId, creatorId, client);
+        var credential = await CreateRestrictedKeyAsync(services, tenantId, before);
+        var middleware = await VerifyInitialDispatchAsync(services, credential, transport);
+
+        var change = new UpdateApiKeyCommand(
+            credential.Id,
+            tenantId,
+            Name: null,
+            Description: null,
+            Scopes: after,
+            RateLimitPerMinute: null,
+            BurstAllowancePercent: null,
+            MonthlyQuota: null,
+            QuotaResetDay: null,
+            AlertThresholdPercent: null,
+            IpWhitelist: null,
+            ChangedByUserId: editor,
+            ChangedByUserName: "Scope editor"
+        );
+        // An identical second command must not create a second scope transition.
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            await using var scope = services.CreateAsyncScope();
+            var update = ActivatorUtilities.CreateInstance<UpdateApiKeyCommandHandler>(
+                scope.ServiceProvider
+            );
+            var result = await update.Handle(change, CancellationToken.None);
+            result.IsSuccess.Should().BeTrue();
+        }
+
+        await using var next = services.CreateAsyncScope();
+        var denied = CreateRequest(next.ServiceProvider, credential);
+        using var body = new MemoryStream();
+        denied.Response.Body = body;
+        await middleware.InvokeAsync(denied);
+        transport.PermissionReads.Should().Be(2);
+        denied.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        denied.User.Identity!.IsAuthenticated.Should().BeFalse();
+        body.Position = 0;
+        using var reader = new StreamReader(body);
+        var response = await reader.ReadToEndAsync();
+        response.Should().NotBeEmpty();
+        response.Contains(credential.PlainTextKey, StringComparison.Ordinal).Should().BeFalse();
+
+        var db = next.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+        var entry = await db.ApiKeyScopeChangeLogs.AsNoTracking().SingleAsync();
+        entry.TenantId.Should().Be(tenantId);
+        entry.ApiKeyId.Should().Be(Guid.Parse(credential.Id));
+        entry.ChangedByUserId.Should().Be(editor);
+        entry.ChangedByUserName.Should().Be("Scope editor");
+        entry.PreviousScopes.Should().Be(before);
+        entry.NewScopes.Should().Be(after);
+    }
+
+    private static ServiceProvider BuildSplitHost(
+        Guid tenantId,
+        Guid creatorId,
+        HttpClient client
+    ) =>
+        BuildProvider(
             tenantId,
             creatorId,
             registrations =>
@@ -161,8 +250,13 @@ public sealed class ApiKeyLifecycleTests
                     client
                 ))
         );
-        var credential = await CreateRestrictedKeyAsync(services, tenantId);
 
+    private static async Task<ApiKeyUsageMiddleware> VerifyInitialDispatchAsync(
+        ServiceProvider services,
+        CreateApiKeyResult credential,
+        IdentityPermissionTransport transport
+    )
+    {
         // Stop at downstream entry so no background usage writer is scheduled.
         var stop = new OperationCanceledException();
         var middleware = new ApiKeyUsageMiddleware(_ => Task.FromException(stop), services);
@@ -176,13 +270,7 @@ public sealed class ApiKeyLifecycleTests
             transport.PermissionReads.Should().Be(1);
         }
 
-        transport.Permissions = removeAll ? [] : ["webhooks.view"];
-        await using var second = services.CreateAsyncScope();
-        var denied = CreateRequest(second.ServiceProvider, credential);
-        await middleware.InvokeAsync(denied);
-        transport.PermissionReads.Should().Be(2);
-        denied.Response.StatusCode.Should().Be(expectedStatus);
-        denied.User.Identity!.IsAuthenticated.Should().BeFalse();
+        return middleware;
     }
 
     private sealed class IdentityPermissionTransport(Guid creatorId) : HttpMessageHandler
@@ -283,7 +371,8 @@ public sealed class ApiKeyLifecycleTests
 
     private static async Task<CreateApiKeyResult> CreateRestrictedKeyAsync(
         ServiceProvider services,
-        Guid tenantId
+        Guid tenantId,
+        string scopes = "apikeys.view"
     )
     {
         await using var scope = services.CreateAsyncScope();
@@ -294,7 +383,7 @@ public sealed class ApiKeyLifecycleTests
             new CreateApiKeyCommand(
                 tenantId,
                 "Restricted client",
-                "apikeys.view",
+                scopes,
                 ExpiryDays: 1,
                 IpWhitelist: "192.0.2.1"
             ),
