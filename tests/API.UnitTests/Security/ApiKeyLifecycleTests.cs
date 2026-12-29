@@ -168,6 +168,45 @@ public sealed class ApiKeyLifecycleTests
     }
 
     [Fact]
+    public async Task ExpiredKeyStopsBeforePermissionLookupAfterPreviousDispatch()
+    {
+        var tenantId = Guid.NewGuid();
+        var creatorId = Guid.NewGuid();
+        var transport = new IdentityPermissionTransport(creatorId);
+        using var client = new HttpClient(transport)
+        {
+            BaseAddress = new Uri("https://identity.invalid/"),
+        };
+        await using var services = BuildSplitHost(tenantId, creatorId, client);
+        var credential = await CreateRestrictedKeyAsync(services, tenantId);
+        var middleware = await VerifyInitialDispatchAsync(services, credential, transport);
+
+        // Move the persisted deadline across the boundary without sleeping or changing grants.
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+            var key = await db.ApiKeys.SingleAsync();
+            key.ExpiresAt = DateTime.UtcNow.AddMinutes(-1);
+            await db.SaveChangesAsync();
+        }
+
+        await using var next = services.CreateAsyncScope();
+        var denied = CreateRequest(next.ServiceProvider, credential);
+        using var body = new MemoryStream();
+        denied.Response.Body = body;
+        await middleware.InvokeAsync(denied);
+
+        denied.Response.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
+        denied.User.Identity!.IsAuthenticated.Should().BeFalse();
+        transport.PermissionReads.Should().Be(1);
+        body.Position = 0;
+        using var reader = new StreamReader(body);
+        var response = await reader.ReadToEndAsync();
+        response.Should().NotBeEmpty();
+        response.Contains(credential.PlainTextKey, StringComparison.Ordinal).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task NarrowedKeyScopesTakeEffectWithoutChangingTheCreatorGrant()
     {
         const string before = "apikeys.view,webhooks.view";
