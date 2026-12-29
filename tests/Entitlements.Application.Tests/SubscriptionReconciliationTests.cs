@@ -22,6 +22,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using ISubscriptionPricingService = Entitlements.Application.Abstractions.ISubscriptionPricingService;
 
 namespace Entitlements.Application.Tests;
 
@@ -414,11 +415,29 @@ public sealed class SubscriptionReconciliationTests
     public Task TrialExpiryRemovesOnlyTheExpiredTenantsWebhookOverride() =>
         VerifyWebhookExpiryAsync(overrideOnly: true);
 
-    private static async Task VerifyWebhookExpiryAsync(bool overrideOnly)
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task TrialExpiryRejectsWebhookAfterFeatureReadDuringPublication(bool overrideOnly) =>
+        VerifyWebhookExpiryAsync(overrideOnly, readDuringPublication: true);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task TrialExpiryFencesFeatureLoadsThatFinishAfterCommit(bool overrideOnly) =>
+        VerifyWebhookExpiryAsync(overrideOnly, readDuringPublication: true, delayRead: true);
+
+    private static async Task VerifyWebhookExpiryAsync(
+        bool overrideOnly,
+        bool readDuringPublication = false,
+        bool delayRead = false
+    )
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
-        await using var services = BuildProvider(connection, Substitute.For<IPublisher>());
+        var publisher = Substitute.For<IPublisher>();
+        var pause = delayRead ? new ReadPause() : null;
+        await using var services = BuildProvider(connection, publisher, pause);
         var tenantId = Guid.NewGuid();
         var today = DateTime.UtcNow.Date;
         var (plan, purchase) = CreatePurchase(tenantId, today);
@@ -504,8 +523,63 @@ public sealed class SubscriptionReconciliationTests
         await using var scope = services.CreateAsyncScope();
         var job = scope.ServiceProvider.GetRequiredService<SubscriptionReconciliationJob>();
         cache.Get(tenantId)![feature.Name].Should().Be("true");
-        await job.ExecuteAsync();
-        cache.Get(tenantId).Should().BeNull();
+        Task<bool>? pendingRead = null;
+        var otherVersion = cache.CaptureVersion(otherTenant);
+        var expiryReads = 0;
+        if (readDuringPublication)
+        {
+            // A reader can refill a tenant entry between invalidation and the outer save.
+            publisher
+                .Publish(
+                    Arg.Is<DomainEventNotification<SubscriptionExpiredEvent>>(n =>
+                        n.Event.TenantId == tenantId
+                    ),
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns(async _ =>
+                {
+                    if (pause is null)
+                    {
+                        await checker.IsEnabledAsync(tenantId, feature.Name);
+                    }
+                    else
+                    {
+                        pause.TenantId = tenantId;
+                        pendingRead = checker.IsEnabledAsync(tenantId, feature.Name);
+                        await pause.Materialized.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                    }
+                    expiryReads++;
+                });
+        }
+
+        try
+        {
+            await job.ExecuteAsync();
+        }
+        finally
+        {
+            pause?.Resume.TrySetResult();
+            if (pendingRead is not null)
+                await pendingRead;
+        }
+        if (readDuringPublication)
+        {
+            expiryReads.Should().Be(1);
+            cache.CaptureVersion(otherTenant).Should().Be(otherVersion);
+            await using var readback = services.CreateAsyncScope();
+            var subscriptions =
+                readback.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
+            var committed = await subscriptions.GetAllForTenantAsync(tenantId);
+            committed.Single().Status.Should().Be(SubscriptionStatus.Expired);
+            committed.Single().IsActive.Should().BeFalse();
+            await AssertPurchaseRetainedAsync(connection, purchase);
+            if (overrideOnly)
+                (await checker.IsEnabledAsync(otherTenant, feature.Name)).Should().BeTrue();
+        }
+        else
+        {
+            cache.Get(tenantId).Should().BeNull();
+        }
 
         // The protected request must reload the feature itself after final expiry.
         var user = Substitute.For<ICurrentUser>();
@@ -537,8 +611,8 @@ public sealed class SubscriptionReconciliationTests
             default
         );
         result.IsFailure.Should().BeTrue();
-        result.Error.Code.Should().Be("Error.Forbidden");
         handlerCalls.Should().Be(0);
+        result.Error.Code.Should().Be("Error.Forbidden");
         // A failed lookup also denies. Require the actual resolved default.
         cache.Get(tenantId)![feature.Name].Should().Be("false");
         await AssertPurchaseRetainedAsync(connection, purchase);
@@ -658,13 +732,155 @@ public sealed class SubscriptionReconciliationTests
         );
     }
 
-    private static ServiceProvider BuildProvider(SqliteConnection connection, IPublisher publisher)
+    [Fact]
+    public async Task FallbackFlushEvictsEarlierExpiryBeforePricingFails()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var publisher = Substitute.For<IPublisher>();
+        var pricing = Substitute.For<ISubscriptionPricingService>();
+        await using var services = BuildProvider(connection, publisher, pricing: pricing);
+        var cache = services.GetRequiredService<FeatureCache>();
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var unaffected = Guid.NewGuid();
+        var planId = Guid.NewGuid();
+        var fallbackId = Guid.NewGuid();
+        var cutoff = DateTime.UtcNow.Date.AddDays(-2);
+        await using (var seed = services.CreateAsyncScope())
+        {
+            var db = seed.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
+            await db.Database.EnsureCreatedAsync();
+            db.Editions.AddRange(
+                new Edition { Id = fallbackId, Name = "base", DisplayNameEn = "Base" },
+                new Edition
+                {
+                    Id = planId,
+                    Name = "commercial",
+                    DisplayNameEn = "Commercial",
+                    Scope = EditionScope.Commercial,
+                    FallbackEditionId = fallbackId,
+                }
+            );
+            // Trial in pass one, suspended subscription in pass two. No row order assumption.
+            db.TenantSubscriptions.AddRange(
+                new TenantSubscription
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = first,
+                    EditionId = planId,
+                    Type = SubscriptionType.Trial,
+                    Status = SubscriptionStatus.Trialing,
+                    TrialEndsAt = cutoff,
+                    StartDate = cutoff.AddDays(-14),
+                    GracePeriodEndsAt = cutoff,
+                    ExpiryBehavior = ExpiryBehavior.Suspend,
+                    IsActive = true,
+                },
+                new TenantSubscription
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = second,
+                    EditionId = planId,
+                    Type = SubscriptionType.Monthly,
+                    Status = SubscriptionStatus.Suspended,
+                    StartDate = cutoff.AddDays(-30),
+                    GracePeriodEndsAt = cutoff,
+                    ExpiryBehavior = ExpiryBehavior.Fallback,
+                    IsActive = true,
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+
+        const string feature = "Integrations.Webhooks";
+        cache.Set(second, new() { [feature] = "true" });
+        cache.Set(unaffected, new() { [feature] = "true" });
+        var unchanged = cache.CaptureVersion(unaffected);
+        var refilled = false;
+        publisher
+            .Publish(
+                Arg.Is<DomainEventNotification<SubscriptionExpiredEvent>>(n =>
+                    n.Event.TenantId == first
+                ),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(_ =>
+            {
+                cache.Set(first, new() { [feature] = "true" });
+                refilled = true;
+                return Task.CompletedTask;
+            });
+        var invalidatedBeforePricing = false;
+        pricing
+            .WhenForAnyArgs(p => p.CalculateAsync(default, default, default, default, default))
+            .Do(_ =>
+            {
+                invalidatedBeforePricing =
+                    refilled && cache.Get(first) is null && cache.Get(second) is null;
+                throw new InvalidOperationException("Simulated pricing failure after the first flush");
+            });
+
+        await using var scope = services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<SubscriptionReconciliationJob>().ExecuteAsync();
+
+        invalidatedBeforePricing.Should().BeTrue();
+        cache.CaptureVersion(unaffected).Should().Be(unchanged);
+        cache.Get(unaffected)![feature].Should().Be("true");
+        await using var readback = services.CreateAsyncScope();
+        var repo = readback.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
+        foreach (var tenant in new[] { first, second })
+        {
+            var saved = (await repo.GetAllForTenantAsync(tenant)).Single();
+            saved.Status.Should().Be(SubscriptionStatus.Expired);
+            saved.IsActive.Should().BeFalse();
+        }
+    }
+
+    private sealed class ReadPause
+    {
+        public Guid? TenantId { get; set; }
+        public TaskCompletionSource Materialized { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    // The real SQL query has finished before we let reconciliation continue.
+    private sealed class PausedReadRepository(EntitlementsDbContext db, ReadPause pause)
+        : SubscriptionRepository(db), ISubscriptionRepository
+    {
+        async Task<IReadOnlyList<TenantSubscription>> ISubscriptionRepository.GetActiveForTenantAsync(
+            Guid tenantId,
+            CancellationToken ct
+        )
+        {
+            var result = await base.GetActiveForTenantAsync(tenantId, ct);
+            if (pause.TenantId == tenantId && pause.Materialized.TrySetResult())
+                await pause.Resume.Task.WaitAsync(TimeSpan.FromSeconds(20), ct);
+            return result;
+        }
+    }
+
+    private static ServiceProvider BuildProvider(
+        SqliteConnection connection,
+        IPublisher publisher,
+        ReadPause? pause = null,
+        ISubscriptionPricingService? pricing = null
+    )
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddMemoryCache();
         services.AddEntitlementsModule(new ConfigurationBuilder().Build());
         services.AddScoped<EntitlementsDbContext>(_ => CreateContext(connection));
+        if (pause is not null)
+        {
+            services.AddSingleton(pause);
+            services.AddScoped<ISubscriptionRepository, PausedReadRepository>();
+        }
+        if (pricing is not null)
+            services.AddSingleton(pricing);
         services.AddSingleton(publisher);
         services.AddSingleton(Substitute.For<ITenantHierarchyService>());
         services.AddSingleton(Substitute.For<ICurrencyExchangeService>());
