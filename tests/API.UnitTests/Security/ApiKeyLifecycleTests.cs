@@ -1,0 +1,152 @@
+using System.Net;
+using API.Middleware;
+using AstraFlow.Assertions;
+using Core.Application.Abstractions;
+using Core.Infrastructure.Database;
+using Integrations.Application.Commands;
+using Integrations.Infrastructure;
+using Integrations.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
+
+namespace API.UnitTests.Security;
+
+public sealed class ApiKeyLifecycleTests
+{
+    [Fact]
+    public async Task RotationAndRevocationRetireCredentialsAcrossRequestScopes()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var services = BuildProvider(tenantId);
+        CreateApiKeyResult original;
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var create = ActivatorUtilities.CreateInstance<CreateApiKeyCommandHandler>(
+                scope.ServiceProvider
+            );
+            var result = await create.Handle(
+                new CreateApiKeyCommand(
+                    tenantId,
+                    "Restricted client",
+                    "apikeys.view",
+                    ExpiryDays: 1,
+                    IpWhitelist: "192.0.2.1"
+                ),
+                CancellationToken.None
+            );
+            result.IsSuccess.Should().BeTrue();
+            original = result.Value;
+        }
+
+        // The caller is outside the allowed IP range. Only an active credential
+        // reaches that check. An unknown or retired credential must stop earlier.
+        await VerifyDenialAsync(services, original, StatusCodes.Status403Forbidden);
+
+        CreateApiKeyResult replacement;
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var rotate = ActivatorUtilities.CreateInstance<RotateApiKeyCommandHandler>(
+                scope.ServiceProvider
+            );
+            var result = await rotate.Handle(
+                new RotateApiKeyCommand(original.Id, tenantId),
+                CancellationToken.None
+            );
+            result.IsSuccess.Should().BeTrue();
+            replacement = result.Value;
+            replacement.Id.Should().Be(original.Id);
+        }
+
+        await VerifyDenialAsync(services, original, StatusCodes.Status401Unauthorized);
+        await VerifyDenialAsync(services, replacement, StatusCodes.Status403Forbidden);
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var revoke = ActivatorUtilities.CreateInstance<RevokeApiKeyCommandHandler>(
+                scope.ServiceProvider
+            );
+            var result = await revoke.Handle(
+                new RevokeApiKeyCommand(tenantId, replacement.Id),
+                CancellationToken.None
+            );
+            result.IsSuccess.Should().BeTrue();
+        }
+
+        await VerifyDenialAsync(services, replacement, StatusCodes.Status401Unauthorized);
+        await VerifyDenialAsync(services, original, StatusCodes.Status401Unauthorized);
+    }
+
+    private static async Task VerifyDenialAsync(
+        ServiceProvider services,
+        CreateApiKeyResult credential,
+        int expectedStatus
+    )
+    {
+        await using var scope = services.CreateAsyncScope();
+        var context = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        context.Request.Headers["X-API-Key"] = credential.PlainTextKey;
+        context.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.2");
+        using var body = new MemoryStream();
+        context.Response.Body = body;
+        var called = false;
+        var middleware = new ApiKeyUsageMiddleware(
+            _ =>
+            {
+                called = true;
+                return Task.CompletedTask;
+            },
+            services
+        );
+
+        await middleware.InvokeAsync(context);
+
+        called.Should().BeFalse();
+        // Other denial paths run after rate limiting and can return the same status.
+        var cache = scope.ServiceProvider.GetRequiredService<ICacheService>();
+        cache.ReceivedCalls().Should().BeEmpty();
+        context.Response.StatusCode.Should().Be(expectedStatus);
+        body.Position = 0;
+        using var reader = new StreamReader(body);
+        var response = await reader.ReadToEndAsync();
+        response.Should().NotBeEmpty();
+        response.Contains(credential.PlainTextKey, StringComparison.Ordinal).Should().BeFalse();
+    }
+
+    private static ServiceProvider BuildProvider(Guid tenantId)
+    {
+        var actor = Substitute.For<ICurrentUser>();
+        actor.Id.Returns(Guid.NewGuid());
+        actor.TenantId.Returns(tenantId);
+        var ids = Substitute.For<IIdEncryptionService>();
+        ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString());
+        ids.TryDecrypt(Arg.Any<string>()).Returns(call => Guid.Parse(call.Arg<string>()));
+        var features = Substitute.For<IFeatureChecker>();
+        features
+            .GetLimitAsync(
+                tenantId,
+                "Integrations.ApiKeys.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(1);
+
+        var options = new DbContextOptionsBuilder<SqlServerIntegrationsDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
+            .Options;
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddIntegrationsModule(new ConfigurationBuilder().Build());
+        services.AddScoped<IntegrationsDbContext>(_ => new SqlServerIntegrationsDbContext(
+            options,
+            new DatabaseOptions(),
+            actor
+        ));
+        services.AddSingleton(ids);
+        services.AddSingleton(features);
+        services.AddSingleton(Substitute.For<ICacheService>());
+        services.AddSingleton(Substitute.For<IUserPermissionCache>());
+        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+    }
+}
