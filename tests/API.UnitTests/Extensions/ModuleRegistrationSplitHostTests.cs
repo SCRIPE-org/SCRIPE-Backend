@@ -17,6 +17,8 @@ using Core.Infrastructure.Services;
 using Entitlements.Infrastructure.Services;
 using Finance.Application.Authorization;
 using Finance.Application.Commands;
+using Integrations.Application.Abstractions;
+using Integrations.Application.Commands;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -117,6 +119,26 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
             .ServiceProvider.GetRequiredService<IFeatureChecker>()
             .Should()
             .BeOfType<FeatureChecker>();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EntitlementsHostRegistersApiKeyCreationOnlyWithIntegrations(
+        bool includeIntegrations
+    )
+    {
+        string[] modules = includeIntegrations
+            ? ["Entitlements", "Integrations"]
+            : ["Entitlements"];
+        using var host = BuildSplitHostProvider("Entitlements", modules);
+        var registry = host.GetRequiredService<IServiceProviderIsService>();
+
+        registry
+            .IsService(typeof(IRequestHandler<CreateApiKeyCommand, Result<CreateApiKeyResult>>))
+            .Should()
+            .Be(includeIntegrations);
+        registry.IsService(typeof(IIntegrationsUnitOfWork)).Should().Be(includeIntegrations);
     }
 
     [Fact]
