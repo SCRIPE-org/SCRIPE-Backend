@@ -6,7 +6,7 @@ using System.Net.Sockets;
 namespace Integrations.Application.Commands;
 
 /// <summary>Validates the comma-separated addresses used by API key requests.</summary>
-internal static class ApiKeyAddressList
+public static class ApiKeyAddressList
 {
     private static readonly SearchValues<char> AddressCharacters =
         SearchValues.Create("0123456789abcdefABCDEF:.");
@@ -14,24 +14,40 @@ internal static class ApiKeyAddressList
     internal const string InvalidMessage =
         "Enter distinct IPv4 or IPv6 addresses or CIDR ranges separated by commas.";
 
-    internal static bool IsValid(string? value)
+    internal static bool IsValid(string? value) => TryMatch(value, null, out _);
+
+    /// <summary>Checks a stored allowlist with the same rules used on create and update.</summary>
+    public static bool Allows(string? value, IPAddress? caller) =>
+        TryMatch(value, caller, out var allowed) && allowed;
+
+    private static bool TryMatch(string? value, IPAddress? caller, out bool allowed)
     {
         // Null omits the patch. An explicit empty value retains its existing clear semantics.
         if (string.IsNullOrWhiteSpace(value))
+        {
+            allowed = true;
             return true;
+        }
+
+        allowed = false;
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var entry in value.Split(',', StringSplitOptions.TrimEntries))
         {
-            if (!seen.Add(entry) || !IsValidEntry(entry))
+            // Even after a match, a malformed stored rule must invalidate the whole list.
+            if (!seen.Add(entry) || !TryParseEntry(entry, out var network))
                 return false;
+
+            if (caller is not null && caller.AddressFamily == network.BaseAddress.AddressFamily)
+                allowed |= network.Contains(caller);
         }
 
         return true;
     }
 
-    private static bool IsValidEntry(ReadOnlySpan<char> entry)
+    private static bool TryParseEntry(ReadOnlySpan<char> entry, out IPNetwork network)
     {
+        network = default;
         var slash = entry.IndexOf('/');
         var host = slash < 0 ? entry : entry[..slash];
         if (
@@ -54,13 +70,20 @@ internal static class ApiKeyAddressList
                 return false;
         }
 
-        if (slash < 0)
-            return true;
-
-        var prefix = entry[(slash + 1)..];
         var maxBits = address.AddressFamily == AddressFamily.InterNetwork ? 32 : 128;
-        return byte.TryParse(prefix, NumberStyles.None, CultureInfo.InvariantCulture, out var bits)
-            && bits <= maxBits
-            && prefix.SequenceEqual(bits.ToString(CultureInfo.InvariantCulture));
+        var length = maxBits;
+        if (slash >= 0)
+        {
+            var prefix = entry[(slash + 1)..];
+            if (
+                !int.TryParse(prefix, NumberStyles.None, CultureInfo.InvariantCulture, out length)
+                || length > maxBits
+                || !prefix.SequenceEqual(length.ToString(CultureInfo.InvariantCulture))
+            )
+                return false;
+        }
+
+        network = new IPNetwork(address, length);
+        return true;
     }
 }
