@@ -45,6 +45,55 @@ public sealed class ApiKeyCommandsAndQueriesTests
             });
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(int.MinValue)]
+    [InlineData(int.MaxValue)]
+    public async Task CreationExpiryRejectsUnusableDatesBeforeSaving(int days)
+    {
+        var handler = new CreateApiKeyCommandHandler(
+            _apiKeyRepo,
+            _unitOfWork,
+            _idEncryption,
+            _featureChecker
+        );
+        var command = new CreateApiKeyCommand(Guid.NewGuid(), "Test", "apikeys.view", days);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("ApiKey.InvalidExpiryDays");
+        await _apiKeyRepo.DidNotReceive().AddAsync(Arg.Any<ApiKey>(), Arg.Any<CancellationToken>());
+        _unitOfWork.ReceivedCalls().Should().BeEmpty();
+        _idEncryption.DidNotReceive().Encrypt(Arg.Any<Guid>());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(1)]
+    [InlineData(366)]
+    public async Task CreationExpiryUsesTheIssueInstantWhenSpecified(int? days)
+    {
+        var handler = new CreateApiKeyCommandHandler(
+            _apiKeyRepo,
+            _unitOfWork,
+            _idEncryption,
+            _featureChecker
+        );
+        var command = new CreateApiKeyCommand(Guid.NewGuid(), "Test", "apikeys.view", days);
+        ApiKey? saved = null;
+        await _apiKeyRepo.AddAsync(Arg.Do<ApiKey>(key => saved = key), Arg.Any<CancellationToken>());
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        saved.Should().NotBeNull();
+        saved!.CreatedAt.Kind.Should().Be(DateTimeKind.Utc);
+        DateTime? expected = days is int count ? saved.CreatedAt.AddDays(count) : null;
+        saved.ExpiresAt.Should().Be(expected);
+    }
+
     [Fact]
     public void IssuanceResultKeepsCredentialOutOfDiagnosticsAndPreservesWireContract()
     {

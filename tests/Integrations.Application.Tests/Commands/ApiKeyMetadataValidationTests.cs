@@ -5,6 +5,28 @@ namespace Integrations.Application.Tests.Commands;
 public sealed class ApiKeyMetadataValidationTests
 {
     [Theory]
+    [InlineData(null, true)]
+    [InlineData(1, true)]
+    [InlineData(30, true)]
+    [InlineData(90, true)]
+    [InlineData(365, true)]
+    [InlineData(366, true)]
+    [InlineData(0, false)]
+    [InlineData(-1, false)]
+    [InlineData(int.MinValue, false)]
+    [InlineData(int.MaxValue, false)]
+    public void CreationExpiryAllowsOnlyOmissionOrFutureDates(int? days, bool valid)
+    {
+        var command = new CreateApiKeyCommand(Guid.NewGuid(), "Test", "apikeys.view", days);
+
+        var result = new CreateApiKeyCommandValidator().Validate(command);
+
+        result.IsValid.Should().Be(valid);
+        if (!valid)
+            result.Errors.Single().PropertyName.Should().Be(nameof(CreateApiKeyCommand.ExpiryDays));
+    }
+
+    [Theory]
     [InlineData(100, 500, null)]
     [InlineData(101, 500, nameof(CreateApiKeyCommand.Name))]
     [InlineData(100, 501, nameof(CreateApiKeyCommand.Description))]
