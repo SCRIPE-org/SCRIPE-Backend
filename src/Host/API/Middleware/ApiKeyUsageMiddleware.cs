@@ -112,7 +112,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var currentMinuteHits = await IncrementAsync(cache, minuteKey, TimeSpan.FromMinutes(2));
 
         var burstLimit =
-            effectiveLimit + (int)(effectiveLimit * (apiKey.BurstAllowancePercent ?? 0) / 100.0);
+            effectiveLimit + (long)effectiveLimit * (apiKey.BurstAllowancePercent ?? 0) / 100;
         if (currentMinuteHits > burstLimit)
         {
             var secondsToNextMinute = 60 - now.Second;

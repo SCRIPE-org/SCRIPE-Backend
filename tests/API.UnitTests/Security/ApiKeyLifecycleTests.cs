@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using API.Middleware;
@@ -22,6 +23,63 @@ namespace API.UnitTests.Security;
 
 public sealed class ApiKeyLifecycleTests
 {
+    [Theory]
+    [InlineData(11, 15, 12L, true)]
+    [InlineData(11, 15, 13L, false)]
+    [InlineData(int.MaxValue, 100, 4294967294L, true)]
+    [InlineData(int.MaxValue, 100, 4294967295L, false)]
+    [InlineData(0, 100, 1L, false)]
+    public async Task MinuteLimitIncludesOnlyWholeBurstRequests(
+        int limit,
+        int burst,
+        long requestNumber,
+        bool allowed
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        var creatorId = Guid.NewGuid();
+        var transport = new IdentityPermissionTransport(creatorId);
+        using var client = new HttpClient(transport)
+        {
+            BaseAddress = new Uri("https://identity.invalid/"),
+        };
+        await using var services = BuildSplitHost(tenantId, creatorId, client);
+        var credential = await CreateRestrictedKeyAsync(services, tenantId);
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+            var key = await db.ApiKeys.SingleAsync();
+            key.RateLimitPerMinute = limit;
+            key.BurstAllowancePercent = burst;
+            await db.SaveChangesAsync();
+        }
+
+        var cache = services.GetRequiredService<ICacheService>();
+        cache
+            .GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((string?)null);
+        cache
+            .GetAsync<string>(
+                Arg.Is<string>(key => key.StartsWith("ratelimit:apikey:", StringComparison.Ordinal)),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((requestNumber - 1).ToString(CultureInfo.InvariantCulture));
+        if (allowed)
+        {
+            await VerifyInitialDispatchAsync(services, credential, transport);
+            return;
+        }
+
+        await using var next = services.CreateAsyncScope();
+        var context = CreateRequest(next.ServiceProvider, credential);
+        var middleware = new ApiKeyUsageMiddleware(_ => throw new InvalidOperationException(), services);
+        await middleware.InvokeAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
+        context.Response.Headers.RetryAfter.ToString().Should().NotBeEmpty();
+        transport.PermissionReads.Should().Be(0);
+    }
+
     [Theory]
     [InlineData("2001:0DB8:0:0:0:0:0:1", "2001:db8::1", true)]
     [InlineData("192.0.2.7, 2001:DB8::1", "2001:db8::1", true)]
