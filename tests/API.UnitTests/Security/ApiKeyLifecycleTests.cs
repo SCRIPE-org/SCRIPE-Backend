@@ -37,6 +37,7 @@ public sealed class ApiKeyLifecycleTests
     [InlineData("192.0.2.0/33", "192.0.2.7", false)]
     [InlineData("2001:db8::/129", "2001:db8::1", false)]
     [InlineData("192.0.2.7,invalid", "192.0.2.7", false)]
+    [InlineData("192.0.2.7,192.0.2.7", "192.0.2.7", false)]
     [InlineData("192.0.2.7", null, false)]
     public async Task AddressRestrictionsUseValidatedSameFamilyAddressesBeforeCreatorLookup(
         string storedList,
