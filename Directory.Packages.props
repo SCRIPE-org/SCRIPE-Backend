@@ -25,7 +25,7 @@
     <PackageVersion Include="AstraFlow.Testing" Version="2.6.0" />
 
     <!-- Shared Infrastructure Package (Directory.Build.props) -->
-    <PackageVersion Include="Microsoft.Bcl.Memory" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.Bcl.Memory" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
 
     <!-- Third-Party Packages Catalog -->
@@ -65,10 +65,11 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.14" />
+
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
+    <PackageVersion Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
     <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.23.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.13.0" />
