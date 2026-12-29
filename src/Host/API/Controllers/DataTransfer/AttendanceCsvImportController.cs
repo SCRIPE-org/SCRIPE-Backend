@@ -17,6 +17,7 @@ namespace API.Controllers.DataTransfer;
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/attendance-records")]
 [Route("api/v{version:apiVersion}/AttendanceRecords")]
 [BelongsToModule("Hrms")]
 [API.Filters.Resource("attendance-records")]
