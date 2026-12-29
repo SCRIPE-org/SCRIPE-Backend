@@ -11,7 +11,7 @@ AstraFlow CQRS commands, queries, validators, DTOs, compile-time mappings, and e
 - **DTOs & Mapping (`./DTOs/`, `./Mapping/`)**: `ApiKeyResponse`, `ApiKeyDetailResponse`, `ApiKeyStatsResponse`, `ApiKeyActivityEntry`, `ApiKeyChartDataPoint`, `IntegrationResponse`, `IntegrationListResponse`, `CreateIntegrationRequest`, `UpdateIntegrationRequest`, `IntegrationMaps.cs`
 
 ## Invariants
-- **Secret Rotation & Revocation Discipline**: API key creation and rotation return plaintext secret material once only while persisting hashed key material; scope mutations record immutable `ApiKeyScopeChangeLog` entries.
+- **Secret Rotation & Revocation Discipline**: Rotation requires a key in the current tenant that is neither revoked nor expired. API key creation and rotation return plaintext secret material once only while persisting hashed key material; scope mutations record immutable `ApiKeyScopeChangeLog` entries.
 - **Validation & Entity Existence Integrity**: Every mutating command pairs with a FluentValidation validator; `IntegrationsEntityExistenceChecker` validates cross-module references via `IEntityExistenceChecker`.
 - **Zero Peer Dependencies**: `Integrations.Application.csproj` references only `Integrations.Domain.csproj` and `Core.Application.csproj`.
 

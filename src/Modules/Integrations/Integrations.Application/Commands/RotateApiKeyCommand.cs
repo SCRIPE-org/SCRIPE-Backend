@@ -62,6 +62,11 @@ public sealed class RotateApiKeyCommandHandler
                 Error.Validation("Cannot rotate a revoked API key.")
             );
 
+        if (key.IsExpired)
+            return Result.Failure<CreateApiKeyResult>(
+                Error.Validation("Cannot rotate an expired API key.")
+            );
+
         // Generate new secret
         var randomBytes = new byte[32];
         using (var rng = RandomNumberGenerator.Create())
