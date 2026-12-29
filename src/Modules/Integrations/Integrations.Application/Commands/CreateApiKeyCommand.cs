@@ -31,7 +31,11 @@ public record CreateApiKeyCommand(
 /// <summary>
 /// Represents the CreateApiKeyResult type.
 /// </summary>
-public record CreateApiKeyResult(string PlainTextKey, string Id);
+public record CreateApiKeyResult(string PlainTextKey, string Id)
+{
+    // Keep the one-time response serializable without exposing it in formatted messages.
+    public sealed override string ToString() => nameof(CreateApiKeyResult) + " [REDACTED]";
+}
 
 /// <summary>
 /// Represents the CreateApiKeyCommandHandler type.

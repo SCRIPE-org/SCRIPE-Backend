@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -42,6 +43,23 @@ public sealed class ApiKeyCommandsAndQueriesTests
                 var s = x.Arg<string>();
                 return Guid.TryParse(s, out var g) ? g : (Guid?)null;
             });
+    }
+
+    [Fact]
+    public void IssuanceResultKeepsCredentialOutOfDiagnosticsAndPreservesWireContract()
+    {
+        const string credential = "synthetic-credential";
+        const string id = "synthetic-record-id";
+        var receipt = new CreateApiKeyResult(credential, id);
+
+        var diagnostic = $"{receipt}";
+        diagnostic.Contains(credential, StringComparison.Ordinal).Should().BeFalse();
+        diagnostic.Contains(id, StringComparison.Ordinal).Should().BeFalse();
+
+        var wire = JsonSerializer.SerializeToElement(receipt, JsonSerializerOptions.Web);
+        wire.GetProperty("plainTextKey").GetString().Should().Be(credential);
+        wire.GetProperty("id").GetString().Should().Be(id);
+        wire.EnumerateObject().Count().Should().Be(2);
     }
 
     [Fact]
