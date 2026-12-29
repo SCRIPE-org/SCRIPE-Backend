@@ -237,17 +237,25 @@ public sealed class ApiKeyCommandsAndQueriesTests
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task Handle_RotateApiKey_ShouldGenerateNewHashedSecretAndResetUsageTracking()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_RotateApiKey_ShouldGenerateNewHashedSecretAndResetUsageTracking(
+        bool hasExpiry
+    )
     {
         // Arrange
         var keyId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
+        DateTime? expiry = hasExpiry ? DateTime.UtcNow.AddDays(1) : null;
+        _idEncryption.Encrypt(keyId).Returns("encoded-rotation-id");
         var existingKey = new ApiKey
         {
             Id = keyId,
             TenantId = tenantId,
             Name = "Rotate Test",
+            ExpiresAt = expiry,
+            MonthlyQuota = 100,
             Scopes = "apikeys.view",
             Prefix = "old_prefix",
             KeyHash = "old_hash",
@@ -265,12 +273,70 @@ public sealed class ApiKeyCommandsAndQueriesTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.PlainTextKey.Should().StartWith("sc_live_");
+        result.Value.Id.Should().Be("encoded-rotation-id");
+        existingKey.Id.Should().Be(keyId);
+        existingKey.TenantId.Should().Be(tenantId);
+        existingKey.Scopes.Should().Be("apikeys.view");
+        existingKey.ExpiresAt.Should().Be(expiry);
+        existingKey.MonthlyQuota.Should().Be(100);
         existingKey.Prefix.Should().NotBe("old_prefix");
         existingKey.KeyHash.Should().NotBe("old_hash");
         existingKey.LastUsedAt.Should().BeNull();
         existingKey.LastUsedFromIp.Should().BeNull();
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true, false, false, ErrorType.Validation)]
+    [InlineData(false, true, false, ErrorType.Validation)]
+    [InlineData(true, true, true, ErrorType.NotFound)]
+    [InlineData(false, false, true, ErrorType.NotFound)]
+    public async Task RotateApiKeyRejectsInactiveOrForeignKeysBeforeMutation(
+        bool expired,
+        bool revoked,
+        bool foreignTenant,
+        ErrorType expectedError
+    )
+    {
+        var now = DateTime.UtcNow;
+        var tenantId = Guid.NewGuid();
+        var keyId = Guid.NewGuid();
+        var expiry = now.AddDays(expired ? -1 : 1);
+        DateTime? revokedAt = revoked ? now.AddHours(-1) : null;
+        var lastUse = now.AddDays(-2);
+        var key = new ApiKey
+        {
+            Id = keyId,
+            TenantId = tenantId,
+            ExpiresAt = expiry,
+            RevokedAt = revokedAt,
+            Scopes = "apikeys.view",
+            KeyHash = "original_hash",
+            Prefix = "original",
+            LastUsedAt = lastUse,
+            LastUsedFromIp = "192.0.2.1",
+        };
+        _apiKeyRepo.GetByIdAsync(keyId, Arg.Any<CancellationToken>()).Returns(key);
+        var handler = new RotateApiKeyCommandHandler(_apiKeyRepo, _unitOfWork, _idEncryption);
+        var command = new RotateApiKeyCommand(
+            keyId.ToString(),
+            foreignTenant ? Guid.NewGuid() : tenantId
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(expectedError);
+        key.KeyHash.Should().Be("original_hash");
+        key.Prefix.Should().Be("original");
+        key.LastUsedAt.Should().Be(lastUse);
+        key.LastUsedFromIp.Should().Be("192.0.2.1");
+        key.ExpiresAt.Should().Be(expiry);
+        key.RevokedAt.Should().Be(revokedAt);
+        key.Scopes.Should().Be("apikeys.view");
+        _unitOfWork.ReceivedCalls().Should().BeEmpty();
+        _idEncryption.DidNotReceive().Encrypt(Arg.Any<Guid>());
     }
 
     [Fact]
