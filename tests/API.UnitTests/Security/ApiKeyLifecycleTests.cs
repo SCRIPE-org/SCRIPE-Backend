@@ -3,6 +3,10 @@ using API.Middleware;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
+using Identity.Application.Abstractions;
+using Identity.Domain.Entities;
+using Identity.Domain.Interfaces;
+using Identity.Infrastructure.Services;
 using Integrations.Application.Commands;
 using Integrations.Infrastructure;
 using Integrations.Infrastructure.Persistence;
@@ -21,25 +25,7 @@ public sealed class ApiKeyLifecycleTests
     {
         var tenantId = Guid.NewGuid();
         await using var services = BuildProvider(tenantId);
-        CreateApiKeyResult original;
-        await using (var scope = services.CreateAsyncScope())
-        {
-            var create = ActivatorUtilities.CreateInstance<CreateApiKeyCommandHandler>(
-                scope.ServiceProvider
-            );
-            var result = await create.Handle(
-                new CreateApiKeyCommand(
-                    tenantId,
-                    "Restricted client",
-                    "apikeys.view",
-                    ExpiryDays: 1,
-                    IpWhitelist: "192.0.2.1"
-                ),
-                CancellationToken.None
-            );
-            result.IsSuccess.Should().BeTrue();
-            original = result.Value;
-        }
+        var original = await CreateRestrictedKeyAsync(services, tenantId);
 
         // The caller is outside the allowed IP range. Only an active credential
         // reaches that check. An unknown or retired credential must stop earlier.
@@ -79,6 +65,157 @@ public sealed class ApiKeyLifecycleTests
         await VerifyDenialAsync(services, original, StatusCodes.Status401Unauthorized);
     }
 
+    [Theory]
+    [InlineData(true, StatusCodes.Status401Unauthorized)]
+    [InlineData(false, StatusCodes.Status403Forbidden)]
+    public async Task CurrentCreatorAuthorityOverridesCachedPermissionsOnTheNextRequest(
+        bool deactivateCreator,
+        int expectedStatus
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        var creator = CreateKeyReader(tenantId);
+        var users = Substitute.For<IUserRepository>();
+        users.GetWithRolesAsync(creator.Id, Arg.Any<CancellationToken>()).Returns(creator);
+        var tenants = Substitute.For<ITenantRepository>();
+        tenants.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true);
+        await using var services = BuildProvider(
+            tenantId,
+            creator.Id,
+            registrations =>
+            {
+                registrations.AddSingleton(users);
+                registrations.AddSingleton(tenants);
+                registrations.AddSingleton<IUserSecurityService, UserSecurityService>();
+            }
+        );
+        var permissions = services.GetRequiredService<IUserPermissionCache>();
+        permissions
+            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>());
+        // Keep the earlier grant available to the fallback cache across both requests.
+        permissions
+            .GetPermissionsAsync(creator.Id, Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string> { "apikeys.view" });
+        var credential = await CreateRestrictedKeyAsync(services, tenantId);
+
+        // Stop at downstream entry, before the unsupervised usage writer starts.
+        var stop = new OperationCanceledException();
+        var middleware = new ApiKeyUsageMiddleware(_ => Task.FromException(stop), services);
+        DefaultHttpContext CreateRequest(IServiceProvider provider)
+        {
+            var context = new DefaultHttpContext { RequestServices = provider };
+            context.Request.Headers["X-API-Key"] = credential.PlainTextKey;
+            context.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.1");
+            return context;
+        }
+
+        await using (var first = services.CreateAsyncScope())
+        {
+            var context = CreateRequest(first.ServiceProvider);
+            var reached = await Record.ExceptionAsync(() => middleware.InvokeAsync(context));
+            ReferenceEquals(reached, stop).Should().BeTrue();
+            permissions
+                .Received(1)
+                .PrimeCache(
+                    Guid.Parse(credential.Id),
+                    Arg.Any<IReadOnlyList<string>>(),
+                    Arg.Is<IReadOnlyList<string>>(p => p.Count == 1 && p[0] == "apikeys.view"),
+                    Arg.Any<IReadOnlyDictionary<string, List<string>>?>(),
+                    Arg.Any<IReadOnlyDictionary<string, string>?>(),
+                    false
+                );
+        }
+
+        if (deactivateCreator)
+            creator.IsActive = false;
+        else
+            creator.UserRoles.Clear();
+
+        permissions.ClearReceivedCalls();
+        await using var second = services.CreateAsyncScope();
+        var denied = CreateRequest(second.ServiceProvider);
+        await middleware.InvokeAsync(denied);
+        denied.Response.StatusCode.Should().Be(expectedStatus);
+        denied.User.Identity!.IsAuthenticated.Should().BeFalse();
+        permissions.DidNotReceiveWithAnyArgs().PrimeCache(default, default!, default!);
+        await permissions.DidNotReceiveWithAnyArgs().GetPermissionsAsync(default);
+        await users.Received(2).GetWithRolesAsync(creator.Id, Arg.Any<CancellationToken>());
+        await tenants.Received(2).IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>());
+    }
+
+    private static User CreateKeyReader(Guid tenantId)
+    {
+        var permission = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "apikeys",
+            Action = "view",
+        };
+        var tenant = new Tenant { Id = tenantId };
+        tenant.TenantPermissions.Add(
+            new TenantPermission
+            {
+                TenantId = tenantId,
+                PermissionId = permission.Id,
+                Permission = permission,
+            }
+        );
+        var role = new Role
+        {
+            Id = Guid.NewGuid(),
+            Code = "KEY_READER",
+            TenantId = tenantId,
+        };
+        role.RolePermissions.Add(
+            new RolePermission
+            {
+                RoleId = role.Id,
+                PermissionId = permission.Id,
+                Permission = permission,
+            }
+        );
+        var creator = new User
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Tenant = tenant,
+        };
+        creator.UserRoles.Add(
+            new UserRole
+            {
+                UserId = creator.Id,
+                RoleId = role.Id,
+                Role = role,
+                TenantId = tenantId,
+            }
+        );
+        return creator;
+    }
+
+    private static async Task<CreateApiKeyResult> CreateRestrictedKeyAsync(
+        ServiceProvider services,
+        Guid tenantId
+    )
+    {
+        await using var scope = services.CreateAsyncScope();
+        var create = ActivatorUtilities.CreateInstance<CreateApiKeyCommandHandler>(
+            scope.ServiceProvider
+        );
+        var result = await create.Handle(
+            new CreateApiKeyCommand(
+                tenantId,
+                "Restricted client",
+                "apikeys.view",
+                ExpiryDays: 1,
+                IpWhitelist: "192.0.2.1"
+            ),
+            CancellationToken.None
+        );
+        result.IsSuccess.Should().BeTrue();
+        return result.Value;
+    }
+
     private static async Task VerifyDenialAsync(
         ServiceProvider services,
         CreateApiKeyResult credential,
@@ -115,10 +252,14 @@ public sealed class ApiKeyLifecycleTests
         response.Contains(credential.PlainTextKey, StringComparison.Ordinal).Should().BeFalse();
     }
 
-    private static ServiceProvider BuildProvider(Guid tenantId)
+    private static ServiceProvider BuildProvider(
+        Guid tenantId,
+        Guid? creatorId = null,
+        Action<IServiceCollection>? configure = null
+    )
     {
         var actor = Substitute.For<ICurrentUser>();
-        actor.Id.Returns(Guid.NewGuid());
+        actor.Id.Returns(creatorId ?? Guid.NewGuid());
         actor.TenantId.Returns(tenantId);
         var ids = Substitute.For<IIdEncryptionService>();
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString());
@@ -147,6 +288,7 @@ public sealed class ApiKeyLifecycleTests
         services.AddSingleton(features);
         services.AddSingleton(Substitute.For<ICacheService>());
         services.AddSingleton(Substitute.For<IUserPermissionCache>());
+        configure?.Invoke(services);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
 }
