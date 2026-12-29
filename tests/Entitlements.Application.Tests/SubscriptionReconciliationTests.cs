@@ -1,7 +1,12 @@
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Behaviors;
+using Core.Application.Common;
+using Core.Application.DTOs;
 using Core.Application.Events;
+using Core.Application.Features.Webhooks.Commands;
+using Core.Application.Localization;
 using Core.Domain.Events;
 using Core.Infrastructure.Database;
 using Entitlements.Domain.Entities;
@@ -35,29 +40,7 @@ public sealed class SubscriptionReconciliationTests
         var suspendedId = Guid.NewGuid();
         var today = DateTime.UtcNow.Date;
         var earlierEnd = today.AddMonths(-2);
-        var plan = new TenantPlan
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            Name = "Standard",
-            Status = PlanStatus.Published,
-            CurrentVersion = 3,
-            AllowMonthly = true,
-        };
-        var purchase = new CustomerAccountSubscription
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            CustomerAccountId = Guid.NewGuid(),
-            TenantPlanId = plan.Id,
-            TenantPlanVersionNumber = plan.CurrentVersion,
-            Status = CustomerAccountSubscriptionStatus.Active,
-            StartedAt = today.AddDays(-5),
-            ExpiresAt = today.AddDays(-5).AddMonths(1),
-            OriginalPrice = 50m,
-            PaymentMethod = "manual",
-            IsAutoRenew = false,
-        };
+        var (plan, purchase) = CreatePurchase(tenantId, today);
 
         await using (var seed = services.CreateAsyncScope())
         {
@@ -423,6 +406,148 @@ public sealed class SubscriptionReconciliationTests
         }
     }
 
+    [Fact]
+    public async Task TrialExpiryDeniesFirstWebhookCreationAndRetainsCustomerPurchase()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var services = BuildProvider(connection, Substitute.For<IPublisher>());
+        var tenantId = Guid.NewGuid();
+        var today = DateTime.UtcNow.Date;
+        var (plan, purchase) = CreatePurchase(tenantId, today);
+        var feature = new Feature
+        {
+            Id = Guid.NewGuid(),
+            Name = "Integrations.Webhooks.Enabled",
+            Module = "Integrations",
+            ValueType = FeatureValueType.Boolean,
+            DefaultValue = "false",
+        };
+
+        var trial = new TenantSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Edition = new Edition
+            {
+                Id = Guid.NewGuid(),
+                Name = "Operations",
+                DisplayNameEn = "Operations",
+                Scope = EditionScope.Commercial,
+                Features = [new EditionFeature { Feature = feature, Value = "true" }],
+            },
+            Type = SubscriptionType.Trial,
+            Status = SubscriptionStatus.Trialing,
+            StartDate = today.AddDays(-14),
+            TrialEndsAt = today.AddDays(2),
+            GracePeriodEndsAt = today.AddDays(4),
+            ExpiryBehavior = ExpiryBehavior.Suspend,
+            IsActive = true,
+        };
+        var checker = services.GetRequiredService<IFeatureChecker>();
+        var cache = services.GetRequiredService<FeatureCache>();
+
+        await using (var seed = services.CreateAsyncScope())
+        {
+            var db = seed.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
+            await db.Database.EnsureCreatedAsync();
+            db.TenantPlans.Add(plan);
+            db.CustomerAccountSubscriptions.Add(purchase);
+            db.TenantSubscriptions.Add(trial);
+            await db.SaveChangesAsync();
+
+            (await checker.IsEnabledAsync(tenantId, feature.Name)).Should().BeTrue();
+            trial.TrialEndsAt = today.AddDays(-3);
+            trial.GracePeriodEndsAt = today.AddDays(-1);
+            await db.SaveChangesAsync();
+        }
+
+        await AssertPurchaseRetainedAsync(connection, purchase);
+        await using var scope = services.CreateAsyncScope();
+        var job = scope.ServiceProvider.GetRequiredService<SubscriptionReconciliationJob>();
+        cache.Get(tenantId)![feature.Name].Should().Be("true");
+        await job.ExecuteAsync();
+        cache.Get(tenantId).Should().BeNull();
+
+        // The protected request must reload the feature itself after final expiry.
+        var user = Substitute.For<ICurrentUser>();
+        user.IsAuthenticated.Returns(true);
+        user.IsOperationalUser.Returns(true);
+        user.TenantId.Returns(tenantId);
+        user.ClaimTenantId.Returns(tenantId);
+        var gate = new FeatureCheckBehavior<
+            CreateWebhookSubscriptionCommand,
+            Result<WebhookSubscriptionResponse>
+        >(checker, user, Substitute.For<ILocalizer>());
+        var command = new CreateWebhookSubscriptionCommand(
+            "https://fixture.invalid/webhooks",
+            null,
+            ["customer_account.created"]
+        );
+        var handlerCalls = 0;
+        var result = await gate.Handle(
+            command,
+            () =>
+            {
+                handlerCalls++;
+                return Task.FromResult(
+                    Result.Failure<WebhookSubscriptionResponse>(
+                        Error.Validation("Unexpected dispatch.")
+                    )
+                );
+            },
+            default
+        );
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Error.Forbidden");
+        handlerCalls.Should().Be(0);
+        // A failed lookup also denies. Require the actual resolved default.
+        cache.Get(tenantId)![feature.Name].Should().Be("false");
+        await AssertPurchaseRetainedAsync(connection, purchase);
+
+        await job.ExecuteAsync();
+        await using var verify = services.CreateAsyncScope();
+        var repository = verify.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
+        var history = await repository.GetAllForTenantAsync(tenantId);
+        history.Should().ContainSingle();
+        var ended = history.Single();
+        ended.Id.Should().Be(trial.Id);
+        ended.Status.Should().Be(SubscriptionStatus.Expired);
+        ended.IsActive.Should().BeFalse();
+        await AssertPurchaseRetainedAsync(connection, purchase);
+    }
+
+    private static (TenantPlan Plan, CustomerAccountSubscription Purchase) CreatePurchase(
+        Guid tenantId,
+        DateTime today
+    )
+    {
+        var plan = new TenantPlan
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = "Standard",
+            Status = PlanStatus.Published,
+            CurrentVersion = 3,
+            AllowMonthly = true,
+        };
+        var purchase = new CustomerAccountSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            CustomerAccountId = Guid.NewGuid(),
+            TenantPlanId = plan.Id,
+            TenantPlanVersionNumber = plan.CurrentVersion,
+            Status = CustomerAccountSubscriptionStatus.Active,
+            StartedAt = today.AddDays(-5),
+            ExpiresAt = today.AddDays(-5).AddMonths(1),
+            OriginalPrice = 50m,
+            PaymentMethod = "manual",
+            IsAutoRenew = false,
+        };
+        return (plan, purchase);
+    }
+
     private static async Task AssertPurchaseRetainedAsync(
         SqliteConnection connection,
         CustomerAccountSubscription expected
@@ -451,6 +576,8 @@ public sealed class SubscriptionReconciliationTests
         actual.StartedAt.Should().Be(expected.StartedAt);
         actual.ExpiresAt.Should().Be(expected.ExpiresAt);
         actual.OriginalPrice.Should().Be(expected.OriginalPrice);
+        actual.PaymentMethod.Should().Be(expected.PaymentMethod);
+        actual.IsAutoRenew.Should().Be(expected.IsAutoRenew);
         actual.Status.Should().Be(CustomerAccountSubscriptionStatus.Active);
         actual.CancelledAt.Should().BeNull();
     }
