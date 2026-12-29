@@ -174,6 +174,7 @@ public static class RlsHostCliExtensions
 
                 var appRole = GetArgValue(args, "--app-role") ?? "scripe_app";
                 var migratorRole = GetArgValue(args, "--migrator-role") ?? "scripe_migrator";
+                var grantsOnly = HasFlag(args, "--grants-only");
                 var appPwd = GetArgValue(args, "--app-password")
                     ?? Environment.GetEnvironmentVariable("SCRIPE_DEV_APP_DB_PASSWORD");
                 var migratorPwd = GetArgValue(args, "--migrator-password")
@@ -186,7 +187,8 @@ public static class RlsHostCliExtensions
                     appRoleName: appRole,
                     migratorRoleName: migratorRole,
                     appRolePassword: appPwd,
-                    migratorRolePassword: migratorPwd
+                    migratorRolePassword: migratorPwd,
+                    grantsOnly: grantsOnly
                 );
 
                 if (jsonOutput)
