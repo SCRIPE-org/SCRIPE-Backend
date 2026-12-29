@@ -10,6 +10,7 @@ using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure;
 using Entitlements.Infrastructure.BackgroundJobs;
 using Entitlements.Infrastructure.Persistence;
+using Entitlements.Infrastructure.Persistence.Repositories;
 using Entitlements.Infrastructure.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -34,11 +35,36 @@ public sealed class SubscriptionReconciliationTests
         var suspendedId = Guid.NewGuid();
         var today = DateTime.UtcNow.Date;
         var earlierEnd = today.AddMonths(-2);
+        var plan = new TenantPlan
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = "Standard",
+            Status = PlanStatus.Published,
+            CurrentVersion = 3,
+            AllowMonthly = true,
+        };
+        var purchase = new CustomerAccountSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            CustomerAccountId = Guid.NewGuid(),
+            TenantPlanId = plan.Id,
+            TenantPlanVersionNumber = plan.CurrentVersion,
+            Status = CustomerAccountSubscriptionStatus.Active,
+            StartedAt = today.AddDays(-5),
+            ExpiresAt = today.AddDays(-5).AddMonths(1),
+            OriginalPrice = 50m,
+            PaymentMethod = "manual",
+            IsAutoRenew = false,
+        };
 
         await using (var seed = services.CreateAsyncScope())
         {
             var db = seed.ServiceProvider.GetRequiredService<EntitlementsDbContext>();
             await db.Database.EnsureCreatedAsync();
+            db.TenantPlans.Add(plan);
+            db.CustomerAccountSubscriptions.Add(purchase);
             db.Editions.Add(
                 new Edition
                 {
@@ -85,6 +111,7 @@ public sealed class SubscriptionReconciliationTests
         before!.Status.Should().Be(nameof(SubscriptionStatus.Suspended));
         cache.TryGetSubscriptionStatus(tenantId, out _).Should().BeTrue();
         publisher.ReceivedCalls().Should().BeEmpty();
+        await AssertPurchaseRetainedAsync(connection, purchase);
 
         // Move only the cutoff. The job owns the transition and cache invalidation.
         await using (var change = services.CreateAsyncScope())
@@ -106,7 +133,9 @@ public sealed class SubscriptionReconciliationTests
 
         await job.ExecuteAsync();
         cache.TryGetSubscriptionStatus(tenantId, out _).Should().BeFalse();
+        await AssertPurchaseRetainedAsync(connection, purchase);
         await job.ExecuteAsync();
+        await AssertPurchaseRetainedAsync(connection, purchase);
 
         var calls = publisher.ReceivedCalls().ToArray();
         calls.Should().ContainSingle();
@@ -131,20 +160,60 @@ public sealed class SubscriptionReconciliationTests
         earlier.EditionId.Should().Be(editionId);
     }
 
-    private static ServiceProvider BuildProvider(SqliteConnection connection, IPublisher publisher)
+    private static async Task AssertPurchaseRetainedAsync(
+        SqliteConnection connection,
+        CustomerAccountSubscription expected
+    )
+    {
+        // The platform job has no caller. Read the purchase as its tenant in a fresh context.
+        var user = Substitute.For<ICurrentUser>();
+        user.IsAuthenticated.Returns(true);
+        user.TenantId.Returns(expected.TenantId);
+        user.EffectiveTenantId.Returns(expected.TenantId);
+        await using var db = CreateContext(connection, user);
+        var repository = new CustomerAccountSubscriptionRepository(db);
+        var purchases = await repository.GetAllForCustomerAccountAsync(
+            expected.CustomerAccountId,
+            expected.TenantId
+        );
+
+        purchases.Should().ContainSingle();
+        var actual = purchases.Single();
+        actual.Id.Should().Be(expected.Id);
+        actual.TenantId.Should().Be(expected.TenantId);
+        actual.CustomerAccountId.Should().Be(expected.CustomerAccountId);
+        actual.TenantPlanId.Should().Be(expected.TenantPlanId);
+        actual.TenantPlan.Id.Should().Be(expected.TenantPlanId);
+        actual.TenantPlanVersionNumber.Should().Be(expected.TenantPlanVersionNumber);
+        actual.StartedAt.Should().Be(expected.StartedAt);
+        actual.ExpiresAt.Should().Be(expected.ExpiresAt);
+        actual.OriginalPrice.Should().Be(expected.OriginalPrice);
+        actual.Status.Should().Be(CustomerAccountSubscriptionStatus.Active);
+        actual.CancelledAt.Should().BeNull();
+    }
+
+    private static PostgreSqlEntitlementsDbContext CreateContext(
+        SqliteConnection connection,
+        ICurrentUser? user = null
+    )
     {
         var options = new DbContextOptionsBuilder<PostgreSqlEntitlementsDbContext>()
             .UseSqlite(connection)
             .Options;
+        return new PostgreSqlEntitlementsDbContext(
+            options,
+            new DatabaseOptions { Provider = "PostgreSql" },
+            user
+        );
+    }
+
+    private static ServiceProvider BuildProvider(SqliteConnection connection, IPublisher publisher)
+    {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddMemoryCache();
         services.AddEntitlementsModule(new ConfigurationBuilder().Build());
-        services.AddScoped<EntitlementsDbContext>(_ => new PostgreSqlEntitlementsDbContext(
-            options,
-            new DatabaseOptions { Provider = "PostgreSql" },
-            null
-        ));
+        services.AddScoped<EntitlementsDbContext>(_ => CreateContext(connection));
         services.AddSingleton(publisher);
         services.AddSingleton(Substitute.For<ITenantHierarchyService>());
         services.AddSingleton(Substitute.For<ICurrencyExchangeService>());
