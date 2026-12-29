@@ -232,6 +232,7 @@ public class IntegrationsController : ControllerBase
     [PermissionRequired("apikeys.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RevokeApiKey(string id, CancellationToken ct = default)
     {
@@ -253,6 +254,7 @@ public class IntegrationsController : ControllerBase
     [PermissionRequired("apikeys.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DeleteApiKeyPermanently(
         string id,
         CancellationToken ct = default
@@ -296,6 +298,7 @@ public class IntegrationsController : ControllerBase
     [PermissionRequired("apikeys.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> UpdateApiKey(
         string id,
