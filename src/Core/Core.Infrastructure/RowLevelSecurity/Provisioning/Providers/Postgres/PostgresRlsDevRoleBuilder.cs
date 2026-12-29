@@ -10,7 +10,8 @@ internal static class PostgresRlsDevRoleBuilder
         string appRoleName,
         string migratorRoleName,
         string? appRolePassword,
-        string? migratorRolePassword
+        string? migratorRolePassword,
+        bool grantsOnly = false
     )
     {
         var effectiveAppPwd = RlsDdlIdentifierHelper.EscapeSqlLiteral(
@@ -31,61 +32,115 @@ internal static class PostgresRlsDevRoleBuilder
             )
         );
 
-        var createRolesSql = $"""
-            DO $scripe_dev_roles$
-            DECLARE
-                v_caller_is_super boolean := false;
-                v_app_super boolean := true;
-                v_app_bypass boolean := true;
-            BEGIN
-                SELECT r.rolsuper INTO v_caller_is_super
-                FROM pg_catalog.pg_roles r
-                WHERE r.rolname = current_user;
+        var createRolesSql = grantsOnly
+            ? $"""
+                DO $scripe_dev_roles$
+                DECLARE
+                    v_app_login boolean := false;
+                    v_app_createdb boolean := true;
+                    v_app_createrole boolean := true;
+                    v_app_super boolean := true;
+                    v_app_bypass boolean := true;
+                BEGIN
+                    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = '{safeMigratorLit}') THEN
+                        RAISE EXCEPTION 'Migrator role % does not exist. Create it first without --grants-only using a superuser Database:MigrationConnectionString.',
+                            '{safeMigratorLit}';
+                    END IF;
 
-                IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = '{safeMigratorLit}') THEN
-                    EXECUTE pg_catalog.format(
-                        'CREATE ROLE %I WITH LOGIN CREATEDB CREATEROLE PASSWORD %L',
-                        '{safeMigratorLit}',
-                        '{effectiveMigratorPwd}'
-                    );
-                END IF;
+                    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = '{safeAppLit}') THEN
+                        RAISE EXCEPTION 'Runtime role % does not exist. Create it first without --grants-only using a superuser Database:MigrationConnectionString.',
+                            '{safeAppLit}';
+                    END IF;
 
-                IF v_caller_is_super THEN
-                    BEGIN
-                        EXECUTE pg_catalog.format('ALTER ROLE %I WITH BYPASSRLS', '{safeMigratorLit}');
-                    EXCEPTION
-                        WHEN insufficient_privilege THEN
-                            RAISE NOTICE 'Skipping BYPASSRLS on % (caller lacks superuser privilege).', '{safeMigratorLit}';
-                    END;
-                END IF;
+                    -- Post-check: assert runtime role strictly has rolsuper = false AND rolbypassrls = false and least-privilege flags.
+                    SELECT r.rolcanlogin, r.rolcreatedb, r.rolcreaterole, r.rolsuper, r.rolbypassrls
+                    INTO v_app_login, v_app_createdb, v_app_createrole, v_app_super, v_app_bypass
+                    FROM pg_catalog.pg_roles r
+                    WHERE r.rolname = '{safeAppLit}';
 
-                -- Omit superuser-restricted role flags so managed PostgreSQL (e.g., Supabase postgres rolsuper=false) succeeds cleanly.
-                IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = '{safeAppLit}') THEN
-                    EXECUTE pg_catalog.format(
-                        'CREATE ROLE %I WITH LOGIN NOCREATEDB NOCREATEROLE PASSWORD %L',
-                        '{safeAppLit}',
-                        '{effectiveAppPwd}'
-                    );
-                ELSE
-                    EXECUTE pg_catalog.format(
-                        'ALTER ROLE %I WITH LOGIN NOCREATEDB NOCREATEROLE',
-                        '{safeAppLit}'
-                    );
-                END IF;
+                    IF v_app_super OR v_app_bypass THEN
+                        RAISE EXCEPTION 'SECURITY FATAL: Runtime role % has unsafe privileges (rolsuper=%, rolbypassrls=%).',
+                            '{safeAppLit}', v_app_super, v_app_bypass;
+                    END IF;
 
-                -- Post-check: assert runtime role strictly has rolsuper = false AND rolbypassrls = false.
-                SELECT r.rolsuper, r.rolbypassrls
-                INTO v_app_super, v_app_bypass
-                FROM pg_catalog.pg_roles r
-                WHERE r.rolname = '{safeAppLit}';
+                    IF NOT v_app_login OR v_app_createdb OR v_app_createrole THEN
+                        RAISE EXCEPTION 'SECURITY FATAL: Runtime role % does not satisfy least-privilege role flags (login=%, createdb=%, createrole=%). Re-run without --grants-only using a superuser Database:MigrationConnectionString.',
+                            '{safeAppLit}', v_app_login, v_app_createdb, v_app_createrole;
+                    END IF;
+                END
+                $scripe_dev_roles$;
+                """
+            : $"""
+                DO $scripe_dev_roles$
+                DECLARE
+                    v_caller_is_super boolean := false;
+                    v_app_login boolean := false;
+                    v_app_createdb boolean := true;
+                    v_app_createrole boolean := true;
+                    v_app_super boolean := true;
+                    v_app_bypass boolean := true;
+                BEGIN
+                    SELECT r.rolsuper INTO v_caller_is_super
+                    FROM pg_catalog.pg_roles r
+                    WHERE r.rolname = current_user;
 
-                IF v_app_super OR v_app_bypass THEN
-                    RAISE EXCEPTION 'SECURITY FATAL: Runtime role % has unsafe privileges (rolsuper=%, rolbypassrls=%).',
-                        '{safeAppLit}', v_app_super, v_app_bypass;
-                END IF;
-            END
-            $scripe_dev_roles$;
-            """;
+                    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = '{safeMigratorLit}') THEN
+                        EXECUTE pg_catalog.format(
+                            'CREATE ROLE %I WITH LOGIN CREATEDB CREATEROLE PASSWORD %L',
+                            '{safeMigratorLit}',
+                            '{effectiveMigratorPwd}'
+                        );
+                    END IF;
+
+                    IF v_caller_is_super THEN
+                        BEGIN
+                            EXECUTE pg_catalog.format('ALTER ROLE %I WITH BYPASSRLS', '{safeMigratorLit}');
+                        EXCEPTION
+                            WHEN insufficient_privilege THEN
+                                RAISE NOTICE 'Skipping BYPASSRLS on % (caller lacks superuser privilege).', '{safeMigratorLit}';
+                        END;
+                    END IF;
+
+                    -- Omit superuser-restricted role flags so managed PostgreSQL (e.g., Supabase postgres rolsuper=false) succeeds cleanly.
+                    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = '{safeAppLit}') THEN
+                        EXECUTE pg_catalog.format(
+                            'CREATE ROLE %I WITH LOGIN NOCREATEDB NOCREATEROLE PASSWORD %L',
+                            '{safeAppLit}',
+                            '{effectiveAppPwd}'
+                        );
+                    ELSE
+                        SELECT r.rolcanlogin, r.rolcreatedb, r.rolcreaterole
+                        INTO v_app_login, v_app_createdb, v_app_createrole
+                        FROM pg_catalog.pg_roles r
+                        WHERE r.rolname = '{safeAppLit}';
+
+                        IF NOT v_app_login OR v_app_createdb OR v_app_createrole THEN
+                            BEGIN
+                                EXECUTE pg_catalog.format(
+                                    'ALTER ROLE %I WITH LOGIN NOCREATEDB NOCREATEROLE',
+                                    '{safeAppLit}'
+                                );
+                            EXCEPTION
+                                WHEN insufficient_privilege THEN
+                                    RAISE EXCEPTION 'Role % requires attribute hardening (login=%, createdb=%, createrole=%) but caller % lacks privilege to ALTER ROLE. Re-run with a superuser Database:MigrationConnectionString or have a DBA harden the role.',
+                                        '{safeAppLit}', v_app_login, v_app_createdb, v_app_createrole, current_user;
+                            END;
+                        END IF;
+                    END IF;
+
+                    -- Post-check: assert runtime role strictly has rolsuper = false AND rolbypassrls = false.
+                    SELECT r.rolsuper, r.rolbypassrls
+                    INTO v_app_super, v_app_bypass
+                    FROM pg_catalog.pg_roles r
+                    WHERE r.rolname = '{safeAppLit}';
+
+                    IF v_app_super OR v_app_bypass THEN
+                        RAISE EXCEPTION 'SECURITY FATAL: Runtime role % has unsafe privileges (rolsuper=%, rolbypassrls=%).',
+                            '{safeAppLit}', v_app_super, v_app_bypass;
+                    END IF;
+                END
+                $scripe_dev_roles$;
+                """;
 
         var grantsSql = $"""
             DO $scripe_dev_grants$

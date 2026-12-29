@@ -32,13 +32,16 @@ public interface IRlsPolicyProvisioner
     /// <summary>
     /// Builds idempotent local-development least-privilege role setup statements
     /// (<c>scripe_app</c> with <c>NOSUPERUSER NOBYPASSRLS</c> and <c>scripe_migrator</c>).
+    /// When <paramref name="grantsOnly"/> is <see langword="true"/>, skips <c>CREATE/ALTER ROLE</c>
+    /// and emits only role-posture verification plus schema, table, sequence, and default-privilege grants.
     /// </summary>
     IReadOnlyList<RlsDdlStatement> BuildDevRoleSetupSql(
         DatabaseProvider provider,
         string appRoleName = "scripe_app",
         string migratorRoleName = "scripe_migrator",
         string? appRolePassword = null,
-        string? migratorRolePassword = null
+        string? migratorRolePassword = null,
+        bool grantsOnly = false
     );
 
     /// <summary>
@@ -57,6 +60,8 @@ public interface IRlsPolicyProvisioner
     /// <summary>
     /// Provisions (or previews when <paramref name="dryRun"/> is true) local development least-privilege
     /// runtime and migrator database roles. Prohibited in Production environments.
+    /// When <paramref name="grantsOnly"/> is <see langword="true"/>, skips role creation/alteration
+    /// and applies only schema/table/sequence/default-privilege grants after verifying role posture.
     /// </summary>
     Task<RlsDevRoleSetupResult> SetupDevRoleAsync(
         string environmentName,
@@ -65,6 +70,7 @@ public interface IRlsPolicyProvisioner
         string migratorRoleName = "scripe_migrator",
         string? appRolePassword = null,
         string? migratorRolePassword = null,
+        bool grantsOnly = false,
         CancellationToken cancellationToken = default
     );
 }
