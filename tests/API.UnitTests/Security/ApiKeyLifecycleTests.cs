@@ -1,8 +1,10 @@
 using System.Net;
+using System.Net.Http.Json;
 using API.Middleware;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -102,17 +104,9 @@ public sealed class ApiKeyLifecycleTests
         // Stop at downstream entry, before the unsupervised usage writer starts.
         var stop = new OperationCanceledException();
         var middleware = new ApiKeyUsageMiddleware(_ => Task.FromException(stop), services);
-        DefaultHttpContext CreateRequest(IServiceProvider provider)
-        {
-            var context = new DefaultHttpContext { RequestServices = provider };
-            context.Request.Headers["X-API-Key"] = credential.PlainTextKey;
-            context.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.1");
-            return context;
-        }
-
         await using (var first = services.CreateAsyncScope())
         {
-            var context = CreateRequest(first.ServiceProvider);
+            var context = CreateRequest(first.ServiceProvider, credential);
             var reached = await Record.ExceptionAsync(() => middleware.InvokeAsync(context));
             ReferenceEquals(reached, stop).Should().BeTrue();
             permissions
@@ -134,7 +128,7 @@ public sealed class ApiKeyLifecycleTests
 
         permissions.ClearReceivedCalls();
         await using var second = services.CreateAsyncScope();
-        var denied = CreateRequest(second.ServiceProvider);
+        var denied = CreateRequest(second.ServiceProvider, credential);
         await middleware.InvokeAsync(denied);
         denied.Response.StatusCode.Should().Be(expectedStatus);
         denied.User.Identity!.IsAuthenticated.Should().BeFalse();
@@ -142,6 +136,100 @@ public sealed class ApiKeyLifecycleTests
         await permissions.DidNotReceiveWithAnyArgs().GetPermissionsAsync(default);
         await users.Received(2).GetWithRolesAsync(creator.Id, Arg.Any<CancellationToken>());
         await tenants.Received(2).IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true, StatusCodes.Status401Unauthorized)]
+    [InlineData(false, StatusCodes.Status403Forbidden)]
+    public async Task SplitHostRechecksCreatorPermissionsBeforeTheNextRequest(
+        bool removeAll,
+        int expectedStatus
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        var creatorId = Guid.NewGuid();
+        var transport = new IdentityPermissionTransport(creatorId);
+        using var client = new HttpClient(transport)
+        {
+            BaseAddress = new Uri("https://identity.invalid/"),
+        };
+        await using var services = BuildProvider(
+            tenantId,
+            creatorId,
+            registrations =>
+                registrations.AddTransient<IUserPermissionCache>(_ => new HttpUserPermissionCache(
+                    client
+                ))
+        );
+        var credential = await CreateRestrictedKeyAsync(services, tenantId);
+
+        // Stop at downstream entry so no background usage writer is scheduled.
+        var stop = new OperationCanceledException();
+        var middleware = new ApiKeyUsageMiddleware(_ => Task.FromException(stop), services);
+        await using (var first = services.CreateAsyncScope())
+        {
+            var context = CreateRequest(first.ServiceProvider, credential);
+            var reached = await Record.ExceptionAsync(() => middleware.InvokeAsync(context));
+            ReferenceEquals(reached, stop).Should().BeTrue();
+            context.User.Identity!.IsAuthenticated.Should().BeTrue();
+            context.User.FindFirst("auth_method")!.Value.Should().Be("api_key");
+            transport.PermissionReads.Should().Be(1);
+        }
+
+        transport.Permissions = removeAll ? [] : ["webhooks.view"];
+        await using var second = services.CreateAsyncScope();
+        var denied = CreateRequest(second.ServiceProvider, credential);
+        await middleware.InvokeAsync(denied);
+        transport.PermissionReads.Should().Be(2);
+        denied.Response.StatusCode.Should().Be(expectedStatus);
+        denied.User.Identity!.IsAuthenticated.Should().BeFalse();
+    }
+
+    private sealed class IdentityPermissionTransport(Guid creatorId) : HttpMessageHandler
+    {
+        public string[] Permissions { get; set; } = ["apikeys.view", "webhooks.view"];
+        public int PermissionReads { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            const string root = "/api/v1/Permissions/internal";
+            var creator = $"{root}/user/{creatorId}";
+            var path = request.RequestUri!.AbsolutePath;
+            object payload;
+            if (path == $"{creator}/permissions")
+            {
+                PermissionReads++;
+                payload = Permissions;
+            }
+            else if (path == $"{creator}/roles" || path == $"{root}/platform-only-codes")
+                payload = Array.Empty<string>();
+            else if (
+                path == $"{creator}/restricted-fields"
+                || path == $"{creator}/permission-scopes"
+            )
+                payload = new Dictionary<string, string>();
+            else
+                throw new InvalidOperationException("Unexpected Identity permission request.");
+
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(payload) }
+            );
+        }
+    }
+
+    private static DefaultHttpContext CreateRequest(
+        IServiceProvider provider,
+        CreateApiKeyResult credential
+    )
+    {
+        var context = new DefaultHttpContext { RequestServices = provider };
+        context.Request.Headers["X-API-Key"] = credential.PlainTextKey;
+        context.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.1");
+        return context;
     }
 
     private static User CreateKeyReader(Guid tenantId)
