@@ -407,7 +407,14 @@ public sealed class SubscriptionReconciliationTests
     }
 
     [Fact]
-    public async Task TrialExpiryDeniesFirstWebhookCreationAndRetainsCustomerPurchase()
+    public Task TrialExpiryDeniesFirstWebhookCreationAndRetainsCustomerPurchase() =>
+        VerifyWebhookExpiryAsync(overrideOnly: false);
+
+    [Fact]
+    public Task TrialExpiryRemovesOnlyTheExpiredTenantsWebhookOverride() =>
+        VerifyWebhookExpiryAsync(overrideOnly: true);
+
+    private static async Task VerifyWebhookExpiryAsync(bool overrideOnly)
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -424,26 +431,47 @@ public sealed class SubscriptionReconciliationTests
             DefaultValue = "false",
         };
 
-        var trial = new TenantSubscription
+        var edition = new Edition
         {
             Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            Edition = new Edition
+            Name = "Operations",
+            DisplayNameEn = "Operations",
+            Scope = EditionScope.Commercial,
+            Features =
+            [
+                new EditionFeature { Feature = feature, Value = overrideOnly ? "false" : "true" },
+            ],
+        };
+
+        TenantSubscription Trial(Guid owner) =>
+            new()
             {
                 Id = Guid.NewGuid(),
-                Name = "Operations",
-                DisplayNameEn = "Operations",
-                Scope = EditionScope.Commercial,
-                Features = [new EditionFeature { Feature = feature, Value = "true" }],
-            },
-            Type = SubscriptionType.Trial,
-            Status = SubscriptionStatus.Trialing,
-            StartDate = today.AddDays(-14),
-            TrialEndsAt = today.AddDays(2),
-            GracePeriodEndsAt = today.AddDays(4),
-            ExpiryBehavior = ExpiryBehavior.Suspend,
-            IsActive = true,
-        };
+                TenantId = owner,
+                Edition = edition,
+                Type = SubscriptionType.Trial,
+                Status = SubscriptionStatus.Trialing,
+                StartDate = today.AddDays(-14),
+                TrialEndsAt = today.AddDays(2),
+                GracePeriodEndsAt = today.AddDays(4),
+                ExpiryBehavior = ExpiryBehavior.Suspend,
+                IsActive = true,
+            };
+
+        TenantFeatureOverride Grant(Guid owner, Guid id) =>
+            new()
+            {
+                Id = id,
+                TenantId = owner,
+                Feature = feature,
+                Value = "true",
+                IsActive = true,
+            };
+
+        var trial = Trial(tenantId);
+        var otherTenant = Guid.NewGuid();
+        var grantId = Guid.NewGuid();
+        var otherGrantId = Guid.NewGuid();
         var checker = services.GetRequiredService<IFeatureChecker>();
         var cache = services.GetRequiredService<FeatureCache>();
 
@@ -454,9 +482,19 @@ public sealed class SubscriptionReconciliationTests
             db.TenantPlans.Add(plan);
             db.CustomerAccountSubscriptions.Add(purchase);
             db.TenantSubscriptions.Add(trial);
+            if (overrideOnly)
+            {
+                db.TenantSubscriptions.Add(Trial(otherTenant));
+                db.TenantFeatureOverrides.AddRange(
+                    Grant(tenantId, grantId),
+                    Grant(otherTenant, otherGrantId)
+                );
+            }
             await db.SaveChangesAsync();
 
             (await checker.IsEnabledAsync(tenantId, feature.Name)).Should().BeTrue();
+            if (overrideOnly)
+                (await checker.IsEnabledAsync(otherTenant, feature.Name)).Should().BeTrue();
             trial.TrialEndsAt = today.AddDays(-3);
             trial.GracePeriodEndsAt = today.AddDays(-1);
             await db.SaveChangesAsync();
@@ -504,6 +542,29 @@ public sealed class SubscriptionReconciliationTests
         // A failed lookup also denies. Require the actual resolved default.
         cache.Get(tenantId)![feature.Name].Should().Be("false");
         await AssertPurchaseRetainedAsync(connection, purchase);
+
+        if (overrideOnly)
+        {
+            await using var read = services.CreateAsyncScope();
+            var overrides = read.ServiceProvider.GetRequiredService<IFeatureOverrideRepository>();
+            var expired = await overrides.GetByTenantAndFeatureAsync(
+                tenantId,
+                feature.Id,
+                includeDeleted: true
+            );
+            expired.Should().NotBeNull();
+            expired!.Id.Should().Be(grantId);
+            expired.IsDeleted.Should().BeTrue();
+
+            var retained = await overrides.GetByTenantAndFeatureAsync(otherTenant, feature.Id);
+            retained.Should().NotBeNull();
+            retained!.Id.Should().Be(otherGrantId);
+            retained.Value.Should().Be("true");
+            // Check both cache isolation and a cold read of the other tenant's grant.
+            cache.Get(otherTenant)![feature.Name].Should().Be("true");
+            cache.InvalidateTenant(otherTenant);
+            (await checker.IsEnabledAsync(otherTenant, feature.Name)).Should().BeTrue();
+        }
 
         await job.ExecuteAsync();
         await using var verify = services.CreateAsyncScope();
