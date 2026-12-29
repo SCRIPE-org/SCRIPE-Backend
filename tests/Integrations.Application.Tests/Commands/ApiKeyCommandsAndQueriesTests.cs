@@ -340,6 +340,81 @@ public sealed class ApiKeyCommandsAndQueriesTests
     }
 
     [Fact]
+    public async Task RevocationPreventsRotationAndPreservesTheFirstRevocation()
+    {
+        var key = new ApiKey
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            Name = "Workload",
+            Scopes = "apikeys.view",
+            Prefix = "original",
+            KeyHash = "original_hash",
+            LastUsedAt = DateTime.UtcNow.AddHours(-1),
+        };
+        var lastUse = key.LastUsedAt;
+        var id = key.Id.ToString();
+        _apiKeyRepo.GetByIdAsync(key.Id, Arg.Any<CancellationToken>()).Returns(key);
+        var revoke = new RevokeApiKeyCommandHandler(_apiKeyRepo, _unitOfWork, _idEncryption);
+        var rotate = new RotateApiKeyCommandHandler(_apiKeyRepo, _unitOfWork, _idEncryption);
+        var command = new RevokeApiKeyCommand(key.TenantId, id);
+
+        key.IsCurrentlyActive.Should().BeTrue();
+        var first = await revoke.Handle(command, CancellationToken.None);
+        first.IsSuccess.Should().BeTrue();
+        key.IsCurrentlyActive.Should().BeFalse();
+        key.RevokedAt.Should().NotBeNull();
+        var revokedAt = key.RevokedAt;
+        var modifiedAt = key.ModifiedAt;
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+
+        var repeated = await revoke.Handle(command, CancellationToken.None);
+        var rotation = await rotate.Handle(
+            new RotateApiKeyCommand(id, key.TenantId),
+            CancellationToken.None
+        );
+
+        repeated.IsFailure.Should().BeTrue();
+        repeated.Error.Type.Should().Be(ErrorType.Validation);
+        rotation.IsFailure.Should().BeTrue();
+        rotation.Error.Type.Should().Be(ErrorType.Validation);
+        key.RevokedAt.Should().Be(revokedAt);
+        key.ModifiedAt.Should().Be(modifiedAt);
+        key.IsCurrentlyActive.Should().BeFalse();
+        key.LastUsedAt.Should().Be(lastUse);
+        key.KeyHash.Should().Be("original_hash");
+        key.Prefix.Should().Be("original");
+        key.Scopes.Should().Be("apikeys.view");
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RevocationConcealsForeignKeysRegardlessOfCurrentState(bool alreadyRevoked)
+    {
+        DateTime? revokedAt = alreadyRevoked ? DateTime.UtcNow.AddDays(-1) : null;
+        var key = new ApiKey
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            RevokedAt = revokedAt,
+        };
+        var modifiedAt = key.ModifiedAt;
+        _apiKeyRepo.GetByIdAsync(key.Id, Arg.Any<CancellationToken>()).Returns(key);
+        var handler = new RevokeApiKeyCommandHandler(_apiKeyRepo, _unitOfWork, _idEncryption);
+        var command = new RevokeApiKeyCommand(Guid.NewGuid(), key.Id.ToString());
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.NotFound);
+        key.RevokedAt.Should().Be(revokedAt);
+        key.ModifiedAt.Should().Be(modifiedAt);
+        _unitOfWork.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Handle_DeleteApiKey_ShouldVerifyTenantAndCallDeleteRepositorySynchronously()
     {
         // Arrange
