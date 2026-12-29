@@ -4,14 +4,21 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using API.Middleware;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Behaviors;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Domain.Abstractions;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
+using Integrations.Application.Abstractions;
 using Integrations.Application.Commands;
+using Integrations.Domain.Entities;
 using Integrations.Infrastructure;
 using Integrations.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
@@ -135,6 +142,78 @@ public sealed class ApiKeyLifecycleTests
             transport.PermissionReads.Should().Be(0);
             scope.ServiceProvider.GetRequiredService<ICacheService>().ReceivedCalls().Should().BeEmpty();
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RetirementCommittedBeforeRotationSavePreventsIssuance(bool delete)
+    {
+        var tenantId = Guid.NewGuid();
+        await using var services = BuildCreatorHost(tenantId, CreateKeyReader(tenantId));
+        var original = await CreateRestrictedKeyAsync(services, tenantId);
+        await using var rotation = services.CreateAsyncScope();
+        var provider = rotation.ServiceProvider;
+        var db = provider.GetRequiredService<IntegrationsDbContext>();
+        var before = await db.ApiKeys.AsNoTracking().SingleAsync();
+        var unit = provider.GetRequiredService<IIntegrationsUnitOfWork>();
+
+        // Pause after the active key was loaded, and commit retirement from a separate scope.
+        var boundary = Substitute.For<IIntegrationsUnitOfWork>();
+        boundary
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                var ct = call.Arg<CancellationToken>();
+                await using var other = services.CreateAsyncScope();
+                if (delete)
+                {
+                    var handler = ActivatorUtilities.CreateInstance<DeleteApiKeyCommandHandler>(
+                        other.ServiceProvider
+                    );
+                    var result = await handler.Handle(new DeleteApiKeyCommand(original.Id, tenantId), ct);
+                    result.IsSuccess.Should().BeTrue();
+                }
+                else
+                {
+                    var handler = ActivatorUtilities.CreateInstance<RevokeApiKeyCommandHandler>(
+                        other.ServiceProvider
+                    );
+                    var result = await handler.Handle(new RevokeApiKeyCommand(tenantId, original.Id), ct);
+                    result.IsSuccess.Should().BeTrue();
+                }
+
+                return await unit.SaveChangesAsync(ct);
+            });
+
+        var pipeline = new ServiceCollection();
+        pipeline.AddLogging();
+        pipeline.AddAstraFlowMediator(typeof(RotateApiKeyCommandHandler));
+        pipeline.AddScoped(typeof(IRequestExceptionHandler<,,>), typeof(DomainExceptionHandler<,,>));
+        pipeline.AddSingleton(provider.GetRequiredService<IRepository<ApiKey, Guid>>());
+        pipeline.AddSingleton(provider.GetRequiredService<IIdEncryptionService>());
+        pipeline.AddSingleton(boundary);
+        await using var mediator = pipeline.BuildServiceProvider();
+        var rotationResult = await mediator.GetRequiredService<ISender>().Send(
+            new RotateApiKeyCommand(original.Id, tenantId)
+        );
+
+        await boundary.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        rotationResult.IsSuccess.Should().BeFalse();
+        var response = ErrorResponse.FromError(rotationResult.Error);
+        response.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+        response.ErrorCode.Should().Be(ErrorCodes.ConcurrencyConflict);
+
+        await using var check = services.CreateAsyncScope();
+        var persisted = await check.ServiceProvider.GetRequiredService<IntegrationsDbContext>()
+            .ApiKeys.IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(k => k.TenantId == tenantId && k.Id == before.Id);
+        persisted.IsDeleted.Should().Be(delete);
+        persisted.IsRevoked.Should().Be(!delete);
+        // Keep both credential fingerprints out of assertion diagnostics.
+        string.Equals(before.KeyHash, persisted.KeyHash, StringComparison.Ordinal).Should().BeTrue();
+        await VerifyDenialAsync(services, original, StatusCodes.Status401Unauthorized, "192.0.2.1");
     }
 
     [Fact]

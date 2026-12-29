@@ -339,6 +339,7 @@ public class IntegrationsController : ControllerBase
     [PermissionRequired("apikeys.update")]
     [ProducesResponseType(typeof(CreateApiKeyResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RotateApiKey(string id, CancellationToken ct = default)
     {
