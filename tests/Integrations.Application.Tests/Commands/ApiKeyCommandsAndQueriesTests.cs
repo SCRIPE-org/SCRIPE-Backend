@@ -28,12 +28,21 @@ public sealed class ApiKeyCommandsAndQueriesTests
         Substitute.For<IIntegrationsUnitOfWork>();
     private readonly ICacheService _cache = Substitute.For<ICacheService>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly Guid _issuerTenant = Guid.NewGuid();
+    private readonly IFeatureChecker _featureChecker =
+        Substitute.For<IFeatureChecker, ITenantCredentialLimitSource>();
+    private readonly TenantCredentialUsage _usage;
 
     public ApiKeyCommandsAndQueriesTests()
     {
-        _featureChecker
-            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        var actor = Substitute.For<ICurrentUser>();
+        actor.TenantId.Returns(_issuerTenant);
+        var locks = Substitute.For<IDistributedLock>();
+        var lease = Substitute.For<IAsyncDisposable>();
+        locks.AcquireAsync(default!, default, default, default).ReturnsForAnyArgs(lease);
+        _usage = new TenantCredentialUsage(actor, locks: locks);
+        ((ITenantCredentialLimitSource)_featureChecker)
+            .GetCredentialLimitAsync(_issuerTenant, default)
             .Returns(-1);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(x => x.Arg<Guid>().ToString());
         _idEncryption
@@ -56,16 +65,17 @@ public sealed class ApiKeyCommandsAndQueriesTests
             _apiKeyRepo,
             _unitOfWork,
             _idEncryption,
-            _featureChecker
+            _featureChecker,
+            _usage
         );
-        var command = new CreateApiKeyCommand(Guid.NewGuid(), "Test", "apikeys.view", days);
+        var command = new CreateApiKeyCommand(_issuerTenant, "Test", "apikeys.view", days);
 
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("ApiKey.InvalidExpiryDays");
         await _apiKeyRepo.DidNotReceive().AddAsync(Arg.Any<ApiKey>(), Arg.Any<CancellationToken>());
-        _unitOfWork.ReceivedCalls().Should().BeEmpty();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
         _idEncryption.DidNotReceive().Encrypt(Arg.Any<Guid>());
     }
 
@@ -79,9 +89,10 @@ public sealed class ApiKeyCommandsAndQueriesTests
             _apiKeyRepo,
             _unitOfWork,
             _idEncryption,
-            _featureChecker
+            _featureChecker,
+            _usage
         );
-        var command = new CreateApiKeyCommand(Guid.NewGuid(), "Test", "apikeys.view", days);
+        var command = new CreateApiKeyCommand(_issuerTenant, "Test", "apikeys.view", days);
         ApiKey? saved = null;
         await _apiKeyRepo.AddAsync(Arg.Do<ApiKey>(key => saved = key), Arg.Any<CancellationToken>());
 
@@ -115,12 +126,13 @@ public sealed class ApiKeyCommandsAndQueriesTests
     public async Task Handle_CreateApiKey_ShouldGeneratePlainTextKeyAndHashSuccessfully()
     {
         // Arrange
-        var command = new CreateApiKeyCommand(Guid.NewGuid(), "Test Key", "apikeys.view", 30);
+        var command = new CreateApiKeyCommand(_issuerTenant, "Test Key", "apikeys.view", 30);
         var handler = new CreateApiKeyCommandHandler(
             _apiKeyRepo,
             _unitOfWork,
             _idEncryption,
-            _featureChecker
+            _featureChecker,
+            _usage
         );
 
         // Act
@@ -139,7 +151,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
     public async Task Handle_CreateApiKey_WithCustomQuotaAndSettings_ShouldMapPropertiesSuccessfully()
     {
         // Arrange
-        var tenantId = Guid.NewGuid();
+        var tenantId = _issuerTenant;
         var command = new CreateApiKeyCommand(
             TenantId: tenantId,
             Name: "Custom Settings Key",
@@ -154,7 +166,8 @@ public sealed class ApiKeyCommandsAndQueriesTests
             _apiKeyRepo,
             _unitOfWork,
             _idEncryption,
-            _featureChecker
+            _featureChecker,
+            _usage
         );
 
         ApiKey? savedApiKey = null;

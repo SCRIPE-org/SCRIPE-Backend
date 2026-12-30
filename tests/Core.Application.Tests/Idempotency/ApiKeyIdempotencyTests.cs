@@ -6,6 +6,7 @@ using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Domain.Entities;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.Locking;
 using Integrations.Application.Commands;
 using Integrations.Domain.Entities;
 using Integrations.Infrastructure;
@@ -170,6 +171,9 @@ public sealed class ApiKeyIdempotencyTests
         services.AddScoped<IModuleDbContextResolver, ModuleDbContextResolver>();
         services.AddScoped<IIdempotencyContext, IdempotencyContext>();
         services.AddSingleton(actor);
+        services.AddSingleton<IDistributedLock, InMemoryDistributedLock>();
+        services.AddScoped<TenantCredentialUsage>();
+        services.AddSingleton(Substitute.For<IActivePersonalTokenCountReader>());
         services.AddSingleton(ids);
         services.AddSingleton(features);
         services.AddSingleton(cache);

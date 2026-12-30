@@ -423,14 +423,40 @@ public sealed class AccountFeatureQuotaTests
     }
 
     [Fact]
-    public async Task ExtendingExpiredPatAtCapacityLeavesItExpiredAndUnchanged()
+    public async Task UnverifiedLimitCannotCreatePersonalTokenOrIncrementUsage()
+    {
+        var userId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        SetupIntegrationsActor(userId, tenantId, CreateUser(userId, tenantId, false));
+        _featureChecker.IsEnabledAsync(tenantId, Arg.Any<string>(), default).Returns(true);
+        _featureChecker.GetLimitAsync(tenantId, ITenantCredentialLimitSource.FeatureName, default)
+            .Returns(-1);
+
+        var result = await CreateCreatePatHandler().Handle(
+            new CreateAccountIntegrationItemCommand(
+                new CreateAccountIntegrationItemRequest("PAT", "Analytics", ["analytics.read"])
+            ),
+            default
+        );
+
+        Assert.Equal("ApiKey.QuotaUnavailable", result.Error.Code);
+        await _ctx.SovereignRepo.DidNotReceive()
+            .AddPersonalAccessTokenAsync(Arg.Any<PersonalAccessToken>(), Arg.Any<CancellationToken>());
+        Assert.Empty(_quotaCounter.ReceivedCalls());
+        await _ctx.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(1, ErrorCodes.QuotaExceeded)]
+    [InlineData(-1, "ApiKey.QuotaUnavailable")]
+    public async Task DeniedExtensionLeavesExpiredPatUnchanged(int limit, string expected)
     {
         var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         SetupIntegrationsActor(userId, tenantId, CreateUser(userId, tenantId, false));
         _featureChecker.IsEnabledAsync(tenantId, Arg.Any<string>(), default).Returns(true);
         _featureChecker.GetLimitAsync(tenantId, "Integrations.ApiKeys.MaxPerTenant", default)
-            .Returns(1);
+            .Returns(limit);
         _keys.CountActiveAsync(tenantId, Arg.Any<DateTime>(), default).Returns(1);
         var pat = new PersonalAccessToken
         {
@@ -466,7 +492,7 @@ public sealed class AccountFeatureQuotaTests
             default
         );
 
-        Assert.Equal(ErrorCodes.QuotaExceeded, result.Error.Code);
+        Assert.Equal(expected, result.Error.Code);
         await _locks.Received(1).AcquireAsync(
             $"credentials:issue:{tenantId:N}",
             Arg.Any<TimeSpan>(),

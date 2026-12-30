@@ -79,9 +79,10 @@ public sealed class ApiKeyEntitlementTests
     }
 
     [Theory]
+    [InlineData(-1)]
     [InlineData(-2)]
     [InlineData(int.MinValue)]
-    public async Task InvalidNegativeLimitStopsBeforeReadingOrIssuingAKey(int limit)
+    public async Task UnverifiedNegativeLimitStopsBeforeCountingOrIssuingAKey(int limit)
     {
         EnableIntegrations(limit, used: 0);
 

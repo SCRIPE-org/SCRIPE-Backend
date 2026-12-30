@@ -26,18 +26,7 @@ public sealed class TenantCredentialAdmission(IUnitOfWork unitOfWork) : IAsyncDi
         CancellationToken ct
     )
     {
-        if (features is null || tenantId == Guid.Empty)
-            return Unavailable();
-
-        var limit = await features.GetLimitAsync(tenantId, "Integrations.ApiKeys.MaxPerTenant", ct);
-        if (limit < -1)
-            return Unavailable();
-
-        // A counter may impose a narrower limit even when the edition has no cap.
-        if (limit == -1 && counters is null)
-            return null;
-
-        if (usage is null)
+        if (usage is null || tenantId == Guid.Empty)
             return Unavailable();
 
         _lease = await usage.AcquireAsync(tenantId, ct);
@@ -56,9 +45,23 @@ public sealed class TenantCredentialAdmission(IUnitOfWork unitOfWork) : IAsyncDi
         if (previousExpiryUtc > nowUtc)
             return null;
 
+        if (features is null)
+            return Unavailable();
+
+        // Re-read after waiting. A legacy negative result cannot distinguish an explicit
+        // unlimited grant from NoOp, an invalid value or an unavailable source.
+        var source = features as ITenantCredentialLimitSource;
+        int? resolved = source is null
+            ? await features.GetLimitAsync(tenantId, ITenantCredentialLimitSource.FeatureName, ct)
+            : await source.GetCredentialLimitAsync(tenantId, ct);
+        ct.ThrowIfCancellationRequested();
+        if (resolved is not int limit || limit < -1 || (limit == -1 && source is null))
+            return Unavailable();
+
         var snapshot = counters is null
             ? null
             : await counters.GetQuotaStatusAsync(tenantId, QuotaResourceTypes.ApiKey, ct);
+        ct.ThrowIfCancellationRequested();
         if (snapshot is { IsLookupFailure: true })
             return Unavailable();
 
@@ -93,6 +96,7 @@ public sealed class TenantCredentialAdmission(IUnitOfWork unitOfWork) : IAsyncDi
             return Exhausted(exhaustedCode);
 
         var active = await usage.ReadAsync(tenantId, nowUtc, ct);
+        ct.ThrowIfCancellationRequested();
         if (active is null)
             return Unavailable();
 

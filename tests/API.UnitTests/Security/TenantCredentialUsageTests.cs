@@ -1,7 +1,11 @@
+using System.Net;
+using System.Text;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.Features;
 using Core.Infrastructure.Locking;
+using Core.Infrastructure.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;
@@ -16,6 +20,70 @@ namespace API.UnitTests.Security;
 
 public sealed class TenantCredentialUsageTests
 {
+    [Theory]
+    [InlineData("0", "ApiKey.QuotaExceeded")]
+    [InlineData("2", null)]
+    [InlineData("-1", "ApiKey.QuotaUnavailable")]
+    [InlineData("-2", "ApiKey.QuotaUnavailable")]
+    [InlineData("null", "ApiKey.QuotaUnavailable")]
+    [InlineData("2147483648", "ApiKey.QuotaUnavailable")]
+    [InlineData("no-op", "ApiKey.QuotaUnavailable")]
+    [InlineData("invalid", "ApiKey.QuotaUnavailable")]
+    [InlineData("unreachable", "ApiKey.QuotaUnavailable")]
+    [InlineData("timeout", "ApiKey.QuotaUnavailable")]
+    [InlineData("rejected", "ApiKey.QuotaUnavailable")]
+    public async Task RemoteLimitsDistinguishAnExplicitZeroFromUnavailable(
+        string reply,
+        string? expected
+    )
+    {
+        var tenant = Guid.NewGuid();
+        var actor = Substitute.For<ICurrentUser>();
+        actor.TenantId.Returns(tenant);
+        var locks = new InMemoryDistributedLock(NullLogger<InMemoryDistributedLock>.Instance);
+        var keys = Substitute.For<IActiveApiKeyCountReader>();
+        var tokens = Substitute.For<IActivePersonalTokenCountReader>();
+        var usage = new TenantCredentialUsage(actor, keys, tokens, locks);
+        using var client = new HttpClient(new LimitTransport(reply))
+        {
+            BaseAddress = new Uri("https://entitlements.invalid/"),
+        };
+        IFeatureChecker features = reply == "no-op"
+            ? new NoOpFeatureChecker()
+            : new HttpFeatureChecker(client);
+        await using var admission = new TenantCredentialAdmission(Substitute.For<IUnitOfWork>());
+        var error = await admission.CheckAdditionalAsync(
+            tenant, features, usage, null, "ApiKey.QuotaExceeded", null, default
+        );
+
+        Assert.Equal(expected, error?.Code);
+        if (expected is not null)
+        {
+            Assert.Empty(keys.ReceivedCalls());
+            Assert.Empty(tokens.ReceivedCalls());
+        }
+    }
+
+    private sealed class LimitTransport(string reply) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            return reply switch
+            {
+                "rejected" => throw new Polly.RateLimiting.RateLimiterRejectedException(),
+                "timeout" => throw new TimeoutException(),
+                "unreachable" => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)),
+                _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(reply, Encoding.UTF8, "application/json"),
+                }),
+            };
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
