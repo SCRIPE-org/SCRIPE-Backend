@@ -11,7 +11,8 @@ namespace Integrations.Application.Tests.Commands;
 
 public sealed class ApiKeyEntitlementTests
 {
-    private readonly IActiveApiKeyCountReader _keyCount = Substitute.For<IActiveApiKeyCountReader>();
+    private readonly IActiveApiKeyCountReader _keyCount =
+        Substitute.For<IActiveApiKeyCountReader>();
     private readonly IActivePersonalTokenCountReader _tokenCount =
         Substitute.For<IActivePersonalTokenCountReader>();
     private readonly IQuotaCounterService _counters = Substitute.For<IQuotaCounterService>();
@@ -27,13 +28,16 @@ public sealed class ApiKeyEntitlementTests
         public ValueTask DisposeAsync()
         {
             Releases++;
-            return FailOnRelease ? ValueTask.FromException(new TimeoutException()) : ValueTask.CompletedTask;
+            return FailOnRelease
+                ? ValueTask.FromException(new TimeoutException())
+                : ValueTask.CompletedTask;
         }
     }
 
     public ApiKeyEntitlementTests()
     {
-        _locks.AcquireAsync(
+        _locks
+            .AcquireAsync(
                 $"credentials:issue:{_tenantId:N}",
                 Arg.Any<TimeSpan>(),
                 Arg.Any<TimeSpan>(),
@@ -41,6 +45,7 @@ public sealed class ApiKeyEntitlementTests
             )
             .Returns(_lease);
     }
+
     private readonly IFeatureChecker _features = Substitute.For<IFeatureChecker>();
     private readonly IRepository<ApiKey, Guid> _keys = Substitute.For<IRepository<ApiKey, Guid>>();
     private readonly IIntegrationsUnitOfWork _work = Substitute.For<IIntegrationsUnitOfWork>();
@@ -130,7 +135,10 @@ public sealed class ApiKeyEntitlementTests
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public async Task MissingSourceOrMismatchedTenantCannotCertifyCapacity(bool missing, bool mismatch)
+    public async Task MissingSourceOrMismatchedTenantCannotCertifyCapacity(
+        bool missing,
+        bool mismatch
+    )
     {
         EnableIntegrations(limit: 3, used: 0);
 
@@ -148,12 +156,16 @@ public sealed class ApiKeyEntitlementTests
     [InlineData(0, 2, 1, false)]
     [InlineData(1, 0, 0, false)]
     public async Task EnforcedUsageOverlapsActiveCountsButHoldsAndPoolLimitsStillApply(
-        int used, int reserved, int remaining, bool allowed
+        int used,
+        int reserved,
+        int remaining,
+        bool allowed
     )
     {
         EnableIntegrations(limit: 3, used: 1);
         _tokenCount.CountActiveAsync(_tenantId, Arg.Any<DateTime>(), default).Returns(1);
-        _counters.GetQuotaStatusAsync(_tenantId, QuotaResourceTypes.ApiKey, default)
+        _counters
+            .GetQuotaStatusAsync(_tenantId, QuotaResourceTypes.ApiKey, default)
             .Returns(new QuotaStatusSnapshot(true, used, reserved, 3, remaining));
 
         var result = await CreateAsync();
@@ -163,11 +175,71 @@ public sealed class ApiKeyEntitlementTests
             await AssertNoIssuanceAsync();
     }
 
+    private sealed class CountReadException : System.Data.Common.DbException { }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task CredentialReaderOutageStopsIssuanceAndReleasesLease(
+        bool personalTokenReader,
+        bool databaseFailure
+    )
+    {
+        EnableIntegrations(limit: 5, used: 1);
+        var failure = Task.FromException<int>(
+            databaseFailure ? new CountReadException() : new TimeoutException()
+        );
+        if (personalTokenReader)
+            _tokenCount.CountActiveAsync(_tenantId, Arg.Any<DateTime>(), default).Returns(failure);
+        else
+            _keyCount.CountActiveAsync(_tenantId, Arg.Any<DateTime>(), default).Returns(failure);
+
+        var result = await CreateAsync();
+
+        Assert.Equal(ErrorType.ServiceUnavailable, result.Error.Type);
+        Assert.Equal("ApiKey.QuotaUnavailable", result.Error.Code);
+        Assert.Equal(1, _lease.Releases);
+        await AssertNoIssuanceAsync();
+    }
+
+    [Fact]
+    public async Task CredentialReaderCancellationPropagatesAndReleasesLease()
+    {
+        EnableIntegrations(limit: 5, used: 1);
+        _tokenCount
+            .CountActiveAsync(_tenantId, Arg.Any<DateTime>(), default)
+            .Returns(Task.FromCanceled<int>(new CancellationToken(true)));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CreateAsync());
+
+        Assert.Equal(1, _lease.Releases);
+        await AssertNoIssuanceAsync();
+    }
+
+    [Fact]
+    public async Task UnexpectedCredentialReaderErrorPropagatesAndReleasesLease()
+    {
+        EnableIntegrations(limit: 5, used: 1);
+        var failure = new InvalidOperationException();
+        _keyCount
+            .CountActiveAsync(_tenantId, Arg.Any<DateTime>(), default)
+            .Returns(Task.FromException<int>(failure));
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateAsync());
+
+        Assert.Same(failure, thrown);
+        Assert.Equal(1, _lease.Releases);
+        await AssertNoIssuanceAsync();
+    }
+
     [Fact]
     public async Task CounterOutageDoesNotReportCapacityOrIssue()
     {
         EnableIntegrations(limit: 3, used: 0);
-        _counters.GetQuotaStatusAsync(_tenantId, QuotaResourceTypes.ApiKey, default)
+        _counters
+            .GetQuotaStatusAsync(_tenantId, QuotaResourceTypes.ApiKey, default)
             .Returns(new QuotaStatusSnapshot(true, 0, 0, 0, 0, IsLookupFailure: true));
 
         var result = await CreateAsync();
@@ -180,7 +252,8 @@ public sealed class ApiKeyEntitlementTests
     public async Task ExhaustedSharedPoolRejectsEvenWithTenantCapacity()
     {
         EnableIntegrations(limit: 5, used: 0);
-        _counters.GetQuotaStatusAsync(_tenantId, QuotaResourceTypes.ApiKey, default)
+        _counters
+            .GetQuotaStatusAsync(_tenantId, QuotaResourceTypes.ApiKey, default)
             .Returns(new QuotaStatusSnapshot(true, 0, 0, 5, 0, Guid.NewGuid(), 7, 7));
 
         var result = await CreateAsync();
@@ -194,7 +267,13 @@ public sealed class ApiKeyEntitlementTests
     {
         await using var admission = new TenantCredentialAdmission(_work);
         var denial = await admission.CheckAdditionalAsync(
-            _tenantId, null, null, _counters, "ApiKey.QuotaExceeded", null, default
+            _tenantId,
+            null,
+            null,
+            _counters,
+            "ApiKey.QuotaExceeded",
+            null,
+            default
         );
 
         Assert.Equal("ApiKey.QuotaUnavailable", denial?.Code);
@@ -204,7 +283,8 @@ public sealed class ApiKeyEntitlementTests
     public async Task LockTimeoutPreventsCountingAndIssuance()
     {
         EnableIntegrations(5, 0);
-        _locks.AcquireAsync(default!, default, default, default)
+        _locks
+            .AcquireAsync(default!, default, default, default)
             .ReturnsForAnyArgs(Task.FromException<IAsyncDisposable>(new TimeoutException()));
 
         var result = await CreateAsync();
@@ -220,7 +300,8 @@ public sealed class ApiKeyEntitlementTests
         EnableIntegrations(5, 4);
         _work.HasActiveTransaction.Returns(true);
         IAsyncDisposable? deferred = null;
-        _work.TryDeferDisposalUntilTransactionEnd(Arg.Do<IAsyncDisposable>(h => deferred = h))
+        _work
+            .TryDeferDisposalUntilTransactionEnd(Arg.Do<IAsyncDisposable>(h => deferred = h))
             .Returns(true);
 
         var result = await CreateAsync();
@@ -251,7 +332,9 @@ public sealed class ApiKeyEntitlementTests
     public async Task FailedSaveReleasesHandlerLeaseWithoutRetry()
     {
         EnableIntegrations(5, 4);
-        _work.SaveChangesAsync(default).Returns(Task.FromException<int>(new InvalidOperationException()));
+        _work
+            .SaveChangesAsync(default)
+            .Returns(Task.FromException<int>(new InvalidOperationException()));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => CreateAsync());
 
@@ -291,7 +374,8 @@ public sealed class ApiKeyEntitlementTests
     public async Task CancelledWaitNeverAcquiresOrIssues()
     {
         EnableIntegrations(5, 4);
-        _locks.AcquireAsync(default!, default, default, default)
+        _locks
+            .AcquireAsync(default!, default, default, default)
             .ReturnsForAnyArgs(Task.FromCanceled<IAsyncDisposable>(new CancellationToken(true)));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CreateAsync());
@@ -310,7 +394,10 @@ public sealed class ApiKeyEntitlementTests
         _keyCount.CountActiveAsync(_tenantId, Arg.Any<DateTime>(), default).Returns(used);
     }
 
-    private Task<Result<CreateApiKeyResult>> CreateAsync(bool missing = false, bool mismatch = false)
+    private Task<Result<CreateApiKeyResult>> CreateAsync(
+        bool missing = false,
+        bool mismatch = false
+    )
     {
         var user = Substitute.For<ICurrentUser>();
         user.TenantId.Returns(_tenantId);
@@ -329,7 +416,14 @@ public sealed class ApiKeyEntitlementTests
             missing ? null : _tokenCount,
             _locks
         );
-        var handler = new CreateApiKeyCommandHandler(_keys, _work, _ids, _features, usage, _counters);
+        var handler = new CreateApiKeyCommandHandler(
+            _keys,
+            _work,
+            _ids,
+            _features,
+            usage,
+            _counters
+        );
         var command = new CreateApiKeyCommand(_tenantId, "Reporting", "apikeys.view", 30);
         return gate.Handle(command, () => handler.Handle(command, default), default);
     }
@@ -339,7 +433,8 @@ public sealed class ApiKeyEntitlementTests
         await _features
             .Received(1)
             .GetLimitAsync(_tenantId, "Integrations.ApiKeys.MaxPerTenant", default);
-        await _keyCount.Received(countExpected ? 1 : 0)
+        await _keyCount
+            .Received(countExpected ? 1 : 0)
             .CountActiveAsync(_tenantId, Arg.Any<DateTime>(), default);
     }
 

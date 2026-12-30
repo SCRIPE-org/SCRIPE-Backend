@@ -83,7 +83,8 @@ public sealed class TenantCredentialAdmission(IUnitOfWork unitOfWork) : IAsyncDi
                     return Exhausted(exhaustedCode);
             }
             var localLimitReached =
-                snapshot.MaxLimit >= 0 && (long)snapshot.Used + snapshot.Reserved >= snapshot.MaxLimit;
+                snapshot.MaxLimit >= 0
+                && (long)snapshot.Used + snapshot.Reserved >= snapshot.MaxLimit;
             if (snapshot.RemainingSlots <= 0 && !localLimitReached)
                 return Exhausted(exhaustedCode);
 
@@ -95,7 +96,17 @@ public sealed class TenantCredentialAdmission(IUnitOfWork unitOfWork) : IAsyncDi
         if (reserved >= limit)
             return Exhausted(exhaustedCode);
 
-        var active = await usage.ReadAsync(tenantId, nowUtc, ct);
+        int? active;
+        try
+        {
+            active = await usage.ReadAsync(tenantId, nowUtc, ct);
+        }
+        catch (Exception ex) when (ex is System.Data.Common.DbException or TimeoutException)
+        {
+            ct.ThrowIfCancellationRequested();
+            return Unavailable();
+        }
+
         ct.ThrowIfCancellationRequested();
         if (active is null)
             return Unavailable();
@@ -107,5 +118,8 @@ public sealed class TenantCredentialAdmission(IUnitOfWork unitOfWork) : IAsyncDi
         Error.Validation(code, "The tenant API credential limit has been reached.");
 
     private static Error Unavailable() =>
-        Error.ServiceUnavailable("ApiKey.QuotaUnavailable", "The API key limit could not be verified.");
+        Error.ServiceUnavailable(
+            "ApiKey.QuotaUnavailable",
+            "The API key limit could not be verified."
+        );
 }
