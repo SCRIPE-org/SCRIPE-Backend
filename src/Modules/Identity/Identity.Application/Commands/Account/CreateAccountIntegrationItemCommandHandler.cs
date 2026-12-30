@@ -160,14 +160,16 @@ public sealed class CreateAccountIntegrationItemCommandHandler
             return scopeError!;
         }
 
+        await using var admission = new TenantCredentialAdmission(_unitOfWork);
         if (tenantId is Guid owner && owner != Guid.Empty)
         {
-            var denial = await TenantCredentialUsage.CheckAdditionalAsync(
+            var denial = await admission.CheckAdditionalAsync(
                 owner,
                 _featureChecker,
                 _usage,
                 _quotaCounterService,
                 ErrorCodes.QuotaExceeded,
+                previousExpiryUtc: null,
                 ct
             );
             if (denial is not null)

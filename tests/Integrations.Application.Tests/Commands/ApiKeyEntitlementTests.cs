@@ -16,6 +16,31 @@ public sealed class ApiKeyEntitlementTests
         Substitute.For<IActivePersonalTokenCountReader>();
     private readonly IQuotaCounterService _counters = Substitute.For<IQuotaCounterService>();
     private readonly Guid _tenantId = Guid.NewGuid();
+    private readonly IDistributedLock _locks = Substitute.For<IDistributedLock>();
+    private readonly TestLease _lease = new();
+
+    private sealed class TestLease : IAsyncDisposable
+    {
+        public bool FailOnRelease { get; set; }
+        public int Releases { get; private set; }
+
+        public ValueTask DisposeAsync()
+        {
+            Releases++;
+            return FailOnRelease ? ValueTask.FromException(new TimeoutException()) : ValueTask.CompletedTask;
+        }
+    }
+
+    public ApiKeyEntitlementTests()
+    {
+        _locks.AcquireAsync(
+                $"credentials:issue:{_tenantId:N}",
+                Arg.Any<TimeSpan>(),
+                Arg.Any<TimeSpan>(),
+                default
+            )
+            .Returns(_lease);
+    }
     private readonly IFeatureChecker _features = Substitute.For<IFeatureChecker>();
     private readonly IRepository<ApiKey, Guid> _keys = Substitute.For<IRepository<ApiKey, Guid>>();
     private readonly IIntegrationsUnitOfWork _work = Substitute.For<IIntegrationsUnitOfWork>();
@@ -166,11 +191,113 @@ public sealed class ApiKeyEntitlementTests
     [Fact]
     public async Task MissingFeatureAuthorityCannotGrantCapacity()
     {
-        var denial = await TenantCredentialUsage.CheckAdditionalAsync(
-            _tenantId, null, null, _counters, "ApiKey.QuotaExceeded", default
+        await using var admission = new TenantCredentialAdmission(_work);
+        var denial = await admission.CheckAdditionalAsync(
+            _tenantId, null, null, _counters, "ApiKey.QuotaExceeded", null, default
         );
 
         Assert.Equal("ApiKey.QuotaUnavailable", denial?.Code);
+    }
+
+    [Fact]
+    public async Task LockTimeoutPreventsCountingAndIssuance()
+    {
+        EnableIntegrations(5, 0);
+        _locks.AcquireAsync(default!, default, default, default)
+            .ReturnsForAnyArgs(Task.FromException<IAsyncDisposable>(new TimeoutException()));
+
+        var result = await CreateAsync();
+
+        Assert.Equal("ApiKey.QuotaUnavailable", result.Error.Code);
+        Assert.Empty(_keyCount.ReceivedCalls());
+        await AssertNoIssuanceAsync();
+    }
+
+    [Fact]
+    public async Task OuterTransactionOwnsTheLeasePastHandlerReturn()
+    {
+        EnableIntegrations(5, 4);
+        _work.HasActiveTransaction.Returns(true);
+        IAsyncDisposable? deferred = null;
+        _work.TryDeferDisposalUntilTransactionEnd(Arg.Do<IAsyncDisposable>(h => deferred = h))
+            .Returns(true);
+
+        var result = await CreateAsync();
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(deferred);
+        Assert.Equal(0, _lease.Releases);
+        await deferred.DisposeAsync();
+        Assert.Equal(1, _lease.Releases);
+    }
+
+    [Fact]
+    public async Task FailedTransactionEnlistmentReleasesWithoutIssuing()
+    {
+        EnableIntegrations(5, 4);
+        _work.HasActiveTransaction.Returns(true);
+        _work.TryDeferDisposalUntilTransactionEnd(Arg.Any<IAsyncDisposable>()).Returns(false);
+
+        var result = await CreateAsync();
+
+        Assert.Equal("ApiKey.QuotaUnavailable", result.Error.Code);
+        Assert.Equal(1, _lease.Releases);
+        Assert.Empty(_keyCount.ReceivedCalls());
+        await AssertNoIssuanceAsync();
+    }
+
+    [Fact]
+    public async Task FailedSaveReleasesHandlerLeaseWithoutRetry()
+    {
+        EnableIntegrations(5, 4);
+        _work.SaveChangesAsync(default).Returns(Task.FromException<int>(new InvalidOperationException()));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateAsync());
+
+        await _work.Received(1).SaveChangesAsync(default);
+        Assert.Equal(1, _lease.Releases);
+    }
+
+    [Fact]
+    public async Task ReleaseFailurePreservesTheOnlyIssuanceResponse()
+    {
+        EnableIntegrations(5, 4);
+        _lease.FailOnRelease = true;
+
+        var result = await CreateAsync();
+
+        Assert.True(result.IsSuccess);
+        Assert.False(string.IsNullOrWhiteSpace(result.Value.PlainTextKey));
+        await _work.Received(1).SaveChangesAsync(default);
+        Assert.Equal(1, _lease.Releases);
+    }
+
+    [Fact]
+    public async Task ReleaseFailurePreservesTheOriginalSaveError()
+    {
+        EnableIntegrations(5, 4);
+        _lease.FailOnRelease = true;
+        var failure = new InvalidOperationException();
+        _work.SaveChangesAsync(default).Returns(Task.FromException<int>(failure));
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateAsync());
+
+        Assert.Same(failure, thrown);
+        Assert.Equal(1, _lease.Releases);
+    }
+
+    [Fact]
+    public async Task CancelledWaitNeverAcquiresOrIssues()
+    {
+        EnableIntegrations(5, 4);
+        _locks.AcquireAsync(default!, default, default, default)
+            .ReturnsForAnyArgs(Task.FromCanceled<IAsyncDisposable>(new CancellationToken(true)));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CreateAsync());
+
+        Assert.Empty(_keyCount.ReceivedCalls());
+        Assert.Equal(0, _lease.Releases);
+        await AssertNoIssuanceAsync();
     }
 
     private void EnableIntegrations(int limit, int used)
@@ -195,7 +322,12 @@ public sealed class ApiKeyEntitlementTests
             Substitute.For<ILocalizer>()
         );
         var context = mismatch ? Substitute.For<ICurrentUser>() : user;
-        var usage = new TenantCredentialUsage(context, _keyCount, missing ? null : _tokenCount);
+        var usage = new TenantCredentialUsage(
+            context,
+            _keyCount,
+            missing ? null : _tokenCount,
+            _locks
+        );
         var handler = new CreateApiKeyCommandHandler(_keys, _work, _ids, _features, usage, _counters);
         var command = new CreateApiKeyCommand(_tenantId, "Reporting", "apikeys.view", 30);
         return gate.Handle(command, () => handler.Handle(command, default), default);

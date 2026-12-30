@@ -175,20 +175,20 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
         }
 
         // Extending an expired PAT adds one active credential. Editing an active one does not.
-        var nowUtc = DateTime.UtcNow;
+        await using var admission = new TenantCredentialAdmission(_unitOfWork);
         if (
             p.ExpiresInDays.HasValue
-            && pat.ExpiresAtUtc <= nowUtc
             && tenantId is Guid owner
             && owner != Guid.Empty
         )
         {
-            var denial = await TenantCredentialUsage.CheckAdditionalAsync(
+            var denial = await admission.CheckAdditionalAsync(
                 owner,
                 _featureChecker,
                 _usage,
                 _counters,
                 ErrorCodes.QuotaExceeded,
+                pat.ExpiresAtUtc,
                 ct
             );
             if (denial is not null)
@@ -202,7 +202,7 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
             ? pat.AllowedCidrsJson
             : (allowedCidrs.Count > 0 ? JsonSerializer.Serialize(allowedCidrs) : null);
         if (p.ExpiresInDays is int days)
-            pat.ExpiresAtUtc = nowUtc.AddDays(Math.Clamp(days, 1, 365));
+            pat.ExpiresAtUtc = DateTime.UtcNow.AddDays(Math.Clamp(days, 1, 365));
 
         pat.AdvanceRowVersion();
         await _unitOfWork.SaveChangesAsync(ct);

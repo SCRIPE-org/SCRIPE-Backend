@@ -92,12 +92,14 @@ public sealed class CreateApiKeyCommandHandler
         CancellationToken ct
     )
     {
-        var denial = await TenantCredentialUsage.CheckAdditionalAsync(
+        await using var admission = new TenantCredentialAdmission(_unitOfWork);
+        var denial = await admission.CheckAdditionalAsync(
             request.TenantId,
             _featureChecker,
             _usage,
             _counters,
             "ApiKey.QuotaExceeded",
+            previousExpiryUtc: null,
             ct
         );
         if (denial is not null)

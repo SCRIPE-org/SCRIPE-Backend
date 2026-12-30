@@ -11,6 +11,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.Locking;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
@@ -1218,6 +1219,49 @@ public sealed class ApiKeyLifecycleTests
         response.Contains(credential.PlainTextKey, StringComparison.Ordinal).Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(3, 2)]
+    [InlineData(4, 1)]
+    public async Task ConcurrentIssuersRecountAfterAnInFlightWrite(int existing, int expected)
+    {
+        var tenantId = Guid.NewGuid();
+        await using var services = BuildProvider(tenantId);
+        var features = services.GetRequiredService<IFeatureChecker>();
+        features.GetLimitAsync(tenantId, "Integrations.ApiKeys.MaxPerTenant", default).Returns(5);
+        var tokens = services.GetRequiredService<IActivePersonalTokenCountReader>();
+        var counted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        tokens.CountActiveAsync(tenantId, Arg.Any<DateTime>(), default).Returns(_ =>
+        {
+            if (Interlocked.Increment(ref calls) != 1)
+                return Task.FromResult(existing);
+            counted.SetResult();
+            return resume.Task;
+        });
+
+        async Task<Result<CreateApiKeyResult>> IssueAsync(string name)
+        {
+            await using var scope = services.CreateAsyncScope();
+            var handler = ActivatorUtilities.CreateInstance<CreateApiKeyCommandHandler>(
+                scope.ServiceProvider
+            );
+            return await handler.Handle(new CreateApiKeyCommand(tenantId, name, "apikeys.view", 1), default);
+        }
+
+        var first = IssueAsync("First");
+        await counted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var second = IssueAsync("Second");
+        resume.SetResult(existing);
+        var results = await Task.WhenAll(first, second);
+
+        Assert.Equal(expected, results.Count(r => r.IsSuccess));
+        Assert.All(results.Where(r => r.IsFailure), r => Assert.Equal("ApiKey.QuotaExceeded", r.Error.Code));
+        await using var verify = services.CreateAsyncScope();
+        var db = verify.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+        Assert.Equal(5, existing + await db.ApiKeys.CountAsync(k => k.TenantId == tenantId));
+    }
+
     private static ServiceProvider BuildProvider(
         Guid tenantId,
         Guid? creatorId = null,
@@ -1253,6 +1297,7 @@ public sealed class ApiKeyLifecycleTests
         services.AddSingleton(ids);
         services.AddSingleton(features);
         services.AddSingleton(actor);
+        services.AddSingleton<IDistributedLock, InMemoryDistributedLock>();
         services.AddScoped<TenantCredentialUsage>();
         services.AddSingleton(Substitute.For<IActivePersonalTokenCountReader>());
         services.AddSingleton(Substitute.For<ICacheService>());

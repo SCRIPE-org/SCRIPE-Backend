@@ -1,5 +1,8 @@
 using Core.Application.Abstractions;
+using Core.Domain.Abstractions;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.Locking;
+using Microsoft.Extensions.Logging.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Services;
@@ -13,6 +16,60 @@ namespace API.UnitTests.Security;
 
 public sealed class TenantCredentialUsageTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OtherTenantsProceedWhileAPersonalTokenWaitsForKeyCommitOrRollback(bool commit)
+    {
+        var tenant = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var locks = new InMemoryDistributedLock(NullLogger<InMemoryDistributedLock>.Instance);
+        var keys = Substitute.For<IActiveApiKeyCountReader>();
+        var tokens = Substitute.For<IActivePersonalTokenCountReader>();
+        var features = Substitute.For<IFeatureChecker>();
+        features.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), default).Returns(1);
+        var outer = Substitute.For<IUnitOfWork>();
+        outer.HasActiveTransaction.Returns(true);
+        IAsyncDisposable? pending = null;
+        outer.TryDeferDisposalUntilTransactionEnd(Arg.Do<IAsyncDisposable>(h => pending = h))
+            .Returns(true);
+
+        async Task<string?> EnterAsync(Guid id, IUnitOfWork work, bool extending)
+        {
+            var actor = Substitute.For<ICurrentUser>();
+            actor.TenantId.Returns(id);
+            var usage = new TenantCredentialUsage(actor, keys, tokens, locks);
+            await using var admission = new TenantCredentialAdmission(work);
+            var error = await admission.CheckAdditionalAsync(
+                id,
+                features,
+                usage,
+                null,
+                "full",
+                extending ? DateTime.UtcNow.AddMinutes(-1) : null,
+                default
+            );
+            return error?.Code;
+        }
+
+        Assert.Null(await EnterAsync(tenant, outer, false));
+        Assert.NotNull(pending);
+        var extension = EnterAsync(tenant, Substitute.For<IUnitOfWork>(), true);
+        try
+        {
+            Assert.False(extension.IsCompleted);
+            Assert.Null(await EnterAsync(other, Substitute.For<IUnitOfWork>(), false));
+            if (commit)
+                keys.CountActiveAsync(tenant, Arg.Any<DateTime>(), default).Returns(1);
+        }
+        finally
+        {
+            await pending.DisposeAsync();
+        }
+
+        Assert.Equal(commit ? "full" : null, await extension);
+    }
+
     [Fact]
     public async Task OnlyLiveCredentialsInTheCurrentTenantCountAcrossOwnersAndStores()
     {
