@@ -89,6 +89,8 @@ public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCom
             return Result.Failure(Error.NotFound("API key not found."));
         if (key.IsRevoked)
             return Result.Failure(Error.Validation("Cannot update a revoked API key."));
+        if (key.IsExpired)
+            return Result.Failure(Error.Validation("Cannot update an expired API key."));
 
         // Track scope changes
         if (request.Scopes != null && request.Scopes != key.Scopes)

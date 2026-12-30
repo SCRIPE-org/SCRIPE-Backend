@@ -58,7 +58,10 @@ public class ApiKey : AuditableEntity<Guid>
     public string? IpWhitelist { get; set; } // Comma-separated IPs/CIDRs; null = allow all
 
     // --- Computed ---
-    public bool IsExpired => ExpiresAt.HasValue && ExpiresAt.Value < DateTime.UtcNow;
+    public bool IsExpired => IsExpiredAt(DateTime.UtcNow);
+
+    /// <summary>The credential is usable only before its UTC deadline, if one was set.</summary>
+    public bool IsExpiredAt(DateTime utcNow) => ExpiresAt.HasValue && ExpiresAt.Value <= utcNow;
     public bool IsRevoked => RevokedAt.HasValue;
 
     /// <summary>

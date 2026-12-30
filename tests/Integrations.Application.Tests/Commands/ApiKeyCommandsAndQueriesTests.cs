@@ -248,6 +248,77 @@ public sealed class ApiKeyCommandsAndQueriesTests
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    [InlineData(1, true)]
+    public void ExpiryIncludesTheUtcDeadline(long offsetTicks, bool expired)
+    {
+        var deadline = new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var key = new ApiKey { ExpiresAt = deadline };
+        var instant = deadline.AddTicks(offsetTicks);
+
+        key.IsExpiredAt(instant).Should().Be(expired);
+        key.ExpiresAt = null;
+        key.IsExpiredAt(instant).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(false, false, ErrorType.Validation)]
+    [InlineData(true, false, ErrorType.Validation)]
+    [InlineData(true, true, ErrorType.NotFound)]
+    public async Task ExpiredKeyRejectsEditsBeforeChangingSettingsOrScopeHistory(
+        bool editScopes,
+        bool foreignTenant,
+        ErrorType expectedError
+    )
+    {
+        var key = new ApiKey
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            Name = "Reporting",
+            ExpiresAt = DateTime.UtcNow.AddMinutes(-1),
+            Scopes = "apikeys.view,webhooks.view",
+            IpWhitelist = "192.0.2.1",
+            RateLimitPerMinute = 50,
+        };
+        _apiKeyRepo.GetByIdAsync(key.Id, Arg.Any<CancellationToken>()).Returns(key);
+        var handler = new UpdateApiKeyCommandHandler(
+            _apiKeyRepo,
+            _scopeLogRepo,
+            _unitOfWork,
+            _idEncryption
+        );
+        var command = new UpdateApiKeyCommand(
+            key.Id.ToString(),
+            foreignTenant ? Guid.NewGuid() : key.TenantId,
+            Name: "Renamed",
+            Description: null,
+            Scopes: editScopes ? "webhooks.view" : null,
+            RateLimitPerMinute: 60,
+            BurstAllowancePercent: null,
+            MonthlyQuota: null,
+            QuotaResetDay: null,
+            AlertThresholdPercent: null,
+            IpWhitelist: "192.0.2.2",
+            ChangedByUserId: Guid.NewGuid().ToString(),
+            ChangedByUserName: "Editor"
+        );
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(expectedError);
+        key.Name.Should().Be("Reporting");
+        key.Scopes.Should().Be("apikeys.view,webhooks.view");
+        key.RateLimitPerMinute.Should().Be(50);
+        key.IpWhitelist.Should().Be("192.0.2.1");
+        _scopeLogRepo.ReceivedCalls().Should().BeEmpty();
+        _unitOfWork.ReceivedCalls().Should().BeEmpty();
+    }
+
+
     [Fact]
     public async Task Handle_UpdateApiKey_ShouldLeaveIpWhitelistUntouched_WhenOmittedFromRequest()
     {
