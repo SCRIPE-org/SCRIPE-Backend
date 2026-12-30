@@ -38,17 +38,21 @@ public sealed class ApiKeyLifecycleTests
     [InlineData(0, 2, false, 3, "X-RateLimit-Limit")]
     [InlineData(0, 2, true, 3, "X-RateLimit-Limit")]
     [InlineData(0, null, false, 0, "X-RateLimit-Limit")]
+    [InlineData(100, 2, false, 3, "X-Quota-Limit", 15, 1382401)]
+    [InlineData(0, 2, false, 3, "X-RateLimit-Limit", 15, 1)]
     public async Task BlockedAttemptCountsOnceAgainstConfiguredMonthlyQuota(
         int minuteLimit,
         int? quota,
         bool warm,
         int expected,
-        string limitHeader
+        string limitHeader,
+        int day = 31,
+        int retrySeconds = 1
     )
     {
         var tenantId = Guid.NewGuid();
-        // One quarter second before rollover. Both kinds of 429 must advertise a positive wait.
-        var now = new DateTime(2025, 12, 31, 23, 59, 59, 750, DateTimeKind.Utc);
+        // The UTC minute and quota reset coincide only on the last day.
+        var now = new DateTime(2025, 12, day, 23, 59, 59, 750, DateTimeKind.Utc);
         var clock = Substitute.For<TimeProvider>();
         clock.GetUtcNow().Returns(new DateTimeOffset(now));
         await using var services = BuildProvider(tenantId, configure: s => s.AddSingleton(clock));
@@ -59,13 +63,21 @@ public sealed class ApiKeyLifecycleTests
         key.RateLimitPerMinute = minuteLimit;
         key.MonthlyQuota = quota;
         key.ExpiresAt = now.AddDays(1);
-        foreach (var at in new[] { now, now, now.AddMonths(-1) })
+        // Pre-auth reads ignore query filters. A mismatched tenant must still be excluded.
+        var otherTenant = Guid.NewGuid();
+        foreach (var (owner, at) in new[]
+        {
+            (tenantId, now),
+            (tenantId, now),
+            (tenantId, now.AddMonths(-1)),
+            (otherTenant, now),
+        })
         {
             db.ApiKeyUsageLogs.Add(new ApiKeyUsageLog
             {
                 Id = Guid.NewGuid(),
                 ApiKeyId = key.Id,
-                TenantId = tenantId,
+                TenantId = owner,
                 RequestedAt = at,
                 StatusCode = 200,
                 Method = "GET",
@@ -99,7 +111,9 @@ public sealed class ApiKeyLifecycleTests
 
         context.Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
         context.Response.Headers.ContainsKey(limitHeader).Should().BeTrue();
-        context.Response.Headers.RetryAfter.ToString().Should().Be("1");
+        context.Response.Headers.RetryAfter.ToString()
+            .Should()
+            .Be(retrySeconds.ToString(CultureInfo.InvariantCulture));
         counters.GetValueOrDefault(month, "0")
             .Should()
             .Be(expected.ToString(CultureInfo.InvariantCulture));
