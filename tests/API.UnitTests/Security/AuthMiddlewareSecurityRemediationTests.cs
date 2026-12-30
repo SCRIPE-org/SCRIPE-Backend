@@ -797,6 +797,10 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         var elevation = Substitute.For<IRlsElevationScope>();
         var keyLookup = Substitute.For<IDisposable>();
         var creatorLookup = Substitute.For<IDisposable>();
+        var dispatchLookup = Substitute.For<IDisposable>();
+        elevation
+            .Begin(RlsElevationReason.PreAuthLookup, "ApiKeyUsageMiddleware.VerifyDispatchGrant")
+            .Returns(dispatchLookup);
         var permissionLookup = Substitute.For<IDisposable>();
         elevation
             .Begin(RlsElevationReason.PreAuthLookup, "ApiKeyUsageMiddleware.ResolveApiKeyByHash")
@@ -834,6 +838,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             var middleware = new ApiKeyUsageMiddleware(
                 ctx =>
                 {
+                    dispatchLookup.Received(1).Dispose();
                     ctx.Response.StatusCode = StatusCodes.Status200OK;
                     return Task.CompletedTask;
                 },
@@ -862,6 +867,9 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                     RlsElevationReason.PreAuthLookup,
                     "ApiKeyUsageMiddleware.ResolvePlatformOnlyPermissions"
                 );
+            elevation
+                .Received(1)
+                .Begin(RlsElevationReason.PreAuthLookup, "ApiKeyUsageMiddleware.VerifyDispatchGrant");
             keyLookup.Received(1).Dispose();
             creatorLookup.Received(1).Dispose();
             permissionLookup.Received(1).Dispose();
