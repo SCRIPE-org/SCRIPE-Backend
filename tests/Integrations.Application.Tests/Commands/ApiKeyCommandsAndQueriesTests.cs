@@ -177,7 +177,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
     }
 
     [Fact]
-    public async Task Handle_UpdateApiKey_ShouldModifyFieldsAndLogScopeChange_WhenScopesAreDifferent()
+    public async Task Handle_UpdateApiKey_ShouldModifyFieldsAndLogScopeChange_WhenScopesAreNarrowed()
     {
         // Arrange
         var keyId = Guid.NewGuid();
@@ -187,7 +187,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
             Id = keyId,
             TenantId = tenantId,
             Name = "Old Name",
-            Scopes = "apikeys.view",
+            Scopes = "apikeys.view,apikeys.create",
             Prefix = "prefix",
             KeyHash = "hash",
         };
@@ -199,7 +199,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
             tenantId,
             "New Name",
             "New Desc",
-            "apikeys.view,apikeys.create",
+            "apikeys.view",
             200,
             15,
             5000,
@@ -224,7 +224,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
         result.IsSuccess.Should().BeTrue();
         existingKey.Name.Should().Be("New Name");
         existingKey.Description.Should().Be("New Desc");
-        existingKey.Scopes.Should().Be("apikeys.view,apikeys.create");
+        existingKey.Scopes.Should().Be("apikeys.view");
         existingKey.RateLimitPerMinute.Should().Be(200);
         existingKey.BurstAllowancePercent.Should().Be(15);
         existingKey.MonthlyQuota.Should().Be(5000);
@@ -237,8 +237,8 @@ public sealed class ApiKeyCommandsAndQueriesTests
             .AddAsync(
                 Arg.Is<ApiKeyScopeChangeLog>(l =>
                     l.ApiKeyId == keyId
-                    && l.PreviousScopes == "apikeys.view"
-                    && l.NewScopes == "apikeys.view,apikeys.create"
+                    && l.PreviousScopes == "apikeys.view,apikeys.create"
+                    && l.NewScopes == "apikeys.view"
                     && l.ChangedByUserId == "user-123"
                     && l.ChangedByUserName == "User Name"
                 ),

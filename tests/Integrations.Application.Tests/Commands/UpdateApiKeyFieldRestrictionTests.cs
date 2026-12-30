@@ -133,17 +133,61 @@ public sealed class UpdateApiKeyFieldRestrictionTests
             CancellationToken.None
         );
 
+    [Theory]
+    [InlineData("apikeys.view", "apikeys.view,apikeys.create")]
+    [InlineData("apikeys.view", "apikeys.delete")]
+    [InlineData("apikeys.view,apikeys.create", " APIKEYS.VIEW, apikeys.delete ")]
+    [InlineData("apikeys.view", "apikeys.view, *")]
+    [InlineData("apikeys.view", "apikeys.*")]
+    [InlineData("", "apikeys.view")]
+    [InlineData("*", "apikeys.view")]
+    public async Task OrdinaryEditsRejectNewScopesBeforeAnyMutation(string stored, string proposed)
+    {
+        SetRestrictedFields("integrations");
+        _entity.Scopes = stored;
+        var command = WithTenant(
+            BaseCommand(name: "Renamed", scopes: proposed, ipWhitelist: "198.51.100.5")
+        );
+
+        var result = await RunThroughBehavior(command);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+        _entity.Name.Should().Be(OriginalName);
+        _entity.IpWhitelist.Should().Be(OriginalIpWhitelist);
+        _entity.Scopes.Should().Be(stored);
+        _scopeLogRepo.ReceivedCalls().Should().BeEmpty();
+        _unitOfWork.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("APIKEYS.VIEW")]
+    [InlineData(" apikeys.create, apikeys.view ")]
+    public async Task OrdinaryEditsAllowOnlyExistingScopesOrClearAll(string proposed)
+    {
+        SetRestrictedFields("integrations");
+        _entity.Scopes = " apikeys.view,APIKEYS.CREATE ";
+
+        var result = await RunThroughBehavior(WithTenant(BaseCommand(scopes: proposed)));
+
+        result.IsSuccess.Should().BeTrue();
+        _entity.Scopes.Should().Be(proposed);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
     // (b) Name/Description/Scopes/IpWhitelist NOT restricted, real values sent -> succeeds.
     [Fact]
     public async Task Handle_NoFieldsRestricted_RealValuesSent_UpdatesAllFields()
     {
         SetRestrictedFields("integrations"); // nothing restricted
+        _entity.Scopes = "apikeys.view,apikeys.create";
 
         var command = WithTenant(
             BaseCommand(
                 name: "New Name",
                 description: "New description",
-                scopes: "apikeys.view,apikeys.create",
+                scopes: "apikeys.view",
                 ipWhitelist: "198.51.100.5"
             )
         );
@@ -153,7 +197,7 @@ public sealed class UpdateApiKeyFieldRestrictionTests
         result.IsSuccess.Should().BeTrue();
         _entity.Name.Should().Be("New Name");
         _entity.Description.Should().Be("New description");
-        _entity.Scopes.Should().Be("apikeys.view,apikeys.create");
+        _entity.Scopes.Should().Be("apikeys.view");
         _entity.IpWhitelist.Should().Be("198.51.100.5");
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }

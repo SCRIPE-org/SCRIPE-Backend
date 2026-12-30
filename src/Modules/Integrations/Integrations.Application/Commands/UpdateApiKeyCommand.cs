@@ -95,6 +95,17 @@ public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCom
         // Track scope changes
         if (request.Scopes != null && request.Scopes != key.Scopes)
         {
+            // An ordinary edit carries no renewed consent. Compare the whole request
+            // before mutating any field, even when it also removes permissions.
+            const StringSplitOptions options =
+                StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries;
+            var granted = key.Scopes.Split(',', options).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var code in request.Scopes.Split(',', options))
+            {
+                if (!granted.Contains(code))
+                    return Result.Failure(Error.Forbidden());
+            }
+
             var changeLog = new ApiKeyScopeChangeLog
             {
                 Id = Guid.NewGuid(),
