@@ -90,7 +90,7 @@
       Include="OpenTelemetry.Exporter.Prometheus.AspNetCore"
       Version="1.11.2-beta.1"
     />
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.18.0" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.18.0" />
     <PackageVersion
       Include="OpenTelemetry.Instrumentation.EntityFrameworkCore"
