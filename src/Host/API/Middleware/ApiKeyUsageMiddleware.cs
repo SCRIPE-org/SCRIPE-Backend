@@ -33,12 +33,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var apiKeyHeader = values.Count == 1 ? values[0] : null;
         if (string.IsNullOrWhiteSpace(apiKeyHeader))
         {
-            await WriteErrorResponseAsync(
-                context,
-                StatusCodes.Status401Unauthorized,
-                "Unauthorized",
-                "Invalid, expired, or revoked API key."
-            );
+            await RejectInvalidKeyAsync(context);
             return;
         }
 
@@ -81,14 +76,10 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                 .FirstOrDefaultAsync(k => k.KeyHash == keyHash && !k.IsDeleted);
         }
 
-        if (apiKey == null || !apiKey.IsCurrentlyActive)
+        var clock = services.GetService<TimeProvider>() ?? TimeProvider.System;
+        if (apiKey == null || apiKey.IsRevoked || apiKey.IsExpiredAt(clock.GetUtcNow().UtcDateTime))
         {
-            await WriteErrorResponseAsync(
-                context,
-                StatusCodes.Status401Unauthorized,
-                "Unauthorized",
-                "Invalid, expired, or revoked API key."
-            );
+            await RejectInvalidKeyAsync(context);
             return;
         }
 
@@ -339,6 +330,13 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             )
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+        // Permission resolution may have crossed the deadline since the initial lookup.
+        if (apiKey.IsExpiredAt(clock.GetUtcNow().UtcDateTime))
+        {
+            await RejectInvalidKeyAsync(context);
+            return;
+        }
 
         // --- Authenticate the Request ---
         var claims = new List<Claim>
@@ -790,6 +788,14 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             null
         );
     }
+
+    private static Task RejectInvalidKeyAsync(HttpContext context) =>
+        WriteErrorResponseAsync(
+            context,
+            StatusCodes.Status401Unauthorized,
+            "Unauthorized",
+            "Invalid, expired, or revoked API key."
+        );
 
     private static async Task WriteErrorResponseAsync(
         HttpContext context,

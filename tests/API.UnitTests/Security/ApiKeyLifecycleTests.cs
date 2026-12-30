@@ -530,6 +530,80 @@ public sealed class ApiKeyLifecycleTests
     }
 
     [Fact]
+    public async Task ExpiryAtLookupStopsBeforeCountersAndPermissions()
+    {
+        var tenantId = Guid.NewGuid();
+        var clock = Substitute.For<TimeProvider>();
+        await using var services = BuildProvider(tenantId, Guid.NewGuid(), s => s.AddSingleton(clock));
+        var credential = await CreateRestrictedKeyAsync(services, tenantId);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+        var key = await db.ApiKeys.AsNoTracking().SingleAsync();
+        clock.GetUtcNow().Returns(new DateTimeOffset(key.ExpiresAt!.Value));
+
+        await VerifyDenialAsync(services, credential, StatusCodes.Status401Unauthorized, "192.0.2.1");
+        var permissions = services.GetRequiredService<IUserPermissionCache>();
+        await permissions.DidNotReceiveWithAnyArgs().GetPermissionsAsync(default);
+    }
+
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    public async Task ExpiryIsCheckedAfterPermissionResolution(int ticksFromExpiry, bool allowed)
+    {
+        var tenantId = Guid.NewGuid();
+        var creatorId = Guid.NewGuid();
+        var clock = Substitute.For<TimeProvider>();
+        await using var services = BuildProvider(tenantId, creatorId, s => s.AddSingleton(clock));
+        var credential = await CreateRestrictedKeyAsync(services, tenantId);
+        await using var scope = services.CreateAsyncScope();
+        var provider = scope.ServiceProvider;
+        var db = provider.GetRequiredService<IntegrationsDbContext>();
+        var key = await db.ApiKeys.AsNoTracking().SingleAsync();
+        var deadline = new DateTimeOffset(key.ExpiresAt!.Value);
+        var now = deadline.AddSeconds(-1);
+        clock.GetUtcNow().Returns(_ => now);
+        var permissions = provider.GetRequiredService<IUserPermissionCache>();
+        permissions
+            .GetPermissionsAsync(creatorId, Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string> { "apikeys.view" });
+        permissions
+            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                now = deadline.AddTicks(ticksFromExpiry);
+                return new HashSet<string>();
+            });
+
+        var context = CreateRequest(provider, credential);
+        using var body = new MemoryStream();
+        context.Response.Body = body;
+        // Stop at dispatch, before the background usage writer starts.
+        var stop = new OperationCanceledException();
+        var middleware = new ApiKeyUsageMiddleware(_ => Task.FromException(stop), services);
+        var reached = await Record.ExceptionAsync(() => middleware.InvokeAsync(context));
+
+        now.Should().Be(deadline.AddTicks(ticksFromExpiry));
+        if (allowed)
+        {
+            ReferenceEquals(reached, stop).Should().BeTrue();
+            context.User.Identity!.IsAuthenticated.Should().BeTrue();
+            return;
+        }
+
+        reached.Should().BeNull();
+        permissions.DidNotReceiveWithAnyArgs().PrimeCache(default, default!, default!);
+        context.User.Identity!.IsAuthenticated.Should().BeFalse();
+        context.Response.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
+        body.Position = 0;
+        using var reader = new StreamReader(body);
+        var response = await reader.ReadToEndAsync();
+        response.Should().NotBeEmpty();
+        response.Contains(credential.PlainTextKey, StringComparison.Ordinal).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ExpiredKeyStopsBeforePermissionLookupAfterPreviousDispatch()
     {
         var tenantId = Guid.NewGuid();
