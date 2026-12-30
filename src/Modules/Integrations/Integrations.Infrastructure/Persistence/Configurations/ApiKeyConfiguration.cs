@@ -15,7 +15,7 @@ public class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
 
         builder.Property(x => x.Name).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Prefix).HasMaxLength(10).IsRequired();
-        builder.Property(x => x.Scopes).HasMaxLength(2000).IsRequired();
+        builder.Property(x => x.Scopes).HasMaxLength(2000).IsRequired().IsConcurrencyToken();
 
         builder.Property(x => x.Description).HasMaxLength(500);
         builder.Property(x => x.LastUsedFromIp).HasMaxLength(50);
@@ -24,7 +24,7 @@ public class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
         builder.Property(x => x.IpWhitelist);
 
         // Compare the credential loaded by the caller, including its retirement state.
-        // A rotation changes the hash. Usage updates leave all three tokens intact.
+        // Comparing the original scopes also prevents stale edits from restoring a removed grant.
         builder.Property(x => x.KeyHash).IsConcurrencyToken();
         builder.Property(x => x.RevokedAt).IsConcurrencyToken();
         builder.Property(x => x.IsDeleted).IsConcurrencyToken();

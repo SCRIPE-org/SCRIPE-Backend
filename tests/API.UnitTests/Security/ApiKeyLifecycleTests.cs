@@ -305,6 +305,58 @@ public sealed class ApiKeyLifecycleTests
     }
 
     [Fact]
+    public async Task ConcurrentNarrowingCannotRestoreARemovedScope()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var services = BuildCreatorHost(tenantId, CreateKeyReader(tenantId));
+        const string initial = "apikeys.view,webhooks.view";
+        var original = await CreateRestrictedKeyAsync(services, tenantId, initial);
+        var change = new UpdateApiKeyCommand(
+            original.Id,
+            tenantId,
+            Name: null,
+            Description: null,
+            Scopes: "webhooks.view",
+            RateLimitPerMinute: null,
+            BurstAllowancePercent: null,
+            MonthlyQuota: null,
+            QuotaResetDay: null,
+            AlertThresholdPercent: null,
+            IpWhitelist: null,
+            ChangedByUserId: Guid.NewGuid().ToString(),
+            ChangedByUserName: "Scope editor"
+        );
+
+        // Both edits are valid subsets of the initially loaded grant, but not of each other.
+        await using var stale = services.CreateAsyncScope();
+        var provider = stale.ServiceProvider;
+        var unit = provider.GetRequiredService<IIntegrationsUnitOfWork>();
+        var boundary = Substitute.For<IIntegrationsUnitOfWork>();
+        boundary
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                var ct = call.Arg<CancellationToken>();
+                await using var other = services.CreateAsyncScope();
+                var update = ActivatorUtilities.CreateInstance<UpdateApiKeyCommandHandler>(
+                    other.ServiceProvider
+                );
+                var committed = await update.Handle(change with { Scopes = "apikeys.view" }, ct);
+                committed.IsSuccess.Should().BeTrue();
+                return await unit.SaveChangesAsync(ct);
+            });
+
+        var result = await SendAtSaveBoundaryAsync(provider, boundary, change);
+        await boundary.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        VerifyConcurrencyConflict(result);
+
+        await using var check = services.CreateAsyncScope();
+        var db = check.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+        var scopes = await db.ApiKeys.AsNoTracking().Select(key => key.Scopes).SingleAsync();
+        scopes.Should().Be("apikeys.view");
+    }
+
+    [Fact]
     public async Task RotationCommittedBeforeMetadataSaveRejectsStaleEdit()
     {
         var tenantId = Guid.NewGuid();
