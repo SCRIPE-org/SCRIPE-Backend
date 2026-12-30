@@ -643,6 +643,142 @@ public sealed class ApiKeyCommandsAndQueriesTests
         result.Value.CurrentMinuteHits.Should().Be(1500);
     }
 
+    public static TheoryData<string, string> InvalidUsageCounters()
+    {
+        var cases = new TheoryData<string, string>();
+        foreach (var counter in new[] { "month", "minute", "total", "success", "failure", "blocked" })
+        foreach (var invalid in new[] { "", "invalid", "9223372036854775808", "-1" })
+            cases.Add(counter, invalid);
+        return cases;
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidUsageCounters))]
+    public async Task GetApiKeyStatsQueryRecoversOnlyTheInvalidCounter(string counter, string invalid)
+    {
+        var key = new ApiKey
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            MonthlyQuota = 100,
+            RateLimitPerMinute = 20,
+            TotalHits = 100,
+            TotalSuccessHits = 80,
+            TotalFailureHits = 20,
+        };
+        _apiKeyReadRepo.GetByIdWithDailyStatsAsync(key.Id).Returns(key);
+        DateTime start = default;
+        DateTime end = default;
+        _apiKeyReadRepo
+            .CountUsageInRangeAsync(
+                key.Id,
+                Arg.Do<DateTime>(value => start = value),
+                Arg.Do<DateTime>(value => end = value)
+            )
+            .Returns(25L);
+        _apiKeyReadRepo.CountBlockedUsageAsync(key.Id).Returns(6L);
+        var cached = new Dictionary<string, string>
+        {
+            ["month"] = "50",
+            ["minute"] = "5",
+            ["total"] = "200",
+            ["success"] = "100",
+            ["failure"] = "100",
+            ["blocked"] = "12",
+        };
+        cached[counter] = invalid;
+        _cache
+            .GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var name = call.Arg<string>();
+                if (name.StartsWith($"quota:apikey:{key.Id}:", StringComparison.Ordinal))
+                    return cached["month"];
+                if (name.StartsWith($"ratelimit:apikey:{key.Id}:", StringComparison.Ordinal))
+                    return cached["minute"];
+                return cached[name.Split(':')[^1]];
+            });
+        var handler = new GetApiKeyStatsQueryHandler(_apiKeyReadRepo, _cache, _idEncryption);
+        var query = new GetApiKeyStatsQuery(key.Id.ToString(), key.TenantId);
+
+        var before = DateTime.UtcNow;
+        var result = await handler.Handle(query, CancellationToken.None);
+        var after = DateTime.UtcNow;
+
+        result.IsSuccess.Should().BeTrue();
+        var stats = result.Value;
+        stats.CurrentMonthHits.Should().Be(counter == "month" ? 25L : 50L);
+        stats.MonthlyQuotaUsedPercent.Should().Be(counter == "month" ? 25.0 : 50.0);
+        stats.CurrentMinuteHits.Should().Be(counter == "minute" ? 0L : 5L);
+        stats.RateLimitUsedPercent.Should().Be(counter == "minute" ? 0.0 : 25.0);
+        stats.TotalHits.Should().Be(counter == "total" ? 100L : 200L);
+        stats.TotalSuccessHits.Should().Be(counter == "success" ? 80L : 100L);
+        stats.TotalFailureHits.Should().Be(counter == "failure" ? 20L : 100L);
+        stats.BlockedHits.Should().Be(counter == "blocked" ? 6L : 12L);
+        stats.SuccessRatePercent.Should().Be(counter == "total" ? 100.0 : counter == "success" ? 40.0 : 50.0);
+        await _apiKeyReadRepo
+            .Received(counter == "blocked" ? 1 : 0)
+            .CountBlockedUsageAsync(key.Id);
+        await _apiKeyReadRepo
+            .Received(counter == "month" ? 1 : 0)
+            .CountUsageInRangeAsync(key.Id, Arg.Any<DateTime>(), Arg.Any<DateTime>());
+        if (counter == "month")
+        {
+            start.Kind.Should().Be(DateTimeKind.Utc);
+            end.Kind.Should().Be(DateTimeKind.Utc);
+            start.Day.Should().Be(1);
+            start.TimeOfDay.Should().Be(TimeSpan.Zero);
+            end.Should().Be(start.AddMonths(1));
+            (start <= after && end > before).Should().BeTrue();
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetApiKeyStatsQueryHonorsCachedZeroOnlyWithinTheTenant(bool foreignTenant)
+    {
+        var key = new ApiKey
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            TotalHits = 100,
+            TotalSuccessHits = 80,
+            TotalFailureHits = 20,
+        };
+        _apiKeyReadRepo.GetByIdWithDailyStatsAsync(key.Id).Returns(key);
+        _cache.GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns("0");
+        var handler = new GetApiKeyStatsQueryHandler(_apiKeyReadRepo, _cache, _idEncryption);
+        var query = new GetApiKeyStatsQuery(
+            key.Id.ToString(),
+            foreignTenant ? Guid.NewGuid() : key.TenantId
+        );
+
+        var result = await handler.Handle(query, CancellationToken.None);
+
+        await _apiKeyReadRepo.DidNotReceiveWithAnyArgs().CountBlockedUsageAsync(default);
+        await _apiKeyReadRepo
+            .DidNotReceiveWithAnyArgs()
+            .CountUsageInRangeAsync(default, default, default);
+        if (foreignTenant)
+        {
+            result.IsFailure.Should().BeTrue();
+            result.Error.Type.Should().Be(ErrorType.NotFound);
+            _cache.ReceivedCalls().Should().BeEmpty();
+            return;
+        }
+        result.IsSuccess.Should().BeTrue();
+        var stats = result.Value;
+        stats.CurrentMonthHits.Should().Be(0L);
+        stats.CurrentMinuteHits.Should().Be(0L);
+        stats.TotalHits.Should().Be(0L);
+        stats.TotalSuccessHits.Should().Be(0L);
+        stats.TotalFailureHits.Should().Be(0L);
+        stats.BlockedHits.Should().Be(0L);
+        stats.SuccessRatePercent.Should().Be(0.0);
+    }
+
+
     // ApiKey.IsCurrentlyActive (formerly a `new`-shadowed `IsActive`) is a computed
     // revoked/expired status, deliberately distinct from the inherited, plain-stored
     // Entity<TId>.IsActive column (which defaults true and is never toggled for ApiKey).
