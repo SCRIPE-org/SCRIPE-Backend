@@ -92,22 +92,38 @@ public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCom
         if (key.IsExpired)
             return Result.Failure(Error.Validation("Cannot update an expired API key."));
 
-        // Track scope changes
-        if (request.Scopes != null && request.Scopes != key.Scopes)
+        // Omission leaves the grant alone. Separator-only input represents an empty
+        // grant, so repeating a clear must not create another history entry.
+        var scopes = request.Scopes;
+        if (scopes != null && scopes.All(c => c == ',' || char.IsWhiteSpace(c)))
+            scopes = string.Empty;
+
+        if (scopes != null && scopes != key.Scopes)
         {
+            // An ordinary edit carries no renewed consent. Compare the whole request
+            // before mutating any field, even when it also removes permissions.
+            const StringSplitOptions options =
+                StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries;
+            var granted = key.Scopes.Split(',', options).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var code in scopes.Split(',', options))
+            {
+                if (!granted.Contains(code))
+                    return Result.Failure(Error.Forbidden());
+            }
+
             var changeLog = new ApiKeyScopeChangeLog
             {
                 Id = Guid.NewGuid(),
                 ApiKeyId = key.Id,
                 TenantId = key.TenantId,
                 PreviousScopes = key.Scopes,
-                NewScopes = request.Scopes,
+                NewScopes = scopes,
                 ChangedAt = DateTime.UtcNow,
                 ChangedByUserId = request.ChangedByUserId,
                 ChangedByUserName = request.ChangedByUserName,
             };
             await _scopeLogRepo.AddAsync(changeLog, ct);
-            key.Scopes = request.Scopes;
+            key.Scopes = scopes;
         }
 
         if (request.Name != null)

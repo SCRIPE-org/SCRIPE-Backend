@@ -333,10 +333,62 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        // Permission resolution may have crossed the deadline since the initial lookup.
-        if (apiKey.IsExpiredAt(clock.GetUtcNow().UtcDateTime))
+        // Permission resolution may outlive the grant. Check only the authorization
+        // fields again, without holding a transaction across the identity lookups.
+        bool credentialValid;
+        bool accessAllowed;
+        using (
+            rlsElevation?.Begin(
+                RlsElevationReason.PreAuthLookup,
+                "ApiKeyUsageMiddleware.VerifyDispatchGrant"
+            )
+        )
+        {
+            var current = await db.Set<ApiKey>()
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(k =>
+                    k.Id == apiKey.Id
+                    && k.TenantId == apiKey.TenantId
+                    && k.CreatedBy == apiKey.CreatedBy
+                    && !k.IsDeleted
+                    && k.RevokedAt == null
+                )
+                .Select(k => new
+                {
+                    k.KeyHash,
+                    k.ExpiresAt,
+                    k.Scopes,
+                    k.IpWhitelist,
+                })
+                .SingleOrDefaultAsync(context.RequestAborted);
+
+            var dispatchTime = clock.GetUtcNow().UtcDateTime;
+            credentialValid =
+                current != null
+                && string.Equals(current.KeyHash, keyHash, StringComparison.Ordinal)
+                && (!current.ExpiresAt.HasValue || current.ExpiresAt.Value > dispatchTime)
+                && !apiKey.IsExpiredAt(dispatchTime);
+            accessAllowed =
+                current != null
+                && string.Equals(current.Scopes, apiKey.Scopes, StringComparison.Ordinal)
+                && ApiKeyAddressList.Allows(current.IpWhitelist, context.Connection.RemoteIpAddress);
+        }
+
+        if (!credentialValid)
         {
             await RejectInvalidKeyAsync(context);
+            return;
+        }
+        if (!accessAllowed)
+        {
+            await WriteErrorResponseAsync(
+                context,
+                StatusCodes.Status403Forbidden,
+                "Forbidden",
+                services.GetService<Core.Application.Localization.ILocalizer>()?["auth.forbidden"]
+                    ?? Core.Application.Common.Error.Forbidden().Message
+            );
             return;
         }
 

@@ -305,6 +305,58 @@ public sealed class ApiKeyLifecycleTests
     }
 
     [Fact]
+    public async Task ConcurrentNarrowingCannotRestoreARemovedScope()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var services = BuildCreatorHost(tenantId, CreateKeyReader(tenantId));
+        const string initial = "apikeys.view,webhooks.view";
+        var original = await CreateRestrictedKeyAsync(services, tenantId, initial);
+        var change = new UpdateApiKeyCommand(
+            original.Id,
+            tenantId,
+            Name: null,
+            Description: null,
+            Scopes: "webhooks.view",
+            RateLimitPerMinute: null,
+            BurstAllowancePercent: null,
+            MonthlyQuota: null,
+            QuotaResetDay: null,
+            AlertThresholdPercent: null,
+            IpWhitelist: null,
+            ChangedByUserId: Guid.NewGuid().ToString(),
+            ChangedByUserName: "Scope editor"
+        );
+
+        // Both edits are valid subsets of the initially loaded grant, but not of each other.
+        await using var stale = services.CreateAsyncScope();
+        var provider = stale.ServiceProvider;
+        var unit = provider.GetRequiredService<IIntegrationsUnitOfWork>();
+        var boundary = Substitute.For<IIntegrationsUnitOfWork>();
+        boundary
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                var ct = call.Arg<CancellationToken>();
+                await using var other = services.CreateAsyncScope();
+                var update = ActivatorUtilities.CreateInstance<UpdateApiKeyCommandHandler>(
+                    other.ServiceProvider
+                );
+                var committed = await update.Handle(change with { Scopes = "apikeys.view" }, ct);
+                committed.IsSuccess.Should().BeTrue();
+                return await unit.SaveChangesAsync(ct);
+            });
+
+        var result = await SendAtSaveBoundaryAsync(provider, boundary, change);
+        await boundary.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        VerifyConcurrencyConflict(result);
+
+        await using var check = services.CreateAsyncScope();
+        var db = check.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+        var scopes = await db.ApiKeys.AsNoTracking().Select(key => key.Scopes).SingleAsync();
+        scopes.Should().Be("apikeys.view");
+    }
+
+    [Fact]
     public async Task RotationCommittedBeforeMetadataSaveRejectsStaleEdit()
     {
         var tenantId = Guid.NewGuid();
@@ -640,6 +692,104 @@ public sealed class ApiKeyLifecycleTests
         await VerifyDenialAsync(services, credential, StatusCodes.Status401Unauthorized, "192.0.2.1");
         var permissions = services.GetRequiredService<IUserPermissionCache>();
         await permissions.DidNotReceiveWithAnyArgs().GetPermissionsAsync(default);
+    }
+
+    [Theory]
+    [InlineData("revoked", StatusCodes.Status401Unauthorized)]
+    [InlineData("rotated", StatusCodes.Status401Unauthorized)]
+    [InlineData("deleted", StatusCodes.Status401Unauthorized)]
+    [InlineData("creator", StatusCodes.Status401Unauthorized)]
+    [InlineData("tenant", StatusCodes.Status401Unauthorized)]
+    [InlineData("expired", StatusCodes.Status401Unauthorized)]
+    [InlineData("scopes", StatusCodes.Status403Forbidden)]
+    [InlineData("address", StatusCodes.Status403Forbidden)]
+    [InlineData("metadata", StatusCodes.Status200OK)]
+    public async Task DispatchUsesGrantAfterPermissionLookup(string change, int expectedStatus)
+    {
+        var tenantId = Guid.NewGuid();
+        var creatorId = Guid.NewGuid();
+        var localizer = Substitute.For<ILocalizer>();
+        localizer["auth.forbidden"].Returns("localized-denial");
+        await using var services = BuildProvider(tenantId, creatorId, s => s.AddSingleton(localizer));
+        var credential = await CreateRestrictedKeyAsync(services, tenantId, "apikeys.view,webhooks.view");
+        await using var scope = services.CreateAsyncScope();
+        var provider = scope.ServiceProvider;
+        var permissions = provider.GetRequiredService<IUserPermissionCache>();
+        permissions
+            .GetPermissionsAsync(creatorId, Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string> { "apikeys.view" });
+        permissions
+            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                // Commit from a different request after the original row was read.
+                var ct = call.Arg<CancellationToken>();
+                await using var writer = services.CreateAsyncScope();
+                var db = writer.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+                var key = await db.ApiKeys.SingleAsync(ct);
+                switch (change)
+                {
+                    case "revoked":
+                        key.RevokedAt = DateTime.UtcNow;
+                        break;
+                    case "rotated":
+                        key.KeyHash = Guid.NewGuid().ToString("N");
+                        break;
+                    case "deleted":
+                        key.IsDeleted = true;
+                        break;
+                    case "creator":
+                        key.CreatedBy = Guid.NewGuid();
+                        break;
+                    case "tenant":
+                        key.TenantId = Guid.NewGuid();
+                        break;
+                    case "expired":
+                        key.ExpiresAt = DateTime.UtcNow.AddMinutes(-1);
+                        break;
+                    case "scopes":
+                        key.Scopes = "webhooks.view";
+                        break;
+                    case "address":
+                        key.IpWhitelist = "192.0.2.2";
+                        break;
+                    case "metadata":
+                        key.Name = "Renamed client";
+                        key.LastUsedAt = DateTime.UtcNow;
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(change));
+                }
+                await db.SaveChangesAsync(ct);
+                return new HashSet<string>();
+            });
+
+        var context = CreateRequest(provider, credential);
+        using var body = new MemoryStream();
+        context.Response.Body = body;
+        var stop = new OperationCanceledException();
+        var middleware = new ApiKeyUsageMiddleware(_ => Task.FromException(stop), services);
+        var reached = await Record.ExceptionAsync(() => middleware.InvokeAsync(context));
+
+        await permissions.Received(1).GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>());
+        if (expectedStatus == StatusCodes.Status200OK)
+        {
+            ReferenceEquals(reached, stop).Should().BeTrue();
+            context.User.Identity!.IsAuthenticated.Should().BeTrue();
+            return;
+        }
+
+        reached.Should().BeNull();
+        permissions.DidNotReceiveWithAnyArgs().PrimeCache(default, default!, default!);
+        context.User.Identity!.IsAuthenticated.Should().BeFalse();
+        context.Response.StatusCode.Should().Be(expectedStatus);
+        body.Position = 0;
+        using var reader = new StreamReader(body);
+        var response = await reader.ReadToEndAsync();
+        response.Should().NotBeEmpty();
+        if (expectedStatus == StatusCodes.Status403Forbidden)
+            response.Contains("localized-denial", StringComparison.Ordinal).Should().BeTrue();
+        response.Contains(credential.PlainTextKey, StringComparison.Ordinal).Should().BeFalse();
     }
 
     [Theory]
