@@ -200,6 +200,7 @@ public class IntegrationsController : ControllerBase
     [PermissionRequired("apikeys.create")]
     [ProducesResponseType(typeof(CreateApiKeyResult), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> CreateApiKey(
         [FromBody] CreateApiKeyRequest request,
         CancellationToken ct = default
