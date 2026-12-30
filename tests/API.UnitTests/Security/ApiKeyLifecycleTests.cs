@@ -33,6 +33,102 @@ namespace API.UnitTests.Security;
 public sealed class ApiKeyLifecycleTests
 {
     [Theory]
+    [InlineData(100, 2, "4", 5L, "X-Quota-Limit")]
+    [InlineData(100, 2, null, 3L, "X-Quota-Limit")]
+    [InlineData(0, 2, null, 3L, "X-RateLimit-Limit")]
+    [InlineData(0, 2, "4", 5L, "X-RateLimit-Limit")]
+    [InlineData(0, null, null, 0L, "X-RateLimit-Limit")]
+    [InlineData(100, 2, null, 3L, "X-Quota-Limit", 15, 1382401)]
+    [InlineData(0, 2, null, 3L, "X-RateLimit-Limit", 15, 1)]
+    [InlineData(0, 2, "invalid", 3L, "X-RateLimit-Limit")]
+    [InlineData(100, 2, "-1", 3L, "X-Quota-Limit")]
+    [InlineData(100, 2, "9223372036854775807", long.MaxValue, "X-Quota-Limit")]
+    public async Task BlockedAttemptCountsOnceAgainstConfiguredMonthlyQuota(
+        int minuteLimit,
+        int? quota,
+        string? cachedMonthHits,
+        long expected,
+        string limitHeader,
+        int day = 31,
+        int retrySeconds = 1
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        // The UTC minute and quota reset coincide only on the last day.
+        var now = new DateTime(2025, 12, day, 23, 59, 59, 750, DateTimeKind.Utc);
+        var clock = Substitute.For<TimeProvider>();
+        clock.GetUtcNow().Returns(new DateTimeOffset(now));
+        await using var services = BuildProvider(tenantId, configure: s => s.AddSingleton(clock));
+        var credential = await CreateRestrictedKeyAsync(services, tenantId);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+        var key = await db.ApiKeys.SingleAsync();
+        key.RateLimitPerMinute = minuteLimit;
+        key.MonthlyQuota = quota;
+        key.ExpiresAt = now.AddDays(1);
+        // Pre-auth reads ignore query filters. A mismatched tenant must still be excluded.
+        var otherTenant = Guid.NewGuid();
+        foreach (var (owner, at) in new[]
+        {
+            (tenantId, now),
+            (tenantId, now),
+            (tenantId, now.AddMonths(-1)),
+            (otherTenant, now),
+        })
+        {
+            db.ApiKeyUsageLogs.Add(new ApiKeyUsageLog
+            {
+                Id = Guid.NewGuid(),
+                ApiKeyId = key.Id,
+                TenantId = owner,
+                RequestedAt = at,
+                StatusCode = 200,
+                Method = "GET",
+                Endpoint = "/test",
+            });
+        }
+        await db.SaveChangesAsync();
+
+        var month = $"quota:apikey:{key.Id}:{now.Year}:{now.Month}";
+        var counters = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (cachedMonthHits is not null)
+            counters[month] = cachedMonthHits;
+        var cache = services.GetRequiredService<ICacheService>();
+        cache.GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => counters.GetValueOrDefault(call.Arg<string>()));
+        cache.SetAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+            {
+                counters[call.ArgAt<string>(0)] = call.ArgAt<string>(1);
+                return Task.CompletedTask;
+            });
+
+        var context = CreateRequest(scope.ServiceProvider, credential);
+        var middleware = new ApiKeyUsageMiddleware(_ => throw new InvalidOperationException(), services);
+        await middleware.InvokeAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
+        context.Response.Headers.ContainsKey(limitHeader).Should().BeTrue();
+        context.Response.Headers.RetryAfter.ToString()
+            .Should()
+            .Be(retrySeconds.ToString(CultureInfo.InvariantCulture));
+        counters.GetValueOrDefault(month, "0")
+            .Should()
+            .Be(expected.ToString(CultureInfo.InvariantCulture));
+        await cache.Received(quota.HasValue ? 1 : 0).SetAsync(
+            Arg.Is<string>(k => k.StartsWith("quota:apikey:", StringComparison.Ordinal)),
+            Arg.Any<string>(),
+            Arg.Any<TimeSpan?>(),
+            Arg.Any<CancellationToken>()
+        );
+    }
+
+    [Theory]
     [InlineData(11, 15, 12L, true)]
     [InlineData(11, 15, 13L, false)]
     [InlineData(int.MaxValue, 100, 4294967294L, true)]

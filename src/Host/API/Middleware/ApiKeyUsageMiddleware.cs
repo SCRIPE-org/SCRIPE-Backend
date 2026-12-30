@@ -15,7 +15,7 @@ namespace API.Middleware;
 
 /// <summary>
 /// Records usage for API key authenticated requests.
-/// Writes to ApiKeyUsageLogs + updates Redis rate/quota counters atomically.
+/// Writes to ApiKeyUsageLogs and updates the rate and quota counters.
 /// Only runs for requests authenticated via API key (X-API-Key header present).
 /// </summary>
 public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider serviceProvider)
@@ -77,7 +77,8 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         }
 
         var clock = services.GetService<TimeProvider>() ?? TimeProvider.System;
-        if (apiKey == null || apiKey.IsRevoked || apiKey.IsExpiredAt(clock.GetUtcNow().UtcDateTime))
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (apiKey == null || apiKey.IsRevoked || apiKey.IsExpiredAt(now))
         {
             await RejectInvalidKeyAsync(context);
             return;
@@ -98,60 +99,16 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
 
         // Rate limit check
         var effectiveLimit = apiKey.RateLimitPerMinute ?? 100;
-        var now = DateTime.UtcNow;
         var minuteKey = $"ratelimit:apikey:{apiKey.Id}:{now:yyyyMMddHHmm}";
         var currentMinuteHits = await IncrementAsync(cache, minuteKey, TimeSpan.FromMinutes(2));
 
-        var burstLimit =
-            effectiveLimit + (long)effectiveLimit * (apiKey.BurstAllowancePercent ?? 0) / 100;
-        if (currentMinuteHits > burstLimit)
-        {
-            var secondsToNextMinute = 60 - now.Second;
-            var resetTime = now.AddSeconds(secondsToNextMinute);
-
-            // Log the blocked request
-            await LogBlockedRequestAsync(
-                context,
-                apiKey,
-                429,
-                0,
-                callerIp,
-                context.Request.Path.Value ?? "",
-                context.Request.Method,
-                serviceProvider,
-                cache
-            );
-
-            context.Response.StatusCode = 429;
-            context.Response.Headers.RetryAfter = secondsToNextMinute.ToString();
-            context.Response.Headers["X-RateLimit-Limit"] = effectiveLimit.ToString();
-            context.Response.Headers["X-RateLimit-Remaining"] = "0";
-            context.Response.Headers["X-RateLimit-Reset"] = new DateTimeOffset(resetTime)
-                .ToUnixTimeSeconds()
-                .ToString();
-            context.Response.ContentType = "application/json";
-
-            await context.Response.WriteAsJsonAsync(
-                new
-                {
-                    error = new
-                    {
-                        code = "RateLimitExceeded",
-                        message = $"API key rate limit exceeded. Limit is {effectiveLimit} requests/min.",
-                        limit = effectiveLimit,
-                        remaining = 0,
-                        reset = resetTime.ToString("yyyy-MM-ddTHH:mm:ssZ"),
-                    },
-                }
-            );
-            return;
-        }
-
-        // Quota check
+        // Count the attempt once, including minute denials. On a cold cache both paths
+        // must start from the same tenant's usage history.
+        long monthHits = 0;
         if (apiKey.MonthlyQuota.HasValue)
         {
             var monthKey = $"quota:apikey:{apiKey.Id}:{now.Year}:{now.Month}";
-            var monthHits = await IncrementAsync(
+            monthHits = await IncrementAsync(
                 cache,
                 monthKey,
                 async () =>
@@ -187,51 +144,96 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                 TimeSpan.FromDays(32),
                 context.RequestAborted
             );
+        }
 
-            if (monthHits > apiKey.MonthlyQuota.Value)
-            {
-                var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-                var nextMonthStart = monthStart.AddMonths(1);
-                var secondsToReset = (int)(nextMonthStart - now).TotalSeconds;
+        var burstLimit =
+            effectiveLimit + (long)effectiveLimit * (apiKey.BurstAllowancePercent ?? 0) / 100;
+        if (currentMinuteHits > burstLimit)
+        {
+            var secondsToNextMinute = 60 - now.Second;
+            var resetTime = now.AddSeconds(secondsToNextMinute);
 
-                // Log the blocked request
-                await LogBlockedRequestAsync(
-                    context,
-                    apiKey,
-                    429,
-                    0,
-                    callerIp,
-                    context.Request.Path.Value ?? "",
-                    context.Request.Method,
-                    serviceProvider,
-                    cache
-                );
+            // Log the blocked request
+            await LogBlockedRequestAsync(
+                now,
+                apiKey,
+                429,
+                0,
+                callerIp,
+                context.Request.Path.Value ?? "",
+                context.Request.Method,
+                serviceProvider,
+                cache
+            );
 
-                context.Response.StatusCode = 429;
-                context.Response.Headers.RetryAfter = secondsToReset.ToString();
-                context.Response.Headers["X-Quota-Limit"] = apiKey.MonthlyQuota.Value.ToString();
-                context.Response.Headers["X-Quota-Remaining"] = "0";
-                context.Response.Headers["X-Quota-Reset"] = new DateTimeOffset(nextMonthStart)
-                    .ToUnixTimeSeconds()
-                    .ToString();
-                context.Response.ContentType = "application/json";
+            context.Response.StatusCode = 429;
+            context.Response.Headers.RetryAfter = secondsToNextMinute.ToString();
+            context.Response.Headers["X-RateLimit-Limit"] = effectiveLimit.ToString();
+            context.Response.Headers["X-RateLimit-Remaining"] = "0";
+            context.Response.Headers["X-RateLimit-Reset"] = new DateTimeOffset(resetTime)
+                .ToUnixTimeSeconds()
+                .ToString();
+            context.Response.ContentType = "application/json";
 
-                await context.Response.WriteAsJsonAsync(
-                    new
+            await context.Response.WriteAsJsonAsync(
+                new
+                {
+                    error = new
                     {
-                        error = new
-                        {
-                            code = "QuotaExceeded",
-                            message = $"API key monthly quota exceeded. Limit is {apiKey.MonthlyQuota.Value} requests/month.",
-                            limit = apiKey.MonthlyQuota.Value,
-                            remaining = 0,
-                            reset = nextMonthStart.ToString("yyyy-MM-ddTHH:mm:ssZ"),
-                        },
+                        code = "RateLimitExceeded",
+                        message = $"API key rate limit exceeded. Limit is {effectiveLimit} requests/min.",
+                        limit = effectiveLimit,
+                        remaining = 0,
+                        reset = resetTime.ToString("yyyy-MM-ddTHH:mm:ssZ"),
                     },
-                    context.RequestAborted
-                );
-                return;
-            }
+                }
+            );
+            return;
+        }
+
+        if (apiKey.MonthlyQuota is int monthlyQuota && monthHits > monthlyQuota)
+        {
+            var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+            var nextMonthStart = monthStart.AddMonths(1);
+            var secondsToReset = (int)Math.Ceiling((nextMonthStart - now).TotalSeconds);
+
+            // Log the blocked request
+            await LogBlockedRequestAsync(
+                now,
+                apiKey,
+                429,
+                0,
+                callerIp,
+                context.Request.Path.Value ?? "",
+                context.Request.Method,
+                serviceProvider,
+                cache
+            );
+
+            context.Response.StatusCode = 429;
+            context.Response.Headers.RetryAfter = secondsToReset.ToString();
+            context.Response.Headers["X-Quota-Limit"] = monthlyQuota.ToString();
+            context.Response.Headers["X-Quota-Remaining"] = "0";
+            context.Response.Headers["X-Quota-Reset"] = new DateTimeOffset(nextMonthStart)
+                .ToUnixTimeSeconds()
+                .ToString();
+            context.Response.ContentType = "application/json";
+
+            await context.Response.WriteAsJsonAsync(
+                new
+                {
+                    error = new
+                    {
+                        code = "QuotaExceeded",
+                        message = $"API key monthly quota exceeded. Limit is {monthlyQuota} requests/month.",
+                        limit = monthlyQuota,
+                        remaining = 0,
+                        reset = nextMonthStart.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+                    },
+                },
+                context.RequestAborted
+            );
+            return;
         }
 
         // --- Resolve & Intersect Creator Principal Security (Fail-Closed) ---
@@ -435,7 +437,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                             StatusCode = responseStatusCode,
                             ResponseTimeMs = (int)sw.ElapsedMilliseconds,
                             IpAddress = callerIp,
-                            RequestedAt = DateTime.UtcNow,
+                            RequestedAt = now,
                         }
                     );
 
@@ -521,19 +523,13 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         try
         {
             var currentStr = await cache.GetAsync<string>(key, ct);
-            if (currentStr == null)
-            {
-                var defaultValue = await defaultValueFactory();
-                var currentVal = defaultValue + 1;
-                await cache.SetAsync(key, currentVal.ToString(), expiry, ct);
-                return currentVal;
-            }
-            else
-            {
-                var current = long.Parse(currentStr) + 1;
-                await cache.SetAsync(key, current.ToString(), expiry, ct);
-                return current;
-            }
+            var previous =
+                long.TryParse(currentStr, out var parsed) && parsed >= 0
+                    ? parsed
+                    : await defaultValueFactory();
+            var current = previous == long.MaxValue ? long.MaxValue : previous + 1;
+            await cache.SetAsync(key, current.ToString(), expiry, ct);
+            return current;
         }
         finally
         {
@@ -542,7 +538,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
     }
 
     private async Task LogBlockedRequestAsync(
-        HttpContext context,
+        DateTime requestedAt,
         ApiKey apiKey,
         int statusCode,
         long elapsedMs,
@@ -580,14 +576,6 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             }
         );
 
-        // Also increment monthly quota hits in cache so that monthHits correctly reflects all attempts
-        if (apiKey.MonthlyQuota.HasValue)
-        {
-            var now = DateTime.UtcNow;
-            var monthKey = $"quota:apikey:{apiKey.Id}:{now.Year}:{now.Month}";
-            await IncrementAsync(cache, monthKey, TimeSpan.FromDays(32));
-        }
-
         // Fire-and-forget DB logging
         _ = Task.Run(async () =>
         {
@@ -614,7 +602,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                             StatusCode = statusCode,
                             ResponseTimeMs = (int)elapsedMs,
                             IpAddress = callerIp,
-                            RequestedAt = DateTime.UtcNow,
+                            RequestedAt = requestedAt,
                         }
                     );
 
