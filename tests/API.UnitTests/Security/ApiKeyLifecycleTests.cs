@@ -1252,6 +1252,9 @@ public sealed class ApiKeyLifecycleTests
         ));
         services.AddSingleton(ids);
         services.AddSingleton(features);
+        services.AddSingleton(actor);
+        services.AddScoped<TenantCredentialUsage>();
+        services.AddSingleton(Substitute.For<IActivePersonalTokenCountReader>());
         services.AddSingleton(Substitute.For<ICacheService>());
         services.AddSingleton(Substitute.For<IUserPermissionCache>());
         configure?.Invoke(services);

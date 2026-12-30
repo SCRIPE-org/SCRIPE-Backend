@@ -79,6 +79,7 @@ public static partial class DependencyInjection
         // Cross-module entitlement & resolution services
         services.AddScoped<IPermissionReader, PermissionReader>();
         services.AddScoped<ITenantPermissionManager, TenantPermissionManager>();
+        services.AddScoped<IActivePersonalTokenCountReader, ActivePersonalTokenCountReader>();
         services.AddScoped<ITenantResourceCountProvider, TenantResourceCountProvider>();
         services.AddScoped<ITenantUserEmailResolver, TenantUserEmailResolver>();
         services.AddScoped<ITenantInfoResolver, TenantInfoResolver>();

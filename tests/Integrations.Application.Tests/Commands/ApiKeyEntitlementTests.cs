@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -12,6 +11,10 @@ namespace Integrations.Application.Tests.Commands;
 
 public sealed class ApiKeyEntitlementTests
 {
+    private readonly IActiveApiKeyCountReader _keyCount = Substitute.For<IActiveApiKeyCountReader>();
+    private readonly IActivePersonalTokenCountReader _tokenCount =
+        Substitute.For<IActivePersonalTokenCountReader>();
+    private readonly IQuotaCounterService _counters = Substitute.For<IQuotaCounterService>();
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly IFeatureChecker _features = Substitute.For<IFeatureChecker>();
     private readonly IRepository<ApiKey, Guid> _keys = Substitute.For<IRepository<ApiKey, Guid>>();
@@ -46,7 +49,7 @@ public sealed class ApiKeyEntitlementTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("ApiKey.QuotaExceeded");
-        await AssertQuotaReadAsync();
+        await AssertQuotaReadAsync(limit > 0);
         await AssertNoIssuanceAsync();
     }
 
@@ -71,16 +74,103 @@ public sealed class ApiKeyEntitlementTests
     }
 
     [Fact]
-    public async Task AnotherTenantsKeyDoesNotConsumeTheLastAvailableSlot()
+    public async Task LastAvailableSlotAcceptsOneCredential()
     {
         EnableIntegrations(limit: 2, used: 1);
 
         var result = await CreateAsync();
 
         result.IsSuccess.Should().BeTrue();
-        await AssertQuotaReadAsync();
+        await AssertQuotaReadAsync(true);
         await _keys.Received(1).AddAsync(Arg.Is<ApiKey>(key => key.TenantId == _tenantId), default);
         await _work.Received(1).SaveChangesAsync(default);
+    }
+
+    [Fact]
+    public async Task PersonalTokensAndKeysShareOneExpiryBoundaryAndLimit()
+    {
+        EnableIntegrations(limit: 3, used: 1);
+        _tokenCount.CountActiveAsync(_tenantId, Arg.Any<DateTime>(), default).Returns(2);
+
+        var result = await CreateAsync();
+
+        result.Error.Code.Should().Be("ApiKey.QuotaExceeded");
+        var now = (DateTime)_keyCount.ReceivedCalls().Single().GetArguments()[1]!;
+        now.Kind.Should().Be(DateTimeKind.Utc);
+        await _tokenCount.Received(1).CountActiveAsync(_tenantId, now, default);
+        await AssertNoIssuanceAsync();
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task MissingSourceOrMismatchedTenantCannotCertifyCapacity(bool missing, bool mismatch)
+    {
+        EnableIntegrations(limit: 3, used: 0);
+
+        var result = await CreateAsync(missing, mismatch);
+
+        result.Error.Code.Should().Be("ApiKey.QuotaUnavailable");
+        _keyCount.ReceivedCalls().Should().BeEmpty();
+        _tokenCount.ReceivedCalls().Should().BeEmpty();
+        await AssertNoIssuanceAsync();
+    }
+
+    [Theory]
+    [InlineData(1, 0, 1, true)]
+    [InlineData(3, 0, 0, true)]
+    [InlineData(0, 2, 1, false)]
+    [InlineData(1, 0, 0, false)]
+    public async Task EnforcedUsageOverlapsActiveCountsButHoldsAndPoolLimitsStillApply(
+        int used, int reserved, int remaining, bool allowed
+    )
+    {
+        EnableIntegrations(limit: 3, used: 1);
+        _tokenCount.CountActiveAsync(_tenantId, Arg.Any<DateTime>(), default).Returns(1);
+        _counters.GetQuotaStatusAsync(_tenantId, QuotaResourceTypes.ApiKey, default)
+            .Returns(new QuotaStatusSnapshot(true, used, reserved, 3, remaining));
+
+        var result = await CreateAsync();
+
+        result.IsSuccess.Should().Be(allowed);
+        if (!allowed)
+            await AssertNoIssuanceAsync();
+    }
+
+    [Fact]
+    public async Task CounterOutageDoesNotReportCapacityOrIssue()
+    {
+        EnableIntegrations(limit: 3, used: 0);
+        _counters.GetQuotaStatusAsync(_tenantId, QuotaResourceTypes.ApiKey, default)
+            .Returns(new QuotaStatusSnapshot(true, 0, 0, 0, 0, IsLookupFailure: true));
+
+        var result = await CreateAsync();
+
+        result.Error.Code.Should().Be("ApiKey.QuotaUnavailable");
+        await AssertNoIssuanceAsync();
+    }
+
+    [Fact]
+    public async Task ExhaustedSharedPoolRejectsEvenWithTenantCapacity()
+    {
+        EnableIntegrations(limit: 5, used: 0);
+        _counters.GetQuotaStatusAsync(_tenantId, QuotaResourceTypes.ApiKey, default)
+            .Returns(new QuotaStatusSnapshot(true, 0, 0, 5, 0, Guid.NewGuid(), 7, 7));
+
+        var result = await CreateAsync();
+
+        result.Error.Code.Should().Be("ApiKey.QuotaExceeded");
+        await AssertNoIssuanceAsync();
+    }
+
+    [Fact]
+    public async Task MissingFeatureAuthorityCannotGrantCapacity()
+    {
+        var denial = await TenantCredentialUsage.CheckAdditionalAsync(
+            _tenantId, null, null, _counters, "ApiKey.QuotaExceeded", default
+        );
+
+        Assert.Equal("ApiKey.QuotaUnavailable", denial?.Code);
     }
 
     private void EnableIntegrations(int limit, int used)
@@ -89,17 +179,10 @@ public sealed class ApiKeyEntitlementTests
         _features
             .GetLimitAsync(_tenantId, "Integrations.ApiKeys.MaxPerTenant", default)
             .Returns(limit);
-        var existing = Enumerable
-            .Range(0, used)
-            .Select(_ => new ApiKey { TenantId = _tenantId })
-            .Append(new ApiKey { TenantId = Guid.NewGuid() })
-            .ToArray();
-        _keys
-            .CountAsync(Arg.Any<Expression<Func<ApiKey, bool>>>(), default)
-            .Returns(call => existing.Count(call.Arg<Expression<Func<ApiKey, bool>>>().Compile()));
+        _keyCount.CountActiveAsync(_tenantId, Arg.Any<DateTime>(), default).Returns(used);
     }
 
-    private Task<Result<CreateApiKeyResult>> CreateAsync()
+    private Task<Result<CreateApiKeyResult>> CreateAsync(bool missing = false, bool mismatch = false)
     {
         var user = Substitute.For<ICurrentUser>();
         user.TenantId.Returns(_tenantId);
@@ -111,17 +194,20 @@ public sealed class ApiKeyEntitlementTests
             user,
             Substitute.For<ILocalizer>()
         );
-        var handler = new CreateApiKeyCommandHandler(_keys, _work, _ids, _features);
+        var context = mismatch ? Substitute.For<ICurrentUser>() : user;
+        var usage = new TenantCredentialUsage(context, _keyCount, missing ? null : _tokenCount);
+        var handler = new CreateApiKeyCommandHandler(_keys, _work, _ids, _features, usage, _counters);
         var command = new CreateApiKeyCommand(_tenantId, "Reporting", "apikeys.view", 30);
         return gate.Handle(command, () => handler.Handle(command, default), default);
     }
 
-    private async Task AssertQuotaReadAsync()
+    private async Task AssertQuotaReadAsync(bool countExpected)
     {
         await _features
             .Received(1)
             .GetLimitAsync(_tenantId, "Integrations.ApiKeys.MaxPerTenant", default);
-        await _keys.Received(1).CountAsync(Arg.Any<Expression<Func<ApiKey, bool>>>(), default);
+        await _keyCount.Received(countExpected ? 1 : 0)
+            .CountActiveAsync(_tenantId, Arg.Any<DateTime>(), default);
     }
 
     private async Task AssertNoIssuanceAsync()

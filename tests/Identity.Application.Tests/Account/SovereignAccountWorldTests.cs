@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
@@ -324,6 +325,9 @@ public sealed class SovereignAccountWorldTests
             )
             .Returns(ci => ci.Arg<PersonalAccessToken>());
 
+        var features = Substitute.For<IFeatureChecker>();
+        features.IsEnabledAsync(tenantId, Arg.Any<string>(), default).Returns(true);
+        features.GetLimitAsync(tenantId, "Integrations.ApiKeys.MaxPerTenant", default).Returns(-1);
         var handler = new CreateAccountIntegrationItemCommandHandler(
             _ctx.CurrentUser,
             _ctx.SovereignRepo,
@@ -334,7 +338,8 @@ public sealed class SovereignAccountWorldTests
             _ctx.NotificationService,
             _ctx.UserRepo,
             _ctx.PermissionRepo,
-            _ctx.TenantPermissionRepo
+            _ctx.TenantPermissionRepo,
+            featureChecker: features
         );
 
         var cmd = new CreateAccountIntegrationItemCommand(

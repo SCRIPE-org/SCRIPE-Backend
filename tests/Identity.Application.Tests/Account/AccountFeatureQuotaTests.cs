@@ -22,6 +22,8 @@ public sealed class AccountFeatureQuotaTests
 {
     private readonly SovereignAccountTestContext _ctx = new();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly IActiveApiKeyCountReader _keys = Substitute.For<IActiveApiKeyCountReader>();
+    private readonly IActivePersonalTokenCountReader _tokens = Substitute.For<IActivePersonalTokenCountReader>();
     private readonly IQuotaCounterService _quotaCounter = Substitute.For<IQuotaCounterService>();
 
     [Fact]
@@ -351,9 +353,13 @@ public sealed class AccountFeatureQuotaTests
                 ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
             },
         };
+        // The user page is empty. A teammate's token and an API key consume both slots.
         _ctx.SovereignRepo.GetPersonalAccessTokensAsync(userId, Arg.Any<CancellationToken>())
-            .Returns(activePats);
-
+            .Returns([]);
+        _keys.CountActiveAsync(tenantId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(1);
+        _tokens.CountActiveAsync(tenantId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(1);
         var quotaFull = await createHandler.Handle(
             new CreateAccountIntegrationItemCommand(
                 new CreateAccountIntegrationItemRequest("PAT", "Overflow PAT", ["analytics.read"])
@@ -366,6 +372,8 @@ public sealed class AccountFeatureQuotaTests
         // 3. Under limit (1/2) -> succeeds and increments counter; revoke decrements counter
         _ctx.SovereignRepo.GetPersonalAccessTokensAsync(userId, Arg.Any<CancellationToken>())
             .Returns([activePats[0]]);
+        _keys.CountActiveAsync(tenantId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(0);
         var created = await createHandler.Handle(
             new CreateAccountIntegrationItemCommand(
                 new CreateAccountIntegrationItemRequest("PAT", "Analytics CLI", ["analytics.read"])
@@ -399,6 +407,56 @@ public sealed class AccountFeatureQuotaTests
         await _quotaCounter
             .Received(1)
             .DecrementUsedAsync(tenantId, QuotaResourceTypes.ApiKey, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExtendingExpiredPatAtCapacityLeavesItExpiredAndUnchanged()
+    {
+        var userId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        SetupIntegrationsActor(userId, tenantId, CreateUser(userId, tenantId, false));
+        _featureChecker.IsEnabledAsync(tenantId, Arg.Any<string>(), default).Returns(true);
+        _featureChecker.GetLimitAsync(tenantId, "Integrations.ApiKeys.MaxPerTenant", default)
+            .Returns(1);
+        _keys.CountActiveAsync(tenantId, Arg.Any<DateTime>(), default).Returns(1);
+        var pat = new PersonalAccessToken
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            TenantId = tenantId,
+            Name = "Expired",
+            TokenPrefix = "test",
+            TokenHash = "fixture",
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(-1),
+        };
+        _ctx.SovereignRepo.GetPersonalAccessTokenByIdAsync(pat.Id, default).Returns(pat);
+        var handler = new UpdatePersonalAccessTokenCommandHandler(
+            _ctx.CurrentUser,
+            _ctx.SovereignRepo,
+            _ctx.UnitOfWork,
+            _ctx.IdEncryption,
+            _ctx.AuditService,
+            _ctx.Localizer,
+            _ctx.UserRepo,
+            _ctx.PermissionRepo,
+            _ctx.TenantPermissionRepo,
+            _featureChecker,
+            new TenantCredentialUsage(_ctx.CurrentUser, _keys, _tokens),
+            _quotaCounter
+        );
+
+        var result = await handler.Handle(
+            new UpdatePersonalAccessTokenCommand(
+                _ctx.IdEncryption.Encrypt(pat.Id),
+                new UpdatePersonalAccessTokenRequest("Renew", Scopes: ["analytics.read"], ExpiresInDays: 5)
+            ),
+            default
+        );
+
+        Assert.Equal(ErrorCodes.QuotaExceeded, result.Error.Code);
+        Assert.Equal("Expired", pat.Name);
+        Assert.True(pat.IsExpired);
+        await _ctx.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     private void SetupContextMocks(
@@ -557,7 +615,8 @@ public sealed class AccountFeatureQuotaTests
             _ctx.PermissionRepo,
             _ctx.TenantPermissionRepo,
             _featureChecker,
-            _quotaCounter
+            _quotaCounter,
+            usage: new TenantCredentialUsage(_ctx.CurrentUser, _keys, _tokens)
         );
 
     private static global::Identity.Domain.Entities.User CreateUser(

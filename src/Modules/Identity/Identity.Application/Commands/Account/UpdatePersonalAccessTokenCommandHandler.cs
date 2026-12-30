@@ -28,6 +28,8 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
     private readonly IPermissionRepository? _permissionRepository;
     private readonly ITenantPermissionRepository? _tenantPermissionRepository;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly TenantCredentialUsage? _usage;
+    private readonly IQuotaCounterService? _counters;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdatePersonalAccessTokenCommandHandler"/>.
@@ -42,7 +44,9 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
         IUserRepository? userRepository = null,
         IPermissionRepository? permissionRepository = null,
         ITenantPermissionRepository? tenantPermissionRepository = null,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        TenantCredentialUsage? usage = null,
+        IQuotaCounterService? counters = null
     )
     {
         _currentUser = currentUser;
@@ -55,6 +59,8 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
         _permissionRepository = permissionRepository;
         _tenantPermissionRepository = tenantPermissionRepository;
         _featureChecker = featureChecker;
+        _usage = usage;
+        _counters = counters;
     }
 
     /// <summary>
@@ -168,6 +174,27 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
             return scopeError!;
         }
 
+        // Extending an expired PAT adds one active credential. Editing an active one does not.
+        var nowUtc = DateTime.UtcNow;
+        if (
+            p.ExpiresInDays.HasValue
+            && pat.ExpiresAtUtc <= nowUtc
+            && tenantId is Guid owner
+            && owner != Guid.Empty
+        )
+        {
+            var denial = await TenantCredentialUsage.CheckAdditionalAsync(
+                owner,
+                _featureChecker,
+                _usage,
+                _counters,
+                ErrorCodes.QuotaExceeded,
+                ct
+            );
+            if (denial is not null)
+                return denial;
+        }
+
         pat.Name = p.Name.Trim();
         pat.Description = string.IsNullOrWhiteSpace(p.Description) ? null : p.Description.Trim();
         pat.ScopesJson = JsonSerializer.Serialize(validatedScopes);
@@ -175,7 +202,7 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
             ? pat.AllowedCidrsJson
             : (allowedCidrs.Count > 0 ? JsonSerializer.Serialize(allowedCidrs) : null);
         if (p.ExpiresInDays is int days)
-            pat.ExpiresAtUtc = DateTime.UtcNow.AddDays(Math.Clamp(days, 1, 365));
+            pat.ExpiresAtUtc = nowUtc.AddDays(Math.Clamp(days, 1, 365));
 
         pat.AdvanceRowVersion();
         await _unitOfWork.SaveChangesAsync(ct);

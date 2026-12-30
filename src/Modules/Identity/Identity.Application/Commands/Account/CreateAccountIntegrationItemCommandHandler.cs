@@ -37,6 +37,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
     private readonly ITenantPermissionRepository? _tenantPermissionRepository;
     private readonly IFeatureChecker? _featureChecker;
     private readonly IQuotaCounterService? _quotaCounterService;
+    private readonly TenantCredentialUsage? _usage;
     private readonly ILogger<CreateAccountIntegrationItemCommandHandler>? _logger;
 
     /// <summary>
@@ -55,7 +56,8 @@ public sealed class CreateAccountIntegrationItemCommandHandler
         ITenantPermissionRepository? tenantPermissionRepository = null,
         IFeatureChecker? featureChecker = null,
         IQuotaCounterService? quotaCounterService = null,
-        ILogger<CreateAccountIntegrationItemCommandHandler>? logger = null
+        ILogger<CreateAccountIntegrationItemCommandHandler>? logger = null,
+        TenantCredentialUsage? usage = null
     )
     {
         _currentUser = currentUser;
@@ -70,6 +72,7 @@ public sealed class CreateAccountIntegrationItemCommandHandler
         _tenantPermissionRepository = tenantPermissionRepository;
         _featureChecker = featureChecker;
         _quotaCounterService = quotaCounterService;
+        _usage = usage;
         _logger = logger;
     }
 
@@ -127,61 +130,6 @@ public sealed class CreateAccountIntegrationItemCommandHandler
                     "Personal Access Tokens are not enabled for your organization's subscription tier."
                 );
             }
-
-            var maxLimit = _featureChecker is not null
-                ? await _featureChecker.GetLimitAsync(tid, "Integrations.ApiKeys.MaxPerTenant", ct)
-                : -1;
-            QuotaStatusSnapshot? snapshot = null;
-            if (_quotaCounterService is not null)
-            {
-                snapshot = await _quotaCounterService.GetQuotaStatusAsync(
-                    tid,
-                    QuotaResourceTypes.ApiKey,
-                    ct
-                );
-                if (
-                    snapshot is not null
-                    && snapshot.IsEnforced
-                    && maxLimit < 0
-                    && snapshot.MaxLimit >= 0
-                )
-                {
-                    maxLimit = snapshot.MaxLimit;
-                }
-            }
-
-            if (maxLimit >= 0)
-            {
-                var nowUtc = DateTime.UtcNow;
-                var existingPats = (
-                    await _sovereignRepository.GetPersonalAccessTokensAsync(userId, ct)
-                ) ?? [];
-                var activePatCount = existingPats.Count(patItem =>
-                    !patItem.IsDeleted
-                    && patItem.RevokedAtUtc is null
-                    && patItem.ExpiresAtUtc > nowUtc
-                );
-                var effectiveCount =
-                    snapshot is not null && snapshot.IsEnforced
-                        ? Math.Max(activePatCount, snapshot.Used + snapshot.Reserved)
-                        : activePatCount;
-
-                if (
-                    effectiveCount >= maxLimit
-                    || (
-                        snapshot is not null
-                        && snapshot.IsEnforced
-                        && snapshot.MaxLimit >= 0
-                        && snapshot.RemainingSlots <= 0
-                    )
-                )
-                {
-                    return Error.Validation(
-                        ErrorCodes.QuotaExceeded,
-                        $"Personal Access Token quota reached ({effectiveCount}/{maxLimit}). Revoke an existing token or upgrade your subscription tier."
-                    );
-                }
-            }
         }
 
         var capability = await AccountScopePolicyHelper.ResolveCallerCapabilitiesAsync(
@@ -210,6 +158,20 @@ public sealed class CreateAccountIntegrationItemCommandHandler
         )
         {
             return scopeError!;
+        }
+
+        if (tenantId is Guid owner && owner != Guid.Empty)
+        {
+            var denial = await TenantCredentialUsage.CheckAdditionalAsync(
+                owner,
+                _featureChecker,
+                _usage,
+                _quotaCounterService,
+                ErrorCodes.QuotaExceeded,
+                ct
+            );
+            if (denial is not null)
+                return denial;
         }
 
         var rawPat =
