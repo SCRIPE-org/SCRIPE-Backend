@@ -62,7 +62,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
                         row,
                         "Username",
                         "REQUIRED_FIELD",
-                        "Username is required when creating a user."
+                        "Username is required when creating a customer account."
                     )
                 );
             if (

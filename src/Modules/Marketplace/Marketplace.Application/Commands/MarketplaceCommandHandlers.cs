@@ -1,5 +1,6 @@
 // FILE-EXCEPTION: file length
 using Core.Application.Events;
+using Marketplace.Application.Services;
 using Marketplace.Domain.Events;
 
 namespace Marketplace.Application.Commands;
@@ -65,10 +66,11 @@ public sealed class RegisterDeveloperProfileCommandHandler(
 /// </summary>
 public sealed class UpdateDeveloperProfileCommandHandler(
     IDeveloperProfileRepository repo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<UpdateDeveloperProfileCommand, Result<bool>>
 {
-    /// <summary>Loads the profile by ID, applies field updates, and persists.</summary>
+    /// <summary>Loads the profile by ID, verifies tenant ownership (D4 NotFound), applies field updates, and persists.</summary>
     public async Task<Result<bool>> Handle(
         UpdateDeveloperProfileCommand request,
         CancellationToken ct
@@ -76,6 +78,10 @@ public sealed class UpdateDeveloperProfileCommandHandler(
     {
         var profile = await repo.GetByIdAsync(request.Id, ct);
         if (profile is null)
+            return Result.Failure<bool>(Error.NotFound("Developer profile not found"));
+
+        var callerTenantId = MarketplaceTenantScope.ResolveCallerTenantId(currentUser);
+        if (!callerTenantId.HasValue || profile.TenantId != callerTenantId.Value)
             return Result.Failure<bool>(Error.NotFound("Developer profile not found"));
 
         profile.DeveloperName = request.DeveloperName;
@@ -90,17 +96,26 @@ public sealed class UpdateDeveloperProfileCommandHandler(
 }
 
 /// <summary>
-/// Admin-only handler that marks a developer profile as verified.
+/// User-only handler that marks a developer profile as verified.
 /// Prevents redundant verification attempts.
 /// </summary>
 public sealed class VerifyDeveloperCommandHandler(
     IDeveloperProfileRepository repo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<VerifyDeveloperCommand, Result<bool>>
 {
-    /// <summary>Sets IsVerified = true if not already verified.</summary>
+    /// <summary>Sets IsVerified = true if caller is a platform-protected user and profile is not yet verified.</summary>
     public async Task<Result<bool>> Handle(VerifyDeveloperCommand request, CancellationToken ct)
     {
+        if (!currentUser.IsSystemProtectedUser)
+            return Result.Failure<bool>(
+                Error.Forbidden(
+                    "Marketplace.PlatformUserRequired",
+                    "Only platform operators can verify developer profiles."
+                )
+            );
+
         var profile = await repo.GetByIdAsync(request.Id, ct);
         if (profile is null)
             return Result.Failure<bool>(Error.NotFound("Developer profile not found"));
@@ -457,12 +472,21 @@ public sealed class SetAppPricingCommandHandler(
 /// </summary>
 public sealed class CreateAppCategoryCommandHandler(
     IAppCategoryRepository repo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<CreateAppCategoryCommand, Result<Guid>>
 {
-    /// <summary>Validates slug uniqueness, then creates and persists the category.</summary>
+    /// <summary>Requires platform-protected user, validates slug uniqueness, then creates and persists the category.</summary>
     public async Task<Result<Guid>> Handle(CreateAppCategoryCommand request, CancellationToken ct)
     {
+        if (!currentUser.IsSystemProtectedUser)
+            return Result.Failure<Guid>(
+                Error.Forbidden(
+                    "Marketplace.PlatformUserRequired",
+                    "Only platform operators can manage marketplace categories."
+                )
+            );
+
         var existingBySlug = await repo.GetBySlugAsync(request.Slug, ct);
         if (existingBySlug is not null)
             return Result.Failure<Guid>(
@@ -491,12 +515,21 @@ public sealed class CreateAppCategoryCommandHandler(
 /// </summary>
 public sealed class UpdateAppCategoryCommandHandler(
     IAppCategoryRepository repo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<UpdateAppCategoryCommand, Result<bool>>
 {
-    /// <summary>Loads the category by ID, applies updates, and persists.</summary>
+    /// <summary>Requires platform-protected user, loads the category by ID, applies updates, and persists.</summary>
     public async Task<Result<bool>> Handle(UpdateAppCategoryCommand request, CancellationToken ct)
     {
+        if (!currentUser.IsSystemProtectedUser)
+            return Result.Failure<bool>(
+                Error.Forbidden(
+                    "Marketplace.PlatformUserRequired",
+                    "Only platform operators can manage marketplace categories."
+                )
+            );
+
         var category = await repo.GetByIdAsync(request.Id, ct);
         if (category is null)
             return Result.Failure<bool>(Error.NotFound("Category not found"));
@@ -530,12 +563,21 @@ public sealed class UpdateAppCategoryCommandHandler(
 /// </summary>
 public sealed class DeleteAppCategoryCommandHandler(
     IAppCategoryRepository repo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<DeleteAppCategoryCommand, Result<bool>>
 {
-    /// <summary>Marks the category as deleted via soft-delete pattern.</summary>
+    /// <summary>Requires platform-protected user, then marks the category as deleted via soft-delete pattern.</summary>
     public async Task<Result<bool>> Handle(DeleteAppCategoryCommand request, CancellationToken ct)
     {
+        if (!currentUser.IsSystemProtectedUser)
+            return Result.Failure<bool>(
+                Error.Forbidden(
+                    "Marketplace.PlatformUserRequired",
+                    "Only platform operators can manage marketplace categories."
+                )
+            );
+
         var category = await repo.GetByIdAsync(request.Id, ct);
         if (category is null)
             return Result.Failure<bool>(Error.NotFound("Category not found"));
@@ -551,24 +593,34 @@ public sealed class DeleteAppCategoryCommandHandler(
 // ═══════════════════════════════════════════════════════════════
 
 /// <summary>
-/// Submits a specific plugin version for marketplace admin review.
-/// Creates both a submission record and a review task for admin assignment.
+/// Submits a specific plugin version for marketplace user review.
+/// Creates both a submission record and a review task for user assignment.
 /// Prevents duplicate pending submissions for the same listing.
 /// </summary>
 public sealed class SubmitAppForReviewCommandHandler(
     IAppListingRepository listingRepo,
     IAppSubmissionRepository submissionRepo,
     IAppReviewTaskRepository reviewTaskRepo,
+    IDeveloperProfileRepository devRepo,
+    ICurrentUser currentUser,
     ISecurityScanService securityScanner,
     IMarketplaceUnitOfWork uow,
     IDomainEventPublisher eventPublisher
 ) : IRequestHandler<SubmitAppForReviewCommand, Result<Guid>>
 {
-    /// <summary>Creates submission + review task atomically in a single transaction.</summary>
+    /// <summary>Verifies listing ownership (D4 NotFound), then creates submission + review task atomically.</summary>
     public async Task<Result<Guid>> Handle(SubmitAppForReviewCommand request, CancellationToken ct)
     {
         var listing = await listingRepo.GetByIdAsync(request.AppListingId, ct);
         if (listing is null)
+            return Result.Failure<Guid>(Error.NotFound("App listing not found"));
+
+        var callerTenantId = MarketplaceTenantScope.ResolveCallerTenantId(currentUser);
+        if (!callerTenantId.HasValue)
+            return Result.Failure<Guid>(Error.NotFound("App listing not found"));
+
+        var callerProfile = await devRepo.GetByTenantIdAsync(callerTenantId.Value, ct);
+        if (callerProfile is null || callerProfile.Id != listing.DeveloperProfileId)
             return Result.Failure<Guid>(Error.NotFound("App listing not found"));
 
         var existingPending = await submissionRepo.GetPendingByListingAsync(
@@ -624,20 +676,29 @@ public sealed class SubmitAppForReviewCommandHandler(
 }
 
 /// <summary>
-/// Admin approves a pending submission, auto-publishing the associated listing.
+/// User approves a pending submission, auto-publishing the associated listing.
 /// Updates both the submission status and the review task with feedback.
 /// </summary>
 public sealed class ApproveSubmissionCommandHandler(
     IAppSubmissionRepository submissionRepo,
     IAppReviewTaskRepository reviewTaskRepo,
     IAppListingRepository listingRepo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow,
     IDomainEventPublisher eventPublisher
 ) : IRequestHandler<ApproveSubmissionCommand, Result<bool>>
 {
-    /// <summary>Approves submission → marks review task → auto-publishes listing.</summary>
+    /// <summary>Requires platform-protected user, approves submission, marks review task, and auto-publishes listing.</summary>
     public async Task<Result<bool>> Handle(ApproveSubmissionCommand request, CancellationToken ct)
     {
+        if (!currentUser.IsSystemProtectedUser)
+            return Result.Failure<bool>(
+                Error.Forbidden(
+                    "Marketplace.PlatformUserRequired",
+                    "Only platform operators can review app submissions."
+                )
+            );
+
         var submission = await submissionRepo.GetByIdWithDetailsAsync(request.SubmissionId, ct);
         if (submission is null)
             return Result.Failure<bool>(Error.NotFound("Submission not found"));
@@ -675,18 +736,27 @@ public sealed class ApproveSubmissionCommandHandler(
 }
 
 /// <summary>
-/// Admin rejects a submission with feedback. Developer must fix issues and resubmit.
+/// User rejects a submission with feedback. Developer must fix issues and resubmit.
 /// </summary>
 public sealed class RejectSubmissionCommandHandler(
     IAppSubmissionRepository submissionRepo,
     IAppReviewTaskRepository reviewTaskRepo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow,
     IDomainEventPublisher eventPublisher
 ) : IRequestHandler<RejectSubmissionCommand, Result<bool>>
 {
-    /// <summary>Marks submission as rejected and records reviewer feedback.</summary>
+    /// <summary>Requires platform-protected user, marks submission as rejected, and records reviewer feedback.</summary>
     public async Task<Result<bool>> Handle(RejectSubmissionCommand request, CancellationToken ct)
     {
+        if (!currentUser.IsSystemProtectedUser)
+            return Result.Failure<bool>(
+                Error.Forbidden(
+                    "Marketplace.PlatformUserRequired",
+                    "Only platform operators can review app submissions."
+                )
+            );
+
         var submission = await submissionRepo.GetByIdWithDetailsAsync(request.SubmissionId, ct);
         if (submission is null)
             return Result.Failure<bool>(Error.NotFound("Submission not found"));
@@ -721,18 +791,27 @@ public sealed class RejectSubmissionCommandHandler(
 }
 
 /// <summary>
-/// Admin requests specific revisions before re-evaluating the submission.
+/// User requests specific revisions before re-evaluating the submission.
 /// The submission transitions to RevisionsRequested status.
 /// </summary>
 public sealed class RequestRevisionsCommandHandler(
     IAppSubmissionRepository submissionRepo,
     IAppReviewTaskRepository reviewTaskRepo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<RequestRevisionsCommand, Result<bool>>
 {
-    /// <summary>Sets submission status to RevisionsRequested with revision notes.</summary>
+    /// <summary>Requires platform-protected user and sets submission status to RevisionsRequested with revision notes.</summary>
     public async Task<Result<bool>> Handle(RequestRevisionsCommand request, CancellationToken ct)
     {
+        if (!currentUser.IsSystemProtectedUser)
+            return Result.Failure<bool>(
+                Error.Forbidden(
+                    "Marketplace.PlatformUserRequired",
+                    "Only platform operators can review app submissions."
+                )
+            );
+
         var submission = await submissionRepo.GetByIdWithDetailsAsync(request.SubmissionId, ct);
         if (submission is null)
             return Result.Failure<bool>(Error.NotFound("Submission not found"));
@@ -837,20 +916,21 @@ public sealed class CreateAppReviewCommandHandler(
 }
 
 /// <summary>
-/// Admin-moderates an app review by soft-deleting it.
+/// User-moderates an app review by soft-deleting it.
 /// Automatically recalculates the listing's average rating after removal.
 /// </summary>
 public sealed class DeleteAppReviewCommandHandler(
     IAppReviewRepository reviewRepo,
     IAppListingRepository listingRepo,
+    ICurrentUser currentUser,
     IMarketplaceUnitOfWork uow
 ) : IRequestHandler<DeleteAppReviewCommand, Result<bool>>
 {
-    /// <summary>Soft-deletes the review, persists the deletion, then recalculates rating aggregates.</summary>
+    /// <summary>Soft-deletes the review after verifying owning tenant or platform user (D4 NotFound), then recalculates rating aggregates.</summary>
     public async Task<Result<bool>> Handle(DeleteAppReviewCommand request, CancellationToken ct)
     {
         var review = await reviewRepo.GetByIdAsync(request.Id, ct);
-        if (review is null)
+        if (review is null || !MarketplaceTenantScope.CanAccessTenant(currentUser, review.TenantId))
             return Result.Failure<bool>(Error.NotFound("Review not found"));
 
         var listingId = review.AppListingId;

@@ -13,11 +13,11 @@ public sealed class GetAuthorizedRoutesQueryHandler
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserPermissionCache? _permissionCache;
     private readonly IMenuAccessEvaluator? _evaluator;
     private readonly ITenantMembershipRepository? _membershipRepository;
     private readonly IRoleRepository? _roleRepository;
@@ -29,11 +29,11 @@ public sealed class GetAuthorizedRoutesQueryHandler
     public GetAuthorizedRoutesQueryHandler(
         IMenuItemRepository menuItemRepository,
         IRoleMenuItemRepository roleMenuItemRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IWorkspaceRepository workspaceRepository,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
-        IAdminPermissionCache? permissionCache = null,
+        IUserPermissionCache? permissionCache = null,
         IMenuAccessEvaluator? evaluator = null,
         ITenantMembershipRepository? membershipRepository = null,
         IRoleRepository? roleRepository = null,
@@ -42,7 +42,7 @@ public sealed class GetAuthorizedRoutesQueryHandler
     {
         _menuItemRepository = menuItemRepository;
         _roleMenuItemRepository = roleMenuItemRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _workspaceRepository = workspaceRepository;
         _currentUser = currentUser;
         _featureChecker = featureChecker;
@@ -61,19 +61,19 @@ public sealed class GetAuthorizedRoutesQueryHandler
         CancellationToken ct
     )
     {
-        var adminTenantId = _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId;
+        var userTenantId = _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId;
         var evaluation = await MenuAccessEvaluationLoader.LoadAndEvaluateAsync(
-            adminId: _currentUser.Id,
-            effectiveTenantId: adminTenantId,
+            userId: _currentUser.Id,
+            effectiveTenantId: userTenantId,
             claimTenantId: _currentUser.ClaimTenantId,
-            isSuperAdmin: _currentUser.IsSuperAdmin,
-            isSystemProtectedAdmin: _currentUser.IsSystemProtectedAdmin,
+            isSuperUser: _currentUser.IsSuperUser,
+            isSystemProtectedUser: _currentUser.IsSystemProtectedUser,
             permissions: _currentUser.Permissions,
             menuItemRepository: _menuItemRepository,
             workspaceRepository: _workspaceRepository,
             featureChecker: _featureChecker,
             roleMenuItemRepository: _roleMenuItemRepository,
-            adminRepository: _adminRepository,
+            userRepository: _userRepository,
             permissionCache: _permissionCache,
             evaluator: _evaluator,
             ct: ct,

@@ -417,7 +417,7 @@ public sealed partial class RuntimeArchitectureTests
                 "Entitlements",
                 "Entitlements.Domain",
                 "Entities",
-                "UserSubscription.cs"
+                "CustomerAccountSubscription.cs"
             ),
         };
 
@@ -457,7 +457,7 @@ public sealed partial class RuntimeArchitectureTests
                     "Marketplace",
                     "Media",
                     "OrganizationCore",
-                    "PartyKernel",
+                    "Contacts",
                     "Plugins",
                     "SportsCore",
                     "System",

@@ -66,9 +66,9 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
     [Fact]
     public async Task UpdateAccountNotifications_ShouldClearQuietHoursViaUnitOfWork_AndDispatchTestAlert()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        _ctx.CurrentUser.Id.Returns(adminId);
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
 
         var prefRepo = Substitute.For<INotificationPreferenceRepository>();
@@ -77,18 +77,18 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
         var existingPref = new NotificationPreference
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Channel = NotificationChannel.InApp,
             Category = NotificationCategory.Security,
             Enabled = true,
             QuietHoursStart = new TimeSpan(22, 0, 0),
             QuietHoursEnd = new TimeSpan(7, 0, 0),
         };
-        prefRepo.GetByUserIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([existingPref]);
+        prefRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns([existingPref]);
         prefRepo.GetByIdAsync(existingPref.Id, Arg.Any<CancellationToken>()).Returns(existingPref);
         notifRepo
             .GetByUserIdAsync(
-                adminId,
+                userId,
                 Arg.Any<int>(),
                 Arg.Any<int>(),
                 Arg.Any<bool?>(),
@@ -96,7 +96,7 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
                 Arg.Any<CancellationToken>()
             )
             .Returns((new List<UserNotification>(), 0));
-        notifRepo.GetUnreadCountAsync(adminId, Arg.Any<CancellationToken>()).Returns(0);
+        notifRepo.GetUnreadCountAsync(userId, Arg.Any<CancellationToken>()).Returns(0);
 
         var queryHandler = new GetAccountNotificationsQueryHandler(
             _ctx.CurrentUser,
@@ -168,7 +168,7 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
                 Arg.Any<string>(),
                 NotificationType.Info,
                 NotificationTarget.User,
-                adminId,
+                userId,
                 tenantId,
                 NotificationCategory.Security,
                 "/account/notifications",
@@ -183,27 +183,27 @@ public sealed class SovereignAccountNotificationsAndPreferencesTests
     [Fact]
     public async Task UpdateAccountPreferences_ShouldPersistToastPosition_AndReturnUpdatedDto()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        _ctx.CurrentUser.Id.Returns(adminId);
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
 
-        var pref = new AdminPreference
+        var pref = new UserPreference
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = userId,
             TenantId = tenantId,
             ToastPosition = "top-right",
             ThemeMode = "dark",
         };
 
         _ctx.SovereignRepo.GetOrCreatePreferenceAsync(
-                adminId,
+                userId,
                 tenantId,
                 Arg.Any<CancellationToken>()
             )
             .Returns(pref);
-        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns(pref);
 
         var getHandler = new GetAccountPreferencesQueryHandler(

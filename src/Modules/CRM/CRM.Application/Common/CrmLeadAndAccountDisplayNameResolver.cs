@@ -12,8 +12,8 @@ internal static class CrmLeadAndAccountDisplayNameResolver
     public static async Task<IReadOnlyDictionary<Guid, CrmRecordDisplayNames>> ResolveForLeadsAsync(
         Guid tenantId,
         IReadOnlyCollection<CrmLead> leads,
-        ICrmPartyReadService? partyReadService,
-        ICrmAccountPartyRefRepository? accountRepository,
+        ICrmContactDirectoryReadService? contactReadService,
+        ICrmAccountContactRefRepository? accountRepository,
         ICrmTenantUserLookupReader? userLookupReader,
         ICrmTenantTeamLookupReader? teamLookupReader,
         CancellationToken ct
@@ -33,12 +33,12 @@ internal static class CrmLeadAndAccountDisplayNameResolver
         var accountsById =
             accountRepository != null && accountIds.Count > 0
                 ? await accountRepository.GetByIdsAsync(accountIds, ct)
-                : new Dictionary<Guid, CrmAccountPartyRef>();
+                : new Dictionary<Guid, CrmAccountContactRef>();
 
-        var partyIds = CollectLeadPartyIds(leads, accountsById, tenantId);
-        var partySummaries = await CrmDisplayNameResolutionHelper.BatchResolvePartiesAsync(
-            partyReadService,
-            partyIds,
+        var canonicalContactIds = CollectLeadContactIds(leads, accountsById, tenantId);
+        var contactSummaries = await CrmDisplayNameResolutionHelper.BatchResolveContactsAsync(
+            contactReadService,
+            canonicalContactIds,
             ct
         );
 
@@ -68,7 +68,7 @@ internal static class CrmLeadAndAccountDisplayNameResolver
                 lead,
                 tenantId,
                 accountsById,
-                partySummaries,
+                contactSummaries,
                 userNames,
                 teamNames
             );
@@ -77,35 +77,35 @@ internal static class CrmLeadAndAccountDisplayNameResolver
         return results;
     }
 
-    private static HashSet<Guid> CollectLeadPartyIds(
+    private static HashSet<Guid> CollectLeadContactIds(
         IReadOnlyCollection<CrmLead> leads,
-        IReadOnlyDictionary<Guid, CrmAccountPartyRef> accountsById,
+        IReadOnlyDictionary<Guid, CrmAccountContactRef> accountsById,
         Guid tenantId
     )
     {
-        var partyIds = new HashSet<Guid>();
+        var canonicalContactIds = new HashSet<Guid>();
         foreach (var lead in leads)
         {
-            if (lead.VerifiedPartyId.HasValue && lead.VerifiedPartyId.Value != Guid.Empty)
-                partyIds.Add(lead.VerifiedPartyId.Value);
-            if (lead.OrganizationPartyId.HasValue && lead.OrganizationPartyId.Value != Guid.Empty)
-                partyIds.Add(lead.OrganizationPartyId.Value);
-            if (lead.PersonPartyId.HasValue && lead.PersonPartyId.Value != Guid.Empty)
-                partyIds.Add(lead.PersonPartyId.Value);
+            if (lead.VerifiedContactId.HasValue && lead.VerifiedContactId.Value != Guid.Empty)
+                canonicalContactIds.Add(lead.VerifiedContactId.Value);
+            if (lead.OrganizationContactId.HasValue && lead.OrganizationContactId.Value != Guid.Empty)
+                canonicalContactIds.Add(lead.OrganizationContactId.Value);
+            if (lead.PersonContactId.HasValue && lead.PersonContactId.Value != Guid.Empty)
+                canonicalContactIds.Add(lead.PersonContactId.Value);
         }
         foreach (var acc in accountsById.Values)
         {
-            if (acc.TenantId == tenantId && acc.PartyId != Guid.Empty)
-                partyIds.Add(acc.PartyId);
+            if (acc.TenantId == tenantId && acc.CanonicalContactId != Guid.Empty)
+                canonicalContactIds.Add(acc.CanonicalContactId);
         }
-        return partyIds;
+        return canonicalContactIds;
     }
 
     private static CrmRecordDisplayNames BuildLeadDisplayNames(
         CrmLead lead,
         Guid tenantId,
-        IReadOnlyDictionary<Guid, CrmAccountPartyRef> accountsById,
-        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> partySummaries,
+        IReadOnlyDictionary<Guid, CrmAccountContactRef> accountsById,
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> contactSummaries,
         IReadOnlyDictionary<Guid, string> userNames,
         IReadOnlyDictionary<Guid, string> teamNames
     )
@@ -116,17 +116,17 @@ internal static class CrmLeadAndAccountDisplayNameResolver
             accId.HasValue
             && accountsById.TryGetValue(accId.Value, out var accRef)
             && accRef.TenantId == tenantId
-            && partySummaries.TryGetValue(accRef.PartyId, out var accParty)
+            && contactSummaries.TryGetValue(accRef.CanonicalContactId, out var accContact)
         )
         {
-            accountName = accParty.LegalNameEn;
+            accountName = accContact.LegalNameEn;
         }
         else if (
-            lead.OrganizationPartyId.HasValue
-            && partySummaries.TryGetValue(lead.OrganizationPartyId.Value, out var orgParty)
+            lead.OrganizationContactId.HasValue
+            && contactSummaries.TryGetValue(lead.OrganizationContactId.Value, out var orgContact)
         )
         {
-            accountName = orgParty.LegalNameEn;
+            accountName = orgContact.LegalNameEn;
         }
         else if (!string.IsNullOrWhiteSpace(lead.CompanyName))
         {
@@ -139,11 +139,11 @@ internal static class CrmLeadAndAccountDisplayNameResolver
 
         string? contactName;
         if (
-            lead.PersonPartyId.HasValue
-            && partySummaries.TryGetValue(lead.PersonPartyId.Value, out var personParty)
+            lead.PersonContactId.HasValue
+            && contactSummaries.TryGetValue(lead.PersonContactId.Value, out var personContact)
         )
         {
-            contactName = personParty.LegalNameEn;
+            contactName = personContact.LegalNameEn;
         }
         else
         {
@@ -156,13 +156,13 @@ internal static class CrmLeadAndAccountDisplayNameResolver
                 : null;
         }
 
-        string? partyName = null;
+        string? canonicalContactName = null;
         if (
-            lead.VerifiedPartyId.HasValue
-            && partySummaries.TryGetValue(lead.VerifiedPartyId.Value, out var verified)
+            lead.VerifiedContactId.HasValue
+            && contactSummaries.TryGetValue(lead.VerifiedContactId.Value, out var verified)
         )
-            partyName = verified.LegalNameEn;
-        partyName ??= accountName ?? contactName;
+            canonicalContactName = verified.LegalNameEn;
+        canonicalContactName ??= accountName ?? contactName;
 
         string? ownerName = null;
         if (
@@ -177,7 +177,7 @@ internal static class CrmLeadAndAccountDisplayNameResolver
             ownerName = resolvedTeam;
 
         return new CrmRecordDisplayNames(
-            PartyDisplayName: partyName,
+            CanonicalContactDisplayName: canonicalContactName,
             AccountDisplayName: accountName,
             PrimaryContactName: contactName,
             OwnerDisplayName: ownerName

@@ -56,7 +56,7 @@ public sealed class ExportAuditLogsQueryHandler
             );
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("audit.export"))
+        if (!_currentUser.IsSystemProtectedUser && !_currentUser.HasPermission("audit.export"))
         {
             return Result.Failure<ExportResult>(
                 Error.Forbidden(ErrorCodes.Forbidden, "Missing required permission: audit.export.")

@@ -29,7 +29,8 @@ internal static partial class RolePermissionAssignmentValidator
 
         foreach (var resource in resourcesWithRestrictions)
         {
-            var requiredKeys = await requiredFields.GetRequiredFieldKeysAsync(resource, ct)
+            var requiredKeys =
+                await requiredFields.GetRequiredFieldKeysAsync(resource, ct)
                 ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var (permissionId, _, restrictions, _) in validAssignments)
@@ -178,12 +179,6 @@ internal static partial class RolePermissionAssignmentValidator
         parsedId = Guid.Empty;
         if (string.IsNullOrWhiteSpace(rawId))
             return false;
-
-        if (Guid.TryParse(rawId.Trim(), out var direct) && direct != Guid.Empty)
-        {
-            parsedId = direct;
-            return true;
-        }
 
         var decrypted = idEncryption.TryDecrypt(rawId.Trim());
         if (decrypted.HasValue && decrypted.Value != Guid.Empty)

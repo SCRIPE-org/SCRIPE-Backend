@@ -13,14 +13,14 @@ namespace Identity.Application.DTOs.Menu;
 /// <param name="WorkspaceSortOrder">Display sort order of the workspace.</param>
 /// <param name="ColorHue">Optional OKLCH hue value for module workspace badge styling.</param>
 /// <param name="ColorChroma">Optional OKLCH chroma value for module workspace badge styling.</param>
-/// <param name="WorkspaceType">Workspace classification (Admin or Module).</param>
+/// <param name="WorkspaceType">Workspace classification (User or Module).</param>
 /// <param name="IsLocked">True when this workspace is visible but not licensed for the current tenant.</param>
 /// <param name="ContextScope">Context scope: "Both", "PlatformOnly", or "TenantOnly". Backend already filters by context, but frontend uses this for defensive double-filtering.</param>
 /// <param name="HomeRoute">The workspace home route for tenant context. Null = derive from first menu item.</param>
 /// <param name="PlatformHomeRoute">The workspace home route for platform context (no tenant). Null = falls back to HomeRoute.</param>
 /// <param name="IsPinned">True if the user has pinned this workspace to their primary rail.</param>
 /// <param name="PinSortOrder">The order in which to display the pinned workspace.</param>
-/// <param name="AccessibleItemCount">Number of menu items accessible to this admin in this workspace. Used by the Workspace Hub to show item counts on workspace cards.</param>
+/// <param name="AccessibleItemCount">Number of menu items accessible to this user in this workspace. Used by the Workspace Hub to show item counts on workspace cards.</param>
 /// <param name="LockReason">Reason why the workspace is locked: "None", "SubscriptionRequired", or "TenantContextRequired".</param>
 /// <param name="EffectiveHomeRoute">Authorization-verified effective home route for the active context, or null when locked or unavailable.</param>
 public sealed record WorkspaceStub(

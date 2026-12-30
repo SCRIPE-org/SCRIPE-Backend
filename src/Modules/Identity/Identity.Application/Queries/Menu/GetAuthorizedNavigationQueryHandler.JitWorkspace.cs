@@ -12,11 +12,11 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         MenuAccessEvaluationResult evaluation,
         string workspaceKey,
         IReadOnlyDictionary<Guid, int> pinDict,
-        HashSet<string> adminPermissions,
+        HashSet<string> userPermissions,
         bool bypassesPbac,
         Guid? effectiveTenantId,
-        bool isSuperAdminImmune,
-        AdminLandingResolutionService resolver
+        bool isSuperUserImmune,
+        UserLandingResolutionService resolver
     )
     {
         var hasTenantContext = effectiveTenantId.HasValue;
@@ -31,7 +31,7 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
 
         var w = targetEval.Workspace;
         var rawItems = targetEval.SidebarVisibleItems.Select(e => e.Item).ToList();
-        var singleTree = BuildTree(rawItems, null, adminPermissions, bypassesPbac);
+        var singleTree = BuildTree(rawItems, null, userPermissions, bypassesPbac);
         var singlePruned = PruneEmptyParents(singleTree);
         var singleRoutes = ExtractRoutes(singlePruned);
 
@@ -40,9 +40,9 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
             targetEval,
             evaluation,
             hasTenantContext,
-            isSuperAdminImmune,
+            isSuperUserImmune,
             includeCandidateTrace: false,
-            adminId: _currentUser.Id,
+            userId: _currentUser.Id,
             effectiveTenantId: effectiveTenantId,
             isImpersonating: _currentUser.IsImpersonating,
             recordTelemetry: true

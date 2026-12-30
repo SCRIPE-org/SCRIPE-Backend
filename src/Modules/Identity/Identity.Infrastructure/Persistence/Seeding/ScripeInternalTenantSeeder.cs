@@ -11,14 +11,14 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
 /// Idempotent startup seeder for SCRIPE's sovereign internal company tenant (<c>SCRIPE</c>),
-/// tenant settings, super-admin role (<c>T_SCRIPE_SA</c>), and isolated bootstrap administrator
-/// (<c>scripeadmin</c>).
+/// tenant settings, super-user role (<c>T_SCRIPE_SA</c>), and isolated bootstrap operator
+/// (<c>scripe_admin</c>).
 /// </summary>
 public static partial class ScripeInternalTenantSeeder
 {
     /// <summary>
     /// Ensures the SCRIPE internal tenant, unlimited quota settings, <c>T_SCRIPE_SA</c> role,
-    /// and initial <c>scripeadmin</c> account exist without overwriting operator customizations
+    /// and initial <c>scripe_admin</c> account exist without overwriting operator customizations
     /// or requiring bootstrap secrets after initial provisioning.
     /// </summary>
     /// <param name="context">The Identity database context.</param>
@@ -39,8 +39,8 @@ public static partial class ScripeInternalTenantSeeder
     {
         var scripeTenantId = await EnsureTenantAsync(context, logger, ct);
         await EnsureTenantSettingsAsync(context, scripeTenantId, ct);
-        var roleId = await EnsureSuperAdminRoleAsync(context, scripeTenantId, logger, ct);
-        var adminId = await EnsureBootstrapAdminAsync(
+        var roleId = await EnsureSuperUserRoleAsync(context, scripeTenantId, logger, ct);
+        var userId = await EnsureBootstrapUserAsync(
             context,
             scripeTenantId,
             passwordHasher,
@@ -49,7 +49,7 @@ public static partial class ScripeInternalTenantSeeder
             logger,
             ct
         );
-        await EnsureAdminRoleAssignmentAsync(context, scripeTenantId, adminId, roleId, logger, ct);
+        await EnsureUserRoleAssignmentAsync(context, scripeTenantId, userId, roleId, logger, ct);
     }
 
     private static async Task<Guid> EnsureTenantAsync(
@@ -151,7 +151,7 @@ public static partial class ScripeInternalTenantSeeder
                 {
                     Id = Guid.NewGuid(),
                     TenantId = scripeTenantId,
-                    MaxAdmins = -1,
+                    MaxUsers = -1,
                     MaxRoles = -1,
                     MaxSubTenants = -1,
                     PasswordMinLength = 12,
@@ -170,8 +170,8 @@ public static partial class ScripeInternalTenantSeeder
             return;
         }
 
-        if (settings.MaxAdmins != -1)
-            settings.MaxAdmins = -1;
+        if (settings.MaxUsers != -1)
+            settings.MaxUsers = -1;
         if (settings.MaxRoles != -1)
             settings.MaxRoles = -1;
         if (settings.MaxSubTenants != -1)
@@ -187,7 +187,7 @@ public static partial class ScripeInternalTenantSeeder
         await SaveAndClearAsync(context, ct);
     }
 
-    private static async Task<Guid> EnsureSuperAdminRoleAsync(
+    private static async Task<Guid> EnsureSuperUserRoleAsync(
         IdentityDbContext context,
         Guid scripeTenantId,
         ILogger logger,
@@ -199,7 +199,7 @@ public static partial class ScripeInternalTenantSeeder
             .FirstOrDefaultAsync(
                 r =>
                     r.TenantId == scripeTenantId
-                    && r.Code == InternalTenantConstants.ScripeTenantSuperAdminRoleCode,
+                    && r.Code == InternalTenantConstants.ScripeTenantSuperUserRoleCode,
                 ct
             );
 
@@ -208,13 +208,13 @@ public static partial class ScripeInternalTenantSeeder
             role = new Role
             {
                 Id = Guid.NewGuid(),
-                NameEn = "Super Admin - SCRIPE",
+                NameEn = "Super User - SCRIPE",
                 NameAr = "المدير الأعلى - SCRIPE",
-                Code = InternalTenantConstants.ScripeTenantSuperAdminRoleCode,
+                Code = InternalTenantConstants.ScripeTenantSuperUserRoleCode,
                 DescriptionEn = "Full operational control within SCRIPE internal workspace",
                 DescriptionAr = "صلاحيات الإدارة الكاملة لمساحة عمل سكرايب الداخلية",
                 TenantId = scripeTenantId,
-                IsTenantSuperAdmin = true,
+                IsTenantSuperUser = true,
                 IsSystem = true,
                 IsDeletable = false,
                 IsPermissionLocked = true,
@@ -230,7 +230,7 @@ public static partial class ScripeInternalTenantSeeder
             await SaveAndClearAsync(context, ct);
 
             logger.LogInformation(
-                "Provisioned SCRIPE internal super-admin role '{RoleCode}' (Id={Id})",
+                "Provisioned SCRIPE internal super-user role '{RoleCode}' (Id={Id})",
                 role.Code,
                 role.Id
             );
@@ -238,9 +238,9 @@ public static partial class ScripeInternalTenantSeeder
         }
 
         var roleChanged = false;
-        if (!role.IsTenantSuperAdmin)
+        if (!role.IsTenantSuperUser)
         {
-            role.IsTenantSuperAdmin = true;
+            role.IsTenantSuperUser = true;
             roleChanged = true;
         }
         if (!role.IsSystem)

@@ -19,7 +19,7 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
 {
     private readonly IRecycleBinRepository _recycleBinRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly IDataScopeService? _dataScopeService;
@@ -31,7 +31,7 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
     public BulkRestoreDeletedItemsCommandHandler(
         IRecycleBinRepository recycleBinRepository,
         IIdEncryptionService idEncryption,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         ICurrentUser currentUser,
         ILocalizer localizer,
         IDataScopeService? dataScopeService = null,
@@ -60,11 +60,11 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
 
         int restoredCount = 0;
         // Restore*Async is IgnoreQueryFilters-based — every branch below scopes to the
-        // caller's own tenant (null for a platform admin = unrestricted). Tenant restore has
-        // no tenant to scope by and is platform-admin only. See
+        // caller's own tenant (null for a platform user = unrestricted). Tenant restore has
+        // no tenant to scope by and is platform-user only. See
         // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-9.
         var callerTenantId = _currentUser.TenantId;
-        var isProtected = AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser);
+        var isProtected = AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser);
         if (!callerTenantId.HasValue && !isProtected)
         {
             if (_dataScopeService == null)
@@ -84,7 +84,7 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
             callerTenantId = accessibleTenantIds[0];
         }
 
-        // Elevate ONLY for verified platform super-admins operating across tenants.
+        // Elevate ONLY for verified platform super-users operating across tenants.
         using var rlsScope =
             !callerTenantId.HasValue && isProtected
                 ? _rlsElevation?.Begin(
@@ -109,8 +109,8 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
                     isProtected,
                     ct
                 ),
-                "admin" => await RestoreAsync(() =>
-                    _recycleBinRepository.RestoreAdminAsync(id, callerTenantId, ct)
+                "user" => await RestoreAsync(() =>
+                    _recycleBinRepository.RestoreUserAsync(id, callerTenantId, ct)
                 ),
                 "customeraccount" => await RestoreAsync(() =>
                     _recycleBinRepository.RestoreCustomerAccountAsync(id, callerTenantId, ct)
@@ -120,7 +120,7 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
                 ),
                 "usergroup" => await RestoreUserGroupAsync(
                     id,
-                    item.RestoreAdmins,
+                    item.RestoreUsers,
                     callerTenantId,
                     ct
                 ),
@@ -131,7 +131,7 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
                 restoredCount++;
         }
 
-        // Invalidate all caches — bulk restore can affect admins and roles
+        // Invalidate all caches — bulk restore can affect users and roles
         if (restoredCount > 0)
         {
             _permissionCache.InvalidateAll();
@@ -154,7 +154,7 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
     )
     {
         if (callerTenantId.HasValue || !isProtected)
-            return false; // System-protected platform admin only — see class remarks.
+            return false; // System-protected platform user only — see class remarks.
 
         var tenant = await _recycleBinRepository.RestoreTenantAsync(id, ct);
         if (tenant == null)
@@ -167,14 +167,14 @@ public sealed class BulkRestoreDeletedItemsCommandHandler
 
     private async Task<bool> RestoreUserGroupAsync(
         Guid id,
-        bool restoreAdmins,
+        bool restoreUsers,
         Guid? callerTenantId,
         CancellationToken ct
     )
     {
         var userGroup = await _recycleBinRepository.RestoreUserGroupAsync(
             id,
-            restoreAdmins,
+            restoreUsers,
             callerTenantId,
             ct
         );

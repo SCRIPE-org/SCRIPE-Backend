@@ -10,8 +10,8 @@ using Core.Application.Localization;
 using Fido2NetLib.Objects;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Passkey;
-using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Application.Mapping;
 using Identity.Application.Options;
 using Identity.Application.Services;
@@ -36,7 +36,8 @@ public sealed class Fido2PasskeyServiceTests
 
     private static Fido2PasskeyService CreateService(WebAuthnOptions? optionsOverride = null)
     {
-        var opts = optionsOverride
+        var opts =
+            optionsOverride
             ?? new WebAuthnOptions
             {
                 RpId = RpId,
@@ -204,8 +205,8 @@ public sealed class Fido2PasskeyServiceTests
 
         var result = await sut.BeginRegistrationWithModeAsync(
             Guid.NewGuid(),
-            "admin.user",
-            "Admin User",
+            "user.user",
+            "Test User",
             Array.Empty<byte[]>(),
             mode: inputMode,
             origin: Origin
@@ -229,8 +230,8 @@ public sealed class Fido2PasskeyServiceTests
         var badModeAct = () =>
             sut.BeginRegistrationWithModeAsync(
                 Guid.NewGuid(),
-                "admin",
-                "Admin",
+                "user",
+                "User",
                 Array.Empty<byte[]>(),
                 mode: "smartcard",
                 origin: Origin
@@ -240,8 +241,8 @@ public sealed class Fido2PasskeyServiceTests
         var badOriginAct = () =>
             sut.BeginRegistrationWithModeAsync(
                 Guid.NewGuid(),
-                "admin",
-                "Admin",
+                "user",
+                "User",
                 Array.Empty<byte[]>(),
                 mode: "platform",
                 origin: "https://evil-phish.example.net"
@@ -253,13 +254,13 @@ public sealed class Fido2PasskeyServiceTests
     public async Task FullEs256RegistrationAndAssertion_ShouldVerifyMetadata_EnforceUv_AndBlockCloneRegression()
     {
         var sut = CreateService();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var windowsHelloAaguid = Guid.Parse("6028b017-b1d4-4c02-b4b3-afcdafc96bb2");
 
         var beginReg = await sut.BeginRegistrationWithModeAsync(
-            adminId,
+            userId,
             "superadmin",
-            "Super Admin",
+            "Super User",
             Array.Empty<byte[]>(),
             mode: "platform",
             origin: Origin
@@ -312,9 +313,9 @@ public sealed class Fido2PasskeyServiceTests
                 validAssertion.AuthenticatorDataB64Url,
                 validAssertion.ClientDataJsonB64Url,
                 validAssertion.SignatureB64Url,
-                userHandle: adminId.ToByteArray(),
+                userHandle: userId.ToByteArray(),
                 isUserHandleOwner: (_, handle, _) =>
-                    Task.FromResult(handle is not null && new Guid(handle) == adminId),
+                    Task.FromResult(handle is not null && new Guid(handle) == userId),
                 expectedOrigin: Origin
             );
 
@@ -459,13 +460,13 @@ public sealed class Fido2PasskeyServiceTests
     }
 
     [Fact]
-    public void AdminPasskeyMaps_ToResponse_ShouldProjectAllFields_UsingCompileTimeMapper()
+    public void UserPasskeyMaps_ToResponse_ShouldProjectAllFields_UsingCompileTimeMapper()
     {
         var idEncryption = Substitute.For<IIdEncryptionService>();
-        var entity = new AdminPasskey
+        var entity = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
             CredentialId = "cred1234567890",
             PublicKey = "pub",
             DeviceName = "MacBook Touch ID",
@@ -494,18 +495,18 @@ public sealed class Fido2PasskeyServiceTests
     }
 
     [Fact]
-    public async Task WebAuthnChallengeRepository_ConsumeAtomicallyAsync_ShouldAllowOnlyOneConcurrentConsumer_AndEnforceCeremonyAndAdminIsolation()
+    public async Task WebAuthnChallengeRepository_ConsumeAtomicallyAsync_ShouldAllowOnlyOneConcurrentConsumer_AndEnforceCeremonyAndUserIsolation()
     {
         var dbName = $"webauthn_race_{Guid.NewGuid():N}";
         await using var db = IdentityTestDbContextFactory.Create(null, dbName);
         var repo = new WebAuthnChallengeRepository(db);
 
         var ownerId = Guid.NewGuid();
-        var otherAdminId = Guid.NewGuid();
+        var otherUserId = Guid.NewGuid();
         var sudoChallenge = new WebAuthnChallenge
         {
             Id = Guid.NewGuid(),
-            AdminId = ownerId,
+            UserId = ownerId,
             Challenge = "sudo-chal-1",
             ChallengeToken = "tok-sudo-1",
             CeremonyType = "sudo",
@@ -517,7 +518,7 @@ public sealed class Fido2PasskeyServiceTests
         var anonAuthChallenge = new WebAuthnChallenge
         {
             Id = Guid.NewGuid(),
-            AdminId = null,
+            UserId = null,
             Challenge = "anon-auth-1",
             ChallengeToken = "tok-anon-1",
             CeremonyType = "authentication",
@@ -529,7 +530,7 @@ public sealed class Fido2PasskeyServiceTests
         db.WebAuthnChallenges.AddRange(sudoChallenge, anonAuthChallenge);
         await db.SaveChangesAsync();
 
-        // Cross-ceremony and cross-admin isolation checks
+        // Cross-ceremony and cross-user isolation checks
         var wrongCeremony = await repo.ConsumeAtomicallyAsync(
             "anon-auth-1",
             "sudo",
@@ -548,14 +549,14 @@ public sealed class Fido2PasskeyServiceTests
         );
         authenticatedAnonBypass.Should().BeNull();
 
-        var wrongAdmin = await repo.ConsumeAtomicallyAsync(
+        var wrongUser = await repo.ConsumeAtomicallyAsync(
             "sudo-chal-1",
             "sudo",
-            otherAdminId,
+            otherUserId,
             Origin,
             "tok-sudo-1"
         );
-        wrongAdmin.Should().BeNull();
+        wrongUser.Should().BeNull();
 
         // Concurrent consumption race on the single-use challenge: strictly 1 winner
         var barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -600,17 +601,17 @@ public sealed class Fido2PasskeyServiceTests
     [Fact]
     public async Task BiometricSudoVerify_ShouldRejectStrippedChallengeToken_WhenServerStoredToken()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.Id.Returns(userId);
+        currentUser.IsOperationalUser.Returns(true);
 
         var sudoService = Substitute.For<ISudoService>();
         sudoService
-            .EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>())
+            .EnsureNotLockedOutAsync(userId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         var challengeRepo = Substitute.For<IWebAuthnChallengeRepository>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var webAuthnService = Substitute.For<IWebAuthnService>();
@@ -627,7 +628,7 @@ public sealed class Fido2PasskeyServiceTests
             .ConsumeAtomicallyAsync(
                 challengeB64Url,
                 "sudo",
-                adminId,
+                userId,
                 Arg.Any<string?>(),
                 null,
                 Arg.Any<CancellationToken>()
@@ -636,7 +637,7 @@ public sealed class Fido2PasskeyServiceTests
                 new WebAuthnChallenge
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = userId,
                     Challenge = challengeB64Url,
                     CeremonyType = "sudo",
                     ChallengeToken = "expected-server-token",
@@ -676,12 +677,12 @@ public sealed class Fido2PasskeyServiceTests
         await using var db = IdentityTestDbContextFactory.Create(null);
         var repo = new WebAuthnChallengeRepository(db);
 
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         db.WebAuthnChallenges.Add(
             new WebAuthnChallenge
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = userId,
                 Challenge = "bound-chal-1",
                 ChallengeToken = "tok-bound-1",
                 CeremonyType = "registration",
@@ -693,17 +694,17 @@ public sealed class Fido2PasskeyServiceTests
         );
         await db.SaveChangesAsync();
 
-        (await repo.ConsumeAtomicallyAsync("bound-chal-1", "registration", adminId, Origin, null))
+        (await repo.ConsumeAtomicallyAsync("bound-chal-1", "registration", userId, Origin, null))
             .Should()
             .BeNull();
-        (await repo.ConsumeAtomicallyAsync("bound-chal-1", "registration", adminId, Origin, "   "))
+        (await repo.ConsumeAtomicallyAsync("bound-chal-1", "registration", userId, Origin, "   "))
             .Should()
             .BeNull();
         (
             await repo.ConsumeAtomicallyAsync(
                 "bound-chal-1",
                 "registration",
-                adminId,
+                userId,
                 Origin,
                 "wrong-token"
             )
@@ -715,7 +716,7 @@ public sealed class Fido2PasskeyServiceTests
         var legitimate = await repo.ConsumeAtomicallyAsync(
             "bound-chal-1",
             "registration",
-            adminId,
+            userId,
             Origin,
             "tok-bound-1"
         );
@@ -724,10 +725,10 @@ public sealed class Fido2PasskeyServiceTests
     }
 
     [Fact]
-    public async Task PasskeyAuthentication_RealEfInMemory_ShouldSucceedForTenantAdmin_WhenCallerContextIsUnauthenticated()
+    public async Task PasskeyAuthentication_RealEfInMemory_ShouldSucceedForTenantUser_WhenCallerContextIsUnauthenticated()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var dbName = $"passkey_tenant_e2e_{Guid.NewGuid():N}";
         var fido2 = CreateService(
             new WebAuthnOptions
@@ -744,9 +745,9 @@ public sealed class Fido2PasskeyServiceTests
         );
 
         var regBegin = await fido2.BeginRegistrationWithModeAsync(
-            adminId,
-            "ahly.admin",
-            "Al Ahly Admin",
+            userId,
+            "ahly.user",
+            "Al Ahly User",
             Array.Empty<byte[]>(),
             mode: "platform",
             origin: Origin
@@ -777,23 +778,23 @@ public sealed class Fido2PasskeyServiceTests
                     IsSuspended = false,
                 }
             );
-            seedDb.Admins.Add(
-                new Admin
+            seedDb.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
                     Email = "ahly.admin@scripe-dev.local",
-                    Username = "ahly.admin",
+                    Username = "ahly.user",
                     PasswordHash = "hashed-password",
                     IsActive = true,
                     IsAccountActivated = true,
                 }
             );
-            seedDb.AdminPasskeys.Add(
-                new AdminPasskey
+            seedDb.UserPasskeys.Add(
+                new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = userId,
                     CredentialId = WebAuthnChallengeHelper.ToBase64Url(regVerified.CredentialId),
                     PublicKey = WebAuthnChallengeHelper.ToBase64Url(regVerified.PublicKey),
                     SignatureCounter = regVerified.SignCount,
@@ -805,7 +806,7 @@ public sealed class Fido2PasskeyServiceTests
                     AttachmentMode = regBegin.AttachmentMode,
                     DeviceType = regVerified.DeviceType,
                     IsBackedUp = regVerified.IsBackedUp,
-                    UserHandle = adminId.ToByteArray(),
+                    UserHandle = userId.ToByteArray(),
                 }
             );
             await seedDb.SaveChangesAsync();
@@ -817,16 +818,16 @@ public sealed class Fido2PasskeyServiceTests
         var anonCurrentUser = Substitute.For<ICurrentUser>();
         anonCurrentUser.TenantId.Returns((Guid?)null);
 
-        var adminRepo = new AdminRepository(loginDb, anonCurrentUser);
-        var passkeyRepo = new AdminPasskeyRepository(loginDb);
+        var userRepo = new UserRepository(loginDb, anonCurrentUser);
+        var passkeyRepo = new UserPasskeyRepository(loginDb);
         var challengeRepo = new WebAuthnChallengeRepository(loginDb);
         var refreshRepo = new RefreshTokenRepository(loginDb);
         var unitOfWork = new IdentityUnitOfWork(loginDb);
 
-        (await adminRepo.GetByIdAsync(adminId)).Should().BeNull();
+        (await userRepo.GetByIdAsync(userId)).Should().BeNull();
 
         var beginHandler = new BeginPasskeyAuthenticationHandler(
-            adminRepo,
+            userRepo,
             passkeyRepo,
             challengeRepo,
             unitOfWork,
@@ -850,22 +851,22 @@ public sealed class Fido2PasskeyServiceTests
 
         var jwtService = Substitute.For<IJwtService>();
         jwtService
-            .GenerateAdminToken(adminId, "ahly.admin", tenantId, Arg.Any<string?>(), false)
+            .GenerateUserToken(userId, "ahly.user", tenantId, Arg.Any<string?>(), false)
             .Returns("tenant-passkey-jwt");
         jwtService.GenerateRefreshToken().Returns("tenant-passkey-refresh");
 
-        var securityService = Substitute.For<IAdminSecurityService>();
+        var securityService = Substitute.For<IUserSecurityService>();
         securityService
-            .ExtractTokenData(Arg.Any<Identity.Domain.Entities.Admin>())
+            .ExtractTokenData(Arg.Any<Identity.Domain.Entities.User>())
             .Returns(
                 new TokenGenerationModel(
-                    Roles: ["TenantAdmin"],
+                    Roles: ["TenantUser"],
                     Permissions: ["dashboard.view"],
                     TenantId: tenantId,
                     HierarchyPath: "/",
                     RestrictedFields: new Dictionary<string, List<string>>(),
                     PermissionScopes: new Dictionary<string, string>(),
-                    IsSystemProtectedAdmin: false
+                    IsSystemProtectedUser: false
                 )
             );
 
@@ -874,7 +875,7 @@ public sealed class Fido2PasskeyServiceTests
         localizer.NotFound(Arg.Any<string>()).Returns("not-found");
 
         var verifyHandler = new VerifyPasskeyAuthenticationHandler(
-            adminRepo,
+            userRepo,
             refreshRepo,
             passkeyRepo,
             challengeRepo,
@@ -882,7 +883,7 @@ public sealed class Fido2PasskeyServiceTests
             fido2,
             jwtService,
             securityService,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<ISubscriptionStatusProvider>(),
             Substitute.For<IAuditService>(),
             Substitute.For<IMapper>(),
@@ -903,7 +904,7 @@ public sealed class Fido2PasskeyServiceTests
                 SignatureBase64: Convert.ToBase64String(
                     WebAuthnChallengeHelper.FromBase64Url(sigB64Url)
                 ),
-                UserHandleBase64: Convert.ToBase64String(adminId.ToByteArray()),
+                UserHandleBase64: Convert.ToBase64String(userId.ToByteArray()),
                 TenantId: null,
                 DeviceInfo: "Playwright Chromium",
                 IpAddress: "127.0.0.1",

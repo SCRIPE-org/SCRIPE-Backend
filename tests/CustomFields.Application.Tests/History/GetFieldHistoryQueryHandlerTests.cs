@@ -51,7 +51,7 @@ public sealed class GetFieldHistoryQueryHandlerTests
     {
         _ids.TryDecrypt("enc-field").Returns(FieldId);
         _ids.Encrypt(Arg.Any<Guid>()).Returns(call => "enc-" + call.Arg<Guid>());
-        _user.IsSuperAdmin.Returns(false);
+        _user.IsSuperUser.Returns(false);
         _scope
             .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new[] { TenantId });
@@ -185,10 +185,10 @@ public sealed class GetFieldHistoryQueryHandlerTests
     // ── Fence 2: platform-owned fields ──────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task Handle_ShouldForbidAPlatformOwnedFieldForATenantAdmin()
+    public async Task Handle_ShouldForbidAPlatformOwnedFieldForATenantUser()
     {
         // A platform-owned field is VISIBLE to every tenant, but its history is a record of platform
-        // activity -- which platform operator changed what, and when. Serving that to a tenant admin
+        // activity -- which platform operator changed what, and when. Serving that to a tenant user
         // discloses internal staff activity across the tenant boundary.
         FieldExists(tenantId: null);
 
@@ -207,10 +207,10 @@ public sealed class GetFieldHistoryQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldAllowAPlatformOwnedFieldForASuperAdmin()
+    public async Task Handle_ShouldAllowAPlatformOwnedFieldForASuperUser()
     {
         FieldExists(tenantId: null);
-        _user.IsSuperAdmin.Returns(true);
+        _user.IsSuperUser.Returns(true);
 
         var result = await Sut().Handle(new GetFieldHistoryQuery("enc-field"), default);
 
@@ -255,12 +255,12 @@ public sealed class GetFieldHistoryQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldPassANullTenantScopeStraightThrough_ForASuperAdmin()
+    public async Task Handle_ShouldPassANullTenantScopeStraightThrough_ForASuperUser()
     {
         // null means "all tenants" to AuditLogRepository. It must survive as null rather than being
         // coerced to an empty list, which the repository treats as "match nothing".
         FieldExists(TenantId);
-        _user.IsSuperAdmin.Returns(true);
+        _user.IsSuperUser.Returns(true);
         _scope
             .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
@@ -428,7 +428,7 @@ public sealed class GetFieldHistoryQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldLeaveASystemActorsIdNull_NotEncryptGuidEmpty()
     {
-        // Encrypting a missing actor would produce ciphertext that reads as a real admin id on the
+        // Encrypting a missing actor would produce ciphertext that reads as a real user id on the
         // wire, and a client would render it as a linkable actor that does not exist.
         FieldExists(TenantId);
         var entry = Log("CustomField");

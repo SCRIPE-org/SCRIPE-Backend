@@ -36,7 +36,7 @@ public sealed class TenantMembershipContextIsolationTests
     [Fact]
     public async Task TenantContextMiddleware_MR07_PopulatesTargetMembershipFlsAndIsolatesHomeTenantRestrictions()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantA = Guid.NewGuid();
         var targetTenantB = Guid.NewGuid();
 
@@ -44,24 +44,24 @@ public sealed class TenantMembershipContextIsolationTests
             ["identity_context.switch", "crm.leads.delete"],
             StringComparer.OrdinalIgnoreCase
         );
-        var permCache = Substitute.For<IAdminPermissionCache>();
-        permCache.GetPermissionsAsync(adminId, Arg.Any<CancellationToken>()).Returns(homePerms);
+        var permCache = Substitute.For<IUserPermissionCache>();
+        permCache.GetPermissionsAsync(userId, Arg.Any<CancellationToken>()).Returns(homePerms);
         permCache
-            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>?>())
+            .TryGetCachedPermissions(userId, out Arg.Any<HashSet<string>?>())
             .Returns(ci =>
             {
                 ci[1] = homePerms;
                 return true;
             });
         permCache
-            .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .GetIsSystemProtectedUserAsync(userId, Arg.Any<CancellationToken>())
             .Returns(false);
         permCache
-            .GetRestrictedFieldsAsync(adminId, Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["parties"] = ["nationalId"],
+                    ["contacts"] = ["nationalId"],
                 }
             );
         permCache.GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>()).Returns([]);
@@ -71,7 +71,7 @@ public sealed class TenantMembershipContextIsolationTests
 
         var membershipResolver = Substitute.For<ITenantMembershipContextResolver>();
         membershipResolver
-            .ResolveAsync(adminId, targetTenantB, Arg.Any<CancellationToken>())
+            .ResolveAsync(userId, targetTenantB, Arg.Any<CancellationToken>())
             .Returns(
                 new TenantMembershipSecurityContext(
                     Roles: ["T_SCRIPE_CRM_MANAGER"],
@@ -90,7 +90,7 @@ public sealed class TenantMembershipContextIsolationTests
                     )
                     {
                         ["crm.opportunities"] = ["estimatedAmount", "closeNotes"],
-                        ["admins"] = ["phoneNumber"],
+                        ["users"] = ["phoneNumber"],
                     }
                 )
             );
@@ -100,7 +100,7 @@ public sealed class TenantMembershipContextIsolationTests
 
         var httpContext = new DefaultHttpContext();
         httpContext.Request.Headers["X-Tenant-Context"] = "enc-tenant-b";
-        httpContext.User = BuildPrincipal(adminId, homeTenantA, isPat: false);
+        httpContext.User = BuildPrincipal(userId, homeTenantA, isPat: false);
         httpContext.RequestServices = new ServiceCollection()
             .AddSingleton(permCache)
             .AddSingleton(tenantRepo)
@@ -187,9 +187,9 @@ public sealed class TenantMembershipContextIsolationTests
             ["crm.opportunities"]
             .Should()
             .BeEquivalentTo(["estimatedAmount", "closeNotes"]);
-        observedRestricted["admins"].Should().BeEquivalentTo(["phoneNumber"]);
-        // Home Tenant A restriction ("parties") must NOT bleed into Target Tenant B membership context
-        observedRestricted.Should().NotContainKey("parties");
+        observedRestricted["users"].Should().BeEquivalentTo(["phoneNumber"]);
+        // Home Tenant A restriction ("contacts") must NOT bleed into Target Tenant B membership context
+        observedRestricted.Should().NotContainKey("contacts");
         targetViewAllowed.Should().BeTrue();
         homeDeleteAllowed.Should().BeFalse();
     }
@@ -197,16 +197,16 @@ public sealed class TenantMembershipContextIsolationTests
     [Fact]
     public async Task TenantContextMiddleware_PatAndInactiveTenant_EnforcesIntersectionAndClearsContextOnRefusal()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantA = Guid.NewGuid();
         var inactiveTenantId = Guid.NewGuid();
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
-            .GetPermissionsAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPermissionsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(["identity_context.switch"]);
         permCache
-            .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .GetIsSystemProtectedUserAsync(userId, Arg.Any<CancellationToken>())
             .Returns(true);
 
         var tenantRepo = Substitute.For<ITenantRepository>();
@@ -228,7 +228,7 @@ public sealed class TenantMembershipContextIsolationTests
             ["stale"] = ["field"],
         };
         httpContext.User = BuildPrincipal(
-            adminId,
+            userId,
             homeTenantA,
             isPat: true,
             "identity_context.switch"
@@ -278,7 +278,7 @@ public sealed class TenantMembershipContextIsolationTests
     }
 
     private static ClaimsPrincipal BuildPrincipal(
-        Guid adminId,
+        Guid userId,
         Guid homeTenantId,
         bool isPat,
         params string[] patScopes
@@ -286,8 +286,9 @@ public sealed class TenantMembershipContextIsolationTests
     {
         var claims = new List<Claim>
         {
-            new("admin", "true"),
-            new(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new("principal_type", "user"),
+            new("operational_user", "true"),
+            new(ClaimTypes.NameIdentifier, userId.ToString()),
             new("tenantId", homeTenantId.ToString()),
         };
         if (isPat)

@@ -52,7 +52,7 @@ public class ComplianceConsentController(
 
         var command = new RecordConsentCommand(
             TenantId: tenantId,
-            SubjectType: currentUser.IsAdmin ? SubjectType.Admin : SubjectType.User,
+            SubjectType: currentUser.IsOperationalUser ? SubjectType.User : SubjectType.CustomerAccount,
             SubjectId: subjectId ?? Guid.Empty,
             PurposeId: decryptedPurposeId,
             Action: request.Action,
@@ -75,14 +75,14 @@ public class ComplianceConsentController(
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         var query = new GetCurrentSubjectConsentQuery(
             subjectId,
-            currentUser.IsAdmin ? SubjectType.Admin : SubjectType.User,
+            currentUser.IsOperationalUser ? SubjectType.User : SubjectType.CustomerAccount,
             tenantId
         );
         var result = await mediator.Send(query, ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    /// <summary>Admin: view a specific subject's full consent history.</summary>
+    /// <summary>User: view a specific subject's full consent history.</summary>
     [HttpGet("{subjectId}")]
     [PermissionRequired("compliance_consent.view")]
     [ProducesResponseType(typeof(List<ConsentStatusResponse>), StatusCodes.Status200OK)]
@@ -94,7 +94,7 @@ public class ComplianceConsentController(
             return this.BadRequestError("Invalid subject ID format.");
         var query = new GetCurrentSubjectConsentQuery(
             decryptedSubjectId,
-            SubjectType.Admin,
+            currentUser.IsOperationalUser ? SubjectType.User : SubjectType.CustomerAccount,
             tenantId
         );
         var result = await mediator.Send(query, ct);

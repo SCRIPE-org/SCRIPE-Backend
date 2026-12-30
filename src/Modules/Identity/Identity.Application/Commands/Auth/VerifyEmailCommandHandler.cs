@@ -80,17 +80,18 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
             );
         }
 
-        var trackedUser = await _customerAccountRepository.GetByEmailForVerificationAsync(
+        var trackedCustomerAccount = await _customerAccountRepository.GetByEmailForVerificationAsync(
             request.Email,
             activeTenantId,
             ct
         );
-        var user = trackedUser
+        var customerAccount = trackedCustomerAccount
             ?? await _customerAccountRepository.GetByEmailAsync(request.Email, activeTenantId, ct);
 
         if (
-            !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
-                user,
+            customerAccount is null
+            || !await CustomerAccountAmbientTenantResolver.IsEligibleForVerificationAsync(
+                customerAccount,
                 _tenantRepository,
                 ct
             )
@@ -101,10 +102,10 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
             );
         }
 
-        user.IsEmailVerified = true;
-        if (trackedUser is null)
+        customerAccount.IsEmailVerified = true;
+        if (trackedCustomerAccount is null)
         {
-            _customerAccountRepository.Update(user);
+            _customerAccountRepository.Update(customerAccount);
         }
 
         await _otpService.InvalidateAllOtpsAsync(request.Email, OtpPurpose.EmailVerification, ct);

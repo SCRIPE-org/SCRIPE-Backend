@@ -22,6 +22,6 @@ public sealed record RoleResponse(
     string? DefaultLandingTarget = null,
     bool IsLandingEnforced = false,
     byte[]? RowVersion = null,
-    bool IsTenantSuperAdmin = false,
+    bool IsTenantSuperUser = false,
     bool IsPermissionLocked = false
 );

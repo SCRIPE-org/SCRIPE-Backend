@@ -14,7 +14,7 @@ public interface IMenuItemRepository : IRepository<MenuItem, Guid>
     Task<IReadOnlyList<MenuItem>> GetAllActiveAsync(CancellationToken ct = default);
 
     /// <summary>
-    /// Get all menu items including inactive (non-deleted only). For admin management.
+    /// Get all menu items including inactive (non-deleted only). For user management.
     /// </summary>
     Task<IReadOnlyList<MenuItem>> GetAllIncludingInactiveAsync(CancellationToken ct = default);
 

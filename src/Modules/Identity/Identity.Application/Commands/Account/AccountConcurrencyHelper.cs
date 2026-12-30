@@ -15,7 +15,7 @@ public static class AccountConcurrencyHelper
     /// <summary>
     /// Computes a deterministic concurrency token across a user's notification preference rows.
     /// </summary>
-    /// <param name="preferences">Notification preference rows belonging to an administrator.</param>
+    /// <param name="preferences">Notification preference rows belonging to an operator.</param>
     /// <returns>
     /// <see langword="null"/> when empty, the single row's <c>RowVersion</c> for one row,
     /// or a SHA-256 aggregate digest over ordered row IDs and versions for multiple rows.

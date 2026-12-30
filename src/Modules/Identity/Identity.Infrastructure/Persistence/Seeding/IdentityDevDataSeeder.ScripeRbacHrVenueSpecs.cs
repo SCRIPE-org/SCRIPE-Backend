@@ -20,8 +20,8 @@ public partial class IdentityDevDataSeeder
             employment-records.delete employment-records.update employment-records.view
             legal-entities.create legal-entities.delete legal-entities.update
             legal-entities.view medias.create medias.view notifications.create
-            notifications.view parties.create parties.update parties.view party-people.create
-            party-people.update party-people.view qualifications.create qualifications.delete
+            notifications.view contacts.create contacts.update contacts.view person-profiles.create
+            person-profiles.update person-profiles.view qualifications.create qualifications.delete
             qualifications.update qualifications.view sites.create sites.delete sites.update
             sites.view staff-assignments.create staff-assignments.delete
             staff-assignments.update staff-assignments.view staff-availabilities.create
@@ -61,8 +61,8 @@ public partial class IdentityDevDataSeeder
             finance.payments.view finance.receipts.create finance.receivables.view
             maintenance-blocks.create maintenance-blocks.delete maintenance-blocks.update
             maintenance-blocks.view medias.create medias.view notifications.view
-            parties.create parties.update parties.view party-people.create party-people.update
-            party-people.view reservations.cancel reservations.change-resource
+            contacts.create contacts.update contacts.view person-profiles.create person-profiles.update
+            person-profiles.view reservations.cancel reservations.change-resource
             reservations.check-in reservations.complete reservations.confirm
             reservations.create reservations.no-show reservations.reschedule
             reservations.update reservations.view schedulable-resources.create
@@ -96,8 +96,8 @@ public partial class IdentityDevDataSeeder
             """
             branches.view business-units.view certifications.create certifications.update
             certifications.view contact-points.view dashboard.view departments.view
-            legal-entities.view notifications.view party-people.create party-people.update
-            party-people.view qualifications.create qualifications.update qualifications.view
+            legal-entities.view notifications.view person-profiles.create person-profiles.update
+            person-profiles.view qualifications.create qualifications.update qualifications.view
             sites.view staff-assignments.create staff-assignments.update
             staff-assignments.view staff-availabilities.create staff-availabilities.update
             staff-availabilities.view staff-competencies.create staff-competencies.update
@@ -133,7 +133,7 @@ public partial class IdentityDevDataSeeder
             facility-resource-profiles.view identity_context.devices_manage
             identity_context.scopes_manage identity_context.scopes_view
             identity_context.switch maintenance-blocks.create maintenance-blocks.view
-            medias.view notifications.view parties.view party-people.view profile.update
+            medias.view notifications.view contacts.view person-profiles.view profile.update
             profile.view reservations.cancel reservations.change-resource
             reservations.check-in reservations.complete reservations.confirm
             reservations.create reservations.no-show reservations.reschedule

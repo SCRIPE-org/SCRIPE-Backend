@@ -14,28 +14,28 @@ namespace API.UnitTests.Hubs;
 public sealed class AuditHubSubscriptionRevocationTests
 {
     [Fact]
-    public void AdminPermissionCacheInvalidation_RequestsHubRevocation()
+    public void UserPermissionCacheInvalidation_RequestsHubRevocation()
     {
         var subscriptions = Substitute.For<IAuditHubSubscriptionRegistry>();
         using var cache = new MemoryCache(new MemoryCacheOptions());
         using var services = new ServiceCollection().BuildServiceProvider();
-        var permissionCache = new AdminPermissionCache(
+        var permissionCache = new UserPermissionCache(
             cache,
             services,
-            Substitute.For<ILogger<AdminPermissionCache>>(),
+            Substitute.For<ILogger<UserPermissionCache>>(),
             subscriptions
         );
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
 
-        permissionCache.InvalidateAdmin(adminId);
+        permissionCache.InvalidateUser(userId);
         permissionCache.InvalidateAll();
 
-        subscriptions.Received(1).RequestAdminRevocation(adminId);
+        subscriptions.Received(1).RequestUserRevocation(userId);
         subscriptions.Received(1).RequestAllRevocation();
     }
 
     [Fact]
-    public async Task AdminPermissionInvalidation_RemovesAllExistingGroupsForThatAdmin()
+    public async Task UserPermissionInvalidation_RemovesAllExistingGroupsForThatUser()
     {
         var groups = Substitute.For<IGroupManager>();
         var hubContext = CreateHubContext(groups);
@@ -43,8 +43,8 @@ public sealed class AuditHubSubscriptionRevocationTests
             hubContext,
             Substitute.For<ILogger<AuditHubSubscriptionRegistry>>()
         );
-        var adminId = Guid.NewGuid();
-        var revision = registry.CaptureAuthorizationRevision(adminId);
+        var userId = Guid.NewGuid();
+        var revision = registry.CaptureAuthorizationRevision(userId);
         var tenantGroup = HubGroupNames.ForTenant(Guid.NewGuid());
         var removed = NewCompletionSource();
         var removalCount = 0;
@@ -70,7 +70,7 @@ public sealed class AuditHubSubscriptionRevocationTests
         {
             (
                 await registry.TryAddAuthorizedSubscriptionAsync(
-                    adminId,
+                    userId,
                     "connection-a",
                     tenantGroup,
                     revision
@@ -80,7 +80,7 @@ public sealed class AuditHubSubscriptionRevocationTests
                 .BeTrue();
             (
                 await registry.TryAddAuthorizedSubscriptionAsync(
-                    adminId,
+                    userId,
                     "connection-a",
                     HubGroupNames.Global,
                     revision
@@ -89,7 +89,7 @@ public sealed class AuditHubSubscriptionRevocationTests
                 .Should()
                 .BeTrue();
 
-            registry.RequestAdminRevocation(adminId);
+            registry.RequestUserRevocation(userId);
             await removed.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             await groups
@@ -110,7 +110,7 @@ public sealed class AuditHubSubscriptionRevocationTests
     }
 
     [Fact]
-    public async Task GlobalPermissionInvalidation_RemovesGroupsForEveryAdmin()
+    public async Task GlobalPermissionInvalidation_RemovesGroupsForEveryUser()
     {
         var groups = Substitute.For<IGroupManager>();
         var hubContext = CreateHubContext(groups);
@@ -118,8 +118,8 @@ public sealed class AuditHubSubscriptionRevocationTests
             hubContext,
             Substitute.For<ILogger<AuditHubSubscriptionRegistry>>()
         );
-        var adminA = Guid.NewGuid();
-        var adminB = Guid.NewGuid();
+        var userA = Guid.NewGuid();
+        var userB = Guid.NewGuid();
         var removed = NewCompletionSource();
         var removalCount = 0;
 
@@ -144,20 +144,20 @@ public sealed class AuditHubSubscriptionRevocationTests
         {
             (
                 await registry.TryAddAuthorizedSubscriptionAsync(
-                    adminA,
+                    userA,
                     "connection-a",
                     HubGroupNames.Global,
-                    registry.CaptureAuthorizationRevision(adminA)
+                    registry.CaptureAuthorizationRevision(userA)
                 )
             )
                 .Should()
                 .BeTrue();
             (
                 await registry.TryAddAuthorizedSubscriptionAsync(
-                    adminB,
+                    userB,
                     "connection-b",
                     HubGroupNames.ForTenant(Guid.NewGuid()),
-                    registry.CaptureAuthorizationRevision(adminB)
+                    registry.CaptureAuthorizationRevision(userB)
                 )
             )
                 .Should()
@@ -188,17 +188,17 @@ public sealed class AuditHubSubscriptionRevocationTests
     }
 
     [Fact]
-    public async Task BatchedGlobalAndAdminInvalidations_RemoveSubscriptionsStaleInEitherRevision()
+    public async Task BatchedGlobalAndUserInvalidations_RemoveSubscriptionsStaleInEitherRevision()
     {
         var groups = Substitute.For<IGroupManager>();
         var registry = new AuditHubSubscriptionRegistry(
             CreateHubContext(groups),
             Substitute.For<ILogger<AuditHubSubscriptionRegistry>>()
         );
-        var adminA = Guid.NewGuid();
-        var adminB = Guid.NewGuid();
+        var userA = Guid.NewGuid();
+        var userB = Guid.NewGuid();
         var oldGlobalGroup = HubGroupNames.Global;
-        var adminGroup = HubGroupNames.ForTenant(Guid.NewGuid());
+        var userGroup = HubGroupNames.ForTenant(Guid.NewGuid());
         var removed = NewCompletionSource();
         var removalCount = 0;
 
@@ -220,28 +220,28 @@ public sealed class AuditHubSubscriptionRevocationTests
 
         (
             await registry.TryAddAuthorizedSubscriptionAsync(
-                adminA,
+                userA,
                 "connection-a",
                 oldGlobalGroup,
-                registry.CaptureAuthorizationRevision(adminA)
+                registry.CaptureAuthorizationRevision(userA)
             )
         )
             .Should()
             .BeTrue();
 
         registry.RequestAllRevocation();
-        var afterGlobalInvalidation = registry.CaptureAuthorizationRevision(adminB);
+        var afterGlobalInvalidation = registry.CaptureAuthorizationRevision(userB);
         (
             await registry.TryAddAuthorizedSubscriptionAsync(
-                adminB,
+                userB,
                 "connection-b",
-                adminGroup,
+                userGroup,
                 afterGlobalInvalidation
             )
         )
             .Should()
             .BeTrue();
-        registry.RequestAdminRevocation(adminB);
+        registry.RequestUserRevocation(userB);
 
         await registry.StartAsync(CancellationToken.None);
         try
@@ -253,7 +253,7 @@ public sealed class AuditHubSubscriptionRevocationTests
                 .RemoveFromGroupAsync("connection-a", oldGlobalGroup, Arg.Any<CancellationToken>());
             await groups
                 .Received(1)
-                .RemoveFromGroupAsync("connection-b", adminGroup, Arg.Any<CancellationToken>());
+                .RemoveFromGroupAsync("connection-b", userGroup, Arg.Any<CancellationToken>());
         }
         finally
         {
@@ -269,7 +269,7 @@ public sealed class AuditHubSubscriptionRevocationTests
             CreateHubContext(groups),
             Substitute.For<ILogger<AuditHubSubscriptionRegistry>>()
         );
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantGroup = HubGroupNames.ForTenant(Guid.NewGuid());
         var removed = NewCompletionSource();
 
@@ -287,10 +287,10 @@ public sealed class AuditHubSubscriptionRevocationTests
 
         (
             await registry.TryAddAuthorizedSubscriptionAsync(
-                adminId,
+                userId,
                 "connection-a",
                 tenantGroup,
-                registry.CaptureAuthorizationRevision(adminId),
+                registry.CaptureAuthorizationRevision(userId),
                 DateTime.UtcNow.AddMilliseconds(200)
             )
         )
@@ -320,7 +320,7 @@ public sealed class AuditHubSubscriptionRevocationTests
             CreateHubContext(groups),
             Substitute.For<ILogger<AuditHubSubscriptionRegistry>>()
         );
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         const string connectionId = "connection-a";
         var groupName = HubGroupNames.ForTenant(Guid.NewGuid());
         var firstRemovalStarted = NewCompletionSource();
@@ -363,10 +363,10 @@ public sealed class AuditHubSubscriptionRevocationTests
                 return Task.CompletedTask;
             });
 
-        var revision = registry.CaptureAuthorizationRevision(adminId);
+        var revision = registry.CaptureAuthorizationRevision(userId);
         (
             await registry.TryAddAuthorizedSubscriptionAsync(
-                adminId,
+                userId,
                 connectionId,
                 groupName,
                 revision,
@@ -381,7 +381,7 @@ public sealed class AuditHubSubscriptionRevocationTests
         {
             await firstRemovalStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
             var rejoin = registry.TryAddAuthorizedSubscriptionAsync(
-                adminId,
+                userId,
                 connectionId,
                 groupName,
                 revision,
@@ -391,7 +391,7 @@ public sealed class AuditHubSubscriptionRevocationTests
 
             (await rejoin.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
             await rejoined.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            registry.RequestAdminRevocation(adminId);
+            registry.RequestUserRevocation(userId);
             await secondRemovalDone.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             await groups
@@ -415,14 +415,14 @@ public sealed class AuditHubSubscriptionRevocationTests
             CreateHubContext(Substitute.For<IGroupManager>()),
             Substitute.For<ILogger<AuditHubSubscriptionRegistry>>()
         );
-        var adminId = Guid.NewGuid();
-        var staleRevision = registry.CaptureAuthorizationRevision(adminId);
+        var userId = Guid.NewGuid();
+        var staleRevision = registry.CaptureAuthorizationRevision(userId);
 
-        registry.RequestAdminRevocation(adminId);
+        registry.RequestUserRevocation(userId);
 
         (
             await registry.TryAddAuthorizedSubscriptionAsync(
-                adminId,
+                userId,
                 "connection-a",
                 HubGroupNames.Global,
                 staleRevision
@@ -432,10 +432,10 @@ public sealed class AuditHubSubscriptionRevocationTests
             .BeFalse();
         (
             await registry.TryAddAuthorizedSubscriptionAsync(
-                adminId,
+                userId,
                 "connection-a",
                 HubGroupNames.Global,
-                registry.CaptureAuthorizationRevision(adminId)
+                registry.CaptureAuthorizationRevision(userId)
             )
         )
             .Should()
@@ -450,7 +450,7 @@ public sealed class AuditHubSubscriptionRevocationTests
             CreateHubContext(groups),
             Substitute.For<ILogger<AuditHubSubscriptionRegistry>>()
         );
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         const string connectionId = "connection-a";
         var groupName = HubGroupNames.Global;
         var removalRetried = NewCompletionSource();
@@ -476,12 +476,12 @@ public sealed class AuditHubSubscriptionRevocationTests
                 return Task.CompletedTask;
             });
 
-        var staleRevision = registry.CaptureAuthorizationRevision(adminId);
-        registry.RequestAdminRevocation(adminId);
+        var staleRevision = registry.CaptureAuthorizationRevision(userId);
+        registry.RequestUserRevocation(userId);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             registry.TryAddAuthorizedSubscriptionAsync(
-                adminId,
+                userId,
                 connectionId,
                 groupName,
                 staleRevision

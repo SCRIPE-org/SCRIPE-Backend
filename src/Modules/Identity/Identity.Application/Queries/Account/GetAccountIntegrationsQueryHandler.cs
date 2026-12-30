@@ -23,7 +23,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _userRepository;
     private readonly IPermissionRepository? _permissionRepository;
     private readonly ITenantPermissionRepository? _tenantPermissionRepository;
     private readonly IAuditLogRepository? _auditLogRepository;
@@ -39,7 +39,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
         ISovereignAccountRepository sovereignRepository,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? userRepository = null,
         IPermissionRepository? permissionRepository = null,
         ITenantPermissionRepository? tenantPermissionRepository = null,
         IAuditLogRepository? auditLogRepository = null,
@@ -52,7 +52,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
         _sovereignRepository = sovereignRepository;
         _idEncryption = idEncryption;
         _l = localizer;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _permissionRepository = permissionRepository;
         _tenantPermissionRepository = tenantPermissionRepository;
         _auditLogRepository = auditLogRepository;
@@ -63,27 +63,27 @@ public sealed partial class GetAccountIntegrationsQueryHandler
 
     /// <summary>
     /// Loads connected enterprise SSO providers, active Personal Access Tokens, and real rate-limit telemetry
-    /// for the current administrator.
+    /// for the current operator.
     /// </summary>
     public async Task<Result<AccountIntegrationsDto>> Handle(
         GetAccountIntegrationsQuery request,
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        var admin = _adminRepository is not null
-            ? await _adminRepository.GetWithRolesAsync(adminId, ct)
+        var user = _userRepository is not null
+            ? await _userRepository.GetWithRolesAsync(userId, ct)
             : null;
-        var tenantId = admin?.TenantId ?? _currentUser.TenantId;
+        var tenantId = user?.TenantId ?? _currentUser.TenantId;
 
         var ssoLinks = (
-            await _sovereignRepository.GetIdentityProvidersWithLinksAsync(adminId, tenantId, ct)
+            await _sovereignRepository.GetIdentityProvidersWithLinksAsync(userId, tenantId, ct)
         ) ?? [];
-        var pats = (await _sovereignRepository.GetPersonalAccessTokensAsync(adminId, ct)) ?? [];
+        var pats = (await _sovereignRepository.GetPersonalAccessTokensAsync(userId, ct)) ?? [];
 
-        var (telemetry, patDailyCounts) = await BuildTelemetryAsync(adminId, pats, ct);
+        var (telemetry, patDailyCounts) = await BuildTelemetryAsync(userId, pats, ct);
 
         var ssoDtos = ssoLinks
             .Select(s => new AccountSsoLinkDto(
@@ -98,7 +98,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
             .ToList();
 
         var capability = await AccountScopePolicyHelper.ResolveCallerCapabilitiesAsync(
-            admin,
+            user,
             _currentUser,
             _permissionRepository,
             _tenantPermissionRepository,
@@ -156,9 +156,9 @@ public sealed partial class GetAccountIntegrationsQueryHandler
             })
             .ToList();
 
-        var isPlatformAdmin = capability.IsPlatformAdmin;
+        var isPlatformUser = capability.IsPlatformUser;
         var integrationsFeatureEnabled =
-            isPlatformAdmin
+            isPlatformUser
             || await AccountFeatureGateEvaluator.IsIntegrationsApiKeysEnabledAsync(
                 _featureChecker,
                 tenantId,
@@ -170,7 +170,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
             !p.IsDeleted && p.RevokedAtUtc is null && p.ExpiresAtUtc > nowUtc
         );
         var patQuota = await ResolvePatQuotaAsync(
-            isPlatformAdmin,
+            isPlatformUser,
             integrationsFeatureEnabled,
             tenantId,
             activePatCount,
@@ -183,7 +183,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
         var scopeCatalog = integrationsFeatureEnabled
             ? capability.ScopeCatalog
             : Array.Empty<AccountPatScopeOptionDto>();
-        var principalKind = isPlatformAdmin ? "PlatformAdmin" : "TenantUser";
+        var principalKind = isPlatformUser ? "PlatformUser" : "TenantUser";
 
         return new AccountIntegrationsDto(
             ssoDtos,
@@ -198,14 +198,14 @@ public sealed partial class GetAccountIntegrationsQueryHandler
     }
 
     private async Task<AccountPatQuotaDto> ResolvePatQuotaAsync(
-        bool isPlatformAdmin,
+        bool isPlatformUser,
         bool integrationsFeatureEnabled,
         Guid? tenantId,
         int activePatCount,
         CancellationToken ct
     )
     {
-        if (isPlatformAdmin)
+        if (isPlatformUser)
         {
             return new AccountPatQuotaDto(
                 activePatCount,

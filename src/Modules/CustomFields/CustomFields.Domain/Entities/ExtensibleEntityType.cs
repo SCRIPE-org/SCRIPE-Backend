@@ -23,7 +23,7 @@ namespace CustomFields.Domain.Entities;
 /// </summary>
 public class ExtensibleEntityType : AuditableEntity<Guid>
 {
-    /// <summary>Stable key, e.g. "party.person". Unique across the whole platform (not per-tenant).</summary>
+    /// <summary>Stable key, e.g. "contacts.person". Unique across the whole platform (not per-tenant).</summary>
     public string Key { get; set; } = null!;
 
     public string OwningModule { get; set; } = null!;
@@ -31,7 +31,7 @@ public class ExtensibleEntityType : AuditableEntity<Guid>
     public string DisplayNameEn { get; set; } = null!;
     public string DisplayNameAr { get; set; } = null!;
 
-    /// <summary>Permission resource this entity type's values are gated on, e.g. "party-people". Matches EntityTypeItem.PermissionResource.</summary>
+    /// <summary>Permission resource this entity type's values are gated on, e.g. "person-profiles". Matches EntityTypeItem.PermissionResource.</summary>
     public string PermissionResource { get; set; } = null!;
 
     /// <summary>Whether any frontend screen currently renders this entity type's custom fields. Matches EntityTypeItem.HasFrontendScreen.</summary>

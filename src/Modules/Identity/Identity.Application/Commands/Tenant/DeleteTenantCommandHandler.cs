@@ -13,12 +13,12 @@ namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
 /// Handler for DeleteTenantCommand
-/// Supports cascade soft delete of entire tenant hierarchy including Users, Admins, and Roles.
+/// Supports cascade soft delete of entire tenant hierarchy including Users, CustomerAccounts, and Roles.
 /// </summary>
 public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -26,7 +26,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
     private readonly IDataScopeService _dataScopeService;
     private readonly IAuditService _auditService;
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly IFeatureChecker _featureChecker;
     private readonly ITenantQuotaService _quotaService;
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
@@ -42,7 +42,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
     /// </summary>
     public DeleteTenantCommandHandler(
         ITenantRepository tenantRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IRoleRepository roleRepository,
         ICustomerAccountRepository customerAccountRepository,
         IIdEncryptionService idEncryption,
@@ -50,7 +50,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
         IDataScopeService dataScopeService,
         IAuditService auditService,
         ICurrentUser currentUser,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         IFeatureChecker featureChecker,
         ITenantQuotaService quotaService,
         ITenantPermissionRepository tenantPermissionRepository,
@@ -63,7 +63,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
     )
     {
         _tenantRepository = tenantRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _roleRepository = roleRepository;
         _customerAccountRepository = customerAccountRepository;
         _idEncryption = idEncryption;
@@ -136,7 +136,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
 
         var deletedBy = _currentUser.UserIdOrDefault;
 
-        // Always cascade-delete the target tenant's own entities (admins, roles, users)
+        // Always cascade-delete the target tenant's own entities (users, roles, users)
         var targetTenantIds = new List<Guid> { tenant.Id };
 
         // Check if tenant has children — require explicit CascadeChildren
@@ -217,12 +217,12 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
             RlsElevationReason.PlatformCrossTenant,
             "DeleteTenant.AuthorizedCascadeDelete"
         );
-        var usersDeleted = await _customerAccountRepository.BulkSoftDeleteByTenantIdsAsync(
+        var customerAccountsDeleted = await _customerAccountRepository.BulkSoftDeleteByTenantIdsAsync(
             targetTenantIds,
             deletedBy,
             ct
         );
-        var adminsDeleted = await _adminRepository.BulkSoftDeleteByTenantIdsAsync(
+        var usersDeleted = await _userRepository.BulkSoftDeleteByTenantIdsAsync(
             targetTenantIds,
             deletedBy,
             ct
@@ -235,8 +235,8 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
 
         var auditDetails =
             targetTenantIds.Count > 1
-                ? $"Cascade deleted tenant '{tenant.Name}' hierarchy: {targetTenantIds.Count - 1} child tenants, {usersDeleted} users, {adminsDeleted} admins, {rolesDeleted} roles"
-                : $"Deleted tenant '{tenant.Name}': {usersDeleted} users, {adminsDeleted} admins, {rolesDeleted} roles";
+                ? $"Cascade deleted tenant '{tenant.Name}' hierarchy: {targetTenantIds.Count - 1} child tenants, {customerAccountsDeleted} customer accounts, {usersDeleted} users, {rolesDeleted} roles"
+                : $"Deleted tenant '{tenant.Name}': {customerAccountsDeleted} customer accounts, {usersDeleted} users, {rolesDeleted} roles";
 
         await _auditService.LogEntityChangeAsync(
             targetTenantIds.Count > 1
@@ -259,7 +259,7 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
         _tenantRepository.Delete(tenant);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // Invalidate all cached permissions — tenant deletion affects multiple admins
+        // Invalidate all cached permissions — tenant deletion affects multiple users
         _permissionCache.InvalidateAll();
         _catalogInvalidator?.InvalidateTenantActivity();
         if (_verifiedOriginEvaluator is not null)

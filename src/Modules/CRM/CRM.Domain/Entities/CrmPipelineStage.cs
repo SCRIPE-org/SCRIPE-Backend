@@ -137,11 +137,11 @@ public class CrmPipelineStage : AuditableEntity<Guid>, ITenantAwareEntity
         );
 
     /// <summary>
-    /// Evaluates server-authoritative rule: Verified Party is required
-    /// when entering Proposal stage (or configured party-gated stage) or any stage ordered at or after it,
+    /// Evaluates server-authoritative rule: Verified Contact is required
+    /// when entering Proposal stage (or configured contact-gated stage) or any stage ordered at or after it,
     /// except for lost/disqualified stages.
     /// </summary>
-    public bool RequiresVerifiedParty(int? proposalStageSortOrder = null)
+    public bool RequiresVerifiedContact(int? proposalStageSortOrder = null)
     {
         if (
             string.Equals(StatusCategory, "lost", StringComparison.OrdinalIgnoreCase)
@@ -153,7 +153,7 @@ public class CrmPipelineStage : AuditableEntity<Guid>, ITenantAwareEntity
 
         if (
             !string.IsNullOrWhiteSpace(RequiredExitFieldsJson)
-            && RequiredExitFieldsJson.Contains("partyId", StringComparison.OrdinalIgnoreCase)
+            && RequiredExitFieldsJson.Contains("canonicalContactId", StringComparison.OrdinalIgnoreCase)
         )
         {
             return true;
@@ -163,11 +163,11 @@ public class CrmPipelineStage : AuditableEntity<Guid>, ITenantAwareEntity
             !string.IsNullOrWhiteSpace(PropertiesJson)
             && (
                 PropertiesJson.Contains(
-                    "\"requiresVerifiedParty\":\"true\"",
+                    "\"requiresVerifiedContact\":\"true\"",
                     StringComparison.OrdinalIgnoreCase
                 )
                 || PropertiesJson.Contains(
-                    "\"requiresVerifiedParty\":true",
+                    "\"requiresVerifiedContact\":true",
                     StringComparison.OrdinalIgnoreCase
                 )
             )

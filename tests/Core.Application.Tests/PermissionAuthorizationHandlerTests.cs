@@ -10,8 +10,8 @@ namespace Core.Application.Tests;
 
 public class PermissionAuthorizationHandlerTests
 {
-    private readonly IAdminPermissionCache _permissionCache =
-        Substitute.For<IAdminPermissionCache>();
+    private readonly IUserPermissionCache _permissionCache =
+        Substitute.For<IUserPermissionCache>();
     private readonly PermissionAuthorizationHandler _sut;
 
     public PermissionAuthorizationHandlerTests()
@@ -24,14 +24,15 @@ public class PermissionAuthorizationHandlerTests
 
     private static AuthorizationHandlerContext BuildContext(
         string permission,
-        Guid adminId,
+        Guid userId,
         Guid tenantId
     )
     {
         var claims = new[]
         {
-            new Claim("admin", "true"),
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim("principal_type", "user"),
+            new Claim("operational_user", "true"),
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim("tenantId", tenantId.ToString()),
         };
         var identity = new ClaimsIdentity(claims, "TestAuth");
@@ -41,16 +42,17 @@ public class PermissionAuthorizationHandlerTests
     }
 
     /// <summary>Platform-scoped caller: no "tenantId" claim at all (matches how a real
-    /// TenantId==null admin's token is issued — see AdminSecurityService.ExtractTokenData).</summary>
+    /// TenantId==null user's token is issued — see UserSecurityService.ExtractTokenData).</summary>
     private static AuthorizationHandlerContext BuildPlatformScopedContext(
         string permission,
-        Guid adminId
+        Guid userId
     )
     {
         var claims = new[]
         {
-            new Claim("admin", "true"),
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim("principal_type", "user"),
+            new Claim("operational_user", "true"),
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
         };
         var identity = new ClaimsIdentity(claims, "TestAuth");
         var principal = new ClaimsPrincipal(identity);
@@ -60,11 +62,11 @@ public class PermissionAuthorizationHandlerTests
 
     /// <summary>
     /// Regression test for the removed "PendingPayment" bypass (NEW-P0-1): billing.manage and
-    /// subscriptions.assign used to be granted unconditionally to any admin whose own tenant
+    /// subscriptions.assign used to be granted unconditionally to any user whose own tenant
     /// was in PendingPayment status, regardless of their actual role permissions — this let a
     /// tenant in that (routine, trivially-reachable) status mutate any other tenant's
     /// subscription and view the platform-wide billing dashboard. Proves the bypass no longer
-    /// exists: an admin without the permission in their cache is rejected for these two
+    /// exists: a user without the permission in their cache is rejected for these two
     /// permission strings exactly like any other.
     /// </summary>
     [Theory]
@@ -75,9 +77,9 @@ public class PermissionAuthorizationHandlerTests
     )
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-        var context = BuildContext(permission, adminId, tenantId);
-        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string>());
+        var userId = Guid.NewGuid();
+        var context = BuildContext(permission, userId, tenantId);
+        _permissionCache.GetPermissionsAsync(userId).Returns(new HashSet<string>());
 
         await _sut.HandleAsync(context);
 
@@ -88,9 +90,9 @@ public class PermissionAuthorizationHandlerTests
     public async Task HandleRequirementAsync_WhenPermissionNotInCache_ShouldNotSucceed()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-        var context = BuildContext("admins.create", adminId, tenantId);
-        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string>());
+        var userId = Guid.NewGuid();
+        var context = BuildContext("users.create", userId, tenantId);
+        _permissionCache.GetPermissionsAsync(userId).Returns(new HashSet<string>());
 
         await _sut.HandleAsync(context);
 
@@ -101,11 +103,11 @@ public class PermissionAuthorizationHandlerTests
     public async Task HandleRequirementAsync_WhenPermissionInCache_ShouldSucceed()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-        var context = BuildContext("admins.create", adminId, tenantId);
+        var userId = Guid.NewGuid();
+        var context = BuildContext("users.create", userId, tenantId);
         _permissionCache
-            .GetPermissionsAsync(adminId)
-            .Returns(new HashSet<string> { "admins.create" });
+            .GetPermissionsAsync(userId)
+            .Returns(new HashSet<string> { "users.create" });
 
         await _sut.HandleAsync(context);
 
@@ -115,7 +117,7 @@ public class PermissionAuthorizationHandlerTests
     [Fact]
     public async Task HandleRequirementAsync_WhenNotAuthenticated_ShouldNotSucceed()
     {
-        var requirement = new PermissionRequiredAttribute("admins.create");
+        var requirement = new PermissionRequiredAttribute("users.create");
         var context = new AuthorizationHandlerContext(
             new[] { requirement },
             new ClaimsPrincipal(),
@@ -128,16 +130,16 @@ public class PermissionAuthorizationHandlerTests
     }
 
     [Fact]
-    public async Task HandleRequirementAsync_WhenNotAdmin_ShouldNotSucceed()
+    public async Task HandleRequirementAsync_WhenNotUser_ShouldNotSucceed()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var claims = new[]
         {
-            new Claim("admin", "false"),
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim("operational_user", "false"),
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
         };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth"));
-        var requirement = new PermissionRequiredAttribute("admins.create");
+        var requirement = new PermissionRequiredAttribute("users.create");
         var context = new AuthorizationHandlerContext(new[] { requirement }, principal, null);
 
         await _sut.HandleAsync(context);
@@ -158,10 +160,10 @@ public class PermissionAuthorizationHandlerTests
     public async Task HandleRequirementAsync_WhenPlatformOnlyPermissionInCache_ButCallerIsTenantScoped_ShouldNotSucceed()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-        var context = BuildContext("billing.manage", adminId, tenantId);
+        var userId = Guid.NewGuid();
+        var context = BuildContext("billing.manage", userId, tenantId);
         _permissionCache
-            .GetPermissionsAsync(adminId)
+            .GetPermissionsAsync(userId)
             .Returns(new HashSet<string> { "billing.manage" });
         _permissionCache
             .GetPlatformOnlyPermissionCodesAsync()
@@ -174,16 +176,16 @@ public class PermissionAuthorizationHandlerTests
 
     /// <summary>
     /// Same PlatformOnly permission, but the caller has no "tenantId" claim at all — a genuine
-    /// platform-level admin. Must still succeed; the defense-in-depth check must not become a
+    /// platform-level user. Must still succeed; the defense-in-depth check must not become a
     /// blanket denial of PlatformOnly permissions.
     /// </summary>
     [Fact]
     public async Task HandleRequirementAsync_WhenPlatformOnlyPermissionInCache_AndCallerIsPlatformScoped_ShouldSucceed()
     {
-        var adminId = Guid.NewGuid();
-        var context = BuildPlatformScopedContext("billing.manage", adminId);
+        var userId = Guid.NewGuid();
+        var context = BuildPlatformScopedContext("billing.manage", userId);
         _permissionCache
-            .GetPermissionsAsync(adminId)
+            .GetPermissionsAsync(userId)
             .Returns(new HashSet<string> { "billing.manage" });
         _permissionCache
             .GetPlatformOnlyPermissionCodesAsync()

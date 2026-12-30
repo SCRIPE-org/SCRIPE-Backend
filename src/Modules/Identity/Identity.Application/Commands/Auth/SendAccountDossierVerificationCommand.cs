@@ -6,11 +6,11 @@ using Identity.Application.DTOs.Auth;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Sends an email verification OTP for an authenticated administrator's account dossier
+/// Sends an email verification OTP for an authenticated user's account dossier
 /// (verifying current email ownership, authorizing username changes, or confirming a new target email).
 /// </summary>
 public sealed record SendAccountDossierVerificationCommand(
-    Guid AdminId,
+    Guid UserId,
     string? TargetEmail = null,
     string? Mode = null
 ) : ICommand<OtpSendResponse>, IIdempotentCommand

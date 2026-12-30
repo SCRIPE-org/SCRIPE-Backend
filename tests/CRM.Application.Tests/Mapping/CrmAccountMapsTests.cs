@@ -13,7 +13,7 @@ using Xunit;
 namespace CRM.Application.Tests.Mapping;
 
 /// <summary>
-/// Unit tests for AstraFlow 2.4.7 compile-time source-generated mapping
+/// Unit tests for AstraFlow compile-time source-generated mapping
 /// and AstraFlow.Security sensitive data classification for CRM Accounts.
 /// </summary>
 public class CrmAccountMapsTests
@@ -33,10 +33,10 @@ public class CrmAccountMapsTests
         var model = new CrmAccountModel
         {
             Id = "enc-acc-101",
-            PartyId = "enc-party-101",
-            PartyTypeSnapshot = "Organization",
-            PartyLegalNameEn = "Al-Ahly Sports Club",
-            PartyLegalNameAr = "النادي الأهلي المصري",
+            CanonicalContactId = "enc-contact-101",
+            ContactTypeSnapshot = "Organization",
+            ContactLegalNameEn = "Al-Ahly Sports Club",
+            ContactLegalNameAr = "النادي الأهلي المصري",
             CommercialTierCode = "Tier1",
             PreferredCurrencyCode = "SAR",
             OwnerUserId = "enc-user-01",
@@ -53,10 +53,10 @@ public class CrmAccountMapsTests
         // Assert
         response.Should().NotBeNull();
         response.Id.Should().Be("enc-acc-101");
-        response.PartyId.Should().Be("enc-party-101");
-        response.PartyTypeSnapshot.Should().Be("Organization");
-        response.PartyLegalNameEn.Should().Be("Al-Ahly Sports Club");
-        response.PartyLegalNameAr.Should().Be("النادي الأهلي المصري");
+        response.CanonicalContactId.Should().Be("enc-contact-101");
+        response.ContactTypeSnapshot.Should().Be("Organization");
+        response.ContactLegalNameEn.Should().Be("Al-Ahly Sports Club");
+        response.ContactLegalNameAr.Should().Be("النادي الأهلي المصري");
         response.CommercialTierCode.Should().Be("Tier1");
         response.PreferredCurrencyCode.Should().Be("SAR");
         response.OwnerUserId.Should().Be("enc-user-01");
@@ -85,8 +85,8 @@ public class CrmAccountMapsTests
         var model = new CrmAccountModel
         {
             Id = "enc-acc-list-01",
-            PartyId = "enc-party-list-01",
-            PartyLegalNameEn = "Zamalek SC",
+            CanonicalContactId = "enc-contact-list-01",
+            ContactLegalNameEn = "Zamalek SC",
             CommercialTierCode = "Tier2",
             PreferredCurrencyCode = "EGP",
             LinkedContactsCount = 2,
@@ -99,8 +99,8 @@ public class CrmAccountMapsTests
         // Assert
         listResponse.Should().NotBeNull();
         listResponse.Id.Should().Be("enc-acc-list-01");
-        listResponse.PartyId.Should().Be("enc-party-list-01");
-        listResponse.PartyLegalNameEn.Should().Be("Zamalek SC");
+        listResponse.CanonicalContactId.Should().Be("enc-contact-list-01");
+        listResponse.ContactLegalNameEn.Should().Be("Zamalek SC");
         listResponse.CommercialTierCode.Should().Be("Tier2");
         listResponse.PreferredCurrencyCode.Should().Be("EGP");
         listResponse.LinkedContactsCount.Should().Be(2);
@@ -123,20 +123,20 @@ public class CrmAccountMapsTests
     {
         // Arrange
         var accountId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
-        var entity = new CrmAccountPartyRef
+        var canonicalContactId = Guid.NewGuid();
+        var entity = new CrmAccountContactRef
         {
             Id = accountId,
-            PartyId = partyId,
-            PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+            CanonicalContactId = canonicalContactId,
+            ContactTypeSnapshot = ContactTypeSnapshot.Organization,
             CommercialTierCode = "Tier1",
             PreferredCurrencyCode = "USD",
             CommercialNotes = "Commercial partnership proposal for winter camp.",
             RowVersion = new byte[] { 1, 2, 3, 4 },
         };
 
-        var summary = new CrmPartyMaskedSummaryDto(
-            partyId,
+        var summary = new CrmContactMaskedSummaryDto(
+            canonicalContactId,
             "Pyramids FC",
             "نادي بيراميدز",
             "Organization",
@@ -154,10 +154,10 @@ public class CrmAccountMapsTests
         // Assert
         model.Should().NotBeNull();
         model.Id.Should().Be($"enc-{accountId:N}");
-        model.PartyId.Should().Be($"enc-{partyId:N}");
-        model.PartyTypeSnapshot.Should().Be("Organization");
-        model.PartyLegalNameEn.Should().Be("Pyramids FC");
-        model.PartyLegalNameAr.Should().Be("نادي بيراميدز");
+        model.CanonicalContactId.Should().Be($"enc-{canonicalContactId:N}");
+        model.ContactTypeSnapshot.Should().Be("Organization");
+        model.ContactLegalNameEn.Should().Be("Pyramids FC");
+        model.ContactLegalNameAr.Should().Be("نادي بيراميدز");
         model.CommercialTierCode.Should().Be("Tier1");
         model.PreferredCurrencyCode.Should().Be("USD");
         model.CommercialNotes.Should().Be("Commercial partnership proposal for winter camp.");
@@ -171,19 +171,19 @@ public class CrmAccountMapsTests
     {
         // Arrange
         var accountId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
-        var entity = new CrmAccountPartyRef
+        var canonicalContactId = Guid.NewGuid();
+        var entity = new CrmAccountContactRef
         {
             Id = accountId,
-            PartyId = partyId,
-            PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+            CanonicalContactId = canonicalContactId,
+            ContactTypeSnapshot = ContactTypeSnapshot.Organization,
             CommercialTierCode = "VIP",
             PreferredCurrencyCode = "SAR",
             CommercialNotes = "Board agreement signed.",
         };
 
-        var summary = new CrmPartyMaskedSummaryDto(
-            partyId,
+        var summary = new CrmContactMaskedSummaryDto(
+            canonicalContactId,
             "Al-Hilal SFC",
             "نادي الهلال",
             "Organization",
@@ -201,7 +201,7 @@ public class CrmAccountMapsTests
         // Assert
         response.Should().NotBeNull();
         response.Id.Should().Be($"enc-{accountId:N}");
-        response.PartyLegalNameEn.Should().Be("Al-Hilal SFC");
+        response.ContactLegalNameEn.Should().Be("Al-Hilal SFC");
         response.CommercialTierCode.Should().Be("VIP");
         response.PreferredCurrencyCode.Should().Be("SAR");
         response.CommercialNotes.Should().Be("Board agreement signed.");
@@ -214,18 +214,18 @@ public class CrmAccountMapsTests
     {
         // Arrange
         var accountId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
-        var entity = new CrmAccountPartyRef
+        var canonicalContactId = Guid.NewGuid();
+        var entity = new CrmAccountContactRef
         {
             Id = accountId,
-            PartyId = partyId,
-            PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+            CanonicalContactId = canonicalContactId,
+            ContactTypeSnapshot = ContactTypeSnapshot.Organization,
             CommercialTierCode = "Tier1",
             PreferredCurrencyCode = "SAR",
         };
 
-        var summary = new CrmPartyMaskedSummaryDto(
-            partyId,
+        var summary = new CrmContactMaskedSummaryDto(
+            canonicalContactId,
             "Al-Nassr FC",
             null,
             "Organization",
@@ -243,7 +243,7 @@ public class CrmAccountMapsTests
         // Assert
         listResponse.Should().NotBeNull();
         listResponse.Id.Should().Be($"enc-{accountId:N}");
-        listResponse.PartyLegalNameEn.Should().Be("Al-Nassr FC");
+        listResponse.ContactLegalNameEn.Should().Be("Al-Nassr FC");
         listResponse.CommercialTierCode.Should().Be("Tier1");
         listResponse.PreferredCurrencyCode.Should().Be("SAR");
         listResponse.LinkedContactsCount.Should().Be(3);

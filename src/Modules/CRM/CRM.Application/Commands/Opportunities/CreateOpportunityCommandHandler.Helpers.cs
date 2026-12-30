@@ -19,7 +19,7 @@ public sealed partial class CreateOpportunityCommandHandler
         CreateOpportunityCommand request,
         CrmPipeline pipeline,
         int targetSortOrder,
-        Guid? partyId
+        Guid? canonicalContactId
     )
     {
         var priorStages = pipeline
@@ -41,12 +41,12 @@ public sealed partial class CreateOpportunityCommandHandler
                     foreach (var field in exitFields)
                     {
                         if (
-                            string.Equals(field, "partyId", StringComparison.OrdinalIgnoreCase)
-                            && !partyId.HasValue
+                            string.Equals(field, "canonicalContactId", StringComparison.OrdinalIgnoreCase)
+                            && !canonicalContactId.HasValue
                         )
                         {
                             return Error.Validation(
-                                "CRM_OPPORTUNITY_PARTY_REQUIRED",
+                                "CRM_OPPORTUNITY_CONTACT_REQUIRED",
                                 $"A verified Account or Contact must be linked before exiting stage '{priorStage.LabelEn}'."
                             );
                         }
@@ -119,14 +119,14 @@ public sealed partial class CreateOpportunityCommandHandler
         return Result.Success();
     }
 
-    private async Task EnsureOpportunityPartyCorrelationAsync(
+    private async Task EnsureOpportunityContactCorrelationAsync(
         Guid tenantId,
         Guid opportunityId,
-        Guid? partyId,
+        Guid? canonicalContactId,
         CancellationToken ct
     )
     {
-        if (!partyId.HasValue)
+        if (!canonicalContactId.HasValue)
         {
             return;
         }
@@ -134,22 +134,22 @@ public sealed partial class CreateOpportunityCommandHandler
         var hasOppCorrelation = await _correlationRepository.ExistsAsync(
             "crm.opportunity",
             opportunityId,
-            partyId.Value,
-            "OpportunityPartyLink",
+            canonicalContactId.Value,
+            "OpportunityContactLink",
             ct
         );
 
         if (!hasOppCorrelation)
         {
             await _correlationRepository.AddAsync(
-                new CrmPartyOperationCorrelation
+                new CrmContactOperationCorrelation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     CrmEntityType = "crm.opportunity",
                     CrmEntityId = opportunityId,
-                    PartyId = partyId.Value,
-                    CorrelationKind = "OpportunityPartyLink",
+                    CanonicalContactId = canonicalContactId.Value,
+                    CorrelationKind = "OpportunityContactLink",
                     CorrelatedAtUtc = DateTime.UtcNow,
                 },
                 ct
@@ -228,7 +228,7 @@ public sealed partial class CreateOpportunityCommandHandler
             TargetStageKey = request.TargetStageKey?.Trim(),
             request.TargetCloseDate,
             DealKind = request.DealKind.ToString(),
-            request.PartyId,
+            request.CanonicalContactId,
             request.AccountId,
             request.LeadId,
             request.OwnerUserId,

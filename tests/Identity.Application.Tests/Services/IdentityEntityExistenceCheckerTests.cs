@@ -8,15 +8,15 @@ namespace Identity.Application.Tests.Services;
 
 public sealed class IdentityEntityExistenceCheckerTests
 {
-    private readonly ICustomerAccountRepository _users =
+    private readonly ICustomerAccountRepository _customerAccounts =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IUserGroupRepository _userGroups = Substitute.For<IUserGroupRepository>();
-    private readonly IAdminRepository _admins = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IdentityEntityExistenceChecker _checker;
 
     public IdentityEntityExistenceCheckerTests()
     {
-        _checker = new IdentityEntityExistenceChecker(_users, _userGroups, _admins);
+        _checker = new IdentityEntityExistenceChecker(_customerAccounts, _userGroups, _users);
     }
 
     [Fact]
@@ -24,7 +24,7 @@ public sealed class IdentityEntityExistenceCheckerTests
     {
         var existingId = Guid.NewGuid();
         var missingId = Guid.NewGuid();
-        _admins
+        _users
             .GetExistingIdsIgnoreFiltersAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<Guid?>(),
@@ -33,7 +33,7 @@ public sealed class IdentityEntityExistenceCheckerTests
             .Returns(new List<Guid> { existingId });
 
         var result = await _checker.ExistsBatchAsync(
-            "identity.admin",
+            "identity.user",
             [existingId, missingId],
             tenantId: null,
             CancellationToken.None
@@ -53,7 +53,7 @@ public sealed class IdentityEntityExistenceCheckerTests
         );
 
         result.Should().BeEmpty();
-        await _admins
+        await _users
             .DidNotReceiveWithAnyArgs()
             .GetExistingIdsIgnoreFiltersAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -66,14 +66,14 @@ public sealed class IdentityEntityExistenceCheckerTests
     public async Task ExistsBatchAsync_ShouldReturnEmptySet_WhenNoIdsRequested()
     {
         var result = await _checker.ExistsBatchAsync(
-            "identity.admin",
+            "identity.user",
             [],
             tenantId: null,
             CancellationToken.None
         );
 
         result.Should().BeEmpty();
-        await _admins
+        await _users
             .DidNotReceiveWithAnyArgs()
             .GetExistingIdsIgnoreFiltersAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),

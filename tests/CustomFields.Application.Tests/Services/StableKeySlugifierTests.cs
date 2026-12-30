@@ -50,7 +50,7 @@ public sealed partial class StableKeySlugifierTests
     public void EveryResult_ShouldSatisfyTheCreateRequestGrammar(string? label)
     {
         // The single most important property. A backfilled key that the create request would have
-        // rejected is a key an admin can never re-enter, and a re-import would then create a duplicate
+        // rejected is a key a user can never re-enter, and a re-import would then create a duplicate
         // rather than matching.
         var slug = StableKeySlugifier.Slugify(label, Seed);
 

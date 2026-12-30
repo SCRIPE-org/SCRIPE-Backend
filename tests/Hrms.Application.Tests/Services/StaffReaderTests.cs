@@ -1,4 +1,5 @@
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
@@ -11,11 +12,12 @@ namespace Hrms.Application.Tests.Services;
 public sealed class StaffReaderTests
 {
     private readonly IStaffMemberRepository _repository = Substitute.For<IStaffMemberRepository>();
+    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly StaffReader _reader;
 
     public StaffReaderTests()
     {
-        _reader = new StaffReader(_repository);
+        _reader = new StaffReader(_repository, _userReader);
     }
 
     [Fact]
@@ -41,6 +43,35 @@ public sealed class StaffReaderTests
         result.Value.FullName.Should().Be("Sara Nasser");
         result.Value.Email.Should().Be("sara@example.com");
         result.Value.IsActive.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_UnverifiedOperationalLink_ReturnsStaffWithoutLinkedUser()
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var staff = new StaffMember
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            IdentityUserId = userId,
+            FirstName = "Staff",
+            LastName = "Member",
+        };
+        _repository.GetByIdAsync(staff.Id, Arg.Any<CancellationToken>()).Returns(staff);
+        _userReader
+            .GetUnambiguousOperationalUserIdsAsync(
+                tenantId,
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(userId)),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((IReadOnlySet<Guid>)new HashSet<Guid>());
+
+        var result = await _reader.GetByIdAsync(tenantId, staff.Id);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.StaffId.Should().Be(staff.Id);
+        result.Value.IdentityUserId.Should().BeNull();
     }
 
     [Fact]

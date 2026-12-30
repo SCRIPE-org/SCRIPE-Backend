@@ -2,6 +2,7 @@ using System.Security.Claims;
 using API.Extensions;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Constants;
 using Core.Application.DTOs;
 using Core.Application.RowLevelSecurity;
@@ -82,6 +83,8 @@ public sealed class SignalRAndNotificationIsolationTests
                 new ClaimsIdentity(
                     [
                         new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                        new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
+                        new Claim("operational_user", "true"),
                         new Claim("tenantId", tenantId.ToString()),
                     ],
                     "Bearer"
@@ -141,6 +144,8 @@ public sealed class SignalRAndNotificationIsolationTests
                 new ClaimsIdentity(
                     [
                         new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                        new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
+                        new Claim("operational_user", "true"),
                         new Claim("tenantId", tenantB.ToString()),
                     ],
                     "Bearer"
@@ -179,10 +184,219 @@ public sealed class SignalRAndNotificationIsolationTests
     }
 
     [Fact]
+    public async Task NotificationHub_CustomerAccountWithSameTenantAndGuidAsUser_IsRejectedBeforeJoiningUserStream()
+    {
+        var sharedId = Guid.NewGuid();
+        var sharedTenantId = Guid.NewGuid();
+        var notificationService = Substitute.For<INotificationService>();
+        var groups = Substitute.For<IGroupManager>();
+
+        var userContext = CreateNotificationContext(
+            "conn-operational-user",
+            sharedId,
+            sharedTenantId,
+            AccountPrincipalTypes.User,
+            "true"
+        );
+        var userHub = new NotificationHub(
+            Substitute.For<ILogger<NotificationHub>>(),
+            notificationService
+        )
+        {
+            Clients = Substitute.For<IHubCallerClients<INotificationHubClient>>(),
+            Groups = groups,
+            Context = userContext,
+        };
+
+        await userHub.OnConnectedAsync();
+
+        var customerContext = CreateNotificationContext(
+            "conn-customer-account",
+            sharedId,
+            sharedTenantId,
+            AccountPrincipalTypes.CustomerAccount,
+            "false"
+        );
+        var customerHub = new NotificationHub(
+            Substitute.For<ILogger<NotificationHub>>(),
+            notificationService
+        )
+        {
+            Clients = Substitute.For<IHubCallerClients<INotificationHubClient>>(),
+            Groups = groups,
+            Context = customerContext,
+        };
+
+        await customerHub.OnConnectedAsync();
+        await customerHub.OnDisconnectedAsync(null);
+
+        await groups
+            .Received(1)
+            .AddToGroupAsync(
+                "conn-operational-user",
+                HubGroupNames.ForNotificationUser(sharedTenantId, sharedId),
+                Arg.Any<CancellationToken>()
+            );
+        await groups
+            .DidNotReceive()
+            .AddToGroupAsync(
+                "conn-customer-account",
+                HubGroupNames.ForNotificationUser(sharedTenantId, sharedId),
+                Arg.Any<CancellationToken>()
+            );
+        await groups
+            .DidNotReceive()
+            .RemoveFromGroupAsync(
+                "conn-customer-account",
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
+        await notificationService
+            .Received(1)
+            .GetUnreadCountAsync(sharedId, sharedTenantId, Arg.Any<CancellationToken>());
+        customerContext.Received(1).Abort();
+    }
+
+    [Fact]
+    public async Task NotificationHub_RejectsNonSessionCredentialsAndInvalidUserClaims()
+    {
+        var userId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var rejectedClaimSets = new[]
+        {
+            // A personal access token has a real user's claims, but does not represent a session.
+            new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                new Claim(ClaimTypes.Name, "fixture"),
+                new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
+                new Claim("operational_user", "true"),
+                new Claim("auth_method", "pat"),
+                new Claim("pat_id", Guid.NewGuid().ToString()),
+                new Claim("tenantId", tenantId.ToString()),
+            },
+            // API keys pass the general OperationalUserOnly policy but must not get personal stream access.
+            new[]
+            {
+                new Claim("operational_user", "true"),
+                new Claim("auth_method", "api_key"),
+                new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                new Claim("tenantId", tenantId.ToString()),
+            },
+            new[]
+            {
+                new Claim("operational_user", "true"),
+                new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+            },
+            new[] { new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User) },
+            new[]
+            {
+                new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
+                new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.CustomerAccount),
+                new Claim("operational_user", "true"),
+                new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+            },
+            new[]
+            {
+                new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
+                new Claim("operational_user", "true"),
+                new Claim("operational_user", "true"),
+                new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+            },
+            new[]
+            {
+                new Claim(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
+                new Claim("operational_user", "true"),
+                new Claim("tenantId", tenantId.ToString()),
+            },
+        };
+
+        foreach (var claims in rejectedClaimSets)
+        {
+            var notificationService = Substitute.For<INotificationService>();
+            var groups = Substitute.For<IGroupManager>();
+            var context = CreateNotificationContext(
+                "conn-rejected",
+                new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"))
+            );
+            var hub = new NotificationHub(
+                Substitute.For<ILogger<NotificationHub>>(),
+                notificationService
+            )
+            {
+                Clients = Substitute.For<IHubCallerClients<INotificationHubClient>>(),
+                Groups = groups,
+                Context = context,
+            };
+
+            await hub.OnConnectedAsync();
+            await hub.OnDisconnectedAsync(null);
+
+            context.Received(1).Abort();
+            await groups
+                .DidNotReceive()
+                .AddToGroupAsync(
+                    Arg.Any<string>(),
+                    Arg.Any<string>(),
+                    Arg.Any<CancellationToken>()
+                );
+            await groups
+                .DidNotReceive()
+                .RemoveFromGroupAsync(
+                    Arg.Any<string>(),
+                    Arg.Any<string>(),
+                    Arg.Any<CancellationToken>()
+                );
+            await notificationService
+                .DidNotReceive()
+                .GetUnreadCountAsync(
+                    Arg.Any<Guid>(),
+                    Arg.Any<Guid?>(),
+                    Arg.Any<CancellationToken>()
+                );
+        }
+    }
+
+    private static HubCallerContext CreateNotificationContext(
+        string connectionId,
+        Guid userId,
+        Guid tenantId,
+        string principalType,
+        string userFlag
+    ) =>
+        CreateNotificationContext(
+            connectionId,
+            new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    new[]
+                    {
+                        new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                        new Claim(AccountPrincipalTypes.ClaimName, principalType),
+                        new Claim("operational_user", userFlag),
+                        new Claim("tenantId", tenantId.ToString()),
+                    },
+                    "Bearer"
+                )
+            )
+        );
+
+    private static HubCallerContext CreateNotificationContext(
+        string connectionId,
+        ClaimsPrincipal principal
+    )
+    {
+        var context = Substitute.For<HubCallerContext>();
+        context.ConnectionId.Returns(connectionId);
+        context.Items.Returns(new Dictionary<object, object?>());
+        context.User.Returns(principal);
+        return context;
+    }
+
+    [Fact]
     public async Task NotificationService_SendAndUnreadCount_UsesTenantIsolatedGroupAndIdentityResolutionRlsScope()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var dbName = Guid.NewGuid().ToString("N");
 
         var services = new ServiceCollection();
@@ -201,10 +415,10 @@ public sealed class SignalRAndNotificationIsolationTests
         await using (var seedScope = provider.CreateAsyncScope())
         {
             var db = seedScope.ServiceProvider.GetRequiredService<PostgreSqlIdentityDbContext>();
-            db.Admins.Add(
-                new Admin
+            db.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
                     Username = "notif.operator",
                     Email = "notif@scripe.test",
@@ -216,7 +430,7 @@ public sealed class SignalRAndNotificationIsolationTests
 
         var groupClient = Substitute.For<INotificationHubClient>();
         var hubClients = Substitute.For<IHubClients<INotificationHubClient>>();
-        var expectedGroup = HubGroupNames.ForNotificationUser(tenantId, adminId);
+        var expectedGroup = HubGroupNames.ForNotificationUser(tenantId, userId);
         hubClients.Group(expectedGroup).Returns(groupClient);
         var hubContext = Substitute.For<IHubContext<NotificationHub, INotificationHubClient>>();
         hubContext.Clients.Returns(hubClients);
@@ -236,7 +450,7 @@ public sealed class SignalRAndNotificationIsolationTests
             "Scoped alert",
             NotificationType.Info,
             NotificationTarget.User,
-            userId: adminId,
+            userId: userId,
             tenantId: tenantId
         );
 
@@ -244,7 +458,7 @@ public sealed class SignalRAndNotificationIsolationTests
         await groupClient.Received(1).ReceiveNotification(Arg.Any<NotificationPushDto>());
         await groupClient.Received(1).UnreadCountUpdated(1);
 
-        var unread = await service.GetUnreadCountAsync(adminId, tenantId, CancellationToken.None);
+        var unread = await service.GetUnreadCountAsync(userId, tenantId, CancellationToken.None);
         unread.Should().Be(1);
         rlsScope
             .Received(1)
@@ -255,7 +469,7 @@ public sealed class SignalRAndNotificationIsolationTests
     public async Task AuditHub_JoinTenantGroup_DecryptsEncryptedTenantIdAndRejectsRawGuidWhenEncryptionPresent()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var encryptedId = "enc-tenant-audit-1";
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
@@ -269,8 +483,8 @@ public sealed class SignalRAndNotificationIsolationTests
         features.Set<IHttpContextFeature>(new TestHttpContextFeature(httpContext));
 
         var user = Substitute.For<ICurrentUser>();
-        user.Id.Returns(adminId);
-        user.IsAdmin.Returns(true);
+        user.Id.Returns(userId);
+        user.IsOperationalUser.Returns(true);
         user.HasPermission("audit.view").Returns(true);
         user.CanAccessTenant(tenantId).Returns(true);
 

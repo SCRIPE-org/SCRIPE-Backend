@@ -14,7 +14,7 @@ namespace Integrations.Application.Services;
 /// own doc comment and its Scope enum) -- and the ambient filter's "TenantId is null OR
 /// TenantId == CurrentTenantId" disjunct (BaseDbContext.ApplyTenantFilters) already surfaces
 /// those System-scoped rows to every tenant, and exclusively those rows to a caller with no
-/// tenant context, same pattern as PartyKernelEntityExistenceChecker.
+/// tenant context, same pattern as ContactsEntityExistenceChecker.
 /// IWebhookRepository.GetByIdAsync is itself documented as "filtered to the ambient tenant
 /// context", so no extra handling is needed here.
 /// </summary>

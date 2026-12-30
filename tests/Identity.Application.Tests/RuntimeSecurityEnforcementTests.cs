@@ -28,7 +28,7 @@ namespace Identity.Application.Tests;
 
 /// <summary>
 /// Wave 4 runtime security enforcement tests: Personal Access Tokens (<c>scr_pat_...</c>),
-/// Break-Glass / Vacation Delegations, CIDR anti-lockout, and Platform Admin feature-check bypass.
+/// Break-Glass / Vacation Delegations, CIDR anti-lockout, and Platform User feature-check bypass.
 /// </summary>
 public sealed class RuntimeSecurityEnforcementTests
 {
@@ -37,7 +37,7 @@ public sealed class RuntimeSecurityEnforcementTests
     {
         var dbName = Guid.NewGuid().ToString("N");
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var patId = Guid.NewGuid();
         var rawToken = "scr_pat_0123456789abcdef0123456789abcdef01234567";
         var tokenHash = SovereignAccountSecurityEvaluator.HashSha256(rawToken);
@@ -53,12 +53,12 @@ public sealed class RuntimeSecurityEnforcementTests
                     IsActive = true,
                 }
             );
-            seedDb.Admins.Add(
-                new Admin
+            seedDb.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
-                    Username = "ahlyadmin",
+                    Username = "ahlyuser",
                     Email = "ahly@scripe.org",
                     PasswordHash = "h",
                     IsActive = true,
@@ -68,12 +68,12 @@ public sealed class RuntimeSecurityEnforcementTests
                 new PersonalAccessToken
                 {
                     Id = patId,
-                    AdminId = adminId,
+                    UserId = userId,
                     TenantId = tenantId,
                     Name = "Analytics CLI",
                     TokenPrefix = "scr_pat_012345...",
                     TokenHash = tokenHash,
-                    ScopesJson = "[\"analytics.read\",\"admins.delete\",\"tenants.manage\"]",
+                    ScopesJson = "[\"analytics.read\",\"users.delete\",\"tenants.manage\"]",
                     AllowedCidrsJson = "[\"10.20.0.0/16\"]",
                     ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
                 }
@@ -81,10 +81,10 @@ public sealed class RuntimeSecurityEnforcementTests
             await seedDb.SaveChangesAsync();
         }
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
-        // Admin currently holds analytics.read + tenants.manage (PlatformOnly), NOT admins.delete
+        var permCache = Substitute.For<IUserPermissionCache>();
+        // User currently holds analytics.read + tenants.manage (PlatformOnly), NOT users.delete
         permCache
-            .GetPermissionsAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPermissionsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new HashSet<string>(
                     ["analytics.read", "tenants.manage"],
@@ -92,7 +92,7 @@ public sealed class RuntimeSecurityEnforcementTests
                 )
             );
         permCache
-            .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .GetIsSystemProtectedUserAsync(userId, Arg.Any<CancellationToken>())
             .Returns(false);
         permCache
             .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
@@ -245,8 +245,8 @@ public sealed class RuntimeSecurityEnforcementTests
                     PermissionId = permBreak.Id,
                 }
             );
-            seedDb.Admins.AddRange(
-                new Admin
+            seedDb.Users.AddRange(
+                new global::Identity.Domain.Entities.User
                 {
                     Id = principalId,
                     TenantId = tenantId,
@@ -255,7 +255,7 @@ public sealed class RuntimeSecurityEnforcementTests
                     PasswordHash = "h",
                     IsActive = true,
                 },
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = delegateId,
                     TenantId = tenantId,
@@ -265,19 +265,19 @@ public sealed class RuntimeSecurityEnforcementTests
                     IsActive = true,
                 }
             );
-            seedDb.AdminRoles.AddRange(
-                new AdminRole
+            seedDb.UserRoles.AddRange(
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = principalId,
+                    UserId = principalId,
                     RoleId = principalRoleId,
                     TenantId = tenantId,
                     IsActive = true,
                 },
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = delegateId,
+                    UserId = delegateId,
                     RoleId = roleId,
                     TenantId = tenantId,
                     IsActive = true,
@@ -285,62 +285,62 @@ public sealed class RuntimeSecurityEnforcementTests
             );
 
             var now = DateTime.UtcNow;
-            seedDb.AdminDelegations.AddRange(
+            seedDb.UserDelegations.AddRange(
                 // Active vacation delegation (valid!)
-                new AdminDelegation
+                new UserDelegation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PrincipalAdminId = principalId,
-                    DelegateAdminId = delegateId,
+                    PrincipalUserId = principalId,
+                    DelegateUserId = delegateId,
                     DelegationType = "VacationActingAs",
                     GrantedScopesJson = "[\"venue.update\",\"system.nuke\",\"*\"]",
                     StartsAtUtc = now.AddMinutes(-5),
                     ExpiresAtUtc = now.AddMinutes(10),
                 },
                 // Pre-approved BreakGlass custody policy from active grantor (ceiling only; never grants directly)
-                new AdminDelegation
+                new UserDelegation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PrincipalAdminId = principalId,
-                    DelegateAdminId = delegateId,
+                    PrincipalUserId = principalId,
+                    DelegateUserId = delegateId,
                     DelegationType = "BreakGlassPolicy",
                     GrantedScopesJson = "[\"bookings.override\"]",
                     StartsAtUtc = now.AddMinutes(-5),
                     ExpiresAtUtc = now.AddHours(1),
                 },
                 // Active BreakGlass elevation (valid via BreakGlassPolicy ceiling!)
-                new AdminDelegation
+                new UserDelegation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PrincipalAdminId = delegateId,
-                    DelegateAdminId = delegateId,
+                    PrincipalUserId = delegateId,
+                    DelegateUserId = delegateId,
                     DelegationType = "BreakGlass",
                     GrantedScopesJson = "[\"bookings.override\"]",
                     StartsAtUtc = now.AddMinutes(-2),
                     ExpiresAtUtc = now.AddMinutes(20),
                 },
                 // Expired (must NOT apply)
-                new AdminDelegation
+                new UserDelegation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PrincipalAdminId = principalId,
-                    DelegateAdminId = delegateId,
+                    PrincipalUserId = principalId,
+                    DelegateUserId = delegateId,
                     DelegationType = "VacationActingAs",
-                    GrantedScopesJson = "[\"admins.delete\"]",
+                    GrantedScopesJson = "[\"users.delete\"]",
                     StartsAtUtc = now.AddHours(-3),
                     ExpiresAtUtc = now.AddMinutes(-1),
                 },
                 // Revoked (must NOT apply)
-                new AdminDelegation
+                new UserDelegation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PrincipalAdminId = principalId,
-                    DelegateAdminId = delegateId,
+                    PrincipalUserId = principalId,
+                    DelegateUserId = delegateId,
                     DelegationType = "VacationActingAs",
                     GrantedScopesJson = "[\"roles.delete\"]",
                     StartsAtUtc = now.AddMinutes(-5),
@@ -348,12 +348,12 @@ public sealed class RuntimeSecurityEnforcementTests
                     RevokedAtUtc = now,
                 },
                 // SuccessionCustody policy only (must NOT grant active permissions)
-                new AdminDelegation
+                new UserDelegation
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    PrincipalAdminId = principalId,
-                    DelegateAdminId = delegateId,
+                    PrincipalUserId = principalId,
+                    DelegateUserId = delegateId,
                     DelegationType = "SuccessionCustody",
                     GrantedScopesJson = "[\"billing.manage\"]",
                     StartsAtUtc = now.AddMinutes(-5),
@@ -365,17 +365,17 @@ public sealed class RuntimeSecurityEnforcementTests
 
         await using var db = IdentityTestDbContextFactory.Create(null, dbName);
         var currentUser = Substitute.For<ICurrentUser>();
-        var adminRepo = new AdminRepository(db, currentUser);
-        var admin = await adminRepo.GetWithRolesAsync(delegateId);
-        admin.Should().NotBeNull();
+        var userRepo = new UserRepository(db, currentUser);
+        var operationalUser = await userRepo.GetWithRolesAsync(delegateId);
+        operationalUser.Should().NotBeNull();
 
-        var tokenData = new AdminSecurityService().ExtractTokenData(admin!);
+        var tokenData = new UserSecurityService().ExtractTokenData(operationalUser!);
         tokenData.Permissions.Should().Contain("venue.view");
         tokenData.Permissions.Should().Contain("venue.update");
         tokenData.Permissions.Should().Contain("bookings.override");
         tokenData.Permissions.Should().NotContain("system.nuke");
         tokenData.Permissions.Should().NotContain("*");
-        tokenData.Permissions.Should().NotContain("admins.delete");
+        tokenData.Permissions.Should().NotContain("users.delete");
         tokenData.Permissions.Should().NotContain("roles.delete");
         tokenData.Permissions.Should().NotContain("billing.manage");
     }
@@ -383,36 +383,36 @@ public sealed class RuntimeSecurityEnforcementTests
     [Fact]
     public async Task UpdateAccountSecurity_ShouldRejectCidrAllowlistExcludingCallerIp_AndInvalidateCacheOnSuccess()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.IpAddress.Returns("203.0.113.45");
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
-            .GetByIdAsync(adminId, Arg.Any<CancellationToken>())
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
-                    Username = "admin",
+                    Id = userId,
+                    Username = "user",
                     PasswordHash = "h",
                     TenantId = null,
                 }
             );
         var sovRepo = Substitute.For<ISovereignAccountRepository>();
         sovRepo
-            .GetOrCreateSecurityProfileAsync(adminId, null, Arg.Any<CancellationToken>())
+            .GetOrCreateSecurityProfileAsync(userId, null, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminSecurityProfile
+                new UserSecurityProfile
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = userId,
                     AllowedCidrsJson = "[\"0.0.0.0/0\"]",
                 }
             );
 
-        var cidrEvaluator = Substitute.For<IAdminCidrAllowlistEvaluator>();
+        var cidrEvaluator = Substitute.For<IUserCidrAllowlistEvaluator>();
         var sender = Substitute.For<ISender>();
         sender
             .Send(Arg.Any<GetAccountSecurityQuery>(), Arg.Any<CancellationToken>())
@@ -437,7 +437,7 @@ public sealed class RuntimeSecurityEnforcementTests
 
         var handler = new UpdateAccountSecurityCommandHandler(
             currentUser,
-            adminRepo,
+            userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             sovRepo,
             Substitute.For<IIdentityUnitOfWork>(),
@@ -463,18 +463,18 @@ public sealed class RuntimeSecurityEnforcementTests
             CancellationToken.None
         );
         allowed.IsSuccess.Should().BeTrue();
-        cidrEvaluator.Received(1).Invalidate(adminId);
+        cidrEvaluator.Received(1).Invalidate(userId);
     }
 
     [Fact]
-    public async Task FeatureCheckBehavior_ShouldAllowAuthenticatedPlatformAdminOnIdentityProviderCommands()
+    public async Task FeatureCheckBehavior_ShouldAllowAuthenticatedPlatformUserOnIdentityProviderCommands()
     {
         var user = Substitute.For<ICurrentUser>();
         user.IsAuthenticated.Returns(true);
-        user.IsAdmin.Returns(true);
+        user.IsOperationalUser.Returns(true);
         user.TenantId.Returns((Guid?)null);
         user.ClaimTenantId.Returns((Guid?)null);
-        user.IsSuperAdmin.Returns(false);
+        user.IsSuperUser.Returns(false);
 
         var behavior = new FeatureCheckBehavior<CreateIdentityProviderCommand, Result<string>>(
             Substitute.For<IFeatureChecker>(),

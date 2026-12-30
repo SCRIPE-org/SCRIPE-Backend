@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Venue.Application.Abstractions;
 using Venue.Application.DTOs;
@@ -32,8 +33,50 @@ public sealed partial class CancelGuestReservationCommandHandler
     private readonly IBookingIdempotencyRecordRepository _idempotencyRepository;
     private readonly IQuotaCounterService _quota;
     private readonly IVenueUnitOfWork _unitOfWork;
+    private readonly IFeatureChecker? _featureChecker;
     private readonly ILogger<CancelGuestReservationCommandHandler> _logger;
     private readonly ILocalizer _l;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CancelGuestReservationCommandHandler"/> class for DI composition.
+    /// </summary>
+    [ActivatorUtilitiesConstructor]
+    public CancelGuestReservationCommandHandler(
+        IGuestReservationAccessRepository accessRepository,
+        IReservationRepository reservationRepository,
+        ISchedulableResourceRepository resourceRepository,
+        IFacilityResourceProfileReader profileReader,
+        IFacilityRepository facilityRepository,
+        IVenueProfileRepository venueProfileRepository,
+        IBookingHoldRepository holds,
+        IBookingStatusHistoryRepository historyRepository,
+        ICapacityLedgerEntryRepository ledgerRepository,
+        IResourceCapacityBucketRepository bucketRepository,
+        IBookingIdempotencyRecordRepository idempotencyRepository,
+        IQuotaCounterService quota,
+        IVenueUnitOfWork unitOfWork,
+        ILogger<CancelGuestReservationCommandHandler> logger,
+        ILocalizer localizer,
+        IFeatureChecker? featureChecker = null
+    )
+    {
+        _accessRepository = accessRepository;
+        _reservationRepository = reservationRepository;
+        _resourceRepository = resourceRepository;
+        _profileReader = profileReader;
+        _facilityRepository = facilityRepository;
+        _venueProfileRepository = venueProfileRepository;
+        _holds = holds;
+        _historyRepository = historyRepository;
+        _ledgerRepository = ledgerRepository;
+        _bucketRepository = bucketRepository;
+        _idempotencyRepository = idempotencyRepository;
+        _quota = quota;
+        _unitOfWork = unitOfWork;
+        _featureChecker = featureChecker;
+        _logger = logger;
+        _l = localizer;
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CancelGuestReservationCommandHandler"/> class.
@@ -55,23 +98,24 @@ public sealed partial class CancelGuestReservationCommandHandler
         ILogger<CancelGuestReservationCommandHandler> logger,
         ILocalizer localizer
     )
-    {
-        _accessRepository = accessRepository;
-        _reservationRepository = reservationRepository;
-        _resourceRepository = resourceRepository;
-        _profileReader = profileReader;
-        _facilityRepository = facilityRepository;
-        _venueProfileRepository = venueProfileRepository;
-        _holds = holds;
-        _historyRepository = historyRepository;
-        _ledgerRepository = ledgerRepository;
-        _bucketRepository = bucketRepository;
-        _idempotencyRepository = idempotencyRepository;
-        _quota = quota;
-        _unitOfWork = unitOfWork;
-        _logger = logger;
-        _l = localizer;
-    }
+        : this(
+            accessRepository,
+            reservationRepository,
+            resourceRepository,
+            profileReader,
+            facilityRepository,
+            venueProfileRepository,
+            holds,
+            historyRepository,
+            ledgerRepository,
+            bucketRepository,
+            idempotencyRepository,
+            quota,
+            unitOfWork,
+            logger,
+            localizer,
+            featureChecker: null
+        ) { }
 
     /// <summary>
     /// Cancels the reservation bound to the authenticated guest session while enforcing channel exposure, idempotency, and capacity release.
@@ -100,6 +144,26 @@ public sealed partial class CancelGuestReservationCommandHandler
                 session.GuestAccessId
             );
             return Error.NotFound(ErrorCodes.NotFound, _l["guest.linkNotFoundOrExpired"]);
+        }
+
+        // Fail closed when the feature checker is absent or either required Venue entitlement is off.
+        // Evaluated after session validation so invalid or expired credentials never leak entitlement state.
+        if (
+            _featureChecker is null
+            || !await _featureChecker.IsEnabledAsync(session.TenantId, "Venue.Enabled", ct)
+            || !await _featureChecker.IsEnabledAsync(
+                session.TenantId,
+                "Venue.GuestExperience.Enabled",
+                ct
+            )
+        )
+        {
+            _logger.LogWarning(
+                "Guest cancellation denied: required Venue entitlement disabled or feature checker unavailable (TenantId {TenantId}, GuestAccessId {GuestAccessId}).",
+                session.TenantId,
+                access.Id
+            );
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["guest.featureNotLicensed"]);
         }
 
         if (!access.CanPerform("Cancel"))

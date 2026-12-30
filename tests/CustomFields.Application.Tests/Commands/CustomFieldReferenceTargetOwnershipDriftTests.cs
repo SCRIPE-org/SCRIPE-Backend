@@ -43,7 +43,7 @@ using Entity = CustomFields.Domain.Entities.CustomField;
 /// </summary>
 public sealed class CustomFieldReferenceTargetOwnershipDriftTests
 {
-    private const string OwnerEntityTypeKey = "party.person";
+    private const string OwnerEntityTypeKey = "contacts.person";
     private const string FieldKey = "line_manager";
     private const string StaffKey = "hrms.staff-member";
     private const string ThemeKey = "identity.theme";
@@ -59,10 +59,10 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
         var registry = new Core.Application.Services.EntityTypeRegistry();
         registry.Register(
             OwnerEntityTypeKey,
-            "PartyKernel",
-            "Party Person",
+            "Contacts",
+            "Contact Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
         registry.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
         registry.Register(
@@ -280,7 +280,7 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
         // identity.theme is registered and legal for EntityReference, and refused for UserReference --
         // a shared marketplace catalog row with no tenant scoping at all. This is the assertion that
         // keeps the allowlist a CODE decision: without it, pinning would be a way to widen it from data
-        // an admin types in.
+        // a user types in.
         var create = await RunCreateAsync(CustomFieldValueType.UserReference, ThemeKey);
         var update = await RunUpdateAsync(CustomFieldValueType.UserReference, ThemeKey);
 
@@ -293,7 +293,7 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
     {
         // The gate returns the value to persist. A handler that runs the gate for its pass/fail answer
         // and then assigns the raw request string still passes every refusal test above -- and stores a
-        // pin whose later comparison against a value's resolved key depends on the casing an admin's
+        // pin whose later comparison against a value's resolved key depends on the casing a user's
         // client happened to send.
         var create = await RunCreateAsync(
             CustomFieldValueType.EntityReference,
@@ -361,7 +361,7 @@ public sealed class CustomFieldReferenceTargetOwnershipDriftTests
     {
         // Not refused even for a field that already holds values. Each stored row keeps its own target
         // key, so nothing already written becomes wrong; the new pin constrains the NEXT write only.
-        // Refusing would mean an admin could never correct a mis-pinned field without deleting real
+        // Refusing would mean a user could never correct a mis-pinned field without deleting real
         // data first.
         var update = await RunUpdateAsync(
             CustomFieldValueType.EntityReference,

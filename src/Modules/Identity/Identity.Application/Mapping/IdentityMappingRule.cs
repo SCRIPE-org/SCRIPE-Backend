@@ -1,11 +1,11 @@
 using AstraFlow.Mapper;
 using Identity.Application.DTOs;
-using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.DTOs.CustomerAccount;
 using Identity.Application.DTOs.Permission;
 using Identity.Application.DTOs.Role;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.DTOs.User;
 using Identity.Domain.Entities;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 
@@ -22,10 +22,10 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
     /// </summary>
     private static readonly ObjectMappingPair[] MappingPairs =
     [
-        ObjectMappingPair.Create<AdminRole, AdminRoleResponse>(),
-        ObjectMappingPair.Create<AdminPasskey, PasskeyListResponse>(),
-        ObjectMappingPair.Create<Admin, AdminResponse>(),
-        ObjectMappingPair.Create<Admin, AdminListResponse>(),
+        ObjectMappingPair.Create<UserRole, UserRoleResponse>(),
+        ObjectMappingPair.Create<UserPasskey, PasskeyListResponse>(),
+        ObjectMappingPair.Create<global::Identity.Domain.Entities.User, UserResponse>(),
+        ObjectMappingPair.Create<global::Identity.Domain.Entities.User, UserListResponse>(),
         ObjectMappingPair.Create<Permission, PermissionResponse>(),
         ObjectMappingPair.Create<Permission, PermissionListResponse>(),
         ObjectMappingPair.Create<RolePermission, RolePermissionResponse>(),
@@ -69,17 +69,14 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
     {
         return source switch
         {
-            AdminRole adminRole when destinationType == typeof(AdminRoleResponse) =>
-                adminRole.ToResponse(_ids),
-            AdminPasskey adminPasskey when destinationType == typeof(PasskeyListResponse) =>
-                adminPasskey.ToResponse(_ids),
-            Admin admin when destinationType == typeof(AdminResponse) => admin.ToResponse(
-                _ids,
-                mapper
-            ),
-            Admin admin when destinationType == typeof(AdminListResponse) => admin.ToListResponse(
-                _ids
-            ),
+            UserRole userRole when destinationType == typeof(UserRoleResponse) =>
+                userRole.ToResponse(_ids),
+            UserPasskey userPasskey when destinationType == typeof(PasskeyListResponse) =>
+                userPasskey.ToResponse(_ids),
+            global::Identity.Domain.Entities.User user
+                when destinationType == typeof(UserResponse) => user.ToResponse(_ids, mapper),
+            global::Identity.Domain.Entities.User user
+                when destinationType == typeof(UserListResponse) => user.ToListResponse(_ids),
             Permission permission when destinationType == typeof(PermissionResponse) =>
                 permission.ToResponse(_ids),
             Permission permission when destinationType == typeof(PermissionListResponse) =>
@@ -97,12 +94,12 @@ public sealed class IdentityMappingRule : IDeclaredObjectMappingRule
                 _ids,
                 mapper
             ),
-            CustomerAccountEntity user
-                when destinationType == typeof(CustomerAccountListResponse) => user.ToListResponse(
-                _ids
-            ),
-            CustomerAccountEntity user when destinationType == typeof(CustomerAccountResponse) =>
-                user.ToResponse(_ids),
+            CustomerAccountEntity customerAccount
+                when destinationType == typeof(CustomerAccountListResponse) =>
+                customerAccount.ToListResponse(_ids),
+            CustomerAccountEntity customerAccount
+                when destinationType == typeof(CustomerAccountResponse) =>
+                customerAccount.ToResponse(_ids),
             _ => throw new InvalidOperationException(
                 $"No Identity mapping from '{source?.GetType().FullName}' to '{destinationType.FullName}'."
             ),

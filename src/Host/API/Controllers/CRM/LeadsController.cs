@@ -211,22 +211,22 @@ public partial class LeadsController : ControllerBase
     }
 
     /// <summary>
-    /// Links a PartyKernel party to a CRM Lead.
+    /// Links a Contacts contact to a CRM Lead.
     /// </summary>
-    [HttpPost("{id}/link-party")]
+    [HttpPost("{id}/link-contact")]
     [PermissionRequired("crm.leads.qualify")]
-    public async Task<IActionResult> LinkParty(
+    public async Task<IActionResult> LinkContact(
         string id,
-        [FromBody] LinkPartyToLeadRequestDto request,
+        [FromBody] LinkContactToLeadRequestDto request,
         CancellationToken ct = default
     )
     {
-        var command = new LinkPartyToLeadCommand(
+        var command = new LinkContactToLeadCommand(
             LeadId: id,
-            OrganizationPartyId: request.OrganizationPartyId,
-            PersonPartyId: request.PersonPartyId,
+            OrganizationContactId: request.OrganizationContactId,
+            PersonContactId: request.PersonContactId,
             AccountId: request.AccountId,
-            CreateMissingParties: request.CreateMissingParties,
+            CreateMissingContacts: request.CreateMissingContacts,
             ExpectedRowVersion: request.ExpectedRowVersion
         );
         var result = await _mediator.Send(command, ct);

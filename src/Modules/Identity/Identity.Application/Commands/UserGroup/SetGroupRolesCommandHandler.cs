@@ -22,11 +22,11 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
 {
     private readonly IUserGroupRepository _repo;
     private readonly IRoleRepository _roleRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserPermissionCache? _permissionCache;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SetGroupRolesCommandHandler"/>.
@@ -34,16 +34,16 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
     public SetGroupRolesCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
-        IAdminPermissionCache? permissionCache = null
+        IUserPermissionCache? permissionCache = null
     )
     {
         _repo = repo;
         _roleRepository = roleRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
@@ -104,7 +104,7 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
 
         var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
             _roleRepository,
-            _adminRepository,
+            _userRepository,
             _currentUser,
             roleIds,
             group.TenantId,
@@ -134,10 +134,10 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
         if (_permissionCache != null)
         {
             var details = await _repo.GetByIdWithDetailsAsync(groupId, ct);
-            if (details?.AdminUserGroups is { Count: > 0 })
+            if (details?.UserGroupMemberships is { Count: > 0 })
             {
-                foreach (var member in details.AdminUserGroups)
-                    _permissionCache.InvalidateAdmin(member.AdminId);
+                foreach (var member in details.UserGroupMemberships)
+                    _permissionCache.InvalidateUser(member.UserId);
             }
             else
             {

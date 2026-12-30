@@ -65,7 +65,7 @@ public sealed class RollPersonalAccessTokenCommandHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         if (
@@ -80,7 +80,7 @@ public sealed class RollPersonalAccessTokenCommandHandler
         }
 
         var pat = await _sovereignRepository.GetPersonalAccessTokenByIdAsync(patId, ct);
-        if (pat is null || pat.AdminId != adminId || pat.TenantId != _currentUser.TenantId)
+        if (pat is null || pat.UserId != userId || pat.TenantId != _currentUser.TenantId)
             return Error.NotFound(ErrorCodes.NotFound, "Personal Access Token not found.");
 
         if (pat.IsRevoked)
@@ -106,7 +106,7 @@ public sealed class RollPersonalAccessTokenCommandHandler
             JsonSerializer.Serialize(
                 new
                 {
-                    AdminId = adminId,
+                    UserId = userId,
                     PatId = pat.Id,
                     pat.Name,
                 }
@@ -123,7 +123,7 @@ public sealed class RollPersonalAccessTokenCommandHandler
                     $"Secret rotated for Personal Access Token '{pat.Name}' ({prefix}). Any integrations using the previous secret must update immediately.",
                     NotificationType.Warning,
                     NotificationTarget.User,
-                    userId: adminId,
+                    userId: userId,
                     tenantId: _currentUser.TenantId,
                     category: NotificationCategory.Security,
                     actionUrl: "/account/integrations",
@@ -134,8 +134,8 @@ public sealed class RollPersonalAccessTokenCommandHandler
             {
                 _logger?.LogWarning(
                     ex,
-                    "Post-commit PAT rotation notification failed for admin {AdminId}.",
-                    adminId
+                    "Post-commit PAT rotation notification failed for user {UserId}.",
+                    userId
                 );
             }
         }

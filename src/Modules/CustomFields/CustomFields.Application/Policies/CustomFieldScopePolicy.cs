@@ -62,7 +62,7 @@ public sealed class CustomFieldScopePolicy : ICustomFieldScopePolicy
             );
         }
 
-        if (!IsTrustedPlatformSuperAdmin)
+        if (!IsTrustedPlatformSuperUser)
         {
             return ScopeForbidden();
         }
@@ -106,7 +106,7 @@ public sealed class CustomFieldScopePolicy : ICustomFieldScopePolicy
                     && _currentUser.TenantId.HasValue
                     && _currentUser.TenantId == field.TenantId,
                 CustomFieldScope.PlatformOnly or CustomFieldScope.Global =>
-                    IsTrustedPlatformSuperAdmin,
+                    IsTrustedPlatformSuperUser,
                 _ => false,
             };
 
@@ -155,10 +155,10 @@ public sealed class CustomFieldScopePolicy : ICustomFieldScopePolicy
 
     private bool IsAuthenticatedActor => _currentUser.IsAuthenticated && _currentUser.Id.HasValue;
 
-    private bool IsTrustedPlatformSuperAdmin =>
+    private bool IsTrustedPlatformSuperUser =>
         IsAuthenticatedActor
-        && _currentUser.IsAdmin
-        && _currentUser.IsSuperAdmin
+        && _currentUser.IsOperationalUser
+        && _currentUser.IsSuperUser
         && !_currentUser.EffectiveTenantId.HasValue
         && !_currentUser.TenantId.HasValue
         && !_currentUser.ClaimTenantId.HasValue

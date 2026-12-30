@@ -20,7 +20,7 @@ using Media.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using OrganizationCore.Infrastructure.Persistence;
-using PartyKernel.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence;
 using Plugins.Infrastructure.Persistence;
 using SportsCore.Infrastructure.Persistence;
 using Venue.Infrastructure.Persistence;
@@ -40,7 +40,7 @@ internal static class RlsFixtureModuleCatalog
         ("Integrations", typeof(PostgreSqlIntegrationsDbContext)),
         ("CRM", typeof(PostgreSqlCRMDbContext)),
         ("Venue", typeof(PostgreSqlVenueDbContext)),
-        ("PartyKernel", typeof(PostgreSqlPartyKernelDbContext)),
+        ("Contacts", typeof(PostgreSqlContactsDbContext)),
         ("Communication", typeof(PostgreSqlCommunicationDbContext)),
         ("Marketplace", typeof(PostgreSqlMarketplaceDbContext)),
         ("Plugins", typeof(PostgreSqlPluginsDbContext)),

@@ -133,8 +133,8 @@ public static partial class CrmGovernanceCatalog
     private static IReadOnlyList<CrmWorkflowSystemFieldDto> GetSystemFields() =>
         [
             new(
-                "partyId",
-                "Customer Account / Contact (Party)",
+                "canonicalContactId",
+                "Customer Account / Contact (Contact)",
                 "حساب العميل / جهة الاتصال",
                 "both",
                 "text"

@@ -9,7 +9,7 @@ public partial class IdentityDevDataSeeder
         BuildRolePermissionMap(
             "hierarchy",
             """
-            admins.view admins.view_details analytics-events.view analytics.view
+            users.view users.view_details analytics-events.view analytics.view
             analytics.view_children audit.view branches.view business-units.view
             catalog-pricing.calculate-quote.view catalog-pricing.view-commercials.view
             compliance_dashboard.view compliance_regulations.view compliance_reports.view
@@ -17,11 +17,11 @@ public partial class IdentityDevDataSeeder
             crm.leads.read crm.opportunities.read
             crm.overview.read crm.pipelines.read crm.reports.export crm.reports.read
             dashboard.view departments.view facilities.view finance.payments.view
-            finance.receivables.view legal-entities.view notifications.view parties.view
-            party-organizations.view party-people.view permissions.view reservations.view
+            finance.receivables.view legal-entities.view notifications.view contacts.view
+            organization-profiles.view person-profiles.view permissions.view reservations.view
             roles.view security.view staff-members.view teams.view tenant_plans.view
-            tenants.view_admins tenants.view_details tenants.view_roles
-            tenants.view_subTenants user_groups.view user_subscriptions.view
+            tenants.view_users tenants.view_details tenants.view_roles
+            tenants.view_subTenants user_groups.view customer_account_subscriptions.view
             venue-dashboard.view venue-reports.view work-items.create work-items.update
             work-items.view
             """,
@@ -40,7 +40,7 @@ public partial class IdentityDevDataSeeder
         BuildRolePermissionMap(
             "own_tenant",
             """
-            admins.view admins.view_details analytics-events.view analytics.view
+            users.view users.view_details analytics-events.view analytics.view
             analytics.view_children apikeys.view availability-calendars.view
             availability-exceptions.view availability-search.view blackouts.view
             booking-holds.view booking-requests.view branches.view business-units.view
@@ -59,15 +59,15 @@ public partial class IdentityDevDataSeeder
             finance.receivables.view identity_providers.view integrations.view
             legal-entities.view maintenance-blocks.view medias.view menus.view
             merge-candidates.view message-templates.view notifications.view oauth_apps.view
-            parties.view party-organizations.view party-people.view party-relationships.view
-            party-roles.view permissions.view qualifications.view recycle_bin.view
+            contacts.view organization-profiles.view person-profiles.view contact-relationships.view
+            contact-roles.view permissions.view qualifications.view recycle_bin.view
             reservations.view roles.view schedulable-resources.view security.view sites.view
             staff-assignments.view staff-availabilities.view staff-competencies.view
             staff-members.view teams.view tenant_feature_definitions.view
             tenant_payment_gateways.view tenant_plan_promotions.view tenant_plans.view
-            tenant_settings.view tenant_stripe_connect.view tenants.view tenants.view_admins
+            tenant_settings.view tenant_stripe_connect.view tenants.view tenants.view_users
             tenants.view_details tenants.view_roles tenants.view_subTenants user_groups.view
-            user_subscriptions.view customer-accounts.view venue-attention.view venue-dashboard.view
+            customer_account_subscriptions.view customer-accounts.view venue-attention.view venue-dashboard.view
             venue-profiles.view venue-reports.view webhooks.view work-items.view
             """,
             (

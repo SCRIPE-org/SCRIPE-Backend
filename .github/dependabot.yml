@@ -3,8 +3,17 @@ updates:
   - package-ecosystem: "nuget"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "daily"
+    groups:
+      astraflow:
+        patterns:
+          - "AstraFlow"
+          - "AstraFlow.*"
+      astraflow-security:
+        applies-to: "security-updates"
+        patterns:
+          - "AstraFlow"
+          - "AstraFlow.*"
     open-pull-requests-limit: 10
     commit-message:
       prefix: "chore(deps)"

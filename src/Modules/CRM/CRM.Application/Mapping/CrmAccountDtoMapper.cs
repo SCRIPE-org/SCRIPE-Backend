@@ -8,8 +8,8 @@ using CRM.Domain.Enums;
 namespace CRM.Application.Mapping;
 
 /// <summary>
-/// Maps <see cref="CrmAccountPartyRef"/> entities and PartyKernel summaries to <see cref="CrmAccountDto"/>
-/// via AstraFlow 2.4.7 compile-time <see cref="ToDtoProjection"/>.
+/// Maps <see cref="CrmAccountContactRef"/> entities and Contacts summaries to <see cref="CrmAccountDto"/>
+/// via AstraFlow compile-time <see cref="ToDtoProjection"/>.
 /// </summary>
 public static partial class CrmAccountDtoMapper
 {
@@ -19,8 +19,8 @@ public static partial class CrmAccountDtoMapper
     [AstraGenerateMapping]
     public static partial CrmAccountDtoProjection ToDtoProjection(this CrmAccountDtoModel model);
 
-    /// <summary>Identity converter for <see cref="PartyTypeSnapshot"/> properties.</summary>
-    public static PartyTypeSnapshot IdentityPartyTypeSnapshot(PartyTypeSnapshot value) => value;
+    /// <summary>Identity converter for <see cref="ContactTypeSnapshot"/> properties.</summary>
+    public static ContactTypeSnapshot IdentityContactTypeSnapshot(ContactTypeSnapshot value) => value;
 
     /// <summary>Identity converter for <see cref="DateTime"/> properties.</summary>
     public static DateTime IdentityDateTime(DateTime value) => value;
@@ -29,9 +29,9 @@ public static partial class CrmAccountDtoMapper
     public static DateTime? IdentityNullableDateTime(DateTime? value) => value;
 
     public static CrmAccountDto MapToDto(
-        CrmAccountPartyRef account,
+        CrmAccountContactRef account,
         IIdEncryptionService idEncryption,
-        CrmPartyMaskedSummaryDto? partySummary = null,
+        CrmContactMaskedSummaryDto? contactSummary = null,
         int linkedContactsCount = 0,
         int activeOpportunitiesCount = 0,
         bool isReplay = false,
@@ -40,7 +40,7 @@ public static partial class CrmAccountDtoMapper
     {
         var baseModel = account.ToModel(
             idEncryption,
-            partySummary,
+            contactSummary,
             linkedContactsCount,
             activeOpportunitiesCount
         );
@@ -48,10 +48,10 @@ public static partial class CrmAccountDtoMapper
         var dto = new CrmAccountDtoModel
         {
             Id = baseModel.Id,
-            PartyId = baseModel.PartyId,
-            PartyTypeSnapshot = account.PartyTypeSnapshot,
-            PartyLegalNameEn = baseModel.PartyLegalNameEn,
-            PartyLegalNameAr = baseModel.PartyLegalNameAr,
+            CanonicalContactId = baseModel.CanonicalContactId,
+            ContactTypeSnapshot = account.ContactTypeSnapshot,
+            ContactLegalNameEn = baseModel.ContactLegalNameEn,
+            ContactLegalNameAr = baseModel.ContactLegalNameAr,
             CommercialTierCode = baseModel.CommercialTierCode,
             PreferredCurrencyCode = baseModel.PreferredCurrencyCode,
             OwnerUserId = baseModel.OwnerUserId,
@@ -67,10 +67,10 @@ public static partial class CrmAccountDtoMapper
 
         var mapped = new CrmAccountDto(
             Id: dto.Id,
-            PartyId: dto.PartyId,
-            PartyTypeSnapshot: dto.PartyTypeSnapshot,
-            PartyLegalNameEn: dto.PartyLegalNameEn,
-            PartyLegalNameAr: dto.PartyLegalNameAr,
+            CanonicalContactId: dto.CanonicalContactId,
+            ContactTypeSnapshot: dto.ContactTypeSnapshot,
+            ContactLegalNameEn: dto.ContactLegalNameEn,
+            ContactLegalNameAr: dto.ContactLegalNameAr,
             CommercialTierCode: dto.CommercialTierCode,
             PreferredCurrencyCode: dto.PreferredCurrencyCode,
             OwnerUserId: dto.OwnerUserId,

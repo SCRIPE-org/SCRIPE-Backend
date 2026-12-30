@@ -56,7 +56,7 @@ public class MessageTemplate : AuditableEntity<Guid>
     public Guid? TenantId { get; set; }
 
     /// <summary>
-    /// Human-friendly description shown in the admin panel.
+    /// Human-friendly description shown in the user panel.
     /// </summary>
     [MaxLength(500)]
     public string? Description { get; set; }

@@ -46,12 +46,12 @@ public partial class IdentitySoftDeleteCleanupJob
                 tenantQ.Where(t => t.Kind != TenantKind.Internal && !internalIds.Contains(t.Id));
         }
 
-        if (query is IQueryable<Admin> adminQ)
+        if (query is IQueryable<global::Identity.Domain.Entities.User> userQ)
         {
             return (IQueryable<TEntity>)
-                adminQ.Where(a =>
+                userQ.Where(a =>
                     !a.IsProtected
-                    && !a.IsLastSuperAdminInTenant
+                    && !a.IsLastSuperUserInTenant
                     && (!a.TenantId.HasValue || !internalIds.Contains(a.TenantId.Value))
                 );
         }
@@ -61,16 +61,16 @@ public partial class IdentitySoftDeleteCleanupJob
             return (IQueryable<TEntity>)
                 roleQ.Where(r =>
                     r.IsDeletable
-                    && !r.IsTenantSuperAdmin
+                    && !r.IsTenantSuperUser
                     && !r.IsDefaultRole
                     && !r.IsPermissionLocked
                     && (!r.TenantId.HasValue || !internalIds.Contains(r.TenantId.Value))
                 );
         }
 
-        if (query is IQueryable<CustomerAccount> userQ)
+        if (query is IQueryable<CustomerAccount> customerAccountQuery)
         {
-            return (IQueryable<TEntity>)userQ.Where(u => !internalIds.Contains(u.TenantId));
+            return (IQueryable<TEntity>)customerAccountQuery.Where(u => !internalIds.Contains(u.TenantId));
         }
 
         if (query is IQueryable<TenantSettings> settingsQ)
@@ -83,15 +83,15 @@ public partial class IdentitySoftDeleteCleanupJob
             return (IQueryable<TEntity>)tenantPermQ.Where(tp => !internalIds.Contains(tp.TenantId));
         }
 
-        if (query is IQueryable<AdminRole> adminRoleQ)
+        if (query is IQueryable<UserRole> userRoleQ)
         {
             return (IQueryable<TEntity>)
-                adminRoleQ.Where(ar =>
+                userRoleQ.Where(ar =>
                     (!ar.TenantId.HasValue || !internalIds.Contains(ar.TenantId.Value))
                     && !Context
-                        .Admins.IgnoreQueryFilters()
+                        .Users.IgnoreQueryFilters()
                         .Any(a =>
-                            a.Id == ar.AdminId
+                            a.Id == ar.UserId
                             && a.TenantId.HasValue
                             && internalIds.Contains(a.TenantId.Value)
                         )
@@ -138,11 +138,11 @@ public partial class IdentitySoftDeleteCleanupJob
             return (IQueryable<TEntity>)
                 refreshTokenQ.Where(rt =>
                     (
-                        !rt.AdminId.HasValue
+                        !rt.UserId.HasValue
                         || !Context
-                            .Admins.IgnoreQueryFilters()
+                            .Users.IgnoreQueryFilters()
                             .Any(a =>
-                                a.Id == rt.AdminId.Value
+                                a.Id == rt.UserId.Value
                                 && a.TenantId.HasValue
                                 && internalIds.Contains(a.TenantId.Value)
                             )
@@ -164,11 +164,11 @@ public partial class IdentitySoftDeleteCleanupJob
             return (IQueryable<TEntity>)
                 otpQ.Where(o =>
                     (
-                        !o.AdminId.HasValue
+                        !o.UserId.HasValue
                         || !Context
-                            .Admins.IgnoreQueryFilters()
+                            .Users.IgnoreQueryFilters()
                             .Any(a =>
-                                a.Id == o.AdminId.Value
+                                a.Id == o.UserId.Value
                                 && a.TenantId.HasValue
                                 && internalIds.Contains(a.TenantId.Value)
                             )

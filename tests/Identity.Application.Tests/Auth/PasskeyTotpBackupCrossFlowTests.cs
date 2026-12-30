@@ -30,42 +30,42 @@ public sealed class PasskeyTotpBackupCrossFlowTests
     [Fact]
     public async Task FactorPolicyAndLastFactorGuards_ShouldPreventLockout_AndRejectDowngrades()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var passkeyId = Guid.NewGuid();
-        var passkeys = new List<AdminPasskey>
+        var passkeys = new List<UserPasskey>
         {
             new()
             {
                 Id = passkeyId,
-                AdminId = adminId,
+                UserId = userId,
                 CredentialId = "cred-1",
                 PublicKey = "pub-1",
                 DeviceName = "YubiKey 5C",
             },
         };
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "crossflow.mfa",
             Email = "mfa@scripe.test",
             PasswordHash = "pw-hash",
             IsActive = true,
             IsAccountActivated = true,
-            IsSuperAdmin = true,
+            IsSuperUser = true,
             IsTwoFactorEnabled = false,
             Tenant = new Tenant { Id = tenantId, IsActive = true },
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
 
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
-        passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(_ => passkeys);
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
+        passkeyRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(_ => passkeys);
 
         var policySvc = Substitute.For<ISecurityPolicyService>();
         policySvc
@@ -76,8 +76,8 @@ public sealed class PasskeyTotpBackupCrossFlowTests
         hasher.Verify("Pass!1234", "pw-hash").Returns(true);
 
         var sudo = CreateSudo(
-            adminId,
-            adminRepo,
+            userId,
+            userRepo,
             passkeyRepo,
             policySvc,
             hasher,
@@ -85,26 +85,26 @@ public sealed class PasskeyTotpBackupCrossFlowTests
         );
 
         // 1. Sole passkey with Require2FA and no TOTP -> cannot remove passkey, and password downgrade refused.
-        var soleRemoval = await sudo.CanRemovePasskeyAsync(adminId, passkeyId);
+        var soleRemoval = await sudo.CanRemovePasskeyAsync(userId, passkeyId);
         soleRemoval.IsFailure.Should().BeTrue();
         soleRemoval.Error.Code.Should().Be("Identity.LastCredentialLocked");
 
         var downgrade = await sudo.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("password", Password: "Pass!1234")
         );
         downgrade.IsFailure.Should().BeTrue();
         downgrade.Error.Code.Should().Be("Identity.SudoPolicyDowngradeRefused");
 
         // 2. Enabling TOTP satisfies Require2FA fallback -> removing the passkey is now permitted.
-        admin.IsTwoFactorEnabled = true;
-        admin.TwoFactorSecret = "TOTP-SECRET";
-        var removalWithTotp = await sudo.CanRemovePasskeyAsync(adminId, passkeyId);
+        user.IsTwoFactorEnabled = true;
+        user.TwoFactorSecret = "TOTP-SECRET";
+        var removalWithTotp = await sudo.CanRemovePasskeyAsync(userId, passkeyId);
         removalWithTotp.IsSuccess.Should().BeTrue();
 
-        // 3. SuperAdmin with BOTH passkey and TOTP still enforces PasskeyRequired (no TOTP downgrade).
+        // 3. SuperUser with BOTH passkey and TOTP still enforces PasskeyRequired (no TOTP downgrade).
         var totpDowngrade = await sudo.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("totp", TotpCode: "123456")
         );
         totpDowngrade.IsFailure.Should().BeTrue();
@@ -119,12 +119,12 @@ public sealed class PasskeyTotpBackupCrossFlowTests
         tfa.HashCode("654321").Returns("H654321");
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.TenantId.Returns(tenantId);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
 
         var disableHandler = new Disable2FACommandHandler(
-            adminRepo,
+            userRepo,
             hasher,
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
@@ -136,21 +136,21 @@ public sealed class PasskeyTotpBackupCrossFlowTests
         );
 
         var disableBlocked = await disableHandler.Handle(
-            new Disable2FACommand(adminId, "Pass!1234", "654321"),
+            new Disable2FACommand(userId, "Pass!1234", "654321"),
             CancellationToken.None
         );
         disableBlocked.IsFailure.Should().BeTrue();
-        admin.IsTwoFactorEnabled.Should().BeTrue();
+        user.IsTwoFactorEnabled.Should().BeTrue();
     }
 
     [Fact]
     public async Task BackupCodeConsumedInSudo_ShouldNotBeReplayable_InLoginVerify2FA()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "backup.replay",
             Email = "backup@scripe.test",
@@ -163,17 +163,17 @@ public sealed class PasskeyTotpBackupCrossFlowTests
             Tenant = new Tenant { Id = tenantId, IsActive = true },
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
+        userRepo
             .GetByIdentifierForLoginAsync("backup.replay", tenantId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+            .Returns(user);
 
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
-        passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
+        passkeyRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns([]);
 
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify("Pass!1234", "pw-hash").Returns(true);
@@ -182,16 +182,16 @@ public sealed class PasskeyTotpBackupCrossFlowTests
         tfa.HashBackupCode("BACKUP-001").Returns("HASH-CODE-1");
         tfa.VerifyCode(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
 
-        var sudo = CreateSudo(adminId, adminRepo, passkeyRepo, null, hasher, tfa);
+        var sudo = CreateSudo(userId, userRepo, passkeyRepo, null, hasher, tfa);
 
         // Step 1: Consume BACKUP-001 in Sudo verification.
         var sudoOk = await sudo.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("totp", TotpCode: "BACKUP-001")
         );
         sudoOk.IsSuccess.Should().BeTrue();
-        admin.BackupCodesJson.Should().NotContain("HASH-CODE-1");
-        admin.BackupCodesJson.Should().Contain("HASH-CODE-2");
+        user.BackupCodesJson.Should().NotContain("HASH-CODE-1");
+        user.BackupCodesJson.Should().Contain("HASH-CODE-2");
 
         // Step 2: Replaying the SAME consumed backup code in Verify2FACommandHandler MUST fail.
         var l = Substitute.For<ILocalizer>();
@@ -200,14 +200,14 @@ public sealed class PasskeyTotpBackupCrossFlowTests
         idEnc.TryDecrypt("enc-t").Returns(tenantId);
 
         var verify2Fa = new Verify2FACommandHandler(
-            adminRepo,
+            userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             hasher,
             Substitute.For<IJwtService>(),
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserSecurityService>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IAuditService>(),
             Microsoft.Extensions.Options.Options.Create(new SecurityOptions()),
             l,
@@ -226,17 +226,17 @@ public sealed class PasskeyTotpBackupCrossFlowTests
     }
 
     private static SudoService CreateSudo(
-        Guid adminId,
-        IAdminRepository adminRepo,
-        IAdminPasskeyRepository passkeyRepo,
+        Guid userId,
+        IUserRepository userRepo,
+        IUserPasskeyRepository passkeyRepo,
         ISecurityPolicyService? policySvc,
         IPasswordHasher hasher,
         ITfaService tfa
     )
     {
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.Id.Returns(userId);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.IsAuthenticated.Returns(true);
         currentUser.GetClaim("jti").Returns("sid-crossflow-1");
 
@@ -254,7 +254,7 @@ public sealed class PasskeyTotpBackupCrossFlowTests
             new MemoryDistributedCache(
                 Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
             ),
-            adminRepo,
+            userRepo,
             passkeyRepo,
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<ITenantRepository>(),

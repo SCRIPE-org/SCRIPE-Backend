@@ -13,20 +13,20 @@ using CRM.Domain.Interfaces;
 namespace CRM.Application.Commands.Contacts;
 
 /// <summary>
-/// Handler for <see cref="CreateContactCommand"/> that provisions a CRM contact reference and links it to PartyKernel.
+/// Handler for <see cref="CreateContactCommand"/> that provisions a CRM contact reference and links it to Contacts.
 /// </summary>
 public sealed partial class CreateContactCommandHandler
     : IRequestHandler<CreateContactCommand, Result<CrmContactDto>>
 {
     private const string OperationKey = "crm.contacts.create";
 
-    private readonly ICrmContactPartyRefRepository _contactRepository;
-    private readonly ICrmAccountPartyRefRepository _accountRepository;
+    private readonly ICrmPersonContactRefRepository _contactRepository;
+    private readonly ICrmAccountContactRefRepository _accountRepository;
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICrmPartyReadService _partyReadService;
-    private readonly ICrmPartyWriteFacade? _partyWriteFacade;
+    private readonly ICrmContactDirectoryReadService _contactReadService;
+    private readonly ICrmContactDirectoryWriteFacade? _contactWriteFacade;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly ICrmRecordVisibilityPolicy? _visibilityPolicy;
     private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
@@ -36,15 +36,15 @@ public sealed partial class CreateContactCommandHandler
     /// Initializes a new instance of the <see cref="CreateContactCommandHandler"/> class.
     /// </summary>
     public CreateContactCommandHandler(
-        ICrmContactPartyRefRepository contactRepository,
-        ICrmAccountPartyRefRepository accountRepository,
+        ICrmPersonContactRefRepository contactRepository,
+        ICrmAccountContactRefRepository accountRepository,
         ICRMUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         ICrmIdempotencyStore? idempotencyStore = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
-        ICrmPartyWriteFacade? partyWriteFacade = null,
+        ICrmContactDirectoryWriteFacade? contactWriteFacade = null,
         CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
@@ -54,16 +54,16 @@ public sealed partial class CreateContactCommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
-        _partyReadService = partyReadService;
+        _contactReadService = contactReadService;
         _idempotencyStore = idempotencyStore;
         _visibilityPolicy = visibilityPolicy;
-        _partyWriteFacade = partyWriteFacade;
+        _contactWriteFacade = contactWriteFacade;
         _referenceGuard = referenceGuard;
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     /// <summary>
-    /// Executes the contact creation workflow with PartyKernel integration and idempotency protection.
+    /// Executes the contact creation workflow with Contacts integration and idempotency protection.
     /// </summary>
     public async Task<Result<CrmContactDto>> Handle(
         CreateContactCommand request,
@@ -89,7 +89,7 @@ public sealed partial class CreateContactCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.contacts.create")
         )
         {
@@ -127,7 +127,7 @@ public sealed partial class CreateContactCommandHandler
 
             keyHash = CrmIdempotencyHelper.ComputeSha256(request.IdempotencyKey.Trim());
             payloadHash = IdempotencyFingerprint.ComputeFromFields(
-                request.PersonPartyId,
+                request.PersonContactId,
                 request.PrimaryAccountId,
                 request.JobTitleSnapshot,
                 request.DepartmentName,
@@ -164,7 +164,7 @@ public sealed partial class CreateContactCommandHandler
             }
         }
 
-        var personResult = await ResolvePersonPartyIdAsync(request, ct);
+        var personResult = await ResolvePersonContactIdAsync(request, ct);
         if (!personResult.IsSuccess)
         {
             return personResult.Error;
@@ -183,7 +183,7 @@ public sealed partial class CreateContactCommandHandler
         }
         var (primaryAccountId, linkedAccountRef) = accountResult.Value;
 
-        var existing = await _contactRepository.GetByPersonPartyIdAsync(decryptedPersonId, ct);
+        var existing = await _contactRepository.GetByPersonContactIdAsync(decryptedPersonId, ct);
         if (existing != null && existing.TenantId == tenantId.Value && !existing.IsDeleted)
         {
             return Error.Conflict(
@@ -192,9 +192,9 @@ public sealed partial class CreateContactCommandHandler
             );
         }
 
-        if (!string.IsNullOrWhiteSpace(request.PersonPartyId) && _referenceGuard != null)
+        if (!string.IsNullOrWhiteSpace(request.PersonContactId) && _referenceGuard != null)
         {
-            var personCheck = await _referenceGuard.VerifyPartyAsync(
+            var personCheck = await _referenceGuard.VerifyContactAsync(
                 tenantId.Value,
                 decryptedPersonId,
                 ct
@@ -219,11 +219,11 @@ public sealed partial class CreateContactCommandHandler
         var (ownerUserId, ownerTeamId) = ownerResult.Value;
 
         var utcNow = DateTime.UtcNow;
-        var contact = new CrmContactPartyRef
+        var contact = new CrmPersonContactRef
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId.Value,
-            PersonPartyId = decryptedPersonId,
+            PersonContactId = decryptedPersonId,
             PrimaryAccountId = primaryAccountId,
             JobTitleSnapshot = request.JobTitleSnapshot?.Trim(),
             DepartmentName = request.DepartmentName?.Trim(),

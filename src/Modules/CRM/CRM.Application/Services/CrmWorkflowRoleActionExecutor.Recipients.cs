@@ -52,7 +52,7 @@ public static partial class CrmWorkflowRoleActionExecutor
             && teamMembershipReader is not null
         )
         {
-            var leadId = await teamMembershipReader.GetTeamLeadAdminIdAsync(
+            var leadId = await teamMembershipReader.GetTeamLeadUserIdAsync(
                 tenantId,
                 ownerTeamId.Value,
                 ct
@@ -99,7 +99,7 @@ public static partial class CrmWorkflowRoleActionExecutor
                     continue;
                 }
 
-                var members = await teamMembershipReader.GetTeamMemberAdminIdsAsync(
+                var members = await teamMembershipReader.GetTeamMemberUserIdsAsync(
                     tenantId,
                     teamId,
                     ct

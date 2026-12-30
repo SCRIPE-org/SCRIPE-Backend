@@ -11,15 +11,15 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed partial class VerifyPhoneOtpLoginCommandHandler
 {
-    // ── Single-admin OTP verification (tenant-scoped path + single-workspace discovery) ──
-    private async Task<Result<TokenResponse>> VerifySingleAdminAsync(
-        Identity.Domain.Entities.Admin admin,
+    // ── Single-user OTP verification (tenant-scoped path + single-workspace discovery) ──
+    private async Task<Result<TokenResponse>> VerifySingleUserAsync(
+        Identity.Domain.Entities.User user,
         VerifyPhoneOtpLoginCommand request,
         CancellationToken ct
     )
     {
         // Gate: tenant status (parity with password login).
-        if (!IsTenantUsable(admin))
+        if (!IsTenantUsable(user))
         {
             await _auditService.LogLoginAttemptAsync(
                 request.Identifier,
@@ -30,13 +30,13 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
             );
             return Error.Unauthorized(
                 ErrorCodes.AccountDeactivated,
-                admin.Tenant!.IsSuspended
+                user.Tenant!.IsSuspended
                     ? _l["auth.tenantSuspended"]
                     : _l["auth.tenantDeactivated"]
             );
         }
 
-        if (!admin.IsActive)
+        if (!user.IsActive)
         {
             await _auditService.LogLoginAttemptAsync(
                 request.Identifier,
@@ -48,7 +48,7 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
-        if (!admin.IsAccountActivated)
+        if (!user.IsAccountActivated)
         {
             await _auditService.LogLoginAttemptAsync(
                 request.Identifier,
@@ -63,7 +63,7 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
             );
         }
 
-        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
             await _auditService.LogLoginAttemptAsync(
                 request.Identifier,
@@ -74,13 +74,13 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
             );
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
             );
         }
 
         // Single-use + attempt cap are enforced atomically inside IOtpService.
         var otpResult = await _otpService.VerifyOtpAsync(
-            admin.Email,
+            user.Email,
             request.Code,
             OtpPurpose.PhoneOtpLogin,
             ct
@@ -89,8 +89,8 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
         if (!otpResult.IsValid)
         {
             _logger.LogWarning(
-                "Phone OTP verification failed for admin {AdminId}. Remaining: {Remaining}",
-                admin.Id,
+                "Phone OTP verification failed for user {UserId}. Remaining: {Remaining}",
+                user.Id,
                 otpResult.RemainingAttempts
             );
             await _auditService.LogLoginAttemptAsync(
@@ -103,18 +103,18 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidOtp"]);
         }
 
-        return await IssueTokenAsync(admin, request, ct);
+        return await IssueTokenAsync(user, request, ct);
     }
 
     // ── Token issuance (shared with magic link via PasswordlessSessionIssuer) ─────
     private async Task<Result<TokenResponse>> IssueTokenAsync(
-        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.User user,
         VerifyPhoneOtpLoginCommand request,
         CancellationToken ct
     )
     {
         var issued = await _sessionIssuer.IssueAsync(
-            admin,
+            user,
             TwoFactorSource,
             request.StaySignedIn,
             request.DeviceInfo,
@@ -144,16 +144,16 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
         {
             _logger.LogWarning(
                 ex,
-                "Audit log failed for phone OTP login (admin {AdminId})",
-                admin.Id
+                "Audit log failed for phone OTP login (user {UserId})",
+                user.Id
             );
         }
 
         // Subscription status fallback only if not already populated by PasswordlessSessionIssuer
-        if (admin.TenantId.HasValue && string.IsNullOrEmpty(response.SubscriptionStatus))
+        if (user.TenantId.HasValue && string.IsNullOrEmpty(response.SubscriptionStatus))
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value,
+                user.TenantId.Value,
                 ct
             );
             if (subInfo is not null)
@@ -167,7 +167,7 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
             }
         }
 
-        _logger.LogInformation("Admin {AdminId} logged in via phone OTP", admin.Id);
+        _logger.LogInformation("User {UserId} logged in via phone OTP", user.Id);
 
         return response;
     }

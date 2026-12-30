@@ -22,8 +22,8 @@ namespace API.IntegrationTests.RowLevelSecurity;
 /// Live zero-mock PostgreSQL verification of direct child-table Row-Level Security isolation,
 /// covering BOTH denormalized Tier C tables (<c>webhook_delivery_logs</c>, <c>api_key_usage_logs</c>,
 /// <c>invoice_line_items</c>, <c>dsr_module_executions</c>, <c>device_registrations</c>,
-/// <c>refresh_tokens</c>, <c>admin_passkeys</c>, <c>scope_grants</c>) AND parent-FK <c>EXISTS</c>
-/// join tables (<c>role_permissions</c>, <c>admin_user_groups</c>).
+/// <c>refresh_tokens</c>, <c>user_passkeys</c>, <c>scope_grants</c>) AND parent-FK <c>EXISTS</c>
+/// join tables (<c>role_permissions</c>, <c>user_user_groups</c>).
 /// </summary>
 [Collection(RlsPostgreSqlCollection.Name)]
 [Trait("Category", "RlsVerification")]
@@ -67,8 +67,8 @@ public sealed class RlsChildTableDirectIsolationTests
         var dsrExecBId = Guid.NewGuid();
 
         // Identity parents, denormalized children, and parent-FK EXISTS join tables
-        var adminAId = Guid.NewGuid();
-        var adminBId = Guid.NewGuid();
+        var userAId = Guid.NewGuid();
+        var userBId = Guid.NewGuid();
         var devAId = Guid.NewGuid();
         var devBId = Guid.NewGuid();
         var rtAId = Guid.NewGuid();
@@ -84,8 +84,8 @@ public sealed class RlsChildTableDirectIsolationTests
         var rolePermBId = Guid.NewGuid();
         var groupAId = Guid.NewGuid();
         var groupBId = Guid.NewGuid();
-        var adminGroupAId = Guid.NewGuid();
-        var adminGroupBId = Guid.NewGuid();
+        var userGroupAId = Guid.NewGuid();
+        var userGroupBId = Guid.NewGuid();
 
         try
         {
@@ -257,8 +257,8 @@ public sealed class RlsChildTableDirectIsolationTests
                     {
                         Id = dsrAId,
                         TenantId = tenantA,
-                        SubjectType = SubjectType.Admin,
-                        SubjectId = adminAId,
+                        SubjectType = SubjectType.User,
+                        SubjectId = userAId,
                         SubjectEmail = $"c-dsr-a-{suffix}@rls.test",
                         RequestType = DsrRequestType.Export,
                         RegulationProfileId = regProfileId,
@@ -268,8 +268,8 @@ public sealed class RlsChildTableDirectIsolationTests
                     {
                         Id = dsrBId,
                         TenantId = tenantB,
-                        SubjectType = SubjectType.Admin,
-                        SubjectId = adminBId,
+                        SubjectType = SubjectType.User,
+                        SubjectId = userBId,
                         SubjectEmail = $"c-dsr-b-{suffix}@rls.test",
                         RequestType = DsrRequestType.Export,
                         RegulationProfileId = regProfileId,
@@ -297,7 +297,7 @@ public sealed class RlsChildTableDirectIsolationTests
                 await compMig.SaveChangesAsync();
             }
 
-            // ── 4. Seed Identity (DeviceRegistration, RefreshToken, AdminPasskey, ScopeGrant, RolePermission, AdminUserGroup) ──
+            // ── 4. Seed Identity (DeviceRegistration, RefreshToken, UserPasskey, ScopeGrant, RolePermission, UserGroup) ──
             await using (var idMig = _fixture.CreateMigratorContext<PostgreSqlIdentityDbContext>())
             {
                 idMig.Tenants.AddRange(
@@ -314,18 +314,18 @@ public sealed class RlsChildTableDirectIsolationTests
                         Code = $"ctb-{suffix}",
                     }
                 );
-                idMig.Admins.AddRange(
-                    new Admin
+                idMig.Users.AddRange(
+                    new global::Identity.Domain.Entities.User
                     {
-                        Id = adminAId,
+                        Id = userAId,
                         TenantId = tenantA,
                         Username = $"ch-adm-a-{suffix}",
                         Email = $"ch-adm-a-{suffix}@rls.test",
                         PasswordHash = "hash",
                     },
-                    new Admin
+                    new global::Identity.Domain.Entities.User
                     {
-                        Id = adminBId,
+                        Id = userBId,
                         TenantId = tenantB,
                         Username = $"ch-adm-b-{suffix}",
                         Email = $"ch-adm-b-{suffix}@rls.test",
@@ -380,7 +380,7 @@ public sealed class RlsChildTableDirectIsolationTests
                     new DeviceRegistration
                     {
                         Id = devAId,
-                        AdminId = adminAId,
+                        UserId = userAId,
                         TenantId = tenantA,
                         DeviceIdentifier = $"dev-a-{suffix}",
                         RegisteredAt = DateTime.UtcNow,
@@ -389,7 +389,7 @@ public sealed class RlsChildTableDirectIsolationTests
                     new DeviceRegistration
                     {
                         Id = devBId,
-                        AdminId = adminBId,
+                        UserId = userBId,
                         TenantId = tenantB,
                         DeviceIdentifier = $"dev-b-{suffix}",
                         RegisteredAt = DateTime.UtcNow,
@@ -400,7 +400,7 @@ public sealed class RlsChildTableDirectIsolationTests
                     new RefreshToken
                     {
                         Id = rtAId,
-                        AdminId = adminAId,
+                        UserId = userAId,
                         TenantId = tenantA,
                         Token = $"rt-a-{suffix}",
                         ExpiresAt = DateTime.UtcNow.AddDays(7),
@@ -408,26 +408,26 @@ public sealed class RlsChildTableDirectIsolationTests
                     new RefreshToken
                     {
                         Id = rtBId,
-                        AdminId = adminBId,
+                        UserId = userBId,
                         TenantId = tenantB,
                         Token = $"rt-b-{suffix}",
                         ExpiresAt = DateTime.UtcNow.AddDays(7),
                     }
                 );
-                idMig.AdminPasskeys.AddRange(
-                    new AdminPasskey
+                idMig.UserPasskeys.AddRange(
+                    new UserPasskey
                     {
                         Id = passkeyAId,
-                        AdminId = adminAId,
+                        UserId = userAId,
                         TenantId = tenantA,
                         CredentialId = $"cred-a-{suffix}",
                         PublicKey = "pub-a",
                         DeviceName = "Key A",
                     },
-                    new AdminPasskey
+                    new UserPasskey
                     {
                         Id = passkeyBId,
-                        AdminId = adminBId,
+                        UserId = userBId,
                         TenantId = tenantB,
                         CredentialId = $"cred-b-{suffix}",
                         PublicKey = "pub-b",
@@ -438,22 +438,22 @@ public sealed class RlsChildTableDirectIsolationTests
                     new ScopeGrant
                     {
                         Id = grantAId,
-                        AdminId = adminAId,
+                        UserId = userAId,
                         TenantId = tenantA,
                         PermissionId = permId,
                         Scope = "own_tenant",
                         GrantedAt = DateTime.UtcNow,
-                        GrantedByAdminId = adminAId,
+                        GrantedByUserId = userAId,
                     },
                     new ScopeGrant
                     {
                         Id = grantBId,
-                        AdminId = adminBId,
+                        UserId = userBId,
                         TenantId = tenantB,
                         PermissionId = permId,
                         Scope = "own_tenant",
                         GrantedAt = DateTime.UtcNow,
-                        GrantedByAdminId = adminBId,
+                        GrantedByUserId = userBId,
                     }
                 );
                 idMig.RolePermissions.AddRange(
@@ -470,17 +470,17 @@ public sealed class RlsChildTableDirectIsolationTests
                         PermissionId = permId,
                     }
                 );
-                idMig.AdminUserGroups.AddRange(
-                    new AdminUserGroup
+                idMig.UserGroupMemberships.AddRange(
+                    new UserGroupMembership
                     {
-                        Id = adminGroupAId,
-                        AdminId = adminAId,
+                        Id = userGroupAId,
+                        UserId = userAId,
                         UserGroupId = groupAId,
                     },
-                    new AdminUserGroup
+                    new UserGroupMembership
                     {
-                        Id = adminGroupBId,
-                        AdminId = adminBId,
+                        Id = userGroupBId,
+                        UserId = userBId,
                         UserGroupId = groupBId,
                     }
                 );
@@ -574,7 +574,7 @@ public sealed class RlsChildTableDirectIsolationTests
 
                 (
                     await idApp
-                        .AdminPasskeys.IgnoreQueryFilters()
+                        .UserPasskeys.IgnoreQueryFilters()
                         .Where(x => x.Id == passkeyAId || x.Id == passkeyBId)
                         .Select(x => x.Id)
                         .ToListAsync()
@@ -605,13 +605,13 @@ public sealed class RlsChildTableDirectIsolationTests
 
                 (
                     await idApp
-                        .AdminUserGroups.IgnoreQueryFilters()
-                        .Where(x => x.Id == adminGroupAId || x.Id == adminGroupBId)
+                        .UserGroupMemberships.IgnoreQueryFilters()
+                        .Where(x => x.Id == userGroupAId || x.Id == userGroupBId)
                         .Select(x => x.Id)
                         .ToListAsync()
                 )
                     .Should()
-                    .Equal(adminGroupAId);
+                    .Equal(userGroupAId);
             }
 
             // ── 6. Raw SQL cross-tenant write attacks against parent-FK EXISTS join tables -> 42501 & 0-row delete ──
@@ -649,7 +649,7 @@ public sealed class RlsChildTableDirectIsolationTests
                 await tx.RollbackAsync();
             }
 
-            // 6b. Forged INSERT into identity.admin_user_groups referencing Tenant B's Admin -> 42501
+            // 6b. Forged INSERT into identity.user_group_memberships referencing Tenant B's User -> 42501
             await using (var tx = await rawApp.BeginTransactionAsync())
             {
                 await RlsPostgreSqlFixture.StampSessionAsync(
@@ -667,11 +667,11 @@ public sealed class RlsChildTableDirectIsolationTests
                 await using var insAug = rawApp.CreateCommand();
                 insAug.Transaction = tx;
                 insAug.CommandText = """
-                    INSERT INTO identity.admin_user_groups (id, admin_id, user_group_id, is_active, is_deleted, created_at)
-                    VALUES (@id, @adminB, @groupB, true, false, now());
+                    INSERT INTO identity.user_group_memberships (id, user_id, user_group_id, is_active, is_deleted, created_at)
+                    VALUES (@id, @userB, @groupB, true, false, now());
                     """;
                 insAug.Parameters.AddWithValue("id", Guid.NewGuid());
-                insAug.Parameters.AddWithValue("adminB", adminBId);
+                insAug.Parameters.AddWithValue("userB", userBId);
                 insAug.Parameters.AddWithValue("groupB", groupBId);
 
                 var ex = await Assert.ThrowsAsync<PostgresException>(() =>
@@ -704,10 +704,10 @@ public sealed class RlsChildTableDirectIsolationTests
                     ("compliance.dsr_module_executions", dsrExecBId),
                     ("identity.device_registrations", devBId),
                     ("identity.refresh_tokens", rtBId),
-                    ("identity.admin_passkeys", passkeyBId),
+                    ("identity.user_passkeys", passkeyBId),
                     ("identity.scope_grants", grantBId),
                     ("identity.role_permissions", rolePermBId),
-                    ("identity.admin_user_groups", adminGroupBId),
+                    ("identity.user_group_memberships", userGroupBId),
                 };
 
                 foreach (var (table, foreignId) in deleteChecks)
@@ -738,15 +738,15 @@ public sealed class RlsChildTableDirectIsolationTests
                 DELETE FROM compliance.data_subject_requests WHERE id IN (@dA, @dB);
                 DELETE FROM compliance.regulation_profiles WHERE id = @reg;
                 DELETE FROM identity.role_permissions WHERE id IN (@rpA, @rpB);
-                DELETE FROM identity.admin_user_groups WHERE id IN (@augA, @augB);
+                DELETE FROM identity.user_group_memberships WHERE id IN (@augA, @augB);
                 DELETE FROM identity.scope_grants WHERE id IN (@sgA, @sgB);
-                DELETE FROM identity.admin_passkeys WHERE id IN (@pkA, @pkB);
+                DELETE FROM identity.user_passkeys WHERE id IN (@pkA, @pkB);
                 DELETE FROM identity.refresh_tokens WHERE id IN (@rtA, @rtB);
                 DELETE FROM identity.device_registrations WHERE id IN (@devA, @devB);
                 DELETE FROM identity.user_groups WHERE id IN (@gA, @gB);
                 DELETE FROM identity.roles WHERE id IN (@rA, @rB);
                 DELETE FROM identity.permissions WHERE id = @perm;
-                DELETE FROM identity.admins WHERE id IN (@admA, @admB);
+                DELETE FROM identity.users WHERE id IN (@admA, @admB);
                 DELETE FROM identity.tenants WHERE id IN (@tA, @tB);
                 """;
             cmd.Parameters.AddWithValue("whA", whLogAId);
@@ -768,8 +768,8 @@ public sealed class RlsChildTableDirectIsolationTests
             cmd.Parameters.AddWithValue("reg", regProfileId);
             cmd.Parameters.AddWithValue("rpA", rolePermAId);
             cmd.Parameters.AddWithValue("rpB", rolePermBId);
-            cmd.Parameters.AddWithValue("augA", adminGroupAId);
-            cmd.Parameters.AddWithValue("augB", adminGroupBId);
+            cmd.Parameters.AddWithValue("augA", userGroupAId);
+            cmd.Parameters.AddWithValue("augB", userGroupBId);
             cmd.Parameters.AddWithValue("sgA", grantAId);
             cmd.Parameters.AddWithValue("sgB", grantBId);
             cmd.Parameters.AddWithValue("pkA", passkeyAId);
@@ -783,8 +783,8 @@ public sealed class RlsChildTableDirectIsolationTests
             cmd.Parameters.AddWithValue("rA", roleAId);
             cmd.Parameters.AddWithValue("rB", roleBId);
             cmd.Parameters.AddWithValue("perm", permId);
-            cmd.Parameters.AddWithValue("admA", adminAId);
-            cmd.Parameters.AddWithValue("admB", adminBId);
+            cmd.Parameters.AddWithValue("admA", userAId);
+            cmd.Parameters.AddWithValue("admB", userBId);
             cmd.Parameters.AddWithValue("tA", tenantA);
             cmd.Parameters.AddWithValue("tB", tenantB);
             await cmd.ExecuteNonQueryAsync();

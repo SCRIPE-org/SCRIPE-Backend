@@ -17,7 +17,7 @@ public sealed class DeleteRoleWorkspaceEntryCommandHandler
     : IRequestHandler<DeleteRoleWorkspaceEntryCommand, Result>
 {
     private readonly IRoleRepository _roleRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IRoleWorkspaceEntryPolicyRepository _rolePolicyRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -33,7 +33,7 @@ public sealed class DeleteRoleWorkspaceEntryCommandHandler
     /// </summary>
     public DeleteRoleWorkspaceEntryCommandHandler(
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IWorkspaceRepository workspaceRepository,
         IRoleWorkspaceEntryPolicyRepository rolePolicyRepository,
         IIdentityUnitOfWork unitOfWork,
@@ -46,7 +46,7 @@ public sealed class DeleteRoleWorkspaceEntryCommandHandler
     )
     {
         _roleRepository = roleRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _workspaceRepository = workspaceRepository;
         _rolePolicyRepository = rolePolicyRepository;
         _unitOfWork = unitOfWork;
@@ -86,7 +86,7 @@ public sealed class DeleteRoleWorkspaceEntryCommandHandler
             await RoleWorkspaceEntryPolicyHelper.ExceedsCallerPriorityAsync(
                 role,
                 _currentUser,
-                _adminRepository,
+                _userRepository,
                 _roleRepository,
                 ct
             )

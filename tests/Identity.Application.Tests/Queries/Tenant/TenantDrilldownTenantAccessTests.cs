@@ -4,7 +4,7 @@ using Core.Application.Localization;
 using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Tenant;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.Queries.Tenant;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -18,18 +18,18 @@ public sealed class TenantDrilldownTenantAccessTests
     private static readonly Guid TenantId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 
     [Fact]
-    public async Task GetTenantAdmins_RejectsTenantlessCallerEvenWhenPermissionScopeIsUnrestricted()
+    public async Task GetTenantUsers_RejectsTenantlessCallerEvenWhenPermissionScopeIsUnrestricted()
     {
-        var adminRepository = Substitute.For<IAdminRepository>();
+        var userRepository = Substitute.For<IUserRepository>();
         var tenantRepository = Substitute.For<ITenantRepository>();
         var encryption = Substitute.For<IIdEncryptionService>();
         encryption.TryDecrypt("tenant").Returns(TenantId);
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.HasPermission("tenants.view_admins").Returns(true);
+        currentUser.HasPermission("tenants.view_users").Returns(true);
         currentUser.CanAccessTenant(TenantId).Returns(false);
 
-        var handler = new GetTenantAdminsQueryHandler(
-            adminRepository,
+        var handler = new GetTenantUsersQueryHandler(
+            userRepository,
             tenantRepository,
             encryption,
             Substitute.For<IDataScopeService>(),
@@ -39,13 +39,13 @@ public sealed class TenantDrilldownTenantAccessTests
         );
 
         var result = await handler.Handle(
-            new GetTenantAdminsQuery("tenant", 1, 20, null),
+            new GetTenantUsersQuery("tenant", 1, 20, null),
             CancellationToken.None
         );
 
         result.IsSuccess.Should().BeFalse();
         await tenantRepository.DidNotReceive().GetByIdAsync(TenantId, Arg.Any<CancellationToken>());
-        await adminRepository
+        await userRepository
             .DidNotReceive()
             .GetPagedAsync(
                 Arg.Any<int>(),
@@ -93,7 +93,7 @@ public sealed class TenantDrilldownTenantAccessTests
         var tenantRepository = Substitute.For<ITenantRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("tenants.view").Returns(true);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.ClaimTenantId.Returns((Guid?)null);
 
         var handler = new GetTenantsQueryHandler(
@@ -166,7 +166,7 @@ public sealed class TenantDrilldownTenantAccessTests
         var handler = new CreateTenantCommandHandler(
             tenantRepository,
             Substitute.For<IRoleRepository>(),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IIdEncryptionService>(),
             Substitute.For<IPasswordHasher>(),
             Substitute.For<IIdentityUnitOfWork>(),
@@ -221,7 +221,7 @@ public sealed class TenantDrilldownTenantAccessTests
             encryption,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IDataScopeService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             currentUser,
             Substitute.For<ILocalizer>()
         );
@@ -247,7 +247,7 @@ public sealed class TenantDrilldownTenantAccessTests
 
         var handler = new DeleteTenantCommandHandler(
             tenantRepository,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRoleRepository>(),
             Substitute.For<ICustomerAccountRepository>(),
             encryption,
@@ -255,7 +255,7 @@ public sealed class TenantDrilldownTenantAccessTests
             Substitute.For<IDataScopeService>(),
             Substitute.For<IAuditService>(),
             currentUser,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IFeatureChecker>(),
             Substitute.For<ITenantQuotaService>(),
             Substitute.For<ITenantPermissionRepository>(),
@@ -280,7 +280,7 @@ public sealed class TenantDrilldownTenantAccessTests
         var tenantRepository = Substitute.For<ITenantRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("tenants.view").Returns(true);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.ClaimTenantId.Returns((Guid?)null);
 
         var handler = new GetCurrentTenantChildrenQueryHandler(
@@ -306,8 +306,8 @@ public sealed class TenantDrilldownTenantAccessTests
     {
         var tenantRepository = Substitute.For<ITenantRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.HasPermission("admins.transfer").Returns(true);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.HasPermission("users.transfer").Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.ClaimTenantId.Returns((Guid?)null);
 
         var handler = new GetCurrentTenantHierarchyQueryHandler(

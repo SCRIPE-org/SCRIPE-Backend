@@ -106,8 +106,8 @@ public static partial class AuthOriginValidation
                 (
                     useDefaultCentralHosts
                     && (
-                        string.Equals(host, DefaultAdminDomain, StringComparison.Ordinal)
-                        || string.Equals(host, DefaultInternalAdminDomain, StringComparison.Ordinal)
+                        string.Equals(host, DefaultUserDomain, StringComparison.Ordinal)
+                        || string.Equals(host, DefaultInternalUserDomain, StringComparison.Ordinal)
                     )
                 )
                 || (
@@ -123,7 +123,7 @@ public static partial class AuthOriginValidation
                 )
             )
             {
-                return CentralOriginKind.AdminPortal;
+                return CentralOriginKind.UserPortal;
             }
         }
 
@@ -140,7 +140,7 @@ public static partial class AuthOriginValidation
         {
             return devMatchedIsLoopback
                 ? CentralOriginKind.DevLoopback
-                : CentralOriginKind.AdminPortal;
+                : CentralOriginKind.UserPortal;
         }
 
         if (
@@ -155,7 +155,7 @@ public static partial class AuthOriginValidation
         {
             return feMatchedIsLoopback || isLoopbackHttp
                 ? CentralOriginKind.DevLoopback
-                : CentralOriginKind.AdminPortal;
+                : CentralOriginKind.UserPortal;
         }
 
         if (

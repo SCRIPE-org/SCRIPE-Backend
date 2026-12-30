@@ -128,7 +128,7 @@ public class EntityShapeTests
         // properties on the two entities that carry one are plain Guid/Guid? — never a navigation
         // property to a type outside this module's own Entities namespace.
         typeof(CustomerAgreementRate)
-            .GetProperty("PartyId")!
+            .GetProperty("ContactId")!
             .PropertyType.Should()
             .Be(typeof(Guid));
         typeof(CustomerAgreementRate)
@@ -139,6 +139,6 @@ public class EntityShapeTests
             .GetProperty("ResourceId")!
             .PropertyType.Should()
             .Be(typeof(Guid));
-        typeof(PriceQuote).GetProperty("PartyId")!.PropertyType.Should().Be(typeof(Guid));
+        typeof(PriceQuote).GetProperty("ContactId")!.PropertyType.Should().Be(typeof(Guid));
     }
 }

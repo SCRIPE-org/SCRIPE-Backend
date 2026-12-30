@@ -38,7 +38,7 @@ public sealed class WebhookSecurityAndFeatureTests
     }
 
     [Fact]
-    public async Task GetWebhookById_ShouldReject_TenantlessNonProtectedAdminAccessingGlobalWebhook()
+    public async Task GetWebhookById_ShouldReject_TenantlessNonProtectedUserAccessingGlobalWebhook()
     {
         var globalId = Guid.NewGuid();
         var repo = Substitute.For<IWebhookRepository>();
@@ -72,10 +72,10 @@ public sealed class WebhookSecurityAndFeatureTests
     }
 
     [Fact]
-    public async Task GetWebhookSubscriptionById_WhenDrilledInProtectedAdmin_RestrictsToContextTenant()
+    public async Task GetWebhookSubscriptionById_WhenDrilledInProtectedUser_RestrictsToContextTenant()
     {
-        var drilledInAdmin = FakeCurrentUser
-            .SystemProtectedAdmin()
+        var drilledInUser = FakeCurrentUser
+            .SystemProtectedUser()
             .WithId(CallerId)
             .WithPermissions(FakeCurrentUser.DrillDownPermission)
             .WithTenantContext(TenantA);
@@ -132,7 +132,7 @@ public sealed class WebhookSecurityAndFeatureTests
         var handler = new GetWebhookSubscriptionByIdQueryHandler(
             repo,
             idEnc,
-            drilledInAdmin,
+            drilledInUser,
             localizer
         );
 
@@ -156,7 +156,7 @@ public sealed class WebhookSecurityAndFeatureTests
     }
 
     [Fact]
-    public async Task BulkToggleAndHealth_WhenDrilledInProtectedAdmin_ScopeToContextTenantInsteadOfNull()
+    public async Task BulkToggleAndHealth_WhenDrilledInProtectedUser_ScopeToContextTenantInsteadOfNull()
     {
         var repo = Substitute.For<IWebhookRepository>();
         repo.GetAllByTenantAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
@@ -166,14 +166,14 @@ public sealed class WebhookSecurityAndFeatureTests
 
         var uow = Substitute.For<IUnitOfWork>();
         var logger = Substitute.For<ILogger<BulkToggleWebhooksCommandHandler>>();
-        var drilledInAdmin = FakeCurrentUser
-            .SystemProtectedAdmin()
+        var drilledInUser = FakeCurrentUser
+            .SystemProtectedUser()
             .WithId(CallerId)
             .WithPermissions(FakeCurrentUser.DrillDownPermission)
             .WithTenantContext(TenantA);
 
-        var bulkHandler = new BulkToggleWebhooksCommandHandler(repo, uow, drilledInAdmin, logger);
-        var healthHandler = new GetWebhookHealthSummaryQueryHandler(repo, drilledInAdmin);
+        var bulkHandler = new BulkToggleWebhooksCommandHandler(repo, uow, drilledInUser, logger);
+        var healthHandler = new GetWebhookHealthSummaryQueryHandler(repo, drilledInUser);
 
         var bulkResult = await bulkHandler.Handle(
             new BulkToggleWebhooksCommand(true),

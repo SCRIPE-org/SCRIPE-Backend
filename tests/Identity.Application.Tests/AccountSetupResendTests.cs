@@ -20,7 +20,7 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class AccountSetupResendTests
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ITenantHierarchyService _tenantHierarchyService =
@@ -35,19 +35,19 @@ public sealed class AccountSetupResendTests
     private readonly ResendAccountSetupEmailCommandHandler _commandHandler;
     private readonly AccountSetupService _service;
 
-    private readonly Guid _adminId = Guid.NewGuid();
+    private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _tenantId = Guid.NewGuid();
-    private const string EncryptedAdminId = "enc-admin-123";
+    private const string EncryptedUserId = "enc-user-123";
 
     /// <summary>
     /// Initializes command handler and setup service dependencies for resend email tests.
     /// </summary>
     public AccountSetupResendTests()
     {
-        _idEncryption.TryDecrypt(EncryptedAdminId).Returns(_adminId);
+        _idEncryption.TryDecrypt(EncryptedUserId).Returns(_userId);
 
         _commandHandler = new ResendAccountSetupEmailCommandHandler(
-            _adminRepository,
+            _userRepository,
             _idEncryption,
             _currentUser,
             _tenantHierarchyService,
@@ -56,7 +56,7 @@ public sealed class AccountSetupResendTests
         );
 
         _service = new AccountSetupService(
-            _adminRepository,
+            _userRepository,
             _unitOfWork,
             _emailSender,
             _urlResolver,
@@ -66,10 +66,10 @@ public sealed class AccountSetupResendTests
     }
 
     /// <summary>
-    /// Verifies malformed encrypted admin identifiers fail with a validation error.
+    /// Verifies malformed encrypted user identifiers fail with a validation error.
     /// </summary>
     [Fact]
-    public async Task Handle_WhenAdminIdInvalid_ReturnsValidationError()
+    public async Task Handle_WhenUserIdInvalid_ReturnsValidationError()
     {
         var command = new ResendAccountSetupEmailCommand("invalid-encrypted-id");
         _idEncryption.TryDecrypt("invalid-encrypted-id").Returns((Guid?)null);
@@ -81,15 +81,15 @@ public sealed class AccountSetupResendTests
     }
 
     /// <summary>
-    /// Verifies missing admin targets return a not-found error.
+    /// Verifies missing user targets return a not-found error.
     /// </summary>
     [Fact]
-    public async Task Handle_WhenAdminNotFound_ReturnsNotFoundError()
+    public async Task Handle_WhenUserNotFound_ReturnsNotFoundError()
     {
-        var command = new ResendAccountSetupEmailCommand(EncryptedAdminId);
-        _adminRepository
-            .GetByIdForAccountSetupAsync(_adminId, Arg.Any<CancellationToken>())
-            .Returns((Admin?)null);
+        var command = new ResendAccountSetupEmailCommand(EncryptedUserId);
+        _userRepository
+            .GetByIdForAccountSetupAsync(_userId, Arg.Any<CancellationToken>())
+            .Returns((global::Identity.Domain.Entities.User?)null);
 
         var result = await _commandHandler.Handle(command, CancellationToken.None);
 
@@ -98,34 +98,34 @@ public sealed class AccountSetupResendTests
     }
 
     /// <summary>
-    /// Verifies cross-tenant resend attempts by non-parent tenant admins are forbidden.
+    /// Verifies cross-tenant resend attempts by non-parent tenant users are forbidden.
     /// </summary>
     [Fact]
-    public async Task Handle_WhenTenantAdminResendsForOtherTenant_ReturnsForbidden()
+    public async Task Handle_WhenTenantUserResendsForOtherTenant_ReturnsForbidden()
     {
         var callerTenantId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
         _currentUser.TenantId.Returns(callerTenantId);
 
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             TenantId = targetTenantId,
             Email = "admin@other.com",
             Username = "other_admin",
             IsAccountActivated = false,
         };
 
-        _adminRepository
-            .GetByIdForAccountSetupAsync(_adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        _userRepository
+            .GetByIdForAccountSetupAsync(_userId, Arg.Any<CancellationToken>())
+            .Returns(user);
 
         _tenantHierarchyService
             .IsDescendantOrSameAsync(callerTenantId, targetTenantId, Arg.Any<CancellationToken>())
             .Returns(false);
 
-        var command = new ResendAccountSetupEmailCommand(EncryptedAdminId);
+        var command = new ResendAccountSetupEmailCommand(EncryptedUserId);
         var result = await _commandHandler.Handle(command, CancellationToken.None);
 
         result.IsFailure.Should().BeTrue();
@@ -133,34 +133,34 @@ public sealed class AccountSetupResendTests
     }
 
     /// <summary>
-    /// Verifies platform administrators can trigger setup link resends for tenant administrators.
+    /// Verifies platform operators can trigger setup link resends for tenant operators.
     /// </summary>
     [Fact]
-    public async Task Handle_WhenPlatformAdminResendsForTenantAdmin_Succeeds()
+    public async Task Handle_WhenPlatformUserResendsForTenantUser_Succeeds()
     {
-        // Platform admin: TenantId == null
+        // Platform user: TenantId == null
         _currentUser.TenantId.Returns((Guid?)null);
 
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             TenantId = _tenantId,
             Email = "admin@tenant.com",
             Username = "tenant_admin",
             IsAccountActivated = false,
         };
 
-        _adminRepository
-            .GetByIdForAccountSetupAsync(_adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        _userRepository
+            .GetByIdForAccountSetupAsync(_userId, Arg.Any<CancellationToken>())
+            .Returns(user);
 
         _accountSetupService
-            .ResendSetupEmailAsync(admin, Arg.Any<CancellationToken>())
+            .ResendSetupEmailAsync(user, Arg.Any<CancellationToken>())
             .Returns(
                 new AccountSetupResendResult(true, true, "a***n@tenant.com", 60, "Setup link sent.")
             );
 
-        var command = new ResendAccountSetupEmailCommand(EncryptedAdminId);
+        var command = new ResendAccountSetupEmailCommand(EncryptedUserId);
         var result = await _commandHandler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
@@ -172,9 +172,9 @@ public sealed class AccountSetupResendTests
     [Fact]
     public async Task ResendSetupEmailAsync_WhenCooldownActive_ReturnsRemainingSecondsWithoutResending()
     {
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             TenantId = _tenantId,
             Email = "user@example.com",
             Username = "user",
@@ -184,12 +184,12 @@ public sealed class AccountSetupResendTests
         var sent20SecondsAgo = DateTime.UtcNow.AddSeconds(-20);
         _cacheService
             .GetAsync<AccountSetupCooldownState>(
-                Arg.Is<string>(k => k.Contains(_adminId.ToString())),
+                Arg.Is<string>(k => k.Contains(_userId.ToString())),
                 Arg.Any<CancellationToken>()
             )
             .Returns(new AccountSetupCooldownState(sent20SecondsAgo));
 
-        var result = await _service.ResendSetupEmailAsync(admin, CancellationToken.None);
+        var result = await _service.ResendSetupEmailAsync(user, CancellationToken.None);
 
         result.Success.Should().BeFalse();
         result.EmailSent.Should().BeFalse();
@@ -203,9 +203,9 @@ public sealed class AccountSetupResendTests
     [Fact]
     public async Task ResendSetupEmailAsync_WhenHourlyLimitReached_ReturnsMaxLimitError()
     {
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             TenantId = _tenantId,
             Email = "user@example.com",
             Username = "user",
@@ -220,12 +220,12 @@ public sealed class AccountSetupResendTests
         // 3 emails already sent in current window
         _cacheService
             .GetAsync<AccountSetupRateLimitState>(
-                Arg.Is<string>(k => k.Contains(_adminId.ToString())),
+                Arg.Is<string>(k => k.Contains(_userId.ToString())),
                 Arg.Any<CancellationToken>()
             )
             .Returns(new AccountSetupRateLimitState(3, DateTime.UtcNow.AddMinutes(-30)));
 
-        var result = await _service.ResendSetupEmailAsync(admin, CancellationToken.None);
+        var result = await _service.ResendSetupEmailAsync(user, CancellationToken.None);
 
         result.Success.Should().BeFalse();
         result.EmailSent.Should().BeFalse();
@@ -245,9 +245,9 @@ public sealed class AccountSetupResendTests
             Name = "Acme Corp",
         };
 
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             TenantId = _tenantId,
             Tenant = tenant,
             Email = "user@acme.com",
@@ -270,20 +270,20 @@ public sealed class AccountSetupResendTests
         var roleSender = Substitute.For<IEmailSender>();
         _emailSender.ForRole(EmailSenderRole.Support).Returns(roleSender);
 
-        var result = await _service.ResendSetupEmailAsync(admin, CancellationToken.None);
+        var result = await _service.ResendSetupEmailAsync(user, CancellationToken.None);
 
         result.Success.Should().BeTrue();
         result.EmailSent.Should().BeTrue();
-        admin.AccountSetupTokenHash.Should().NotBeNullOrEmpty();
-        admin.AccountSetupTokenExpiry.Should().BeAfter(DateTime.UtcNow.AddHours(23));
+        user.AccountSetupTokenHash.Should().NotBeNullOrEmpty();
+        user.AccountSetupTokenExpiry.Should().BeAfter(DateTime.UtcNow.AddHours(23));
 
-        _adminRepository.Received(1).Update(admin);
+        _userRepository.Received(1).Update(user);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
 
         await _cacheService
             .Received(1)
             .SetAsync(
-                Arg.Is<string>(k => k.Contains(_adminId.ToString()) && k.Contains("cooldown")),
+                Arg.Is<string>(k => k.Contains(_userId.ToString()) && k.Contains("cooldown")),
                 Arg.Any<AccountSetupCooldownState>(),
                 TimeSpan.FromSeconds(60),
                 Arg.Any<CancellationToken>()
@@ -296,9 +296,9 @@ public sealed class AccountSetupResendTests
     [Fact]
     public async Task ResendSetupEmailAsync_WhenValid_ResetsFailedAttemptsCounter()
     {
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             Email = "user@acme.com",
             Username = "system_user",
             IsAccountActivated = false,
@@ -310,11 +310,11 @@ public sealed class AccountSetupResendTests
             .Returns("https://scripe.org/setup-account?token=t");
         _emailSender.ForRole(EmailSenderRole.Support).Returns(Substitute.For<IEmailSender>());
 
-        var result = await _service.ResendSetupEmailAsync(admin, CancellationToken.None);
+        var result = await _service.ResendSetupEmailAsync(user, CancellationToken.None);
 
         result.Success.Should().BeTrue();
         result.EmailSent.Should().BeTrue();
-        admin.AccountSetupTokenFailedAttempts.Should().Be(0);
+        user.AccountSetupTokenFailedAttempts.Should().Be(0);
     }
 
     /// <summary>
@@ -324,9 +324,9 @@ public sealed class AccountSetupResendTests
     public async Task ResendSetupEmailAsync_WhenEmailDeliveryFails_RestoresPriorTokenAndSkipsCooldownAndQuota()
     {
         var priorExpiry = DateTime.UtcNow.AddHours(12);
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             Email = "user@acme.com",
             Username = "system_user",
             IsAccountActivated = false,
@@ -349,16 +349,16 @@ public sealed class AccountSetupResendTests
             .Returns<Task>(_ => throw new InvalidOperationException("SMTP down"));
         _emailSender.ForRole(EmailSenderRole.Support).Returns(failingSender);
 
-        var result = await _service.ResendSetupEmailAsync(admin, CancellationToken.None);
+        var result = await _service.ResendSetupEmailAsync(user, CancellationToken.None);
 
         result.Success.Should().BeFalse();
         result.EmailSent.Should().BeFalse();
         result.CooldownRemainingSeconds.Should().BeNull();
         result.ErrorCode.Should().Be(ErrorCodes.ServiceUnavailable);
         result.ErrorType.Should().Be(ErrorType.ServiceUnavailable);
-        admin.AccountSetupTokenHash.Should().Be("prior-hash");
-        admin.AccountSetupTokenExpiry.Should().Be(priorExpiry);
-        admin.AccountSetupTokenFailedAttempts.Should().Be(2);
+        user.AccountSetupTokenHash.Should().Be("prior-hash");
+        user.AccountSetupTokenExpiry.Should().Be(priorExpiry);
+        user.AccountSetupTokenFailedAttempts.Should().Be(2);
 
         await _cacheService
             .DidNotReceive()
@@ -391,19 +391,19 @@ public sealed class AccountSetupResendTests
         ErrorType expectedType
     )
     {
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             TenantId = null,
             Email = "admin@scripe.test",
             IsAccountActivated = false,
         };
         _currentUser.TenantId.Returns((Guid?)null);
-        _adminRepository
-            .GetByIdForAccountSetupAsync(_adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        _userRepository
+            .GetByIdForAccountSetupAsync(_userId, Arg.Any<CancellationToken>())
+            .Returns(user);
         _accountSetupService
-            .ResendSetupEmailAsync(admin, Arg.Any<CancellationToken>())
+            .ResendSetupEmailAsync(user, Arg.Any<CancellationToken>())
             .Returns(
                 new AccountSetupResendResult(
                     Success: false,
@@ -417,7 +417,7 @@ public sealed class AccountSetupResendTests
             );
 
         var result = await _commandHandler.Handle(
-            new ResendAccountSetupEmailCommand(EncryptedAdminId),
+            new ResendAccountSetupEmailCommand(EncryptedUserId),
             CancellationToken.None
         );
 

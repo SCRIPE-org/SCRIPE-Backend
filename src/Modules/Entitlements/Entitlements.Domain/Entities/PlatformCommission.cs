@@ -5,7 +5,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace Entitlements.Domain.Entities;
 
 /// <summary>
-/// Records a platform commission earned from a user subscription payment.
+/// Records a platform commission earned from a customer account subscription payment.
 /// Created when a payment is processed through Stripe Connect with application_fee_amount.
 /// Tracks the full financial split: gross → commission (platform) + net (tenant).
 /// </summary>
@@ -16,10 +16,10 @@ public class PlatformCommission : AuditableEntity<Guid>
     /// <summary>The tenant whose customer made the payment.</summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>FK → UserSubscription that generated this commission (nullable — a Connect
+    /// <summary>FK → CustomerAccountSubscription that generated this commission (nullable — a Connect
     /// payment_intent.succeeded event records a commission for ANY payment through a connected
-    /// account; only the subset carrying scr_user_sub_id metadata is tied to a UserSubscription).</summary>
-    public Guid? UserSubscriptionId { get; set; }
+    /// account; only the subset carrying scr_user_sub_id metadata is tied to a CustomerAccountSubscription).</summary>
+    public Guid? CustomerAccountSubscriptionId { get; set; }
 
     /// <summary>FK → TenantStripeAccount (nullable for manual/non-Connect payments).</summary>
     public Guid? TenantStripeAccountId { get; set; }
@@ -79,8 +79,8 @@ public class PlatformCommission : AuditableEntity<Guid>
 
     // ── Navigation ──
 
-    /// <summary>The user subscription that generated this commission (null if none).</summary>
-    public virtual UserSubscription? UserSubscription { get; set; }
+    /// <summary>The customer account subscription that generated this commission (null if none).</summary>
+    public virtual CustomerAccountSubscription? CustomerAccountSubscription { get; set; }
 
     /// <summary>The tenant's Stripe Connect account (nullable).</summary>
     public virtual TenantStripeAccount? TenantStripeAccount { get; set; }

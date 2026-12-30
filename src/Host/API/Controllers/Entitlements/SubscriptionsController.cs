@@ -41,7 +41,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [API.Filters.Resource("subscriptions")]
 [Authorize]
-[PlatformAdminOnly]
+[PlatformUserOnly]
 [EnableRateLimiting("per-user")]
 public class SubscriptionsController : ControllerBase
 {
@@ -179,7 +179,7 @@ public class SubscriptionsController : ControllerBase
     // SUSPEND / RESUME / CANCEL
     // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-    /// <summary>Suspend a subscription (admin action for rules violation).</summary>
+    /// <summary>Suspend a subscription (user action for rules violation).</summary>
     [HttpPost("tenants/{tenantId}/subscription/suspend")]
     [PermissionRequired("subscriptions.assign")]
     [ProducesResponseType(StatusCodes.Status200OK)]

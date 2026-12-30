@@ -23,9 +23,9 @@ public sealed class AccountIntegrationsTelemetryTests
     [Fact]
     public async Task Handle_WhenRateLimitingEnabled_ComputesRealHourlyRemainingPercentageAndPatMetrics()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        _ctx.CurrentUser.Id.Returns(adminId);
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
         var now = DateTime.UtcNow;
 
@@ -36,7 +36,7 @@ public sealed class AccountIntegrationsTelemetryTests
             new()
             {
                 Id = usedPatId,
-                AdminId = adminId,
+                UserId = userId,
                 TenantId = tenantId,
                 Name = "CI/CD Exporter",
                 TokenPrefix = "scr_pat_ci",
@@ -51,7 +51,7 @@ public sealed class AccountIntegrationsTelemetryTests
             new()
             {
                 Id = unusedPatId,
-                AdminId = adminId,
+                UserId = userId,
                 TenantId = tenantId,
                 Name = "Idle Reporting CLI",
                 TokenPrefix = "scr_pat_idle",
@@ -65,10 +65,10 @@ public sealed class AccountIntegrationsTelemetryTests
         };
 
         _sovereignRepo
-            .GetIdentityProvidersWithLinksAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .GetIdentityProvidersWithLinksAsync(userId, tenantId, Arg.Any<CancellationToken>())
             .Returns([]);
         _sovereignRepo
-            .GetPersonalAccessTokensAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPersonalAccessTokensAsync(userId, Arg.Any<CancellationToken>())
             .Returns(pats);
 
         var auditItems = new List<AuditLog>
@@ -76,7 +76,7 @@ public sealed class AccountIntegrationsTelemetryTests
             new()
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 EventType = "Account.PersonalAccessTokenCreated",
                 Metadata = $"{{\"PatId\":\"{usedPatId}\"}}",
                 Timestamp = now.AddMinutes(-20),
@@ -84,7 +84,7 @@ public sealed class AccountIntegrationsTelemetryTests
             new()
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 EventType = "Account.PersonalAccessTokenRolled",
                 Metadata = $"{{\"PatId\":\"{usedPatId}\"}}",
                 Timestamp = now.AddMinutes(-45),
@@ -92,7 +92,7 @@ public sealed class AccountIntegrationsTelemetryTests
             new()
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 EventType = "Login",
                 Timestamp = now.AddHours(-6),
             },
@@ -100,7 +100,7 @@ public sealed class AccountIntegrationsTelemetryTests
 
         _auditLogRepo
             .GetSecurityEventsForUserPagedAsync(
-                adminId,
+                userId,
                 1,
                 100,
                 null,
@@ -160,28 +160,28 @@ public sealed class AccountIntegrationsTelemetryTests
     [Fact]
     public async Task Handle_WhenRateLimitingDisabledInDev_ReportsUnthrottledStateWithRealAuditUsage()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        _ctx.CurrentUser.Id.Returns(adminId);
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
         var now = DateTime.UtcNow;
 
         var patId = Guid.NewGuid();
         _sovereignRepo
-            .GetIdentityProvidersWithLinksAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .GetIdentityProvidersWithLinksAsync(userId, tenantId, Arg.Any<CancellationToken>())
             .Returns([]);
         _sovereignRepo
-            .GetPersonalAccessTokensAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPersonalAccessTokensAsync(userId, Arg.Any<CancellationToken>())
             .Returns([
                 new PersonalAccessToken
                 {
                     Id = patId,
-                    AdminId = adminId,
+                    UserId = userId,
                     TenantId = tenantId,
                     Name = "Dev Sync Token",
                     TokenPrefix = "scr_pat_dev",
                     TokenHash = "hash_dev",
-                    ScopesJson = "[\"admins.view\"]",
+                    ScopesJson = "[\"users.view\"]",
                     ExpiresAtUtc = now.AddDays(30),
                     CreatedAt = now.AddDays(-1),
                 },
@@ -189,7 +189,7 @@ public sealed class AccountIntegrationsTelemetryTests
 
         _auditLogRepo
             .GetSecurityEventsForUserPagedAsync(
-                adminId,
+                userId,
                 1,
                 100,
                 null,
@@ -204,7 +204,7 @@ public sealed class AccountIntegrationsTelemetryTests
                         new AuditLog
                         {
                             Id = Guid.NewGuid(),
-                            UserId = adminId,
+                            UserId = userId,
                             EventType = "Account.PersonalAccessTokenCreated",
                             Metadata = $"{{\"PatId\":\"{patId}\"}}",
                             Timestamp = now.AddMinutes(-5),
@@ -258,17 +258,17 @@ public sealed class AccountIntegrationsTelemetryTests
     [Fact]
     public async Task Handle_WhenHourlyUsageExceedsLimit_ClampsRemainingAndPercentageAtZero()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        _ctx.CurrentUser.Id.Returns(adminId);
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
         var now = DateTime.UtcNow;
 
         _sovereignRepo
-            .GetIdentityProvidersWithLinksAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .GetIdentityProvidersWithLinksAsync(userId, tenantId, Arg.Any<CancellationToken>())
             .Returns([]);
         _sovereignRepo
-            .GetPersonalAccessTokensAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPersonalAccessTokensAsync(userId, Arg.Any<CancellationToken>())
             .Returns([]);
 
         var items = new List<AuditLog>
@@ -276,7 +276,7 @@ public sealed class AccountIntegrationsTelemetryTests
             new()
             {
                 Id = Guid.NewGuid(),
-                UserId = adminId,
+                UserId = userId,
                 EventType = "Login",
                 Timestamp = now.AddMinutes(-2),
             },
@@ -284,7 +284,7 @@ public sealed class AccountIntegrationsTelemetryTests
 
         _auditLogRepo
             .GetSecurityEventsForUserPagedAsync(
-                adminId,
+                userId,
                 1,
                 100,
                 null,
@@ -299,7 +299,7 @@ public sealed class AccountIntegrationsTelemetryTests
 
         _auditLogRepo
             .GetSecurityEventsForUserPagedAsync(
-                adminId,
+                userId,
                 1,
                 1,
                 null,

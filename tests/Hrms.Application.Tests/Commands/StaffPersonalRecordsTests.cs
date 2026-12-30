@@ -39,7 +39,7 @@ public class StaffPersonalRecordsTests
     public StaffPersonalRecordsTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _scopeResolver
             .HasTenantWideScopeAsync(
                 _tenantId,
@@ -526,7 +526,7 @@ public class StaffPersonalRecordsTests
 
         _currentUser.HasPermission("employee-documents.view-confidential").Returns(false);
         _currentUser.HasPermission("personal-records.view-sensitive").Returns(false);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         var handler = new GetStaffDocumentsByStaffMemberQueryHandler(
             _staffRepository,
@@ -620,7 +620,7 @@ public class StaffPersonalRecordsTests
 
         _currentUser.HasPermission("employee-documents.view-confidential").Returns(false);
         _currentUser.HasPermission("personal-records.view-sensitive").Returns(false);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         var handler = new CreateStaffDocumentDownloadSessionCommandHandler(
             _documentRepository,

@@ -11,23 +11,23 @@ namespace CRM.Application.Services;
 /// </summary>
 public sealed class CrmTenantReferenceGuard : ICrmTenantReferenceGuard
 {
-    private readonly ICrmPartyReadService _partyReadService;
-    private readonly ICrmAccountPartyRefRepository _accountRepository;
-    private readonly ICrmContactPartyRefRepository _contactRepository;
+    private readonly ICrmContactDirectoryReadService _contactReadService;
+    private readonly ICrmAccountContactRefRepository _accountRepository;
+    private readonly ICrmPersonContactRefRepository _contactRepository;
     private readonly ICrmLeadRepository _leadRepository;
     private readonly ICrmTenantUserLookupReader _userLookupReader;
     private readonly ICrmTenantTeamLookupReader _teamLookupReader;
 
     public CrmTenantReferenceGuard(
-        ICrmPartyReadService partyReadService,
-        ICrmAccountPartyRefRepository accountRepository,
-        ICrmContactPartyRefRepository contactRepository,
+        ICrmContactDirectoryReadService contactReadService,
+        ICrmAccountContactRefRepository accountRepository,
+        ICrmPersonContactRefRepository contactRepository,
         ICrmLeadRepository leadRepository,
         ICrmTenantUserLookupReader userLookupReader,
         ICrmTenantTeamLookupReader teamLookupReader
     )
     {
-        _partyReadService = partyReadService;
+        _contactReadService = contactReadService;
         _accountRepository = accountRepository;
         _contactRepository = contactRepository;
         _leadRepository = leadRepository;
@@ -35,15 +35,15 @@ public sealed class CrmTenantReferenceGuard : ICrmTenantReferenceGuard
         _teamLookupReader = teamLookupReader;
     }
 
-    public Task<Result<Guid>> VerifyPartyAsync(
+    public Task<Result<Guid>> VerifyContactAsync(
         Guid tenantId,
-        Guid partyOrRefId,
+        Guid contactOrRefId,
         CancellationToken ct = default
     ) =>
-        CrmReferenceValidationHelper.ResolveTenantPartyAsync(
+        CrmReferenceValidationHelper.ResolveTenantContactAsync(
             tenantId,
-            partyOrRefId,
-            _partyReadService,
+            contactOrRefId,
+            _contactReadService,
             _accountRepository,
             _contactRepository,
             ct

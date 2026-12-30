@@ -17,14 +17,14 @@ public class DataSubjectRequest : AuditableEntity<Guid>
     /// reachable as a real record via a genuine platform-level caller (see
     /// SubmitDsrCommandHandler); the actual export/erasure execution (DsrExecutionJob) already
     /// operates purely by SubjectId/SubjectType across all tenants regardless of this field --
-    /// TenantId here is a workflow/ownership attribute (which admin queue/quota this ticket
+    /// TenantId here is a workflow/ownership attribute (which user queue/quota this ticket
     /// belongs to), not a data-scoping parameter for the DSR's own execution.
     /// </summary>
     public Guid? TenantId { get; set; }
 
     public SubjectType SubjectType { get; set; }
 
-    /// <summary>ID of the Admin or User — NOT a FK (cross-module reference).</summary>
+    /// <summary>ID of the User or CustomerAccount — NOT a FK (cross-module reference).</summary>
     public Guid SubjectId { get; set; }
 
     /// <summary>Email of the subject at request time (denormalized for display after anonymization).</summary>
@@ -41,8 +41,8 @@ public class DataSubjectRequest : AuditableEntity<Guid>
     /// <summary>SLA deadline: CreatedAt + RegulationProfile.DsrDeadlineDays. Auto-calculated.</summary>
     public DateTime Deadline { get; set; }
 
-    /// <summary>Admin who is handling this DSR (auto-assigned or manually assigned).</summary>
-    public Guid? AssignedToAdminId { get; set; }
+    /// <summary>Operational user who is handling this DSR (auto-assigned or manually assigned).</summary>
+    public Guid? AssignedToUserId { get; set; }
 
     /// <summary>Reason for approval or rejection.</summary>
     [Core.Domain.Abstractions.AuditRedacted]
@@ -72,7 +72,7 @@ public class DataSubjectRequest : AuditableEntity<Guid>
     /// <summary>UTC time when the DSR was completed (all modules processed).</summary>
     public DateTime? CompletedAt { get; set; }
 
-    /// <summary>Whether the erasure nuclear action gate has been confirmed by the admin.</summary>
+    /// <summary>Whether the erasure nuclear action gate has been confirmed by the user.</summary>
     public bool ErasureConfirmed { get; set; }
 
     /// <summary>

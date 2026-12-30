@@ -27,9 +27,9 @@ public sealed class DataTransferAmbientPatAndScopeTests
         ambientSource.Id.Returns(userId);
         ambientSource.IsAuthenticated.Returns(true);
         ambientSource.Username.Returns("pat.worker");
-        ambientSource.IsAdmin.Returns(true);
-        ambientSource.IsSuperAdmin.Returns(false);
-        ambientSource.IsSystemProtectedAdmin.Returns(false);
+        ambientSource.IsOperationalUser.Returns(true);
+        ambientSource.IsSuperUser.Returns(false);
+        ambientSource.IsSystemProtectedUser.Returns(false);
         ambientSource.IsPersonalAccessToken.Returns(true);
         ambientSource.ClaimTenantId.Returns(tenantId);
         ambientSource.ContextTenantId.Returns(tenantId);
@@ -49,7 +49,7 @@ public sealed class DataTransferAmbientPatAndScopeTests
             httpAccessor,
             Substitute.For<ILogger<CurrentUserService>>(),
             Substitute.For<IIdEncryptionService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<ITenantHierarchyService>()
         );
 
@@ -77,8 +77,8 @@ public sealed class DataTransferAmbientPatAndScopeTests
         user.IsAuthenticated.Returns(true);
         user.ClaimTenantId.Returns(tenantId);
         user.TenantId.Returns(tenantId);
-        user.IsSuperAdmin.Returns(false);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSuperUser.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.HasPermission("academy-athletes.view").Returns(true);
         user.PermissionScopes.Returns(
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

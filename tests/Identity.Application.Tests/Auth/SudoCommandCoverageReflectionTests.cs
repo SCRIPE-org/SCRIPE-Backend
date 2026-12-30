@@ -5,7 +5,7 @@ using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.Commands.Account;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.IdentityProvider;
 using Identity.Application.Commands.OAuthApplication;
@@ -32,12 +32,12 @@ public sealed class SudoCommandCoverageReflectionTests
 {
     [Theory]
     [InlineData(typeof(RevokeSessionCommand))]
-    [InlineData(typeof(ChangeAdminPasswordCommand))]
-    [InlineData(typeof(ResetAdminPasswordCommand))]
-    [InlineData(typeof(ResetAdminMfaCommand))]
+    [InlineData(typeof(ChangeUserPasswordCommand))]
+    [InlineData(typeof(ResetUserPasswordCommand))]
+    [InlineData(typeof(ResetUserMfaCommand))]
     [InlineData(typeof(Identity.Application.Commands.CustomerAccount.UnlockCustomerAccountCommand))]
-    [InlineData(typeof(AssignRoleToAdminCommand))]
-    [InlineData(typeof(SyncAdminRolesCommand))]
+    [InlineData(typeof(AssignRoleToUserCommand))]
+    [InlineData(typeof(SyncUserRolesCommand))]
     [InlineData(typeof(AssignPermissionsToRoleCommand))]
     [InlineData(typeof(UpdateAccountDossierCommand))]
     [InlineData(typeof(TransferProtectionCommand))]
@@ -90,8 +90,8 @@ public sealed class SudoCommandCoverageReflectionTests
     [Fact]
     public async Task CreateAccountPlanActionCommand_NonPinAction_ShouldSucceedWithoutSudo()
     {
-        var adminId = Guid.NewGuid();
-        var (currentUser, evaluator, sudo) = CreateSecurityMocks(adminId, elevated: false);
+        var userId = Guid.NewGuid();
+        var (currentUser, evaluator, sudo) = CreateSecurityMocks(userId, elevated: false);
         var behavior = new SovereignAccountSecurityBehavior<
             CreateAccountPlanActionCommand,
             Result<AccountPlanDto>
@@ -106,7 +106,7 @@ public sealed class SudoCommandCoverageReflectionTests
             SubscriptionStatus: "Active",
             ContractRenewsAtUtc: DateTime.UtcNow.AddDays(30),
             DaysRemainingInTerm: 30,
-            AssignedSeatType: "FullAdmin",
+            AssignedSeatType: "FullUser",
             SlaTierLabel: "99.9%",
             SupportVerificationPin: null,
             SupportPinExpiresAtUtc: null,
@@ -138,12 +138,12 @@ public sealed class SudoCommandCoverageReflectionTests
     }
 
     [Fact]
-    public async Task AdminRoleAndPasswordCommands_ShouldAlwaysEnforceStrictStepUp()
+    public async Task UserRoleAndPasswordCommands_ShouldAlwaysEnforceStrictStepUp()
     {
-        new ResetAdminPasswordCommand("enc-admin", "Suspected compromise")
+        new ResetUserPasswordCommand("enc-user", "Suspected compromise")
             .EnforceStrictStepUp.Should()
             .BeTrue();
-        new ResetAdminMfaCommand("enc-admin", "Lost authenticator")
+        new ResetUserMfaCommand("enc-user", "Lost authenticator")
             .EnforceStrictStepUp.Should()
             .BeTrue();
         new Identity.Application.Commands.CustomerAccount.UnlockCustomerAccountCommand(
@@ -152,10 +152,10 @@ public sealed class SudoCommandCoverageReflectionTests
         )
             .EnforceStrictStepUp.Should()
             .BeTrue();
-        new AssignRoleToAdminCommand("enc-admin", "enc-role", null)
+        new AssignRoleToUserCommand("enc-user", "enc-role", null)
             .EnforceStrictStepUp.Should()
             .BeTrue();
-        new SyncAdminRolesCommand("enc-admin", Array.Empty<RoleAssignmentDto>())
+        new SyncUserRolesCommand("enc-user", Array.Empty<RoleAssignmentDto>())
             .EnforceStrictStepUp.Should()
             .BeTrue();
         var assignPermsCmd = new AssignPermissionsToRoleCommand(
@@ -167,8 +167,8 @@ public sealed class SudoCommandCoverageReflectionTests
         };
         assignPermsCmd.EnforceStrictStepUp.Should().BeTrue();
 
-        var adminId = Guid.NewGuid();
-        var (unauthUser, unauthEval, unauthSudo) = CreateSecurityMocks(adminId, elevated: false);
+        var userId = Guid.NewGuid();
+        var (unauthUser, unauthEval, unauthSudo) = CreateSecurityMocks(userId, elevated: false);
         var blockedBehavior = new SovereignAccountSecurityBehavior<
             AssignPermissionsToRoleCommand,
             Result<bool>
@@ -181,7 +181,7 @@ public sealed class SudoCommandCoverageReflectionTests
         blockedResult.IsFailure.Should().BeTrue();
         blockedResult.Error.Code.Should().Be("Identity.SudoRequired");
 
-        var (elevUser, elevEval, elevSudo) = CreateSecurityMocks(adminId, elevated: true);
+        var (elevUser, elevEval, elevSudo) = CreateSecurityMocks(userId, elevated: true);
         var allowedBehavior = new SovereignAccountSecurityBehavior<
             AssignPermissionsToRoleCommand,
             Result<bool>
@@ -246,62 +246,62 @@ public sealed class SudoCommandCoverageReflectionTests
     [Fact]
     public async Task SovereignAccountSecurityEvaluator_ShouldFailClosedOnLoopbackAndUnparseableIps_WhenAllowlistConfigured()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var repo = Substitute.For<ISovereignAccountRepository>();
         var evaluator = new SovereignAccountSecurityEvaluator(repo);
 
-        repo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns((AdminSecurityProfile?)null);
-        (await evaluator.EvaluateIpAllowlistAsync(adminId, "127.0.0.1")).Allowed.Should().BeTrue();
-        (await evaluator.EvaluateIpAllowlistAsync(adminId, null)).Allowed.Should().BeTrue();
+        repo.GetSecurityProfileReadOnlyAsync(userId, Arg.Any<CancellationToken>())
+            .Returns((UserSecurityProfile?)null);
+        (await evaluator.EvaluateIpAllowlistAsync(userId, "127.0.0.1")).Allowed.Should().BeTrue();
+        (await evaluator.EvaluateIpAllowlistAsync(userId, null)).Allowed.Should().BeTrue();
 
-        repo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+        repo.GetSecurityProfileReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminSecurityProfile
+                new UserSecurityProfile
                 {
-                    AdminId = adminId,
+                    UserId = userId,
                     AllowedCidrsJson = "[\"10.24.0.0/16\"]",
                 }
             );
 
-        (await evaluator.EvaluateIpAllowlistAsync(adminId, "10.24.5.12")).Allowed.Should().BeTrue();
-        (await evaluator.EvaluateIpAllowlistAsync(adminId, "127.0.0.1")).Allowed.Should().BeFalse();
-        (await evaluator.EvaluateIpAllowlistAsync(adminId, "::1")).Allowed.Should().BeFalse();
-        (await evaluator.EvaluateIpAllowlistAsync(adminId, "")).Allowed.Should().BeFalse();
-        (await evaluator.EvaluateIpAllowlistAsync(adminId, "invalid-ip"))
+        (await evaluator.EvaluateIpAllowlistAsync(userId, "10.24.5.12")).Allowed.Should().BeTrue();
+        (await evaluator.EvaluateIpAllowlistAsync(userId, "127.0.0.1")).Allowed.Should().BeFalse();
+        (await evaluator.EvaluateIpAllowlistAsync(userId, "::1")).Allowed.Should().BeFalse();
+        (await evaluator.EvaluateIpAllowlistAsync(userId, "")).Allowed.Should().BeFalse();
+        (await evaluator.EvaluateIpAllowlistAsync(userId, "invalid-ip"))
             .Allowed.Should()
             .BeFalse();
-        (await evaluator.EvaluateIpAllowlistAsync(adminId, null)).Allowed.Should().BeFalse();
+        (await evaluator.EvaluateIpAllowlistAsync(userId, null)).Allowed.Should().BeFalse();
 
-        repo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+        repo.GetSecurityProfileReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminSecurityProfile
+                new UserSecurityProfile
                 {
-                    AdminId = adminId,
+                    UserId = userId,
                     AllowedCidrsJson = "[\"127.0.0.1/32\"]",
                 }
             );
-        (await evaluator.EvaluateIpAllowlistAsync(adminId, "127.0.0.1")).Allowed.Should().BeTrue();
+        (await evaluator.EvaluateIpAllowlistAsync(userId, "127.0.0.1")).Allowed.Should().BeTrue();
     }
 
     internal static (
         ICurrentUser CurrentUser,
         ISovereignAccountSecurityEvaluator Evaluator,
         ISudoService Sudo
-    ) CreateSecurityMocks(Guid adminId, bool elevated)
+    ) CreateSecurityMocks(Guid userId, bool elevated)
     {
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.IpAddress.Returns("127.0.0.1");
 
         var evaluator = Substitute.For<ISovereignAccountSecurityEvaluator>();
         evaluator
-            .EvaluateIpAllowlistAsync(adminId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .EvaluateIpAllowlistAsync(userId, Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns((true, null));
 
         var sudo = Substitute.For<ISudoService>();
         sudo.ValidateCurrentSessionElevationAsync(
-                adminId,
+                userId,
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
             )

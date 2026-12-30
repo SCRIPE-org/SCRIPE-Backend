@@ -25,7 +25,7 @@ public partial class TenantSettings
 
     /// <summary>
     /// Emergency safe mode. When true, all tenant branding is bypassed and platform defaults are used.
-    /// Only system admins can toggle this.
+    /// Only system users can toggle this.
     /// </summary>
     public bool IsSafeMode { get; set; }
 
@@ -35,6 +35,39 @@ public partial class TenantSettings
     /// </summary>
     [System.ComponentModel.DataAnnotations.MaxLength(10000)]
     public string? OverviewLayoutJson { get; set; }
+
+    /// <summary>
+    /// Typed tenant default UI theme mode ("light", "dark", or "system").
+    /// When null, reads fall back to legacy <see cref="TenantSettings.DashboardThemeJson"/>.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(16)]
+    public string? DefaultThemeMode { get; set; }
+
+    /// <summary>
+    /// Typed tenant default interface language code ("en" or "ar").
+    /// When null, reads fall back to legacy <see cref="TenantSettings.DashboardThemeJson"/>.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(16)]
+    public string? DefaultLanguage { get; set; }
+
+    /// <summary>
+    /// Typed tenant default sidebar collapsed state.
+    /// When null, reads fall back to legacy <see cref="TenantSettings.DashboardThemeJson"/>.
+    /// </summary>
+    public bool? DefaultSidebarCollapsed { get; set; }
+
+    /// <summary>
+    /// Typed policy controlling whether individual users may override tenant display defaults.
+    /// When null, reads fall back to legacy <see cref="TenantSettings.AllowUserThemeOverride"/>.
+    /// </summary>
+    public bool? AllowUserPreferenceOverride { get; set; }
+
+    /// <summary>
+    /// Typed JSON path allowlist controlling which personal preference paths users may override.
+    /// When null or empty, reads fall back to legacy <see cref="TenantSettings.AllowedUserSettingsJson"/>.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(5000)]
+    public string? AllowedUserPreferencePathsJson { get; set; }
 
     // ===== NAVIGATION =====
     /// <summary>Navigation property to the owning tenant.</summary>

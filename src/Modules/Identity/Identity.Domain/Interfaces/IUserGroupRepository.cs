@@ -46,10 +46,10 @@ public interface IUserGroupRepository : IRepository<UserGroup, Guid>
     );
 
     /// <summary>
-    /// Get all user groups that a specific admin belongs to.
+    /// Get all user groups that a specific user belongs to.
     /// </summary>
-    Task<IReadOnlyList<UserGroup>> GetGroupsForAdminAsync(
-        Guid adminId,
+    Task<IReadOnlyList<UserGroup>> GetGroupsForUserAsync(
+        Guid userId,
         CancellationToken ct = default
     );
 
@@ -64,15 +64,15 @@ public interface IUserGroupRepository : IRepository<UserGroup, Guid>
     );
 
     /// <summary>
-    /// Add members (admins) to a user group. Silently skips duplicates (idempotent).
+    /// Add members (users) to a user group. Silently skips duplicates (idempotent).
     /// </summary>
-    Task AddMembersAsync(Guid groupId, IEnumerable<Guid> adminIds, CancellationToken ct = default);
+    Task AddMembersAsync(Guid groupId, IEnumerable<Guid> userIds, CancellationToken ct = default);
 
     /// <summary>
-    /// Remove a member (admin) from a user group.
+    /// Remove a member (user) from a user group.
     /// Returns true if removed, false if not found (idempotent).
     /// </summary>
-    Task<bool> RemoveMemberAsync(Guid groupId, Guid adminId, CancellationToken ct = default);
+    Task<bool> RemoveMemberAsync(Guid groupId, Guid userId, CancellationToken ct = default);
 
     /// <summary>
     /// Set the roles for a user group (nuke-and-pave: removes all existing, inserts new).
@@ -110,10 +110,10 @@ public interface IUserGroupRepository : IRepository<UserGroup, Guid>
     Task<int> CountByTenantIdAsync(Guid tenantId, CancellationToken ct = default);
 
     /// <summary>
-    /// Get all admin IDs that are members of a specific group.
+    /// Get all user IDs that are members of a specific group.
     /// Used for cache invalidation when group roles/restrictions change.
     /// </summary>
-    Task<IReadOnlyList<Guid>> GetMemberAdminIdsAsync(Guid groupId, CancellationToken ct = default);
+    Task<IReadOnlyList<Guid>> GetMemberUserIdsAsync(Guid groupId, CancellationToken ct = default);
 
     /// <summary>
     /// Bulk soft delete all user groups belonging to the specified tenant IDs.
@@ -127,22 +127,22 @@ public interface IUserGroupRepository : IRepository<UserGroup, Guid>
 
     /// <summary>
     /// Bulk soft delete user groups by their IDs.
-    /// If cascadeAdmins is true, also soft deletes the admins assigned to these groups.
+    /// If cascadeUsers is true, also soft deletes the users assigned to these groups.
     /// </summary>
     Task<int> BulkDeleteAsync(
         IEnumerable<Guid> groupIds,
-        bool cascadeAdmins = false,
+        bool cascadeUsers = false,
         CancellationToken ct = default
     );
 
     /// <summary>
     /// Bulk update the IsActive status of user groups by their IDs.
-    /// If cascadeAdmins is true, also updates the status of admins assigned to these groups.
+    /// If cascadeUsers is true, also updates the status of users assigned to these groups.
     /// </summary>
     Task<int> BulkUpdateStatusAsync(
         IEnumerable<Guid> groupIds,
         bool isActive,
-        bool cascadeAdmins = false,
+        bool cascadeUsers = false,
         CancellationToken ct = default
     );
 }

@@ -34,7 +34,7 @@ public partial class IdentityDevDataSeeder
                 "Manages automated turnstiles, RFID membership wristbands, and gate privileges",
                 "برمجة بوابات الدخول الإلكترونية وأساور العضويات المشفرة وصلاحيات الدخول",
                 p =>
-                    p.Resource.Contains("parties", StringComparison.OrdinalIgnoreCase)
+                    p.Resource.Contains("contacts", StringComparison.OrdinalIgnoreCase)
                     || (p.Resource == "facilities" && p.Action == "view")
             ),
             (
@@ -58,7 +58,7 @@ public partial class IdentityDevDataSeeder
                     p.Resource.StartsWith("compliance_", StringComparison.OrdinalIgnoreCase)
                     || p.Resource.Contains("audit", StringComparison.OrdinalIgnoreCase)
                     || (
-                        (p.Resource == "parties" || p.Resource == "contact-points")
+                        (p.Resource == "contacts" || p.Resource == "contact-points")
                         && p.Action == "view"
                     )
             ),
@@ -72,7 +72,7 @@ public partial class IdentityDevDataSeeder
                     p.Resource.Contains("compliance", StringComparison.OrdinalIgnoreCase)
                     || p.Resource.Contains("contract", StringComparison.OrdinalIgnoreCase)
                     || p.Resource.Contains("regulation", StringComparison.OrdinalIgnoreCase)
-                    || (p.Resource == "parties" && p.Action == "view")
+                    || (p.Resource == "contacts" && p.Action == "view")
             ),
             (
                 "REGULATION_AUDITOR",
@@ -120,7 +120,7 @@ public partial class IdentityDevDataSeeder
                     p.Resource.Contains("communication", StringComparison.OrdinalIgnoreCase)
                     || p.Resource.Contains("campaign", StringComparison.OrdinalIgnoreCase)
                     || p.Resource.Contains("marketplace", StringComparison.OrdinalIgnoreCase)
-                    || (p.Resource == "parties" && p.Action == "view")
+                    || (p.Resource == "contacts" && p.Action == "view")
             ),
             (
                 "BROADCAST_LEAD",
@@ -140,7 +140,7 @@ public partial class IdentityDevDataSeeder
                 "إرسال الإشعارات الفورية للأعضاء ورسائل الجوال بالتحديثات والتعديلات",
                 p =>
                     p.Resource.Contains("communication", StringComparison.OrdinalIgnoreCase)
-                    || (p.Resource == "parties" && p.Action == "view")
+                    || (p.Resource == "contacts" && p.Action == "view")
             ),
             (
                 "SPONSOR_EXEC",
@@ -150,8 +150,8 @@ public partial class IdentityDevDataSeeder
                 "إدارة لوحات الإعلانات بالملاعب وعقود الرعاية والشركاء التجاريين",
                 p =>
                     (
-                        p.Resource == "party-organizations"
-                        || p.Resource == "parties"
+                        p.Resource == "organization-profiles"
+                        || p.Resource == "contacts"
                         || p.Resource == "facilities"
                     )
                     && p.Action == "view"

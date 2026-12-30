@@ -1,8 +1,10 @@
+using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Services;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -13,7 +15,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
 {
     private async Task<bool> CanAutoLinkSelectedWorkspaceAsync(
-        AdminEntity chosen,
+        DomainUser chosen,
         SsoTempLoginData loginData,
         CancellationToken ct
     )
@@ -39,7 +41,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
     }
 
     private async Task<Result<string?>> ResolveValidatedReturnOriginForChosenAsync(
-        AdminEntity chosen,
+        DomainUser chosen,
         SsoTempLoginData loginData,
         CancellationToken ct
     )
@@ -82,8 +84,8 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             : Result.Success<string?>(normalizedOrigin);
     }
 
-    private async Task<IssuedHandoffHandle?> TryCreateHandoffAsync(
-        AdminEntity chosen,
+    private async Task<Result<IssuedHandoffHandle?>> TryCreateHandoffAsync(
+        DomainUser chosen,
         SsoTempLoginData loginData,
         OidcAuthResult baseResult,
         string protocol,
@@ -101,10 +103,20 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             || string.IsNullOrWhiteSpace(validatedReturnOrigin)
         )
         {
-            return null;
+            return Result.Success<IssuedHandoffHandle?>(null);
         }
 
-        return await _handoffStore.CreateAsync(
+        if (!AccountPrincipalTypes.IsValidFamily(baseResult.Type))
+        {
+            return Result.Failure<IssuedHandoffHandle?>(
+                Error.Unauthorized(
+                    ErrorCodes.SessionRevoked,
+                    "Refusing to issue SSO handoff ticket with invalid principal type."
+                )
+            );
+        }
+
+        var handle = await _handoffStore.CreateAsync(
             new ExternalAuthHandoffTicket
             {
                 State = ExternalAuthTokenHash.NewToken(),
@@ -134,10 +146,11 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             },
             ct
         );
+        return Result.Success<IssuedHandoffHandle?>(handle);
     }
 
     private async Task<Result<OidcAuthResult>> FinalizeWorkspaceSelectionResultAsync(
-        AdminEntity chosen,
+        DomainUser chosen,
         SsoTempLoginData loginData,
         OidcAuthResult baseResult,
         string protocol,
@@ -181,7 +194,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             );
         }
 
-        var issuedHandoff = await TryCreateHandoffAsync(
+        var issuedHandoffResult = await TryCreateHandoffAsync(
             chosen,
             loginData,
             baseResult,
@@ -190,6 +203,12 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             sanitizedPath,
             ct
         );
+        if (issuedHandoffResult.IsFailure)
+        {
+            return Result.Failure<OidcAuthResult>(issuedHandoffResult.Error);
+        }
+
+        var issuedHandoff = issuedHandoffResult.Value;
 
         return Result.Success(
             baseResult with

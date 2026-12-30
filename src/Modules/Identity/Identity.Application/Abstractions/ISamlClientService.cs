@@ -29,18 +29,18 @@ public interface ISamlClientService
 
     /// <summary>
     /// Creates a SAML AuthnRequest with <see cref="ExternalAuthPurposes.Link"/>: after the IdP authenticates the user the
-    /// ACS links the asserted identity to <paramref name="linkAdminId"/> (never to an admin chosen by the callback) and
-    /// issues no tokens. Callers must have already verified the admin's sudo / re-authentication.
+    /// ACS links the asserted identity to <paramref name="linkUserId"/> (never to a user chosen by the callback) and
+    /// issues no tokens. Callers must have already verified the user's sudo / re-authentication.
     /// </summary>
     /// <param name="providerId">The (decrypted) identity provider ID.</param>
-    /// <param name="linkAdminId">The admin that will receive the external identity.</param>
-    /// <param name="linkTenantId">The tenant of that admin (<c>null</c> for platform admins).</param>
+    /// <param name="linkUserId">The user that will receive the external identity.</param>
+    /// <param name="linkTenantId">The tenant of that user (<c>null</c> for platform users).</param>
     /// <param name="redirectUri">Optional absolute frontend URL (validated like <see cref="CreateLoginRequestUrlAsync"/>).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The absolute IdP redirect-binding URL (use it as the <c>authorizationUrl</c>).</returns>
     Task<Result<string>> CreateLinkRequestUrlAsync(
         Guid providerId,
-        Guid linkAdminId,
+        Guid linkUserId,
         Guid? linkTenantId,
         string? redirectUri = null,
         CancellationToken ct = default
@@ -76,7 +76,7 @@ public interface ISamlClientService
     /// </summary>
     Task<Result<string>> CreateLinkRequestUrlWithContextAsync(
         Guid providerId,
-        Guid linkAdminId,
+        Guid linkUserId,
         Guid? linkTenantId,
         string? redirectUri = null,
         ExternalLoginInitiationContext? context = null,

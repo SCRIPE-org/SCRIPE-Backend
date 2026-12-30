@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using API.Security;
+using Core.Application.Authorization;
 using Core.Infrastructure.Security;
 using Identity.Application.Abstractions;
 using Identity.Application.Options;
@@ -149,7 +150,7 @@ public partial class CookieAuthMiddleware
         var family = context
             .RequestServices.GetRequiredService<IJwtService>()
             .GetRelayResponsePrincipalType(accessToken);
-        if (family is not ("admin" or "customer_account"))
+        if (family is not (AccountPrincipalTypes.User or AccountPrincipalTypes.CustomerAccount))
             return null;
 
         foreach (var property in response.EnumerateObject())
@@ -160,7 +161,7 @@ public partial class CookieAuthMiddleware
                         or "Type"
                         or "principalType"
                         or "PrincipalType"
-                        or "principal_type"
+                        or AccountPrincipalTypes.ClaimName
                 && (
                     property.Value.ValueKind != JsonValueKind.String
                     || property.Value.GetString() != family

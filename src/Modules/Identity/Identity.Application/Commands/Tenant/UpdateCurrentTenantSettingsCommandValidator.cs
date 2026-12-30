@@ -53,12 +53,33 @@ public sealed class UpdateCurrentTenantSettingsCommandValidator
                 RuleFor(v => v.DashboardThemeJson)
                     .MaximumLength(20000)
                     .When(v => v.DashboardThemeJson != null);
+                RuleFor(v => v.DefaultThemeMode)
+                    .MaximumLength(16)
+                    .Must(m =>
+                        Identity.Application.Services.TenantDisplayDefaultsHelper.NormalizeThemeMode(
+                            m
+                        ) != null
+                    )
+                    .WithMessage("Invalid DefaultThemeMode. Allowed values: light, dark, system.")
+                    .When(v => v.DefaultThemeMode != null);
+                RuleFor(v => v.DefaultLanguage)
+                    .MaximumLength(16)
+                    .Must(l =>
+                        Identity.Application.Services.TenantDisplayDefaultsHelper.NormalizeLanguage(
+                            l
+                        ) != null
+                    )
+                    .WithMessage("Invalid DefaultLanguage. Allowed values: en, ar.")
+                    .When(v => v.DefaultLanguage != null);
+                RuleFor(v => v.AllowedUserPreferencePathsJson)
+                    .MaximumLength(5000)
+                    .When(v => v.AllowedUserPreferencePathsJson != null);
                 RuleFor(v => v.AllowedLayoutsJson)
                     .MaximumLength(5000)
                     .When(v => v.AllowedLayoutsJson != null);
-                RuleFor(v => v.AllowedAdminSettingsJson)
+                RuleFor(v => v.AllowedUserSettingsJson)
                     .MaximumLength(5000)
-                    .When(v => v.AllowedAdminSettingsJson != null);
+                    .When(v => v.AllowedUserSettingsJson != null);
                 RuleFor(v => v.DraftBrandingJson)
                     .MaximumLength(20000)
                     .When(v => v.DraftBrandingJson != null);

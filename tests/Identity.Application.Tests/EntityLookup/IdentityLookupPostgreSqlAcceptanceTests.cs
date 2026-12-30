@@ -28,7 +28,7 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
     public IdentityLookupPostgreSqlAcceptanceTests(ITestOutputHelper output) => _output = output;
 
     [IdentityPostgreSqlFact]
-    public async Task User_and_admin_lookup_match_unicode_queries_to_ascii_idna_emails()
+    public async Task User_and_customer_account_lookup_match_unicode_queries_to_ascii_idna_emails()
     {
         var connectionString = RequireApprovedConnection();
         var tenantId = Guid.NewGuid();
@@ -50,7 +50,7 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
             HierarchyLevel = 0,
             CreatedAt = DateTime.UtcNow,
         };
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -59,11 +59,11 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
             PasswordHash = "synthetic-test-hash",
             FirstName = "Synthetic Search",
         };
-        var admin = new Admin
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            Username = $"sf-admin-{suffix}",
+            Username = $"sf-operationalUser-{suffix}",
             Email = normalizedEmail,
             PasswordHash = "synthetic-test-hash",
         };
@@ -88,21 +88,21 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
             await using (var context = CreateContext(connectionString, currentUser))
             {
                 context.Tenants.Add(tenant);
-                context.CustomerAccounts.Add(user);
-                context.Admins.Add(admin);
+                context.CustomerAccounts.Add(customerAccount);
+                context.Users.Add(operationalUser);
                 await context.SaveChangesAsync();
 
-                var userProvider = new IdentityCustomerAccountLookupProvider(
+                var customerAccountProvider = new IdentityCustomerAccountLookupProvider(
                     new CustomerAccountRepository(context),
                     restrictions
                 );
-                var adminProvider = new IdentityAdminLookupProvider(
-                    new AdminRepository(context, currentUser),
+                var userProvider = new IdentityUserLookupProvider(
+                    new UserRepository(context, currentUser),
                     restrictions
                 );
                 var scope = EntityLookupScope.ForTenants([tenantId]);
 
-                var userPage = await userProvider.SearchAsync(
+                var customerAccountPage = await customerAccountProvider.SearchAsync(
                     new EntityLookupRequest(
                         IdentityCustomerAccountLookupProvider.CustomerAccountKey,
                         query,
@@ -112,16 +112,16 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
                     scope,
                     default
                 );
-                var adminPage = await adminProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, query, 1, 10),
+                var userPage = await userProvider.SearchAsync(
+                    new EntityLookupRequest(IdentityUserLookupProvider.UserKey, query, 1, 10),
                     scope,
                     default
                 );
 
+                Assert.Equal(1, customerAccountPage.TotalCount);
+                Assert.Equal(customerAccount.Id, Assert.Single(customerAccountPage.Items).Item.Id);
                 Assert.Equal(1, userPage.TotalCount);
-                Assert.Equal(user.Id, Assert.Single(userPage.Items).Item.Id);
-                Assert.Equal(1, adminPage.TotalCount);
-                Assert.Equal(admin.Id, Assert.Single(adminPage.Items).Item.Id);
+                Assert.Equal(operationalUser.Id, Assert.Single(userPage.Items).Item.Id);
 
                 restrictions
                     .GetRestrictedFieldsAsync("customer-accounts", Arg.Any<CancellationToken>())
@@ -134,17 +134,17 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
                         )
                     );
                 restrictions
-                    .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
+                    .GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
                     .Returns(
                         Task.FromResult(
                             new HashSet<string>(
-                                [nameof(Admin.Email)],
+                                [nameof(global::Identity.Domain.Entities.User.Email)],
                                 StringComparer.OrdinalIgnoreCase
                             )
                         )
                     );
 
-                var hiddenUserPage = await userProvider.SearchAsync(
+                var hiddenCustomerAccountPage = await customerAccountProvider.SearchAsync(
                     new EntityLookupRequest(
                         IdentityCustomerAccountLookupProvider.CustomerAccountKey,
                         query,
@@ -154,33 +154,33 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
                     scope,
                     default
                 );
-                var hiddenAdminPage = await adminProvider.SearchAsync(
-                    new EntityLookupRequest(IdentityAdminLookupProvider.AdminKey, query, 1, 10),
+                var hiddenUserPage = await userProvider.SearchAsync(
+                    new EntityLookupRequest(IdentityUserLookupProvider.UserKey, query, 1, 10),
                     scope,
                     default
                 );
 
+                Assert.Empty(hiddenCustomerAccountPage.Items);
+                Assert.Equal(0, hiddenCustomerAccountPage.TotalCount);
                 Assert.Empty(hiddenUserPage.Items);
                 Assert.Equal(0, hiddenUserPage.TotalCount);
-                Assert.Empty(hiddenAdminPage.Items);
-                Assert.Equal(0, hiddenAdminPage.TotalCount);
 
-                var resolvedUser = await userProvider.ResolveAsync(
+                var resolvedCustomerAccount = await customerAccountProvider.ResolveAsync(
                     IdentityCustomerAccountLookupProvider.CustomerAccountKey,
-                    user.Id,
+                    customerAccount.Id,
                     scope,
                     default
                 );
-                var resolvedAdmin = await adminProvider.ResolveAsync(
-                    IdentityAdminLookupProvider.AdminKey,
-                    admin.Id,
+                var resolvedUser = await userProvider.ResolveAsync(
+                    IdentityUserLookupProvider.UserKey,
+                    operationalUser.Id,
                     scope,
                     default
                 );
-                Assert.Equal(user.Id, resolvedUser?.Item.Id);
-                Assert.Equal(user.Username, resolvedUser?.Item.Secondary);
-                Assert.Equal(admin.Id, resolvedAdmin?.Item.Id);
-                Assert.Equal(admin.Username, resolvedAdmin?.Item.Secondary);
+                Assert.Equal(customerAccount.Id, resolvedCustomerAccount?.Item.Id);
+                Assert.Equal(customerAccount.Username, resolvedCustomerAccount?.Item.Secondary);
+                Assert.Equal(operationalUser.Id, resolvedUser?.Item.Id);
+                Assert.Equal(operationalUser.Username, resolvedUser?.Item.Secondary);
             }
         }
         finally
@@ -188,11 +188,11 @@ public sealed class IdentityLookupPostgreSqlAcceptanceTests
             await using var cleanup = CreateContext(connectionString, currentUser);
             await cleanup
                 .CustomerAccounts.IgnoreQueryFilters()
-                .Where(row => row.Id == user.Id)
+                .Where(row => row.Id == customerAccount.Id)
                 .ExecuteDeleteAsync();
             await cleanup
-                .Admins.IgnoreQueryFilters()
-                .Where(row => row.Id == admin.Id)
+                .Users.IgnoreQueryFilters()
+                .Where(row => row.Id == operationalUser.Id)
                 .ExecuteDeleteAsync();
             await cleanup
                 .Tenants.IgnoreQueryFilters()

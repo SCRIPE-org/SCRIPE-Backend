@@ -1412,9 +1412,9 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
-                    b.Property<Guid>("BookerPartyId")
+                    b.Property<Guid>("BookerContactId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("BookerPartyId");
+                        .HasColumnName("BookerContactId");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
@@ -1424,9 +1424,9 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("CreatedBy");
 
-                    b.Property<Guid>("CustomerPartyId")
+                    b.Property<Guid>("CustomerContactId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CustomerPartyId");
+                        .HasColumnName("CustomerContactId");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
@@ -1476,9 +1476,9 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
-                    b.Property<Guid>("PayerPartyId")
+                    b.Property<Guid>("PayerContactId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PayerPartyId");
+                        .HasColumnName("PayerContactId");
 
                     b.Property<Guid?>("PriceSnapshotId")
                         .HasColumnType("uniqueidentifier")
@@ -1529,7 +1529,7 @@ namespace Venue.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CustomerPartyId");
+                    b.HasIndex("CustomerContactId");
 
                     b.HasIndex("TenantId");
 

@@ -41,18 +41,18 @@ public sealed class GetEditionsQueryHandler
     {
         // Determine tenant scoping for edition visibility:
         // 1. If the query explicitly provides VisibleToTenantId, use it (e.g., creating child for specific parent)
-        // 2. Else if the caller is a tenant admin or super admin in tenant context, scope to their effective tenant
-        // 3. Else (super admin, no context) → show system editions only (visibleToTenantId = null)
+        // 2. Else if the caller is a tenant user or super user in tenant context, scope to their effective tenant
+        // 3. Else (super user, no context) → show system editions only (visibleToTenantId = null)
         var visibleToTenantId = request.VisibleToTenantId
             ?? (
-                _currentUser.IsSystemProtectedAdmin && _currentUser.ContextTenantId == null
+                _currentUser.IsSystemProtectedUser && _currentUser.ContextTenantId == null
                     ? null
                     : _currentUser.EffectiveTenantId
             );
 
-        // When viewing in any tenant context (drill-down or tenant admin),
+        // When viewing in any tenant context (drill-down or tenant user),
         // show ONLY that tenant's editions — exclude system editions.
-        // Super admin without context sees system editions only.
+        // Super user without context sees system editions only.
         var excludeSystemEditions = visibleToTenantId.HasValue;
 
         var (items, totalCount) = await _editionRepo.GetProjectedPagedAsync(

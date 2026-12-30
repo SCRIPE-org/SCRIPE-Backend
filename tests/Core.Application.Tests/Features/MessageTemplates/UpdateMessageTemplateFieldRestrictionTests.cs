@@ -43,7 +43,7 @@ public sealed class UpdateMessageTemplateFieldRestrictionTests
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(_template);
 
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
 
         _handler = new UpdateMessageTemplateCommandHandler(_repo, _idEncryption, _currentUser);
     }
@@ -123,7 +123,7 @@ public sealed class UpdateMessageTemplateFieldRestrictionTests
     {
         var resolver = BuildResolver();
         resolver
-            .GetRestrictedFieldsAsync("admins", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("users", Arg.Any<CancellationToken>())
             .Returns(
                 Task.FromResult(new HashSet<string>(["Email"], StringComparer.OrdinalIgnoreCase))
             );

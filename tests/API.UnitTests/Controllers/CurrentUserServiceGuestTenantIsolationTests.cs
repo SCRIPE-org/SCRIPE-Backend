@@ -19,15 +19,15 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
     >();
     private readonly IIdEncryptionService _idEncryptionService =
         Substitute.For<IIdEncryptionService>();
-    private readonly IAdminPermissionCache _permissionCache =
-        Substitute.For<IAdminPermissionCache>();
+    private readonly IUserPermissionCache _permissionCache =
+        Substitute.For<IUserPermissionCache>();
 
     private readonly Guid _claimTenant = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private readonly Guid _guestTenant = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private readonly Guid _contextTenant = Guid.Parse("33333333-3333-3333-3333-333333333333");
 
     [Fact]
-    public void TenantId_WhenAdminHasClaimTenant_PrioritizesClaimOverAmbientGuestTenant()
+    public void TenantId_WhenUserHasClaimTenant_PrioritizesClaimOverAmbientGuestTenant()
     {
         // Arrange
         var context = new DefaultHttpContext();
@@ -37,7 +37,8 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         {
             new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
             new Claim("tenantId", _claimTenant.ToString()),
-            new Claim("admin", "true"),
+            new Claim("principal_type", "user"),
+            new Claim("operational_user", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
@@ -52,7 +53,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         // Act
         var result = service.TenantId;
 
-        // Assert: Authenticated admin claim must NEVER be hijacked by ambient guest tenant
+        // Assert: Authenticated user claim must NEVER be hijacked by ambient guest tenant
         result.Should().Be(_claimTenant);
     }
 
@@ -64,12 +65,13 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         context.Items["GuestTenantId"] = _guestTenant;
         context.Items[TenantContextRequestItemKeys.ValidatedTenantId] = _contextTenant;
 
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim("tenantId", _claimTenant.ToString()),
-            new Claim("admin", "true"),
+            new Claim("principal_type", "user"),
+            new Claim("operational_user", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
@@ -80,7 +82,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
             "tenants.drill_down",
         };
         _permissionCache
-            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+            .TryGetCachedPermissions(userId, out Arg.Any<HashSet<string>>()!)
             .Returns(x =>
             {
                 x[1] = cachedPerms;
@@ -102,24 +104,25 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
     }
 
     [Fact]
-    public void ContextTenantId_WhenTenantlessProtectedAdminSuppliesOnlyClientHeader_ReturnsNull()
+    public void ContextTenantId_WhenTenantlessProtectedUserSuppliesOnlyClientHeader_ReturnsNull()
     {
         var context = new DefaultHttpContext();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         context.Request.Headers["X-Tenant-Context"] = "enc_platform_target";
         context.User = new ClaimsPrincipal(
             new ClaimsIdentity(
                 new[]
                 {
-                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
-                    new Claim("admin", "true"),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                    new Claim("principal_type", "user"),
+                    new Claim("operational_user", "true"),
                 },
                 "Bearer"
             )
         );
         _httpContextAccessor.HttpContext.Returns(context);
         _permissionCache
-            .TryGetCachedIsSystemProtectedAdmin(adminId, out Arg.Any<bool>())
+            .TryGetCachedIsSystemProtectedUser(userId, out Arg.Any<bool>())
             .Returns(call =>
             {
                 call[1] = true;
@@ -184,16 +187,17 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
     }
 
     [Fact]
-    public void TenantId_WhenPlatformSuperAdminHasNoTenantClaimAndNoDrillDown_DoesNotFallBackToFirstTenant_ReturnsNull()
+    public void TenantId_WhenPlatformSuperUserHasNoTenantClaimAndNoDrillDown_DoesNotFallBackToFirstTenant_ReturnsNull()
     {
-        // Arrange: Platform Super Admin with no claim tenant and no drill-down context
+        // Arrange: Platform Super User with no claim tenant and no drill-down context
         var context = new DefaultHttpContext();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim(ClaimTypes.Name, "superadmin"),
-            new Claim("admin", "true"),
+            new Claim("principal_type", "user"),
+            new Claim("operational_user", "true"),
             // No tenantId claim
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
@@ -209,10 +213,10 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
                 return true;
             });
         _permissionCache
-            .TryGetCachedRoles(adminId, out Arg.Any<IReadOnlyList<string>>()!)
+            .TryGetCachedRoles(userId, out Arg.Any<IReadOnlyList<string>>()!)
             .Returns(x =>
             {
-                x[1] = new List<string> { "SUPER_ADMIN" };
+                x[1] = new List<string> { "SUPER_USER" };
                 return true;
             });
 
@@ -226,23 +230,24 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         // Act
         var result = service.TenantId;
 
-        // Assert: MUST BE NULL. Platform Super Admin must NEVER implicitly fall back to the first tenant.
+        // Assert: MUST BE NULL. Platform Super User must NEVER implicitly fall back to the first tenant.
         result.Should().BeNull();
     }
 
     [Fact]
-    public void TenantId_WhenAuthenticatedPlatformAdminHasNoClaimTenant_AndAmbientGuestTenantPresent_DoesNotUseGuestTenant_ReturnsNull()
+    public void TenantId_WhenAuthenticatedPlatformUserHasNoClaimTenant_AndAmbientGuestTenantPresent_DoesNotUseGuestTenant_ReturnsNull()
     {
-        // Arrange: Authenticated admin with no tenant claim, but ambient GuestTenantId exists in HttpContext
+        // Arrange: Authenticated user with no tenant claim, but ambient GuestTenantId exists in HttpContext
         var context = new DefaultHttpContext();
         context.Items["GuestTenantId"] = _guestTenant;
 
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim(ClaimTypes.Name, "platform_admin"),
-            new Claim("admin", "true"),
+            new Claim("principal_type", "user"),
+            new Claim("operational_user", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
@@ -268,12 +273,13 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         var context = new DefaultHttpContext();
         context.Request.Headers["X-Tenant-Context"] = "enc_unauthorized_target";
 
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim("tenantId", _claimTenant.ToString()),
-            new Claim("admin", "true"),
+            new Claim("principal_type", "user"),
+            new Claim("operational_user", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
@@ -281,7 +287,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         // Permissions do NOT include tenants.drill_down
         var cachedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "venue.view" };
         _permissionCache
-            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+            .TryGetCachedPermissions(userId, out Arg.Any<HashSet<string>>()!)
             .Returns(x =>
             {
                 x[1] = cachedPerms;
@@ -310,12 +316,13 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         var context = new DefaultHttpContext();
         context.Request.Headers["X-Tenant-Context"] = "corrupted_or_tampered_token";
 
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim("tenantId", _claimTenant.ToString()),
-            new Claim("admin", "true"),
+            new Claim("principal_type", "user"),
+            new Claim("operational_user", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
@@ -325,7 +332,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
             "tenants.drill_down",
         };
         _permissionCache
-            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+            .TryGetCachedPermissions(userId, out Arg.Any<HashSet<string>>()!)
             .Returns(x =>
             {
                 x[1] = cachedPerms;
@@ -350,16 +357,17 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
     }
 
     [Fact]
-    public void CanAccessTenant_WhenAdminBelongsToTenantA_TargetIsTenantB_ReturnsFalse_FailsClosed()
+    public void CanAccessTenant_WhenUserBelongsToTenantA_TargetIsTenantB_ReturnsFalse_FailsClosed()
     {
-        // Arrange: Tenant A admin attempts to access Tenant B
+        // Arrange: Tenant A user attempts to access Tenant B
         var context = new DefaultHttpContext();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim("tenantId", _claimTenant.ToString()),
-            new Claim("admin", "true"),
+            new Claim("principal_type", "user"),
+            new Claim("operational_user", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
@@ -424,22 +432,23 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
     }
 
     [Fact]
-    public void CanAccessTenant_WhenTargetTenantIsNull_AndUserNotSystemProtectedAdmin_ReturnsFalse_FailsClosed()
+    public void CanAccessTenant_WhenTargetTenantIsNull_AndUserNotSystemProtectedUser_ReturnsFalse_FailsClosed()
     {
-        // Arrange: Standard admin attempting system-level resource access (null tenant)
+        // Arrange: Standard user attempting system-level resource access (null tenant)
         var context = new DefaultHttpContext();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim("tenantId", _claimTenant.ToString()),
-            new Claim("admin", "true"),
+            new Claim("principal_type", "user"),
+            new Claim("operational_user", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
 
         _permissionCache
-            .TryGetCachedIsSystemProtectedAdmin(adminId, out Arg.Any<bool>())
+            .TryGetCachedIsSystemProtectedUser(userId, out Arg.Any<bool>())
             .Returns(x =>
             {
                 x[1] = false;
@@ -456,21 +465,22 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         // Act
         var canAccess = service.CanAccessTenant(null);
 
-        // Assert: System-level access denied to regular admin
+        // Assert: System-level access denied to regular user
         canAccess.Should().BeFalse();
     }
 
     [Fact]
-    public void CanAccessTenant_WhenSystemProtectedAdminTargetsTenant_ReturnsTrue()
+    public void CanAccessTenant_WhenSystemProtectedUserTargetsTenant_ReturnsTrue()
     {
         var context = new DefaultHttpContext();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         context.User = new ClaimsPrincipal(
             new ClaimsIdentity(
                 new[]
                 {
-                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
-                    new Claim("admin", "true"),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                    new Claim("principal_type", "user"),
+                    new Claim("operational_user", "true"),
                 },
                 "Bearer"
             )
@@ -478,7 +488,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
         _httpContextAccessor.HttpContext.Returns(context);
 
         _permissionCache
-            .TryGetCachedIsSystemProtectedAdmin(adminId, out Arg.Any<bool>())
+            .TryGetCachedIsSystemProtectedUser(userId, out Arg.Any<bool>())
             .Returns(x =>
             {
                 x[1] = true;
@@ -500,13 +510,14 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
     {
         // Arrange: User has permission in Tenant A, but request targets Tenant B
         var context = new DefaultHttpContext();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var otherTenant = Guid.NewGuid();
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim("tenantId", _claimTenant.ToString()),
-            new Claim("admin", "true"),
+            new Claim("principal_type", "user"),
+            new Claim("operational_user", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
@@ -516,7 +527,7 @@ public sealed class CurrentUserServiceGuestTenantIsolationTests
             "venue.booking.create",
         };
         _permissionCache
-            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+            .TryGetCachedPermissions(userId, out Arg.Any<HashSet<string>>()!)
             .Returns(x =>
             {
                 x[1] = cachedPerms;

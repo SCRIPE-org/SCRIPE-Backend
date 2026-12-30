@@ -82,7 +82,7 @@ public partial class SamlClientService : ISamlClientService
         CreateRequestUrlAsync(
             providerId,
             ExternalAuthPurposes.Login,
-            linkAdminId: null,
+            linkUserId: null,
             linkTenantId: null,
             redirectUri,
             context: null,
@@ -92,19 +92,19 @@ public partial class SamlClientService : ISamlClientService
     /// <inheritdoc />
     public Task<Result<string>> CreateLinkRequestUrlAsync(
         Guid providerId,
-        Guid linkAdminId,
+        Guid linkUserId,
         Guid? linkTenantId,
         string? redirectUri = null,
         CancellationToken ct = default
     )
     {
-        if (linkAdminId == Guid.Empty)
+        if (linkUserId == Guid.Empty)
         {
             return Task.FromResult(
                 Result.Failure<string>(
                     Error.Validation(
                         "SAML_LINK_TARGET_REQUIRED",
-                        "A link target admin is required."
+                        "A link target user is required."
                     )
                 )
             );
@@ -113,7 +113,7 @@ public partial class SamlClientService : ISamlClientService
         return CreateRequestUrlAsync(
             providerId,
             ExternalAuthPurposes.Link,
-            linkAdminId,
+            linkUserId,
             linkTenantId,
             redirectUri,
             context: null,

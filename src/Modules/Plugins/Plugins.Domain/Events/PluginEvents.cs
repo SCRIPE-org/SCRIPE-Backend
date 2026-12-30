@@ -28,7 +28,7 @@ public record PluginUninstalledEvent(Guid InstallationId, Guid PluginDefinitionI
 /// </summary>
 public record PluginActivatedEvent(Guid InstallationId, Guid TenantId) : DomainEvent;
 
-/// <summary>Raised when a plugin installation is disabled by an admin.</summary>
+/// <summary>Raised when a plugin installation is disabled by a user.</summary>
 /// <param name="InstallationId">The plugin installation record ID.</param>
 /// <param name="TenantId">The tenant where the plugin was deactivated.</param>
 /// <summary>

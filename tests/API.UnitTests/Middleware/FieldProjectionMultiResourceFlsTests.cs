@@ -25,6 +25,81 @@ namespace API.UnitTests.Middleware;
 /// </summary>
 public sealed class FieldProjectionMultiResourceFlsTests
 {
+    [Theory]
+    [InlineData("compliance_dsr", "Resolution")]
+    [InlineData("ComplianceDsr", "Resolution")]
+    [InlineData("compliance_dsr", "StatusHistory.Notes")]
+    public async Task DsrReview_RedactsBothCopiesOfResolution(string resource, string field)
+    {
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+        context.SetEndpoint(
+            new Endpoint(
+                null,
+                new EndpointMetadataCollection(
+                    new ResourceAttribute("compliance_dsr"),
+                    new PermissionRequiredAttribute("compliance_dsr.view")
+                ),
+                "ComplianceDsr.GetDsrById"
+            )
+        );
+        var user = Substitute.For<ICurrentUser>();
+        user.RestrictedFields.Returns(
+            new Dictionary<string, List<string>>
+            {
+                [resource] = [field],
+                ["compliancedsr"] = ["subjectEmail"],
+            }
+        );
+        var middleware = new FieldProjectionMiddleware(
+            async ctx =>
+            {
+                ctx.Response.ContentType = "application/json";
+                await ctx.Response.WriteAsync(
+                    """{"subjectEmail":"hidden","resolution":"hidden","statusHistory":[{"notes":"hidden","changedByUserId":"reviewer"}],"requesterNotes":"visible"}"""
+                );
+            },
+            NullLogger<FieldProjectionMiddleware>.Instance,
+            Substitute.For<IHostEnvironment>()
+        );
+
+        await middleware.InvokeAsync(context, user);
+
+        context.Response.Body.Position = 0;
+        var body = await new StreamReader(context.Response.Body, Encoding.UTF8).ReadToEndAsync();
+        body.Should().NotContain("hidden");
+        body.Should().Contain("reviewer");
+        body.Should().Contain("visible");
+    }
+
+    [Fact]
+    public async Task Inventory_ProjectsBothNamesWithoutAffectingOtherResources()
+    {
+        var user = Substitute.For<ICurrentUser>();
+        user.RestrictedFields.Returns(
+            new Dictionary<string, List<string>>
+            {
+                ["compliance_data_inventory"] = ["DataCategory", "IsExportable"],
+                ["ComplianceDataInventory"] = ["IsAnonymizedOnErasure"],
+                ["compliance_dsr"] = ["SubjectEmail"],
+            }
+        );
+
+        var resolver = new Core.Application.Services.RestrictedFieldsResolver(user);
+        var fields = await resolver.GetRestrictedFieldsAsync("compliance_data_inventory");
+        fields
+            .SetEquals([
+                "DataCategory",
+                "Category",
+                "IsExportable",
+                "IsIncludedInExport",
+                "IsAnonymizedOnErasure",
+                "IsErasable",
+            ])
+            .Should()
+            .BeTrue();
+    }
+
     [Fact]
     public void ResolveAll_ReturnsEveryDistinctPermissionResource_WithoutDroppingRestrictions()
     {
@@ -85,7 +160,7 @@ public sealed class FieldProjectionMultiResourceFlsTests
         );
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.RestrictedFields.Returns(
             new Dictionary<string, List<string>>
             {

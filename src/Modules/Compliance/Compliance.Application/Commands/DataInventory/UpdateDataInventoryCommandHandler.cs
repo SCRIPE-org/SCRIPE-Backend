@@ -1,7 +1,10 @@
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
+using Core.Application.Behaviors;
 using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Application.Services;
 
 namespace Compliance.Application.Commands.DataInventory;
 
@@ -40,7 +43,7 @@ public sealed class UpdateDataInventoryCommandHandler(
                 );
             }
         }
-        else if (!currentUser.IsSuperAdmin)
+        else if (!currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 "Forbidden",
@@ -48,16 +51,47 @@ public sealed class UpdateDataInventoryCommandHandler(
             );
         }
 
-        item.ModuleName = request.ModuleName;
-        item.EntityName = request.EntityName;
-        item.FieldName = request.FieldName;
-        item.DataCategory = request.Category;
-        item.Description = request.Description;
-        item.IsAnonymizedOnErasure = request.IsErasable;
-        item.IsIncludedInExport = request.IsExportable;
-        item.LegalBasis = request.LegalBasis;
+        var fields = RestrictedFieldsResolver.Resolve(currentUser, request.RestrictableResource);
+        // Compare actual flag changes, including true to false, before mutating any field.
+        if (
+            FieldRestrictionWriteValidator.HasRestrictedWriteViolation(request, fields)
+            || (
+                request.IsErasable.HasValue
+                && fields.Contains(nameof(request.IsErasable))
+                && item.IsAnonymizedOnErasure != request.IsErasable
+            )
+            || (
+                request.IsExportable.HasValue
+                && fields.Contains(nameof(request.IsExportable))
+                && item.IsIncludedInExport != request.IsExportable
+            )
+        )
+        {
+            return Error.Forbidden(
+                ErrorCodes.FieldRestricted,
+                "Write access denied for restricted fields on compliance_data_inventory."
+            );
+        }
 
-        repository.Update(item);
+        // GetByIdAsync returns a tracked row. DbSet.Update would also write stale
+        // protected values if another editor changed them after this read.
+        if (!fields.Contains(nameof(request.ModuleName)))
+            item.ModuleName = request.ModuleName;
+        if (!fields.Contains(nameof(request.EntityName)))
+            item.EntityName = request.EntityName;
+        if (!fields.Contains(nameof(request.FieldName)))
+            item.FieldName = request.FieldName;
+        if (!fields.Contains(nameof(request.Category)))
+            item.DataCategory = request.Category;
+        if (!request.DescriptionOmitted && !fields.Contains(nameof(request.Description)))
+            item.Description = request.Description;
+        if (request.IsErasable is bool erase && !fields.Contains(nameof(request.IsErasable)))
+            item.IsAnonymizedOnErasure = erase;
+        if (request.IsExportable is bool export && !fields.Contains(nameof(request.IsExportable)))
+            item.IsIncludedInExport = export;
+        if (!fields.Contains(nameof(request.LegalBasis)))
+            item.LegalBasis = request.LegalBasis;
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

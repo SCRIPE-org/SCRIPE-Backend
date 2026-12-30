@@ -14,7 +14,7 @@ namespace Core.Application.Common;
 /// {
 ///   "statusCode": 404,
 ///   "errorCode": "ENTITY_NOT_FOUND",
-///   "message": "Admin not found" (en) / "المشرف غير موجود" (ar),
+///   "message": "User not found" (en) / "المشرف غير موجود" (ar),
 ///   "errors": null
 /// }
 /// </summary>

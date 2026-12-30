@@ -76,7 +76,7 @@ public class SettingsController : ControllerBase
     }
 
     /// <summary>
-    /// Searches active, tenant-scoped CRM assignees (users/admins and teams) with encrypted wire IDs.
+    /// Searches active, tenant-scoped CRM assignees (users and teams) with encrypted wire IDs.
     /// Enforces CRM PBAC inside the query handler across active CRM read/assign/followup permissions.
     /// </summary>
     [HttpGet("assignees")]
@@ -108,7 +108,7 @@ public class SettingsController : ControllerBase
             AutoConvertAmountsToBase: request.AutoConvertAmountsToBase,
             ShowDualCurrencyBadges: request.ShowDualCurrencyBadges,
             StageGateStrictness: request.StageGateStrictness,
-            RequireVerifiedPartyOnProposal: request.RequireVerifiedPartyOnProposal,
+            RequireVerifiedContactOnProposal: request.RequireVerifiedContactOnProposal,
             RequireCloseNotesOnWin: request.RequireCloseNotesOnWin,
             DefaultLeadSource: request.DefaultLeadSource,
             SlaLeadResponseHours: request.SlaLeadResponseHours,
@@ -121,7 +121,7 @@ public class SettingsController : ControllerBase
             EnableVenueAcademyCommercialHandoff: request.EnableVenueAcademyCommercialHandoff,
             AutoCreateWorkItemsOnStageMove: request.AutoCreateWorkItemsOnStageMove,
             DefaultCommunicationChannel: request.DefaultCommunicationChannel,
-            AutoSyncPartyKernelOnConvert: request.AutoSyncPartyKernelOnConvert,
+            AutoSyncContactsOnConvert: request.AutoSyncContactsOnConvert,
             CustomFieldsConfigJson: request.CustomFieldsConfigJson,
             ExpectedRowVersion: request.ExpectedRowVersion,
             DefaultDealViewMode: request.DefaultDealViewMode,

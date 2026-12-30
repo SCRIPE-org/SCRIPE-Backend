@@ -14,7 +14,7 @@ public sealed class CustomerAccountAttributionTests
         "/api/v1/customer-accounts/current"
     )]
     [InlineData(typeof(AuditService), "DetectModuleFromEndpoint", "/api/customer-accounts")]
-    [InlineData(typeof(AuditService), "DetectModuleFromEndpoint", "/api/v1/admins")]
+    [InlineData(typeof(AuditService), "DetectModuleFromEndpoint", "/api/v1/users")]
     [InlineData(typeof(AuditService), "DetectModuleFromEntityType", "CustomerAccount")]
     [InlineData(typeof(AuditService), "DetectModuleFromEntityType", "User")]
     [InlineData(

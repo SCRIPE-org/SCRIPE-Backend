@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// SQLite and MySQL trigger provisioning for guardian protection on roles and administrator assignments.
+/// SQLite and MySQL trigger provisioning for guardian protection on roles and operator assignments.
 /// </summary>
 public static partial class GuardianTriggerSeeder
 {
@@ -12,11 +12,11 @@ public static partial class GuardianTriggerSeeder
         // SQLite triggers
         await context.Database.ExecuteSqlRawAsync(
             @"
-DROP TRIGGER IF EXISTS TR_GUARDIAN_ADMIN_DELETE;
-CREATE TRIGGER TR_GUARDIAN_ADMIN_DELETE BEFORE DELETE ON Admins
+DROP TRIGGER IF EXISTS TR_GUARDIAN_USER_DELETE;
+CREATE TRIGGER TR_GUARDIAN_USER_DELETE BEFORE DELETE ON Users
 BEGIN
-    SELECT CASE WHEN OLD.IsProtected = 1 THEN RAISE(ABORT, 'GUARDIAN_ERROR: Cannot delete protected super admin') END;
-    SELECT CASE WHEN OLD.IsLastSuperAdminInTenant = 1 THEN RAISE(ABORT, 'GUARDIAN_ERROR: Cannot delete the last super admin in tenant') END;
+    SELECT CASE WHEN OLD.IsProtected = 1 THEN RAISE(ABORT, 'GUARDIAN_ERROR: Cannot delete protected super user') END;
+    SELECT CASE WHEN OLD.IsLastSuperUserInTenant = 1 THEN RAISE(ABORT, 'GUARDIAN_ERROR: Cannot delete the last super user in tenant') END;
 END;
 ",
             ct
@@ -28,7 +28,7 @@ DROP TRIGGER IF EXISTS TR_GUARDIAN_ROLE_DELETE;
 CREATE TRIGGER TR_GUARDIAN_ROLE_DELETE BEFORE DELETE ON Roles
 BEGIN
     SELECT CASE WHEN OLD.IsDeletable = 0 THEN RAISE(ABORT, 'GUARDIAN_ERROR: This role is marked as non-deletable') END;
-    SELECT CASE WHEN OLD.IsTenantSuperAdmin = 1 THEN RAISE(ABORT, 'GUARDIAN_ERROR: Cannot delete tenant super admin role') END;
+    SELECT CASE WHEN OLD.IsTenantSuperUser = 1 THEN RAISE(ABORT, 'GUARDIAN_ERROR: Cannot delete tenant super user role') END;
     SELECT CASE WHEN OLD.IsDefaultRole = 1 THEN RAISE(ABORT, 'GUARDIAN_ERROR: Cannot delete default role') END;
 END;
 ",
@@ -90,15 +90,15 @@ END;
         // MySQL/MariaDB triggers
         await context.Database.ExecuteSqlRawAsync(
             @"
-DROP TRIGGER IF EXISTS TR_GUARDIAN_ADMIN_DELETE;
-CREATE TRIGGER TR_GUARDIAN_ADMIN_DELETE BEFORE DELETE ON Admins
+DROP TRIGGER IF EXISTS TR_GUARDIAN_USER_DELETE;
+CREATE TRIGGER TR_GUARDIAN_USER_DELETE BEFORE DELETE ON Users
 FOR EACH ROW
 BEGIN
     IF OLD.IsProtected = 1 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'GUARDIAN_ERROR: Cannot delete protected super admin';
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'GUARDIAN_ERROR: Cannot delete protected super user';
     END IF;
-    IF OLD.IsLastSuperAdminInTenant = 1 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'GUARDIAN_ERROR: Cannot delete the last super admin in tenant';
+    IF OLD.IsLastSuperUserInTenant = 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'GUARDIAN_ERROR: Cannot delete the last super user in tenant';
     END IF;
 END;
 ",
@@ -114,8 +114,8 @@ BEGIN
     IF OLD.IsDeletable = 0 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'GUARDIAN_ERROR: This role is marked as non-deletable';
     END IF;
-    IF OLD.IsTenantSuperAdmin = 1 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'GUARDIAN_ERROR: Cannot delete tenant super admin role';
+    IF OLD.IsTenantSuperUser = 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'GUARDIAN_ERROR: Cannot delete tenant super user role';
     END IF;
     IF OLD.IsDefaultRole = 1 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'GUARDIAN_ERROR: Cannot delete default role';

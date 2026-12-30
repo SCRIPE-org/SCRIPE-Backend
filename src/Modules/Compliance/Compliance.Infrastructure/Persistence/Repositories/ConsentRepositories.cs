@@ -2,7 +2,9 @@
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Compliance.Infrastructure.Persistence;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Compliance.Infrastructure.Persistence.Repositories;
@@ -203,17 +205,24 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
         Guid purposeId,
         string currentVersion,
         CancellationToken ct = default
-    ) =>
-        await context
+    )
+    {
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.BackgroundJob,
+            "ConsentSnapshotRepository.GetSnapshotsWithStaleVersion"
+        );
+        return await context
             .Set<ConsentSnapshot>()
             .IgnoreQueryFilters()
             .Where(s =>
-                s.PurposeId == purposeId
+                !s.IsDeleted
+                && s.PurposeId == purposeId
                 && s.CurrentAction == ConsentAction.Granted
                 && s.ConsentVersion != currentVersion
                 && !s.RequiresReConsent
             )
             .ToListAsync(ct);
+    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ConsentPurposeSummaryItem>> GetPurposeSummaryAsync(

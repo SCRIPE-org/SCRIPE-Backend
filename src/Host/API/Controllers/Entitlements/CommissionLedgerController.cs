@@ -14,7 +14,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace API.Controllers;
 
 /// <summary>
-/// Admin-only controller for viewing the raw post-billing commission ledger entries.
+/// User-only controller for viewing the raw post-billing commission ledger entries.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -22,7 +22,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [API.Filters.Resource("commissions")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class CommissionLedgerController : ControllerBase
 {
@@ -35,7 +35,7 @@ public class CommissionLedgerController : ControllerBase
 
     /// <summary>
     /// Get paginated list of commission ledger entries.
-    /// Admin only.
+    /// User only.
     /// </summary>
     [HttpGet]
     [PermissionRequired("commissions.view")]

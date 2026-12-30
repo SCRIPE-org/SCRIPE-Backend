@@ -5,19 +5,19 @@ using Identity.Domain.Events;
 namespace Identity.Domain.Entities;
 
 /// <summary>
-/// Ad-hoc, auditable, time-bound access-scope grant for a specific admin and permission —
+/// Ad-hoc, auditable, time-bound access-scope grant for a specific user and permission —
 /// distinct from RolePermission.ScopeOverride (a static default applied to every holder of a
-/// role). ScopeGrant lets an admin be granted (or have revoked) a wider or narrower effective
+/// role). ScopeGrant lets a user be granted (or have revoked) a wider or narrower effective
 /// scope than their role default for a single permission, with a reason and expiry.
 /// Consulted by IDataScopeService.GetEffectiveScopeAsync as the highest-priority override,
 /// ahead of RolePermission.ScopeOverride and Permission.DefaultScope.
 /// </summary>
 public class ScopeGrant : AggregateRoot<Guid>
 {
-    /// <summary>Identifier of the administrator granted the permission scope override.</summary>
-    public Guid AdminId { get; set; }
+    /// <summary>Identifier of the operator granted the permission scope override.</summary>
+    public Guid UserId { get; set; }
 
-    /// <summary>Denormalized tenant identifier (mirrors grantee <see cref="Admin.TenantId"/>; null for platform-level admins) for direct Row-Level Security enforcement.</summary>
+    /// <summary>Denormalized tenant identifier (mirrors grantee <see cref="User.TenantId"/>; null for platform-level users) for direct Row-Level Security enforcement.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>Identifier of the permission whose effective scope is overridden.</summary>
@@ -35,7 +35,7 @@ public class ScopeGrant : AggregateRoot<Guid>
     public string? RecordScope { get; set; }
 
     /// <summary>
-    /// Optional provenance link to the <see cref="AdminDelegation"/> that produced this grant,
+    /// Optional provenance link to the <see cref="UserDelegation"/> that produced this grant,
     /// enabling cascading revocation and delegation ceiling enforcement.
     /// </summary>
     public Guid? DelegationId { get; set; }
@@ -50,8 +50,8 @@ public class ScopeGrant : AggregateRoot<Guid>
     /// <summary>Optional UTC expiration timestamp of the grant.</summary>
     public DateTime? ExpiresAt { get; set; }
 
-    /// <summary>Identifier of the administrator who created this grant.</summary>
-    public Guid GrantedByAdminId { get; set; }
+    /// <summary>Identifier of the operator who created this grant.</summary>
+    public Guid GrantedByUserId { get; set; }
 
     /// <summary>Whether the grant has been revoked.</summary>
     public bool IsRevoked { get; set; }
@@ -59,12 +59,12 @@ public class ScopeGrant : AggregateRoot<Guid>
     /// <summary>UTC timestamp when the grant was revoked, if revoked.</summary>
     public DateTime? RevokedAt { get; set; }
 
-    /// <summary>Identifier of the administrator who revoked this grant, if revoked.</summary>
-    public Guid? RevokedByAdminId { get; set; }
+    /// <summary>Identifier of the operator who revoked this grant, if revoked.</summary>
+    public Guid? RevokedByUserId { get; set; }
 
     // Navigation
-    /// <summary>Navigation property to the grantee administrator.</summary>
-    public virtual Admin Admin { get; set; } = null!;
+    /// <summary>Navigation property to the grantee operator.</summary>
+    public virtual global::Identity.Domain.Entities.User User { get; set; } = null!;
 
     /// <summary>Navigation property to the overridden permission.</summary>
     public virtual Permission Permission { get; set; } = null!;
@@ -76,10 +76,10 @@ public class ScopeGrant : AggregateRoot<Guid>
     {
         AddDomainEvent(
             new ScopedAccessGrantedEvent(
-                AdminId: AdminId,
+                UserId: UserId,
                 PermissionId: PermissionId,
                 Scope: Scope,
-                GrantedByAdminId: GrantedByAdminId,
+                GrantedByUserId: GrantedByUserId,
                 ExpiresAt: ExpiresAt,
                 TenantId: TenantId
             )
@@ -89,19 +89,19 @@ public class ScopeGrant : AggregateRoot<Guid>
     /// <summary>
     /// Marks the grant as revoked and enqueues the durable outbox revocation event in the same transaction.
     /// </summary>
-    public void Revoke(Guid revokedByAdminId, DateTime revokedAtUtc)
+    public void Revoke(Guid revokedByUserId, DateTime revokedAtUtc)
     {
         if (IsRevoked)
             return;
 
         IsRevoked = true;
         RevokedAt = revokedAtUtc;
-        RevokedByAdminId = revokedByAdminId;
+        RevokedByUserId = revokedByUserId;
         AddDomainEvent(
             new ScopedAccessRevokedEvent(
-                AdminId: AdminId,
+                UserId: UserId,
                 PermissionId: PermissionId,
-                RevokedByAdminId: revokedByAdminId,
+                RevokedByUserId: revokedByUserId,
                 TenantId: TenantId
             )
         );

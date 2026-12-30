@@ -15,7 +15,7 @@ public sealed class GetOidcProfileClaimsQueryHandler
     : IRequestHandler<GetOidcProfileClaimsQuery, Result<OidcProfileDto>>
 {
     private readonly ICustomerAccountRepository _customerAccountRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ILocalizer _l;
     private readonly ITenantRepository? _tenantRepository;
     private readonly IRlsElevationScope? _rlsElevation;
@@ -23,21 +23,21 @@ public sealed class GetOidcProfileClaimsQueryHandler
     /// <summary>
     /// Initializes a new instance of <see cref="GetOidcProfileClaimsQueryHandler"/>.
     /// </summary>
-    /// <param name="customerAccountRepository">Repository for retrieving user account details.</param>
-    /// <param name="adminRepository">Repository for querying administrator accounts and workspace memberships.</param>
+    /// <param name="customerAccountRepository">Repository for retrieving customer account details.</param>
+    /// <param name="userRepository">Repository for querying operator accounts and workspace memberships.</param>
     /// <param name="localizer">Service for resolving localized messages.</param>
     /// <param name="tenantRepository">Optional repository for tenant active-state verification.</param>
     /// <param name="rlsElevation">Optional RLS elevation scope for OIDC/SAML subject claim lookup.</param>
     public GetOidcProfileClaimsQueryHandler(
         ICustomerAccountRepository customerAccountRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         ILocalizer localizer,
         ITenantRepository? tenantRepository = null,
         IRlsElevationScope? rlsElevation = null
     )
     {
         _customerAccountRepository = customerAccountRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _l = localizer;
         _tenantRepository = tenantRepository;
         _rlsElevation = rlsElevation;
@@ -65,30 +65,30 @@ public sealed class GetOidcProfileClaimsQueryHandler
         string? phoneNumber = null;
         bool isEmailVerified = true;
 
-        if (request.IsAdmin)
+        if (request.IsOperationalUser)
         {
-            var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(
+            var operationalUser = await _userRepository.GetByIdIgnoreFiltersAsync(
                 request.UserId,
                 cancellationToken
             );
             if (
-                admin is null
-                || !admin.IsActive
-                || admin.IsDeleted
-                || !admin.IsAccountActivated
-                || (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+                operationalUser is null
+                || !operationalUser.IsActive
+                || operationalUser.IsDeleted
+                || !operationalUser.IsAccountActivated
+                || (operationalUser.LockoutEnd.HasValue && operationalUser.LockoutEnd > DateTime.UtcNow)
             )
             {
                 return Error.Problem(
-                    _l["auth.accountDeactivated"] ?? "Admin user not found or inactive"
+                    _l["auth.accountDeactivated"] ?? "Operational user not found or inactive"
                 );
             }
 
             if (
-                admin.TenantId.HasValue
+                operationalUser.TenantId.HasValue
                 && _tenantRepository is not null
                 && !await _tenantRepository.IsActiveTenantAsync(
-                    admin.TenantId.Value,
+                    operationalUser.TenantId.Value,
                     cancellationToken
                 )
             )
@@ -98,34 +98,34 @@ public sealed class GetOidcProfileClaimsQueryHandler
                 );
             }
 
-            email = admin.Email;
-            firstName = admin.FirstName;
-            lastName = admin.LastName;
-            picture = admin.ProfileImageUrl;
-            // Admins are assumed email-verified in this system
+            email = operationalUser.Email;
+            firstName = operationalUser.FirstName;
+            lastName = operationalUser.LastName;
+            picture = operationalUser.ProfileImageUrl;
+            // Users are assumed email-verified in this system
             isEmailVerified = true;
-            phoneNumber = admin.PhoneNumber;
+            phoneNumber = operationalUser.PhoneNumber;
         }
         else
         {
-            var user = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(
+            var customerAccount = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(
                 request.UserId,
                 cancellationToken
             );
             if (
-                user is null
-                || !user.IsActive
-                || user.IsDeleted
-                || !user.IsAccountActivated
-                || (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+                customerAccount is null
+                || !customerAccount.IsActive
+                || customerAccount.IsDeleted
+                || !customerAccount.IsAccountActivated
+                || (customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow)
             )
             {
-                return Error.Problem(_l["auth.accountDeactivated"] ?? "User not found or inactive");
+                return Error.Problem(_l["auth.accountDeactivated"] ?? "Customer account not found or inactive");
             }
 
             if (
                 _tenantRepository is not null
-                && !await _tenantRepository.IsActiveTenantAsync(user.TenantId, cancellationToken)
+                && !await _tenantRepository.IsActiveTenantAsync(customerAccount.TenantId, cancellationToken)
             )
             {
                 return Error.Problem(
@@ -133,12 +133,12 @@ public sealed class GetOidcProfileClaimsQueryHandler
                 );
             }
 
-            email = user.Email;
-            firstName = user.FirstName;
-            lastName = user.LastName;
-            picture = user.ImagePath;
-            phoneNumber = user.PhoneNumber;
-            isEmailVerified = user.IsEmailVerified;
+            email = customerAccount.Email;
+            firstName = customerAccount.FirstName;
+            lastName = customerAccount.LastName;
+            picture = customerAccount.ImagePath;
+            phoneNumber = customerAccount.PhoneNumber;
+            isEmailVerified = customerAccount.IsEmailVerified;
         }
 
         return new OidcProfileDto(

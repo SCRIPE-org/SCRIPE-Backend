@@ -13,7 +13,7 @@ namespace OrganizationCore.Application.Commands;
 
 /// <summary>
 /// Handles <see cref="UpsertTeamMemberCommand"/> with tenant isolation, branch operational scope,
-/// cross-tenant administrator verification, temporal window checks, and self-lead escalation guards.
+/// cross-tenant user verification, temporal window checks, and self-lead escalation guards.
 /// </summary>
 public sealed class UpsertTeamMemberCommandHandler
     : IRequestHandler<UpsertTeamMemberCommand, Result<string>>
@@ -23,7 +23,7 @@ public sealed class UpsertTeamMemberCommandHandler
     private readonly IOrganizationCoreUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminReader? _adminReader;
+    private readonly IUserReader? _userReader;
     private readonly IDepartmentRepository? _departmentRepository;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
     private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
@@ -35,7 +35,7 @@ public sealed class UpsertTeamMemberCommandHandler
         IOrganizationCoreUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        IAdminReader? adminReader = null,
+        IUserReader? userReader = null,
         IDepartmentRepository? departmentRepository = null,
         IOperationalScopeAccessResolver? scopeResolver = null,
         IOperationalScopeCacheStampService? scopeCacheStamp = null,
@@ -47,7 +47,7 @@ public sealed class UpsertTeamMemberCommandHandler
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
-        _adminReader = adminReader;
+        _userReader = userReader;
         _departmentRepository = departmentRepository;
         _scopeResolver = scopeResolver;
         _scopeCacheStamp = scopeCacheStamp;
@@ -57,10 +57,10 @@ public sealed class UpsertTeamMemberCommandHandler
     public async Task<Result<string>> Handle(UpsertTeamMemberCommand request, CancellationToken ct)
     {
         var teamId = GetTeamMembersQueryHandler.ResolveGuid(request.TeamId, _idEncryption);
-        var adminId = GetTeamMembersQueryHandler.ResolveGuid(request.AdminId, _idEncryption);
-        if (!teamId.HasValue || !adminId.HasValue)
+        var userId = GetTeamMembersQueryHandler.ResolveGuid(request.UserId, _idEncryption);
+        if (!teamId.HasValue || !userId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidId, "Invalid team or admin identifier.");
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid team or user identifier.");
         }
 
         Guid? staffId = null;
@@ -108,18 +108,18 @@ public sealed class UpsertTeamMemberCommandHandler
             }
         }
 
-        if (_adminReader is not null)
+        if (_userReader is not null)
         {
-            var adminResult = await _adminReader.GetByIdAsync(
+            var userResult = await _userReader.GetByIdAsync(
                 team.TenantId.Value,
-                adminId.Value,
+                userId.Value,
                 ct
             );
-            if (!adminResult.IsSuccess)
+            if (!userResult.IsSuccess)
             {
                 return Error.NotFound(
                     ErrorCodes.NotFound,
-                    "Target administrator was not found in this tenant."
+                    "Target user was not found in this tenant."
                 );
             }
         }
@@ -127,8 +127,8 @@ public sealed class UpsertTeamMemberCommandHandler
         if (
             request.IsLead
             && _currentUser.Id.HasValue
-            && adminId.Value == _currentUser.Id.Value
-            && !_currentUser.IsSystemProtectedAdmin
+            && userId.Value == _currentUser.Id.Value
+            && !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("teams.manage")
         )
         {
@@ -138,11 +138,7 @@ public sealed class UpsertTeamMemberCommandHandler
             );
         }
 
-        var existing = await _membershipRepository.GetByTeamAndAdminAsync(
-            team.Id,
-            adminId.Value,
-            ct
-        );
+        var existing = await _membershipRepository.GetByTeamAndUserAsync(team.Id, userId.Value, ct);
 
         var effectiveValidFrom = request.ValidFromUtc ?? existing?.ValidFromUtc ?? DateTime.UtcNow;
         if (request.ValidToUtc.HasValue && request.ValidToUtc.Value <= effectiveValidFrom)
@@ -166,7 +162,7 @@ public sealed class UpsertTeamMemberCommandHandler
             await _unitOfWork.SaveChangesAsync(ct);
             await TeamMembershipStampHelper.TryBumpOperationalScopeStampAsync(
                 _scopeCacheStamp,
-                adminId.Value,
+                userId.Value,
                 team.TenantId.Value,
                 _logger
             );
@@ -179,7 +175,7 @@ public sealed class UpsertTeamMemberCommandHandler
             Id = Guid.NewGuid(),
             TenantId = team.TenantId.Value,
             TeamId = team.Id,
-            AdminId = adminId.Value,
+            UserId = userId.Value,
             StaffMemberId = staffId,
             IsLead = request.IsLead,
             ValidFromUtc = effectiveValidFrom,
@@ -191,7 +187,7 @@ public sealed class UpsertTeamMemberCommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
         await TeamMembershipStampHelper.TryBumpOperationalScopeStampAsync(
             _scopeCacheStamp,
-            adminId.Value,
+            userId.Value,
             team.TenantId.Value,
             _logger
         );

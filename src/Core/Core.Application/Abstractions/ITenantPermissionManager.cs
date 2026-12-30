@@ -21,27 +21,27 @@ public interface ITenantPermissionManager
     /// <param name="tenantId">The tenant to update</param>
     /// <param name="enabledModules">List of enabled module names (e.g., ["Identity", "Communication"])</param>
     /// <param name="effectiveFeatures">Full effective features dictionary (key→value) for feature-level filtering</param>
-    /// <param name="assignedByAdminId">Who is performing this action</param>
+    /// <param name="assignedByUserId">Who is performing this action</param>
     /// <param name="ct">Cancellation token</param>
     /// <returns>Number of permissions added/removed</returns>
     Task<(int Added, int Removed)> SyncPermissionsForModulesAsync(
         Guid tenantId,
         IEnumerable<string> enabledModules,
         IReadOnlyDictionary<string, string> effectiveFeatures,
-        Guid assignedByAdminId,
+        Guid assignedByUserId,
         CancellationToken ct = default
     );
 
     /// <summary>
     /// Process bundle expansion results: grant and deny permission codes for a tenant.
-    /// Codes are dot-separated (e.g. "admins.view"), wildcards supported (e.g. "admins.*").
+    /// Codes are dot-separated (e.g. "users.view"), wildcards supported (e.g. "users.*").
     /// Identity resolves codes to Permission IDs. Deny always trumps grant.
     /// </summary>
     Task<(int Added, int Removed)> SyncBundlePermissionsAsync(
         Guid tenantId,
         IReadOnlySet<string> grantCodes,
         IReadOnlySet<string> denyCodes,
-        Guid assignedByAdminId,
+        Guid assignedByUserId,
         CancellationToken ct = default
     );
 }

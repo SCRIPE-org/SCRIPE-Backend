@@ -75,15 +75,15 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             );
 
         // â”€â”€â”€ Scope logic â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        // Super Admin with no tenant â†’ System scope (TenantId = null)
-        // Admin with tenant â†’ Tenant scope
-        // Non-admin without tenant â†’ blocked
+        // Super User with no tenant â†’ System scope (TenantId = null)
+        // User with tenant â†’ Tenant scope
+        // Non-user without tenant â†’ blocked
         Guid? resolvedTenantId = ResolveEffectiveTenantId(_currentUser);
-        if (resolvedTenantId is null && !_currentUser.IsSystemProtectedAdmin)
+        if (resolvedTenantId is null && !_currentUser.IsSystemProtectedUser)
             return Result.Failure<WebhookSubscriptionResponse>(
                 Error.Forbidden(
                     "Webhook.Unauthorized",
-                    "You must be a system protected admin or belong to a tenant to create webhooks."
+                    "You must be a system protected user or belong to a tenant to create webhooks."
                 )
             );
 
@@ -105,7 +105,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             return Result.Failure<WebhookSubscriptionResponse>(
                 Error.Validation(
                     "Webhook.InvalidScope",
-                    "System admins can only create platform or all-tenants webhooks."
+                    "System users can only create platform or all-tenants webhooks."
                 )
             );
 
@@ -117,7 +117,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             return Result.Failure<WebhookSubscriptionResponse>(
                 Error.Validation(
                     "Webhook.InvalidScope",
-                    "Tenant admins can only create tenant-scoped webhooks."
+                    "Tenant users can only create tenant-scoped webhooks."
                 )
             );
 
@@ -248,7 +248,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
 
     /// <summary>
     /// Verifies the current user has access to the given subscription.
-    /// System protected admin can access all; tenant admins only their own.
+    /// System protected user can access all; tenant users only their own.
     /// </summary>
     internal static Guid? ResolveEffectiveTenantId(ICurrentUser currentUser) =>
         currentUser.ContextTenantId ?? currentUser.EffectiveTenantId ?? currentUser.TenantId;
@@ -256,12 +256,12 @@ public sealed class CreateWebhookSubscriptionCommandHandler
     internal static bool HasTenantAccess(ICurrentUser currentUser, WebhookSubscription sub)
     {
         Guid? effectiveTenantId = ResolveEffectiveTenantId(currentUser);
-        if (currentUser.IsSystemProtectedAdmin)
+        if (currentUser.IsSystemProtectedUser)
         {
             return !effectiveTenantId.HasValue || sub.TenantId == effectiveTenantId.Value;
         }
 
-        // Reject tenantless non-protected admins even when sub.TenantId is null (prevents null == null IDOR).
+        // Reject tenantless non-protected users even when sub.TenantId is null (prevents null == null IDOR).
         return effectiveTenantId.HasValue && sub.TenantId == effectiveTenantId.Value;
     }
 }

@@ -76,7 +76,7 @@ public sealed class MembershipAndFeatureAuthorizationTests
 
     private static AuthorizationHandlerContext CreatePermissionContext(
         string permission,
-        Guid adminId,
+        Guid userId,
         Guid? claimTenantId,
         HttpContext httpContext,
         bool isPat = false,
@@ -85,8 +85,9 @@ public sealed class MembershipAndFeatureAuthorizationTests
     {
         var claims = new List<Claim>
         {
-            new("admin", "true"),
-            new(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new("principal_type", "user"),
+            new("operational_user", "true"),
+            new(ClaimTypes.NameIdentifier, userId.ToString()),
         };
         if (claimTenantId.HasValue)
             claims.Add(new("tenantId", claimTenantId.Value.ToString()));
@@ -114,12 +115,12 @@ public sealed class MembershipAndFeatureAuthorizationTests
     [Fact]
     public async Task PermissionAuthorizationHandler_MembershipMode_EvaluatesTargetPermissionsBidirectionally()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
-        permCache.GetIsSystemProtectedAdminAsync(adminId).Returns(false);
+        var permCache = Substitute.For<IUserPermissionCache>();
+        permCache.GetIsSystemProtectedUserAsync(userId).Returns(false);
         permCache.GetPlatformOnlyPermissionCodesAsync().Returns([]);
 
         var featureChecker = Substitute.For<IFeatureChecker>();
@@ -134,8 +135,8 @@ public sealed class MembershipAndFeatureAuthorizationTests
             ),
         ]);
 
-        // Case A: Home = false (admin holds crm.leads.delete only in home cache), Target = true (crm.leads.view only in membership)
-        permCache.GetPermissionsAsync(adminId).Returns(["crm.leads.delete"]);
+        // Case A: Home = false (user holds crm.leads.delete only in home cache), Target = true (crm.leads.view only in membership)
+        permCache.GetPermissionsAsync(userId).Returns(["crm.leads.delete"]);
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsMembershipContext.Returns(true);
@@ -167,7 +168,7 @@ public sealed class MembershipAndFeatureAuthorizationTests
 
         var allowCtx = CreatePermissionContext(
             "crm.leads.view",
-            adminId,
+            userId,
             homeTenantId,
             httpContext
         );
@@ -176,7 +177,7 @@ public sealed class MembershipAndFeatureAuthorizationTests
 
         var denyCtx = CreatePermissionContext(
             "crm.leads.delete",
-            adminId,
+            userId,
             homeTenantId,
             httpContext
         );
@@ -187,12 +188,12 @@ public sealed class MembershipAndFeatureAuthorizationTests
     [Fact]
     public async Task PermissionAuthorizationHandler_PersonalAccessTokenInMembershipMode_IntersectsPatScope()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
-        permCache.GetIsSystemProtectedAdminAsync(adminId).Returns(false);
+        var permCache = Substitute.For<IUserPermissionCache>();
+        permCache.GetIsSystemProtectedUserAsync(userId).Returns(false);
         permCache.GetPlatformOnlyPermissionCodesAsync().Returns([]);
 
         var featureChecker = Substitute.For<IFeatureChecker>();
@@ -243,7 +244,7 @@ public sealed class MembershipAndFeatureAuthorizationTests
 
         var allowed = CreatePermissionContext(
             "crm.leads.view",
-            adminId,
+            userId,
             homeTenantId,
             httpContext,
             isPat: true,
@@ -254,7 +255,7 @@ public sealed class MembershipAndFeatureAuthorizationTests
 
         var outsidePat = CreatePermissionContext(
             "crm.deals.delete",
-            adminId,
+            userId,
             homeTenantId,
             httpContext,
             isPat: true,
@@ -267,11 +268,11 @@ public sealed class MembershipAndFeatureAuthorizationTests
     [Fact]
     public async Task PermissionAuthorizationHandler_MembershipMode_AlwaysRefusesPlatformOnlyEvenWithoutTenantClaim()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
-        permCache.GetIsSystemProtectedAdminAsync(adminId).Returns(false);
+        var permCache = Substitute.For<IUserPermissionCache>();
+        permCache.GetIsSystemProtectedUserAsync(userId).Returns(false);
         permCache.GetPlatformOnlyPermissionCodesAsync().Returns(["billing.manage"]);
 
         var catalog = new PermissionCatalogCache([
@@ -316,7 +317,7 @@ public sealed class MembershipAndFeatureAuthorizationTests
 
         var ctx = CreatePermissionContext(
             "billing.manage",
-            adminId,
+            userId,
             claimTenantId: null,
             httpContext
         );
@@ -328,14 +329,14 @@ public sealed class MembershipAndFeatureAuthorizationTests
     [Fact]
     public async Task PermissionAuthorizationHandler_EnforcesLiveFeatureChecker_WithHostAndGlobalExemptions()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
-        permCache.GetIsSystemProtectedAdminAsync(adminId).Returns(false);
+        var permCache = Substitute.For<IUserPermissionCache>();
+        permCache.GetIsSystemProtectedUserAsync(userId).Returns(false);
         permCache
-            .GetPermissionsAsync(adminId)
+            .GetPermissionsAsync(userId)
             .Returns(["crm.leads.view", "profile.view", "identity_providers.manage"]);
         permCache.GetPlatformOnlyPermissionCodesAsync().Returns([]);
 
@@ -379,10 +380,10 @@ public sealed class MembershipAndFeatureAuthorizationTests
             accessor
         );
 
-        // Disabled feature refuses tenant admin even if permission is cached
+        // Disabled feature refuses tenant user even if permission is cached
         var disabledTenantCtx = CreatePermissionContext(
             "crm.leads.view",
-            adminId,
+            userId,
             homeTenantId,
             httpContext
         );
@@ -395,7 +396,7 @@ public sealed class MembershipAndFeatureAuthorizationTests
             TenantContextRequestItemKeys.DrillDownMode;
         var disabledDrillDownCtx = CreatePermissionContext(
             "crm.leads.view",
-            adminId,
+            userId,
             null,
             httpContext
         );
@@ -403,31 +404,31 @@ public sealed class MembershipAndFeatureAuthorizationTests
         disabledDrillDownCtx.HasSucceeded.Should().BeFalse();
 
         // Globally available permission passes even when features are false
-        var globalCtx = CreatePermissionContext("profile.view", adminId, homeTenantId, httpContext);
+        var globalCtx = CreatePermissionContext("profile.view", userId, homeTenantId, httpContext);
         await ((IAuthorizationHandler)handler).HandleAsync(globalCtx);
         globalCtx.HasSucceeded.Should().BeTrue();
 
-        // Host admin (ClaimTenantId == null, !Membership, !PAT) managing Identity.IdentityProviders succeeds even during target context
+        // Host user (ClaimTenantId == null, !Membership, !PAT) managing Identity.IdentityProviders succeeds even during target context
         var hostIdpCtx = CreatePermissionContext(
             "identity_providers.manage",
-            adminId,
+            userId,
             null,
             httpContext
         );
         await ((IAuthorizationHandler)handler).HandleAsync(hostIdpCtx);
         hostIdpCtx.HasSucceeded.Should().BeTrue();
 
-        // [PlatformAdminOnly] endpoint metadata bypasses tenant feature gating
+        // [PlatformUserOnly] endpoint metadata bypasses tenant feature gating
         httpContext.SetEndpoint(
             new Endpoint(
                 _ => Task.CompletedTask,
-                new EndpointMetadataCollection(new PlatformAdminOnlyAttribute()),
+                new EndpointMetadataCollection(new PlatformUserOnlyAttribute()),
                 "platform-endpoint"
             )
         );
         var platformEndpointCtx = CreatePermissionContext(
             "crm.leads.view",
-            adminId,
+            userId,
             null,
             httpContext
         );
@@ -436,7 +437,7 @@ public sealed class MembershipAndFeatureAuthorizationTests
     }
 
     [Fact]
-    public async Task DynamicPermissionPolicyProvider_PlatformAdminPolicy_RejectsMembershipAndAllowsDrillDownAndHost()
+    public async Task DynamicPermissionPolicyProvider_PlatformUserPolicy_RejectsMembershipAndAllowsDrillDownAndHost()
     {
         var membershipCurrentUser = Substitute.For<ICurrentUser>();
         membershipCurrentUser.IsMembershipContext.Returns(true);
@@ -450,12 +451,16 @@ public sealed class MembershipAndFeatureAuthorizationTests
             .BuildServiceProvider();
 
         var provider = services.GetRequiredService<IAuthorizationPolicyProvider>();
-        var policy = await provider.GetPolicyAsync("PlatformAdminPolicy");
+        var policy = await provider.GetPolicyAsync("PlatformUserPolicy");
         policy.Should().NotBeNull();
 
         var hostPrincipal = new ClaimsPrincipal(
             new ClaimsIdentity(
-                [new("admin", "true"), new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString())],
+                [
+                    new("principal_type", "user"),
+                    new("operational_user", "true"),
+                    new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+                ],
                 "Bearer"
             )
         );
@@ -514,7 +519,7 @@ public sealed class MembershipAndFeatureAuthorizationTests
     }
 
     [Fact]
-    public async Task FeatureCheckBehavior_EnforcesNullTenantBypassAndAdminDrillDownPlatformFeatures()
+    public async Task FeatureCheckBehavior_EnforcesNullTenantBypassAndUserDrillDownPlatformFeatures()
     {
         var featureChecker = Substitute.For<IFeatureChecker>();
         var localizer = Substitute.For<ILocalizer>();
@@ -532,14 +537,14 @@ public sealed class MembershipAndFeatureAuthorizationTests
             )
             .Returns(false);
 
-        // Tenant admin (non-null TenantId) with IsSystemProtectedAdmin cannot bypass feature gate
+        // Tenant user (non-null TenantId) with IsSystemProtectedUser cannot bypass feature gate
         var tenantProtectedUser = Substitute.For<ICurrentUser>();
         tenantProtectedUser.TenantId.Returns(targetTenantId);
         tenantProtectedUser.ClaimTenantId.Returns(targetTenantId);
-        tenantProtectedUser.IsSystemProtectedAdmin.Returns(true);
-        tenantProtectedUser.IsSuperAdmin.Returns(false);
+        tenantProtectedUser.IsSystemProtectedUser.Returns(true);
+        tenantProtectedUser.IsSuperUser.Returns(false);
         tenantProtectedUser.IsAuthenticated.Returns(true);
-        tenantProtectedUser.IsAdmin.Returns(true);
+        tenantProtectedUser.IsOperationalUser.Returns(true);
 
         var behavior = new FeatureCheckBehavior<MockFeatureRequest, Result>(
             featureChecker,
@@ -553,14 +558,14 @@ public sealed class MembershipAndFeatureAuthorizationTests
         );
         tenantResult.IsFailure.Should().BeTrue();
 
-        // Platform admin (ClaimTenantId == null, !IsMembershipContext, IsAdmin == true) drilling down
+        // Platform user (ClaimTenantId == null, !IsMembershipContext, IsOperationalUser == true) drilling down
         // bypasses only Identity.IdentityProviders* while still failing on CRM.Enabled
         var platformDrillDownUser = Substitute.For<ICurrentUser>();
         platformDrillDownUser.TenantId.Returns(targetTenantId);
         platformDrillDownUser.ClaimTenantId.Returns((Guid?)null);
         platformDrillDownUser.IsMembershipContext.Returns(false);
         platformDrillDownUser.IsAuthenticated.Returns(true);
-        platformDrillDownUser.IsAdmin.Returns(true);
+        platformDrillDownUser.IsOperationalUser.Returns(true);
 
         var drillBehavior = new FeatureCheckBehavior<MockFeatureRequest, Result>(
             featureChecker,
@@ -586,7 +591,7 @@ public sealed class MembershipAndFeatureAuthorizationTests
             .IsFailure.Should()
             .BeTrue();
 
-        // Integrations.Enabled is gated when Platform Admin targets a tenant via X-Tenant-Context
+        // Integrations.Enabled is gated when Platform User targets a tenant via X-Tenant-Context
         featureChecker
             .IsEnabledAsync(targetTenantId, "Integrations.Enabled", Arg.Any<CancellationToken>())
             .Returns(false);
@@ -600,16 +605,16 @@ public sealed class MembershipAndFeatureAuthorizationTests
             .IsFailure.Should()
             .BeTrue();
 
-        // Integrations.Enabled bypasses when the same Platform Admin operates without a tenant context
-        var tenantlessAdmin = Substitute.For<ICurrentUser>();
-        tenantlessAdmin.TenantId.Returns((Guid?)null);
-        tenantlessAdmin.ClaimTenantId.Returns((Guid?)null);
-        tenantlessAdmin.IsMembershipContext.Returns(false);
-        tenantlessAdmin.IsAuthenticated.Returns(true);
-        tenantlessAdmin.IsAdmin.Returns(true);
+        // Integrations.Enabled bypasses when the same Platform User operates without a tenant context
+        var tenantlessUser = Substitute.For<ICurrentUser>();
+        tenantlessUser.TenantId.Returns((Guid?)null);
+        tenantlessUser.ClaimTenantId.Returns((Guid?)null);
+        tenantlessUser.IsMembershipContext.Returns(false);
+        tenantlessUser.IsAuthenticated.Returns(true);
+        tenantlessUser.IsOperationalUser.Returns(true);
         var platformBehavior = new FeatureCheckBehavior<MockFeatureRequest, Result>(
             featureChecker,
-            tenantlessAdmin,
+            tenantlessUser,
             localizer
         );
         (

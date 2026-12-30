@@ -28,8 +28,8 @@ public sealed class UatRemediationRegressionTests
         user.IsAuthenticated.Returns(true);
         user.TenantId.Returns(TenantId);
         user.EffectiveTenantId.Returns(TenantId);
-        user.IsSuperAdmin.Returns(true);
-        user.IsSystemProtectedAdmin.Returns(true);
+        user.IsSuperUser.Returns(true);
+        user.IsSystemProtectedUser.Returns(true);
         user.IsPersonalAccessToken.Returns(false);
         user.CanAccessTenant(TenantId).Returns(true);
         return user;
@@ -311,7 +311,7 @@ public sealed class UatRemediationRegressionTests
         var svc = new StaffMemberCreationService(
             repo,
             CreatePassthroughEncryption(),
-            Substitute.For<IAdminReader>(),
+            Substitute.For<IUserReader>(),
             Substitute.For<ICustomerAccountReader>(),
             Substitute.For<IBranchReader>(),
             Substitute.For<IDepartmentReader>(),

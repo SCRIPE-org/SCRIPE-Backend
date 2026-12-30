@@ -104,13 +104,13 @@ public sealed class RevokeSubscriptionCommandHandler
         subscription.IsActive = false; // G2: mark inactive on revoke
         subscription.EndDate = DateTime.UtcNow;
 
-        // B5: Track full refund by default on admin revocation (for revenue reporting)
+        // B5: Track full refund by default on user revocation (for revenue reporting)
         subscription.RefundType = RefundType.Full;
         subscription.RefundedAt = DateTime.UtcNow;
-        subscription.RefundReason = "Admin revocation";
+        subscription.RefundReason = "User revocation";
         subscription.RefundAmount = subscription.TotalAmount;
 
-        // Add-on revocation keeps the tenant's active Base subscription, overrides, and admins intact.
+        // Add-on revocation keeps the tenant's active Base subscription, overrides, and users intact.
         if (subscription.Type == SubscriptionType.AddOn)
         {
             await _unitOfWork.SaveChangesAsync(ct);
@@ -172,7 +172,7 @@ public sealed class RevokeSubscriptionCommandHandler
         // Invalidate feature cache for the tenant
         _featureCache.InvalidateTenant(subscription.TenantId);
 
-        // Publish cancel event to deactivate admins
+        // Publish cancel event to deactivate users
         await _publisher.Publish(
             new DomainEventNotification<SubscriptionCanceledEvent>(
                 new SubscriptionCanceledEvent(TenantId: subscription.TenantId, Reason: "Revoked")

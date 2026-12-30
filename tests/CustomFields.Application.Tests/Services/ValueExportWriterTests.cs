@@ -51,7 +51,7 @@ public sealed class ValueExportWriterTests
             rows,
             entityTypeKey: "hrms.staff-member",
             locale: "en",
-            actorDisplay: "test-admin",
+            actorDisplay: "test-user",
             format: CoreDocumentFormat.Xlsx
         );
         var rendered = await _renderer.RenderReportAsync(

@@ -41,13 +41,13 @@ internal static partial class IdentityDataExchangeHelpers
         "LastTwoFactorCodeUsed",
         "LastTwoFactorCodeUsedAt",
         "MustChangePassword",
-        "IsSuperAdmin",
+        "IsSuperUser",
         "IsProtected",
         "IsSystem",
-        "IsSystemProtectedAdmin",
-        "IsLastSuperAdminInTenant",
+        "IsSystemProtectedUser",
+        "IsLastSuperUserInTenant",
         "IsProcessingRestricted",
-        "AdminSettingsJson",
+        "UserSettingsJson",
         "Providers",
         "TenantId",
         "IsDeleted",
@@ -173,9 +173,9 @@ internal static partial class IdentityDataExchangeHelpers
     }
 
     /// <summary>
-    /// Ensures an admin username carries the required <c>{tenantCode}_</c> prefix.
+    /// Ensures an operational username carries the required <c>{tenantCode}_</c> prefix.
     /// </summary>
-    public static string BuildPrefixedAdminUsername(string tenantCode, string rawUsername)
+    public static string BuildPrefixedOperationalUsername(string tenantCode, string rawUsername)
     {
         var clean = rawUsername.Trim();
         var prefix = $"{tenantCode}_";

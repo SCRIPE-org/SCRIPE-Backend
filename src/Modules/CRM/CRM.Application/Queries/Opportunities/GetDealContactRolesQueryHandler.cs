@@ -20,8 +20,8 @@ public sealed class GetDealContactRolesQueryHandler
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly Core.Application.Abstractions.Crm.ICrmPartyReadService? _partyReadService;
-    private readonly ICrmContactPartyRefRepository? _contactRepository;
+    private readonly Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? _contactReadService;
+    private readonly ICrmPersonContactRefRepository? _contactRepository;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetDealContactRolesQueryHandler(
@@ -29,8 +29,8 @@ public sealed class GetDealContactRolesQueryHandler
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        Core.Application.Abstractions.Crm.ICrmPartyReadService? partyReadService = null,
-        ICrmContactPartyRefRepository? contactRepository = null,
+        Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? contactReadService = null,
+        ICrmPersonContactRefRepository? contactRepository = null,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
@@ -38,7 +38,7 @@ public sealed class GetDealContactRolesQueryHandler
         _visibilityPolicy = visibilityPolicy;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
-        _partyReadService = partyReadService;
+        _contactReadService = contactReadService;
         _contactRepository = contactRepository;
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
@@ -58,7 +58,7 @@ public sealed class GetDealContactRolesQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.opportunities.read")
             && !_currentUser.HasPermission("crm.opportunities.update")
         )
@@ -83,7 +83,7 @@ public sealed class GetDealContactRolesQueryHandler
         if (
             _currentUser.Id.HasValue
             && _currentUser.Id.Value != Guid.Empty
-            && !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.IsSystemProtectedUser
         )
         {
             var canView = await _visibilityPolicy.CanViewRecordAsync(
@@ -102,22 +102,22 @@ public sealed class GetDealContactRolesQueryHandler
         }
 
         var roles = await _opportunityRepository.GetContactRolesAsync(oppId, ct);
-        var partyIds = roles
-            .Where(r => r.ContactPartyId != Guid.Empty)
-            .Select(r => r.ContactPartyId)
+        var canonicalContactIds = roles
+            .Where(r => r.CanonicalContactId != Guid.Empty)
+            .Select(r => r.CanonicalContactId)
             .Distinct()
             .ToList();
 
-        var partySummaries =
-            partyIds.Count > 0
-                ? await CRM.Application.Common.CrmDisplayNameResolutionHelper.BatchResolvePartiesAsync(
-                    _partyReadService,
-                    partyIds,
+        var contactSummaries =
+            canonicalContactIds.Count > 0
+                ? await CRM.Application.Common.CrmDisplayNameResolutionHelper.BatchResolveContactsAsync(
+                    _contactReadService,
+                    canonicalContactIds,
                     ct
                 )
                 : new Dictionary<
                     Guid,
-                    Core.Application.Abstractions.Crm.CrmPartyMaskedSummaryDto
+                    Core.Application.Abstractions.Crm.CrmContactMaskedSummaryDto
                 >();
 
         var restrictedContactFields =
@@ -129,18 +129,18 @@ public sealed class GetDealContactRolesQueryHandler
             string.Equals(f, "email", StringComparison.OrdinalIgnoreCase)
         );
 
-        var jobTitleByParty = new Dictionary<Guid, string?>();
-        if (_contactRepository != null && partyIds.Count > 0)
+        var jobTitleByContact = new Dictionary<Guid, string?>();
+        if (_contactRepository != null && canonicalContactIds.Count > 0)
         {
-            var contactsByParty = await _contactRepository.GetByPersonPartyIdsAsync(
-                partyIds.Take(50).ToList(),
+            var contactsByContact = await _contactRepository.GetByPersonContactIdsAsync(
+                canonicalContactIds.Take(50).ToList(),
                 ct
             );
-            foreach (var (pid, contact) in contactsByParty)
+            foreach (var (pid, contact) in contactsByContact)
             {
                 if (contact.TenantId == tenantId.Value && !contact.IsDeleted)
                 {
-                    jobTitleByParty[pid] = contact.JobTitleSnapshot;
+                    jobTitleByContact[pid] = contact.JobTitleSnapshot;
                 }
             }
         }
@@ -148,12 +148,12 @@ public sealed class GetDealContactRolesQueryHandler
         IReadOnlyList<CrmDealContactRoleDto> dtos = roles
             .Select(role =>
             {
-                partySummaries.TryGetValue(role.ContactPartyId, out var summary);
-                jobTitleByParty.TryGetValue(role.ContactPartyId, out var jobTitle);
+                contactSummaries.TryGetValue(role.CanonicalContactId, out var summary);
+                jobTitleByContact.TryGetValue(role.CanonicalContactId, out var jobTitle);
                 return new CrmDealContactRoleDto(
                     Id: _idEncryption.Encrypt(role.Id),
                     OpportunityId: _idEncryption.Encrypt(role.OpportunityId),
-                    ContactPartyId: _idEncryption.Encrypt(role.ContactPartyId),
+                    CanonicalContactId: _idEncryption.Encrypt(role.CanonicalContactId),
                     StakeholderRole: role.StakeholderRole,
                     IsPrimary: role.IsPrimary,
                     Notes: role.Notes,

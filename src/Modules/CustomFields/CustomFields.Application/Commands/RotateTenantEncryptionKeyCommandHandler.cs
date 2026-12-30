@@ -77,7 +77,7 @@ public sealed class RotateTenantEncryptionKeyCommandHandler
         if (
             _currentUser.EffectiveTenantId.HasValue
             && _currentUser.EffectiveTenantId.Value != tenant.Id
-            && !_currentUser.IsSuperAdmin
+            && !_currentUser.IsSuperUser
         )
         {
             return Error.Forbidden(

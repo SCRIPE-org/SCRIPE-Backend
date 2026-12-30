@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.RecycleBin;
 public sealed record RestoreDeletedItemCommand(
     string EntityType,
     string Id,
-    bool RestoreAdmins = false
+    bool RestoreUsers = false
 ) : ICommand, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>
@@ -23,7 +23,7 @@ public sealed record RestoreDeletedItemCommand(
         [
             "RecycleBin:",
             "Tenant:",
-            "Admin:",
+            "User:",
             "CustomerAccount:",
             "Roles:",
             "UserGroup:",

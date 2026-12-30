@@ -15,16 +15,16 @@ namespace Venue.Application.Tests.Queries;
 public sealed class VenueOverviewAndCalendarBatchingTests
 {
     [Fact]
-    public async Task GetVenueOverview_BatchesPartyDisplayNamesOnceAcrossUpNextAndResourceActivity_IncludingNegativeHits()
+    public async Task GetVenueOverview_BatchesContactDisplayNamesOnceAcrossUpNextAndResourceActivity_IncludingNegativeHits()
     {
         var tenantId = Guid.NewGuid();
         var facilityId = Guid.NewGuid();
         var profileId = Guid.NewGuid();
         var res1Id = Guid.NewGuid();
         var res2Id = Guid.NewGuid();
-        var party1Id = Guid.NewGuid();
-        var party2Id = Guid.NewGuid();
-        var deletedPartyId = Guid.NewGuid();
+        var contact1Id = Guid.NewGuid();
+        var contact2Id = Guid.NewGuid();
+        var deletedContactId = Guid.NewGuid();
         var nowUtc = new DateTime(2026, 9, 12, 10, 0, 0, DateTimeKind.Utc);
 
         var currentUser = Substitute.For<ICurrentUser>();
@@ -109,7 +109,7 @@ public sealed class VenueOverviewAndCalendarBatchingTests
             ResourceId = res1Id,
             RequestedStartUtc = nowUtc.AddMinutes(-30),
             RequestedEndUtc = nowUtc.AddMinutes(30),
-            CustomerPartyId = party1Id,
+            CustomerContactId = contact1Id,
         };
         r1.TransitionTo(ReservationStatus.Held);
         r1.TransitionTo(ReservationStatus.Confirmed);
@@ -122,7 +122,7 @@ public sealed class VenueOverviewAndCalendarBatchingTests
             ResourceId = res2Id,
             RequestedStartUtc = nowUtc.AddHours(1),
             RequestedEndUtc = nowUtc.AddHours(2),
-            CustomerPartyId = deletedPartyId,
+            CustomerContactId = deletedContactId,
         };
         r2.TransitionTo(ReservationStatus.Held);
         r2.TransitionTo(ReservationStatus.Confirmed);
@@ -135,7 +135,7 @@ public sealed class VenueOverviewAndCalendarBatchingTests
             ResourceId = res1Id,
             RequestedStartUtc = nowUtc.AddHours(3),
             RequestedEndUtc = nowUtc.AddHours(4),
-            CustomerPartyId = party2Id,
+            CustomerContactId = contact2Id,
         };
         r3.TransitionTo(ReservationStatus.Held);
         r3.TransitionTo(ReservationStatus.Confirmed);
@@ -161,8 +161,8 @@ public sealed class VenueOverviewAndCalendarBatchingTests
                 )
             );
 
-        var partyReader = Substitute.For<IPartyReader>();
-        partyReader
+        var contactReader = Substitute.For<IContactReader>();
+        contactReader
             .GetDisplayNamesByIdsAsync(
                 tenantId,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -171,9 +171,9 @@ public sealed class VenueOverviewAndCalendarBatchingTests
             .Returns(
                 new Dictionary<Guid, string>
                 {
-                    [party1Id] = "Nour El-Sherbini",
-                    [party2Id] = "Ali Farag",
-                    // deletedPartyId intentionally absent -> negative hit cached, 0 fallback calls!
+                    [contact1Id] = "Nour El-Sherbini",
+                    [contact2Id] = "Ali Farag",
+                    // deletedContactId intentionally absent -> negative hit cached, 0 fallback calls!
                 }
             );
 
@@ -187,7 +187,7 @@ public sealed class VenueOverviewAndCalendarBatchingTests
             clock,
             Substitute.For<ILocalizer>(),
             FacilityOperationalScopeGuardTestDouble.Allow(),
-            partyReader
+            contactReader
         );
 
         var result = await handler.Handle(
@@ -202,15 +202,15 @@ public sealed class VenueOverviewAndCalendarBatchingTests
         result.Value.UpNext[2].CustomerDisplayName.Should().Be("Ali Farag");
         result.Value.ResourceActivity.Should().HaveCount(2);
 
-        // BuildUpNextAsync preloads all 3 IDs in one batch -> BuildResourceActivityAsync hits partyNameCache (0 extra calls)
-        await partyReader
+        // BuildUpNextAsync preloads all 3 IDs in one batch -> BuildResourceActivityAsync hits contactNameCache (0 extra calls)
+        await contactReader
             .Received(1)
             .GetDisplayNamesByIdsAsync(
                 tenantId,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             );
-        await partyReader
+        await contactReader
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }

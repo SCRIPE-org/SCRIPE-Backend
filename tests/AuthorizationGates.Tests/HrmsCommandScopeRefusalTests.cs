@@ -26,7 +26,7 @@ namespace AuthorizationGates.Tests;
 /// <summary>
 /// Negative authorization suite proving fail-closed operational branch and tenant-wide scope
 /// boundaries across every HRMS write command family (staff lifecycle, assignments, child
-/// records, documents, personal records, contracts, compensation, leave admin/balances,
+/// records, documents, personal records, contracts, compensation, leave user/balances,
 /// attendance/schedules/shifts, payroll, holidays, recruitment, and tenant-wide catalogs).
 /// </summary>
 public sealed class HrmsCommandScopeRefusalTests
@@ -44,7 +44,7 @@ public sealed class HrmsCommandScopeRefusalTests
     private readonly IStaffMemberRepository _staffRepo = Substitute.For<IStaffMemberRepository>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _deptReader = Substitute.For<IDepartmentReader>();
-    private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
+    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly ICustomerAccountReader _customerAccountReader =
         Substitute.For<ICustomerAccountReader>();
     private readonly IJobDefinitionRepository _jobDefRepo =
@@ -173,7 +173,7 @@ public sealed class HrmsCommandScopeRefusalTests
             _staffRepo,
             _enc,
             _uow,
-            _adminReader,
+            _userReader,
             _customerAccountReader,
             _branchReader,
             _deptReader,
@@ -213,7 +213,7 @@ public sealed class HrmsCommandScopeRefusalTests
             _staffRepo,
             _enc,
             _uow,
-            _adminReader,
+            _userReader,
             _customerAccountReader,
             _branchReader,
             _deptReader,

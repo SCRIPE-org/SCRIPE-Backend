@@ -5,11 +5,11 @@ using Core.Application.Idempotency;
 namespace OrganizationCore.Application.Commands;
 
 /// <summary>
-/// Assigns or updates an administrator's membership and lead status in an organizational team.
+/// Assigns or updates a user's membership and lead status in an organizational team.
 /// </summary>
 public sealed record UpsertTeamMemberCommand(
     string TeamId,
-    string AdminId,
+    string UserId,
     string? StaffMemberId = null,
     bool IsLead = false,
     DateTime? ValidFromUtc = null,

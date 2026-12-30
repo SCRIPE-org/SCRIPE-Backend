@@ -43,7 +43,7 @@ public sealed class AssignEditionCommandHandler
     private readonly IEditionPromotionRepository _promoRepo;
     private readonly ICurrencyExchangeService _currencyExchange;
     private readonly IEmailQueue _emailQueue;
-    private readonly ITenantAdminEmailResolver _contactResolver;
+    private readonly ITenantUserEmailResolver _contactResolver;
     private readonly ITenantUrlResolver _urlResolver;
     private readonly ILogger<AssignEditionCommandHandler> _logger;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
@@ -67,7 +67,7 @@ public sealed class AssignEditionCommandHandler
         IEditionPromotionRepository promoRepo,
         ICurrencyExchangeService currencyExchange,
         IEmailQueue emailQueue,
-        ITenantAdminEmailResolver contactResolver,
+        ITenantUserEmailResolver contactResolver,
         ITenantUrlResolver urlResolver,
         ILogger<AssignEditionCommandHandler> logger,
         ITenantInfoResolver? tenantInfoResolver = null,
@@ -166,7 +166,7 @@ public sealed class AssignEditionCommandHandler
         if (resolvedType == null)
         {
             // Contact-Sales editions never auto-resolve: they carry no enabled billing
-            // type by design and require an admin-negotiated price. Callers MUST pass
+            // type by design and require a user-negotiated price. Callers MUST pass
             // an explicit Type (and normally a NegotiatedAmount) — never leave this to
             // auto-resolution. Fail with a specific message instead of falling through
             // to the generic "no allowed subscription types" case below.
@@ -288,7 +288,7 @@ public sealed class AssignEditionCommandHandler
             // Validate promo code if the promotion requires one
             if (promo.RequiresCode)
             {
-                // When admin selected promotion by ID, auto-resolve code from entity.
+                // When user selected promotion by ID, auto-resolve code from entity.
                 // Only require manual code entry when no PromotionId was given (Path 2).
                 var effectiveCode = !string.IsNullOrWhiteSpace(request.PromoCode)
                     ? request.PromoCode
@@ -406,8 +406,8 @@ public sealed class AssignEditionCommandHandler
             promo.CurrentRedemptions++;
         }
 
-        // ── RESOLVE PRICING (catalog or admin-negotiated) ──────────────────────────
-        // If admin set a custom deal price → bypass catalog pricing entirely.
+        // ── RESOLVE PRICING (catalog or user-negotiated) ──────────────────────────
+        // If user set a custom deal price → bypass catalog pricing entirely.
         bool hasNegotiatedPrice =
             request.NegotiatedAmount.HasValue && request.NegotiatedAmount.Value > 0;
 
@@ -419,7 +419,7 @@ public sealed class AssignEditionCommandHandler
 
         if (hasNegotiatedPrice)
         {
-            // Admin-negotiated enterprise deal — override catalog pricing
+            // User-negotiated enterprise deal — override catalog pricing
             // NegotiatedCurrency takes priority; falls back to standard Currency field
             var negotiatedCurrencyStr = request.NegotiatedCurrency ?? request.Currency.ToString();
             if (
@@ -454,7 +454,7 @@ public sealed class AssignEditionCommandHandler
             Type = finalType,
             // ── GAP-03: Payment-gated subscription status ──
             // Trial          → Trialing (no payment needed)
-            // Paid + SkipPayment OR NegotiatedPrice → Active (admin override / deal billing)
+            // Paid + SkipPayment OR NegotiatedPrice → Active (user override / deal billing)
             // Paid + pricing > 0 → PendingPayment (requires checkout completion)
             // Paid + pricing = 0 (free edition) → Active
             Status =
@@ -505,7 +505,7 @@ public sealed class AssignEditionCommandHandler
                 Id = Guid.NewGuid(),
                 SubscriptionId = subscription.Id,
                 TenantId = tenantId,
-                AdminCount = await _resourceCountProvider.GetAdminCountAsync(tenantId, ct),
+                UserCount = await _resourceCountProvider.GetUserCountAsync(tenantId, ct),
                 RoleCount = await _resourceCountProvider.GetRoleCountAsync(tenantId, ct),
                 SubTenantCount = await _resourceCountProvider.GetSubTenantCountAsync(tenantId, ct),
                 UserGroupCount = await _resourceCountProvider.GetUserGroupCountAsync(tenantId, ct),
@@ -557,7 +557,7 @@ public sealed class AssignEditionCommandHandler
                 _featureRepo,
                 _featureCache,
                 _publisher,
-                assignedByAdminId: _currentUser.Id ?? Guid.Empty,
+                assignedByUserId: _currentUser.Id ?? Guid.Empty,
                 fallbackSubscription: subscription,
                 ct: ct
             );
@@ -572,7 +572,7 @@ public sealed class AssignEditionCommandHandler
         }
 
         // ── IMMEDIATE TRIAL ACTIVATION EMAIL ──
-        // Send a rich "Trial Activated" email to the tenant's protected admin immediately,
+        // Send a rich "Trial Activated" email to the tenant's protected user immediately,
         // so they don't wait up to 17 hours for the TrialNotificationJob background job.
         if (subscription.Type == SubscriptionType.Trial)
         {
@@ -589,7 +589,7 @@ public sealed class AssignEditionCommandHandler
     // Note: QuotaCounterProvisioner is called from ChangeEditionCommandHandler's shared path
 
     /// <summary>
-    /// Sends a trial activation email to the tenant's protected admin. Queued via
+    /// Sends a trial activation email to the tenant's protected user. Queued via
     /// <see cref="IEmailQueue"/> rather than sent inline: queueing is fast, so it doesn't
     /// delay the command response, and (unlike a detached fire-and-forget Task) the actual
     /// send is not tied to this request's lifetime.
@@ -669,7 +669,7 @@ public sealed class AssignEditionCommandHandler
     /// Builds the trial activation email on the shared SCRIPE theme primitives.
     /// </summary>
     private static string BuildTrialActivationEmail(
-        string adminName,
+        string userName,
         string tenantName,
         string editionName,
         int daysRemaining,
@@ -679,13 +679,13 @@ public sealed class AssignEditionCommandHandler
         bool rtl
     )
     {
-        var safeAdminName = H(adminName);
+        var safeUserName = H(userName);
         var safeTenantName = H(tenantName);
         var safeEditionName = H(editionName);
         var durationLabel = $"{daysRemaining} days";
 
         var content = string.Concat(
-            P($"Hi {Strong(safeAdminName)},", rtl),
+            P($"Hi {Strong(safeUserName)},", rtl),
             P(
                 $"Your {Strong(safeEditionName)} trial for {Strong(safeTenantName)} is now active. You have full access to all premium features for the next {Strong(durationLabel)}.",
                 rtl

@@ -29,15 +29,15 @@ public sealed class AccountConcurrencyTests
     [Fact]
     public async Task UpdateAccountPreferences_ShouldReturn409ConflictOnStaleRowVersion_AndAdvanceOnMatch()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        _ctx.CurrentUser.Id.Returns(adminId);
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
 
-        var pref = new AdminPreference
+        var pref = new UserPreference
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = userId,
             TenantId = tenantId,
             ThemeMode = "dark",
         };
@@ -45,12 +45,12 @@ public sealed class AccountConcurrencyTests
         var staleVersion = new byte[] { 9, 8, 7, 6 };
 
         _ctx.SovereignRepo.GetOrCreatePreferenceAsync(
-                adminId,
+                userId,
                 tenantId,
                 Arg.Any<CancellationToken>()
             )
             .Returns(pref);
-        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns(pref);
         _ctx.Sender.Send(Arg.Any<GetAccountPreferencesQuery>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
@@ -110,30 +110,30 @@ public sealed class AccountConcurrencyTests
     [Fact]
     public async Task UpdateAccountSecurity_ShouldReturn409ConflictOnStaleRowVersion_WithoutSideEffects()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        _ctx.CurrentUser.Id.Returns(adminId);
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
 
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "seif.enterprise",
             Email = "seif@scripe.org",
             PasswordHash = "hash",
         };
-        var secProfile = new AdminSecurityProfile
+        var secProfile = new UserSecurityProfile
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = userId,
             TenantId = tenantId,
         };
         var staleVersion = new byte[] { 1, 2, 3, 4 };
 
-        _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _ctx.UserRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _ctx.SovereignRepo.GetOrCreateSecurityProfileAsync(
-                adminId,
+                userId,
                 tenantId,
                 Arg.Any<CancellationToken>()
             )
@@ -141,7 +141,7 @@ public sealed class AccountConcurrencyTests
 
         var handler = new UpdateAccountSecurityCommandHandler(
             _ctx.CurrentUser,
-            _ctx.AdminRepo,
+            _ctx.UserRepo,
             _ctx.RefreshTokenRepo,
             _ctx.SovereignRepo,
             _ctx.UnitOfWork,
@@ -169,7 +169,7 @@ public sealed class AccountConcurrencyTests
         Assert.Equal(ErrorCodes.ConcurrencyConflict, conflictResult.Error.Code);
         await _ctx
             .RefreshTokenRepo.DidNotReceive()
-            .RevokeAllForAdminAsync(
+            .RevokeAllForUserAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
@@ -184,13 +184,13 @@ public sealed class AccountConcurrencyTests
     [Fact]
     public async Task UpdateAccountNotifications_ShouldReturn409Conflict_WhenMultiRowTokenIsStale()
     {
-        var adminId = Guid.NewGuid();
-        _ctx.CurrentUser.Id.Returns(adminId);
+        var userId = Guid.NewGuid();
+        _ctx.CurrentUser.Id.Returns(userId);
 
         var pref1 = new NotificationPreference
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Category = NotificationCategory.Security,
             Channel = NotificationChannel.InApp,
             Enabled = true,
@@ -198,7 +198,7 @@ public sealed class AccountConcurrencyTests
         var pref2 = new NotificationPreference
         {
             Id = Guid.NewGuid(),
-            UserId = adminId,
+            UserId = userId,
             Category = NotificationCategory.System,
             Channel = NotificationChannel.Email,
             Enabled = true,
@@ -207,10 +207,10 @@ public sealed class AccountConcurrencyTests
         var prefRepo = Substitute.For<INotificationPreferenceRepository>();
         var notifRepo = Substitute.For<INotificationRepository>();
         List<NotificationPreference> rows = [pref1, pref2];
-        prefRepo.GetByUserIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(rows);
+        prefRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(rows);
         notifRepo
             .GetByUserIdAsync(
-                adminId,
+                userId,
                 Arg.Any<int>(),
                 Arg.Any<int>(),
                 Arg.Any<bool?>(),

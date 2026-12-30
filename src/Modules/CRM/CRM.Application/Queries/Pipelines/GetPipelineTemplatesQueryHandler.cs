@@ -41,7 +41,7 @@ public sealed class GetPipelineTemplatesQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.pipelines.read")
         )
         {

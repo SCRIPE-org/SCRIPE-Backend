@@ -17,6 +17,7 @@ public class PayrollFinalizationTests
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
 
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly FinalizePayrollRunCommandHandler _finalizeHandler;
@@ -54,7 +55,8 @@ public class PayrollFinalizationTests
             _runRepository,
             _currentUser,
             _idEncryption,
-            scopeResolver
+            scopeResolver,
+            staffReader: _staffReader
         );
 
         _currentUser.TenantId.Returns(_tenantId);
@@ -303,7 +305,7 @@ public class PayrollFinalizationTests
     }
 
     [Fact]
-    public async Task Payslip_SelfServiceStaffMember_AccessesOwnPayslipWithoutAdminPermissions()
+    public async Task Payslip_SelfServiceStaffMember_AccessesOwnPayslipWithoutUserPermissions()
     {
         var resultId = Guid.NewGuid();
         var encResultId = "enc-res-self";
@@ -313,6 +315,9 @@ public class PayrollFinalizationTests
 
         var selfUserId = Guid.NewGuid();
         _currentUser.Id.Returns(selfUserId);
+        _currentUser.IsAuthenticated.Returns(true);
+        _currentUser.IsOperationalUser.Returns(true);
+        _currentUser.GetClaim("principal_type").Returns("user");
         _currentUser.HasPermission("payroll.view").Returns(false);
         _currentUser.HasPermission("payroll.view-sensitive").Returns(false);
 
@@ -326,6 +331,9 @@ public class PayrollFinalizationTests
             EmployeeCode = "EMP-00888",
             JobTitle = "UX Designer",
         };
+        _staffReader
+            .GetActiveStaffIdForUserAsync(_tenantId, selfUserId, Arg.Any<CancellationToken>())
+            .Returns(staff.Id);
 
         var empResult = new PayrollEmployeeResult
         {
@@ -348,5 +356,51 @@ public class PayrollFinalizationTests
         Assert.True(result.IsSuccess);
         Assert.Equal("Nour Adel", result.Value.EmployeeName);
         Assert.Equal(15_000m, result.Value.GrossEarnings);
+    }
+
+    [Fact]
+    public async Task Payslip_UnresolvedIdentityUserId_DoesNotGrantSelfServiceAccess()
+    {
+        var resultId = Guid.NewGuid();
+        const string encResultId = "enc-res-unlinked-self";
+        var actorUserId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        _idEncryption.TryDecrypt(encResultId).Returns(resultId);
+        _currentUser.Id.Returns(actorUserId);
+        _currentUser.IsAuthenticated.Returns(true);
+        _currentUser.IsOperationalUser.Returns(true);
+        _currentUser.GetClaim("principal_type").Returns("user");
+        _currentUser.HasPermission("payroll.view").Returns(false);
+        _currentUser.HasPermission("payroll.view-sensitive").Returns(false);
+        _runRepository
+            .GetEmployeeResultByIdAsync(resultId, Arg.Any<CancellationToken>())
+            .Returns(
+                new PayrollEmployeeResult
+                {
+                    Id = resultId,
+                    TenantId = _tenantId,
+                    StaffMemberId = staffId,
+                    StaffMember = new StaffMember
+                    {
+                        Id = staffId,
+                        TenantId = _tenantId,
+                        IdentityUserId = actorUserId,
+                        FirstName = "Unlinked",
+                        LastName = "Staff",
+                    },
+                    LineItems = [],
+                }
+            );
+        _staffReader
+            .GetActiveStaffIdForUserAsync(_tenantId, actorUserId, Arg.Any<CancellationToken>())
+            .Returns((Guid?)null);
+
+        var result = await _payslipHandler.Handle(
+            new GetEmployeePayslipQuery("enc-run", encResultId),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("PayslipForbidden");
     }
 }

@@ -48,20 +48,20 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandler
         CancellationToken ct
     )
     {
-        // Defense in depth: the endpoint is [PermissionRequired] + [AdminOnly],
+        // Defense in depth: the endpoint is [PermissionRequired] + [OperationalUserOnly],
         // but a dangerous one-shot data operation re-checks server-side
         // authority in the handler too -- same idiom every prior ops command
         // in this module uses.
         if (
             !(
-                _currentUser.IsSystemProtectedAdmin
-                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                _currentUser.IsSystemProtectedUser
+                || (_currentUser.IsSuperUser && _currentUser.ClaimTenantId is null)
             )
         )
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                _l["customFields.backfill.forbiddenNotSuperAdmin"]
+                _l["customFields.backfill.forbiddenNotSuperUser"]
             );
         }
 

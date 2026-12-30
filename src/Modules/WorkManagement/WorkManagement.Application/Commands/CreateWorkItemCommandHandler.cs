@@ -26,7 +26,7 @@ public sealed class CreateWorkItemCommandHandler
     private readonly IWorkManagementUnitOfWork _unitOfWork;
     private readonly IEntityTypeRegistry _entityTypes;
     private readonly IEntityExistenceRegistry _entityExistence;
-    private readonly IAdminReader _adminReader;
+    private readonly IUserReader _userReader;
     private readonly ICustomerAccountReader _customerAccountReader;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -38,7 +38,7 @@ public sealed class CreateWorkItemCommandHandler
         IWorkManagementUnitOfWork unitOfWork,
         IEntityTypeRegistry entityTypes,
         IEntityExistenceRegistry entityExistence,
-        IAdminReader adminReader,
+        IUserReader userReader,
         ICustomerAccountReader customerAccountReader,
         ICurrentUser currentUser,
         ILocalizer localizer,
@@ -50,7 +50,7 @@ public sealed class CreateWorkItemCommandHandler
         _unitOfWork = unitOfWork;
         _entityTypes = entityTypes;
         _entityExistence = entityExistence;
-        _adminReader = adminReader;
+        _userReader = userReader;
         _customerAccountReader = customerAccountReader;
         _currentUser = currentUser;
         _l = localizer;
@@ -60,7 +60,7 @@ public sealed class CreateWorkItemCommandHandler
     public async Task<Result<string>> Handle(CreateWorkItemCommand request, CancellationToken ct)
     {
         // P0: WorkItem has no documented "null = global/system row" design (unlike
-        // CustomField). A no-tenant-context caller (e.g. a platform Super Admin who
+        // CustomField). A no-tenant-context caller (e.g. a platform Super User who
         // hasn't drilled into a tenant) must be rejected outright -- otherwise the
         // entity below would be stamped TenantId = null, and BaseDbContext's global
         // tenant filter (TenantId == null OR TenantId == CurrentTenantId) would then
@@ -157,27 +157,27 @@ public sealed class CreateWorkItemCommandHandler
         }
 
         // F-29: AssignedToId is documented as "an Identity actor id reference" without
-        // distinguishing Admin vs. User, so both read-only cross-module adapters are
-        // tried (Admin first, then User) before failing closed -- same shape as
+        // distinguishing User vs. CustomerAccount, so both read-only cross-module adapters are
+        // tried (User first, then User) before failing closed -- same shape as
         // CreateStaffMemberCommandHandler's IdentityUserId check (Hrms) and
-        // CreatePartyCommandHandler's LinkedAdminId/LinkedCustomerAccountId checks (PartyKernel,
+        // CreateContactCommandHandler's LinkedUserId/LinkedCustomerAccountId checks (Contacts,
         // F-18b). No tenant context (system-level creation) skips this check rather
         // than inventing new behavior for that edge case.
         if (request.AssignedToId.HasValue && _currentUser.TenantId.HasValue)
         {
-            var adminResult = await _adminReader.GetByIdAsync(
+            var userResult = await _userReader.GetByIdAsync(
                 _currentUser.TenantId.Value,
                 request.AssignedToId.Value,
                 ct
             );
-            if (adminResult.IsFailure)
+            if (userResult.IsFailure)
             {
-                var userResult = await _customerAccountReader.GetByIdAsync(
+                var customerResult = await _customerAccountReader.GetByIdAsync(
                     _currentUser.TenantId.Value,
                     request.AssignedToId.Value,
                     ct
                 );
-                if (userResult.IsFailure)
+                if (customerResult.IsFailure)
                 {
                     return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("assignee"));
                 }

@@ -21,50 +21,50 @@ public partial class IdentityDevDataSeeder
     {
         await PurgeStaleSovereignArtifactsAsync(context, logger, ct);
 
-        var platformSuperAdminId = await ResolvePlatformSuperAdminIdAsync(context, ct);
-        var targetAdmins = new List<(Guid AdminId, Guid? TenantId, string StaffCode)>
+        var platformSuperUserId = await ResolvePlatformSuperUserIdAsync(context, ct);
+        var targetUsers = new List<(Guid UserId, Guid? TenantId, string StaffCode)>
         {
-            (DevSeedConstants.AhlySuperAdminId, DevSeedConstants.AhlyTenantId, "#SCR-AHLY-01"),
-            (DevSeedConstants.CitySuperAdminId, DevSeedConstants.CityTenantId, "#SCR-CITY-01"),
+            (DevSeedConstants.AhlySuperUserId, DevSeedConstants.AhlyTenantId, "#SCR-AHLY-01"),
+            (DevSeedConstants.CitySuperUserId, DevSeedConstants.CityTenantId, "#SCR-CITY-01"),
             (
-                DevSeedConstants.ArabContractorsSuperAdminId,
+                DevSeedConstants.ArabContractorsSuperUserId,
                 DevSeedConstants.ArabContractorsTenantId,
                 "#SCR-ACFC-01"
             ),
         };
-        if (platformSuperAdminId != Guid.Empty)
+        if (platformSuperUserId != Guid.Empty)
         {
-            targetAdmins.Insert(0, (platformSuperAdminId, null, "#SCR-SOV-001"));
+            targetUsers.Insert(0, (platformSuperUserId, null, "#SCR-SOV-001"));
         }
 
-        foreach (var target in targetAdmins)
+        foreach (var target in targetUsers)
         {
-            var admin = await context
-                .Admins.IgnoreQueryFilters()
+            var user = await context
+                .Users.IgnoreQueryFilters()
                 .Include(a => a.Tenant)
-                .FirstOrDefaultAsync(a => a.Id == target.AdminId, ct);
+                .FirstOrDefaultAsync(a => a.Id == target.UserId, ct);
 
-            if (admin is null)
+            if (user is null)
                 continue;
 
             var tenantLabel =
                 target.TenantId == null
                     ? "SCRIPE Platform Root"
-                    : (admin.Tenant?.Name ?? "Enterprise Organization");
+                    : (user.Tenant?.Name ?? "Enterprise Organization");
 
-            if (string.IsNullOrWhiteSpace(admin.StaffCode))
+            if (string.IsNullOrWhiteSpace(user.StaffCode))
             {
-                admin.StaffCode = target.StaffCode;
-                admin.Bio = "Enterprise B2B Operations & Multi-Branch Governance Administrator.";
-                admin.ClubAffiliation = tenantLabel;
-                admin.ActiveBranchName =
+                user.StaffCode = target.StaffCode;
+                user.Bio = "Enterprise B2B Operations & Multi-Branch Governance Operator.";
+                user.ClubAffiliation = tenantLabel;
+                user.ActiveBranchName =
                     target.TenantId == null ? null : $"{tenantLabel} Headquarters";
-                admin.IsAvailableForOperations = true;
+                user.IsAvailableForOperations = true;
             }
 
             var existingProfile = await context
-                .AdminSecurityProfiles.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(s => s.AdminId == target.AdminId, ct);
+                .UserSecurityProfiles.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(s => s.UserId == target.UserId, ct);
 
             if (existingProfile is null)
             {
@@ -77,11 +77,11 @@ public partial class IdentityDevDataSeeder
                     supportPinExpiry = DateTime.UtcNow.AddHours(12);
                 }
 
-                await context.AdminSecurityProfiles.AddAsync(
-                    new AdminSecurityProfile
+                await context.UserSecurityProfiles.AddAsync(
+                    new UserSecurityProfile
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = target.AdminId,
+                        UserId = target.UserId,
                         TenantId = target.TenantId,
                         AllowedCidrsJson = "[\"0.0.0.0/0\"]",
                         SupportVerificationPin = supportPin,
@@ -111,15 +111,15 @@ public partial class IdentityDevDataSeeder
 
             if (
                 !await context
-                    .AdminPreferences.IgnoreQueryFilters()
-                    .AnyAsync(p => p.AdminId == target.AdminId, ct)
+                    .UserPreferences.IgnoreQueryFilters()
+                    .AnyAsync(p => p.UserId == target.UserId, ct)
             )
             {
-                await context.AdminPreferences.AddAsync(
-                    new AdminPreference
+                await context.UserPreferences.AddAsync(
+                    new UserPreference
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = target.AdminId,
+                        UserId = target.UserId,
                         TenantId = target.TenantId,
                         SchemaVersion = 5,
                         ThemeMode = "dark",
@@ -142,23 +142,23 @@ public partial class IdentityDevDataSeeder
             // Seed delegation ONLY when a real different active colleague exists in the exact same scope.
             if (
                 !await context
-                    .AdminDelegations.IgnoreQueryFilters()
+                    .UserDelegations.IgnoreQueryFilters()
                     .AnyAsync(
                         d =>
                             !d.IsDeleted
-                            && d.PrincipalAdminId == target.AdminId
-                            && d.DelegateAdminId != target.AdminId,
+                            && d.PrincipalUserId == target.UserId
+                            && d.DelegateUserId != target.UserId,
                         ct
                     )
             )
             {
                 var colleague = await context
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .AsNoTracking()
                     .Where(a =>
                         !a.IsDeleted
                         && a.IsActive
-                        && a.Id != target.AdminId
+                        && a.Id != target.UserId
                         && (
                             target.TenantId == null
                                 ? a.TenantId == null
@@ -174,16 +174,16 @@ public partial class IdentityDevDataSeeder
                     if (string.IsNullOrWhiteSpace(colleagueName))
                         colleagueName = colleague.Username;
 
-                    await context.AdminDelegations.AddAsync(
-                        new AdminDelegation
+                    await context.UserDelegations.AddAsync(
+                        new UserDelegation
                         {
                             Id = Guid.NewGuid(),
-                            PrincipalAdminId = target.AdminId,
-                            DelegateAdminId = colleague.Id,
+                            PrincipalUserId = target.UserId,
+                            DelegateUserId = colleague.Id,
                             DelegateDisplayName = colleagueName,
                             TenantId = target.TenantId,
                             DelegationType = "VacationActingAs",
-                            GrantedScopesJson = "[\"admins.view\"]",
+                            GrantedScopesJson = "[\"users.view\"]",
                             StartsAtUtc = DateTime.UtcNow.AddDays(-1),
                             ExpiresAtUtc = DateTime.UtcNow.AddDays(5),
                             Justification = "Executive Operations Coverage Delegation",
@@ -196,7 +196,7 @@ public partial class IdentityDevDataSeeder
             if (
                 !await context
                     .PersonalAccessTokens.IgnoreQueryFilters()
-                    .AnyAsync(t => t.AdminId == target.AdminId && !t.IsDeleted, ct)
+                    .AnyAsync(t => t.UserId == target.UserId && !t.IsDeleted, ct)
             )
             {
                 var rawDevToken =
@@ -210,12 +210,12 @@ public partial class IdentityDevDataSeeder
                     new PersonalAccessToken
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = target.AdminId,
+                        UserId = target.UserId,
                         TenantId = target.TenantId,
                         Name = "Enterprise BI Read-Only Sync CLI",
                         TokenPrefix = prefix,
                         TokenHash = hashHex,
-                        ScopesJson = "[\"admins.view\"]",
+                        ScopesJson = "[\"users.view\"]",
                         ExpiresAtUtc = DateTime.UtcNow.AddMonths(6),
                         LastUsedAtUtc = null,
                         LastUsedIp = null,
@@ -225,10 +225,10 @@ public partial class IdentityDevDataSeeder
                 );
             }
 
-            await SeedSovereignNotificationsAsync(context, target.AdminId, target.TenantId, ct);
+            await SeedSovereignNotificationsAsync(context, target.UserId, target.TenantId, ct);
         }
 
         await context.SaveChangesAsync(ct);
-        logger.LogInformation("Seeded Enterprise Account Console entities for dev administrators");
+        logger.LogInformation("Seeded Enterprise Account Console entities for dev operators");
     }
 }

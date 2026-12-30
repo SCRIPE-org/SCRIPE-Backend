@@ -13,7 +13,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Tenant;
 
 // ═══════════════════════════════════════════════════════════
-// TOGGLE SAFE MODE (system admin only)
+// TOGGLE SAFE MODE (system user only)
 // ═══════════════════════════════════════════════════════════
 
 /// <summary>
@@ -53,7 +53,7 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
     }
 
     /// <summary>
-    /// Enables or disables customization Safe Mode for a target tenant (platform admins only).
+    /// Enables or disables customization Safe Mode for a target tenant (platform users only).
     /// </summary>
     public async Task<Result> Handle(ToggleSafeModeCommand request, CancellationToken ct)
     {
@@ -61,7 +61,7 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
-                "Tenant safe mode cannot be modified while impersonating another administrator."
+                "Tenant safe mode cannot be modified while impersonating another operator."
             );
         }
 
@@ -73,16 +73,16 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
             );
         var tenantId = tenantIdDecrypted.Value;
 
-        // This handler's own header comment states "system admin only." Tenant has no
+        // This handler's own header comment states "system user only." Tenant has no
         // TenantId property so it is never filtered by the ambient tenant filter, and the
-        // controller gate is the same ordinary tenants.update permission any tenant admin can
+        // controller gate is the same ordinary tenants.update permission any tenant user can
         // hold — without this explicit check any tenants.update holder could force another
         // tenant's Safe Mode on/off. Enforce the stated intent literally: only a caller with
-        // no tenant of their own (a genuine platform admin) may act here.
+        // no tenant of their own (a genuine platform user) may act here.
         // See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-12.
         if (
             _currentUser.TenantId.HasValue
-            || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            || !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
             || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.update")
         )
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
@@ -108,7 +108,7 @@ public sealed class ToggleSafeModeCommandHandler : IRequestHandler<ToggleSafeMod
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                ChangedByAdminId = _currentUser.Id!.Value,
+                ChangedByUserId = _currentUser.Id!.Value,
                 ChangeType = request.Enable ? "safe-mode-on" : "safe-mode-off",
                 PreviousValueJson = previousSafeModeSnapshot,
                 NewValueJson = SettingsAuditSnapshotHelper.BuildSafeModeSnapshot(

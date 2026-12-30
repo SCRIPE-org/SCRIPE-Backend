@@ -10,10 +10,10 @@ namespace API.Middleware;
 /// Middleware that enforces the "must change password" requirement.
 /// When the JWT contains the "mcp" (must-change-password) claim set to "true",
 /// ALL API requests are blocked with 403 except for a small whitelist of endpoints
-/// that allow the admin to change their password and manage their session.
+/// that allow the user to change their password and manage their session.
 ///
 /// This is the backend enforcement layer — even if the frontend is bypassed,
-/// the admin cannot access any system functionality until their password is changed.
+/// the user cannot access any system functionality until their password is changed.
 /// </summary>
 public sealed partial class MustChangePasswordMiddleware
 {
@@ -39,7 +39,7 @@ public sealed partial class MustChangePasswordMiddleware
         MyRegex1(),
         // Get current principal profile
         MyRegex2(),
-        // Refresh token (admin + user active routes)
+        // Refresh token (user and customer account routes)
         MyRegex3(),
         MyRegex4(),
         // Logout
@@ -61,10 +61,14 @@ public sealed partial class MustChangePasswordMiddleware
         // CustomerAccount auth parity & dynamic password policy / branding bootstrap
         CustomerAccountChangePasswordRegex(),
         CustomerAccountForceChangePasswordRegex(),
-        CustomerAccountPrincipalRegex(),
-        PasswordPolicyRegex(),
         CustomizationResolveRegex(),
         SudoStepUpRegex(),
+    ];
+
+    private static readonly Regex[] ReadOnlyAllowedPatterns =
+    [
+        CustomerAccountCurrentRegex(),
+        PasswordPolicyRegex(),
     ];
 
     public MustChangePasswordMiddleware(RequestDelegate next)
@@ -94,7 +98,15 @@ public sealed partial class MustChangePasswordMiddleware
                 var path = context.Request.Path.Value ?? "";
 
                 // Check if the request path is in the allowed list
-                var isAllowed = AllowedPatterns.Any(pattern => pattern.IsMatch(path));
+                var isReadRequest =
+                    HttpMethods.IsGet(context.Request.Method)
+                    || HttpMethods.IsHead(context.Request.Method);
+                var isAllowed =
+                    AllowedPatterns.Any(pattern => pattern.IsMatch(path))
+                    || (
+                        isReadRequest
+                        && ReadOnlyAllowedPatterns.Any(pattern => pattern.IsMatch(path))
+                    );
 
                 if (!isAllowed)
                 {
@@ -107,7 +119,7 @@ public sealed partial class MustChangePasswordMiddleware
                     // falls through to a hard redirect to /not-authorized (see api.service.ts).
                     // The old { error, code } shape here had no `errorCode`, so it always fell
                     // through — even requests to /change-password itself got redirected away
-                    // before the admin could ever act on the must-change-password prompt.
+                    // before the user could ever act on the must-change-password prompt.
                     var response = new ErrorResponse(
                         (int)HttpStatusCode.Forbidden,
                         ErrorCodes.MustChangePassword,
@@ -126,28 +138,28 @@ public sealed partial class MustChangePasswordMiddleware
     }
 
     [GeneratedRegex(
-        @"^/api/v\d+/admins/[^/]+/change-password$",
+        @"^/api/v\d+/users/[^/]+/change-password$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex MyRegex();
 
     [GeneratedRegex(
-        @"^/api/v\d+/auth/admin/force-change-password$",
+        @"^/api/v\d+/auth/user/force-change-password$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex MyRegex1();
 
     [GeneratedRegex(
-        @"^/api/v\d+/auth/admin/principal$",
+        @"^/api/v\d+/auth/user/principal$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex MyRegex2();
 
     [GeneratedRegex(
-        @"^/api/v\d+/auth/admin/refresh$",
+        @"^/api/v\d+/auth/user/refresh$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
@@ -161,7 +173,7 @@ public sealed partial class MustChangePasswordMiddleware
     private static partial Regex MyRegex4();
 
     [GeneratedRegex(
-        @"^/api/v\d+/auth/admin/logout$",
+        @"^/api/v\d+/auth/user/logout$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
@@ -175,35 +187,35 @@ public sealed partial class MustChangePasswordMiddleware
     private static partial Regex MyRegex6();
 
     [GeneratedRegex(
-        @"^/api/v\d+/auth/admin/revoke$",
+        @"^/api/v\d+/auth/user/revoke$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex MyRegex7();
 
     [GeneratedRegex(
-        @"^/api/admins/[^/]+/change-password$",
+        @"^/api/users/[^/]+/change-password$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex MyRegex8();
 
     [GeneratedRegex(
-        @"^/api/auth/admin/force-change-password$",
+        @"^/api/auth/user/force-change-password$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex MyRegex9();
 
     [GeneratedRegex(
-        @"^/api/auth/admin/principal$",
+        @"^/api/auth/user/principal$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex MyRegex10();
 
     [GeneratedRegex(
-        @"^/api/auth/admin/refresh$",
+        @"^/api/auth/user/refresh$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
@@ -217,7 +229,7 @@ public sealed partial class MustChangePasswordMiddleware
     private static partial Regex MyRegex12();
 
     [GeneratedRegex(
-        @"^/api/auth/admin/logout$",
+        @"^/api/auth/user/logout$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
@@ -231,7 +243,7 @@ public sealed partial class MustChangePasswordMiddleware
     private static partial Regex MyRegex14();
 
     [GeneratedRegex(
-        @"^/api/auth/admin/revoke$",
+        @"^/api/auth/user/revoke$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
@@ -255,14 +267,14 @@ public sealed partial class MustChangePasswordMiddleware
     private static partial Regex CustomerAccountForceChangePasswordRegex();
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?auth/customer-account/principal$",
+        @"^/api/(?:v\d+/)?customer-accounts/current$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
-    private static partial Regex CustomerAccountPrincipalRegex();
+    private static partial Regex CustomerAccountCurrentRegex();
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?auth/(?:admin|user)/password-policy$",
+        @"^/api/(?:v\d+/)?auth/(?:user|customer-account)/password-policy$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]

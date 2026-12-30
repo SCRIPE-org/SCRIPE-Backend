@@ -21,23 +21,23 @@ public sealed partial class UpdateAccountCommandHandler
 {
     public const string OperationKey = "crm.accounts.update";
 
-    private readonly ICrmAccountPartyRefRepository _accountRepository;
+    private readonly ICrmAccountContactRefRepository _accountRepository;
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICrmPartyReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _contactReadService;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public UpdateAccountCommandHandler(
-        ICrmAccountPartyRefRepository accountRepository,
+        ICrmAccountContactRefRepository accountRepository,
         ICRMUnitOfWork unitOfWork,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         ICrmIdempotencyStore? idempotencyStore = null,
         CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
@@ -48,7 +48,7 @@ public sealed partial class UpdateAccountCommandHandler
         _visibilityPolicy = visibilityPolicy;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
-        _partyReadService = partyReadService;
+        _contactReadService = contactReadService;
         _idempotencyStore = idempotencyStore;
         _referenceGuard = referenceGuard;
         _restrictedFieldsResolver = restrictedFieldsResolver;
@@ -78,7 +78,7 @@ public sealed partial class UpdateAccountCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.accounts.update")
         )
         {
@@ -269,10 +269,10 @@ public sealed partial class UpdateAccountCommandHandler
 
         _accountRepository.Update(account);
 
-        CrmPartyMaskedSummaryDto? partySummary = null;
+        CrmContactMaskedSummaryDto? contactSummary = null;
         try
         {
-            partySummary = await _partyReadService.GetPartySummaryAsync(account.PartyId, ct);
+            contactSummary = await _contactReadService.GetContactSummaryAsync(account.CanonicalContactId, ct);
         }
         catch
         {
@@ -280,13 +280,13 @@ public sealed partial class UpdateAccountCommandHandler
         }
 
         var accountRestrictedFields =
-            _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedAdmin
+            _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedUser
                 ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.accounts", ct)
                 : null;
         var responseDto = CrmAccountDtoMapper.MapToDto(
             account,
             _idEncryption,
-            partySummary,
+            contactSummary,
             0,
             0,
             isReplay: false,

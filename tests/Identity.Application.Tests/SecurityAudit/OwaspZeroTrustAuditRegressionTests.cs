@@ -36,26 +36,26 @@ public sealed class OwaspZeroTrustAuditRegressionTests
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
 
-        // 1. Tenant A admin attempting to target Tenant B via TargetTenantId -> denied
-        var tenantAdmin = Substitute.For<ICurrentUser>();
-        tenantAdmin.IsAuthenticated.Returns(true);
-        tenantAdmin.IsAdmin.Returns(true);
-        tenantAdmin.ClaimTenantId.Returns(tenantA);
-        tenantAdmin.TenantId.Returns(tenantA);
+        // 1. Tenant A user attempting to target Tenant B via TargetTenantId -> denied
+        var tenantUser = Substitute.For<ICurrentUser>();
+        tenantUser.IsAuthenticated.Returns(true);
+        tenantUser.IsOperationalUser.Returns(true);
+        tenantUser.ClaimTenantId.Returns(tenantA);
+        tenantUser.TenantId.Returns(tenantA);
 
-        var spoofAttempt = IdentityProviderScope.Resolve(tenantAdmin, targetTenantId: tenantB);
+        var spoofAttempt = IdentityProviderScope.Resolve(tenantUser, targetTenantId: tenantB);
         spoofAttempt.Allowed.Should().BeFalse();
 
-        // 2. Platform Sovereign Admin (ClaimTenantId == null, IsSystemProtectedAdmin == true) even while X-Tenant-Context is active -> allowed to target Tenant B
-        var platformAdmin = Substitute.For<ICurrentUser>();
-        platformAdmin.IsAuthenticated.Returns(true);
-        platformAdmin.IsAdmin.Returns(true);
-        platformAdmin.IsSystemProtectedAdmin.Returns(true);
-        platformAdmin.CanAccessTenant(tenantB).Returns(true);
-        platformAdmin.ClaimTenantId.Returns((Guid?)null);
-        platformAdmin.TenantId.Returns(tenantA);
+        // 2. Platform Sovereign User (ClaimTenantId == null, IsSystemProtectedUser == true) even while X-Tenant-Context is active -> allowed to target Tenant B
+        var platformUser = Substitute.For<ICurrentUser>();
+        platformUser.IsAuthenticated.Returns(true);
+        platformUser.IsOperationalUser.Returns(true);
+        platformUser.IsSystemProtectedUser.Returns(true);
+        platformUser.CanAccessTenant(tenantB).Returns(true);
+        platformUser.ClaimTenantId.Returns((Guid?)null);
+        platformUser.TenantId.Returns(tenantA);
 
-        var platformTarget = IdentityProviderScope.Resolve(platformAdmin, targetTenantId: tenantB);
+        var platformTarget = IdentityProviderScope.Resolve(platformUser, targetTenantId: tenantB);
         platformTarget.Allowed.Should().BeTrue();
         platformTarget.TenantId.Should().Be(tenantB);
 
@@ -71,7 +71,7 @@ public sealed class OwaspZeroTrustAuditRegressionTests
     }
 
     [Fact]
-    public async Task A01_SEC07_UpdateTenantSettings_ShouldBlockTenantSelfAdminFromModifyingQuotasOrDisablingAudit()
+    public async Task A01_SEC07_UpdateTenantSettings_ShouldBlockTenantSelfUserFromModifyingQuotasOrDisablingAudit()
     {
         var tenantId = Guid.NewGuid();
         var tenantRepo = Substitute.For<ITenantRepository>();
@@ -84,7 +84,7 @@ public sealed class OwaspZeroTrustAuditRegressionTests
 
         idEnc.TryDecrypt("enc-tenant").Returns(tenantId);
         currentUser.Id.Returns(Guid.NewGuid());
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.ClaimTenantId.Returns(tenantId);
         currentUser.TenantId.Returns(tenantId);
         currentUser.HasPermission("tenants.update").Returns(true);
@@ -101,7 +101,7 @@ public sealed class OwaspZeroTrustAuditRegressionTests
             Settings = new TenantSettings
             {
                 TenantId = tenantId,
-                MaxAdmins = 10,
+                MaxUsers = 10,
                 MaxRoles = 5,
                 MaxSubTenants = 0,
                 AuditEnabled = true,
@@ -121,7 +121,7 @@ public sealed class OwaspZeroTrustAuditRegressionTests
             loc
         );
 
-        // Self-tenant admin trying to disable audit -> 403 Forbidden
+        // Self-tenant user trying to disable audit -> 403 Forbidden
         var disableAudit = await handler.Handle(
             new UpdateTenantSettingsCommand("enc-tenant", AuditEnabled: false),
             CancellationToken.None
@@ -129,15 +129,15 @@ public sealed class OwaspZeroTrustAuditRegressionTests
         disableAudit.IsFailure.Should().BeTrue();
         disableAudit.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        // Self-tenant admin trying to escalate MaxAdmins quota -> 403 Forbidden
+        // Self-tenant user trying to escalate MaxUsers quota -> 403 Forbidden
         var raiseQuota = await handler.Handle(
-            new UpdateTenantSettingsCommand("enc-tenant", MaxAdmins: 999),
+            new UpdateTenantSettingsCommand("enc-tenant", MaxUsers: 999),
             CancellationToken.None
         );
         raiseQuota.IsFailure.Should().BeTrue();
         raiseQuota.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        // Self-tenant admin trying to change IdentityProviderMode via general settings -> blocked (F-SEC-001)
+        // Self-tenant user trying to change IdentityProviderMode via general settings -> blocked (F-SEC-001)
         var legacyModeUpdate = await handler.Handle(
             new UpdateTenantSettingsCommand("enc-tenant", IdentityProviderMode: "custom"),
             CancellationToken.None
@@ -145,7 +145,7 @@ public sealed class OwaspZeroTrustAuditRegressionTests
         legacyModeUpdate.IsFailure.Should().BeTrue();
         legacyModeUpdate.Error.Code.Should().Be("Identity.SecurityPolicyMutationForbidden");
 
-        // Self-tenant admin with tenant_security_policy.update using dedicated security-policy handler -> allowed
+        // Self-tenant user with tenant_security_policy.update using dedicated security-policy handler -> allowed
         currentUser.HasPermission("tenant_security_policy.update").Returns(true);
         currentUser.EffectiveTenantId.Returns(tenantId);
         dataScope
@@ -226,8 +226,8 @@ public sealed class OwaspZeroTrustAuditRegressionTests
             new MemoryCache(new MemoryCacheOptions()),
             NullLogger<MemoryCacheService>.Instance
         );
-        var platformAdminId = Guid.NewGuid();
-        var tenantAdminId = Guid.NewGuid();
+        var platformUserId = Guid.NewGuid();
+        var tenantUserId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var idpId = Guid.NewGuid();
 
@@ -240,7 +240,7 @@ public sealed class OwaspZeroTrustAuditRegressionTests
                 ProviderKey = "sub-123",
                 ProviderId = "enc-idp",
                 IdentityProviderId = idpId,
-                AdminIds = [platformAdminId, tenantAdminId],
+                UserIds = [platformUserId, tenantUserId],
                 TrustIdpMfa = true,
                 MfaSatisfied = true,
             },
@@ -250,16 +250,16 @@ public sealed class OwaspZeroTrustAuditRegressionTests
         var idEnc = Substitute.For<IIdEncryptionService>();
         idEnc.TryDecrypt("tampered-ciphertext").Returns((Guid?)null);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var extLoginRepo = Substitute.For<IExternalLoginRepository>();
-        var sessionSvc = Substitute.For<IExternalAdminSessionService>();
+        var sessionSvc = Substitute.For<IExternalUserSessionService>();
         var loc = Substitute.For<ILocalizer>();
         loc[Arg.Any<string>(), Arg.Any<object>()].Returns("invalid_id");
 
         var handler = new CompleteOidcWorkspaceSelectionCommandHandler(
             cache,
             idEnc,
-            adminRepo,
+            userRepo,
             extLoginRepo,
             sessionSvc,
             loc
@@ -293,7 +293,7 @@ public sealed class OwaspZeroTrustAuditRegressionTests
     [InlineData("https://keycloak.internal/realms/master")]
     [InlineData("https://idp.localhost/authorize")]
     [InlineData("https://intranet/sso")]
-    [InlineData("https://admin:secret@idp.example.com/authorize")]
+    [InlineData("https://user:secret@idp.example.com/authorize")]
     public async Task A10_IdpConnectionProbe_ShouldBlockNonHttps_Loopback_Rfc1918_Metadata_InternalHosts_AndUrlCredentials(
         string unsafeUrl
     )

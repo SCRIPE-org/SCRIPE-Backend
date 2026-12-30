@@ -25,12 +25,12 @@ public sealed record AssignEditionCommand(
     string? PromotionId = null,
     /// <summary>
     /// When true, skips the payment-gated flow and activates the subscription immediately.
-    /// Use for admin-assisted billing, demos, or manual payment reconciliation.
+    /// Use for user-assisted billing, demos, or manual payment reconciliation.
     /// Default false — paid editions require checkout completion (GAP-03).
     /// </summary>
     bool SkipPayment = false,
     /// <summary>
-    /// Admin-negotiated custom price for this subscription (enterprise/contact-sales deal).
+    /// User-negotiated custom price for this subscription (enterprise/contact-sales deal).
     /// When set, overrides the standard edition catalog price.
     /// The subscription is stamped with IsCustomPrice = true and this amount stored.
     /// Null = use standard edition pricing.

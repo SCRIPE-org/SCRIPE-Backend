@@ -16,7 +16,7 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed class OverflowResourceDeactivator : IOverflowResourceDeactivator
 {
-    private readonly IAdminRepository _adminRepo;
+    private readonly IUserRepository _userRepo;
     private readonly IRoleRepository _roleRepo;
     private readonly IUserGroupRepository _userGroupRepo;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -26,14 +26,14 @@ public sealed class OverflowResourceDeactivator : IOverflowResourceDeactivator
     /// Initializes a new instance of <see cref="OverflowResourceDeactivator"/>.
     /// </summary>
     public OverflowResourceDeactivator(
-        IAdminRepository adminRepo,
+        IUserRepository userRepo,
         IRoleRepository roleRepo,
         IUserGroupRepository userGroupRepo,
         IIdentityUnitOfWork unitOfWork,
         ILogger<OverflowResourceDeactivator> logger
     )
     {
-        _adminRepo = adminRepo;
+        _userRepo = userRepo;
         _roleRepo = roleRepo;
         _userGroupRepo = userGroupRepo;
         _unitOfWork = unitOfWork;
@@ -41,7 +41,7 @@ public sealed class OverflowResourceDeactivator : IOverflowResourceDeactivator
     }
 
     /// <inheritdoc />
-    public async Task<int> DeactivateExcessAdminsAsync(
+    public async Task<int> DeactivateExcessUsersAsync(
         Guid tenantId,
         int excessCount,
         CancellationToken ct = default
@@ -50,8 +50,8 @@ public sealed class OverflowResourceDeactivator : IOverflowResourceDeactivator
         if (excessCount <= 0)
             return 0;
 
-        // Get tenant admins ordered by most recently created (LIFO)
-        var (admins, _) = await _adminRepo.GetPagedAsync(
+        // Get tenant users ordered by most recently created (LIFO)
+        var (users, _) = await _userRepo.GetPagedAsync(
             page: 1,
             pageSize: excessCount,
             isActive: true,
@@ -59,27 +59,27 @@ public sealed class OverflowResourceDeactivator : IOverflowResourceDeactivator
             ct: ct
         );
 
-        // Filter out protected admins (super admins should not be deactivated)
-        var toDeactivate = admins
-            .Where(a => !a.IsSuperAdmin && !a.IsProtected)
+        // Filter out protected users (super users should not be deactivated)
+        var toDeactivate = users
+            .Where(a => !a.IsSuperUser && !a.IsProtected)
             .Take(excessCount)
             .ToList();
 
         if (toDeactivate.Count == 0)
         {
             _logger.LogWarning(
-                "No non-protected admins available to deactivate for tenant {TenantId}",
+                "No non-protected users available to deactivate for tenant {TenantId}",
                 tenantId
             );
             return 0;
         }
 
         var ids = toDeactivate.Select(a => a.Id);
-        var affected = await _adminRepo.BulkUpdateStatusAsync(ids, isActive: false, ct: ct);
+        var affected = await _userRepo.BulkUpdateStatusAsync(ids, isActive: false, ct: ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
-            "Deactivated {Count} excess admins for tenant {TenantId} (overflow policy)",
+            "Deactivated {Count} excess users for tenant {TenantId} (overflow policy)",
             affected,
             tenantId
         );

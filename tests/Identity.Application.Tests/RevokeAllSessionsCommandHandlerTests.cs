@@ -20,7 +20,7 @@ public sealed class RevokeAllSessionsCommandHandlerTests
     private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions =
         Substitute.For<IAuditHubSubscriptionRegistry>();
     private readonly RevokeAllSessionsCommandHandler _handler;
-    private readonly Guid _adminId = Guid.NewGuid();
+    private readonly Guid _userId = Guid.NewGuid();
 
     public RevokeAllSessionsCommandHandlerTests()
     {
@@ -48,17 +48,17 @@ public sealed class RevokeAllSessionsCommandHandlerTests
             new()
             {
                 Id = Guid.NewGuid(),
-                AdminId = _adminId,
+                UserId = _userId,
                 Token = "other-device-token",
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
             },
         };
         _tokenRepository
-            .GetActiveByAdminIdAsync(_adminId, Arg.Any<CancellationToken>())
+            .GetActiveByUserIdAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(activeSessions);
 
         var result = await _handler.Handle(
-            new RevokeAllSessionsCommand(_adminId, currentToken),
+            new RevokeAllSessionsCommand(_userId, currentToken),
             CancellationToken.None
         );
 
@@ -67,13 +67,13 @@ public sealed class RevokeAllSessionsCommandHandlerTests
         await _tokenRepository
             .Received(1)
             .RevokeAllExceptAsync(
-                _adminId,
+                _userId,
                 currentToken,
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
             );
-        await _revocationCache.Received(1).MarkRevokedAsync(_adminId);
-        _auditHubSubscriptions.Received(1).RequestAdminRevocation(_adminId);
+        await _revocationCache.Received(1).MarkRevokedAsync(_userId);
+        _auditHubSubscriptions.Received(1).RequestUserRevocation(_userId);
     }
 
     [Fact]
@@ -89,17 +89,17 @@ public sealed class RevokeAllSessionsCommandHandlerTests
             new()
             {
                 Id = Guid.NewGuid(),
-                AdminId = _adminId,
+                UserId = _userId,
                 Token = currentTokenHash,
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
             },
         };
         _tokenRepository
-            .GetActiveByAdminIdAsync(_adminId, Arg.Any<CancellationToken>())
+            .GetActiveByUserIdAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(activeSessions);
 
         var result = await _handler.Handle(
-            new RevokeAllSessionsCommand(_adminId, currentToken),
+            new RevokeAllSessionsCommand(_userId, currentToken),
             CancellationToken.None
         );
 
@@ -109,28 +109,28 @@ public sealed class RevokeAllSessionsCommandHandlerTests
             .DidNotReceiveWithAnyArgs()
             .RevokeAllExceptAsync(default, default!, default!, default);
         await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
-        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
+        _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestUserRevocation(default);
     }
 
     [Fact]
     public async Task Handle_ShouldRevokeAuditSubscriptions_WhenCutoffCacheFailsAfterSessionCommit()
     {
         _tokenRepository
-            .GetActiveByAdminIdAsync(_adminId, Arg.Any<CancellationToken>())
+            .GetActiveByUserIdAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(
                 new List<RefreshToken>
                 {
                     new()
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = _adminId,
+                        UserId = _userId,
                         Token = "other-device-token",
                         ExpiresAt = DateTime.UtcNow.AddDays(1),
                     },
                 }
             );
         _revocationCache
-            .MarkRevokedAsync(_adminId, Arg.Any<CancellationToken>())
+            .MarkRevokedAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(
                 Task.FromException<DateTimeOffset>(
                     new InvalidOperationException("Cache unavailable")
@@ -139,13 +139,13 @@ public sealed class RevokeAllSessionsCommandHandlerTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             _handler.Handle(
-                new RevokeAllSessionsCommand(_adminId, "current-refresh-token"),
+                new RevokeAllSessionsCommand(_userId, "current-refresh-token"),
                 CancellationToken.None
             )
         );
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        _auditHubSubscriptions.Received(1).RequestAdminRevocation(_adminId);
+        _auditHubSubscriptions.Received(1).RequestUserRevocation(_userId);
     }
 
     [Fact]
@@ -161,28 +161,28 @@ public sealed class RevokeAllSessionsCommandHandlerTests
         var siblingSession1Id = Guid.NewGuid();
         var siblingSession2Id = Guid.NewGuid();
         _tokenRepository
-            .GetActiveByAdminIdAsync(_adminId, Arg.Any<CancellationToken>())
+            .GetActiveByUserIdAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(
                 new List<RefreshToken>
                 {
                     new()
                     {
                         Id = callerSessionId,
-                        AdminId = _adminId,
+                        UserId = _userId,
                         Token = currentTokenHash,
                         ExpiresAt = DateTime.UtcNow.AddDays(1),
                     },
                     new()
                     {
                         Id = siblingSession1Id,
-                        AdminId = _adminId,
+                        UserId = _userId,
                         Token = "sibling-hash-1",
                         ExpiresAt = DateTime.UtcNow.AddDays(1),
                     },
                     new()
                     {
                         Id = siblingSession2Id,
-                        AdminId = _adminId,
+                        UserId = _userId,
                         Token = "sibling-hash-2",
                         ExpiresAt = DateTime.UtcNow.AddDays(1),
                     },
@@ -199,7 +199,7 @@ public sealed class RevokeAllSessionsCommandHandlerTests
             .Returns("jti-sibling-2");
 
         var result = await _handler.Handle(
-            new RevokeAllSessionsCommand(_adminId, currentToken),
+            new RevokeAllSessionsCommand(_userId, currentToken),
             CancellationToken.None
         );
 
@@ -208,7 +208,7 @@ public sealed class RevokeAllSessionsCommandHandlerTests
         await _tokenRepository
             .Received(1)
             .RevokeAllExceptAsync(
-                _adminId,
+                _userId,
                 currentToken,
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
@@ -232,6 +232,6 @@ public sealed class RevokeAllSessionsCommandHandlerTests
             .MarkJtiRevokedAsync("jti-caller", Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
         await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        _auditHubSubscriptions.Received(1).RequestAdminRevocation(_adminId);
+        _auditHubSubscriptions.Received(1).RequestUserRevocation(_userId);
     }
 }

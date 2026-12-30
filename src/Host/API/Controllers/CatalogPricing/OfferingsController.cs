@@ -19,7 +19,7 @@ namespace API.Controllers.CatalogPricing;
 [Route("api/v{version:apiVersion}/catalog-pricing/offerings")]
 [BelongsToModule("CatalogPricing")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class OfferingsController(ISender mediator) : ControllerBase
 {

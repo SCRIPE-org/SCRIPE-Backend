@@ -21,7 +21,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/entity-lookup")]
 [BelongsToModule("CustomFields")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class EntityLookupController : ControllerBase
 {

@@ -82,7 +82,7 @@ public sealed class FinalizePayrollRunCommandHandler
                 return Error.Forbidden(tenantError.Code, tenantError.Message);
             }
         }
-        else if (!_currentUser.IsSuperAdmin || _currentUser.IsPersonalAccessToken)
+        else if (!_currentUser.IsSuperUser || _currentUser.IsPersonalAccessToken)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }
@@ -136,7 +136,7 @@ public sealed class FinalizePayrollRunCommandHandler
         await _runRepository.UpdateRunAsync(run, ct);
 
         bool canViewSensitive =
-            _currentUser.IsSuperAdmin
+            _currentUser.IsSuperUser
             || _currentUser.HasPermission("payroll.view-sensitive")
             || _currentUser.HasPermission("compensation.view");
 

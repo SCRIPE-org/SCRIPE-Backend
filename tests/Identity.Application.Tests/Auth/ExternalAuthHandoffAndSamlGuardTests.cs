@@ -121,7 +121,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
                 ReturnOrigin = "https://portal.club.com",
                 ReturnPath = "/dashboard?tab=billing",
                 StaySignedIn = true,
-                PrincipalType = "admin",
+                PrincipalType = "user",
                 AccessToken = "jwt-access",
                 RefreshToken = "jwt-refresh",
                 ExpiresAt = DateTime.UtcNow.AddMinutes(15),
@@ -187,6 +187,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
                 State = "state",
                 Protocol = "oidc",
                 Purpose = ExternalAuthPurposes.Login,
+                PrincipalType = "user",
                 AccessToken = "access",
                 RefreshToken = "refresh",
                 ExpiresAt = now.AddSeconds(tokenSeconds).AddMilliseconds(750),
@@ -232,6 +233,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
                 State = "state",
                 Protocol = "saml",
                 Purpose = ExternalAuthPurposes.Login,
+                PrincipalType = "user",
                 BrowserBindingHash = ExternalAuthTokenHash.HashBase64Url(nonce),
                 Requires2FA = requires2FA,
                 RequiresWorkspaceSelection = requiresWorkspaceSelection,
@@ -298,6 +300,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
                 State = "real-secret-state-123",
                 Protocol = "saml",
                 Purpose = ExternalAuthPurposes.Login,
+                PrincipalType = "user",
                 AccessToken = "jwt-access",
                 RefreshToken = "jwt-refresh",
             }
@@ -341,8 +344,8 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
             clock
         );
 
-        var expectedAdminId = Guid.NewGuid();
-        var otherAdminId = Guid.NewGuid();
+        var expectedUserId = Guid.NewGuid();
+        var otherUserId = Guid.NewGuid();
         var opts = MsOptions.Create(
             new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
         );
@@ -353,7 +356,8 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
                 State = ExternalAuthTokenHash.NewToken(),
                 Protocol = "oidc",
                 Purpose = ExternalAuthPurposes.Link,
-                ExpectedLinkAdminId = expectedAdminId,
+                PrincipalType = "user",
+                ExpectedLinkUserId = expectedUserId,
                 Linked = true,
                 ProviderName = "okta",
                 Email = "alice@club.com",
@@ -366,7 +370,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
 
         var attacker = Substitute.For<ICurrentUser>();
         attacker.IsAuthenticated.Returns(true);
-        attacker.Id.Returns(otherAdminId);
+        attacker.Id.Returns(otherUserId);
         var attackerHandler = new RedeemExternalAuthHandoffCommandHandler(
             store,
             attacker,
@@ -387,7 +391,8 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
                 State = ExternalAuthTokenHash.NewToken(),
                 Protocol = "oidc",
                 Purpose = ExternalAuthPurposes.Link,
-                ExpectedLinkAdminId = expectedAdminId,
+                PrincipalType = "user",
+                ExpectedLinkUserId = expectedUserId,
                 Linked = true,
                 ProviderName = "okta",
                 Email = "alice@club.com",
@@ -399,7 +404,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
 
         var owner = Substitute.For<ICurrentUser>();
         owner.IsAuthenticated.Returns(true);
-        owner.Id.Returns(expectedAdminId);
+        owner.Id.Returns(expectedUserId);
         var ownerHandler = new RedeemExternalAuthHandoffCommandHandler(
             store,
             owner,
@@ -443,10 +448,10 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
             Protocol = "saml",
             IsActive = true,
             TenantId = null,
-            EnabledForAdmins = true,
+            EnabledForOperationalUsers = true,
         };
         var tenantId = Guid.NewGuid();
-        var tenantAdmin = new Admin
+        var tenantUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "alice",
@@ -458,13 +463,13 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
 
         var idpRepo = Substitute.For<IIdentityProviderRepository>();
         idpRepo.GetByIdAsync(provider.Id, Arg.Any<CancellationToken>()).Returns(provider);
-        var admins = Substitute.For<IAdminRepository>();
-        admins
+        var users = Substitute.For<IUserRepository>();
+        users
             .FindByEmailAcrossTenantsAsync("alice@club.com", Arg.Any<CancellationToken>())
-            .Returns([tenantAdmin]);
-        admins
-            .GetByIdIgnoreFiltersAsync(tenantAdmin.Id, Arg.Any<CancellationToken>())
-            .Returns(tenantAdmin);
+            .Returns([tenantUser]);
+        users
+            .GetByIdIgnoreFiltersAsync(tenantUser.Id, Arg.Any<CancellationToken>())
+            .Returns(tenantUser);
         var logins = Substitute.For<IExternalLoginRepository>();
         logins
             .ListByIdentityProviderAndKeyAsync(provider.Id, "sub-1", Arg.Any<CancellationToken>())
@@ -475,10 +480,10 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
             .GetActiveVerifiedByDomainAsync("club.com", Arg.Any<CancellationToken>())
             .Returns((TenantDomain?)null);
 
-        var sessions = Substitute.For<IExternalAdminSessionService>();
+        var sessions = Substitute.For<IExternalUserSessionService>();
         var handler = new AuthenticateExternalSamlUserCommandHandler(
             logins,
-            admins,
+            users,
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
@@ -516,7 +521,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
             );
         sessions
             .CompleteLoginAsync(
-                tenantAdmin.Id,
+                tenantUser.Id,
                 "saml",
                 false,
                 false,
@@ -526,7 +531,7 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
             )
             .Returns(
                 Result.Success(
-                    new ExternalAdminLoginOutcome(
+                    new ExternalUserLoginOutcome(
                         false,
                         null,
                         "acc",

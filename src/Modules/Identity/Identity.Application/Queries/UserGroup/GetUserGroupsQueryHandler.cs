@@ -92,7 +92,7 @@ public sealed class GetUserGroupsQueryHandler
         }
 
         // With no tenant filter and an unrestricted scope, the repository returns
-        // platform-owned groups (TenantId == null). Only the system-protected admin
+        // platform-owned groups (TenantId == null). Only the system-protected user
         // may access those system-level resources.
         if (
             !tenantId.HasValue
@@ -125,7 +125,7 @@ public sealed class GetUserGroupsQueryHandler
                 g.TenantId.HasValue ? _idEncryption.Encrypt(g.TenantId.Value) : null,
                 g.Tenant?.Name,
                 g.IsActive,
-                g.AdminUserGroups?.Count ?? 0,
+                g.UserGroupMemberships?.Count ?? 0,
                 g.UserGroupRoles?.Count ?? 0,
                 g.CreatedAt
             ))

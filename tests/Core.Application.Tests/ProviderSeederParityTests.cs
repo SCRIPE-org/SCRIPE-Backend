@@ -21,7 +21,7 @@ public sealed class ProviderSeederParityTests
         typeof(Compliance.Infrastructure.Providers.ComplianceFeatureProvider).Assembly,
         typeof(Hrms.Infrastructure.Providers.HrmsFeatureProvider).Assembly,
         typeof(OrganizationCore.Infrastructure.Providers.OrganizationCoreFeatureProvider).Assembly,
-        typeof(PartyKernel.Infrastructure.Providers.PartyKernelFeatureProvider).Assembly,
+        typeof(Contacts.Infrastructure.Providers.ContactsFeatureProvider).Assembly,
         typeof(CustomFields.Infrastructure.Providers.CustomFieldsFeatureProvider).Assembly,
         typeof(WorkManagement.Infrastructure.Providers.WorkManagementFeatureProvider).Assembly,
         typeof(Integrations.Infrastructure.Providers.IntegrationsFeatureProvider).Assembly,
@@ -288,9 +288,9 @@ public sealed class ProviderSeederParityTests
         var map = features.ToDictionary(f => f.Feature.Name, f => f.Value);
 
         // Horizontal foundations + CRM remain fully active
-        map["Identity.Admins.Enabled"].Should().Be("true");
+        map["Identity.Users.Enabled"].Should().Be("true");
         map["OrganizationCore.Enabled"].Should().Be("true");
-        map["PartyKernel.Enabled"].Should().Be("true");
+        map["Contacts.Enabled"].Should().Be("true");
         map["Hrms.Enabled"].Should().Be("true");
         map["WorkManagement.Enabled"].Should().Be("true");
         map["CustomFields.Enabled"].Should().Be("true");

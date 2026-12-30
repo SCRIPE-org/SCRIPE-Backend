@@ -7,8 +7,8 @@ using Core.Domain.Entities;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -58,13 +58,13 @@ public sealed class SessionRevocationAndTheftAlertTests
         );
 
     [Fact]
-    public async Task RefreshTokenReuse_ShouldEmitTheftAuditAlert_AndDisconnectAdminSignalR()
+    public async Task RefreshTokenReuse_ShouldEmitTheftAuditAlert_AndDisconnectUserSignalR()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var reusedToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = userId,
             Token = "stolen-replayed-rt",
             CreatedAt = DateTime.UtcNow.AddHours(-1),
             ExpiresAt = DateTime.UtcNow.AddHours(23),
@@ -86,18 +86,18 @@ public sealed class SessionRevocationAndTheftAlertTests
             .Returns(ci =>
                 ci.ArgAt<Func<CancellationToken, Task>>(0)(ci.ArgAt<CancellationToken>(1))
             );
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var revCache = Substitute.For<IAccountRevocationCache>();
         var audit = Substitute.For<IAuditService>();
         var hubSubs = Substitute.For<IAuditHubSubscriptionRegistry>();
 
         var handler = new RefreshTokenCommandHandler(
             refreshRepo,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<ICustomerAccountRepository>(),
             CreateRealJwtService(),
             uow,
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             permCache,
             revCache,
             Substitute.For<ISubscriptionStatusProvider>(),
@@ -108,7 +108,12 @@ public sealed class SessionRevocationAndTheftAlertTests
         );
 
         var result = await handler.Handle(
-            new RefreshTokenCommand("stolen-replayed-rt", "Attacker", "203.0.113.42"),
+            new RefreshTokenCommand(
+                "stolen-replayed-rt",
+                "Attacker",
+                "203.0.113.42",
+                ExpectedPrincipalType: "user"
+            ),
             CancellationToken.None
         );
 
@@ -116,15 +121,15 @@ public sealed class SessionRevocationAndTheftAlertTests
         result.Error.Code.Should().Be(ErrorCodes.SessionRevoked);
         await refreshRepo
             .Received(1)
-            .RevokeAllForAdminAsync(adminId, Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await revCache.Received(1).MarkRevokedAsync(adminId, Arg.Any<CancellationToken>());
-        permCache.Received(1).InvalidateAdmin(adminId);
-        hubSubs.Received(1).RequestAdminRevocation(adminId);
+            .RevokeAllForUserAsync(userId, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await revCache.Received(1).MarkRevokedAsync(userId, Arg.Any<CancellationToken>());
+        permCache.Received(1).InvalidateUser(userId);
+        hubSubs.Received(1).RequestUserRevocation(userId);
         await audit
             .Received(1)
             .LogSecurityEventAsync(
                 AuditEventTypes.RefreshTokenReuseDetected,
-                Arg.Is<string>(s => s.Contains(adminId.ToString(), StringComparison.Ordinal)),
+                Arg.Is<string>(s => s.Contains(userId.ToString(), StringComparison.Ordinal)),
                 Arg.Any<CancellationToken>()
             );
     }
@@ -132,23 +137,23 @@ public sealed class SessionRevocationAndTheftAlertTests
     [Fact]
     public async Task SingleSessionRevoke_ShouldBindIssuedJti_AndBlacklistOnlyTargetDevice_LeavingSiblingsAlive()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var jwt = CreateRealJwtService();
         var revCache = CreateRealRevocationCache();
         var issuedAt = DateTime.UtcNow.AddMinutes(-2);
 
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "multi.device",
             IsActive = true,
             IsAccountActivated = true,
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        var adminSec = Substitute.For<IAdminSecurityService>();
-        adminSec
-            .ExtractTokenData(admin)
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        var userSec = Substitute.For<IUserSecurityService>();
+        userSec
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
                     [],
@@ -160,8 +165,8 @@ public sealed class SessionRevocationAndTheftAlertTests
                     false
                 )
             );
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
-        passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
+        passkeyRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns([]);
         var policySvc = Substitute.For<ISecurityPolicyService>();
         policySvc
             .GetEffectivePolicyAsync(null, Arg.Any<CancellationToken>())
@@ -176,16 +181,18 @@ public sealed class SessionRevocationAndTheftAlertTests
                 )
             );
         var mapper = Substitute.For<IMapper>();
-        mapper.Map<AdminResponse>(Arg.Any<Admin>()).Returns((AdminResponse?)null!);
+        mapper
+            .Map<UserResponse>(Arg.Any<global::Identity.Domain.Entities.User>())
+            .Returns((UserResponse?)null!);
 
         var issuer = new SessionIssuerService(
-            adminRepo,
+            userRepo,
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             passkeyRepo,
             jwt,
-            adminSec,
-            Substitute.For<IAdminPermissionCache>(),
+            userSec,
+            Substitute.For<IUserPermissionCache>(),
             policySvc,
             Substitute.For<ITwoFactorPendingTicketService>(),
             Substitute.For<IIdentityUnitOfWork>(),
@@ -196,11 +203,11 @@ public sealed class SessionRevocationAndTheftAlertTests
             accountRevocationCache: revCache
         );
 
-        var sessionA = await issuer.IssueAdminSessionAsync(
-            new AdminSessionIssueRequest(admin, admin, IssuedAtUtc: issuedAt)
+        var sessionA = await issuer.IssueUserSessionAsync(
+            new UserSessionIssueRequest(user, user, IssuedAtUtc: issuedAt)
         );
-        var sessionB = await issuer.IssueAdminSessionAsync(
-            new AdminSessionIssueRequest(admin, admin, IssuedAtUtc: issuedAt)
+        var sessionB = await issuer.IssueUserSessionAsync(
+            new UserSessionIssueRequest(user, user, IssuedAtUtc: issuedAt)
         );
         sessionA.IsSuccess.Should().BeTrue();
         sessionB.IsSuccess.Should().BeTrue();
@@ -230,14 +237,14 @@ public sealed class SessionRevocationAndTheftAlertTests
         );
 
         var revokeRes = await revokeHandler.Handle(
-            new RevokeSessionCommand(adminId, "enc-rt-b"),
+            new RevokeSessionCommand(userId, "enc-rt-b"),
             CancellationToken.None
         );
         revokeRes.IsSuccess.Should().BeTrue();
 
         (await revCache.IsJtiRevokedAsync(jtiB)).Should().BeTrue();
         (await revCache.IsJtiRevokedAsync(jtiA)).Should().BeFalse();
-        (await revCache.IsTokenRevokedAsync(adminId, issuedAt)).Should().BeFalse();
-        hubSubs.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
+        (await revCache.IsTokenRevokedAsync(userId, issuedAt)).Should().BeFalse();
+        hubSubs.DidNotReceiveWithAnyArgs().RequestUserRevocation(default);
     }
 }

@@ -16,19 +16,19 @@ public sealed class TeamMembershipConfiguration : IEntityTypeConfiguration<TeamM
 
         builder.Property(e => e.TenantId).IsRequired();
         builder.Property(e => e.TeamId).IsRequired();
-        builder.Property(e => e.AdminId).IsRequired();
+        builder.Property(e => e.UserId).IsRequired();
         builder.Property(e => e.ValidFromUtc).IsRequired();
 
-        builder.HasIndex(e => new { e.TenantId, e.AdminId });
+        builder.HasIndex(e => new { e.TenantId, e.UserId });
         builder.HasIndex(e => new { e.TenantId, e.TeamId });
         builder
             .HasIndex(e => new
             {
                 e.TenantId,
-                e.AdminId,
+                e.UserId,
                 e.IsActive,
             })
-            .HasDatabaseName("IX_ORG_TM_TEN_ADM_ACT");
+            .HasDatabaseName("IX_ORG_TM_TEN_USR_ACT");
         builder
             .HasIndex(e => new
             {
@@ -42,7 +42,7 @@ public sealed class TeamMembershipConfiguration : IEntityTypeConfiguration<TeamM
             {
                 e.TenantId,
                 e.TeamId,
-                e.AdminId,
+                e.UserId,
             })
             .IsUnique();
         builder.HasIndex(e => e.IsDeleted);

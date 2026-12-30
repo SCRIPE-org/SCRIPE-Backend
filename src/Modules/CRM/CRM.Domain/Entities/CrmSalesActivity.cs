@@ -31,9 +31,9 @@ public class CrmSalesActivity : Entity<Guid>, ITenantAwareEntity
     public Guid? OpportunityId { get; set; }
 
     /// <summary>
-    /// Optional verified Party ID.
+    /// Optional verified Contact ID.
     /// </summary>
-    public Guid? PartyId { get; set; }
+    public Guid? CanonicalContactId { get; set; }
 
     /// <summary>
     /// Type of sales activity (Note, Call, Meeting, Task, Email, StageChange).
@@ -94,7 +94,7 @@ public class CrmSalesActivity : Entity<Guid>, ITenantAwareEntity
     /// <summary>
     /// EF Core navigation property to associated Account.
     /// </summary>
-    public virtual CrmAccountPartyRef? Account { get; set; }
+    public virtual CrmAccountContactRef? Account { get; set; }
 
     /// <summary>
     /// EF Core navigation property to associated Opportunity.

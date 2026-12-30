@@ -1,4 +1,7 @@
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Plugins.Application.Abstractions;
@@ -35,14 +38,15 @@ public class PluginHealthCheckJob(
     IPluginsUnitOfWork uow,
     IHttpClientFactory httpClientFactory,
     ILogger<PluginHealthCheckJob> logger,
-    IOptions<PluginHealthCheckOptions>? options = null
+    IOptions<PluginHealthCheckOptions>? options = null,
+    IRlsElevationScope? rlsElevation = null
 ) : IAutoRegisteredJob
 {
     public string JobId => "plugins-health-check";
     public string CronExpression => "*/5 * * * *";
 
-    private readonly PluginHealthCheckOptions _options = options?.Value
-        ?? new PluginHealthCheckOptions();
+    private readonly PluginHealthCheckOptions _options =
+        options?.Value ?? new PluginHealthCheckOptions();
 
     public async Task ExecuteAsync(CancellationToken ct)
     {
@@ -57,8 +61,24 @@ public class PluginHealthCheckJob(
         var shardCount = Math.Max(1, _options.ShardCount);
         var currentShard = (slotMinute / (60 / shardCount)) % shardCount;
 
-        // DB-level filter — loads only Active Tier 2 installations with a BaseUrl configured
-        var tier2 = await installationRepo.GetActiveTier2ForHealthCheckAsync(ct);
+        // DB-level filter — loads only Active Tier 2 installations with a BaseUrl configured.
+        // Elevate strictly around database I/O so outbound HTTP probes run unelevated.
+        List<PluginInstallation> tier2;
+        using (
+            var readScope =
+                rlsElevation?.Begin(
+                    RlsElevationReason.BackgroundJob,
+                    "PluginHealthCheckJob.LoadTier2Installations"
+                )
+                ?? RlsElevationScope.BeginAmbient(
+                    RlsElevationReason.BackgroundJob,
+                    "PluginHealthCheckJob.LoadTier2Installations",
+                    logger
+                )
+        )
+        {
+            tier2 = await installationRepo.GetActiveTier2ForHealthCheckAsync(ct);
+        }
 
         // Select candidates due for health check (respecting shard and circuit breaker backoff)
         var candidates = tier2
@@ -96,7 +116,17 @@ public class PluginHealthCheckJob(
             .ToArray();
         var probeResults = await Task.WhenAll(probeTasks);
 
-        // Step 2: Apply updates sequentially to DbContext (100% thread safe)
+        // Step 2: Apply updates sequentially to DbContext (100% thread safe) under BackgroundJob elevation
+        using var writeScope =
+            rlsElevation?.Begin(
+                RlsElevationReason.BackgroundJob,
+                "PluginHealthCheckJob.PersistProbeResults"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.BackgroundJob,
+                "PluginHealthCheckJob.PersistProbeResults",
+                logger
+            );
         var updatedCount = 0;
         foreach (var result in probeResults)
         {
@@ -287,8 +317,8 @@ public class PluginHealthCheckJob(
         var installation = result.Installation;
         var wasHealthy = installation.HealthCheckPassing;
         var previousFails = installation.ConsecutiveHealthCheckFails;
-        var pluginKey = installation.PluginDefinition?.Key
-            ?? installation.PluginDefinitionId.ToString();
+        var pluginKey =
+            installation.PluginDefinition?.Key ?? installation.PluginDefinitionId.ToString();
 
         installation.HealthCheckPassing = result.IsSuccess;
         installation.LastHealthCheckAt = utcNow;

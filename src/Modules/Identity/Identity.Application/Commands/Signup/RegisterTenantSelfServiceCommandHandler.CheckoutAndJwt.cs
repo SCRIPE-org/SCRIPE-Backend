@@ -15,7 +15,7 @@ using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Signup;
 
@@ -35,7 +35,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         string jwtSecret,
         Guid tenantId,
         string tenantCode,
-        Guid adminId,
+        Guid userId,
         CancellationToken ct
     )
     {
@@ -90,9 +90,9 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
 
         _logger.LogInformation(
             "Self-service signup Phase 1 complete (checkout mode). TenantId: {TenantId}, "
-                + "AdminId: {AdminId}, Subdomain: {Subdomain}, Mode: {Mode}",
+                + "UserId: {UserId}, Subdomain: {Subdomain}, Mode: {Mode}",
             tenantId,
-            adminId,
+            userId,
             subdomain,
             checkoutMode
         );
@@ -128,18 +128,18 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         string firstName,
         Guid tenantId,
         string tenantCode,
-        Guid adminId,
-        AdminEntity superAdminUser,
+        Guid userId,
+        DomainUser superUser,
         CancellationToken ct
     )
     {
         // ── FREE path: Issue JWT immediately ──
-        var adminWithRoles = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (adminWithRoles == null)
+        var userWithRoles = await _userRepository.GetWithRolesAsync(userId, ct);
+        if (userWithRoles == null)
         {
             _logger.LogError(
-                "Self-service signup: failed to load admin with roles after creation. AdminId: {AdminId}",
-                adminId
+                "Self-service signup: failed to load user with roles after creation. UserId: {UserId}",
+                userId
             );
             return Error.Problem(
                 "signup_failed",
@@ -151,14 +151,14 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         string refreshTokenValue;
         DateTime accessExpiresAt;
         bool requireMfaEnrollment = false;
-        Identity.Application.DTOs.Admin.AdminResponse? userProfile;
+        Identity.Application.DTOs.User.UserResponse? userProfile;
 
         if (_sessionIssuerService is not null)
         {
-            var session = await _sessionIssuerService.IssueAdminSessionAsync(
-                new AdminSessionIssueRequest(
-                    Admin: superAdminUser,
-                    PreloadedAdminWithRoles: adminWithRoles,
+            var session = await _sessionIssuerService.IssueUserSessionAsync(
+                new UserSessionIssueRequest(
+                    User: superUser,
+                    PreloadedUserWithRoles: userWithRoles,
                     StaySignedIn: false,
                     DeviceInfo: request.DeviceInfo,
                     IpAddress: request.IpAddress,
@@ -182,18 +182,18 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         }
         else
         {
-            var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
+            var tokenData = _userSecurityService.ExtractTokenData(userWithRoles);
             _permissionCache.PrimeCache(
-                adminId,
+                userId,
                 tokenData.Roles,
                 tokenData.Permissions,
                 tokenData.RestrictedFields,
                 tokenData.PermissionScopes,
-                tokenData.IsSystemProtectedAdmin
+                tokenData.IsSystemProtectedUser
             );
 
-            accessToken = _jwtService.GenerateAdminToken(
-                adminId,
+            accessToken = _jwtService.GenerateUserToken(
+                userId,
                 email,
                 tokenData.TenantId,
                 tokenData.HierarchyPath,
@@ -205,8 +205,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
             var refreshToken = new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
-                TenantId = tokenData.TenantId ?? superAdminUser.TenantId,
+                UserId = userId,
+                TenantId = tokenData.TenantId ?? superUser.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
                 ExpiresAt = now.AddHours(24),
@@ -216,7 +216,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
             };
 
             await _refreshTokenRepository.AddAsync(refreshToken, ct);
-            superAdminUser.LastLoginAt = now;
+            superUser.LastLoginAt = now;
             await _unitOfWork.SaveChangesAsync(ct);
 
             accessExpiresAt = _jwtService.GetAccessTokenExpiresAtUtc(
@@ -228,9 +228,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
                 accessExpiresAt = now.AddMinutes(minutes);
             }
 
-            userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
-                adminWithRoles
-            );
+            userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(userWithRoles);
         }
 
         // ── Audit + Welcome Email (in-scope audit + durable email queue) ──
@@ -251,9 +249,9 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         );
 
         _logger.LogInformation(
-            "Self-service signup completed (free). TenantId: {TenantId}, AdminId: {AdminId}, Subdomain: {Subdomain}",
+            "Self-service signup completed (free). TenantId: {TenantId}, UserId: {UserId}, Subdomain: {Subdomain}",
             tenantId,
-            adminId,
+            userId,
             subdomain
         );
 

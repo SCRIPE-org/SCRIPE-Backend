@@ -68,7 +68,7 @@ public sealed class IdentityAuditReportDatasetProvider : IReportDatasetProvider
         }
 
         var scope = ParseScope(GetFilter(context.Filters, "scope"));
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             if (!_currentUser.HasPermission("audit.export"))
             {

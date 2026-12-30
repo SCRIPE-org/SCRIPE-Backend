@@ -5,11 +5,11 @@ using Core.Application.Common;
 namespace API.Middleware;
 
 /// <summary>
-/// Global post-authentication middleware that enforces <c>AdminSecurityProfile.AllowedCidrsJson</c>
+/// Global post-authentication middleware that enforces <c>UserSecurityProfile.AllowedCidrsJson</c>
 /// across EVERY backend module (Identity, Venue, Academy, CRM, Finance, HRMS, Analytics, etc.).
 /// </summary>
 /// <remarks>
-/// Replaces the previous Identity-only pipeline behavior limitation: an admin whose IP is excluded
+/// Replaces the previous Identity-only pipeline behavior limitation: a user whose IP is excluded
 /// by their trusted CIDR policy is blocked everywhere immediately after authentication, while API-key
 /// requests (which enforce their own <c>ApiKey.IpWhitelist</c>) and anonymous requests pass through.
 /// </remarks>
@@ -28,10 +28,10 @@ public sealed class TrustedCidrEnforcementMiddleware
         _logger = logger;
     }
 
-    /// <summary>Enforces the authenticated administrator's CIDR allowlist policy on the current HTTP request.</summary>
+    /// <summary>Enforces the authenticated operator's CIDR allowlist policy on the current HTTP request.</summary>
     public async Task InvokeAsync(
         HttpContext context,
-        IAdminCidrAllowlistEvaluator cidrEvaluator,
+        IUserCidrAllowlistEvaluator cidrEvaluator,
         ICurrentUser currentUser
     )
     {
@@ -41,7 +41,7 @@ public sealed class TrustedCidrEnforcementMiddleware
             return;
         }
 
-        // ApiKeyAuthentication sets NameIdentifier = apiKey.Id (not an AdminId) and enforces its own IpWhitelist.
+        // ApiKeyAuthentication sets NameIdentifier = apiKey.Id (not an UserId) and enforces its own IpWhitelist.
         if (
             string.Equals(
                 context.User.Identity.AuthenticationType,
@@ -55,15 +55,15 @@ public sealed class TrustedCidrEnforcementMiddleware
             return;
         }
 
-        var isAdmin = context.User.FindFirst("admin")?.Value == "true";
-        if (!isAdmin)
+        var isOperationalUser = context.User.FindFirst("operational_user")?.Value == "true";
+        if (!isOperationalUser)
         {
             await _next(context);
             return;
         }
 
         var idClaim = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (!Guid.TryParse(idClaim, out var adminId) || adminId == Guid.Empty)
+        if (!Guid.TryParse(idClaim, out var userId) || userId == Guid.Empty)
         {
             await _next(context);
             return;
@@ -71,7 +71,7 @@ public sealed class TrustedCidrEnforcementMiddleware
 
         var clientIp = currentUser.IpAddress ?? context.Connection.RemoteIpAddress?.ToString();
         var (allowed, reason) = await cidrEvaluator.EvaluateAsync(
-            adminId,
+            userId,
             clientIp,
             context.RequestAborted
         );
@@ -79,10 +79,10 @@ public sealed class TrustedCidrEnforcementMiddleware
         if (!allowed)
         {
             _logger.LogWarning(
-                "Blocked request {Method} {Path} for admin {AdminId} from untrusted IP {ClientIp}",
+                "Blocked request {Method} {Path} for user {UserId} from untrusted IP {ClientIp}",
                 context.Request.Method,
                 context.Request.Path.Value,
-                adminId,
+                userId,
                 clientIp
             );
 
@@ -91,7 +91,7 @@ public sealed class TrustedCidrEnforcementMiddleware
                 new ErrorResponse(
                     StatusCodes.Status403Forbidden,
                     ErrorCodes.Forbidden,
-                    reason ?? "Access denied by Administrator IP Security Policy."
+                    reason ?? "Access denied by Operator IP Security Policy."
                 ),
                 context.RequestAborted
             );

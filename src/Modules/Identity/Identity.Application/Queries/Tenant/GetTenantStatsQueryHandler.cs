@@ -16,7 +16,7 @@ public sealed class GetTenantStatsQueryHandler
     : IRequestHandler<GetTenantStatsQuery, Result<TenantStatsResponse>>
 {
     private readonly ITenantRepository _tenantRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
@@ -28,7 +28,7 @@ public sealed class GetTenantStatsQueryHandler
     /// Initializes a new instance of <see cref="GetTenantStatsQueryHandler"/>.
     /// </summary>
     /// <param name="tenantRepository">Repository for querying tenant aggregates and hierarchy relationships.</param>
-    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="userRepository">Repository for querying operator entities.</param>
     /// <param name="roleRepository">Repository for querying role and role-permission assignments.</param>
     /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
@@ -37,7 +37,7 @@ public sealed class GetTenantStatsQueryHandler
     /// <param name="pricingSummary">Provider for pricing context and currency configuration.</param>
     public GetTenantStatsQueryHandler(
         ITenantRepository tenantRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
@@ -47,7 +47,7 @@ public sealed class GetTenantStatsQueryHandler
     )
     {
         _tenantRepository = tenantRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
@@ -79,7 +79,7 @@ public sealed class GetTenantStatsQueryHandler
 
         // Match the detailed or own-dashboard permission that authorizes the API route.
         // A general tenants.view scope can be narrower than tenants.view_details and
-        // must not veto a valid administrative detail request (or grant one by itself).
+        // must not veto a valid operational detail request (or grant one by itself).
         var hasDetailsAccess =
             _currentUser.HasPermission("tenants.view_details")
             && _currentUser.CanAccessTenant(tenantId)
@@ -102,7 +102,7 @@ public sealed class GetTenantStatsQueryHandler
         }
 
         // Fetch counts sequentially (DbContext is not thread-safe, cannot use Task.WhenAll)
-        var adminsCount = await _adminRepository.CountByTenantIdAsync(tenantId, ct);
+        var usersCount = await _userRepository.CountByTenantIdAsync(tenantId, ct);
         var rolesCount = await _roleRepository.CountByTenantIdAsync(tenantId, ct);
         var subTenantsCount = await _tenantRepository.CountChildrenAsync(tenantId, ct);
         var permissionsCount = await _tenantRepository.CountAvailablePermissionsAsync(tenantId, ct);
@@ -112,7 +112,7 @@ public sealed class GetTenantStatsQueryHandler
 
         return new TenantStatsResponse
         {
-            AdminsCount = adminsCount,
+            UsersCount = usersCount,
             RolesCount = rolesCount,
             SubTenantsCount = subTenantsCount,
             PermissionsCount = permissionsCount,

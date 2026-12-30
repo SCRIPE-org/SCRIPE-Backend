@@ -107,9 +107,9 @@ public sealed partial class CreateBookingDraftCommandHandler
 
     private static string CreateRequestFingerprint(
         Guid resourceId,
-        Guid customerPartyId,
-        Guid bookerPartyId,
-        Guid payerPartyId,
+        Guid customerContactId,
+        Guid bookerContactId,
+        Guid payerContactId,
         DateTime startUtc,
         DateTime endUtc,
         int quantity
@@ -118,9 +118,9 @@ public sealed partial class CreateBookingDraftCommandHandler
         var canonicalRequest = new DraftRequestFingerprintV1(
             1,
             resourceId,
-            customerPartyId,
-            bookerPartyId,
-            payerPartyId,
+            customerContactId,
+            bookerContactId,
+            payerContactId,
             startUtc.Ticks,
             endUtc.Ticks,
             quantity
@@ -133,36 +133,36 @@ public sealed partial class CreateBookingDraftCommandHandler
     private sealed record DraftRequestFingerprintV1(
         int Version,
         Guid ResourceId,
-        Guid CustomerPartyId,
-        Guid BookerPartyId,
-        Guid PayerPartyId,
+        Guid CustomerContactId,
+        Guid BookerContactId,
+        Guid PayerContactId,
         long RequestedStartUtcTicks,
         long RequestedEndUtcTicks,
         int Quantity
     );
 
-    /// <summary>Decrypts and validates a party id fail-closed via IPartyReader (D-25) — a foreign or missing party id returns the identical NotFound as a malformed one, enumeration-safe.</summary>
-    private async Task<Result<Guid>> ResolvePartyAsync(
+    /// <summary>Decrypts and validates a contact id fail-closed via IContactReader (D-25) — a foreign or missing contact id returns the identical NotFound as a malformed one, enumeration-safe.</summary>
+    private async Task<Result<Guid>> ResolveContactAsync(
         Guid tenantId,
-        string encryptedPartyId,
+        string encryptedContactId,
         CancellationToken ct
     )
     {
-        var partyId = _idEncryption.TryDecrypt(encryptedPartyId);
-        if (!partyId.HasValue)
+        var contactId = _idEncryption.TryDecrypt(encryptedContactId);
+        if (!contactId.HasValue)
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["entity.invalidId", new { entity = _l.Entity("party") }]
+                _l["entity.invalidId", new { entity = _l.Entity("contact") }]
             );
         }
 
-        var partyResult = await _partyReader.GetByIdAsync(tenantId, partyId.Value, ct);
-        if (!partyResult.IsSuccess)
+        var contactResult = await _contactReader.GetByIdAsync(tenantId, contactId.Value, ct);
+        if (!contactResult.IsSuccess)
         {
-            return Result.Failure<Guid>(partyResult.Error);
+            return Result.Failure<Guid>(contactResult.Error);
         }
 
-        return Result.Success(partyResult.Value.PartyId);
+        return Result.Success(contactResult.Value.ContactId);
     }
 }

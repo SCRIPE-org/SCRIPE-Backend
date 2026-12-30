@@ -14,8 +14,8 @@ public class AnalyticsReportPreferenceConfiguration
     {
         builder.HasKey(p => p.Id);
 
-        // One preference per admin
-        builder.HasIndex(p => p.AdminId).IsUnique();
+        // One preference per user
+        builder.HasIndex(p => p.UserId).IsUnique();
         builder.HasIndex(p => p.Cadence);
         builder.HasIndex(p => p.IsDeleted);
 

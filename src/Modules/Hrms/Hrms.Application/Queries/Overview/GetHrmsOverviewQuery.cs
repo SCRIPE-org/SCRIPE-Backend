@@ -235,7 +235,7 @@ public sealed class GetHrmsOverviewQueryHandler
 
         // ── 4. Compensation Overview (Strictly Permission-Guarded) ─────────────
         bool canViewComp =
-            _currentUser.IsSuperAdmin || _currentUser.HasPermission("compensation.view");
+            _currentUser.IsSuperUser || _currentUser.HasPermission("compensation.view");
 
         CompensationOverviewDto compensation;
         if (canViewComp)

@@ -151,7 +151,7 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
                 "https://healthy-other.club.org",
                 otherTenantId,
                 "OTHERCLUB",
-                isAdmin: true
+                isOperationalUser: true
             )
         )
             .Should()
@@ -162,7 +162,7 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
             "https://removed-race.club.org",
             tenantId,
             "REMCLUB",
-            isAdmin: true
+            isOperationalUser: true
         );
         await inFlightLookupStarted.Task;
 
@@ -196,7 +196,7 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
             "https://removed-race.club.org",
             tenantId,
             "REMCLUB",
-            isAdmin: true
+            isOperationalUser: true
         );
         afterRemovalAuth.Should().NotBeNull();
         afterRemovalAuth!.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
@@ -210,7 +210,7 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
                 "https://healthy-other.club.org",
                 otherTenantId,
                 "OTHERCLUB",
-                isAdmin: true
+                isOperationalUser: true
             )
         )
             .Should()
@@ -227,13 +227,13 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
     }
 
     [Fact]
-    public async Task AdminRepository_GetWithRolesAsync_ConcurrentEntitlementSync_NeverRestoresStaleEntitlements()
+    public async Task UserRepository_GetWithRolesAsync_ConcurrentEntitlementSync_NeverRestoresStaleEntitlements()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
 
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
         var permId = Guid.NewGuid();
         var preAuthUser = Substitute.For<ICurrentUser>();
@@ -300,23 +300,23 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
                     IsActive = true,
                 }
             );
-            seed.Admins.Add(
-                new Admin
+            seed.Users.Add(
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
-                    Username = "race.admin",
+                    Username = "race.user",
                     Email = "race.admin@scripe.test",
                     PasswordHash = "hash",
                     IsActive = true,
                     IsAccountActivated = true,
                 }
             );
-            seed.AdminRoles.Add(
-                new AdminRole
+            seed.UserRoles.Add(
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = userId,
                     RoleId = roleId,
                 }
             );
@@ -354,8 +354,8 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
             new DatabaseOptions { Provider = "SqlServer" },
             preAuthUser
         );
-        var racingRepo = new AdminRepository(readerCtx, preAuthUser, pausedReaderCache);
-        var inFlightLoad = racingRepo.GetWithRolesAsync(adminId);
+        var racingRepo = new UserRepository(readerCtx, preAuthUser, pausedReaderCache);
+        var inFlightLoad = racingRepo.GetWithRolesAsync(userId);
         await dbSnapshotReadDone.Task;
 
         // Sync removes permId from SQLite and evicts/bumps generation via TenantPermissionManager.
@@ -416,9 +416,9 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
             new DatabaseOptions { Provider = "SqlServer" },
             preAuthUser
         );
-        var freshRepo = new AdminRepository(verifyCtx, preAuthUser, _cacheService);
-        var firstFresh = await freshRepo.GetWithRolesAsync(adminId);
-        var secondWarm = await freshRepo.GetWithRolesAsync(adminId);
+        var freshRepo = new UserRepository(verifyCtx, preAuthUser, _cacheService);
+        var firstFresh = await freshRepo.GetWithRolesAsync(userId);
+        var secondWarm = await freshRepo.GetWithRolesAsync(userId);
 
         firstFresh.Should().NotBeNull();
         firstFresh!.Tenant!.TenantPermissions.Should().BeEmpty();
@@ -437,9 +437,9 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
         foreach (var id in new[] { parentId, childId, grandchildId, unrelatedId })
         {
             await _cacheService.SetAsync(
-                AdminRepository.BuildTenantEntitlementsCacheKey(id),
-                new AdminRepository.CachedTenantPermissionList([
-                    new AdminRepository.CachedTenantPermissionItem(
+                UserRepository.BuildTenantEntitlementsCacheKey(id),
+                new UserRepository.CachedTenantPermissionList([
+                    new UserRepository.CachedTenantPermissionItem(
                         Guid.NewGuid(),
                         id,
                         removedPermId,
@@ -483,7 +483,7 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
         var scopeSvc = Substitute.For<IDataScopeService>();
         var currentUser = Substitute.For<ICurrentUser>();
         var audit = Substitute.For<IAuditService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var publisher = Substitute.For<IPublisher>();
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
@@ -597,12 +597,12 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
             )
         );
 
-        (await _cacheService.ExistsAsync(AdminRepository.BuildTenantEntitlementsCacheKey(childId)))
+        (await _cacheService.ExistsAsync(UserRepository.BuildTenantEntitlementsCacheKey(childId)))
             .Should()
             .BeTrue();
         (
             await _cacheService.ExistsAsync(
-                AdminRepository.BuildTenantEntitlementsCacheKey(grandchildId)
+                UserRepository.BuildTenantEntitlementsCacheKey(grandchildId)
             )
         )
             .Should()
@@ -615,22 +615,22 @@ public sealed class CacheFenceConcurrencyAndResilienceTests : IDisposable
         );
         retry.IsSuccess.Should().BeTrue();
 
-        (await _cacheService.ExistsAsync(AdminRepository.BuildTenantEntitlementsCacheKey(parentId)))
+        (await _cacheService.ExistsAsync(UserRepository.BuildTenantEntitlementsCacheKey(parentId)))
             .Should()
             .BeFalse();
-        (await _cacheService.ExistsAsync(AdminRepository.BuildTenantEntitlementsCacheKey(childId)))
+        (await _cacheService.ExistsAsync(UserRepository.BuildTenantEntitlementsCacheKey(childId)))
             .Should()
             .BeFalse();
         (
             await _cacheService.ExistsAsync(
-                AdminRepository.BuildTenantEntitlementsCacheKey(grandchildId)
+                UserRepository.BuildTenantEntitlementsCacheKey(grandchildId)
             )
         )
             .Should()
             .BeFalse();
         (
             await _cacheService.ExistsAsync(
-                AdminRepository.BuildTenantEntitlementsCacheKey(unrelatedId)
+                UserRepository.BuildTenantEntitlementsCacheKey(unrelatedId)
             )
         )
             .Should()

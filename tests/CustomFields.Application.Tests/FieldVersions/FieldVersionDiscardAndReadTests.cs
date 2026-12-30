@@ -20,7 +20,7 @@ namespace CustomFields.Application.Tests.FieldVersions;
 /// <para>
 /// WHAT WAS BROKEN. Create allowed one draft per definition and refused a second with "publish or
 /// discard it first". Nothing could discard. Nothing could edit a draft either — every write path
-/// resolves the Published version — so the first draft an admin created was permanent, useless, and
+/// resolves the Published version — so the first draft a user created was permanent, useless, and
 /// blocked every future draft of that field. The refusal named a remedy that did not exist.
 /// </para>
 ///
@@ -83,7 +83,7 @@ public class FieldVersionDiscardAndReadTests
     public FieldVersionDiscardAndReadTests()
     {
         _db = NewDb();
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.Id.Returns(Guid.NewGuid());
         _currentUser.TenantId.Returns(TenantId);
         _enc.TryDecrypt(EncryptedFieldId).Returns(_fieldId);
@@ -207,7 +207,7 @@ public class FieldVersionDiscardAndReadTests
             {
                 Id = _fieldId,
                 TenantId = fieldTenant,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 Key = "note",
                 LabelEn = "Note",
                 ValueType = CustomFieldValueType.Select,
@@ -222,7 +222,7 @@ public class FieldVersionDiscardAndReadTests
             {
                 Id = _twinId,
                 TenantId = fieldTenant,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 StableKey = "note",
                 LabelEn = "Note",
             }
@@ -287,7 +287,7 @@ public class FieldVersionDiscardAndReadTests
     public async Task Discarding_a_draft_unblocks_creating_another_one()
     {
         // The whole reason this handler exists. Before it, this second Draft() call was permanently a
-        // 409 and there was no action an admin could take to change that.
+        // 409 and there was no action a user could take to change that.
         Seed(TenantId);
         var first = await Draft().Handle(DraftCmd(), default);
         first.IsSuccess.Should().BeTrue();
@@ -398,7 +398,7 @@ public class FieldVersionDiscardAndReadTests
     [Fact]
     public async Task Discarding_when_there_is_no_draft_is_refused_rather_than_silently_succeeding()
     {
-        // "There was nothing to discard" and "your draft is gone" are different answers. An admin who
+        // "There was nothing to discard" and "your draft is gone" are different answers. A user who
         // believes they have a draft needs to be told they do not.
         Seed(TenantId);
 
@@ -408,13 +408,13 @@ public class FieldVersionDiscardAndReadTests
     }
 
     [Fact]
-    public async Task A_non_super_admin_cannot_discard_a_draft()
+    public async Task A_non_super_user_cannot_discard_a_draft()
     {
         // Matching create and publish. A draft on a platform-owned field holds every tenant's rules, so
         // abandoning it is as cross-tenant an act as minting it.
         Seed(TenantId);
         await Draft().Handle(DraftCmd(), default);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         var result = await Discard().Handle(DiscardCmd(), default);
 
@@ -561,7 +561,7 @@ public class FieldVersionDiscardAndReadTests
             {
                 Id = _fieldId,
                 TenantId = TenantId,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 Key = "orphan",
                 LabelEn = "Orphan",
                 ValueType = CustomFieldValueType.Text,

@@ -36,8 +36,9 @@ public sealed partial class FileService : IFileService
         _blobStorage = blobStorage;
         _blobStorageSettings = blobStorageSettings.Value;
 
-        var profileSettings = configuration.GetSection("ProfileImageSettings").Get<FileSettings>()
-            ?? configuration.GetSection("AdminImageSettings").Get<FileSettings>()
+        var profileSettings =
+            configuration.GetSection("ProfileImageSettings").Get<FileSettings>()
+            ?? configuration.GetSection("UserImageSettings").Get<FileSettings>()
             ?? new FileSettings
             {
                 StoragePath = "FileHost/profile-images",
@@ -47,14 +48,14 @@ public sealed partial class FileService : IFileService
             };
 
         if (
-            profileSettings.StoragePath == "FileHost/admins-images"
+            profileSettings.StoragePath == "FileHost/user-images"
             || string.IsNullOrEmpty(profileSettings.StoragePath)
         )
         {
             profileSettings.StoragePath = "FileHost/profile-images";
         }
         if (
-            profileSettings.RequestPath == "/api/files/admin-images"
+            profileSettings.RequestPath == "/api/files/user-images"
             || string.IsNullOrEmpty(profileSettings.RequestPath)
         )
         {
@@ -70,7 +71,8 @@ public sealed partial class FileService : IFileService
                 AllowedExtensions = ["jpg", "jpeg", "png", "gif", "webp"],
                 MaxFileSizeMb = 10,
             },
-            ["tenant-logo"] = configuration.GetSection("TenantLogoSettings").Get<FileSettings>()
+            ["tenant-logo"] =
+                configuration.GetSection("TenantLogoSettings").Get<FileSettings>()
                 ?? new FileSettings
                 {
                     StoragePath = "FileHost/TenantLogos",
@@ -79,7 +81,7 @@ public sealed partial class FileService : IFileService
                     MaxFileSizeMb = 10,
                 },
             ["profile-image"] = profileSettings,
-            ["admin-image"] = profileSettings,
+            ["user-image"] = profileSettings,
             ["video"] = new FileSettings
             {
                 StoragePath = "FileHost/videos",
@@ -130,7 +132,7 @@ public sealed partial class FileService : IFileService
         "image",
         "tenant-logo",
         "profile-image",
-        "admin-image",
+        "user-image",
         "video",
         "email-images",
         "email-attachments",

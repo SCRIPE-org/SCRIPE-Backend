@@ -14,9 +14,9 @@ namespace Identity.Infrastructure.Services;
 public sealed partial class SudoService
 {
     /// <inheritdoc />
-    public async Task<Result> EnsureNotLockedOutAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<Result> EnsureNotLockedOutAsync(Guid userId, CancellationToken ct = default)
     {
-        var lockedUntilRaw = await _distributedCache.GetStringAsync(BuildLockoutKey(adminId), ct);
+        var lockedUntilRaw = await _distributedCache.GetStringAsync(BuildLockoutKey(userId), ct);
         if (
             !string.IsNullOrWhiteSpace(lockedUntilRaw)
             && DateTime.TryParse(
@@ -43,7 +43,7 @@ public sealed partial class SudoService
 
     /// <inheritdoc />
     public async Task<Result> RecordFailedAttemptAsync(
-        Guid adminId,
+        Guid userId,
         string method,
         CancellationToken ct = default
     )
@@ -51,16 +51,16 @@ public sealed partial class SudoService
         Guid? ownerTenantId = null;
         if (_securityPolicyService is not null)
         {
-            var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(adminId, ct)
-                ?? await _adminRepository.GetWithRolesAsync(adminId, ct);
-            ownerTenantId = admin?.TenantId;
+            var user = await _userRepository.GetByIdTrackedIgnoreFiltersAsync(userId, ct)
+                ?? await _userRepository.GetWithRolesAsync(userId, ct);
+            ownerTenantId = user?.TenantId;
         }
 
-        return await RecordFailedAttemptInternalAsync(adminId, ownerTenantId, method, ct);
+        return await RecordFailedAttemptInternalAsync(userId, ownerTenantId, method, ct);
     }
 
     private async Task<Result> RecordFailedAttemptInternalAsync(
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         string method,
         CancellationToken ct
@@ -82,20 +82,20 @@ public sealed partial class SudoService
             }
         }
 
-        var localGate = FailureLockByAdmin.GetOrAdd(adminId, static _ => new SemaphoreSlim(1, 1));
+        var localGate = FailureLockByUser.GetOrAdd(userId, static _ => new SemaphoreSlim(1, 1));
         await localGate.WaitAsync(ct);
         try
         {
             await using var lockHandle = _distributedLock is not null
                 ? await _distributedLock.AcquireAsync(
-                    $"sudo:fail-lock:{adminId:N}",
+                    $"sudo:fail-lock:{userId:N}",
                     TimeSpan.FromSeconds(10),
                     TimeSpan.FromSeconds(5),
                     ct
                 )
                 : null;
 
-            var failKey = BuildFailureCounterKey(adminId);
+            var failKey = BuildFailureCounterKey(userId);
             var currentRaw = await _distributedCache.GetStringAsync(failKey, ct);
             var count = int.TryParse(currentRaw, out var parsed) ? parsed + 1 : 1;
 
@@ -111,7 +111,7 @@ public sealed partial class SudoService
 
             await _auditService.LogSecurityEventAsync(
                 "SudoVerificationFailed",
-                $"AdminId={adminId}; Method={method}; FailureCount={count}",
+                $"UserId={userId}; Method={method}; FailureCount={count}",
                 ct
             );
 
@@ -119,7 +119,7 @@ public sealed partial class SudoService
             {
                 var lockUntil = DateTime.UtcNow.Add(lockoutWindow);
                 await _distributedCache.SetStringAsync(
-                    BuildLockoutKey(adminId),
+                    BuildLockoutKey(userId),
                     lockUntil.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
                     new DistributedCacheEntryOptions
                     {
@@ -130,7 +130,7 @@ public sealed partial class SudoService
 
                 await _auditService.LogSecurityEventAsync(
                     "SudoBruteForceLockout",
-                    $"AdminId={adminId}; Method={method}; LockedUntilUtc={lockUntil:O}",
+                    $"UserId={userId}; Method={method}; LockedUntilUtc={lockUntil:O}",
                     ct
                 );
 
@@ -159,23 +159,23 @@ public sealed partial class SudoService
     }
 
     /// <inheritdoc />
-    public async Task ResetFailedAttemptsAsync(Guid adminId, CancellationToken ct = default)
+    public async Task ResetFailedAttemptsAsync(Guid userId, CancellationToken ct = default)
     {
-        await _distributedCache.RemoveAsync(BuildFailureCounterKey(adminId), ct);
-        await _distributedCache.RemoveAsync(BuildLockoutKey(adminId), ct);
+        await _distributedCache.RemoveAsync(BuildFailureCounterKey(userId), ct);
+        await _distributedCache.RemoveAsync(BuildLockoutKey(userId), ct);
     }
 
     private async Task<FactorPolicyEvaluation> EvaluateFactorPolicyAsync(
-        Admin admin,
+        global::Identity.Domain.Entities.User user,
         CancellationToken ct
     )
     {
-        var passkeys = await _passkeyRepository.GetByAdminIdAsync(admin.Id, ct);
+        var passkeys = await _passkeyRepository.GetByUserIdAsync(user.Id, ct);
         var hasPasskey = passkeys.Any(p => !p.IsDeleted);
-        var hasTotp = admin.IsTwoFactorEnabled && !string.IsNullOrWhiteSpace(admin.TwoFactorSecret);
-        var tenantRequires2Fa = await GetTenantRequires2FaAsync(admin.TenantId, ct);
+        var hasTotp = user.IsTwoFactorEnabled && !string.IsNullOrWhiteSpace(user.TwoFactorSecret);
+        var tenantRequires2Fa = await GetTenantRequires2FaAsync(user.TenantId, ct);
 
-        if (hasPasskey && (admin.IsSuperAdmin || admin.IsProtected || !hasTotp))
+        if (hasPasskey && (user.IsSuperUser || user.IsProtected || !hasTotp))
         {
             return new FactorPolicyEvaluation(
                 PolicyPasskeyRequired,
@@ -184,7 +184,7 @@ public sealed partial class SudoService
             );
         }
 
-        if (admin.IsSuperAdmin || admin.IsProtected || tenantRequires2Fa || hasTotp || hasPasskey)
+        if (user.IsSuperUser || user.IsProtected || tenantRequires2Fa || hasTotp || hasPasskey)
         {
             var strongMethods = new List<string>(2);
             if (hasPasskey)
@@ -203,7 +203,7 @@ public sealed partial class SudoService
         }
 
         // Fallback to standard password verification when no strong factor (Passkey or TOTP) is
-        // enrolled yet, preventing an empty-method Sudo deadlock for SuperAdmins or protected accounts.
+        // enrolled yet, preventing an empty-method Sudo deadlock for SuperUsers or protected accounts.
         return new FactorPolicyEvaluation(
             PolicyStandard,
             new[] { "password" },

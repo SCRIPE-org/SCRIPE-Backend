@@ -1,0 +1,24 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Contacts.Application.DTOs;
+
+/// <summary>
+/// Create contactMergeCandidate request DTO
+/// </summary>
+public sealed class CreateMergeCandidateRequest
+{
+    [Required]
+    public string PrimaryContactId { get; set; } = string.Empty;
+
+    [Required]
+    public string DuplicateContactId { get; set; } = string.Empty;
+
+    [Required]
+    public MergeCandidateStatus Status { get; set; }
+
+    [Required]
+    public decimal MatchScore { get; set; }
+
+    [MaxLength(500)]
+    public string? Reason { get; set; }
+}

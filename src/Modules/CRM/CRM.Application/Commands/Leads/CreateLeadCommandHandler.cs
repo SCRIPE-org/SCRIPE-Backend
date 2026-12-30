@@ -76,7 +76,7 @@ public sealed partial class CreateLeadCommandHandler
                 "An authenticated user context is required."
             );
 
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.leads.create"))
+        if (!_currentUser.IsSystemProtectedUser && !_currentUser.HasPermission("crm.leads.create"))
             return Error.Forbidden(
                 "CRM_FORBIDDEN",
                 "Missing required permission: crm.leads.create."
@@ -128,7 +128,7 @@ public sealed partial class CreateLeadCommandHandler
         )
             return flsErr;
 
-        var ownerResult = await CreateLeadPartyResolutionHelper.ResolveOwnerAndTeamAsync(
+        var ownerResult = await CreateLeadContactResolutionHelper.ResolveOwnerAndTeamAsync(
             request,
             tenantId.Value,
             callerUserId.Value,
@@ -150,7 +150,7 @@ public sealed partial class CreateLeadCommandHandler
                 .FirstOrDefault();
         }
 
-        var lead = CreateLeadPartyResolutionHelper.BuildLeadEntity(
+        var lead = CreateLeadContactResolutionHelper.BuildLeadEntity(
             request,
             tenantId.Value,
             ownerResult.Value.OwnerUserId,

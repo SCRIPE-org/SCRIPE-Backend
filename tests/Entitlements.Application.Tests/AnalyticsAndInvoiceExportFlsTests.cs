@@ -43,13 +43,13 @@ public sealed class AnalyticsAndInvoiceExportFlsTests
         return resolver;
     }
 
-    private static ICurrentUser PlatformCaller(bool systemProtectedAdmin = false)
+    private static ICurrentUser PlatformCaller(bool systemProtectedUser = false)
     {
         var user = Substitute.For<ICurrentUser>();
         user.IsAuthenticated.Returns(true);
         user.Username.Returns("finance.analyst");
-        user.IsSystemProtectedAdmin.Returns(systemProtectedAdmin);
-        user.IsSuperAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(systemProtectedUser);
+        user.IsSuperUser.Returns(false);
         user.HasPermission(Arg.Any<string>()).Returns(true);
         return user;
     }

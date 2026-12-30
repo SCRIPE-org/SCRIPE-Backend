@@ -26,7 +26,7 @@ public sealed class ManualEmailSettings
 }
 
 /// <summary>
-/// Send a manual email from the admin panel (deferred by a configurable delay for cancellation).
+/// Send a manual email from the user panel (deferred by a configurable delay for cancellation).
 /// </summary>
 public sealed record SendManualEmailCommand(
     string RecipientType,
@@ -168,9 +168,16 @@ public sealed class SendManualEmailCommandHandler
             }
         }
 
-        Guid? recipientId = !string.IsNullOrEmpty(request.RecipientId)
-            ? _idEncryption.TryDecrypt(request.RecipientId)
-            : null;
+        Guid? recipientId = null;
+        if (!string.IsNullOrWhiteSpace(request.RecipientId))
+        {
+            var decryptedRecipientId = _idEncryption.TryDecrypt(request.RecipientId.Trim());
+            if (!decryptedRecipientId.HasValue || decryptedRecipientId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidId, "Invalid recipient identifier.");
+            }
+            recipientId = decryptedRecipientId.Value;
+        }
 
         var subject = request.Subject;
         var body = request.Body;
@@ -217,7 +224,8 @@ public sealed class SendManualEmailCommandHandler
                 $"<div style='margin-top:24px;border-top:1px solid #e2e8f0;padding-top:16px'>{sanitizedSignature}</div>";
         }
 
-        var scheduledAt = request.ScheduledAt
+        var scheduledAt =
+            request.ScheduledAt
             ?? DateTime.UtcNow.AddMinutes(Math.Max(0, _emailSettings.ManualEmailDelayMinutes));
 
         var logEntry = new SentEmailLog
@@ -229,7 +237,7 @@ public sealed class SendManualEmailCommandHandler
             Body = body,
             Status = EmailDeliveryStatus.Pending,
             ScheduledAt = scheduledAt,
-            SentByAdminId = _currentUser.Id.Value,
+            SentByUserId = _currentUser.Id.Value,
             TemplateKey = request.TemplateKey,
             RecipientType = recipientType,
             RecipientId = recipientId,
@@ -261,7 +269,7 @@ public sealed class SendManualEmailCommandHandler
         await _logRepo.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
-            "Manual email queued: Id={Id}, ScheduledAt={ScheduledAt}, Attachments={AttachmentCount}, CC={CcCount}, BCC={BccCount}, SentBy={AdminId}",
+            "Manual email queued: Id={Id}, ScheduledAt={ScheduledAt}, Attachments={AttachmentCount}, CC={CcCount}, BCC={BccCount}, SentBy={UserId}",
             logEntry.Id,
             scheduledAt,
             normalizedAttachments?.Count ?? 0,

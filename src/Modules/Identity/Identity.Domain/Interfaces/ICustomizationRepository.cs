@@ -7,7 +7,7 @@ namespace Identity.Domain.Interfaces;
 /// Repository for customization system operations:
 /// - SettingsAuditLog (append-only)
 /// - SystemSettings (singleton)
-/// - Admin.AdminSettingsJson
+/// - User.UserSettingsJson
 /// </summary>
 public interface ICustomizationRepository
 {

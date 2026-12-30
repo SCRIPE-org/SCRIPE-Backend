@@ -25,8 +25,8 @@ namespace API.IntegrationTests.CustomFields;
 [Collection("DatabaseCollection")]
 public sealed class EntityFieldValueRepositoryTests : BaseIntegrationTest
 {
-    private const string EntityTypeKey = "party.person";
-    private const string OtherEntityTypeKey = "party.organization";
+    private const string EntityTypeKey = "contacts.person";
+    private const string OtherEntityTypeKey = "contacts.organization";
 
     public EntityFieldValueRepositoryTests(TestWebApplicationFactory factory)
         : base(factory) { }

@@ -23,6 +23,25 @@ namespace API.UnitTests.Controllers;
 /// </summary>
 public sealed class CustomizationAndMenuContainmentControllerTests
 {
+    [Theory]
+    [InlineData(nameof(CustomizationController.GetCurrentUserSettings), "GET")]
+    [InlineData(nameof(CustomizationController.UpdateCurrentUserSettings), "PUT")]
+    public void PersonalSettingsUseOperationalRouteAndRequireUserAccess(string method, string verb)
+    {
+        var controller = typeof(CustomizationController);
+        var route = Assert.Single(
+            controller
+                .GetMethod(method)!
+                .GetCustomAttributes(false)
+                .OfType<Microsoft.AspNetCore.Mvc.Routing.HttpMethodAttribute>()
+        );
+        Assert.Equal("users/settings", route.Template);
+        Assert.Equal(verb, Assert.Single(route.HttpMethods));
+        Assert.True(
+            controller.IsDefined(typeof(Core.Application.Authorization.OperationalUserOnlyAttribute), true)
+        );
+    }
+
     public static IEnumerable<object[]> RestrictedBrandingRequests()
     {
         yield return [new UpdateTenantSettingsRequest { Require2FA = false }];
@@ -59,7 +78,7 @@ public sealed class CustomizationAndMenuContainmentControllerTests
                 OperationalScopeMode = VenueOperatorScopeMode.Restricted,
             },
         ];
-        yield return [new UpdateTenantSettingsRequest { MaxAdmins = 999 }];
+        yield return [new UpdateTenantSettingsRequest { MaxUsers = 999 }];
         yield return [new UpdateTenantSettingsRequest { MaxRoles = 999 }];
         yield return [new UpdateTenantSettingsRequest { MaxSubTenants = 999 }];
         yield return [new UpdateTenantSettingsRequest { AuditRetentionDays = 1 }];
@@ -132,7 +151,7 @@ public sealed class CustomizationAndMenuContainmentControllerTests
         captured.TermsOfServiceUrl.Should().Be("/terms");
         captured.RowVersion.Should().Equal(rowVersion);
         captured.EnforceStrictStepUp.Should().BeFalse();
-        captured.MaxAdmins.Should().BeNull();
+        captured.MaxUsers.Should().BeNull();
         captured.MaxRoles.Should().BeNull();
         captured.MaxSubTenants.Should().BeNull();
         captured.AuditEnabled.Should().BeNull();

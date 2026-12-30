@@ -16,7 +16,7 @@ internal static partial class CrmContactExportHelper
 {
     public static async IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
         CRMDbContext db,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         DataExchangeExportQuery query,
         ICurrentUser? currentUser = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
@@ -44,7 +44,7 @@ internal static partial class CrmContactExportHelper
         var canSearchNotes = !query.RestrictedFields.Contains("CommercialNotes");
 
         var scopedQuery = await CrmExportVisibilityHelper.TryApplyRecordVisibilityAsync(
-            db.ContactPartyRefs.AsNoTracking()
+            db.PersonContactRefs.AsNoTracking()
                 .Where(x => !x.IsDeleted && x.TenantId == query.TenantId),
             query.TenantId,
             CrmGrantEntityType.Contact,
@@ -71,9 +71,9 @@ internal static partial class CrmContactExportHelper
             )
                 yield break;
 
-            IReadOnlyList<Guid>? personPartyMatches =
+            IReadOnlyList<Guid>? personContactMatches =
                 (canSearchName || canSearchEmail || canSearchPhone)
-                    ? await partyReadService.SearchPartyIdsAsync(
+                    ? await contactReadService.SearchContactIdsAsync(
                         needle,
                         "Person",
                         canSearchName,
@@ -85,9 +85,9 @@ internal static partial class CrmContactExportHelper
                     : null;
 
             var matchingAccountIds = new List<Guid>();
-            if (canSearchAccount && personPartyMatches is not null)
+            if (canSearchAccount && personContactMatches is not null)
             {
-                var accPartyIds = await partyReadService.SearchPartyIdsAsync(
+                var accContactIds = await contactReadService.SearchContactIdsAsync(
                     needle,
                     "Organization",
                     true,
@@ -96,17 +96,17 @@ internal static partial class CrmContactExportHelper
                     2000,
                     ct
                 );
-                if (accPartyIds is { Count: > 0 })
+                if (accContactIds is { Count: > 0 })
                 {
-                    foreach (var chunk in accPartyIds.Chunk(200))
+                    foreach (var chunk in accContactIds.Chunk(200))
                     {
                         matchingAccountIds.AddRange(
                             await db
-                                .AccountPartyRefs.AsNoTracking()
+                                .AccountContactRefs.AsNoTracking()
                                 .Where(a =>
                                     !a.IsDeleted
                                     && a.TenantId == query.TenantId
-                                    && chunk.Contains(a.PartyId)
+                                    && chunk.Contains(a.CanonicalContactId)
                                 )
                                 .Select(a => a.Id)
                                 .ToListAsync(ct)
@@ -115,10 +115,10 @@ internal static partial class CrmContactExportHelper
                 }
             }
 
-            if (personPartyMatches is not null)
+            if (personContactMatches is not null)
             {
                 if (
-                    personPartyMatches.Count == 0
+                    personContactMatches.Count == 0
                     && matchingAccountIds.Count == 0
                     && !canSearchJobTitle
                     && !canSearchDept
@@ -127,7 +127,7 @@ internal static partial class CrmContactExportHelper
                     yield break;
 
                 baseQuery = baseQuery.Where(x =>
-                    personPartyMatches.Contains(x.PersonPartyId)
+                    personContactMatches.Contains(x.PersonContactId)
                     || (
                         canSearchAccount
                         && x.PrimaryAccountId.HasValue
@@ -196,25 +196,25 @@ internal static partial class CrmContactExportHelper
             if (page.Count == 0)
                 yield break;
 
-            var personPartyIds = page.Select(x => x.PersonPartyId).Distinct().ToList();
+            var personContactIds = page.Select(x => x.PersonContactId).Distinct().ToList();
             var summaries = needSummary
-                ? await CrmDataExchangeHelpers.BatchResolvePartySummariesAsync(
-                    partyReadService,
-                    personPartyIds,
+                ? await CrmDataExchangeHelpers.BatchResolveContactSummariesAsync(
+                    contactReadService,
+                    personContactIds,
                     ct
                 )
-                : new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+                : new Dictionary<Guid, CrmContactMaskedSummaryDto>();
             var contacts = needContacts
-                ? await CrmDataExchangeHelpers.BatchResolvePartyPrimaryContactsAsync(
-                    partyReadService,
-                    personPartyIds,
+                ? await CrmDataExchangeHelpers.BatchResolveContactPrimaryContactsAsync(
+                    contactReadService,
+                    personContactIds,
                     ct
                 )
                 : new Dictionary<Guid, (string? Email, string? Phone)>();
             var accountNames = needAccount
                 ? await CrmDataExchangeHelpers.BatchResolveAccountNamesAsync(
                     db,
-                    partyReadService,
+                    contactReadService,
                     query.TenantId,
                     page.Where(x => x.PrimaryAccountId.HasValue)
                         .Select(x => x.PrimaryAccountId!.Value),
@@ -227,8 +227,8 @@ internal static partial class CrmContactExportHelper
                 if (remaining <= 0)
                     yield break;
 
-                summaries.TryGetValue(x.PersonPartyId, out var summary);
-                contacts.TryGetValue(x.PersonPartyId, out var contact);
+                summaries.TryGetValue(x.PersonContactId, out var summary);
+                contacts.TryGetValue(x.PersonContactId, out var contact);
                 var email = contact.Email;
                 var phone = contact.Phone;
                 var accountName =

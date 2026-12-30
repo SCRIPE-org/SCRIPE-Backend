@@ -71,7 +71,7 @@ public sealed class RecordOpportunityApprovalCommandHandler
                 "An authenticated user context is required."
             );
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.approvals.decide")
         )
             return Error.Forbidden(
@@ -248,7 +248,7 @@ public sealed class RecordOpportunityApprovalCommandHandler
                 OpportunityId = opp.Id,
                 AccountId = opp.AccountId,
                 LeadId = opp.LeadId,
-                PartyId = opp.PartyId,
+                CanonicalContactId = opp.CanonicalContactId,
                 ActivityKind = SalesActivityKind.Note,
                 Summary = $"Stage approval {status}: {fromStage} → {toStage} ({roleKey})",
                 BodyText = decision.DecisionNotes

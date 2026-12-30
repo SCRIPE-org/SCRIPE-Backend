@@ -15,6 +15,7 @@ public sealed class CommunicationAuditRedactionMetadataTests
         AssertRedacted<MessageTemplateVersion>(nameof(MessageTemplateVersion.Subject));
         AssertRedacted<MessageTemplateVersion>(nameof(MessageTemplateVersion.BodyHtml));
         AssertRedacted<MessageTemplateVersion>(nameof(MessageTemplateVersion.BodyText));
+        AssertRedacted<ChannelConfiguration>(nameof(ChannelConfiguration.ConfigurationJson));
     }
 
     private static void AssertRedacted<T>(string propertyName)

@@ -12,7 +12,7 @@ namespace Marketplace.Application.DTOs;
 /// <param name="Website">Developer's website URL.</param>
 /// <param name="SupportEmail">Support contact email.</param>
 /// <param name="Bio">Developer biography text.</param>
-/// <param name="IsVerified">Whether the developer has been admin-verified.</param>
+/// <param name="IsVerified">Whether the developer has been user-verified.</param>
 /// <param name="StripeConnectAccountId">Stripe Connect account for payouts.</param>
 /// <param name="AppCount">Total number of app listings by this developer.</param>
 /// <param name="CreatedAt">UTC timestamp when the profile was created.</param>
@@ -27,7 +27,7 @@ public record DeveloperProfileResponse(
     string SupportEmail,
     string Bio,
     bool IsVerified,
-    string StripeConnectAccountId,
+    string? StripeConnectAccountId,
     int AppCount,
     DateTime CreatedAt
 );
@@ -401,7 +401,7 @@ public record AppReviewResponse(
     DateTime CreatedAt
 );
 
-/// <summary>Lightweight review list item for admin moderation grids.</summary>
+/// <summary>Lightweight review list item for user moderation grids.</summary>
 /// <param name="Id">Encrypted review ID.</param>
 /// <param name="AppListingId">The listing this review is for.</param>
 /// <param name="AppName">App name (denormalized for display).</param>

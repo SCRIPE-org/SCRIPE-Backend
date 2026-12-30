@@ -25,8 +25,8 @@ using NSubstitute;
 namespace Identity.Application.Tests.Security;
 
 /// <summary>
-/// Security tests proving that public user registration cannot target internal/inactive/suspended
-/// tenants and that reserved subdomains/tenant codes are enforced uniformly across signup and admin creation.
+/// Security tests proving that public customer account registration cannot target internal/inactive/suspended
+/// tenants and that reserved subdomains/tenant codes are enforced uniformly across signup and user creation.
 /// </summary>
 public sealed class InternalTenantProtectionTests
 {
@@ -81,17 +81,17 @@ public sealed class InternalTenantProtectionTests
         return result.Value.VerificationToken!;
     }
 
-    private static RegisterCustomerAccountCommandHandler CreateRegisterUserHandler(
+    private static RegisterCustomerAccountCommandHandler CreateRegisterCustomerAccountHandler(
         ITenantRepository tenantRepo,
-        out ICustomerAccountRepository userRepo,
+        out ICustomerAccountRepository customerAccountRepo,
         out IIdentityUnitOfWork unitOfWork
     )
     {
-        userRepo = Substitute.For<ICustomerAccountRepository>();
-        userRepo
+        customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
+        customerAccountRepo
             .UsernameExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(false);
-        userRepo
+        customerAccountRepo
             .EmailExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(false);
 
@@ -135,7 +135,7 @@ public sealed class InternalTenantProtectionTests
             .Returns(Result.Success());
 
         return new RegisterCustomerAccountCommandHandler(
-            userRepo,
+            customerAccountRepo,
             refreshTokenRepo,
             tenantRepo,
             passwordHasher,
@@ -209,7 +209,7 @@ public sealed class InternalTenantProtectionTests
         return new RegisterTenantSelfServiceCommandHandler(
             tenantRepo,
             Substitute.For<IRoleRepository>(),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<ISignupSessionRepository>(),
             Substitute.For<IJwtService>(),
@@ -217,8 +217,8 @@ public sealed class InternalTenantProtectionTests
             signupPasswordValidator,
             Substitute.For<IPasswordMutationService>(),
             unitOfWork,
-            Substitute.For<IAdminSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserSecurityService>(),
+            Substitute.For<IUserPermissionCache>(),
             idEncryption,
             Substitute.For<IEmailSender>(),
             Substitute.For<IAuditService>(),
@@ -270,7 +270,7 @@ public sealed class InternalTenantProtectionTests
         return new CreateTenantCommandHandler(
             tenantRepo,
             Substitute.For<IRoleRepository>(),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             idEncryption,
             passwordHasher,
             unitOfWork,
@@ -292,7 +292,7 @@ public sealed class InternalTenantProtectionTests
     }
 
     [Fact]
-    public async Task RegisterUser_TargetingInternalScripeTenant_ReturnsInvalidIdAndCreatesZeroUsers()
+    public async Task RegisterCustomerAccount_TargetingInternalScripeTenant_ReturnsInvalidIdAndCreatesZeroCustomerAccounts()
     {
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo
@@ -309,7 +309,11 @@ public sealed class InternalTenantProtectionTests
                 }
             );
 
-        var handler = CreateRegisterUserHandler(tenantRepo, out var userRepo, out var unitOfWork);
+        var handler = CreateRegisterCustomerAccountHandler(
+            tenantRepo,
+            out var customerAccountRepo,
+            out var unitOfWork
+        );
 
         var result = await handler.Handle(
             new RegisterCustomerAccountCommand(
@@ -324,7 +328,7 @@ public sealed class InternalTenantProtectionTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await userRepo
+        await customerAccountRepo
             .DidNotReceive()
             .AddAsync(Arg.Any<CustomerAccount>(), Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -334,7 +338,7 @@ public sealed class InternalTenantProtectionTests
     [InlineData(true, true)]
     [InlineData(false, false)]
     [InlineData(false, true)]
-    public async Task RegisterUser_TargetingSuspendedOrInactiveTenant_ReturnsSameGenericInvalidIdAndCreatesZeroUsers(
+    public async Task RegisterCustomerAccount_TargetingSuspendedOrInactiveTenant_ReturnsSameGenericInvalidIdAndCreatesZeroCustomerAccounts(
         bool isActive,
         bool isSuspended
     )
@@ -355,7 +359,11 @@ public sealed class InternalTenantProtectionTests
                 }
             );
 
-        var handler = CreateRegisterUserHandler(tenantRepo, out var userRepo, out var unitOfWork);
+        var handler = CreateRegisterCustomerAccountHandler(
+            tenantRepo,
+            out var customerAccountRepo,
+            out var unitOfWork
+        );
 
         var missingResult = await handler.Handle(
             new RegisterCustomerAccountCommand(
@@ -382,14 +390,14 @@ public sealed class InternalTenantProtectionTests
         targetResult.IsFailure.Should().BeTrue();
         targetResult.Error.Code.Should().Be(ErrorCodes.InvalidId);
         targetResult.Error.Message.Should().Be(missingResult.Error.Message);
-        await userRepo
+        await customerAccountRepo
             .DidNotReceive()
             .AddAsync(Arg.Any<CustomerAccount>(), Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task RegisterUser_TargetingActiveCustomerTenant_Succeeds()
+    public async Task RegisterCustomerAccount_TargetingActiveCustomerTenant_Succeeds()
     {
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo
@@ -406,7 +414,11 @@ public sealed class InternalTenantProtectionTests
                 }
             );
 
-        var handler = CreateRegisterUserHandler(tenantRepo, out var userRepo, out var unitOfWork);
+        var handler = CreateRegisterCustomerAccountHandler(
+            tenantRepo,
+            out var customerAccountRepo,
+            out var unitOfWork
+        );
 
         var result = await handler.Handle(
             new RegisterCustomerAccountCommand(
@@ -420,7 +432,7 @@ public sealed class InternalTenantProtectionTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        await userRepo
+        await customerAccountRepo
             .Received(1)
             .AddAsync(Arg.Any<CustomerAccount>(), Arg.Any<CancellationToken>());
         await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -555,7 +567,7 @@ public sealed class InternalTenantProtectionTests
                 EditionId: "enc-ed-1",
                 BillingCycle: "monthly",
                 Currency: "USD",
-                FullName: "Al Ahly Admin",
+                FullName: "Al Ahly User",
                 Email: email,
                 Password: "Password@1234",
                 AcceptTerms: true,
@@ -603,8 +615,8 @@ public sealed class InternalTenantProtectionTests
                 ParentTenantId: null,
                 Description: null,
                 Address: null,
-                AdminEmail: "admin@example.com",
-                AdminUsername: null,
+                UserEmail: "admin@example.com",
+                OperationalUsername: null,
                 EditionId: "enc-ed-1",
                 SubscriptionType: "Monthly",
                 Currency: "USD",
@@ -707,8 +719,8 @@ public sealed class InternalTenantProtectionTests
                 ParentTenantId: null,
                 Description: null,
                 Address: null,
-                AdminEmail: "admin@customer.example.com",
-                AdminUsername: null,
+                UserEmail: "admin@customer.example.com",
+                OperationalUsername: null,
                 EditionId: "enc-ed-1",
                 SubscriptionType: "Monthly",
                 Currency: "USD",
@@ -763,7 +775,7 @@ public sealed class InternalTenantProtectionTests
     [InlineData("MISSING")]
     [InlineData("INACTIVE")]
     [InlineData("SUSPENDED")]
-    public async Task RegisterUser_TargetingBlockedOrMissingTenant_DoesNotProbeUsernameOrEmailExistence(
+    public async Task RegisterCustomerAccount_TargetingBlockedOrMissingTenant_DoesNotProbeUsernameOrEmailExistence(
         string tenantCode
     )
     {
@@ -821,11 +833,15 @@ public sealed class InternalTenantProtectionTests
                 }
             );
 
-        var handler = CreateRegisterUserHandler(tenantRepo, out var userRepo, out var unitOfWork);
-        userRepo
+        var handler = CreateRegisterCustomerAccountHandler(
+            tenantRepo,
+            out var customerAccountRepo,
+            out var unitOfWork
+        );
+        customerAccountRepo
             .UsernameExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(true);
-        userRepo
+        customerAccountRepo
             .EmailExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
@@ -842,10 +858,10 @@ public sealed class InternalTenantProtectionTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await userRepo
+        await customerAccountRepo
             .DidNotReceive()
             .UsernameExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
-        await userRepo
+        await customerAccountRepo
             .DidNotReceive()
             .EmailExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -920,8 +936,8 @@ public sealed class InternalTenantProtectionTests
                 ParentTenantId: null,
                 Description: null,
                 Address: null,
-                AdminEmail: "admin@example.com",
-                AdminUsername: null,
+                UserEmail: "admin@example.com",
+                OperationalUsername: null,
                 EditionId: "enc-ed-1",
                 SubscriptionType: "Monthly",
                 Currency: "USD",
@@ -965,8 +981,8 @@ public sealed class InternalTenantProtectionTests
                 ParentTenantId: null,
                 Description: null,
                 Address: null,
-                AdminEmail: "admin@example.com",
-                AdminUsername: null,
+                UserEmail: "admin@example.com",
+                OperationalUsername: null,
                 EditionId: "enc-ed-1",
                 SubscriptionType: "Monthly",
                 Currency: "USD",
@@ -1072,8 +1088,8 @@ public sealed class InternalTenantProtectionTests
                 ParentTenantId: null,
                 Description: null,
                 Address: null,
-                AdminEmail: "owner@directsignup.example.com",
-                AdminUsername: null,
+                UserEmail: "owner@directsignup.example.com",
+                OperationalUsername: null,
                 EditionId: "enc-ed-1",
                 SubscriptionType: "Monthly",
                 Currency: "USD",
@@ -1146,8 +1162,8 @@ public sealed class InternalTenantProtectionTests
                 ParentTenantId: null,
                 Description: null,
                 Address: null,
-                AdminEmail: "admin@example.com",
-                AdminUsername: null,
+                UserEmail: "admin@example.com",
+                OperationalUsername: null,
                 EditionId: "enc-ed-1",
                 SubscriptionType: "Monthly",
                 Currency: "USD",
@@ -1189,8 +1205,8 @@ public sealed class InternalTenantProtectionTests
                 ParentTenantId: null,
                 Description: null,
                 Address: null,
-                AdminEmail: "admin@newclub.example.com",
-                AdminUsername: null,
+                UserEmail: "admin@newclub.example.com",
+                OperationalUsername: null,
                 EditionId: "enc-ed-1",
                 SubscriptionType: "Monthly",
                 Currency: "USD",
@@ -1240,8 +1256,8 @@ public sealed class InternalTenantProtectionTests
                 ParentTenantId: "enc-parent",
                 Description: null,
                 Address: null,
-                AdminEmail: "admin@example.com",
-                AdminUsername: null,
+                UserEmail: "admin@example.com",
+                OperationalUsername: null,
                 EditionId: "enc-ed-1",
                 SubscriptionType: "Monthly",
                 Currency: "USD",

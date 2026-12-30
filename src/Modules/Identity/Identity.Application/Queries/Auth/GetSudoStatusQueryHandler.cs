@@ -33,25 +33,25 @@ public sealed class GetSudoStatusQueryHandler
     }
 
     /// <summary>
-    /// Executes the Sudo status check for the authenticated administrator.
+    /// Executes the Sudo status check for the authenticated operator.
     /// </summary>
     public async Task<Result<SudoStatusDto>> Handle(
         GetSudoStatusQuery request,
         CancellationToken cancellationToken
     )
     {
-        if (!_currentUser.IsAdmin || _currentUser.Id is not Guid adminId || adminId == Guid.Empty)
+        if (!_currentUser.IsOperationalUser || _currentUser.Id is not Guid userId || userId == Guid.Empty)
         {
             return Error.Unauthorized(
                 ErrorCodes.NotAuthenticated,
                 IdentityLocalizationFallback.Get(
                     _l,
-                    "sudo.adminAuthRequired",
-                    "Administrator authentication is required."
+                    "sudo.userAuthRequired",
+                    "Operator authentication is required."
                 )
             );
         }
 
-        return await _sudoService.GetStatusAsync(adminId, cancellationToken);
+        return await _sudoService.GetStatusAsync(userId, cancellationToken);
     }
 }

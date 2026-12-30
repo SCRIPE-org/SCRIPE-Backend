@@ -8,18 +8,18 @@ using CRM.Domain.Interfaces;
 namespace CRM.Application.Commands.Leads;
 
 /// <summary>
-/// Validates and applies dynamic transition fields and party references for <see cref="MoveLeadStageCommandHandler"/>.
+/// Validates and applies dynamic transition fields and contact references for <see cref="MoveLeadStageCommandHandler"/>.
 /// </summary>
 internal static class LeadStageDynamicInputApplier
 {
-    public static async Task<Error?> ApplyDynamicInputsAndVerifyPartiesAsync(
+    public static async Task<Error?> ApplyDynamicInputsAndVerifyContactsAsync(
         CrmLead lead,
         MoveLeadStageCommand request,
         Guid tenantId,
         IIdEncryptionService idEncryption,
-        ICrmAccountPartyRefRepository? accountPartyRefRepository,
-        ICrmContactPartyRefRepository? contactPartyRefRepository,
-        ICrmPartyReadService? partyReadService,
+        ICrmAccountContactRefRepository? accountContactRefRepository,
+        ICrmPersonContactRefRepository? personContactRefRepository,
+        ICrmContactDirectoryReadService? contactReadService,
         ICrmTenantUserLookupReader? tenantUserLookupReader,
         CancellationToken ct
     )
@@ -35,12 +35,12 @@ internal static class LeadStageDynamicInputApplier
             if (decryptedAcc.IsFailure)
                 return decryptedAcc.Error;
 
-            if (accountPartyRefRepository != null)
+            if (accountContactRefRepository != null)
             {
                 var verifiedAccount = await CrmReferenceValidationHelper.ResolveTenantAccountAsync(
                     tenantId,
                     decryptedAcc.Value,
-                    accountPartyRefRepository,
+                    accountContactRefRepository,
                     ct
                 );
                 if (verifiedAccount.IsFailure)
@@ -48,12 +48,12 @@ internal static class LeadStageDynamicInputApplier
 
                 lead.AccountId = verifiedAccount.Value.AccountId;
                 if (
-                    !lead.OrganizationPartyId.HasValue
-                    && verifiedAccount.Value.PartyId != Guid.Empty
+                    !lead.OrganizationContactId.HasValue
+                    && verifiedAccount.Value.CanonicalContactId != Guid.Empty
                 )
-                    lead.OrganizationPartyId = verifiedAccount.Value.PartyId;
-                if (!lead.VerifiedPartyId.HasValue && verifiedAccount.Value.PartyId != Guid.Empty)
-                    lead.VerifiedPartyId = verifiedAccount.Value.PartyId;
+                    lead.OrganizationContactId = verifiedAccount.Value.CanonicalContactId;
+                if (!lead.VerifiedContactId.HasValue && verifiedAccount.Value.CanonicalContactId != Guid.Empty)
+                    lead.VerifiedContactId = verifiedAccount.Value.CanonicalContactId;
             }
             else
             {
@@ -72,21 +72,21 @@ internal static class LeadStageDynamicInputApplier
             if (decryptedContact.IsFailure)
                 return decryptedContact.Error;
 
-            if (contactPartyRefRepository != null || partyReadService != null)
+            if (personContactRefRepository != null || contactReadService != null)
             {
                 var verifiedContact =
-                    await CrmReferenceValidationHelper.ResolveTenantContactOrPartyAsync(
+                    await CrmReferenceValidationHelper.ResolveTenantContactOrContactAsync(
                         tenantId,
                         decryptedContact.Value,
-                        contactPartyRefRepository,
-                        partyReadService,
+                        personContactRefRepository,
+                        contactReadService,
                         ct
                     );
                 if (verifiedContact.IsFailure)
                     return verifiedContact.Error;
 
-                lead.PersonPartyId ??= verifiedContact.Value.PersonPartyId;
-                lead.VerifiedPartyId ??= verifiedContact.Value.PersonPartyId;
+                lead.PersonContactId ??= verifiedContact.Value.PersonContactId;
+                lead.VerifiedContactId ??= verifiedContact.Value.PersonContactId;
                 if (verifiedContact.Value.ContactRefId.HasValue)
                     lead.ConvertedContactId ??= verifiedContact.Value.ContactRefId.Value;
                 if (!lead.AccountId.HasValue && verifiedContact.Value.PrimaryAccountId.HasValue)
@@ -94,21 +94,21 @@ internal static class LeadStageDynamicInputApplier
             }
             else
             {
-                lead.PersonPartyId ??= decryptedContact.Value;
-                lead.VerifiedPartyId ??= decryptedContact.Value;
+                lead.PersonContactId ??= decryptedContact.Value;
+                lead.VerifiedContactId ??= decryptedContact.Value;
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(request.PartyId))
+        if (!string.IsNullOrWhiteSpace(request.CanonicalContactId))
         {
-            var err = await ApplyPartyReferenceAsync(
+            var err = await ApplyContactReferenceAsync(
                 lead,
-                request.PartyId,
+                request.CanonicalContactId,
                 tenantId,
                 idEncryption,
-                partyReadService,
-                accountPartyRefRepository,
-                contactPartyRefRepository,
+                contactReadService,
+                accountContactRefRepository,
+                personContactRefRepository,
                 ct
             );
             if (err != null)
@@ -152,62 +152,62 @@ internal static class LeadStageDynamicInputApplier
         return null;
     }
 
-    private static async Task<Error?> ApplyPartyReferenceAsync(
+    private static async Task<Error?> ApplyContactReferenceAsync(
         CrmLead lead,
-        string rawPartyId,
+        string rawContactId,
         Guid tenantId,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService? partyReadService,
-        ICrmAccountPartyRefRepository? accountPartyRefRepository,
-        ICrmContactPartyRefRepository? contactPartyRefRepository,
+        ICrmContactDirectoryReadService? contactReadService,
+        ICrmAccountContactRefRepository? accountContactRefRepository,
+        ICrmPersonContactRefRepository? personContactRefRepository,
         CancellationToken ct
     )
     {
-        var decryptedParty = CrmReferenceValidationHelper.DecryptRequiredId(
+        var decryptedContact = CrmReferenceValidationHelper.DecryptRequiredId(
             idEncryption,
-            rawPartyId,
-            "CRM_INVALID_PARTY_ID",
-            "The specified party ID is invalid."
+            rawContactId,
+            "CRM_INVALID_CONTACT_ID",
+            "The specified contact ID is invalid."
         );
-        if (decryptedParty.IsFailure)
-            return decryptedParty.Error;
+        if (decryptedContact.IsFailure)
+            return decryptedContact.Error;
 
         if (
-            partyReadService == null
-            && accountPartyRefRepository == null
-            && contactPartyRefRepository == null
+            contactReadService == null
+            && accountContactRefRepository == null
+            && personContactRefRepository == null
         )
         {
-            lead.VerifiedPartyId = decryptedParty.Value;
+            lead.VerifiedContactId = decryptedContact.Value;
             return null;
         }
 
-        var verifiedParty = await CrmReferenceValidationHelper.ResolveTenantPartyAsync(
+        var verifiedContact = await CrmReferenceValidationHelper.ResolveTenantContactAsync(
             tenantId,
-            decryptedParty.Value,
-            partyReadService,
-            accountPartyRefRepository,
-            contactPartyRefRepository,
+            decryptedContact.Value,
+            contactReadService,
+            accountContactRefRepository,
+            personContactRefRepository,
             ct
         );
-        if (verifiedParty.IsFailure)
-            return verifiedParty.Error;
+        if (verifiedContact.IsFailure)
+            return verifiedContact.Error;
 
-        lead.VerifiedPartyId = verifiedParty.Value;
-        if (partyReadService != null)
+        lead.VerifiedContactId = verifiedContact.Value;
+        if (contactReadService != null)
         {
-            var partySummary = await partyReadService.GetPartySummaryAsync(verifiedParty.Value, ct);
+            var contactSummary = await contactReadService.GetContactSummaryAsync(verifiedContact.Value, ct);
             if (
-                partySummary != null
+                contactSummary != null
                 && string.Equals(
-                    partySummary.PartyKind,
+                    contactSummary.ContactKind,
                     "Organization",
                     StringComparison.OrdinalIgnoreCase
                 )
             )
-                lead.OrganizationPartyId ??= partySummary.PartyId;
+                lead.OrganizationContactId ??= contactSummary.ContactId;
             else
-                lead.PersonPartyId ??= verifiedParty.Value;
+                lead.PersonContactId ??= verifiedContact.Value;
         }
 
         return null;

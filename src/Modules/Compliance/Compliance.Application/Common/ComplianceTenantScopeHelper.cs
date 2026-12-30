@@ -4,19 +4,19 @@ namespace Compliance.Application.Common;
 
 /// <summary>
 /// Centralizes caller tenant-scope resolution for Compliance DSR commands and queries,
-/// ensuring platform-level (global) scope is reserved strictly for genuine platform administrators.
+/// ensuring platform-level (global) scope is reserved strictly for genuine platform operators.
 /// </summary>
 public static class ComplianceTenantScopeHelper
 {
     /// <summary>
     /// Returns <see langword="true"/> when the caller is a non-drilled, non-membership platform
-    /// super administrator or system-protected administrator.
+    /// super user or system-protected operator.
     /// </summary>
     public static bool IsPlatformCaller(ICurrentUser currentUser) =>
         !currentUser.ClaimTenantId.HasValue
         && !currentUser.EffectiveTenantId.HasValue
         && !currentUser.IsMembershipContext
-        && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+        && (currentUser.IsSystemProtectedUser || currentUser.IsSuperUser);
 
     /// <summary>
     /// Resolves the caller's effective tenant boundary: <see langword="null"/> for genuine platform

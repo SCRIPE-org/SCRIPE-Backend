@@ -174,7 +174,7 @@ public sealed class DataExchangeCustomFieldHydrationTests
         {
             Id = athleteId,
             TenantId = tenantId,
-            PartyId = Guid.NewGuid(),
+            ContactId = Guid.NewGuid(),
             MembershipNumber = "ATH-00042",
             QrCodeToken = "secret-qr",
             IntakeDate = new DateOnly(2026, 1, 1),
@@ -205,7 +205,7 @@ public sealed class DataExchangeCustomFieldHydrationTests
             athleteRepo,
             Substitute.For<IAcademyUnitOfWork>(),
             Substitute.For<IAthleteNumberGenerator>(),
-            Substitute.For<IPartyKernelContract>(),
+            Substitute.For<IContactsContract>(),
             Substitute.For<ISportsCoreContract>(),
             Substitute.For<IFeatureChecker>(),
             CreateUser(tenantId),
@@ -330,8 +330,8 @@ public sealed class DataExchangeCustomFieldHydrationTests
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(Guid.NewGuid());
         user.IsAuthenticated.Returns(true);
-        user.IsAdmin.Returns(true);
-        user.IsSystemProtectedAdmin.Returns(true);
+        user.IsOperationalUser.Returns(true);
+        user.IsSystemProtectedUser.Returns(true);
         user.TenantId.Returns(tenantId);
         user.ClaimTenantId.Returns(tenantId);
         user.EffectiveTenantId.Returns(tenantId);

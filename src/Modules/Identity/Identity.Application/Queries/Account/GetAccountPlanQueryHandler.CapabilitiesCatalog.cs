@@ -78,7 +78,7 @@ public sealed partial class GetAccountPlanQueryHandler
         new(
             "Academy.EnrollmentEngine",
             "Academy",
-            "Multi-Sport Term Schedules & Roster Administration",
+            "Multi-Sport Term Schedules & Roster Management",
             "Academy Operations",
             ["Academy.Enabled"],
             ["academy"],
@@ -96,14 +96,21 @@ public sealed partial class GetAccountPlanQueryHandler
             "branches.view"
         ),
         new(
-            "PartyKernel.MasterDirectory",
-            "PartyKernel",
-            "Shared Customer, Partner & Contact Party Registry",
-            "Master Party Directory",
-            ["PartyKernel.Enabled"],
-            ["parties", "party-", "contact-points"],
+            "Contacts.MasterDirectory",
+            "Contacts",
+            "Shared Customer, Partner & Contact Directory",
+            "Master Contacts Directory",
+            ["Contacts.Enabled"],
+            [
+                "contacts",
+                "person-profiles",
+                "organization-profiles",
+                "contact-roles",
+                "contact-relationships",
+                "contact-points",
+            ],
             "SCRIPE Enterprise Core",
-            "parties.view"
+            "contacts.view"
         ),
         new(
             "Hrms.WorkforceSuite",

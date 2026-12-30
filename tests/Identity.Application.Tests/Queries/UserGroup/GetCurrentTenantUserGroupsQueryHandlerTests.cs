@@ -50,7 +50,7 @@ public sealed class GetCurrentTenantUserGroupsQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_AllowsProtectedPlatformAdminToListSystemGroups()
+    public async Task Handle_AllowsProtectedPlatformUserToListSystemGroups()
     {
         var repository = Substitute.For<IUserGroupRepository>();
         repository
@@ -58,7 +58,7 @@ public sealed class GetCurrentTenantUserGroupsQueryHandlerTests
             .Returns((Array.Empty<UserGroup>(), 0));
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns((Guid?)null);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermissionForTenant("user_groups.view", (Guid?)null).Returns(true);
 
         var handler = new GetCurrentTenantUserGroupsQueryHandler(

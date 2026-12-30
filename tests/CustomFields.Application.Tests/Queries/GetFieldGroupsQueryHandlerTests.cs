@@ -21,10 +21,10 @@ public sealed class GetFieldGroupsQueryHandlerTests
 
     public GetFieldGroupsQueryHandlerTests()
     {
-        // Every existing test targets "party.person" as a registered key -- default it here
+        // Every existing test targets "contacts.person" as a registered key -- default it here
         // (fix round 1, M-6's new registry check) so only the new negative tests need to
         // override it.
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
 
         _handler = new GetFieldGroupsQueryHandler(_repository, _mapper, _entityTypes, _l);
     }
@@ -32,23 +32,23 @@ public sealed class GetFieldGroupsQueryHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnMappedGroups_ForTheRequestedEntityType()
     {
-        var query = new GetFieldGroupsQuery("party.person");
+        var query = new GetFieldGroupsQuery("contacts.person");
         var groups = new List<FieldGroup>
         {
             new()
             {
                 Id = Guid.NewGuid(),
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 LabelEn = "Group A",
             },
         };
         var mapped = new List<FieldGroupResponse>
         {
-            new("encrypted-id", "party.person", "group_a", "Group A", null, 0, false),
+            new("encrypted-id", "contacts.person", "group_a", "Group A", null, 0, false),
         };
 
         _repository
-            .GetByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .GetByEntityTypeAsync("contacts.person", Arg.Any<CancellationToken>())
             .Returns(groups);
         _mapper.Map<List<FieldGroupResponse>>(groups).Returns(mapped);
 
@@ -67,9 +67,9 @@ public sealed class GetFieldGroupsQueryHandlerTests
         // not from the mock's own hardcoded return value. A handler that ignored the
         // repository entirely (e.g. always returning a hardcoded empty list without ever
         // calling GetByEntityTypeAsync) fails the Received assertion below.
-        var query = new GetFieldGroupsQuery("party.person");
+        var query = new GetFieldGroupsQuery("contacts.person");
         _repository
-            .GetByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .GetByEntityTypeAsync("contacts.person", Arg.Any<CancellationToken>())
             .Returns(new List<FieldGroup>());
         _mapper
             .Map<List<FieldGroupResponse>>(Arg.Any<List<FieldGroup>>())
@@ -93,7 +93,7 @@ public sealed class GetFieldGroupsQueryHandlerTests
         result.Value.Should().BeEmpty();
         await _repository
             .Received(1)
-            .GetByEntityTypeAsync("party.person", Arg.Any<CancellationToken>());
+            .GetByEntityTypeAsync("contacts.person", Arg.Any<CancellationToken>());
     }
 
     [Fact]

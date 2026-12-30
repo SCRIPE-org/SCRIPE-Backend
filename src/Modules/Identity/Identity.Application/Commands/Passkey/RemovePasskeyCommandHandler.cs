@@ -18,7 +18,7 @@ namespace Identity.Application.Commands.Passkey;
 public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand, Result>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly ISudoService _sudoService;
     private readonly IIdEncryptionService _idEncryptionService;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -32,7 +32,7 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
     /// </summary>
     public RemovePasskeyHandler(
         ICurrentUser currentUser,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserPasskeyRepository passkeyRepository,
         ISudoService sudoService,
         IIdEncryptionService idEncryptionService,
         IIdentityUnitOfWork unitOfWork,
@@ -54,12 +54,12 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
     }
 
     /// <summary>
-    /// Handles removing the target passkey for the authenticated administrator.
+    /// Handles removing the target passkey for the authenticated operator.
     /// </summary>
     public async Task<Result> Handle(RemovePasskeyCommand request, CancellationToken ct)
     {
-        var adminId = _currentUser.Id;
-        if (!adminId.HasValue)
+        var userId = _currentUser.Id;
+        if (!userId.HasValue)
         {
             return Error.Unauthorized(
                 ErrorCodes.Unauthorized,
@@ -78,7 +78,7 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
                 IdentityLocalizationFallback.Get(
                     _l,
                     "auth.impersonationWriteForbidden",
-                    "Personal preferences and pinned workspaces cannot be modified while impersonating another administrator."
+                    "Personal preferences and pinned workspaces cannot be modified while impersonating another operator."
                 )
             );
         }
@@ -91,7 +91,7 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
         if (passkey is null || passkey.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("passkey"));
 
-        if (passkey.AdminId != adminId.Value)
+        if (passkey.UserId != userId.Value)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
@@ -103,7 +103,7 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
             );
         }
 
-        var guardResult = await _sudoService.CanRemovePasskeyAsync(adminId.Value, passkey.Id, ct);
+        var guardResult = await _sudoService.CanRemovePasskeyAsync(userId.Value, passkey.Id, ct);
         if (guardResult.IsFailure)
             return guardResult.Error;
 
@@ -115,7 +115,7 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
             JsonSerializer.Serialize(
                 new
                 {
-                    AdminId = adminId.Value,
+                    UserId = userId.Value,
                     PasskeyId = passkey.Id,
                     DeviceName = passkey.DeviceName,
                 }
@@ -132,7 +132,7 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
                     $"Hardware passkey '{passkey.DeviceName}' was removed from your account.",
                     NotificationType.Warning,
                     NotificationTarget.User,
-                    userId: adminId.Value,
+                    userId: userId.Value,
                     tenantId: _currentUser.TenantId,
                     category: NotificationCategory.Security,
                     actionUrl: "/account/security",
@@ -143,16 +143,16 @@ public sealed class RemovePasskeyHandler : IRequestHandler<RemovePasskeyCommand,
             {
                 _logger.LogWarning(
                     notifEx,
-                    "Non-fatal failure dispatching passkey revocation notification for admin {AdminId}",
-                    adminId.Value
+                    "Non-fatal failure dispatching passkey revocation notification for user {UserId}",
+                    userId.Value
                 );
             }
         }
 
         _logger.LogInformation(
-            "Passkey {PasskeyId} removed for admin {AdminId}, device: {DeviceName}",
+            "Passkey {PasskeyId} removed for user {UserId}, device: {DeviceName}",
             passkey.Id,
-            adminId.Value,
+            userId.Value,
             passkey.DeviceName
         );
 

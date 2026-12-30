@@ -5,7 +5,7 @@ using Identity.Application.DTOs.Menu;
 namespace Identity.Application.Queries.Menu;
 
 /// <summary>
-/// Returns all menu items as a tree for admin management.
+/// Returns all menu items as a tree for user management.
 /// Includes inactive items (unlike GetAuthorizedNavigationQuery which filters by permissions).
 ///
 /// NOT cached because the response embeds per-user overrides (userOverride + tenantOverride)

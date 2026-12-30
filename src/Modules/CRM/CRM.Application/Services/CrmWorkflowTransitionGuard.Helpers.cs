@@ -26,7 +26,7 @@ public static partial class CrmWorkflowTransitionGuard
     )
     {
         var hasOverrideAuthority =
-            currentUser.IsSystemProtectedAdmin
+            currentUser.IsSystemProtectedUser
             || currentUser.HasPermission("crm.opportunities.stage.override");
         if (hasOverrideAuthority)
         {
@@ -162,7 +162,7 @@ public static partial class CrmWorkflowTransitionGuard
         var granted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var perm in referencedPerms)
         {
-            if (currentUser.IsSystemProtectedAdmin || currentUser.HasPermission(perm))
+            if (currentUser.IsSystemProtectedUser || currentUser.HasPermission(perm))
             {
                 granted.Add(perm);
             }

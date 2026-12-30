@@ -39,7 +39,7 @@ namespace API.IntegrationTests.CustomFields;
 [Collection("DatabaseCollection")]
 public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
 {
-    private const string EntityTypeKey = "party.person";
+    private const string EntityTypeKey = "contacts.person";
 
     public DefinitionDualWriteIntegrationTests(TestWebApplicationFactory factory)
         : base(factory) { }
@@ -247,7 +247,7 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
         }
 
         // Handle call #2 -- a SEPARATE Handle() call, its own fresh context/
-        // connection/transaction, simulating a later admin edit against the
+        // connection/transaction, simulating a later user edit against the
         // SAME real, committed database state. Grows the field back to 3
         // options, reintroducing the exact same positional keys (opt-1/opt-2/
         // opt-3) the still-deactivated rows above already occupy.
@@ -631,12 +631,12 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     /// <summary>
     /// The elevated caller the sweep and repair tests run as. Both
     /// SweepOrphanedFieldDefinitionTwinsCommandHandler and
-    /// RepairFieldDefinitionTwinsCommandHandler refuse a non-Super-Admin outright, so the
-    /// Super Admin role is granted here and nowhere else in this file.
+    /// RepairFieldDefinitionTwinsCommandHandler refuse a non-Super-User outright, so the
+    /// Super User role is granted here and nowhere else in this file.
     /// </summary>
     private static FakeCurrentUser PlatformMaintenanceUser(Guid? tenantId) =>
         FakeCurrentUser
-            .SuperAdmin()
+            .SuperUser()
             .WithUsername("definition-dual-write-integration-test")
             .ForTenant(tenantId);
 
@@ -713,12 +713,12 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
     /// shape as DualWriteIntegrationTests' own fixture.</summary>
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem PartyPerson = new(
+        private static readonly EntityTypeItem ContactPerson = new(
             EntityTypeKey,
-            "PartyKernel",
-            "Party Person",
+            "Contacts",
+            "Contact Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
 
         public void Register(
@@ -734,11 +734,11 @@ public sealed class DefinitionDualWriteIntegrationTests : BaseIntegrationTest
             // test calls Register.
         }
 
-        public bool IsRegistered(string key) => key == PartyPerson.Key;
+        public bool IsRegistered(string key) => key == ContactPerson.Key;
 
-        public EntityTypeItem? Get(string key) => key == PartyPerson.Key ? PartyPerson : null;
+        public EntityTypeItem? Get(string key) => key == ContactPerson.Key ? ContactPerson : null;
 
-        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { PartyPerson };
+        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { ContactPerson };
     }
 
     private sealed class FakeFieldRestrictionQuery : IFieldRestrictionQuery

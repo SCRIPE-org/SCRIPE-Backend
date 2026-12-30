@@ -33,7 +33,7 @@ public class DownloadsController : ControllerBase
     /// avatar and the tenant's own branding/logo/favicon -- that any
     /// authenticated user may view regardless of role, matching
     /// <see cref="Core.Infrastructure.Services.FileService"/>'s
-    /// "profile-image"/"admin-image"/"tenant-logo" scheme RequestPaths. This is
+    /// "profile-image"/"user-image"/"tenant-logo" scheme RequestPaths. This is
     /// deliberately narrower than the full <c>medias.view</c> permission, which
     /// still gates every other scheme (documents, videos, generic uploads, etc.)
     /// exactly as before.
@@ -41,7 +41,7 @@ public class DownloadsController : ControllerBase
     private static readonly string[] LowTrustMediaPathSegments =
     [
         "api/files/profile-images/",
-        "api/files/admin-images/",
+        "api/files/user-images/",
         "api/files/tenant-logos/",
     ];
 

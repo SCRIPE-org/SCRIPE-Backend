@@ -19,8 +19,8 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
     IFeatureChecker featureChecker,
     ICurrentUser currentUser,
     ILocalizer localizer,
-    IAdminRepository? adminRepository = null,
-    IAdminPermissionCache? permissionCache = null,
+    IUserRepository? userRepository = null,
+    IUserPermissionCache? permissionCache = null,
     IDataScopeService? dataScopeService = null,
     IRoleRepository? roleRepository = null
 ) : IRequestHandler<BulkUpdateUserGroupsStatusCommand, Result<int>>
@@ -37,9 +37,9 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
             return Error.Forbidden(localizer["authorization.forbidden"]);
 
         if (
-            request.CascadeAdmins
-            && !currentUser.IsSystemProtectedAdmin
-            && !currentUser.HasPermissionForTenant("admins.update", currentUser.TenantId)
+            request.CascadeUsers
+            && !currentUser.IsSystemProtectedUser
+            && !currentUser.HasPermissionForTenant("users.update", currentUser.TenantId)
         )
             return Error.Forbidden(localizer["authorization.forbidden"]);
 
@@ -78,14 +78,14 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
                 )
                 : null;
 
-        var affectedAdminIds = new HashSet<Guid>();
-        var checkedCascadeAdmins = new HashSet<Guid>();
+        var affectedUserIds = new HashSet<Guid>();
+        var checkedCascadeUsers = new HashSet<Guid>();
         int? callerMinPriority = null;
-        if (request.CascadeAdmins && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
+        if (request.CascadeUsers && !AccountScopePolicyHelper.IsSystemProtectedUser(currentUser))
         {
             callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
                 currentUser,
-                adminRepository,
+                userRepository,
                 roleRepository,
                 cancellationToken,
                 failClosedWhenCallerMissing: true
@@ -111,20 +111,20 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
             )
                 return AccountScopePolicyHelper.Forbidden(localizer);
 
-            foreach (var member in grp.AdminUserGroups)
-                affectedAdminIds.Add(member.AdminId);
+            foreach (var member in grp.UserGroupMemberships)
+                affectedUserIds.Add(member.UserId);
 
             if (
-                request.CascadeAdmins
-                && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser)
+                request.CascadeUsers
+                && !AccountScopePolicyHelper.IsSystemProtectedUser(currentUser)
             )
             {
-                var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
-                    grp.AdminUserGroups,
+                var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeUsersAsync(
+                    grp.UserGroupMemberships,
                     callerMinPriority,
-                    adminRepository,
+                    userRepository,
                     localizer,
-                    checkedCascadeAdmins,
+                    checkedCascadeUsers,
                     cancellationToken
                 );
                 if (cascadeCheck.IsFailure)
@@ -135,15 +135,15 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
         var count = await repository.BulkUpdateStatusAsync(
             decryptedIds,
             request.IsActive,
-            request.CascadeAdmins,
+            request.CascadeUsers,
             cancellationToken
         );
         if (count > 0 && permissionCache != null)
         {
-            if (affectedAdminIds.Count > 0)
+            if (affectedUserIds.Count > 0)
             {
-                foreach (var aid in affectedAdminIds)
-                    permissionCache.InvalidateAdmin(aid);
+                foreach (var aid in affectedUserIds)
+                    permissionCache.InvalidateUser(aid);
             }
             else
             {

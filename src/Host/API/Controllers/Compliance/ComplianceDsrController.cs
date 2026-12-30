@@ -46,7 +46,7 @@ public class ComplianceDsrController(
         CancellationToken ct = default
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        PaginationBounds.Normalize(ref page, ref pageSize);
         var tenantId = ResolveScopedTenantId();
         var result = await mediator.Send(
             new GetDsrListQuery(tenantId, status, requestType, page, pageSize, search),
@@ -55,7 +55,7 @@ public class ComplianceDsrController(
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    /// <summary>Admin: submit a DSR on behalf of a data subject.</summary>
+    /// <summary>User: submit a DSR on behalf of a data subject.</summary>
     [HttpPost]
     [PermissionRequired("compliance_dsr.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
@@ -68,7 +68,7 @@ public class ComplianceDsrController(
     {
         var command = new SubmitDsrCommand(
             TenantId: ResolveScopedTenantId(),
-            SubjectType: request.SubjectType ?? SubjectType.Admin,
+            SubjectType: request.SubjectType ?? SubjectType.User,
             SubjectId: request.SubjectId ?? currentUser.Id ?? Guid.Empty,
             SubjectEmail: request.SubjectEmail ?? currentUser.GetClaim("email") ?? string.Empty,
             RequestType: request.RequestType,
@@ -93,9 +93,9 @@ public class ComplianceDsrController(
     )
     {
         // Determine the subject type from the caller's JWT role.
-        // Admins (users with tenant-admin JWT) have SubjectType.Admin;
-        // end users (client-facing JWT) have SubjectType.User.
-        var subjectType = currentUser.IsAdmin ? SubjectType.Admin : SubjectType.User;
+        // Operational users (IsOperationalUser JWT) have SubjectType.User;
+        // customer accounts (client-facing JWT) have SubjectType.CustomerAccount.
+        var subjectType = currentUser.IsOperationalUser ? SubjectType.User : SubjectType.CustomerAccount;
 
         var selfServiceTenantId = ResolveSelfServiceTenantId();
         var command = new SubmitDsrCommand(
@@ -129,7 +129,7 @@ public class ComplianceDsrController(
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    /// <summary>Admin: approve or reject a DSR.</summary>
+    /// <summary>User: approve or reject a DSR.</summary>
     [HttpPost("{id}/review")]
     [PermissionRequired("compliance_dsr.review")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -174,7 +174,7 @@ public class ComplianceDsrController(
 
     /// <summary>
     /// Download the assembled DSR export payload.
-    /// Accessible to <c>compliance_dsr.view</c> administrators and verified self-service DSR owners
+    /// Accessible to <c>compliance_dsr.view</c> operators and verified self-service DSR owners
     /// (enforced in <see cref="GetDsrExportDownloadQueryHandler"/>).
     /// </summary>
     [HttpGet("{id}/download")]

@@ -13,9 +13,9 @@ public interface ITeamMembershipRepository : IRepository<TeamMembership, Guid>
         CancellationToken ct = default
     );
 
-    Task<TeamMembership?> GetByTeamAndAdminAsync(
+    Task<TeamMembership?> GetByTeamAndUserAsync(
         Guid teamId,
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     );
 }

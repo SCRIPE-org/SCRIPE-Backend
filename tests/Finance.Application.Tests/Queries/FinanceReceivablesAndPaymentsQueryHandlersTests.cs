@@ -27,7 +27,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
     private readonly IPaymentRefundRepository _refunds = Substitute.For<IPaymentRefundRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
-    private readonly IPartyReader _parties = Substitute.For<IPartyReader>();
+    private readonly IContactReader _contacts = Substitute.For<IContactReader>();
     private readonly IFacilityResourceProfileReader _profiles =
         Substitute.For<IFacilityResourceProfileReader>();
     private readonly IOperationalScopeAccessResolver _scopeResolver =
@@ -84,7 +84,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
             )
             .Returns(((IReadOnlyList<CustomerInvoice>)[inv1, inv2, inv3, inv4], 4));
 
-        _parties
+        _contacts
             .GetDisplayNamesByIdsAsync(
                 _tenantId,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -103,7 +103,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
             _scopeGuard,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             _l
         );
 
@@ -116,20 +116,20 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
         result.Value.TotalCount.Should().Be(4);
         result.Value.Items.Should().HaveCount(4);
 
-        result.Value.Items[0].PayerPartyId.Should().Be($"enc-{payerA}");
+        result.Value.Items[0].PayerContactId.Should().Be($"enc-{payerA}");
         result.Value.Items[0].PayerDisplayName.Should().Be("Al-Ahly Sporting Club");
 
-        result.Value.Items[1].PayerPartyId.Should().Be($"enc-{payerA}");
+        result.Value.Items[1].PayerContactId.Should().Be($"enc-{payerA}");
         result.Value.Items[1].PayerDisplayName.Should().Be("Al-Ahly Sporting Club");
 
-        result.Value.Items[2].PayerPartyId.Should().Be($"enc-{payerB}");
+        result.Value.Items[2].PayerContactId.Should().Be($"enc-{payerB}");
         result.Value.Items[2].PayerDisplayName.Should().Be("Maadi Sports Academy");
 
-        // Foreign or missing party must resolve to null (never plaintext Guid or ciphertext display).
-        result.Value.Items[3].PayerPartyId.Should().Be($"enc-{foreignOrMissingPayer}");
+        // Foreign or missing contact must resolve to null (never plaintext Guid or ciphertext display).
+        result.Value.Items[3].PayerContactId.Should().Be($"enc-{foreignOrMissingPayer}");
         result.Value.Items[3].PayerDisplayName.Should().BeNull();
 
-        await _parties
+        await _contacts
             .Received(1)
             .GetDisplayNamesByIdsAsync(
                 _tenantId,
@@ -142,13 +142,13 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
                 ),
                 Arg.Any<CancellationToken>()
             );
-        await _parties
+        await _contacts
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task GetCustomerInvoices_WhenPageEmpty_DoesNotCallPartyReader()
+    public async Task GetCustomerInvoices_WhenPageEmpty_DoesNotCallContactReader()
     {
         _invoices
             .GetScopedPagedAsync(
@@ -168,7 +168,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
             _scopeGuard,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             _l
         );
 
@@ -179,7 +179,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Items.Should().BeEmpty();
-        await _parties
+        await _contacts
             .DidNotReceive()
             .GetDisplayNamesByIdsAsync(
                 Arg.Any<Guid>(),
@@ -198,7 +198,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
         _lines
             .GetByInvoiceIdAsync(invoice.Id, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<CustomerInvoiceLine>());
-        _parties
+        _contacts
             .GetDisplayNamesByIdsAsync(
                 _tenantId,
                 Arg.Is<IReadOnlyCollection<Guid>>(ids =>
@@ -214,7 +214,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
             _scopeGuard,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             _l
         );
 
@@ -224,10 +224,10 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.CustomerPartyId.Should().Be($"enc-{invoice.CustomerPartyId}");
-        result.Value.PayerPartyId.Should().Be($"enc-{payerId}");
+        result.Value.CustomerContactId.Should().Be($"enc-{invoice.CustomerContactId}");
+        result.Value.PayerContactId.Should().Be($"enc-{payerId}");
         result.Value.PayerDisplayName.Should().Be("Gezira Sporting Club");
-        await _parties
+        await _contacts
             .Received(1)
             .GetDisplayNamesByIdsAsync(
                 _tenantId,
@@ -237,7 +237,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
     }
 
     [Fact]
-    public async Task GetCustomerInvoiceById_WhenOperationalScopeDenied_DoesNotLookupPartyName()
+    public async Task GetCustomerInvoiceById_WhenOperationalScopeDenied_DoesNotLookupContactName()
     {
         var profileId = Guid.NewGuid();
         var siteId = Guid.NewGuid();
@@ -280,7 +280,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
             _scopeGuard,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             _l
         );
 
@@ -291,7 +291,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _parties
+        await _contacts
             .DidNotReceive()
             .GetDisplayNamesByIdsAsync(
                 Arg.Any<Guid>(),
@@ -321,7 +321,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
             )
             .Returns(((IReadOnlyList<RecordedPayment>)[pay1, pay2], 2));
 
-        _parties
+        _contacts
             .GetDisplayNamesByIdsAsync(
                 _tenantId,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -334,7 +334,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
             _scopeGuard,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             _l
         );
 
@@ -345,11 +345,11 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Items.Should().HaveCount(2);
-        result.Value.Items[0].PayerPartyId.Should().Be($"enc-{payerA}");
+        result.Value.Items[0].PayerContactId.Should().Be($"enc-{payerA}");
         result.Value.Items[0].PayerDisplayName.Should().Be("Shooting Club");
-        result.Value.Items[1].PayerPartyId.Should().Be($"enc-{payerForeign}");
+        result.Value.Items[1].PayerContactId.Should().Be($"enc-{payerForeign}");
         result.Value.Items[1].PayerDisplayName.Should().BeNull();
-        await _parties
+        await _contacts
             .Received(1)
             .GetDisplayNamesByIdsAsync(
                 _tenantId,
@@ -379,7 +379,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
         _refunds
             .GetByRecordedPaymentIdAsync(payment.Id, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<PaymentRefund>());
-        _parties
+        _contacts
             .GetDisplayNamesByIdsAsync(
                 _tenantId,
                 Arg.Is<IReadOnlyCollection<Guid>>(ids =>
@@ -394,7 +394,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
             _scopeGuard,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             _l
         );
         var timelineHandler = new GetRecordedPaymentTimelineQueryHandler(
@@ -405,7 +405,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
             _scopeGuard,
             _currentUser,
             _ids,
-            _parties,
+            _contacts,
             _l
         );
 
@@ -420,29 +420,29 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
 
         detailResult.IsSuccess.Should().BeTrue();
         detailResult.Value.PayerDisplayName.Should().Be("Wadi Degla SC");
-        detailResult.Value.PayerPartyId.Should().Be($"enc-{payerId}");
+        detailResult.Value.PayerContactId.Should().Be($"enc-{payerId}");
 
         timelineResult.IsSuccess.Should().BeTrue();
         timelineResult.Value.Payment.PayerDisplayName.Should().Be("Wadi Degla SC");
-        timelineResult.Value.Payment.PayerPartyId.Should().Be($"enc-{payerId}");
+        timelineResult.Value.Payment.PayerContactId.Should().Be($"enc-{payerId}");
     }
 
-    private CustomerInvoice CreateInvoice(Guid payerPartyId, string invoiceNumber) =>
+    private CustomerInvoice CreateInvoice(Guid payerContactId, string invoiceNumber) =>
         new()
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
             InvoiceNumber = invoiceNumber,
             Status = InvoiceStatus.Issued,
-            CustomerPartyId = Guid.NewGuid(),
-            PayerPartyId = payerPartyId,
+            CustomerContactId = Guid.NewGuid(),
+            PayerContactId = payerContactId,
             CurrencyCode = "EGP",
             SubtotalAmount = 500m,
             TotalAmount = 500m,
             IssuedAtUtc = DateTime.UtcNow,
         };
 
-    private RecordedPayment CreatePayment(Guid payerPartyId, string paymentNumber) =>
+    private RecordedPayment CreatePayment(Guid payerContactId, string paymentNumber) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -453,7 +453,7 @@ public sealed class FinanceReceivablesAndPaymentsQueryHandlersTests
             CurrencyCode = "EGP",
             Amount = 500m,
             AllocatedAmount = 0m,
-            PayerPartyId = payerPartyId,
+            PayerContactId = payerContactId,
             RecordedAtUtc = DateTime.UtcNow,
             RecordedByActorId = Guid.NewGuid(),
             IdempotencyKey = Guid.NewGuid().ToString("N"),

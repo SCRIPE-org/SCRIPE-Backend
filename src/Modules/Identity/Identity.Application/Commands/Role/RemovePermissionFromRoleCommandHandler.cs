@@ -20,11 +20,11 @@ public sealed class RemovePermissionFromRoleCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly ITenantGuardianService? _guardianService;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _userRepository;
     private readonly IRoleAuditService? _roleAuditService;
     private readonly ICacheService? _cacheService;
     private readonly INavigationCacheStampService? _navCacheStampService;
@@ -37,11 +37,11 @@ public sealed class RemovePermissionFromRoleCommandHandler
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         ILocalizer localizer,
         ICurrentUser currentUser,
         ITenantGuardianService? guardianService = null,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? userRepository = null,
         IRoleAuditService? roleAuditService = null,
         ICacheService? cacheService = null,
         INavigationCacheStampService? navCacheStampService = null
@@ -55,7 +55,7 @@ public sealed class RemovePermissionFromRoleCommandHandler
         _l = localizer;
         _currentUser = currentUser;
         _guardianService = guardianService;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _roleAuditService = roleAuditService;
         _cacheService = cacheService;
         _navCacheStampService = navCacheStampService;
@@ -102,7 +102,7 @@ public sealed class RemovePermissionFromRoleCommandHandler
         {
             if (!role.TenantId.HasValue)
             {
-                // Can only remove permission from global roles if I am super admin
+                // Can only remove permission from global roles if I am super user
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("role"));
             }
 
@@ -126,11 +126,11 @@ public sealed class RemovePermissionFromRoleCommandHandler
             }
         }
 
-        if (!AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser))
+        if (!AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser))
         {
             var callerBestPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
                 _currentUser,
-                _adminRepository,
+                _userRepository,
                 _roleRepository,
                 ct
             );
@@ -169,7 +169,7 @@ public sealed class RemovePermissionFromRoleCommandHandler
             );
         }
 
-        // Invalidate cache for all admins with this role
+        // Invalidate cache for all users with this role
         _permissionCache.InvalidateByRole(roleId);
 
         await WorkspaceEntryPolicySecurityHelper.BumpRoleNavigationCacheAsync(
@@ -206,9 +206,6 @@ public sealed class RemovePermissionFromRoleCommandHandler
             return null;
 
         var decrypted = _idEncryption.TryDecrypt(rawId);
-        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
-            return decrypted;
-
-        return Guid.TryParse(rawId, out var parsed) && parsed != Guid.Empty ? parsed : null;
+        return decrypted.HasValue && decrypted.Value != Guid.Empty ? decrypted : null;
     }
 }

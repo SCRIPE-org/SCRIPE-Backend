@@ -80,23 +80,23 @@ public sealed class SetupAccountCustomFieldServiceTests
                 CustomFieldId = fieldId,
                 OwnerEntityId = _ownerId,
                 TenantId = _tenantId,
-                EntityTypeKey = "identity.admin",
+                EntityTypeKey = "identity.user",
                 ValueText = "Egyptian",
             },
         };
 
         _definitions
             .GetActiveForTenantOrGlobalAsync(
-                "identity.admin",
+                "identity.user",
                 _tenantId,
                 Arg.Any<CancellationToken>()
             )
             .Returns(definitions);
         _values
-            .GetByOwnerIgnoringTenantAsync("identity.admin", _ownerId, Arg.Any<CancellationToken>())
+            .GetByOwnerIgnoringTenantAsync("identity.user", _ownerId, Arg.Any<CancellationToken>())
             .Returns(storedValues);
 
-        var result = await _service.GetFieldsForSetupAsync("identity.admin", _ownerId, _tenantId);
+        var result = await _service.GetFieldsForSetupAsync("identity.user", _ownerId, _tenantId);
 
         result.Should().HaveCount(1);
         var field = result[0];
@@ -126,19 +126,19 @@ public sealed class SetupAccountCustomFieldServiceTests
 
         _definitions
             .GetActiveForTenantOrGlobalAsync(
-                "identity.admin",
+                "identity.user",
                 _tenantId,
                 Arg.Any<CancellationToken>()
             )
             .Returns(definitions);
         _values
-            .GetByOwnerIgnoringTenantAsync("identity.admin", _ownerId, Arg.Any<CancellationToken>())
+            .GetByOwnerIgnoringTenantAsync("identity.user", _ownerId, Arg.Any<CancellationToken>())
             .Returns(new List<CustomFieldValue>());
 
         var values = new Dictionary<string, object?> { ["other_field"] = "value" };
 
         var result = await _service.SaveFieldsFromSetupAsync(
-            "identity.admin",
+            "identity.user",
             _ownerId,
             _tenantId,
             values
@@ -167,19 +167,19 @@ public sealed class SetupAccountCustomFieldServiceTests
 
         _definitions
             .GetActiveForTenantOrGlobalAsync(
-                "identity.admin",
+                "identity.user",
                 _tenantId,
                 Arg.Any<CancellationToken>()
             )
             .Returns(definitions);
         _values
-            .GetByOwnerIgnoringTenantAsync("identity.admin", _ownerId, Arg.Any<CancellationToken>())
+            .GetByOwnerIgnoringTenantAsync("identity.user", _ownerId, Arg.Any<CancellationToken>())
             .Returns(new List<CustomFieldValue>());
 
         var values = new Dictionary<string, object?> { ["national_id"] = "1234567890" };
 
         var result = await _service.SaveFieldsFromSetupAsync(
-            "identity.admin",
+            "identity.user",
             _ownerId,
             _tenantId,
             values

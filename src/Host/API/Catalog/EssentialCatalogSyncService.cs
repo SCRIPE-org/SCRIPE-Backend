@@ -18,7 +18,7 @@ namespace API.Catalog;
 
 /// <summary>
 /// Production-safe orchestrator that reconciles all baseline platform catalogs
-/// (permissions, super-admin &amp; SCRIPE internal roles, features, editions, workspaces,
+/// (permissions, super-user &amp; SCRIPE internal roles, features, editions, workspaces,
 /// menus, internal subscription, and production module baselines) without ever
 /// executing development data seeders.
 /// </summary>
@@ -79,16 +79,13 @@ public sealed class EssentialCatalogSyncService
                 .ToList();
             var menuProviders = scope.ServiceProvider.GetServices<IModuleMenuProvider>().ToList();
 
-            var activePermissions =
-                permissionProviders.Count > 0
-                    ? await PermissionSeeder.SyncFromProvidersAsync(
-                        identityDb,
-                        permissionProviders,
-                        _logger,
-                        ct,
-                        pruneOrphans
-                    )
-                    : [];
+            var activePermissions = await PermissionSeeder.SyncForRoleBootstrapAsync(
+                identityDb,
+                permissionProviders,
+                _logger,
+                ct,
+                pruneOrphans
+            );
 
             await ScripeInternalTenantSeeder.SyncAsync(
                 identityDb,
@@ -99,7 +96,7 @@ public sealed class EssentialCatalogSyncService
                 ct
             );
 
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 identityDb,
                 passwordHasher,
                 activePermissions,

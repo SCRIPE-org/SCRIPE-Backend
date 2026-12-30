@@ -6,19 +6,19 @@ namespace Identity.Domain.Entities;
 
 /// <summary>
 /// Generic device/session registration for multi-device management and mobile push-token
-/// storage (Flutter Coach App). Distinct from AdminPasskey (WebAuthn credential material) and
+/// storage (Flutter Coach App). Distinct from UserPasskey (WebAuthn credential material) and
 /// QrLoginSession (single QR handshake) — this tracks a logical device across its lifetime so
-/// an admin/user can view and revoke "signed-in devices" and receive push notifications.
+/// an user or customer account can view and revoke "signed-in devices" and receive push notifications.
 /// </summary>
 public class DeviceRegistration : AuditableEntity<Guid>
 {
-    /// <summary>Owning admin (system/staff side). Mutually exclusive with CustomerAccountId.</summary>
-    public Guid? AdminId { get; set; }
+    /// <summary>Owning user (system/staff side). Mutually exclusive with CustomerAccountId.</summary>
+    public Guid? UserId { get; set; }
 
-    /// <summary>Owning user (client side). Mutually exclusive with AdminId.</summary>
+    /// <summary>Owning user (client side). Mutually exclusive with UserId.</summary>
     public Guid? CustomerAccountId { get; set; }
 
-    /// <summary>Denormalized tenant identifier (mirrors owning Admin/CustomerAccount TenantId; null for platform-level admins) for direct Row-Level Security enforcement.</summary>
+    /// <summary>Denormalized tenant identifier (mirrors owning User/CustomerAccount TenantId; null for platform-level users) for direct Row-Level Security enforcement.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>Unique hardware or installation device identifier.</summary>
@@ -54,8 +54,8 @@ public class DeviceRegistration : AuditableEntity<Guid>
     public DateTime? RevokedAt { get; set; }
 
     // Navigation
-    /// <summary>Navigation property to the owning administrator, if admin-owned.</summary>
-    public virtual Admin? Admin { get; set; }
+    /// <summary>Navigation property to the owning operator, if user-owned.</summary>
+    public virtual global::Identity.Domain.Entities.User? User { get; set; }
 
     /// <summary>Navigation property to the owning end user, if user-owned.</summary>
     public virtual CustomerAccount? CustomerAccount { get; set; }

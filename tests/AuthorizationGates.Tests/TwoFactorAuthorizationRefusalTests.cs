@@ -14,14 +14,14 @@ namespace AuthorizationGates.Tests;
 
 /// <summary>
 /// Refusal coverage for <see cref="Disable2FACommandHandler"/> covering non-self permission checks
-/// (<c>admins.manage</c>) and cross-tenant delegation isolation (<c>HasPermissionForTenant</c>).
+/// (<c>users.manage</c>) and cross-tenant delegation isolation (<c>HasPermissionForTenant</c>).
 /// </summary>
 public sealed class TwoFactorAuthorizationRefusalTests
 {
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid TenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
     private static readonly Guid CallerId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-    private static readonly Guid TargetAdminId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly Guid TargetUserId = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
     private readonly PassthroughLocalizer _l = new();
     private readonly IPasswordHasher _hasher = Substitute.For<IPasswordHasher>();
@@ -31,60 +31,60 @@ public sealed class TwoFactorAuthorizationRefusalTests
     private readonly ISudoService _sudo = Substitute.For<ISudoService>();
 
     [Fact]
-    public async Task Disable2FA_ShouldRefuse_WhenCallerTargetsAnotherAdminWithoutManagePermission()
+    public async Task Disable2FA_ShouldRefuse_WhenCallerTargetsAnotherUserWithoutManagePermission()
     {
-        var admins = Substitute.For<IAdminRepository>();
+        var users = Substitute.For<IUserRepository>();
         var caller = FakeCurrentUser
             .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
-            .WithPermissions("admins.view", "admins.update");
+            .WithPermissions("users.view", "users.update");
 
-        var result = await BuildHandler(caller, admins)
-            .Handle(new Disable2FACommand(TargetAdminId, "pw", "123456"), CancellationToken.None);
+        var result = await BuildHandler(caller, users)
+            .Handle(new Disable2FACommand(TargetUserId, "pw", "123456"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
         result.Error.Message.Should().Be("auth.forbidden");
-        await admins.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);
-        await admins.DidNotReceiveWithAnyArgs().GetByIdTrackedIgnoreFiltersAsync(default, default);
+        await users.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);
+        await users.DidNotReceiveWithAnyArgs().GetByIdTrackedIgnoreFiltersAsync(default, default);
     }
 
     [Fact]
-    public async Task Disable2FA_ShouldRefuse_WhenCallerTargetsAnotherAdminEvenWithManagePermission()
+    public async Task Disable2FA_ShouldRefuse_WhenCallerTargetsAnotherUserEvenWithManagePermission()
     {
-        var admins = Substitute.For<IAdminRepository>();
+        var users = Substitute.For<IUserRepository>();
         var caller = FakeCurrentUser
             .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantB)
-            .WithPermissions("admins.manage", "admins.update");
+            .WithPermissions("users.manage", "users.update");
 
-        var result = await BuildHandler(caller, admins)
-            .Handle(new Disable2FACommand(TargetAdminId, "pw", "123456"), CancellationToken.None);
+        var result = await BuildHandler(caller, users)
+            .Handle(new Disable2FACommand(TargetUserId, "pw", "123456"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await admins.DidNotReceiveWithAnyArgs().GetByIdTrackedIgnoreFiltersAsync(default, default);
-        admins.DidNotReceiveWithAnyArgs().Update(default!);
+        await users.DidNotReceiveWithAnyArgs().GetByIdTrackedIgnoreFiltersAsync(default, default);
+        users.DidNotReceiveWithAnyArgs().Update(default!);
     }
 
     [Fact]
     [AuthorizationRefusal(
-        typeof(Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler),
-        "delegated ResetAdminMfa refuses cross-tenant target without tenant scope access"
+        typeof(Identity.Application.Commands.User.ResetUserMfaCommandHandler),
+        "delegated ResetUserMfa refuses cross-tenant target without tenant scope access"
     )]
-    public async Task ResetAdminMfa_ShouldRefuse_WhenTargetIsOutsideCallerDataScope()
+    public async Task ResetUserMfa_ShouldRefuse_WhenTargetIsOutsideCallerDataScope()
     {
-        var admins = Substitute.For<IAdminRepository>();
+        var users = Substitute.For<IUserRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
-        enc.TryDecrypt("enc-target").Returns(TargetAdminId);
-        admins
-            .GetWithRolesAsync(TargetAdminId, Arg.Any<CancellationToken>())
+        enc.TryDecrypt("enc-target").Returns(TargetUserId);
+        users
+            .GetWithRolesAsync(TargetUserId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = TargetAdminId,
+                    Id = TargetUserId,
                     TenantId = TenantB,
                     Username = "target",
                     Email = "target@tenantb.test",
@@ -95,21 +95,21 @@ public sealed class TwoFactorAuthorizationRefusalTests
             );
         var scope = Substitute.For<IDataScopeService>();
         scope
-            .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns([TenantA]);
         var caller = FakeCurrentUser
             .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
-            .WithPermissions("admins.update");
+            .WithPermissions("users.update");
         var emailSender = Substitute.For<IEmailSender>();
         emailSender.ForRole(Arg.Any<Core.Domain.Enums.EmailSenderRole>()).Returns(emailSender);
 
-        var handler = new Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler(
-            admins,
+        var handler = new Identity.Application.Commands.User.ResetUserMfaCommandHandler(
+            users,
             enc,
             scope,
-            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IUserSecurityService>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IAccountRevocationCache>(),
             Substitute.For<IAuditHubSubscriptionRegistry>(),
@@ -122,12 +122,12 @@ public sealed class TwoFactorAuthorizationRefusalTests
                 .Extensions
                 .Logging
                 .Abstractions
-                .NullLogger<Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler>
+                .NullLogger<Identity.Application.Commands.User.ResetUserMfaCommandHandler>
                 .Instance
         );
 
         var result = await handler.Handle(
-            new Identity.Application.Commands.Admin.ResetAdminMfaCommand(
+            new Identity.Application.Commands.User.ResetUserMfaCommand(
                 "enc-target",
                 "Audit reason"
             ),
@@ -136,10 +136,10 @@ public sealed class TwoFactorAuthorizationRefusalTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await admins.DidNotReceiveWithAnyArgs().GetByIdTrackedIgnoreFiltersAsync(default, default);
-        admins.DidNotReceiveWithAnyArgs().Update(default!);
+        await users.DidNotReceiveWithAnyArgs().GetByIdTrackedIgnoreFiltersAsync(default, default);
+        users.DidNotReceiveWithAnyArgs().Update(default!);
     }
 
-    private Disable2FACommandHandler BuildHandler(ICurrentUser caller, IAdminRepository admins) =>
-        new(admins, _hasher, _tfa, _uow, _audit, _l, currentUser: caller, sudoService: _sudo);
+    private Disable2FACommandHandler BuildHandler(ICurrentUser caller, IUserRepository users) =>
+        new(users, _hasher, _tfa, _uow, _audit, _l, currentUser: caller, sudoService: _sudo);
 }

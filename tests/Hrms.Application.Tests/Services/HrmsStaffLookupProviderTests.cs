@@ -53,17 +53,17 @@ public class HrmsStaffLookupProviderTests
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
     }
 
-    private HrmsStaffLookupProvider Provider(bool systemProtectedAdmin = false)
+    private HrmsStaffLookupProvider Provider(bool systemProtectedUser = false)
     {
-        if (!systemProtectedAdmin)
+        if (!systemProtectedUser)
         {
             return new(_staff, _restrictedFields, _currentUser, _scopeResolver);
         }
 
-        var admin = Substitute.For<ICurrentUser>();
-        admin.IsAuthenticated.Returns(true);
-        admin.IsSystemProtectedAdmin.Returns(true);
-        return new(_staff, _restrictedFields, admin, _scopeResolver);
+        var user = Substitute.For<ICurrentUser>();
+        user.IsAuthenticated.Returns(true);
+        user.IsSystemProtectedUser.Returns(true);
+        return new(_staff, _restrictedFields, user, _scopeResolver);
     }
 
     private void Restrict(params string[] fields) =>
@@ -358,7 +358,7 @@ public class HrmsStaffLookupProviderTests
             )
             .Returns(staff);
 
-        var row = await Provider(systemProtectedAdmin: true)
+        var row = await Provider(systemProtectedUser: true)
             .ResolveAsync(
                 HrmsStaffLookupProvider.StaffMemberKey,
                 staff.Id,
@@ -438,7 +438,7 @@ public class HrmsStaffLookupProviderTests
     public async Task It_declines_a_key_it_does_not_handle_without_querying()
     {
         var page = await Provider()
-            .SearchAsync(new EntityLookupRequest("party.person", null, 1, 20), Scope, default);
+            .SearchAsync(new EntityLookupRequest("contacts.person", null, 1, 20), Scope, default);
 
         page.Items.Should().BeEmpty();
         await _staff
@@ -542,7 +542,7 @@ public class HrmsStaffLookupProviderTests
     [Fact]
     public async Task Resolve_declines_a_key_it_does_not_handle_without_querying()
     {
-        var item = await Provider().ResolveAsync("party.person", Guid.NewGuid(), Scope, default);
+        var item = await Provider().ResolveAsync("contacts.person", Guid.NewGuid(), Scope, default);
 
         item.Should().BeNull();
         await _staff

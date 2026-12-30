@@ -184,8 +184,8 @@ public sealed class InternalTenantCommercialExclusionTests
         );
         await ctx.SaveChangesAsync();
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        var userRepo = Substitute.For<ICustomerAccountRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
+        var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
         var roleRepo = Substitute.For<IRoleRepository>();
         var auditRepo = Substitute.For<IAuditLogRepository>();
         var dataScope = Substitute.For<IDataScopeService>();
@@ -202,8 +202,8 @@ public sealed class InternalTenantCommercialExclusionTests
         (await tenantRepo.CountAsync(null, CancellationToken.None)).Should().Be(3);
 
         var handler = new GetDashboardSummaryQueryHandler(
-            adminRepo,
             userRepo,
+            customerAccountRepo,
             tenantRepo,
             roleRepo,
             auditRepo,
@@ -221,7 +221,7 @@ public sealed class InternalTenantCommercialExclusionTests
     }
 
     [Fact]
-    public async Task AdminPermissionCache_GetDefaultTenantIdAsync_PrefersActiveCustomerOverAlphabeticallyEarlierInternalTenant()
+    public async Task UserPermissionCache_GetDefaultTenantIdAsync_PrefersActiveCustomerOverAlphabeticallyEarlierInternalTenant()
     {
         var dbName = Guid.NewGuid().ToString("N");
         await using var setupCtx = IdentityTestDbContextFactory.Create(null, dbName);
@@ -263,10 +263,10 @@ public sealed class InternalTenantCommercialExclusionTests
         ));
         await using var sp = services.BuildServiceProvider();
 
-        var cache = new AdminPermissionCache(
+        var cache = new UserPermissionCache(
             sp.GetRequiredService<IMemoryCache>(),
             sp,
-            NullLogger<AdminPermissionCache>.Instance
+            NullLogger<UserPermissionCache>.Instance
         );
 
         var resolved = await cache.GetDefaultTenantIdAsync(CancellationToken.None);
@@ -274,7 +274,7 @@ public sealed class InternalTenantCommercialExclusionTests
     }
 
     [Fact]
-    public async Task AdminPermissionCache_GetDefaultTenantIdAsync_FallsBackToActiveInternalTenant_OnlyWhenZeroActiveCustomersExist()
+    public async Task UserPermissionCache_GetDefaultTenantIdAsync_FallsBackToActiveInternalTenant_OnlyWhenZeroActiveCustomersExist()
     {
         var dbName = Guid.NewGuid().ToString("N");
         await using var setupCtx = IdentityTestDbContextFactory.Create(null, dbName);
@@ -308,10 +308,10 @@ public sealed class InternalTenantCommercialExclusionTests
         ));
         await using var sp = services.BuildServiceProvider();
 
-        var cache = new AdminPermissionCache(
+        var cache = new UserPermissionCache(
             sp.GetRequiredService<IMemoryCache>(),
             sp,
-            NullLogger<AdminPermissionCache>.Instance
+            NullLogger<UserPermissionCache>.Instance
         );
 
         var resolved = await cache.GetDefaultTenantIdAsync(CancellationToken.None);

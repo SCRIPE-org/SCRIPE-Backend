@@ -17,13 +17,13 @@ public sealed partial class RefreshTokenCommandHandler
         CancellationToken ct
     )
     {
-        if (token.AdminId.HasValue)
+        if (token.UserId.HasValue)
         {
-            var admin = await _adminRepository.GetWithRolesAsync(token.AdminId.Value, ct);
-            if (admin is null)
-                return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+            var operationalUser = await _userRepository.GetWithRolesAsync(token.UserId.Value, ct);
+            if (operationalUser is null)
+                return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
 
-            var targetHealth = ValidateAdminSessionEligibility(admin);
+            var targetHealth = ValidateUserSessionEligibility(operationalUser);
             if (targetHealth.IsFailure)
                 return targetHealth.Error;
 
@@ -31,41 +31,41 @@ public sealed partial class RefreshTokenCommandHandler
             {
                 var originError = await _authOriginPolicyEvaluator.ValidateRefreshOriginAsync(
                     request.RequestOrigin,
-                    admin.TenantId,
-                    admin.Tenant?.Code,
-                    isAdmin: true,
+                    operationalUser.TenantId,
+                    operationalUser.Tenant?.Code,
+                    isOperationalUser: true,
                     ct
                 );
                 if (originError is not null)
                     return originError;
             }
 
-            if (token.ImpersonatorAdminId.HasValue)
+            if (token.ImpersonatorUserId.HasValue)
             {
-                var impersonator = await _adminRepository.GetWithRolesAsync(
-                    token.ImpersonatorAdminId.Value,
+                var impersonator = await _userRepository.GetWithRolesAsync(
+                    token.ImpersonatorUserId.Value,
                     ct
                 );
                 if (impersonator is null)
                     return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
 
-                var impersonatorHealth = ValidateAdminSessionEligibility(impersonator);
+                var impersonatorHealth = ValidateUserSessionEligibility(impersonator);
                 if (impersonatorHealth.IsFailure)
                     return impersonatorHealth.Error;
             }
 
-            var session = await _sessionIssuerService!.IssueAdminSessionAsync(
-                new AdminSessionIssueRequest(
-                    Admin: admin,
-                    PreloadedAdminWithRoles: admin,
+            var session = await _sessionIssuerService!.IssueUserSessionAsync(
+                new UserSessionIssueRequest(
+                    User: operationalUser,
+                    PreloadedUserWithRoles: operationalUser,
                     StaySignedIn: token.StaySignedIn,
                     DeviceInfo: request.DeviceInfo,
                     IpAddress: request.IpAddress,
                     ReplaceRefreshToken: token,
                     ReplaceReason: "Replaced by new token",
                     EnforceMfaChallenge: false,
-                    ImpersonatorAdminId: token.ImpersonatorAdminId,
-                    CheckPasswordExpiry: !token.ImpersonatorAdminId.HasValue,
+                    ImpersonatorUserId: token.ImpersonatorUserId,
+                    CheckPasswordExpiry: !token.ImpersonatorUserId.HasValue,
                     EnforceConcurrentSessionLimit: false,
                     CommitUnitOfWork: true
                 ),
@@ -81,7 +81,7 @@ public sealed partial class RefreshTokenCommandHandler
             }
 
             var response = session.Value.Tokens;
-            if (response.UserProfile is not null && session.Value.AdminTokenData is { } tokenData)
+            if (response.UserProfile is not null && session.Value.UserTokenData is { } tokenData)
             {
                 var restrictedFields =
                     tokenData.RestrictedFields.Count > 0 ? tokenData.RestrictedFields : null;
@@ -103,20 +103,20 @@ public sealed partial class RefreshTokenCommandHandler
 
         if (token.CustomerAccountId.HasValue)
         {
-            var userResult = await LoadEligibleCustomerAccountAsync(
+            var customerAccountResult = await LoadEligibleCustomerAccountAsync(
                 token.CustomerAccountId.Value,
                 ct
             );
-            if (userResult.IsFailure)
-                return userResult.Error;
+            if (customerAccountResult.IsFailure)
+                return customerAccountResult.Error;
 
             if (_authOriginPolicyEvaluator is not null)
             {
                 var originError = await _authOriginPolicyEvaluator.ValidateRefreshOriginAsync(
                     request.RequestOrigin,
-                    userResult.Value.TenantId,
-                    userResult.Value.Tenant?.Code,
-                    isAdmin: false,
+                    customerAccountResult.Value.TenantId,
+                    customerAccountResult.Value.Tenant?.Code,
+                    isOperationalUser: false,
                     ct
                 );
                 if (originError is not null)
@@ -125,7 +125,7 @@ public sealed partial class RefreshTokenCommandHandler
 
             var session = await _sessionIssuerService!.IssueCustomerAccountSessionAsync(
                 new CustomerAccountSessionIssueRequest(
-                    CustomerAccount: userResult.Value,
+                    CustomerAccount: customerAccountResult.Value,
                     StaySignedIn: token.StaySignedIn,
                     DeviceInfo: request.DeviceInfo,
                     IpAddress: request.IpAddress,
@@ -203,27 +203,36 @@ public sealed partial class RefreshTokenCommandHandler
 
     private async Task<
         Result<Identity.Domain.Entities.CustomerAccount>
-    > LoadEligibleCustomerAccountAsync(Guid userId, CancellationToken ct)
+    > LoadEligibleCustomerAccountAsync(Guid customerAccountId, CancellationToken ct)
     {
-        var user = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(userId, ct)
-            ?? await _customerAccountRepository.GetByIdAsync(userId, ct);
-        if (user == null)
+        var customerAccount = await _customerAccountRepository.GetByIdIgnoreFiltersAsync(
+            customerAccountId,
+            ct
+        ) ?? await _customerAccountRepository.GetByIdAsync(customerAccountId, ct);
+        if (customerAccount == null)
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
 
-        if (!user.IsActive || user.IsDeleted || !user.IsAccountActivated)
+        if (
+            !customerAccount.IsActive
+            || customerAccount.IsDeleted
+            || !customerAccount.IsAccountActivated
+        )
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
+        if (customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow)
         {
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(
+                    _l,
+                    customerAccount.LockoutEnd
+                )
             );
         }
 
-        if (user.Tenant is not null)
+        if (customerAccount.Tenant is not null)
         {
-            if (!user.Tenant.IsActive || user.Tenant.IsDeleted)
+            if (!customerAccount.Tenant.IsActive || customerAccount.Tenant.IsDeleted)
             {
                 return Error.Unauthorized(
                     ErrorCodes.AccountDeactivated,
@@ -231,21 +240,21 @@ public sealed partial class RefreshTokenCommandHandler
                 );
             }
 
-            if (user.Tenant.IsSuspended)
+            if (customerAccount.Tenant.IsSuspended)
             {
-                var isCanceled = user.Tenant.SuspensionType == "Canceled";
+                var isCanceled = customerAccount.Tenant.SuspensionType == "Canceled";
                 var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
                 return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
             }
         }
         else if (
             _tenantRepository is not null
-            && !await _tenantRepository.IsActiveTenantAsync(user.TenantId, ct)
+            && !await _tenantRepository.IsActiveTenantAsync(customerAccount.TenantId, ct)
         )
         {
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
         }
 
-        return user;
+        return customerAccount;
     }
 }

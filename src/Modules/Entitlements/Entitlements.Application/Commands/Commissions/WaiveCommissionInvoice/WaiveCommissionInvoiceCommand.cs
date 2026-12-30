@@ -12,7 +12,7 @@ namespace Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 /// Command payload record used to execute state changes for waive commission invoice command.
 /// </summary>
 /// <param name="InvoiceId">Encrypted commission invoice identifier from the API boundary.</param>
-/// <param name="Reason">Required admin-supplied reason for waiving the invoice.</param>
+/// <param name="Reason">Required user-supplied reason for waiving the invoice.</param>
 /// <summary>
 /// Represents the WaiveCommissionInvoiceCommand type.
 /// </summary>

@@ -13,14 +13,14 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Activates an invited administrator account by validating password policy, enforcing
+/// Activates an invited operator account by validating password policy, enforcing
 /// failed-attempt throttling, atomically consuming the single-use setup token, updating profile
 /// fields, recording password history, and publishing activation audit/email notifications.
 /// </summary>
 public sealed partial class ActivateAccountCommandHandler
     : IRequestHandler<ActivateAccountCommand, Result<ActivateAccountResult>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IPasswordMutationService _passwordMutationService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ISetupAccountCustomFieldService? _customFieldService;
@@ -32,7 +32,7 @@ public sealed partial class ActivateAccountCommandHandler
     /// Initializes a new instance of <see cref="ActivateAccountCommandHandler"/> class.
     /// </summary>
     public ActivateAccountCommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IPasswordMutationService passwordMutationService,
         IIdentityUnitOfWork unitOfWork,
         ISetupAccountCustomFieldService? customFieldService = null,
@@ -41,7 +41,7 @@ public sealed partial class ActivateAccountCommandHandler
         ITenantRepository? tenantRepository = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _passwordMutationService = passwordMutationService;
         _unitOfWork = unitOfWork;
         _customFieldService = customFieldService;
@@ -75,13 +75,13 @@ public sealed partial class ActivateAccountCommandHandler
         }
 
         var tokenHash = HashToken(request.Token);
-        var admin = await _adminRepository.GetBySetupTokenHashAsync(tokenHash, ct);
+        var user = await _userRepository.GetBySetupTokenHashAsync(tokenHash, ct);
 
         if (
-            admin == null
-            || admin.IsDeleted
-            || !admin.IsActive
-            || admin.AccountSetupTokenFailedAttempts >= PasswordResetToken.MaxVerificationAttempts
+            user == null
+            || user.IsDeleted
+            || !user.IsActive
+            || user.AccountSetupTokenFailedAttempts >= PasswordResetToken.MaxVerificationAttempts
         )
         {
             return Error.Validation(
@@ -92,13 +92,13 @@ public sealed partial class ActivateAccountCommandHandler
 
         if (
             (
-                admin.Tenant is not null
-                && (!admin.Tenant.IsActive || admin.Tenant.IsDeleted || admin.Tenant.IsSuspended)
+                user.Tenant is not null
+                && (!user.Tenant.IsActive || user.Tenant.IsDeleted || user.Tenant.IsSuspended)
             )
             || (
-                admin.TenantId.HasValue
+                user.TenantId.HasValue
                 && _tenantRepository is not null
-                && !await _tenantRepository.IsActiveTenantAsync(admin.TenantId.Value, ct)
+                && !await _tenantRepository.IsActiveTenantAsync(user.TenantId.Value, ct)
             )
         )
         {
@@ -108,32 +108,32 @@ public sealed partial class ActivateAccountCommandHandler
             );
         }
 
-        if (admin.IsAccountActivated)
+        if (user.IsAccountActivated)
         {
             return Error.Validation(ErrorCodes.OtpInvalidOrExpired, "Account already activated");
         }
 
         if (
-            admin.AccountSetupTokenExpiry.HasValue
-            && admin.AccountSetupTokenExpiry.Value < DateTime.UtcNow
+            user.AccountSetupTokenExpiry.HasValue
+            && user.AccountSetupTokenExpiry.Value < DateTime.UtcNow
         )
         {
             return Error.Validation(
                 ErrorCodes.OtpInvalidOrExpired,
-                "Setup link has expired. Please contact your administrator to resend the invitation."
+                "Setup link has expired. Please contact your operator to resend the invitation."
             );
         }
 
-        var recipientEmail = admin.Email;
+        var recipientEmail = user.Email;
         var displayName = !string.IsNullOrWhiteSpace(request.FirstName)
             ? request.FirstName.Trim()
-            : (admin.FirstName ?? admin.Username);
-        var username = admin.Username;
-        var tenantName = admin.Tenant?.Name ?? "";
+            : (user.FirstName ?? user.Username);
+        var username = user.Username;
+        var tenantName = user.Tenant?.Name ?? "";
         var auditDetail = JsonSerializer.Serialize(
             new
             {
-                AdminId = admin.Id,
+                UserId = user.Id,
                 Username = username,
                 Action = "AccountActivated",
             }
@@ -141,27 +141,27 @@ public sealed partial class ActivateAccountCommandHandler
 
         // Validate policy & history BEFORE saving custom fields/images or consuming setup token (HTTP 422 preserves token).
         var validationContext = new PasswordValidationContext(
-            TenantId: admin.TenantId,
-            Email: admin.Email,
-            Username: admin.Username,
-            FirstName: request.FirstName ?? admin.FirstName,
-            LastName: request.LastName ?? admin.LastName,
-            TenantName: admin.Tenant?.Name,
-            TenantCode: admin.Tenant?.Code
+            TenantId: user.TenantId,
+            Email: user.Email,
+            Username: user.Username,
+            FirstName: request.FirstName ?? user.FirstName,
+            LastName: request.LastName ?? user.LastName,
+            TenantName: user.Tenant?.Name,
+            TenantCode: user.Tenant?.Code
         );
         var validationResult = await _passwordMutationService.ValidatePasswordCandidateAsync(
-            PasswordPrincipalType.Admin,
-            admin.Id,
-            admin.PasswordHash,
+            PasswordPrincipalType.User,
+            user.Id,
+            user.PasswordHash,
             request.Password,
-            admin.TenantId,
+            user.TenantId,
             validationContext,
             checkCurrentAndHistory: true,
             ct
         );
         if (validationResult.IsFailure)
         {
-            await _adminRepository.TryIncrementSetupTokenFailedAttemptsAsync(admin.Id, 5, ct);
+            await _userRepository.TryIncrementSetupTokenFailedAttemptsAsync(user.Id, 5, ct);
             return validationResult.Error;
         }
 
@@ -184,8 +184,8 @@ public sealed partial class ActivateAccountCommandHandler
             async txCt =>
             {
                 if (
-                    !await _adminRepository.TryConsumeSetupTokenAsync(
-                        admin.Id,
+                    !await _userRepository.TryConsumeSetupTokenAsync(
+                        user.Id,
                         tokenHash,
                         now,
                         txCt
@@ -198,8 +198,8 @@ public sealed partial class ActivateAccountCommandHandler
                     );
                 }
 
-                var mutationResult = await _passwordMutationService.MutateAdminPasswordAsync(
-                    admin,
+                var mutationResult = await _passwordMutationService.MutateUserPasswordAsync(
+                    user,
                     request.Password,
                     mutationOptions,
                     txCt
@@ -212,9 +212,9 @@ public sealed partial class ActivateAccountCommandHandler
                 if (request.CustomFieldValues is { Count: > 0 } && _customFieldService != null)
                 {
                     var customFieldResult = await _customFieldService.SaveFieldsFromSetupAsync(
-                        "identity.admin",
-                        admin.Id,
-                        admin.TenantId,
+                        "identity.user",
+                        user.Id,
+                        user.TenantId,
                         request.CustomFieldValues,
                         txCt
                     );
@@ -225,26 +225,26 @@ public sealed partial class ActivateAccountCommandHandler
                     }
                 }
 
-                await ApplyProfileImageAsync(admin, request.ProfileImageUrl, txCt);
+                await ApplyProfileImageAsync(user, request.ProfileImageUrl, txCt);
 
-                admin.IsAccountActivated = true;
-                admin.AccountSetupTokenHash = null;
-                admin.AccountSetupTokenExpiry = null;
-                admin.AccountSetupTokenFailedAttempts = 0;
+                user.IsAccountActivated = true;
+                user.AccountSetupTokenHash = null;
+                user.AccountSetupTokenExpiry = null;
+                user.AccountSetupTokenFailedAttempts = 0;
 
                 if (!string.IsNullOrWhiteSpace(request.FirstName))
                 {
-                    admin.FirstName = request.FirstName.Trim();
+                    user.FirstName = request.FirstName.Trim();
                 }
 
                 if (request.LastName != null)
                 {
-                    admin.LastName = request.LastName.Trim();
+                    user.LastName = request.LastName.Trim();
                 }
 
                 if (request.PhoneNumber != null)
                 {
-                    admin.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber)
+                    user.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber)
                         ? null
                         : request.PhoneNumber.Trim();
                 }
@@ -258,8 +258,8 @@ public sealed partial class ActivateAccountCommandHandler
         {
             if (incrementFailedAttemptsOnRollback)
             {
-                await _adminRepository.TryIncrementSetupTokenFailedAttemptsAsync(
-                    admin.Id,
+                await _userRepository.TryIncrementSetupTokenFailedAttemptsAsync(
+                    user.Id,
                     PasswordResetToken.MaxVerificationAttempts,
                     ct
                 );
@@ -269,8 +269,8 @@ public sealed partial class ActivateAccountCommandHandler
         }
 
         await _passwordMutationService.PublishPasswordChangedSideEffectsAsync(
-            PasswordPrincipalType.Admin,
-            admin.Id,
+            PasswordPrincipalType.User,
+            user.Id,
             recipientEmail,
             displayName,
             username,
@@ -283,7 +283,7 @@ public sealed partial class ActivateAccountCommandHandler
 
         return new ActivateAccountResult(
             Success: true,
-            AdminUsername: username,
+            OperationalUsername: username,
             TenantName: tenantName
         );
     }

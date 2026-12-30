@@ -40,7 +40,7 @@ public sealed record FacilityResourceProfileScopeTarget(
 /// Cross-module read access to FacilityOperations' FacilityResourceProfile aggregate.
 ///
 /// FacilityOperations is a mandatory dependency for ResourceSchedulingBooking (same fail-closed
-/// posture as D-25's <see cref="ISiteReader"/>/<see cref="IPartyReader"/>/<see cref="IStaffReader"/>):
+/// posture as D-25's <see cref="ISiteReader"/>/<see cref="IContactReader"/>/<see cref="IStaffReader"/>):
 /// composition fails if no implementation is registered — there is no permissive no-op default.
 /// A foreign or non-existent <paramref name="facilityResourceProfileId"/> returns the identical
 /// NotFound outcome, so a caller can never distinguish "does not exist" from "exists in another

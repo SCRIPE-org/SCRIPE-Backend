@@ -85,13 +85,13 @@ public class TenantSubscription : AuditableEntity<Guid>
     // ── Custom / Negotiated Pricing ──
 
     /// <summary>
-    /// True when an admin set a custom negotiated price at lead conversion (enterprise deal).
+    /// True when a user set a custom negotiated price at lead conversion (enterprise deal).
     /// When true, TotalAmount reflects the negotiated amount, not the standard catalog price.
     /// </summary>
     public bool IsCustomPrice { get; set; }
 
     /// <summary>
-    /// The admin-negotiated deal amount in the subscription currency.
+    /// The user-negotiated deal amount in the subscription currency.
     /// Null = not a custom-priced deal (standard catalog pricing applies).
     /// Only meaningful when IsCustomPrice = true.
     /// </summary>

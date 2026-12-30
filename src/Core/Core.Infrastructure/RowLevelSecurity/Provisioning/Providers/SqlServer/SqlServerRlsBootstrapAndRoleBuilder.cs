@@ -20,7 +20,8 @@ internal static class SqlServerRlsBootstrapAndRoleBuilder
         string appRoleName,
         string migratorRoleName,
         string? appRolePassword,
-        string? migratorRolePassword
+        string? migratorRolePassword,
+        bool grantsOnly = false
     )
     {
         var effectiveAppPwd = RlsDdlIdentifierHelper.EscapeSqlLiteral(
@@ -34,11 +35,17 @@ internal static class SqlServerRlsBootstrapAndRoleBuilder
         var qApp = RlsDdlIdentifierHelper.QuoteSqlServer(appRoleName);
         var qMigrator = RlsDdlIdentifierHelper.QuoteSqlServer(migratorRoleName);
 
+        var createLoginsSql = grantsOnly
+            ? "-- --grants-only: skipping server-login provisioning; assuming logins already exist."
+            : $"""
+                IF SUSER_ID(N'{RlsDdlIdentifierHelper.EscapeSqlLiteral(appRoleName)}') IS NULL
+                    CREATE LOGIN {qApp} WITH PASSWORD = N'{effectiveAppPwd}', CHECK_POLICY = OFF;
+                IF SUSER_ID(N'{RlsDdlIdentifierHelper.EscapeSqlLiteral(migratorRoleName)}') IS NULL
+                    CREATE LOGIN {qMigrator} WITH PASSWORD = N'{effectiveMigratorPwd}', CHECK_POLICY = OFF;
+                """;
+
         var sql = $"""
-            IF SUSER_ID(N'{RlsDdlIdentifierHelper.EscapeSqlLiteral(appRoleName)}') IS NULL
-                CREATE LOGIN {qApp} WITH PASSWORD = N'{effectiveAppPwd}', CHECK_POLICY = OFF;
-            IF SUSER_ID(N'{RlsDdlIdentifierHelper.EscapeSqlLiteral(migratorRoleName)}') IS NULL
-                CREATE LOGIN {qMigrator} WITH PASSWORD = N'{effectiveMigratorPwd}', CHECK_POLICY = OFF;
+            {createLoginsSql}
 
             IF DATABASE_PRINCIPAL_ID(N'{RlsDdlIdentifierHelper.EscapeSqlLiteral(
                 appRoleName
@@ -62,7 +69,9 @@ internal static class SqlServerRlsBootstrapAndRoleBuilder
             new RlsDdlStatement(
                 Category: "DevRole",
                 TargetObject: $"{migratorRoleName}, {appRoleName}",
-                Description: $"Create non-sysadmin '{appRoleName}' (db_datareader/db_datawriter) and '{migratorRoleName}' (db_owner) SQL Server logins/users",
+                Description: grantsOnly
+                    ? $"Verify/grant database-level roles for non-sysadmin '{appRoleName}' (db_datareader/db_datawriter) and '{migratorRoleName}' (db_owner)"
+                    : $"Create non-sysadmin '{appRoleName}' (db_datareader/db_datawriter) and '{migratorRoleName}' (db_owner) SQL Server logins/users",
                 Sql: sql
             ),
         ];

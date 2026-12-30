@@ -3,7 +3,7 @@ namespace Core.Infrastructure.Architecture;
 /// <summary>
 /// Deterministic well-known identifiers and settings for development/test seeding.
 /// Authentic, realistic UUID v4 values enabling cross-module data linkage
-/// (Identity Tenants <-> Entitlements Subscriptions <-> Venue Facilities <-> Party Contacts)
+/// (Identity Tenants <-> Entitlements Subscriptions <-> Venue Facilities <-> Contact Contacts)
 /// without artificial repetitive hex patterns.
 /// </summary>
 public static class DevSeedConstants
@@ -36,11 +36,11 @@ public static class DevSeedConstants
     public static Guid GetScripeDemoPadelResourceId(Guid scripeTenantId) =>
         CreateDeterministicGuid(scripeTenantId, "ScripeDemoPadelResource", 1);
 
-    /// <summary>Derives the Identity admin identifier for the SCRIPE internal CRM commercial manager.</summary>
+    /// <summary>Derives the Identity user identifier for the SCRIPE internal CRM commercial manager.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
     /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
-    public static Guid GetScripeCrmManagerAdminId(Guid scripeTenantId) =>
-        CreateDeterministicGuid(scripeTenantId, "ScripeCrmManagerAdmin", 1);
+    public static Guid GetScripeCrmManagerUserId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeCrmManagerUser", 1);
 
     /// <summary>Derives the Identity role identifier for the SCRIPE internal CRM commercial manager role.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
@@ -48,11 +48,11 @@ public static class DevSeedConstants
     public static Guid GetScripeCrmManagerRoleId(Guid scripeTenantId) =>
         CreateDeterministicGuid(scripeTenantId, "ScripeCrmManagerRole", 1);
 
-    /// <summary>Derives the Identity admin identifier for the SCRIPE internal enterprise account executive.</summary>
+    /// <summary>Derives the Identity user identifier for the SCRIPE internal enterprise account executive.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
     /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
-    public static Guid GetScripeCrmSalesRepAdminId(Guid scripeTenantId) =>
-        CreateDeterministicGuid(scripeTenantId, "ScripeCrmSalesRepAdmin", 1);
+    public static Guid GetScripeCrmSalesRepUserId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeCrmSalesRepUser", 1);
 
     /// <summary>Derives the Identity role identifier for the SCRIPE internal CRM sales representative role.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
@@ -60,11 +60,11 @@ public static class DevSeedConstants
     public static Guid GetScripeCrmSalesRepRoleId(Guid scripeTenantId) =>
         CreateDeterministicGuid(scripeTenantId, "ScripeCrmSalesRepRole", 1);
 
-    /// <summary>Derives the Identity admin identifier for the SCRIPE internal demo arena coordinator.</summary>
+    /// <summary>Derives the Identity user identifier for the SCRIPE internal demo arena coordinator.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
     /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
-    public static Guid GetScripeVenueOpsAdminId(Guid scripeTenantId) =>
-        CreateDeterministicGuid(scripeTenantId, "ScripeVenueOpsAdmin", 1);
+    public static Guid GetScripeVenueOpsUserId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeVenueOpsUser", 1);
 
     /// <summary>Derives the Identity role identifier for the SCRIPE internal demo arena coordinator role.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
@@ -72,59 +72,59 @@ public static class DevSeedConstants
     public static Guid GetScripeVenueOpsRoleId(Guid scripeTenantId) =>
         CreateDeterministicGuid(scripeTenantId, "ScripeVenueOpsRole", 1);
 
-    /// <summary>Derives the PartyKernel organization party identifier for Nile Sporting Ventures SAE in SCRIPE CRM.</summary>
+    /// <summary>Derives the Contacts organization contact identifier for Nile Sporting Ventures SAE in SCRIPE CRM.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
     /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
-    public static Guid GetScripeDemoClubOrgPartyId(Guid scripeTenantId) =>
-        CreateDeterministicGuid(scripeTenantId, "ScripeDemoClubOrgParty", 1);
+    public static Guid GetScripeDemoClubOrgContactId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoClubOrgContact", 1);
 
-    /// <summary>Derives the PartyKernel organization party identifier for the Egyptian Federation of Padel in SCRIPE CRM.</summary>
+    /// <summary>Derives the Contacts organization contact identifier for the Egyptian Federation of Padel in SCRIPE CRM.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
     /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
-    public static Guid GetScripeDemoFederationOrgPartyId(Guid scripeTenantId) =>
-        CreateDeterministicGuid(scripeTenantId, "ScripeDemoFederationOrgParty", 1);
+    public static Guid GetScripeDemoFederationOrgContactId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoFederationOrgContact", 1);
 
-    /// <summary>Derives the PartyKernel person party identifier for the primary SCRIPE B2B stakeholder contact.</summary>
+    /// <summary>Derives the Contacts person contact identifier for the primary SCRIPE B2B stakeholder contact.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
     /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
-    public static Guid GetScripeDemoDirectorPartyId(Guid scripeTenantId) =>
-        CreateDeterministicGuid(scripeTenantId, "ScripeDemoDirectorParty", 1);
+    public static Guid GetScripeDemoDirectorContactId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoDirectorContact", 1);
 
-    /// <summary>Derives the PartyKernel person party identifier for the federation operations contact in SCRIPE CRM.</summary>
+    /// <summary>Derives the Contacts person contact identifier for the federation operations contact in SCRIPE CRM.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
     /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
-    public static Guid GetScripeDemoOpsLeadPartyId(Guid scripeTenantId) =>
-        CreateDeterministicGuid(scripeTenantId, "ScripeDemoOpsLeadParty", 1);
+    public static Guid GetScripeDemoOpsLeadContactId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoOpsLeadContact", 1);
 
-    /// <summary>Derives the PartyKernel person party identifier for the showcase coach booking SCRIPE Demo Arena slots.</summary>
+    /// <summary>Derives the Contacts person contact identifier for the showcase coach booking SCRIPE Demo Arena slots.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
     /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
-    public static Guid GetScripeDemoCoachPartyId(Guid scripeTenantId) =>
-        CreateDeterministicGuid(scripeTenantId, "ScripeDemoCoachParty", 1);
+    public static Guid GetScripeDemoCoachContactId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoCoachContact", 1);
 
-    /// <summary>Derives the PartyKernel organization party identifier for Pyramids Sports Academy in SCRIPE CRM.</summary>
+    /// <summary>Derives the Contacts organization contact identifier for Pyramids Sports Academy in SCRIPE CRM.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
     /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
-    public static Guid GetScripeDemoAcademyOrgPartyId(Guid scripeTenantId) =>
-        CreateDeterministicGuid(scripeTenantId, "ScripeDemoAcademyOrgParty", 1);
+    public static Guid GetScripeDemoAcademyOrgContactId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoAcademyOrgContact", 1);
 
-    /// <summary>Derives the PartyKernel organization party identifier for Red Sea Resorts and Hospitality in SCRIPE CRM.</summary>
+    /// <summary>Derives the Contacts organization contact identifier for Red Sea Resorts and Hospitality in SCRIPE CRM.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
     /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
-    public static Guid GetScripeDemoResortOrgPartyId(Guid scripeTenantId) =>
-        CreateDeterministicGuid(scripeTenantId, "ScripeDemoResortOrgParty", 1);
+    public static Guid GetScripeDemoResortOrgContactId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoResortOrgContact", 1);
 
-    /// <summary>Derives the PartyKernel organization party identifier for Gezira Heritage Sporting Club in SCRIPE CRM.</summary>
+    /// <summary>Derives the Contacts organization contact identifier for Gezira Heritage Sporting Club in SCRIPE CRM.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
     /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
-    public static Guid GetScripeDemoHeritageClubOrgPartyId(Guid scripeTenantId) =>
-        CreateDeterministicGuid(scripeTenantId, "ScripeDemoHeritageClubOrgParty", 1);
+    public static Guid GetScripeDemoHeritageClubOrgContactId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoHeritageClubOrgContact", 1);
 
-    /// <summary>Derives the PartyKernel organization party identifier for Delta Regional Gym Franchise in SCRIPE CRM.</summary>
+    /// <summary>Derives the Contacts organization contact identifier for Delta Regional Gym Franchise in SCRIPE CRM.</summary>
     /// <param name="scripeTenantId">Runtime identifier of the <c>SCRIPE</c> internal tenant.</param>
     /// <returns>An RFC 4122 UUID v4 derived deterministically from <paramref name="scripeTenantId"/>.</returns>
-    public static Guid GetScripeDemoDeltaGymOrgPartyId(Guid scripeTenantId) =>
-        CreateDeterministicGuid(scripeTenantId, "ScripeDemoDeltaGymOrgParty", 1);
+    public static Guid GetScripeDemoDeltaGymOrgContactId(Guid scripeTenantId) =>
+        CreateDeterministicGuid(scripeTenantId, "ScripeDemoDeltaGymOrgContact", 1);
 
     // ── Well-Known Tenant IDs (Authentic UUID v4) ──
     public static readonly Guid AhlyTenantId = new("944caec0-f3fd-454c-878a-da833a3c7c6c");
@@ -146,132 +146,132 @@ public static class DevSeedConstants
         ArabContractorsTenantId,
     ];
 
-    // ── Well-Known Platform Admin IDs ──
-    public static readonly Guid PlatformOpsAdminId = new("60f88936-8bbd-4163-b437-85dd7d0d4afa");
-    public static readonly Guid PlatformAuditorAdminId = new(
+    // ── Well-Known Platform User IDs ──
+    public static readonly Guid PlatformOpsUserId = new("60f88936-8bbd-4163-b437-85dd7d0d4afa");
+    public static readonly Guid PlatformAuditorUserId = new(
         "cbbef422-e80c-46dc-80fa-cbde55639abb"
     );
-    public static readonly Guid PlatformSupportAdminId = new(
+    public static readonly Guid PlatformSupportUserId = new(
         "ec6c2acc-cb0a-4dae-8052-413ffffd4544"
     );
     public static readonly Guid PlatformSupportRoleId = new("64d21136-af02-42b6-a386-4f62674a775d");
 
-    // ── Well-Known Tenant Admin IDs (Activated & Pending/Unactivated) ──
-    public static readonly Guid AhlySuperAdminId = new("1ac0aade-f40c-4df5-b1ba-760ce297b8d7");
-    public static readonly Guid AhlyPendingAdminId = new("e60f9713-916e-44fc-9586-3f3cdac87b73");
-    public static readonly Guid CitySuperAdminId = new("c057912d-23a2-4c25-9baf-42fad4a6f60b");
-    public static readonly Guid CityPendingAdminId = new("2ab384dd-f9af-4592-bf50-2c385a4adecd");
-    public static readonly Guid FalconSuperAdminId = new("8d128105-d367-4f67-9605-813d575f319c");
-    public static readonly Guid FalconPendingAdminId = new("6ad64726-6f6c-464d-8827-495e5fe3125a");
-    public static readonly Guid ApexSuperAdminId = new("c51af84d-2085-473c-a9c7-bb50f4b1f252");
-    public static readonly Guid ApexPendingAdminId = new("ae425f9c-c946-46e4-8cea-de7dfc51696f");
-    public static readonly Guid CommunitySuperAdminId = new("428d7395-ca81-47c0-b89f-a90e6c2ea753");
-    public static readonly Guid CommunityPendingAdminId = new(
+    // ── Well-Known Tenant User IDs (Activated & Pending/Unactivated) ──
+    public static readonly Guid AhlySuperUserId = new("1ac0aade-f40c-4df5-b1ba-760ce297b8d7");
+    public static readonly Guid AhlyPendingUserId = new("e60f9713-916e-44fc-9586-3f3cdac87b73");
+    public static readonly Guid CitySuperUserId = new("c057912d-23a2-4c25-9baf-42fad4a6f60b");
+    public static readonly Guid CityPendingUserId = new("2ab384dd-f9af-4592-bf50-2c385a4adecd");
+    public static readonly Guid FalconSuperUserId = new("8d128105-d367-4f67-9605-813d575f319c");
+    public static readonly Guid FalconPendingUserId = new("6ad64726-6f6c-464d-8827-495e5fe3125a");
+    public static readonly Guid ApexSuperUserId = new("c51af84d-2085-473c-a9c7-bb50f4b1f252");
+    public static readonly Guid ApexPendingUserId = new("ae425f9c-c946-46e4-8cea-de7dfc51696f");
+    public static readonly Guid CommunitySuperUserId = new("428d7395-ca81-47c0-b89f-a90e6c2ea753");
+    public static readonly Guid CommunityPendingUserId = new(
         "59a18756-5c52-4c36-bc5b-6f189418eba0"
     );
-    public static readonly Guid ArabContractorsSuperAdminId = new(
+    public static readonly Guid ArabContractorsSuperUserId = new(
         "1d7a4e82-9c3b-4f10-a5d2-7e8b3c1f9a04"
     );
-    public static readonly Guid ArabContractorsPendingAdminId = new(
+    public static readonly Guid ArabContractorsPendingUserId = new(
         "2e8b5f93-0d4c-4a21-b6e3-8f9c4d2a0b15"
     );
 
     // ── Well-Known Enterprise Role Personas & Test Accounts (Segregation of Duties) ──
     // Al-Ahly SC (Enterprise Tenant)
-    public static readonly Guid AhlyBookingCoordinatorAdminId = new(
+    public static readonly Guid AhlyBookingCoordinatorUserId = new(
         "b37728d8-63e3-40ec-a4a6-39b6e1cc6813"
     );
     public static readonly Guid AhlyBookingCoordinatorRoleId = new(
         "d628c460-6c0f-4767-88ef-a413e395d1fa"
     );
-    public static readonly Guid AhlyFinanceOfficerAdminId = new(
+    public static readonly Guid AhlyFinanceOfficerUserId = new(
         "04aa2fc9-e1c7-4d39-b051-326b4a11bfc9"
     );
     public static readonly Guid AhlyFinanceOfficerRoleId = new(
         "26b99cc4-6549-46d9-ab9d-ea0d20631bb9"
     );
-    public static readonly Guid AhlyFrontDeskAdminId = new("f228e95f-e735-4b3a-8d14-5e302be98ff3");
+    public static readonly Guid AhlyFrontDeskUserId = new("f228e95f-e735-4b3a-8d14-5e302be98ff3");
     public static readonly Guid AhlyFrontDeskRoleId = new("47e92b7b-ef8a-4c05-8d7f-8135d9048e1f");
-    public static readonly Guid AhlyHeadCoachAdminId = new("e1cbf047-d20a-41a0-89e1-286e1e00c92c");
+    public static readonly Guid AhlyHeadCoachUserId = new("e1cbf047-d20a-41a0-89e1-286e1e00c92c");
     public static readonly Guid AhlyHeadCoachRoleId = new("487da1d5-a05f-4641-8e22-e1cfaa83754f");
-    public static readonly Guid AhlyComplianceOfficerAdminId = new(
+    public static readonly Guid AhlyComplianceOfficerUserId = new(
         "d875e3b9-ad96-4551-93f7-cb0a993982e2"
     );
     public static readonly Guid AhlyComplianceOfficerRoleId = new(
         "5eeec368-a966-41e3-a72f-42dd62599c77"
     );
-    public static readonly Guid AhlyReadonlyAuditorAdminId = new(
+    public static readonly Guid AhlyReadonlyAuditorUserId = new(
         "01ed59df-0cde-46b6-8c08-7b8848c8592c"
     );
     public static readonly Guid AhlyReadonlyAuditorRoleId = new(
         "c688cefc-9326-4c2f-9b51-20fe2c96984f"
     );
-    public static readonly Guid AhlyCrmManagerAdminId = new("7a110001-f40c-4df5-b1ba-760ce297b8d7");
+    public static readonly Guid AhlyCrmManagerUserId = new("7a110001-f40c-4df5-b1ba-760ce297b8d7");
     public static readonly Guid AhlyCrmManagerRoleId = new("7a110002-6c0f-4767-88ef-a413e395d1fa");
-    public static readonly Guid AhlyCrmSalesRepAdminId = new(
+    public static readonly Guid AhlyCrmSalesRepUserId = new(
         "7a220001-f40c-4df5-b1ba-760ce297b8d7"
     );
     public static readonly Guid AhlyCrmSalesRepRoleId = new("7a220002-6c0f-4767-88ef-a413e395d1fa");
-    public static readonly Guid AhlySuspendedAdminId = new("23adaea6-a527-4951-b80f-9b831f1d35b4");
-    public static readonly Guid AhlyHrMgrAdminId = new("8b110001-f40c-4df5-b1ba-760ce297b8d7");
+    public static readonly Guid AhlySuspendedUserId = new("23adaea6-a527-4951-b80f-9b831f1d35b4");
+    public static readonly Guid AhlyHrMgrUserId = new("8b110001-f40c-4df5-b1ba-760ce297b8d7");
     public static readonly Guid AhlyHrMgrRoleId = new("8b110002-6c0f-4767-88ef-a413e395d1fa");
-    public static readonly Guid AhlyBranchMgrAdminId = new("8b220001-f40c-4df5-b1ba-760ce297b8d7");
+    public static readonly Guid AhlyBranchMgrUserId = new("8b220001-f40c-4df5-b1ba-760ce297b8d7");
     public static readonly Guid AhlyBranchMgrRoleId = new("8b220002-6c0f-4767-88ef-a413e395d1fa");
-    public static readonly Guid AhlyHrAuditorAdminId = new("8b330001-f40c-4df5-b1ba-760ce297b8d7");
+    public static readonly Guid AhlyHrAuditorUserId = new("8b330001-f40c-4df5-b1ba-760ce297b8d7");
     public static readonly Guid AhlyHrAuditorRoleId = new("8b330002-6c0f-4767-88ef-a413e395d1fa");
 
     // City Football Performance (Pro Academy Tenant)
-    public static readonly Guid CityBookingCoordinatorAdminId = new(
+    public static readonly Guid CityBookingCoordinatorUserId = new(
         "05506892-4258-4223-a164-af08ca96686d"
     );
     public static readonly Guid CityBookingCoordinatorRoleId = new(
         "930f3667-00e3-4b68-a022-01a35468be22"
     );
-    public static readonly Guid CityFinanceOfficerAdminId = new(
+    public static readonly Guid CityFinanceOfficerUserId = new(
         "0fdcb113-4667-4989-8a9d-0150ca3da5d3"
     );
     public static readonly Guid CityFinanceOfficerRoleId = new(
         "fd1ec5f3-d09c-4729-a3df-1ba62fd98190"
     );
-    public static readonly Guid CityHeadCoachAdminId = new("51927ff1-be0e-49cc-b245-a7ffc981b5e3");
+    public static readonly Guid CityHeadCoachUserId = new("51927ff1-be0e-49cc-b245-a7ffc981b5e3");
     public static readonly Guid CityHeadCoachRoleId = new("38179276-ac49-4243-a74a-eeb6d881c9d3");
-    public static readonly Guid CitySuspendedAdminId = new("b3b970a8-6421-4146-85f6-1bdc6d358334");
+    public static readonly Guid CitySuspendedUserId = new("b3b970a8-6421-4146-85f6-1bdc6d358334");
 
     // Desert Falcons Racquet Club (Ultra Tenant)
-    public static readonly Guid FalconBookingCoordinatorAdminId = new(
+    public static readonly Guid FalconBookingCoordinatorUserId = new(
         "6c8f884f-3c21-4221-9e9f-2c2c907735b7"
     );
     public static readonly Guid FalconBookingCoordinatorRoleId = new(
         "90b57bbb-764b-4471-bf5d-d57d91e1f1cf"
     );
-    public static readonly Guid FalconFinanceOfficerAdminId = new(
+    public static readonly Guid FalconFinanceOfficerUserId = new(
         "e1f727c7-1618-4039-befc-d7ffd515e4ae"
     );
     public static readonly Guid FalconFinanceOfficerRoleId = new(
         "28e89778-9641-496c-9916-ea07f72b1fb1"
     );
-    public static readonly Guid FalconFrontDeskAdminId = new(
+    public static readonly Guid FalconFrontDeskUserId = new(
         "ee76a345-52e6-48f6-b01e-8022cc7b0e54"
     );
     public static readonly Guid FalconFrontDeskRoleId = new("7117917f-dc29-4fa5-9aff-2502273bd925");
-    public static readonly Guid FalconComplianceOfficerAdminId = new(
+    public static readonly Guid FalconComplianceOfficerUserId = new(
         "b49ea337-6306-4b5a-a2d5-c1d7a56d1e20"
     );
     public static readonly Guid FalconComplianceOfficerRoleId = new(
         "e1050f3f-6a5c-463e-9375-e809a0621363"
     );
-    public static readonly Guid FalconSuspendedAdminId = new(
+    public static readonly Guid FalconSuspendedUserId = new(
         "05ea1fa5-8d55-427b-bb71-b1772a3b138d"
     );
 
     // Apex Aquatics & Fitness (Pro Tenant)
-    public static readonly Guid ApexBookingCoordinatorAdminId = new(
+    public static readonly Guid ApexBookingCoordinatorUserId = new(
         "a18b657b-cce8-4f3f-bed7-0075c6dcd7b4"
     );
     public static readonly Guid ApexBookingCoordinatorRoleId = new(
         "5684a90f-6fe3-4273-a144-3d42c0f6fa34"
     );
-    public static readonly Guid ApexFinanceOfficerAdminId = new(
+    public static readonly Guid ApexFinanceOfficerUserId = new(
         "4a5b4b1d-6614-4b6a-be23-315701c69a60"
     );
     public static readonly Guid ApexFinanceOfficerRoleId = new(
@@ -279,81 +279,81 @@ public static class DevSeedConstants
     );
 
     // Arab Contractors FC (نادي المقاولون العرب - Enterprise Tenant)
-    public static readonly Guid ArabContractorsBookingCoordinatorAdminId = new(
+    public static readonly Guid ArabContractorsBookingCoordinatorUserId = new(
         "3f9c6a04-1e5d-4b32-87f4-9a0d5e3b1c26"
     );
     public static readonly Guid ArabContractorsBookingCoordinatorRoleId = new(
         "4a0d7b15-2f6e-4c43-98a5-0b1e6f4c2d37"
     );
-    public static readonly Guid ArabContractorsFinanceOfficerAdminId = new(
+    public static readonly Guid ArabContractorsFinanceOfficerUserId = new(
         "5b1e8c26-3a7f-4d54-a9b6-1c2f7a5d3e48"
     );
     public static readonly Guid ArabContractorsFinanceOfficerRoleId = new(
         "6c2f9d37-4b80-4e65-bac7-2d3a8b6e4f59"
     );
-    public static readonly Guid ArabContractorsFrontDeskAdminId = new(
+    public static readonly Guid ArabContractorsFrontDeskUserId = new(
         "7d3a0e48-5c91-4f76-8bd8-3e4b9c7f5a60"
     );
     public static readonly Guid ArabContractorsFrontDeskRoleId = new(
         "8e4b1f59-6d02-4a87-9ce9-4f5c0d8a6b71"
     );
-    public static readonly Guid ArabContractorsHeadCoachAdminId = new(
+    public static readonly Guid ArabContractorsHeadCoachUserId = new(
         "9f5c2a60-7e13-4b98-adf0-5a6d1e9b7c82"
     );
     public static readonly Guid ArabContractorsHeadCoachRoleId = new(
         "0a6d3b71-8f24-4ca9-be01-6b7e2f0c8d93"
     );
-    public static readonly Guid ArabContractorsComplianceOfficerAdminId = new(
+    public static readonly Guid ArabContractorsComplianceOfficerUserId = new(
         "3d9a6e04-1c57-4fdc-a134-9e0b5c3f1a26"
     );
     public static readonly Guid ArabContractorsComplianceOfficerRoleId = new(
         "4e0b7f15-2d68-40ed-b245-0f1c6d4a2b37"
     );
-    public static readonly Guid ArabContractorsCrmManagerAdminId = new(
+    public static readonly Guid ArabContractorsCrmManagerUserId = new(
         "1b7e4c82-9a35-4dba-8f12-7c8f3a1d9e04"
     );
     public static readonly Guid ArabContractorsCrmManagerRoleId = new(
         "2c8f5d93-0b46-4ecb-9023-8d9a4b2e0f15"
     );
-    public static readonly Guid ArabContractorsCrmSalesRepAdminId = new(
+    public static readonly Guid ArabContractorsCrmSalesRepUserId = new(
         "6a3e9b17-4f80-42cf-a156-2b4e9d6c0f83"
     );
     public static readonly Guid ArabContractorsCrmSalesRepRoleId = new(
         "7b4f0c28-5a91-43d0-b267-3c5f0e7d1a94"
     );
-    public static readonly Guid ArabContractorsSuspendedAdminId = new(
+    public static readonly Guid ArabContractorsSuspendedUserId = new(
         "5f1c8a26-3e79-41fe-8356-1a2d7e5b3c48"
     );
 
-    // ── Well-Known Cross-Tenant Shared Contact / Party IDs ──
+    // ── Well-Known Cross-Tenant Shared Contact / Contact IDs ──
     // 1. Head Coach (Ahly + City FC)
-    public static readonly Guid CoachTarekPartyId = new("78872cff-8984-418b-ba43-942e191b207b");
+    public static readonly Guid CoachTarekContactId = new("78872cff-8984-418b-ba43-942e191b207b");
 
     // 2. Sports Medicine & Physio Specialist (Falcon + Apex)
-    public static readonly Guid PhysioSarahPartyId = new("92523b9e-7574-4e03-b458-543a4d9d8451");
+    public static readonly Guid PhysioSarahContactId = new("92523b9e-7574-4e03-b458-543a4d9d8451");
 
     // 3. Multi-club Youth Athlete (Ahly + Falcon)
-    public static readonly Guid AthleteOmarPartyId = new("5ee44dc2-f445-47f8-b75e-d1f7aa52006f");
+    public static readonly Guid AthleteOmarContactId = new("5ee44dc2-f445-47f8-b75e-d1f7aa52006f");
 
     // 4. Equipment & Apparel Vendor Organization (Ahly + City FC)
-    public static readonly Guid VendorProSportPartyId = new("055c95af-f7ce-4fc9-8bd3-483d2c3ba141");
+    public static readonly Guid VendorProSportContactId = new("055c95af-f7ce-4fc9-8bd3-483d2c3ba141");
 
     // 5. Parent of Omar Farouk
-    public static readonly Guid ParentFaroukPartyId = new("f32f5610-c672-4cc1-b78c-d8d62fddc945");
+    public static readonly Guid ParentFaroukContactId = new("f32f5610-c672-4cc1-b78c-d8d62fddc945");
 
     // 6. Tennis & Padel Pro (Falcon)
-    public static readonly Guid CoachKarimPartyId = new("85aae206-f7f6-43d8-9f5e-14ec82f477ec");
+    public static readonly Guid CoachKarimContactId = new("85aae206-f7f6-43d8-9f5e-14ec82f477ec");
 
     // 7. Duplicate Candidate for Merge Testing (Ahly)
-    public static readonly Guid DuplicateOmarPartyId = new("3e7c8519-72f8-45a1-9430-80ea5d1ce32b");
+    public static readonly Guid DuplicateOmarContactId = new("3e7c8519-72f8-45a1-9430-80ea5d1ce32b");
 
     // 8. Arab Contractors FC Flagship Coaching Staff & Key Contacts
-    public static readonly Guid AcfcCoachAhmedHassanPartyId = new(
+    public static readonly Guid AcfcCoachAhmedHassanContactId = new(
         "8c5a1d39-6b02-44e1-8378-4d6a1f8e2b05"
     );
-    public static readonly Guid AcfcCoachOmarPartyId = new("9d6b2e40-7c13-45f2-9489-5e7b2a9f3c16");
-    public static readonly Guid AcfcCoachKarimPartyId = new("0e7c3f51-8d24-4603-a59a-6f8c3b0a4d27");
-    public static readonly Guid AcfcCoachTarekPartyId = new("1f8d4a62-9e35-4714-b6ab-7a9d4c1b5e38");
+    public static readonly Guid AcfcCoachOmarContactId = new("9d6b2e40-7c13-45f2-9489-5e7b2a9f3c16");
+    public static readonly Guid AcfcCoachKarimContactId = new("0e7c3f51-8d24-4603-a59a-6f8c3b0a4d27");
+    public static readonly Guid AcfcCoachTarekContactId = new("1f8d4a62-9e35-4714-b6ab-7a9d4c1b5e38");
 
     // ── Well-Known Branch & Department IDs (OrganizationCore / HRMS Shared Keys) ──
     public static readonly Guid AhlyMainBranchId = new("a1000001-75ef-42b2-8368-ea831c228b46");

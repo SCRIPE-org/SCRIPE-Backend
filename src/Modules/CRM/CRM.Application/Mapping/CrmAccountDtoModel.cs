@@ -9,10 +9,10 @@ namespace CRM.Application.Mapping;
 public sealed class CrmAccountDtoModel
 {
     public string Id { get; set; } = string.Empty;
-    public string PartyId { get; set; } = string.Empty;
-    public PartyTypeSnapshot PartyTypeSnapshot { get; set; }
-    public string PartyLegalNameEn { get; set; } = string.Empty;
-    public string? PartyLegalNameAr { get; set; }
+    public string CanonicalContactId { get; set; } = string.Empty;
+    public ContactTypeSnapshot ContactTypeSnapshot { get; set; }
+    public string ContactLegalNameEn { get; set; } = string.Empty;
+    public string? ContactLegalNameAr { get; set; }
     public string? CommercialTierCode { get; set; }
     public string? PreferredCurrencyCode { get; set; }
     public string? OwnerUserId { get; set; }

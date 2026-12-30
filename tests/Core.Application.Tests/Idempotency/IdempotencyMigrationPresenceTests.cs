@@ -3,6 +3,7 @@ using Analytics.Infrastructure.Persistence;
 using CatalogPricing.Infrastructure.Persistence;
 using Communication.Infrastructure.Persistence;
 using Compliance.Infrastructure.Persistence;
+using Contacts.Infrastructure.Persistence;
 using Core.Application.Idempotency;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Database;
@@ -19,7 +20,6 @@ using Media.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using OrganizationCore.Infrastructure.Persistence;
-using PartyKernel.Infrastructure.Persistence;
 using Plugins.Infrastructure.Persistence;
 using Venue.Infrastructure.Persistence;
 using WorkManagement.Infrastructure.Persistence;
@@ -30,7 +30,7 @@ namespace Core.Application.Tests.Idempotency;
 /// <summary>
 /// Architectural and generic verification test suite:
 /// 1. Proves every DbContext registered via services.AddModuleReceiptContext&lt;TContext&gt;(moduleName)
-///    has migration files on disk (*IdempotencyReceipts.cs) across all 3 database providers (SqlServer, Oracle, PostgreSql).
+///    has a receipt table in its migrations across all 3 database providers (SqlServer, Oracle, PostgreSql).
 /// 2. Proves IdempotencyStartupValidator executes with zero missing receipt contexts across all monorepo modules.
 /// 3. Validates Oracle &lt;= 30-char index identifier limits, Operation &lt;= 128-char bounds, and zero pending model changes.
 /// </summary>
@@ -59,7 +59,7 @@ public sealed partial class IdempotencyMigrationPresenceTests
         services.AddModuleReceiptContext<MarketplaceDbContext>("Marketplace");
         services.AddModuleReceiptContext<MediaDbContext>("Media");
         services.AddModuleReceiptContext<OrganizationCoreDbContext>("OrganizationCore");
-        services.AddModuleReceiptContext<PartyKernelDbContext>("PartyKernel");
+        services.AddModuleReceiptContext<ContactsDbContext>("Contacts");
         services.AddModuleReceiptContext<PluginsDbContext>("Plugins");
         services.AddModuleReceiptContext<VenueDbContext>("Venue");
         services.AddModuleReceiptContext<WorkManagementDbContext>("WorkManagement");
@@ -68,7 +68,7 @@ public sealed partial class IdempotencyMigrationPresenceTests
     }
 
     /// <summary>
-    /// Verifies that all 19 registered receipt DbContexts have idempotency receipt schema migrations
+    /// Verifies that all 20 registered receipt DbContexts have idempotency receipt schema migrations
     /// across SQL Server, Oracle, and PostgreSQL with required table and index definitions.
     /// </summary>
     [Fact]
@@ -176,7 +176,7 @@ public sealed partial class IdempotencyMigrationPresenceTests
             }
         }
 
-        // Assert zero missing receipt schemas across all 19 contexts * 3 providers = 57 providers
+        // Assert zero missing receipt schemas across all 20 contexts and three providers
         Assert.Empty(failureReports);
         Assert.Equal(20 * 3, verifiedMigrationsCount); // Exactly 60 verified provider migrations
     }

@@ -16,8 +16,8 @@ public sealed class CustomerInvoiceConfiguration : IEntityTypeConfiguration<Cust
 
         builder.HasIndex(e => e.TenantId);
         builder.HasIndex(e => new { e.TenantId, e.InvoiceNumber }).IsUnique();
-        builder.HasIndex(e => new { e.TenantId, e.CustomerPartyId });
-        builder.HasIndex(e => new { e.TenantId, e.PayerPartyId });
+        builder.HasIndex(e => new { e.TenantId, e.CustomerContactId });
+        builder.HasIndex(e => new { e.TenantId, e.PayerContactId });
         // A confirmed reservation has exactly one initial receivable. This is the idempotency
         // boundary for at-least-once delivery of RSB's commercial-snapshot outbox event.
         builder.HasIndex(e => new { e.TenantId, e.ReservationId }).IsUnique();
@@ -36,8 +36,8 @@ public sealed class CustomerInvoiceConfiguration : IEntityTypeConfiguration<Cust
 
         builder.Property(e => e.InvoiceNumber).IsRequired().HasMaxLength(50);
         builder.Property(e => e.Status).IsRequired();
-        builder.Property(e => e.CustomerPartyId).IsRequired();
-        builder.Property(e => e.PayerPartyId).IsRequired();
+        builder.Property(e => e.CustomerContactId).IsRequired();
+        builder.Property(e => e.PayerContactId).IsRequired();
         builder.Property(e => e.CurrencyCode).IsRequired().HasMaxLength(3).IsFixedLength();
         builder
             .Property(e => e.ScopeLevel)

@@ -19,7 +19,7 @@ public sealed class RestoreDeletedItemCommandHandler
 {
     private readonly IRecycleBinRepository _recycleBinRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly IDataScopeService? _dataScopeService;
@@ -31,7 +31,7 @@ public sealed class RestoreDeletedItemCommandHandler
     public RestoreDeletedItemCommandHandler(
         IRecycleBinRepository recycleBinRepository,
         IIdEncryptionService idEncryption,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         ICurrentUser currentUser,
         ILocalizer localizer,
         IDataScopeService? dataScopeService = null,
@@ -64,11 +64,11 @@ public sealed class RestoreDeletedItemCommandHandler
 
         var entityType = request.EntityType.ToLowerInvariant();
         // Restore*Async is IgnoreQueryFilters-based — every branch below scopes to the
-        // caller's own tenant (null for a platform admin = unrestricted). Tenant restore has
-        // no tenant to scope by and is platform-admin only. See
+        // caller's own tenant (null for a platform user = unrestricted). Tenant restore has
+        // no tenant to scope by and is platform-user only. See
         // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-9.
         var callerTenantId = _currentUser.TenantId;
-        var isProtected = AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser);
+        var isProtected = AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser);
         if (!callerTenantId.HasValue && !isProtected)
         {
             if (_dataScopeService == null)
@@ -88,7 +88,7 @@ public sealed class RestoreDeletedItemCommandHandler
             callerTenantId = accessibleTenantIds[0];
         }
 
-        // Elevate ONLY for verified platform super-admins operating across tenants.
+        // Elevate ONLY for verified platform super-users operating across tenants.
         using var rlsScope =
             !callerTenantId.HasValue && isProtected
                 ? _rlsElevation?.Begin(
@@ -100,12 +100,12 @@ public sealed class RestoreDeletedItemCommandHandler
         return entityType switch
         {
             "tenant" => await RestoreTenantAsync(id, callerTenantId, isProtected, ct),
-            "admin" => await RestoreAdminAsync(id, callerTenantId, ct),
+            "user" => await RestoreUserAsync(id, callerTenantId, ct),
             "customeraccount" => await RestoreCustomerAccountAsync(id, callerTenantId, ct),
             "role" => await RestoreRoleAsync(id, callerTenantId, ct),
             "usergroup" => await RestoreUserGroupAsync(
                 id,
-                request.RestoreAdmins,
+                request.RestoreUsers,
                 callerTenantId,
                 ct
             ),
@@ -133,30 +133,30 @@ public sealed class RestoreDeletedItemCommandHandler
                 _l["recycleBin.notFound", new { entity = _l.Entity("tenant") }]
             );
 
-        // Cascade-restore all child entities (admins, roles, users) and re-apply guardian flags
+        // Cascade-restore all child entities (users, roles, users) and re-apply guardian flags
         await _recycleBinRepository.CascadeRestoreTenantChildrenAsync(id, ct);
 
-        // Cascade restore affects multiple admins and roles — invalidate all
+        // Cascade restore affects multiple users and roles — invalidate all
         _permissionCache.InvalidateAll();
 
         return Result.Success();
     }
 
-    private async Task<Result> RestoreAdminAsync(
+    private async Task<Result> RestoreUserAsync(
         Guid id,
         Guid? callerTenantId,
         CancellationToken ct
     )
     {
-        var entity = await _recycleBinRepository.RestoreAdminAsync(id, callerTenantId, ct);
+        var entity = await _recycleBinRepository.RestoreUserAsync(id, callerTenantId, ct);
         if (entity == null)
             return Error.NotFound(
                 ErrorCodes.NotFound,
-                _l["recycleBin.notFound", new { entity = _l.Entity("admin") }]
+                _l["recycleBin.notFound", new { entity = _l.Entity("user") }]
             );
 
         // Clear the empty-permission cache entry so next request loads real permissions
-        _permissionCache.InvalidateAdmin(id);
+        _permissionCache.InvalidateUser(id);
         return Result.Success();
     }
 
@@ -188,21 +188,21 @@ public sealed class RestoreDeletedItemCommandHandler
                 _l["recycleBin.notFound", new { entity = _l.Entity("role") }]
             );
 
-        // Admins with this role need their cached permissions updated
+        // Users with this role need their cached permissions updated
         _permissionCache.InvalidateAll();
         return Result.Success();
     }
 
     private async Task<Result> RestoreUserGroupAsync(
         Guid id,
-        bool restoreAdmins,
+        bool restoreUsers,
         Guid? callerTenantId,
         CancellationToken ct
     )
     {
         var entity = await _recycleBinRepository.RestoreUserGroupAsync(
             id,
-            restoreAdmins,
+            restoreUsers,
             callerTenantId,
             ct
         );
@@ -212,7 +212,7 @@ public sealed class RestoreDeletedItemCommandHandler
                 _l["recycleBin.notFound", new { entity = _l.Entity("userGroup") }]
             );
 
-        if (restoreAdmins)
+        if (restoreUsers)
             _permissionCache.InvalidateAll();
 
         return Result.Success();

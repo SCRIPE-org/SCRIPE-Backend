@@ -14,12 +14,12 @@ public partial class IdentityDevDataSeeder
     {
         public required Guid TenantId { get; init; }
         public required string Code { get; init; }
-        public required Guid SuperAdminId { get; init; }
-        public required Guid PendingAdminId { get; init; }
-        public required string AdminEmail { get; init; }
+        public required Guid SuperUserId { get; init; }
+        public required Guid PendingUserId { get; init; }
+        public required string UserEmail { get; init; }
         public required string PendingEmail { get; init; }
-        public required string AdminFirst { get; init; }
-        public required string AdminLast { get; init; }
+        public required string UserFirst { get; init; }
+        public required string UserLast { get; init; }
         public required string PendingFirst { get; init; }
         public required string PendingLast { get; init; }
     }
@@ -30,12 +30,12 @@ public partial class IdentityDevDataSeeder
             {
                 TenantId = DevSeedConstants.AhlyTenantId,
                 Code = "AHLY",
-                SuperAdminId = DevSeedConstants.AhlySuperAdminId,
-                PendingAdminId = DevSeedConstants.AhlyPendingAdminId,
-                AdminEmail = "ahly.admin@scripe-dev.local",
+                SuperUserId = DevSeedConstants.AhlySuperUserId,
+                PendingUserId = DevSeedConstants.AhlyPendingUserId,
+                UserEmail = "ahly.admin@scripe-dev.local",
                 PendingEmail = "ahly.assistant@scripe-dev.local",
-                AdminFirst = "Ahmed",
-                AdminLast = "El-Shenawy",
+                UserFirst = "Ahmed",
+                UserLast = "El-Shenawy",
                 PendingFirst = "Hossam",
                 PendingLast = "Ashour",
             },
@@ -43,12 +43,12 @@ public partial class IdentityDevDataSeeder
             {
                 TenantId = DevSeedConstants.CityTenantId,
                 Code = "CITY",
-                SuperAdminId = DevSeedConstants.CitySuperAdminId,
-                PendingAdminId = DevSeedConstants.CityPendingAdminId,
-                AdminEmail = "city.admin@scripe-dev.local",
+                SuperUserId = DevSeedConstants.CitySuperUserId,
+                PendingUserId = DevSeedConstants.CityPendingUserId,
+                UserEmail = "city.admin@scripe-dev.local",
                 PendingEmail = "city.assistant@scripe-dev.local",
-                AdminFirst = "Oliver",
-                AdminLast = "Sterling",
+                UserFirst = "Oliver",
+                UserLast = "Sterling",
                 PendingFirst = "Marcus",
                 PendingLast = "Vance",
             },
@@ -56,12 +56,12 @@ public partial class IdentityDevDataSeeder
             {
                 TenantId = DevSeedConstants.FalconTenantId,
                 Code = "FALCON",
-                SuperAdminId = DevSeedConstants.FalconSuperAdminId,
-                PendingAdminId = DevSeedConstants.FalconPendingAdminId,
-                AdminEmail = "falcon.admin@scripe-dev.local",
+                SuperUserId = DevSeedConstants.FalconSuperUserId,
+                PendingUserId = DevSeedConstants.FalconPendingUserId,
+                UserEmail = "falcon.admin@scripe-dev.local",
                 PendingEmail = "falcon.assistant@scripe-dev.local",
-                AdminFirst = "Rashid",
-                AdminLast = "Al-Maktoum",
+                UserFirst = "Rashid",
+                UserLast = "Al-Maktoum",
                 PendingFirst = "Zayed",
                 PendingLast = "Mansoor",
             },
@@ -69,12 +69,12 @@ public partial class IdentityDevDataSeeder
             {
                 TenantId = DevSeedConstants.ApexTenantId,
                 Code = "APEX",
-                SuperAdminId = DevSeedConstants.ApexSuperAdminId,
-                PendingAdminId = DevSeedConstants.ApexPendingAdminId,
-                AdminEmail = "apex.admin@scripe-dev.local",
+                SuperUserId = DevSeedConstants.ApexSuperUserId,
+                PendingUserId = DevSeedConstants.ApexPendingUserId,
+                UserEmail = "apex.admin@scripe-dev.local",
                 PendingEmail = "apex.assistant@scripe-dev.local",
-                AdminFirst = "Sarah",
-                AdminLast = "Connor",
+                UserFirst = "Sarah",
+                UserLast = "Connor",
                 PendingFirst = "Michael",
                 PendingLast = "Phelps",
             },
@@ -82,12 +82,12 @@ public partial class IdentityDevDataSeeder
             {
                 TenantId = DevSeedConstants.CommunityTenantId,
                 Code = "COMMUNITY",
-                SuperAdminId = DevSeedConstants.CommunitySuperAdminId,
-                PendingAdminId = DevSeedConstants.CommunityPendingAdminId,
-                AdminEmail = "community.admin@scripe-dev.local",
+                SuperUserId = DevSeedConstants.CommunitySuperUserId,
+                PendingUserId = DevSeedConstants.CommunityPendingUserId,
+                UserEmail = "community.admin@scripe-dev.local",
                 PendingEmail = "community.assistant@scripe-dev.local",
-                AdminFirst = "Youssef",
-                AdminLast = "Nasser",
+                UserFirst = "Youssef",
+                UserLast = "Nasser",
                 PendingFirst = "Mona",
                 PendingLast = "Ibrahim",
             },
@@ -95,12 +95,12 @@ public partial class IdentityDevDataSeeder
             {
                 TenantId = DevSeedConstants.ArabContractorsTenantId,
                 Code = "ACFC",
-                SuperAdminId = DevSeedConstants.ArabContractorsSuperAdminId,
-                PendingAdminId = DevSeedConstants.ArabContractorsPendingAdminId,
-                AdminEmail = "acfc.admin@scripe-dev.local",
+                SuperUserId = DevSeedConstants.ArabContractorsSuperUserId,
+                PendingUserId = DevSeedConstants.ArabContractorsPendingUserId,
+                UserEmail = "acfc.admin@scripe-dev.local",
                 PendingEmail = "acfc.assistant@scripe-dev.local",
-                AdminFirst = "Mohsen",
-                AdminLast = "Salah",
+                UserFirst = "Mohsen",
+                UserLast = "Salah",
                 PendingFirst = "Sherif",
                 PendingLast = "El-Khashab",
             },
@@ -128,7 +128,7 @@ public partial class IdentityDevDataSeeder
                 tenantEligiblePerms,
                 ct
             );
-            var actualSuperAdminId = await SeedTenantCoreAdminsAsync(
+            var actualSuperUserId = await SeedTenantCoreUsersAsync(
                 context,
                 tc,
                 superRoleId,
@@ -137,7 +137,7 @@ public partial class IdentityDevDataSeeder
                 logger,
                 ct
             );
-            await SeedTenantUserGroupsAsync(context, tc, actualSuperAdminId, ct);
+            await SeedTenantUserGroupsAsync(context, tc, actualSuperUserId, ct);
             await SeedDepartmentalPersonasForTenantAsync(
                 context,
                 tc.TenantId,
@@ -171,7 +171,7 @@ public partial class IdentityDevDataSeeder
             .ToListAsync(ct);
         var existingTenantPermSet = existingTenantPermIds.ToHashSet();
 
-        var assignedBy = await ResolvePlatformSuperAdminIdAsync(context, ct);
+        var assignedBy = await ResolvePlatformSuperUserIdAsync(context, ct);
         var missingTenantPerms = tenantEligiblePerms
             .Where(p => !existingTenantPermSet.Contains(p.Id))
             .GroupBy(p => p.Id)

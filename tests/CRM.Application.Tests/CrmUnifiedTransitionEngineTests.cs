@@ -372,7 +372,7 @@ public sealed class CrmUnifiedTransitionEngineTests
     {
         // Arrange
         var pipelineId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var pipeline = new CrmPipeline
         {
             Id = pipelineId,
@@ -417,7 +417,7 @@ public sealed class CrmUnifiedTransitionEngineTests
                         rules = new
                         {
                             allowRollback = false,
-                            requireVerifiedParty = true,
+                            requireVerifiedContact = true,
                             promptFields = new[] { "closeNotes" },
                         },
                     },
@@ -433,7 +433,7 @@ public sealed class CrmUnifiedTransitionEngineTests
             PipelineId = pipelineId,
             Title = "Enterprise Deal",
             StageKey = "default.negotiation",
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             EstimatedAmount = 200000m,
             Status = OpportunityStatus.Open,
             RowVersion = new byte[] { 1, 2, 3 },
@@ -749,7 +749,7 @@ public sealed class CrmUnifiedTransitionEngineTests
         };
 
         var leadId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var lead = new CrmLead
         {
             Id = leadId,
@@ -819,7 +819,7 @@ public sealed class CrmUnifiedTransitionEngineTests
             LeadId: $"enc_{leadId:N}",
             TargetStageKey: "lead.converted",
             ExpectedRowVersion: Convert.ToBase64String(lead.RowVersion),
-            PartyId: $"enc_{partyId:N}",
+            CanonicalContactId: $"enc_{canonicalContactId:N}",
             EstimatedValue: 120000m,
             Currency: "SAR",
             ConvertDealTitle: "Al-Ahly Club Enterprise Deal"
@@ -838,7 +838,7 @@ public sealed class CrmUnifiedTransitionEngineTests
         createdOpportunity!.Title.Should().Be("Al-Ahly Club Enterprise Deal");
         createdOpportunity.EstimatedAmount.Should().Be(120000m);
         createdOpportunity.CurrencyCode.Should().Be("SAR");
-        createdOpportunity.PartyId.Should().Be(partyId);
+        createdOpportunity.CanonicalContactId.Should().Be(canonicalContactId);
         createdOpportunity.StageKey.Should().Be("default.discovery");
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());

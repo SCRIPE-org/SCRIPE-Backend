@@ -13,9 +13,13 @@ namespace Venue.Application.Commands;
 public sealed record GenerateGuestAccessCommand(string EncryptedReservationId)
     : ICommand<GenerateGuestAccessResponse>,
         IInvalidatesCache,
+        IRequireFeature,
         IIdempotentCommand,
         IContainsSecretsInResponse
 {
+    /// <summary>Gets the feature flag required to execute this command.</summary>
+    public string RequiredFeatureName => "Venue.Enabled";
+
     /// <summary>Gets the resolved idempotency key for guest access generation.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 

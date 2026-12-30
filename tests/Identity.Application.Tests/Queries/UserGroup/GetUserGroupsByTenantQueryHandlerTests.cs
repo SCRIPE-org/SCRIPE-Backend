@@ -82,7 +82,7 @@ public sealed class GetUserGroupsByTenantQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_AllowsProtectedPlatformAdminWithUnrestrictedScope()
+    public async Task Handle_AllowsProtectedPlatformUserWithUnrestrictedScope()
     {
         var repository = Substitute.For<IUserGroupRepository>();
         repository
@@ -96,7 +96,7 @@ public sealed class GetUserGroupsByTenantQueryHandlerTests
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("user_groups.view").Returns(true);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.CanAccessTenant(TenantId).Returns(true);
 
         var handler = new GetUserGroupsByTenantQueryHandler(
@@ -237,7 +237,7 @@ public sealed class GetUserGroupsByTenantQueryHandlerTests
     }
 
     [Fact]
-    public async Task PagedList_AllowsProtectedAdminForPlatformGroupsWithUnrestrictedScope()
+    public async Task PagedList_AllowsProtectedUserForPlatformGroupsWithUnrestrictedScope()
     {
         var repository = Substitute.For<IUserGroupRepository>();
         repository
@@ -249,7 +249,7 @@ public sealed class GetUserGroupsByTenantQueryHandlerTests
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.HasPermission("user_groups.view").Returns(true);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.CanAccessTenant((Guid?)null).Returns(true);
 
         var handler = new GetUserGroupsQueryHandler(

@@ -24,8 +24,8 @@ public class OpportunityLifecycleTests
     private readonly ICurrentUser _currentUser;
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmPipelineRepository _pipelineRepository;
-    private readonly ICrmAccountPartyRefRepository _accountPartyRefRepository;
-    private readonly ICrmPartyOperationCorrelationRepository _correlationRepository;
+    private readonly ICrmAccountContactRefRepository _accountContactRefRepository;
+    private readonly ICrmContactOperationCorrelationRepository _correlationRepository;
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICrmIdempotencyStore _idempotencyStore;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
@@ -52,8 +52,8 @@ public class OpportunityLifecycleTests
 
         _opportunityRepository = Substitute.For<ICrmOpportunityRepository>();
         _pipelineRepository = Substitute.For<ICrmPipelineRepository>();
-        _accountPartyRefRepository = Substitute.For<ICrmAccountPartyRefRepository>();
-        _correlationRepository = Substitute.For<ICrmPartyOperationCorrelationRepository>();
+        _accountContactRefRepository = Substitute.For<ICrmAccountContactRefRepository>();
+        _correlationRepository = Substitute.For<ICrmContactOperationCorrelationRepository>();
         _unitOfWork = Substitute.For<ICRMUnitOfWork>();
         _idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
 
@@ -162,7 +162,7 @@ public class OpportunityLifecycleTests
         var handler = new CreateOpportunityCommandHandler(
             _opportunityRepository,
             _pipelineRepository,
-            _accountPartyRefRepository,
+            _accountContactRefRepository,
             _correlationRepository,
             _unitOfWork,
             _idempotencyStore,
@@ -198,12 +198,12 @@ public class OpportunityLifecycleTests
     }
 
     [Fact]
-    public async Task CreateOpportunity_WhenTargetStageIsProposal_WithoutParty_ShouldFailWithPartyRequired()
+    public async Task CreateOpportunity_WhenTargetStageIsProposal_WithoutContact_ShouldFailWithContactRequired()
     {
         var handler = new CreateOpportunityCommandHandler(
             _opportunityRepository,
             _pipelineRepository,
-            _accountPartyRefRepository,
+            _accountContactRefRepository,
             _correlationRepository,
             _unitOfWork,
             _idempotencyStore,
@@ -217,14 +217,14 @@ public class OpportunityLifecycleTests
             Title: "Direct Proposal Deal",
             EstimatedAmount: 50000m,
             TargetStageKey: "default.proposal",
-            PartyId: null,
+            CanonicalContactId: null,
             IdempotencyKey: Guid.NewGuid().ToString()
         );
 
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be("CRM_OPPORTUNITY_PARTY_REQUIRED");
+        result.Error.Code.Should().Be("CRM_OPPORTUNITY_CONTACT_REQUIRED");
     }
 
     [Fact]
@@ -233,7 +233,7 @@ public class OpportunityLifecycleTests
         var handler = new CreateOpportunityCommandHandler(
             _opportunityRepository,
             _pipelineRepository,
-            _accountPartyRefRepository,
+            _accountContactRefRepository,
             _correlationRepository,
             _unitOfWork,
             _idempotencyStore,
@@ -334,7 +334,7 @@ public class OpportunityLifecycleTests
             .Returns(opp);
 
         _currentUser.HasPermission("crm.opportunities.stage.override").Returns(false);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
 
         var handler = new MoveOpportunityStageCommandHandler(
             _opportunityRepository,
@@ -417,7 +417,7 @@ public class OpportunityLifecycleTests
     }
 
     [Fact]
-    public async Task MoveOpportunityStage_ToProposal_WithoutParty_ShouldFailPartyRequired()
+    public async Task MoveOpportunityStage_ToProposal_WithoutContact_ShouldFailContactRequired()
     {
         var oppId = Guid.NewGuid();
         var solFitStage = _stages[2];
@@ -425,13 +425,13 @@ public class OpportunityLifecycleTests
         {
             Id = oppId,
             TenantId = _tenantId,
-            Title = "Opportunity Lacking Party",
+            Title = "Opportunity Lacking Contact",
             PipelineId = _defaultPipeline.Id,
             StageId = solFitStage.Id,
             StageKey = solFitStage.StageKey,
             StageLabelEnSnapshot = solFitStage.LabelEn,
             Status = OpportunityStatus.Open,
-            PartyId = null, // No Party!
+            CanonicalContactId = null, // No Contact!
         };
 
         _opportunityRepository
@@ -458,7 +458,7 @@ public class OpportunityLifecycleTests
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be("CRM_OPPORTUNITY_PARTY_REQUIRED");
+        result.Error.Code.Should().Be("CRM_OPPORTUNITY_CONTACT_REQUIRED");
     }
 
     [Fact]
@@ -508,18 +508,18 @@ public class OpportunityLifecycleTests
     }
 
     [Fact]
-    public async Task CloseOpportunity_Won_WithoutParty_ShouldFailPartyRequired()
+    public async Task CloseOpportunity_Won_WithoutContact_ShouldFailContactRequired()
     {
         var oppId = Guid.NewGuid();
         var opp = new CrmOpportunity
         {
             Id = oppId,
             TenantId = _tenantId,
-            Title = "Unverified Party Opportunity",
+            Title = "Unverified Contact Opportunity",
             PipelineId = _defaultPipeline.Id,
             StageKey = "default.negotiation",
             Status = OpportunityStatus.Open,
-            PartyId = null, // No Party!
+            CanonicalContactId = null, // No Contact!
         };
 
         _opportunityRepository
@@ -546,14 +546,14 @@ public class OpportunityLifecycleTests
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be("CRM_OPPORTUNITY_PARTY_REQUIRED");
+        result.Error.Code.Should().Be("CRM_OPPORTUNITY_CONTACT_REQUIRED");
     }
 
     [Fact]
-    public async Task CloseOpportunity_Won_WithPartyAndCloseNotes_ShouldSucceedAndRecordStageHistory()
+    public async Task CloseOpportunity_Won_WithContactAndCloseNotes_ShouldSucceedAndRecordStageHistory()
     {
         var oppId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var opp = new CrmOpportunity
         {
             Id = oppId,
@@ -563,7 +563,7 @@ public class OpportunityLifecycleTests
             StageKey = "default.negotiation",
             StageLabelEnSnapshot = "Negotiation",
             Status = OpportunityStatus.Open,
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
         };
 
         _opportunityRepository
@@ -606,7 +606,7 @@ public class OpportunityLifecycleTests
     }
 
     [Fact]
-    public async Task CloseOpportunity_Lost_WithoutParty_ShouldSucceedAndRecordLossReason()
+    public async Task CloseOpportunity_Lost_WithoutContact_ShouldSucceedAndRecordLossReason()
     {
         var oppId = Guid.NewGuid();
         var opp = new CrmOpportunity
@@ -618,7 +618,7 @@ public class OpportunityLifecycleTests
             StageKey = "default.discovery",
             StageLabelEnSnapshot = "Discovery",
             Status = OpportunityStatus.Open,
-            PartyId = null, // PD-1 allows Lost without Party
+            CanonicalContactId = null, // PD-1 allows Lost without Contact
         };
 
         _opportunityRepository
@@ -663,7 +663,7 @@ public class OpportunityLifecycleTests
     public async Task ReopenOpportunity_WhenClosedWon_ShouldRestoreLastActiveStage()
     {
         var oppId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var negotiationStage = _stages[4];
         var opp = new CrmOpportunity
         {
@@ -676,7 +676,7 @@ public class OpportunityLifecycleTests
             StageLabelEnSnapshot = negotiationStage.LabelEn,
             LastActiveStageKey = "default.negotiation",
             Status = OpportunityStatus.Won,
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
         };
 
         _opportunityRepository
@@ -718,7 +718,7 @@ public class OpportunityLifecycleTests
     }
 
     [Fact]
-    public async Task ReopenOpportunity_WhenLastActiveStageWasProposal_AndNoParty_ShouldFallbackToPreProposalStage()
+    public async Task ReopenOpportunity_WhenLastActiveStageWasProposal_AndNoContact_ShouldFallbackToPreProposalStage()
     {
         var oppId = Guid.NewGuid();
         var proposalStage = _stages[3];
@@ -726,14 +726,14 @@ public class OpportunityLifecycleTests
         {
             Id = oppId,
             TenantId = _tenantId,
-            Title = "Closed Lost Deal without verified party",
+            Title = "Closed Lost Deal without verified contact",
             PipelineId = _defaultPipeline.Id,
             StageId = proposalStage.Id,
             StageKey = proposalStage.StageKey,
             StageLabelEnSnapshot = proposalStage.LabelEn,
             LastActiveStageKey = "default.proposal",
             Status = OpportunityStatus.Lost,
-            PartyId = null, // Party is missing!
+            CanonicalContactId = null, // Contact is missing!
         };
 
         _opportunityRepository
@@ -767,10 +767,10 @@ public class OpportunityLifecycleTests
     }
 
     [Fact]
-    public async Task UpdateOpportunity_WhenInProposal_AttemptingToClearParty_ShouldFailPartyRequired()
+    public async Task UpdateOpportunity_WhenInProposal_AttemptingToClearContact_ShouldFailContactRequired()
     {
         var oppId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var proposalStage = _stages[3];
         var opp = new CrmOpportunity
         {
@@ -782,7 +782,7 @@ public class OpportunityLifecycleTests
             StageKey = proposalStage.StageKey,
             StageLabelEnSnapshot = proposalStage.LabelEn,
             Status = OpportunityStatus.Open,
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
         };
 
         _opportunityRepository
@@ -792,7 +792,7 @@ public class OpportunityLifecycleTests
         var handler = new UpdateOpportunityCommandHandler(
             _opportunityRepository,
             _pipelineRepository,
-            _accountPartyRefRepository,
+            _accountContactRefRepository,
             _correlationRepository,
             _unitOfWork,
             _idempotencyStore,
@@ -806,14 +806,14 @@ public class OpportunityLifecycleTests
             OpportunityId: $"enc_{oppId}",
             Title: "Proposal Deal Renamed",
             EstimatedAmount: 75000m,
-            PartyId: "", // Attempting to clear party in proposal!
+            CanonicalContactId: "", // Attempting to clear contact in proposal!
             IdempotencyKey: Guid.NewGuid().ToString()
         );
 
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be("CRM_OPPORTUNITY_PARTY_REQUIRED");
+        result.Error.Code.Should().Be("CRM_OPPORTUNITY_CONTACT_REQUIRED");
     }
 
     [Fact]
@@ -906,7 +906,7 @@ public class OpportunityLifecycleTests
     public async Task CloseOpportunity_CustomerTenantWithHqOutcomeKind_ShouldReturnValidationError()
     {
         var oppId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var currentVersion = Guid.NewGuid().ToByteArray();
 
         var opp = new CrmOpportunity
@@ -918,7 +918,7 @@ public class OpportunityLifecycleTests
             StageId = _stages[3].Id,
             StageKey = "default.proposal",
             StageLabelEnSnapshot = "Proposal",
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             Status = OpportunityStatus.Open,
             RowVersion = currentVersion,
         };
@@ -934,7 +934,7 @@ public class OpportunityLifecycleTests
         customerUser.TenantId.Returns(_tenantId);
         customerUser.ClaimTenantId.Returns(_tenantId);
         customerUser.IsAuthenticated.Returns(true);
-        customerUser.IsSystemProtectedAdmin.Returns(false);
+        customerUser.IsSystemProtectedUser.Returns(false);
         customerUser.HasPermission("crm.opportunities.close").Returns(true);
         customerUser.HasPermission("provider.sales.fulfillment.request").Returns(false);
 
@@ -968,7 +968,7 @@ public class OpportunityLifecycleTests
     public async Task CloseOpportunity_CustomerTenantWithApprovalEvidenceRef_ShouldReturnValidationError()
     {
         var oppId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var currentVersion = Guid.NewGuid().ToByteArray();
 
         var opp = new CrmOpportunity
@@ -980,7 +980,7 @@ public class OpportunityLifecycleTests
             StageId = _stages[3].Id,
             StageKey = "default.proposal",
             StageLabelEnSnapshot = "Proposal",
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             Status = OpportunityStatus.Open,
             RowVersion = currentVersion,
         };
@@ -995,7 +995,7 @@ public class OpportunityLifecycleTests
         customerUser.TenantId.Returns(_tenantId);
         customerUser.ClaimTenantId.Returns(_tenantId);
         customerUser.IsAuthenticated.Returns(true);
-        customerUser.IsSystemProtectedAdmin.Returns(false);
+        customerUser.IsSystemProtectedUser.Returns(false);
         customerUser.HasPermission("crm.opportunities.close").Returns(true);
         customerUser.HasPermission("provider.sales.fulfillment.request").Returns(false);
 
@@ -1028,7 +1028,7 @@ public class OpportunityLifecycleTests
     public async Task CloseOpportunity_HqWon_WithNewSaaS_RecordsWonActivity_AndZeroTenantProvisioningSideEffects()
     {
         var oppId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var currentVersion = Guid.NewGuid().ToByteArray();
 
         var opp = new CrmOpportunity
@@ -1040,7 +1040,7 @@ public class OpportunityLifecycleTests
             StageId = _stages[3].Id,
             StageKey = "default.proposal",
             StageLabelEnSnapshot = "Proposal",
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             Status = OpportunityStatus.Open,
             RowVersion = currentVersion,
         };
@@ -1055,7 +1055,7 @@ public class OpportunityLifecycleTests
         hqUser.TenantId.Returns(_tenantId);
         hqUser.ClaimTenantId.Returns((Guid?)null); // platform HQ user
         hqUser.IsAuthenticated.Returns(true);
-        hqUser.IsSystemProtectedAdmin.Returns(true);
+        hqUser.IsSystemProtectedUser.Returns(true);
         hqUser.HasPermission("crm.opportunities.close").Returns(true);
         hqUser.HasPermission("provider.sales.fulfillment.request").Returns(true);
 
@@ -1082,7 +1082,7 @@ public class OpportunityLifecycleTests
             IdempotencyKey: Guid.NewGuid().ToString(),
             ProvisioningTenantName: "Al-Ahly Sports Academy",
             ProvisioningTenantCode: "ALAHLY",
-            ProvisioningAdminEmail: "admin@alahly.example",
+            ProvisioningUserEmail: "admin@alahly.example",
             ProvisioningEditionId: "sports-enterprise",
             ProvisioningSubscriptionType: "Commercial"
         );
@@ -1298,7 +1298,7 @@ public class OpportunityLifecycleTests
     public async Task MoveOpportunityStage_SkipForward_WhenIntermediateStageHasRequiredExitFields_ShouldEnforceTraversedGates()
     {
         var oppId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var discoveryStage = _stages[0];
         var qualStage = _stages[1];
         var solFitStage = _stages[2];
@@ -1317,7 +1317,7 @@ public class OpportunityLifecycleTests
             StageKey = discoveryStage.StageKey,
             StageLabelEnSnapshot = discoveryStage.LabelEn,
             Status = OpportunityStatus.Open,
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             EstimatedAmount = 150000m,
             PrimaryContactRole = null,
             SolutionFitConfirmed = false,
@@ -1468,7 +1468,7 @@ public class OpportunityLifecycleTests
         var handler = new CreateOpportunityCommandHandler(
             _opportunityRepository,
             _pipelineRepository,
-            _accountPartyRefRepository,
+            _accountContactRefRepository,
             _correlationRepository,
             _unitOfWork,
             _idempotencyStore,
@@ -1495,13 +1495,13 @@ public class OpportunityLifecycleTests
     [Fact]
     public async Task CreateOpportunity_DirectlyIntoLaterStage_WhenPriorStageHasRequiredExitFields_ShouldEnforceTraversedGates()
     {
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         _stages[0].RequiredExitFieldsJson = "[\"targetCloseDate\"]";
 
         var handler = new CreateOpportunityCommandHandler(
             _opportunityRepository,
             _pipelineRepository,
-            _accountPartyRefRepository,
+            _accountContactRefRepository,
             _correlationRepository,
             _unitOfWork,
             _idempotencyStore,
@@ -1515,7 +1515,7 @@ public class OpportunityLifecycleTests
             Title: "Direct Proposal Without Close Date",
             EstimatedAmount: 80000m,
             TargetStageKey: "default.proposal",
-            PartyId: $"enc_{partyId}",
+            CanonicalContactId: $"enc_{canonicalContactId}",
             TargetCloseDate: null,
             DirectCreateRationale: "Executive fast-track deal",
             IdempotencyKey: Guid.NewGuid().ToString()
@@ -1530,7 +1530,7 @@ public class OpportunityLifecycleTests
             Title: "Direct Proposal With Close Date",
             EstimatedAmount: 80000m,
             TargetStageKey: "default.proposal",
-            PartyId: $"enc_{partyId}",
+            CanonicalContactId: $"enc_{canonicalContactId}",
             TargetCloseDate: DateTime.UtcNow.AddDays(30),
             DirectCreateRationale: "Executive fast-track deal",
             IdempotencyKey: Guid.NewGuid().ToString()
@@ -1587,10 +1587,10 @@ public class OpportunityLifecycleTests
     }
 
     [Fact]
-    public async Task UpdateOpportunity_InProposalStage_WhenClearingAccountId_ShouldReturnPartyRequiredError()
+    public async Task UpdateOpportunity_InProposalStage_WhenClearingAccountId_ShouldReturnContactRequiredError()
     {
         var oppId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
         var proposalStage = _stages[3];
 
@@ -1604,7 +1604,7 @@ public class OpportunityLifecycleTests
             StageKey = proposalStage.StageKey,
             StageLabelEnSnapshot = proposalStage.LabelEn,
             Status = OpportunityStatus.Open,
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             AccountId = accountId,
             EstimatedAmount = 120000m,
             CurrencyCode = "SAR",
@@ -1618,7 +1618,7 @@ public class OpportunityLifecycleTests
         var handler = new UpdateOpportunityCommandHandler(
             _opportunityRepository,
             _pipelineRepository,
-            _accountPartyRefRepository,
+            _accountContactRefRepository,
             _correlationRepository,
             _unitOfWork,
             _idempotencyStore,
@@ -1636,24 +1636,24 @@ public class OpportunityLifecycleTests
             TargetCloseDate: DateTime.UtcNow.AddDays(30),
             DealKind: DealKind.NewBusiness,
             AccountId: "",
-            PartyId: null,
+            CanonicalContactId: null,
             ExpectedRowVersion: Convert.ToBase64String(opp.RowVersion),
             IdempotencyKey: Guid.NewGuid().ToString()
         );
 
         var result = await handler.Handle(clearAccountCmd, CancellationToken.None);
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be("CRM_OPPORTUNITY_PARTY_REQUIRED");
+        result.Error.Code.Should().Be("CRM_OPPORTUNITY_CONTACT_REQUIRED");
         opp.AccountId.Should().Be(accountId);
     }
 
     [Fact]
-    public async Task UpdateOpportunity_AfterExitingStageWithRequiredExitFields_WhenClearingAmountCloseDateOrParty_ShouldRejectBypass()
+    public async Task UpdateOpportunity_AfterExitingStageWithRequiredExitFields_WhenClearingAmountCloseDateOrContact_ShouldRejectBypass()
     {
         var oppId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var closeDate = DateTime.UtcNow.AddDays(45);
-        _stages[0].RequiredExitFieldsJson = "[\"estimatedAmount\",\"targetCloseDate\",\"partyId\"]";
+        _stages[0].RequiredExitFieldsJson = "[\"estimatedAmount\",\"targetCloseDate\",\"canonicalContactId\"]";
         var qualStage = _stages[1];
 
         var opp = new CrmOpportunity
@@ -1666,7 +1666,7 @@ public class OpportunityLifecycleTests
             StageKey = qualStage.StageKey,
             StageLabelEnSnapshot = qualStage.LabelEn,
             Status = OpportunityStatus.Open,
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             EstimatedAmount = 95000m,
             TargetCloseDate = closeDate,
             CurrencyCode = "SAR",
@@ -1680,7 +1680,7 @@ public class OpportunityLifecycleTests
         var handler = new UpdateOpportunityCommandHandler(
             _opportunityRepository,
             _pipelineRepository,
-            _accountPartyRefRepository,
+            _accountContactRefRepository,
             _correlationRepository,
             _unitOfWork,
             _idempotencyStore,
@@ -1690,8 +1690,8 @@ public class OpportunityLifecycleTests
             _restrictedFieldsResolver
         );
 
-        // 1. Clearing PartyId on Stage 2 when Stage 1 required partyId exit gate
-        var clearPartyCmd = new UpdateOpportunityCommand(
+        // 1. Clearing CanonicalContactId on Stage 2 when Stage 1 required canonicalContactId exit gate
+        var clearContactCmd = new UpdateOpportunityCommand(
             OpportunityId: $"enc_{oppId}",
             Title: "Progressed Qualification Deal",
             EstimatedAmount: 95000m,
@@ -1699,13 +1699,13 @@ public class OpportunityLifecycleTests
             TargetCloseDate: closeDate,
             DealKind: DealKind.NewBusiness,
             AccountId: null,
-            PartyId: "",
+            CanonicalContactId: "",
             ExpectedRowVersion: Convert.ToBase64String(opp.RowVersion),
             IdempotencyKey: Guid.NewGuid().ToString()
         );
-        var resParty = await handler.Handle(clearPartyCmd, CancellationToken.None);
-        resParty.IsSuccess.Should().BeFalse();
-        resParty.Error.Code.Should().Be("CRM_OPPORTUNITY_PARTY_REQUIRED");
+        var resContact = await handler.Handle(clearContactCmd, CancellationToken.None);
+        resContact.IsSuccess.Should().BeFalse();
+        resContact.Error.Code.Should().Be("CRM_OPPORTUNITY_CONTACT_REQUIRED");
 
         // 2. Zeroing EstimatedAmount on Stage 2 when Stage 1 required estimatedAmount exit gate
         var zeroAmountCmd = new UpdateOpportunityCommand(
@@ -1716,7 +1716,7 @@ public class OpportunityLifecycleTests
             TargetCloseDate: closeDate,
             DealKind: DealKind.NewBusiness,
             AccountId: null,
-            PartyId: null,
+            CanonicalContactId: null,
             ExpectedRowVersion: Convert.ToBase64String(opp.RowVersion),
             IdempotencyKey: Guid.NewGuid().ToString()
         );
@@ -1733,7 +1733,7 @@ public class OpportunityLifecycleTests
             TargetCloseDate: null,
             DealKind: DealKind.NewBusiness,
             AccountId: null,
-            PartyId: null,
+            CanonicalContactId: null,
             ExpectedRowVersion: Convert.ToBase64String(opp.RowVersion),
             IdempotencyKey: Guid.NewGuid().ToString()
         );

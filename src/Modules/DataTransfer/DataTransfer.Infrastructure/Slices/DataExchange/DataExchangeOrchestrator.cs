@@ -93,8 +93,8 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
     private readonly INotificationService? _notificationService;
     private readonly IDataTransferJobWakeupSignal? _wakeupSignal;
     private readonly IDataTransferCancellationRegistry? _cancellationRegistry;
-    private readonly IAdminInfoResolver? _adminInfoResolver;
-    private readonly IAdminPermissionCache? _adminPermissionCache;
+    private readonly IUserInfoResolver? _userInfoResolver;
+    private readonly IUserPermissionCache? _userPermissionCache;
     private readonly ITenantMembershipContextResolver? _membershipContextResolver;
     private readonly IRlsElevationScope? _rlsElevation;
     private readonly IIdEncryptionService? _idEncryption;
@@ -127,8 +127,8 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
     /// <param name="notificationService">Optional user notification dispatcher.</param>
     /// <param name="wakeupSignal">Optional background worker wakeup signal.</param>
     /// <param name="cancellationRegistry">Optional active job cancellation registry.</param>
-    /// <param name="adminInfoResolver">Optional active-admin status resolver for queued job revalidation.</param>
-    /// <param name="adminPermissionCache">Optional server-side permission cache for queued job revalidation.</param>
+    /// <param name="userInfoResolver">Optional active-user status resolver for queued job revalidation.</param>
+    /// <param name="userPermissionCache">Optional server-side permission cache for queued job revalidation.</param>
     /// <param name="membershipContextResolver">Optional tenant-membership context resolver for queued job revalidation.</param>
     public DataExchangeOrchestrator(
         DataTransferDbContext db,
@@ -147,8 +147,8 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
         INotificationService? notificationService = null,
         IDataTransferJobWakeupSignal? wakeupSignal = null,
         IDataTransferCancellationRegistry? cancellationRegistry = null,
-        IAdminInfoResolver? adminInfoResolver = null,
-        IAdminPermissionCache? adminPermissionCache = null,
+        IUserInfoResolver? userInfoResolver = null,
+        IUserPermissionCache? userPermissionCache = null,
         ITenantMembershipContextResolver? membershipContextResolver = null,
         IRlsElevationScope? rlsElevation = null,
         IIdEncryptionService? idEncryption = null,
@@ -178,8 +178,8 @@ public sealed partial class DataExchangeOrchestrator : IDataExchangeOrchestrator
         _notificationService = notificationService;
         _wakeupSignal = wakeupSignal;
         _cancellationRegistry = cancellationRegistry;
-        _adminInfoResolver = adminInfoResolver;
-        _adminPermissionCache = adminPermissionCache;
+        _userInfoResolver = userInfoResolver;
+        _userPermissionCache = userPermissionCache;
         _membershipContextResolver = membershipContextResolver;
         _rlsElevation = rlsElevation;
         _idEncryption = idEncryption;

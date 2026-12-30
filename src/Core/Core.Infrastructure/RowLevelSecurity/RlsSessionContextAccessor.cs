@@ -45,10 +45,10 @@ public sealed class RlsSessionContextAccessor : IRlsContextAccessor
 
         var allowedTenantIds = RlsHierarchyScope.CurrentAllowedTenantIds;
 
-        // Platform scope applies ONLY to authenticated platform administrators operating without
+        // Platform scope applies ONLY to authenticated platform operators operating without
         // a home tenant or active tenant drill-down context. Unauthenticated callers fail closed.
         var isPlatformScope =
-            _currentUser is { IsAuthenticated: true, IsAdmin: true }
+            _currentUser is { IsAuthenticated: true, IsOperationalUser: true }
             && !homeTenantId.HasValue
             && !effectiveTenantId.HasValue;
 

@@ -1,0 +1,52 @@
+<Project>
+  <!-- Historical contract tests only. Keep the production migration assemblies on Init. -->
+  <Import Project="RetainedMigrations.props" />
+
+  <Target Name="PrepareRetainedMigrations" BeforeTargets="BeforeCompile">
+    <PropertyGroup>
+      <_RetainedRevision>6a4592698389e1cfd3b95f7570a37ff26bd87f18</_RetainedRevision>
+      <!-- The two schema transfers predate the consolidated grant migration archive. -->
+      <_RetainedRevision Condition="'$(MSBuildProjectName)' == 'Venue.Application.Tests' or '$(MSBuildProjectName)' == 'OrganizationCore.Application.Tests'">18f6a96a6451da9285d1988220924c49efd58af6</_RetainedRevision>
+      <_RetainedRoot>$(IntermediateOutputPath)retained/</_RetainedRoot>
+      <_RetainedArchive>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(_RetainedRoot)', 'source.zip'))</_RetainedArchive>
+    </PropertyGroup>
+    <Error Condition="'$(IsTestProject)' != 'true' or '@(RetainedMigration)' == ''"
+           Text="Only test projects with a retained migration allowlist may import this target." />
+    <MakeDir Directories="$(_RetainedRoot)" />
+    <!-- The CI checkout must include development history. Never fetch missing objects during a build. -->
+    <Exec WorkingDirectory="$(MSBuildThisFileDirectory).."
+          EnvironmentVariables="GIT_NO_LAZY_FETCH=1;GIT_NO_REPLACE_OBJECTS=1"
+          IgnoreExitCode="true"
+          Command="git -c core.autocrlf=false -c core.eol=lf archive --format=zip --output=&quot;$(_RetainedArchive)&quot; $(_RetainedRevision) -- @(RetainedMigration->'&quot;src/Modules/%(Module)/%(Module).Infrastructure/Migrations/%(Provider)/%(Identity)_*.cs&quot;', ' ')">
+      <Output TaskParameter="ExitCode" PropertyName="_RetainedExitCode" />
+    </Exec>
+    <Error Condition="'$(_RetainedExitCode)' != '0'"
+           Text="Cannot read pinned migrations. Check out development history including $(_RetainedRevision) before building." />
+    <Unzip SourceFiles="$(_RetainedArchive)" DestinationFolder="$(_RetainedRoot)" />
+    <ItemGroup>
+      <_RetainedFile Include="$(_RetainedRoot)src/Modules/%(RetainedMigration.Module)/%(RetainedMigration.Module).Infrastructure/Migrations/%(RetainedMigration.Provider)/%(RetainedMigration.Identity)_*.cs"
+                     Expected="%(RetainedMigration.Source)" Designer="%(RetainedMigration.Designer)"
+                     Mode="%(RetainedMigration.Mode)" Folder="%(RetainedMigration.Module)/%(RetainedMigration.Provider)" />
+    </ItemGroup>
+    <GetFileHash Files="@(_RetainedFile)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_RetainedVerified" />
+    </GetFileHash>
+    <Error Condition="'@(_RetainedVerified->Count())' != '$(_RetainedExpectedCount)' or '@(_RetainedVerified->Metadata('FileHash')->Distinct()->Count())' != '$(_RetainedExpectedCount)'"
+           Text="Expected $(_RetainedExpectedCount) historical files, found @(_RetainedVerified->Count())." />
+    <Error Condition="'%(_RetainedVerified.FileHash)' != '%(_RetainedVerified.Expected)' and '%(_RetainedVerified.FileHash)' != '%(_RetainedVerified.Designer)'"
+           Text="Unexpected historical source content in %(_RetainedVerified.Identity)." />
+    <ItemGroup>
+      <Compile Include="@(_RetainedVerified)"
+               Condition="'%(_RetainedVerified.Mode)' != 'Read' and ('%(_RetainedVerified.FileHash)' == '%(_RetainedVerified.Expected)' or '%(_RetainedVerified.Mode)' != 'Operation')" />
+      <_RetainedRead Include="@(_RetainedVerified)"
+                     Condition="'%(_RetainedVerified.FileHash)' == '%(_RetainedVerified.Expected)' and ('%(_RetainedVerified.Mode)' == 'Read' or '%(_RetainedVerified.Mode)' == 'Both')" />
+      <FileWrites Include="$(_RetainedArchive);@(_RetainedVerified)" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_RetainedRead)"
+          DestinationFiles="@(_RetainedRead->'$(OutDir)RetainedMigrations/%(Folder)/%(Filename)%(Extension)')"
+          Condition="'@(_RetainedRead)' != ''">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
+    <Message Importance="High" Text="Verified @(_RetainedVerified->Count()) historical files for $(MSBuildProjectName)." />
+  </Target>
+</Project>

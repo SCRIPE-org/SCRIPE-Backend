@@ -53,7 +53,7 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid };
         var expectedResponse = new CustomFieldResponse(
             query.Id,
-            "party.person",
+            "contacts.person",
             "shirt_size",
             "Shirt Size",
             null,
@@ -113,7 +113,7 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
         var twin = new FieldDefinition { Id = decryptedGuid, FieldGroupId = groupId };
         var mappedResponse = new CustomFieldResponse(
             query.Id,
-            "party.person",
+            "contacts.person",
             "shirt_size",
             "Shirt Size",
             null,
@@ -159,7 +159,7 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
         var twin = new FieldDefinition { Id = decryptedGuid, FieldGroupId = null };
         var mappedResponse = new CustomFieldResponse(
             query.Id,
-            "party.person",
+            "contacts.person",
             "shirt_size",
             "Shirt Size",
             null,
@@ -203,7 +203,7 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid };
         var mappedResponse = new CustomFieldResponse(
             query.Id,
-            "party.person",
+            "contacts.person",
             "shirt_size",
             "Shirt Size",
             null,

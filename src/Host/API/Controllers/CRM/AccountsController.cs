@@ -17,7 +17,7 @@ namespace API.Controllers.CRM;
 
 /// <summary>
 /// CRM Commercial Accounts 360 management endpoints.
-/// Governed by D4/B Row-Level Security, PartyKernel Organization references, and Concurrency.
+/// Governed by D4/B Row-Level Security, Contacts Organization references, and Concurrency.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -77,15 +77,15 @@ public class AccountsController : ControllerBase
     /// <summary>
     /// Searches or lists candidate Organization or Person records from the platform directory for CRM dropdowns.
     /// </summary>
-    [HttpGet("parties")]
+    [HttpGet("contacts")]
     [PermissionRequired("crm.overview.read")]
-    public async Task<IActionResult> LookupCandidateParties(
+    public async Task<IActionResult> LookupCandidateContacts(
         [FromQuery] string? search = null,
-        [FromQuery] string? partyKind = null,
+        [FromQuery] string? canonicalContactKind = null,
         CancellationToken ct = default
     )
     {
-        var query = new LookupCandidatePartiesQuery(Search: search, PartyKind: partyKind);
+        var query = new LookupCandidateContactsQuery(Search: search, CanonicalContactKind: canonicalContactKind);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -105,7 +105,7 @@ public class AccountsController : ControllerBase
     }
 
     /// <summary>
-    /// Creates a new commercial account projection linked to an organization party (or creates the organization inline).
+    /// Creates a new commercial account projection linked to an organization contact (or creates the organization inline).
     /// </summary>
     [HttpPost]
     [PermissionRequired("crm.accounts.create")]
@@ -115,7 +115,7 @@ public class AccountsController : ControllerBase
     )
     {
         var command = new CreateAccountCommand(
-            PartyId: request.PartyId,
+            CanonicalContactId: request.CanonicalContactId,
             CommercialTierCode: request.CommercialTierCode,
             PreferredCurrencyCode: request.PreferredCurrencyCode,
             CommercialNotes: request.CommercialNotes,

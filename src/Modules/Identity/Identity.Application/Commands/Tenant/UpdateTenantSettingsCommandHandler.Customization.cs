@@ -18,8 +18,8 @@ public sealed partial class UpdateTenantSettingsCommandHandler
             request.LoginBrandingJson,
             request.DashboardThemeJson,
             request.AllowedLayoutsJson,
-            request.AllowAdminThemeOverride,
-            request.AllowedAdminSettingsJson,
+            request.AllowUserThemeOverride,
+            request.AllowedUserSettingsJson,
             request.DraftBrandingJson,
             request.DraftDashboardThemeJson,
             request.LoginTextOverridesJson,
@@ -28,6 +28,11 @@ public sealed partial class UpdateTenantSettingsCommandHandler
             authPagesBrandingJson: null,
             draftAuthPagesBrandingJson: null,
             request.TermsOfServiceUrl,
-            request.PrivacyPolicyUrl
+            request.PrivacyPolicyUrl,
+            request.DefaultThemeMode,
+            request.DefaultLanguage,
+            request.DefaultSidebarCollapsed,
+            request.AllowUserPreferenceOverride,
+            request.AllowedUserPreferencePathsJson
         );
 }

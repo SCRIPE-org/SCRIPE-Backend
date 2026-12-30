@@ -33,7 +33,7 @@ public sealed class PriceSnapshotConfiguration : IEntityTypeConfiguration<PriceS
         builder.Property(entity => entity.OfferingId).IsRequired();
         builder.Property(entity => entity.ReservationId).IsRequired();
         builder.Property(entity => entity.ResourceId).IsRequired();
-        builder.Property(entity => entity.PayerPartyId).IsRequired();
+        builder.Property(entity => entity.PayerContactId).IsRequired();
         builder.Property(entity => entity.Quantity).IsRequired();
         builder.Property(entity => entity.RequestedStartUtc).IsRequired();
         builder.Property(entity => entity.RequestedEndUtc).IsRequired();

@@ -1,4 +1,4 @@
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.Queries.Menu;
 
 namespace Identity.Application.Services;
@@ -13,7 +13,7 @@ public sealed class WorkspaceEntryDiagnosticsService : IWorkspaceEntryDiagnostic
     public IReadOnlyList<WorkspaceEntryDiagnosticDto> BuildDiagnostics(
         MenuAccessEvaluationResult evaluation,
         Guid? effectiveTenantId,
-        bool isSuperAdminImmune,
+        bool isSuperUserImmune,
         string? workspaceKeyFilter = null,
         IReadOnlyList<Guid>? accessibleTenantIds = null
     )
@@ -80,11 +80,11 @@ public sealed class WorkspaceEntryDiagnosticsService : IWorkspaceEntryDiagnostic
                 continue;
             }
 
-            var resolved = AdminLandingResolutionService.ComputeWorkspaceEntry(
+            var resolved = UserLandingResolutionService.ComputeWorkspaceEntry(
                 wsEval,
                 evaluation,
                 hasTenantContext,
-                isSuperAdminImmune,
+                isSuperUserImmune,
                 includeCandidateTrace: true,
                 effectiveTenantId: effectiveTenantId
             );

@@ -4,7 +4,7 @@ namespace CRM.Application.DTOs.Contacts;
 /// Request payload for creating a new commercial contact reference.
 /// </summary>
 public sealed record CreateContactRequestDto(
-    string? PersonPartyId = null,
+    string? PersonContactId = null,
     string? PrimaryAccountId = null,
     string? JobTitleSnapshot = null,
     string? DepartmentName = null,

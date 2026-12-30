@@ -6,13 +6,13 @@ using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Handler for RequestPhoneOtpLoginCommand.
-/// Resolves the admin by identifier, sends a 6-digit OTP to their registered phone.
+/// Resolves the user by identifier, sends a 6-digit OTP to their registered phone.
 ///
 /// Enumeration-safe: the response is IDENTICAL (<c>Sent = true</c>, no masked phone, fixed
 /// <see cref="RetryAfterSeconds"/>, no error text) whether the account exists, has a phone, is
@@ -21,7 +21,7 @@ namespace Identity.Application.Commands.Auth;
 /// (per mailbox) on top of the per-IP <c>phone-otp-send</c> rate-limit policy on the endpoint.
 ///
 /// Workspace resolution mirrors <see cref="VerifyPhoneOtpLoginCommandHandler"/>: with a tenant id the
-/// admin of that workspace is used; without one all workspaces are searched, and an identifier that
+/// user of that workspace is used; without one all workspaces are searched, and an identifier that
 /// matches different people (different OTP mailboxes) is refused so the caller must pick a tenant.
 /// </summary>
 public sealed class RequestPhoneOtpLoginCommandHandler
@@ -37,7 +37,7 @@ public sealed class RequestPhoneOtpLoginCommandHandler
         Error: null
     );
 
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IOtpService _otpService;
     private readonly ISmsSender _smsSender;
     private readonly IIdEncryptionService _idEncryption;
@@ -48,7 +48,7 @@ public sealed class RequestPhoneOtpLoginCommandHandler
     /// Initializes a new instance of the <see cref="RequestPhoneOtpLoginCommandHandler"/> class.
     /// </summary>
     public RequestPhoneOtpLoginCommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IOtpService otpService,
         ISmsSender smsSender,
         IIdEncryptionService idEncryption,
@@ -56,7 +56,7 @@ public sealed class RequestPhoneOtpLoginCommandHandler
         ILogger<RequestPhoneOtpLoginCommandHandler> logger
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _otpService = otpService;
         _smsSender = smsSender;
         _idEncryption = idEncryption;
@@ -74,43 +74,43 @@ public sealed class RequestPhoneOtpLoginCommandHandler
     {
         var identifier = request.Identifier.Trim();
 
-        var admin = await ResolveEligibleAdminAsync(identifier, request.TenantId, ct);
+        var user = await ResolveEligibleUserAsync(identifier, request.TenantId, ct);
 
         // Enumeration-safe: don't reveal if account doesn't exist / can't receive an OTP
-        if (admin is null)
+        if (user is null)
         {
             _logger.LogWarning(
-                "Phone OTP requested for unknown/ineligible identifier or admin without phone: {IdentifierHash}",
+                "Phone OTP requested for unknown/ineligible identifier or user without phone: {IdentifierHash}",
                 identifier.GetHashCode()
             );
             return UniformResponse;
         }
 
         // Rate-limit check (silent — never differs from the success response)
-        var canSend = await _otpService.CanSendOtpAsync(admin.Email, OtpPurpose.PhoneOtpLogin, ct);
+        var canSend = await _otpService.CanSendOtpAsync(user.Email, OtpPurpose.PhoneOtpLogin, ct);
         if (!canSend.CanSend)
         {
-            _logger.LogWarning("Phone OTP resend throttled for admin {AdminId}", admin.Id);
+            _logger.LogWarning("Phone OTP resend throttled for user {UserId}", user.Id);
             return UniformResponse;
         }
 
         // Generate 6-digit OTP (the service invalidates/supersedes earlier codes for the mailbox)
         var code = await _otpService.GenerateOtpAsync(
             customerAccountId: null,
-            adminId: admin.Id,
-            email: admin.Email,
-            phoneNumber: admin.PhoneNumber,
+            userId: user.Id,
+            email: user.Email,
+            phoneNumber: user.PhoneNumber,
             purpose: OtpPurpose.PhoneOtpLogin,
             cancellationToken: ct
         );
 
         // Send SMS using effective OTP expiration minutes
-        var policy = await _securityPolicyService.GetEffectivePolicyAsync(admin.TenantId, ct);
+        var policy = await _securityPolicyService.GetEffectivePolicyAsync(user.TenantId, ct);
         var expiryMinutes = Math.Max(1, policy?.Verification.OtpExpirationMinutes ?? 10);
         try
         {
             await _smsSender.SendSmsAsync(
-                admin.PhoneNumber!,
+                user.PhoneNumber!,
                 $"Your Scripe login code is: {code}. It expires in {expiryMinutes} minute{(expiryMinutes == 1 ? string.Empty : "s")}.",
                 ct
             );
@@ -121,21 +121,21 @@ public sealed class RequestPhoneOtpLoginCommandHandler
             // Don't leak delivery failure — return success anyway
         }
 
-        _logger.LogInformation("Phone OTP login code sent for admin {AdminId}", admin.Id);
+        _logger.LogInformation("Phone OTP login code sent for user {UserId}", user.Id);
 
         return UniformResponse;
     }
 
     /// <summary>
-    /// Resolves the single admin that may receive a login OTP, or <c>null</c> when none/ambiguous.
+    /// Resolves the single user that may receive a login OTP, or <c>null</c> when none/ambiguous.
     /// </summary>
-    private async Task<AdminEntity?> ResolveEligibleAdminAsync(
+    private async Task<DomainUser?> ResolveEligibleUserAsync(
         string identifier,
         string? encryptedTenantId,
         CancellationToken ct
     )
     {
-        IReadOnlyList<AdminEntity> candidates;
+        IReadOnlyList<DomainUser> candidates;
 
         if (!string.IsNullOrWhiteSpace(encryptedTenantId))
         {
@@ -145,7 +145,7 @@ public sealed class RequestPhoneOtpLoginCommandHandler
                 return null;
 
             Guid? tenantId = decrypted == Guid.Empty ? null : decrypted;
-            var single = await _adminRepository.GetByIdentifierForLoginAsync(
+            var single = await _userRepository.GetByIdentifierForLoginAsync(
                 identifier,
                 tenantId,
                 ct
@@ -154,7 +154,7 @@ public sealed class RequestPhoneOtpLoginCommandHandler
         }
         else
         {
-            candidates = await _adminRepository.FindByIdentifierAcrossTenantsAsync(identifier, ct);
+            candidates = await _userRepository.FindByIdentifierAcrossTenantsAsync(identifier, ct);
         }
 
         var now = DateTime.UtcNow;

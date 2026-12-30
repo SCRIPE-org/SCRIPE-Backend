@@ -6,7 +6,7 @@ namespace Entitlements.Domain.Entities;
 /// Singleton settings entity that controls whether the signup welcome screen
 /// renders seeded (placeholder) data or live (real) customer data.
 ///
-/// Only one row should ever exist (Key = "default"). The admin dashboard reads
+/// Only one row should ever exist (Key = "default"). The user dashboard reads
 /// and writes this row to flip the content mode without a code deployment.
 /// </summary>
 public class SignupContentSettings : AuditableEntity<Guid>

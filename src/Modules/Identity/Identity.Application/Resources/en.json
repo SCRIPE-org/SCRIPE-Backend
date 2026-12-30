@@ -27,7 +27,7 @@
   "auth": {
     "invalidTenantId": "Invalid tenant identifier.",
     "invalidOtp": "Invalid or expired verification code.",
-    "impersonationWriteForbidden": "Personal preferences and pinned workspaces cannot be modified while impersonating another administrator.",
+    "impersonationWriteForbidden": "Personal preferences and pinned workspaces cannot be modified while impersonating another operator.",
     "ssoHandoffInvalid": "This sign-in continuation ticket is invalid or has expired. Please try signing in again.",
     "ssoHandoffStateMismatch": "Sign-in handoff verification failed due to a mismatched security state.",
     "ssoHandoffDisabled": "Central sign-in handoff is not enabled on this server.",
@@ -39,7 +39,7 @@
     "invalidSessionId": "Invalid QR login session identifier.",
     "sessionNotFound": "QR login session not found or has expired.",
     "invalidState": "This QR login session can no longer be updated.",
-    "approverUnavailable": "Approving administrator account is unavailable.",
+    "approverUnavailable": "Approving operator account is unavailable.",
     "tenantMismatch": "You cannot approve or reject a QR login session belonging to a different workspace."
   },
   "signup": {
@@ -72,7 +72,7 @@
     "invalidWorkspaceEntryTarget": "The selected workspace start page is invalid or unavailable in your current context."
   },
   "passkey": {
-    "impersonationForbidden": "Passkey registration is forbidden while impersonating another administrator.",
+    "impersonationForbidden": "Passkey registration is forbidden while impersonating another operator.",
     "registrationChallengeInvalid": "No valid registration challenge found. Please restart registration.",
     "alreadyRegistered": "This passkey is already registered.",
     "registrationFailed": "Passkey registration failed. The attestation response was invalid.",
@@ -83,10 +83,10 @@
     "unsupportedAttachmentMode": "Passkey attachment mode must be 'platform', 'hybrid', or 'cross-platform'."
   },
   "sudo": {
-    "adminAuthRequired": "Administrator authentication is required.",
-    "biometricAdminAuthRequired": "Administrator authentication is required for biometric Sudo verification.",
-    "impersonationForbidden": "Sudo verification is not permitted while impersonating another administrator.",
-    "biometricImpersonationForbidden": "Biometric Sudo verification is forbidden while impersonating another administrator.",
+    "userAuthRequired": "Operator authentication is required.",
+    "biometricUserAuthRequired": "Operator authentication is required for biometric Sudo verification.",
+    "impersonationForbidden": "Sudo verification is not permitted while impersonating another operator.",
+    "biometricImpersonationForbidden": "Biometric Sudo verification is forbidden while impersonating another operator.",
     "passkeyChallengeInvalid": "No valid Sudo passkey challenge found. Please restart verification.",
     "challengeTokenMismatch": "Challenge token verification failed. Please restart verification.",
     "sessionContextMissing": "Current authentication session lacks a valid 'sid' or 'jti' claim required to bind a Sudo ticket.",
@@ -95,12 +95,12 @@
     "requiredForPasskeyRegistration": "Cryptographic Sudo elevation is required before registering a passkey.",
     "tokenInvalid": "Provided Sudo ticket failed cryptographic signature verification.",
     "expired": "Sudo elevation ticket has expired. Re-verify to continue.",
-    "sessionMismatch": "Sudo ticket is bound to a different administrator or authentication session.",
+    "sessionMismatch": "Sudo ticket is bound to a different operator or authentication session.",
     "revokedOrExpired": "Sudo ticket is no longer active in distributed session state.",
-    "ticketAccountUnavailable": "Sudo ticket is no longer active because the administrator account is unavailable.",
+    "ticketAccountUnavailable": "Sudo ticket is no longer active because the operator account is unavailable.",
     "policyDowngradeRefused": "Your elevation factor no longer satisfies your account's mandatory authentication policy. Re-authenticate with your strongest enrolled factor.",
-    "adminAccountInactive": "Administrator account is inactive.",
-    "noEnrolledPasskeys": "No active enrolled passkeys were found for this administrator.",
+    "userAccountInactive": "Operator account is inactive.",
+    "noEnrolledPasskeys": "No active enrolled passkeys were found for this operator.",
     "bruteForceLockedUntil": "Sudo verification is temporarily locked until {lockedUntil} after repeated failed attempts.",
     "tooManyFailedAttemptsLocked": "Too many failed Sudo verification attempts. Verification locked until {lockedUntil}.",
     "verificationFailed": "Sudo step-up verification failed. Check your credential and try again.",

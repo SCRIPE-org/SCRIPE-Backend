@@ -19,7 +19,7 @@ public static partial class DependencyInjection
     /// <summary>
     /// Validates live account and tenant status for authenticated bearer tokens on each request.
     /// Plugin-scoped tokens (<c>plugin_token=true</c> / <c>scope=plugin-api</c>) authenticate a
-    /// plugin installation rather than an entry in <c>CustomerAccounts</c> or <c>Admins</c>, so they are
+    /// plugin installation rather than an entry in <c>CustomerAccounts</c> or <c>Users</c>, so they are
     /// verified against the active, unsuspended target <c>Tenant</c>.
     /// </summary>
     /// <param name="context">The JWT bearer token validation context.</param>
@@ -52,18 +52,44 @@ public static partial class DependencyInjection
                 return;
             }
 
-            if (!AccountPrincipalClaims.TryRead(context.Principal, out var isAdmin))
+            if (!AccountPrincipalClaims.TryRead(context.Principal, out var isOperationalUser))
             {
                 context.Fail("Invalid or missing account principal type");
                 return;
             }
 
-            if (isAdmin)
+            if (isOperationalUser)
             {
-                var adminActive = await dbContext
-                    .Admins.IgnoreQueryFilters()
+                if (context.Principal?.HasClaim(c => c.Type == "tenant_id") == true)
+                {
+                    context.Fail("Invalid operational tenant claim");
+                    return;
+                }
+
+                var userTenantClaims = context.Principal?.FindAll("tenantId").ToArray() ?? [];
+                Guid? userClaimTenantId = null;
+                if (userTenantClaims.Length > 1)
+                {
+                    context.Fail("Duplicate operational tenant claim");
+                    return;
+                }
+                if (userTenantClaims.Length == 1)
+                {
+                    if (
+                        !Guid.TryParse(userTenantClaims[0].Value, out var parsedTenantId)
+                        || parsedTenantId == Guid.Empty
+                    )
+                    {
+                        context.Fail("Invalid operational tenant claim");
+                        return;
+                    }
+                    userClaimTenantId = parsedTenantId;
+                }
+
+                var userActive = await dbContext
+                    .Users.IgnoreQueryFilters()
                     .AsNoTracking()
-                    .Where(a => a.Id == id && !a.IsDeleted)
+                    .Where(a => a.Id == id && a.TenantId == userClaimTenantId && !a.IsDeleted)
                     .Select(a =>
                         (bool?)(
                             a.IsActive
@@ -80,10 +106,10 @@ public static partial class DependencyInjection
                     )
                     .FirstOrDefaultAsync(ct);
 
-                if (adminActive != true)
+                if (userActive != true)
                 {
                     context.Fail(
-                        "Admin no longer exists, is inactive, or belongs to an inactive tenant"
+                        "User no longer exists, is inactive, or belongs to an inactive tenant"
                     );
                 }
 

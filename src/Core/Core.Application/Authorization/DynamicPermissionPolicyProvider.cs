@@ -11,10 +11,10 @@ namespace Core.Application.Authorization;
 
 /// <summary>
 /// Dynamic policy provider that creates policies for any permission on-the-fly.
-/// This allows admins to create permissions dynamically and they automatically work.
+/// This allows users to create permissions dynamically and they automatically work.
 ///
 /// NOTE: Since permissions are no longer in JWT claims, the assertion resolves them
-/// from the server-side IAdminPermissionCache via ICurrentUser.
+/// from the server-side IUserPermissionCache via ICurrentUser.
 /// </summary>
 public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
 {
@@ -39,7 +39,9 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
 
             var policy = new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
-                .RequireClaim("admin", "true")
+                .RequireAssertion(ctx =>
+                    AccountPrincipalTypes.HasOperationalUserOrApiKeyClaim(ctx.User)
+                )
                 .AddRequirements(new PermissionRequiredAttribute(permission))
                 .Build();
 
@@ -49,16 +51,19 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
         // Handle predefined policies
         return policyName switch
         {
-            "AdminOnly" => new AuthorizationPolicyBuilder()
+            "OperationalUserOnly" => new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
-                .RequireClaim("admin", "true")
+                .RequireAssertion(ctx =>
+                    AccountPrincipalTypes.HasOperationalUserOrApiKeyClaim(ctx.User)
+                )
                 .Build(),
 
             "CustomerAccountOnly" => new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .RequireAssertion(ctx =>
-                    ctx.User.FindAll("principal_type").ToArray() is [{ Value: "customer_account" }]
-                    && ctx.User.FindAll("admin").ToArray() is [{ Value: "false" }]
+                    ctx.User.FindAll(AccountPrincipalTypes.ClaimName).ToArray()
+                        is [{ Value: AccountPrincipalTypes.CustomerAccount }]
+                    && ctx.User.FindAll("operational_user").ToArray() is [{ Value: "false" }]
                     && ctx.User.FindAll("tenantId").ToArray() is [var tenant]
                     && Guid.TryParse(tenant.Value, out var tenantId)
                     && tenantId != Guid.Empty
@@ -67,10 +72,10 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
                 )
                 .Build(),
 
-            "UserOnly" => new AuthorizationPolicyBuilder()
+            "PluginTokenOnly" => new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
-                .RequireClaim("admin", "false")
-                .RequireAssertion(IsPluginTokenAllowedForResource)
+                .RequireClaim("operational_user", "false")
+                .RequireAssertion(IsStrictPluginTokenForPluginApi)
                 .Build(),
 
             "Authenticated" => new AuthorizationPolicyBuilder()
@@ -78,14 +83,17 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
                 .RequireAssertion(IsPluginTokenAllowedForResource)
                 .Build(),
 
-            "PlatformAdminPolicy" => new AuthorizationPolicyBuilder()
+            "PlatformUserPolicy" => new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
-                .RequireClaim("admin", "true")
+                .RequireAssertion(ctx =>
+                    AccountPrincipalTypes.HasOperationalUserOrApiKeyClaim(ctx.User)
+                )
                 .RequireAssertion(ctx =>
                 {
-                    // Global SuperAdmin must have null/empty tenant ID claim and must not
+                    // Global SuperUser must have null/empty tenant ID claim and must not
                     // execute under standing TenantMembership switching mode.
-                    var tenantClaim = ctx.User.FindFirst("tenantId")?.Value
+                    var tenantClaim =
+                        ctx.User.FindFirst("tenantId")?.Value
                         ?? ctx.User.FindFirst("tenant_id")?.Value;
                     if (!string.IsNullOrEmpty(tenantClaim))
                         return false;
@@ -127,6 +135,21 @@ public class DynamicPermissionPolicyProvider : IAuthorizationPolicyProvider
 
     public Task<AuthorizationPolicy?> GetFallbackPolicyAsync() =>
         _fallbackPolicyProvider.GetFallbackPolicyAsync();
+
+    private static bool IsStrictPluginTokenForPluginApi(AuthorizationHandlerContext ctx)
+    {
+        var isPluginToken =
+            ctx.User.HasClaim("plugin_token", "true")
+            || string.Equals(
+                ctx.User.FindFirst("scope")?.Value,
+                "plugin-api",
+                StringComparison.OrdinalIgnoreCase
+            );
+        if (!isPluginToken)
+            return false;
+
+        return IsPluginTokenAllowedForResource(ctx);
+    }
 
     private static bool IsPluginTokenAllowedForResource(AuthorizationHandlerContext ctx)
     {

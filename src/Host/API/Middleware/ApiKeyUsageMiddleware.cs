@@ -25,7 +25,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         HttpContext context,
         IntegrationsDbContext db,
         ICacheService cache,
-        IAdminPermissionCache permissionCache
+        IUserPermissionCache permissionCache
     )
     {
         var apiKeyHeader = context.Request.Headers["X-API-Key"].FirstOrDefault();
@@ -268,9 +268,9 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             )
         )
         {
-            platformOnlyCodes = await permissionCache.GetPlatformOnlyPermissionCodesAsync(
-                context.RequestAborted
-            ) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            platformOnlyCodes =
+                await permissionCache.GetPlatformOnlyPermissionCodesAsync(context.RequestAborted)
+                ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
 
         var creatorPermissionSet = new HashSet<string>(
@@ -313,8 +313,8 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var effectiveRoles = creatorSecurity
             .Roles.Where(r =>
                 !string.IsNullOrWhiteSpace(r)
-                && !string.Equals(r, "SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(r, "SYSTEM_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(r, "SUPER_USER", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(r, "SYSTEM_SUPER_USER", StringComparison.OrdinalIgnoreCase)
             )
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -323,7 +323,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var claims = new List<Claim>
         {
             new Claim(ClaimTypes.NameIdentifier, apiKey.Id.ToString()),
-            new Claim("admin", "true"),
+            new Claim("operational_user", "true"),
             new Claim("tenantId", apiKey.TenantId.ToString()),
             new Claim("apiKey", "true"),
             new Claim("auth_method", "api_key"),
@@ -338,7 +338,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             effectivePermissions,
             effectiveRestrictedFields,
             effectiveScopes,
-            isSystemProtectedAdmin: false
+            isSystemProtectedUser: false
         );
 
         // Record the request
@@ -383,18 +383,22 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                     );
                     if (responseStatusCode == 429)
                     {
-                        await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:blocked", async () =>
-                        {
-                            return await scopedDb
-                                .Set<ApiKeyUsageLog>()
-                                .IgnoreQueryFilters()
-                                .Where(l =>
-                                    l.ApiKeyId == apiKey.Id
-                                    && l.TenantId == apiKey.TenantId
-                                    && l.StatusCode == 429
-                                )
-                                .CountAsync();
-                        });
+                        await IncrementAsync(
+                            cache,
+                            $"hits:apikey:{apiKey.Id}:blocked",
+                            async () =>
+                            {
+                                return await scopedDb
+                                    .Set<ApiKeyUsageLog>()
+                                    .IgnoreQueryFilters()
+                                    .Where(l =>
+                                        l.ApiKeyId == apiKey.Id
+                                        && l.TenantId == apiKey.TenantId
+                                        && l.StatusCode == 429
+                                    )
+                                    .CountAsync();
+                            }
+                        );
                     }
                 }
 
@@ -589,23 +593,29 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         // Increment hits:apikey:{id}:blocked, total, failure
         await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:total", apiKey.TotalHits);
         await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:failure", apiKey.TotalFailureHits);
-        await IncrementAsync(cache, $"hits:apikey:{apiKey.Id}:blocked", async () =>
-        {
-            using var scope = serviceProvider.CreateScope();
-            var scopedDb = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
-            var scopedElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
-            using var _ = scopedElevation?.Begin(
-                RlsElevationReason.PreAuthLookup,
-                "ApiKeyUsageMiddleware.CountBlockedUsage"
-            );
-            return await scopedDb
-                .Set<ApiKeyUsageLog>()
-                .IgnoreQueryFilters()
-                .Where(l =>
-                    l.ApiKeyId == apiKey.Id && l.TenantId == apiKey.TenantId && l.StatusCode == 429
-                )
-                .CountAsync();
-        });
+        await IncrementAsync(
+            cache,
+            $"hits:apikey:{apiKey.Id}:blocked",
+            async () =>
+            {
+                using var scope = serviceProvider.CreateScope();
+                var scopedDb = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+                var scopedElevation = scope.ServiceProvider.GetService<IRlsElevationScope>();
+                using var _ = scopedElevation?.Begin(
+                    RlsElevationReason.PreAuthLookup,
+                    "ApiKeyUsageMiddleware.CountBlockedUsage"
+                );
+                return await scopedDb
+                    .Set<ApiKeyUsageLog>()
+                    .IgnoreQueryFilters()
+                    .Where(l =>
+                        l.ApiKeyId == apiKey.Id
+                        && l.TenantId == apiKey.TenantId
+                        && l.StatusCode == 429
+                    )
+                    .CountAsync();
+            }
+        );
 
         // Also increment monthly quota hits in cache so that monthHits correctly reflects all attempts
         if (apiKey.MonthlyQuota.HasValue)
@@ -684,7 +694,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
     )> ResolveCreatorSecurityAsync(
         HttpContext context,
         ApiKey apiKey,
-        IAdminPermissionCache permissionCache
+        IUserPermissionCache permissionCache
     )
     {
         if (!apiKey.CreatedBy.HasValue || apiKey.CreatedBy.Value == Guid.Empty)
@@ -723,11 +733,11 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             );
         }
 
-        var adminRepo = scopedProvider?.GetService<IAdminRepository>();
-        var securityService = scopedProvider?.GetService<IAdminSecurityService>();
-        if (adminRepo is not null && securityService is not null)
+        var userRepo = scopedProvider?.GetService<IUserRepository>();
+        var securityService = scopedProvider?.GetService<IUserSecurityService>();
+        if (userRepo is not null && securityService is not null)
         {
-            var creator = await adminRepo.GetWithRolesAsync(creatorId, context.RequestAborted);
+            var creator = await userRepo.GetWithRolesAsync(creatorId, context.RequestAborted);
             if (creator is null || creator.IsDeleted || !creator.IsActive)
             {
                 return (
@@ -794,16 +804,14 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             );
         }
 
-        var cachedRoles = await permissionCache.GetRolesAsync(creatorId, context.RequestAborted)
-            ?? [];
-        var cachedRestrictedFields = await permissionCache.GetRestrictedFieldsAsync(
-            creatorId,
-            context.RequestAborted
-        ) ?? new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        var cachedPermissionScopes = await permissionCache.GetPermissionScopesAsync(
-            creatorId,
-            context.RequestAborted
-        ) ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var cachedRoles =
+            await permissionCache.GetRolesAsync(creatorId, context.RequestAborted) ?? [];
+        var cachedRestrictedFields =
+            await permissionCache.GetRestrictedFieldsAsync(creatorId, context.RequestAborted)
+            ?? new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var cachedPermissionScopes =
+            await permissionCache.GetPermissionScopesAsync(creatorId, context.RequestAborted)
+            ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         return (
             new CreatorSecurityContext(

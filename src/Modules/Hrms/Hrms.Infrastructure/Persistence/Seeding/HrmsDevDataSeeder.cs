@@ -169,7 +169,7 @@ public partial class HrmsDevDataSeeder : IModuleDevDataSeeder
                 "+201011223304",
                 "Youth Academy Coordinator",
                 "FullTime",
-                "Sports Administration Diploma",
+                "Sports Management Diploma",
                 "AUC School of Continuing Education",
                 DevSeedConstants.AhlyMainBranchId,
                 DevSeedConstants.AhlyYouthCoachingDeptId,

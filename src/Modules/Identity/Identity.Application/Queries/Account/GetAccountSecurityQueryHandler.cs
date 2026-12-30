@@ -21,8 +21,8 @@ public sealed class GetAccountSecurityQueryHandler
     : IRequestHandler<GetAccountSecurityQuery, Result<AccountSecurityDto>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminRepository _adminRepository;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserRepository _userRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly ISovereignAccountSecurityEvaluator _securityEvaluator;
     private readonly ISudoService _sudoService;
@@ -41,8 +41,8 @@ public sealed class GetAccountSecurityQueryHandler
     /// </summary>
     public GetAccountSecurityQueryHandler(
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserRepository userRepository,
+        IUserPasskeyRepository passkeyRepository,
         ISovereignAccountRepository sovereignRepository,
         ISovereignAccountSecurityEvaluator securityEvaluator,
         ISudoService sudoService,
@@ -58,7 +58,7 @@ public sealed class GetAccountSecurityQueryHandler
     )
     {
         _currentUser = currentUser;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _passkeyRepository = passkeyRepository;
         _sovereignRepository = sovereignRepository;
         _securityEvaluator = securityEvaluator;
@@ -75,23 +75,23 @@ public sealed class GetAccountSecurityQueryHandler
     }
 
     /// <summary>
-    /// Returns the administrator's current security posture and optimistic concurrency token.
+    /// Returns the operator's current security posture and optimistic concurrency token.
     /// </summary>
     public async Task<Result<AccountSecurityDto>> Handle(
         GetAccountSecurityQuery request,
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        var admin = await _adminRepository.GetByIdAsync(adminId, ct);
-        if (admin is null)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var user = await _userRepository.GetByIdAsync(userId, ct);
+        if (user is null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        var secProfile = await _sovereignRepository.GetSecurityProfileReadOnlyAsync(adminId, ct);
+        var secProfile = await _sovereignRepository.GetSecurityProfileReadOnlyAsync(userId, ct);
 
-        var passkeys = (await _passkeyRepository.GetByAdminIdAsync(adminId, ct)) ?? [];
+        var passkeys = (await _passkeyRepository.GetByUserIdAsync(userId, ct)) ?? [];
         var passkeyDtos = passkeys
             .Select(p => new PasskeyListResponse(
                 _idEncryption.Encrypt(p.Id),
@@ -106,11 +106,11 @@ public sealed class GetAccountSecurityQueryHandler
             .ToList();
 
         var backupCodesRemaining = 0;
-        if (admin.IsTwoFactorEnabled && !string.IsNullOrEmpty(admin.BackupCodesJson))
+        if (user.IsTwoFactorEnabled && !string.IsNullOrEmpty(user.BackupCodesJson))
         {
             try
             {
-                var codes = JsonSerializer.Deserialize<List<string>>(admin.BackupCodesJson);
+                var codes = JsonSerializer.Deserialize<List<string>>(user.BackupCodesJson);
                 backupCodesRemaining = codes?.Count ?? 0;
             }
             catch (JsonException)
@@ -124,48 +124,49 @@ public sealed class GetAccountSecurityQueryHandler
         {
             try
             {
-                cidrs = JsonSerializer.Deserialize<List<string>>(secProfile.AllowedCidrsJson)
+                cidrs =
+                    JsonSerializer.Deserialize<List<string>>(secProfile.AllowedCidrsJson)
                     ?? ["0.0.0.0/0"];
             }
             catch (JsonException) { }
         }
 
-        var sudoStatus = await _sudoService.GetStatusAsync(adminId, ct);
+        var sudoStatus = await _sudoService.GetStatusAsync(userId, ct);
         var (ipAllowed, _) = await _securityEvaluator.EvaluateIpAllowlistAsync(
-            adminId,
+            userId,
             _currentUser.IpAddress,
             ct
         );
         var passwordPolicy = _securityPolicyService is not null
-            ? await _securityPolicyService.GetPasswordPolicyAsync(admin.TenantId, ct)
+            ? await _securityPolicyService.GetPasswordPolicyAsync(user.TenantId, ct)
             : null;
         var effectiveExpiryDays = passwordPolicy?.ExpiryDays;
         var score = GetAccountContextQueryHandler.ComputeSecurityScore(
-            admin,
+            user,
             passkeys.Count,
             backupCodesRemaining,
             effectiveExpiryDays
         );
 
         bool isPasswordExpired =
-            admin.PasswordLastChanged.HasValue
+            user.PasswordLastChanged.HasValue
             && effectiveExpiryDays is > 0
-            && (DateTime.UtcNow - admin.PasswordLastChanged.Value).TotalDays
+            && (DateTime.UtcNow - user.PasswordLastChanged.Value).TotalDays
                 > effectiveExpiryDays.Value;
         int? daysUntilExpiry =
-            admin.PasswordLastChanged.HasValue && effectiveExpiryDays is > 0
+            user.PasswordLastChanged.HasValue && effectiveExpiryDays is > 0
                 ? Math.Max(
                     0,
                     effectiveExpiryDays.Value
-                        - (int)(DateTime.UtcNow - admin.PasswordLastChanged.Value).TotalDays
+                        - (int)(DateTime.UtcNow - user.PasswordLastChanged.Value).TotalDays
                 )
                 : null;
 
-        var isPlatformAdmin = !admin.TenantId.HasValue || admin.TenantId.Value == Guid.Empty;
+        var isPlatformUser = !user.TenantId.HasValue || user.TenantId.Value == Guid.Empty;
         var (isTwoFactorFeatureEnabled, isSsoFeatureEnabled, isSecurityPageEnabled) =
             await AccountFeatureGateEvaluator.ResolveSecurityFeatureFlagsAsync(
-                isPlatformAdmin,
-                admin.TenantId,
+                isPlatformUser,
+                user.TenantId,
                 _featureChecker,
                 ct
             );
@@ -180,8 +181,8 @@ public sealed class GetAccountSecurityQueryHandler
         )
         {
             availableSso = await AccountSsoProviderResolver.ResolveAsync(
-                adminId,
-                admin.TenantId,
+                userId,
+                user.TenantId,
                 _idpRepository,
                 _tenantRepository,
                 _externalLoginRepository,
@@ -194,9 +195,9 @@ public sealed class GetAccountSecurityQueryHandler
 
         return new AccountSecurityDto(
             score,
-            admin.IsTwoFactorEnabled,
+            user.IsTwoFactorEnabled,
             backupCodesRemaining,
-            admin.PasswordLastChanged,
+            user.PasswordLastChanged,
             isPasswordExpired || daysUntilExpiry == 0,
             daysUntilExpiry,
             passkeyDtos,

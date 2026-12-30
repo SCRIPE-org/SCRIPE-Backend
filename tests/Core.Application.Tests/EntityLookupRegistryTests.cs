@@ -147,7 +147,7 @@ public class EntityLookupRegistryTests
     [Fact]
     public async Task Holding_an_unrelated_module_permission_does_not_grant_the_lookup()
     {
-        // The property in one test: administering custom fields must not confer the ability to
+        // The property in one test: managing custom fields must not confer the ability to
         // enumerate staff. A registry that checked "any permission", or that checked the CALLING
         // module's resource instead of the TARGET's, would pass every other test and fail here.
         _currentUser.HasPermission("custom-fields.manage").Returns(true);
@@ -166,7 +166,7 @@ public class EntityLookupRegistryTests
         // Split-deployment: Hrms is registered in the shared catalog but not composed into this
         // host. Answering "0 staff members" would be a false statement that renders as a normal page.
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
-        var registry = Build(new FakeProvider("party.person"));
+        var registry = Build(new FakeProvider("contacts.person"));
 
         var result = await registry.SearchAsync(Request(), default);
 
@@ -180,7 +180,7 @@ public class EntityLookupRegistryTests
     public async Task Permitted_caller_reaches_the_provider_that_handles_the_key()
     {
         _currentUser.HasPermission(StaffPermission).Returns(true);
-        var wrong = new FakeProvider("party.person");
+        var wrong = new FakeProvider("contacts.person");
         var right = new FakeProvider(StaffKey, Owned(Item("Ahmed Ali")));
         var registry = Build(wrong, right);
 
@@ -350,7 +350,7 @@ public class EntityLookupRegistryTests
     // ── SCOPE: the gate this seam shipped without ────────────────────────────────────────────
     //
     // Every list handler in Identity resolves its scope through IDataScopeService before querying.
-    // The picker did not, so an admin whose {resource}.view was narrowed to own_tenant saw the
+    // The picker did not, so a user whose {resource}.view was narrowed to own_tenant saw the
     // narrowed set on the screen and the ambient set -- which includes platform-owned rows -- through
     // the dropdown. These are the assertions that would have caught that.
 
@@ -403,7 +403,7 @@ public class EntityLookupRegistryTests
     [Fact]
     public async Task A_platform_row_rejects_the_page_for_a_tenant_caller()
     {
-        // The second half of the defect. StaffMember.TenantId and PartyPerson.TenantId are nullable,
+        // The second half of the defect. StaffMember.TenantId and ContactPerson.TenantId are nullable,
         // and BaseDbContext's filter is "TenantId == null OR TenantId == CurrentTenantId" -- its own
         // comment says null rows "will be visible to all". That rule is right for shared CONFIGURATION
         // (a platform-owned custom field is inherited by every tenant) and wrong for a RECORD, which is
@@ -428,7 +428,7 @@ public class EntityLookupRegistryTests
     {
         // The other direction, and it has to be asserted too: a fix that simply dropped every
         // null-tenant row everywhere would pass the test above and make platform records
-        // unreachable by the platform admins who own them.
+        // unreachable by the platform users who own them.
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         ScopedToPlatform();
         var registry = Build(new FakeProvider(StaffKey, Platform(Item("Platform staff"))));
@@ -445,7 +445,7 @@ public class EntityLookupRegistryTests
         // Drill-down (X-Tenant-Context, gated behind tenants.drill_down in CurrentUserService) is the
         // one scope IDataScopeService gives top priority, and it must keep working: an operator inside
         // a tenant's context is looking at that tenant's records. Platform-owned rows are not that
-        // tenant's records, so they stay out even though the drilled-in principal is a platform admin.
+        // tenant's records, so they stay out even though the drilled-in principal is a platform user.
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         ScopedTo(DataScope.ContextTenant, ForeignTenant);
         var registry = Build(
@@ -550,15 +550,15 @@ public class EntityLookupRegistryTests
     public void Available_types_exclude_those_the_caller_cannot_view()
     {
         _entityTypes.Register(
-            "party.person",
-            "PartyKernel",
-            "Party Person",
+            "contacts.person",
+            "Contacts",
+            "Contact Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
         _currentUser.HasPermission(StaffPermission).Returns(true);
-        _currentUser.HasPermission("party-people.view").Returns(false);
-        var registry = Build(new FakeProvider(StaffKey), new FakeProvider("party.person"));
+        _currentUser.HasPermission("person-profiles.view").Returns(false);
+        var registry = Build(new FakeProvider(StaffKey), new FakeProvider("contacts.person"));
 
         var available = registry.GetAvailableTypes();
 
@@ -569,11 +569,11 @@ public class EntityLookupRegistryTests
     public void Available_types_exclude_those_with_no_live_provider()
     {
         _entityTypes.Register(
-            "party.person",
-            "PartyKernel",
-            "Party Person",
+            "contacts.person",
+            "Contacts",
+            "Contact Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         var registry = Build(new FakeProvider(StaffKey));
@@ -677,16 +677,16 @@ public class EntityLookupRegistryTests
         // composed into this host. Reporting NotFound would tell an operator the record was deleted
         // and send them looking for a data problem that does not exist.
         _entityTypes.Register(
-            "party.person",
-            "PartyKernel",
-            "Party Person",
+            "contacts.person",
+            "Contacts",
+            "Contact Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         var registry = Build(new FakeProvider(StaffKey));
 
-        var result = await registry.ResolveAsync("party.person", Guid.NewGuid(), default);
+        var result = await registry.ResolveAsync("contacts.person", Guid.NewGuid(), default);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ModuleDependencyUnavailable);

@@ -1,7 +1,7 @@
 # Core Blueprint
 
 ## System Overview
-Shared platform kernel for `SCRIPE-Backend` (`net10.0`), providing clean-architecture domain primitives, multi-database Row-Level Security (RLS) contracts and Supavisor-safe enforcement interceptors, cross-module contracts (`ISportsCoreContract`, `IFinanceContract`, `IStaffReader`, `IOperationalScopeAccessResolver`, `ISequenceGenerator`, `INotificationService`, `IQrCodeGenerator`), AstraFlow CQRS behaviors, multi-DB EF Core abstractions, and shared infrastructure services.
+Shared platform kernel for `SCRIPE-Backend` (`net10.0`), providing clean-architecture domain primitives, multi-database Row-Level Security (RLS) contracts and Supavisor-safe enforcement interceptors, cross-module contracts (`ISportsCoreContract`, `IFinanceContract`, `IContactReader`, `IContactsContract`, `ICrmContactDirectoryReadService`, `ICrmContactDirectoryWriteFacade`, `IStaffReader`, `IOperationalScopeAccessResolver`, `ISequenceGenerator`, `INotificationService`, `IQrCodeGenerator`), AstraFlow CQRS behaviors, multi-DB EF Core abstractions, and shared infrastructure services.
 
 ## Subdirectories & System Boundaries
 - **Core.Domain**: [./Core.Domain/EGM.md](./Core.Domain/EGM.md) - Zero-dependency domain primitives (`AuditableEntity<TId>`, `AgePolicy`, `AuditRedactedAttribute`), RLS classification/elevation/mode enums (`RlsTableTier` with all 10 tiers including `PlatformOnly`, `PlatformGlobalWriteFenced`, `OutboxWriteAppend`; `RlsElevationReason` including `AuditWrite`, `IdentityResolution`; `RlsEnforcementMode`), `TenantIsolationViolationException`, shared entities (`CoreSequenceCounter`, `ModuleIdempotencyReceipt`, `NotificationDispatchRecord`), specifications, and events.

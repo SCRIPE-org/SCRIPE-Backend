@@ -4,7 +4,7 @@ using Identity.Application.DTOs.CustomerAccount;
 namespace Identity.Application.CustomerAccounts.Maps;
 
 /// <summary>
-/// Source-generated compile-time mapper for Identity CustomerAccount using AstraFlow 2.4.7 Roslyn generator.
+/// Source-generated compile-time mapper for Identity CustomerAccount using AstraFlow Roslyn generator.
 /// Emits zero-reflection, zero-allocation scalar property assignments.
 /// </summary>
 public static partial class CustomerAccountMaps
@@ -13,7 +13,7 @@ public static partial class CustomerAccountMaps
     /// Maps a flat <see cref="CustomerAccount"/> model to <see cref="CustomerAccountDto"/>.
     /// </summary>
     [AstraGenerateMapping]
-    public static partial CustomerAccountDto ToDto(this CustomerAccount user);
+    public static partial CustomerAccountDto ToDto(this CustomerAccount customerAccount);
 
     /// <summary>
     /// Query mapping helper for in-memory list consumption from domain entities.

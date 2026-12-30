@@ -96,7 +96,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
 
         var handler = new UpsertRoleWorkspaceEntriesCommandHandler(
             roleRepo,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRoleWorkspaceEntryPolicyRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             dataScope,
@@ -198,7 +198,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
                 }
             );
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
             .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(["tenants.view"], StringComparer.OrdinalIgnoreCase));
@@ -207,7 +207,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
         roleRepo
             .GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>())
             .Returns(zeroPermRole);
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-zero").Returns(roleId);
         var dataScope = Substitute.For<IDataScopeService>();
@@ -223,7 +223,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
 
         var handler = new UpsertRoleWorkspaceEntriesCommandHandler(
             roleRepo,
-            adminRepo,
+            userRepo,
             Substitute.For<IRoleWorkspaceEntryPolicyRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             dataScope,
@@ -286,7 +286,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
             var seedDb = new SqlServerIdentityDbContext(
                 options,
                 new DatabaseOptions { Provider = "SqlServer" },
-                FakeCurrentUser.SystemProtectedAdmin()
+                FakeCurrentUser.SystemProtectedUser()
             )
         )
         {
@@ -416,9 +416,9 @@ public sealed class RoleWorkspaceEntryPolicyTests
         caller.Id.Returns(Guid.NewGuid());
         caller.TenantId.Returns(TenantA);
         caller.ClaimTenantId.Returns(TenantA);
-        caller.IsSuperAdmin.Returns(true);
-        caller.IsSystemProtectedAdmin.Returns(true);
-        caller.ImpersonatorAdminId.Returns(impersonatorId);
+        caller.IsSuperUser.Returns(true);
+        caller.IsSystemProtectedUser.Returns(true);
+        caller.ImpersonatorUserId.Returns(impersonatorId);
         caller.HasPermissionForTenant(Arg.Any<string>(), TenantA).Returns(true);
 
         var auditSvc = Substitute.For<IAuditService>();
@@ -441,7 +441,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
             );
             var upsert = new UpsertRoleWorkspaceEntriesCommandHandler(
                 new RoleRepository(db),
-                new AdminRepository(db, caller),
+                new UserRepository(db, caller),
                 new RoleWorkspaceEntryPolicyRepository(db),
                 new IdentityUnitOfWork(db),
                 dataScope,
@@ -492,7 +492,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
             );
             var upsert = new UpsertRoleWorkspaceEntriesCommandHandler(
                 new RoleRepository(db),
-                new AdminRepository(db, caller),
+                new UserRepository(db, caller),
                 new RoleWorkspaceEntryPolicyRepository(db),
                 new IdentityUnitOfWork(db),
                 dataScope,
@@ -527,7 +527,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
             );
             var upsert = new UpsertRoleWorkspaceEntriesCommandHandler(
                 new RoleRepository(db),
-                new AdminRepository(db, caller),
+                new UserRepository(db, caller),
                 new RoleWorkspaceEntryPolicyRepository(db),
                 new IdentityUnitOfWork(db),
                 dataScope,
@@ -551,7 +551,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
 
             var del = new DeleteRoleWorkspaceEntryCommandHandler(
                 new RoleRepository(db),
-                new AdminRepository(db, caller),
+                new UserRepository(db, caller),
                 new WorkspaceRepository(db),
                 new RoleWorkspaceEntryPolicyRepository(db),
                 new IdentityUnitOfWork(db),
@@ -730,7 +730,7 @@ public sealed class RoleWorkspaceEntryPolicyTests
         var stampSvc = Substitute.For<INavigationCacheStampService>();
         var assignCaller = Substitute.For<ICurrentUser>();
         assignCaller.Id.Returns(Guid.NewGuid());
-        assignCaller.IsSystemProtectedAdmin.Returns(true);
+        assignCaller.IsSystemProtectedUser.Returns(true);
         assignCaller.HasPermissionForTenant(Arg.Any<string>(), Arg.Any<Guid?>()).Returns(true);
         assignCaller.HasPermission(Arg.Any<string>()).Returns(true);
 
@@ -759,11 +759,11 @@ public sealed class RoleWorkspaceEntryPolicyTests
             assignCaller,
             Substitute.For<IRoleAuditService>(),
             guardian,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<ICacheService>(),
             CreateLocalizer(),
             reqFields,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             validator,
             Substitute.For<ILogger<AssignPermissionsToRoleCommandHandler>>(),
             auditSvc,

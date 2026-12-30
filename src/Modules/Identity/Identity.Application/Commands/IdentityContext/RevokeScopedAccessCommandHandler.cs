@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Services;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
@@ -22,10 +22,10 @@ public sealed class RevokeScopedAccessCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _userRepository;
     private readonly IDataScopeService? _dataScopeService;
     private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
     private readonly ILogger<RevokeScopedAccessCommandHandler>? _logger;
@@ -38,10 +38,10 @@ public sealed class RevokeScopedAccessCommandHandler
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         IPublisher publisher,
         ILocalizer l,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? userRepository = null,
         IDataScopeService? dataScopeService = null,
         IOperationalScopeCacheStampService? scopeCacheStamp = null,
         ILogger<RevokeScopedAccessCommandHandler>? logger = null
@@ -54,7 +54,7 @@ public sealed class RevokeScopedAccessCommandHandler
         _permissionCache = permissionCache;
         _publisher = publisher;
         _l = l;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _dataScopeService = dataScopeService;
         _scopeCacheStamp = scopeCacheStamp;
         _logger = logger;
@@ -87,17 +87,17 @@ public sealed class RevokeScopedAccessCommandHandler
         }
 
         if (
-            !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
-            && grant.GrantedByAdminId != _currentUser.Id.Value
+            !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
+            && grant.GrantedByUserId != _currentUser.Id.Value
         )
         {
-            if (_adminRepository == null)
+            if (_userRepository == null)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.grantNotFound"]);
             }
 
-            var targetAdmin = await _adminRepository.GetWithRolesAsync(grant.AdminId, ct);
-            if (targetAdmin is null)
+            var targetUser = await _userRepository.GetWithRolesAsync(grant.UserId, ct);
+            if (targetUser is null)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.grantNotFound"]);
             }
@@ -108,14 +108,14 @@ public sealed class RevokeScopedAccessCommandHandler
                     "identity_context.scopes_manage",
                     ct
                 );
-                if (!AdminMutationScopeGuard.CanMutateAccount(targetAdmin, accessibleTenantIds))
+                if (!UserMutationScopeGuard.CanMutateAccount(targetUser, accessibleTenantIds))
                 {
                     return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.grantNotFound"]);
                 }
             }
             else if (
                 !_currentUser.TenantId.HasValue
-                || targetAdmin.TenantId != _currentUser.TenantId
+                || targetUser.TenantId != _currentUser.TenantId
             )
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.grantNotFound"]);
@@ -126,7 +126,7 @@ public sealed class RevokeScopedAccessCommandHandler
         {
             await ScopedAccessFollowUpHelper.ExecuteRevocationFollowUpAsync(
                 grant,
-                grant.RevokedByAdminId ?? _currentUser.Id.Value,
+                grant.RevokedByUserId ?? _currentUser.Id.Value,
                 _permissionCache,
                 _scopeCacheStamp,
                 _publisher,
@@ -135,14 +135,14 @@ public sealed class RevokeScopedAccessCommandHandler
             return Error.Conflict(ErrorCodes.AlreadyExists, _l["identityContext.alreadyRevoked"]);
         }
 
-        var revokedByAdminId = _currentUser.Id.Value;
-        grant.Revoke(revokedByAdminId, DateTime.UtcNow);
+        var revokedByUserId = _currentUser.Id.Value;
+        grant.Revoke(revokedByUserId, DateTime.UtcNow);
         _scopeGrants.Update(grant);
         await _unitOfWork.SaveChangesAsync(ct);
 
         await ScopedAccessFollowUpHelper.ExecuteRevocationFollowUpAsync(
             grant,
-            revokedByAdminId,
+            revokedByUserId,
             _permissionCache,
             _scopeCacheStamp,
             _publisher,

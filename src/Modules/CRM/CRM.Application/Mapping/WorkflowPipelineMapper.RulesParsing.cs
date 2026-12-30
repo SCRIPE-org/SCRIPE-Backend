@@ -55,11 +55,11 @@ public static partial class WorkflowPipelineMapper
                 );
             }
             if (
-                rulesObj.TryGetProperty("requireVerifiedParty", out var rvpProp)
+                rulesObj.TryGetProperty("requireVerifiedContact", out var rvpProp)
                 && rvpProp.ValueKind == JsonValueKind.True
             )
             {
-                ruleSpecs.Add(new WorkflowRuleSpec("ValidateDetails", "validate.verified_party"));
+                ruleSpecs.Add(new WorkflowRuleSpec("ValidateDetails", "validate.verified_contact"));
             }
             if (
                 rulesObj.TryGetProperty("triggerDealConversion", out var tdcProp)

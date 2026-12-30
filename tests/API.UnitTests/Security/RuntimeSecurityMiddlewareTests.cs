@@ -35,7 +35,7 @@ public sealed class RuntimeSecurityMiddlewareTests
     [Fact]
     public async Task PatAuthentication_And_PermissionAuthorization_ShouldDenySystemProtectedBypassForScopedPat()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var patId = Guid.NewGuid();
 
         var authenticator = Substitute.For<IPersonalAccessTokenAuthenticator>();
@@ -44,7 +44,7 @@ public sealed class RuntimeSecurityMiddlewareTests
             .Returns(
                 new PersonalAccessTokenValidationResult(
                     IsValid: true,
-                    AdminId: adminId,
+                    UserId: userId,
                     PatId: patId,
                     Username: "superadmin",
                     TenantId: null,
@@ -80,20 +80,20 @@ public sealed class RuntimeSecurityMiddlewareTests
         auth.Succeeded.Should().BeTrue();
         ctx.User = auth.Principal!;
 
-        // PermissionCache says adminId IS SystemProtectedAdmin and holds all permissions
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        // PermissionCache says userId IS SystemProtectedUser and holds all permissions
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
-            .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .GetIsSystemProtectedUserAsync(userId, Arg.Any<CancellationToken>())
             .Returns(true);
         permCache
-            .TryGetCachedIsSystemProtectedAdmin(adminId, out Arg.Any<bool>())
+            .TryGetCachedIsSystemProtectedUser(userId, out Arg.Any<bool>())
             .Returns(call =>
             {
                 call[1] = true;
                 return true;
             });
         permCache
-            .GetPermissionsAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPermissionsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new HashSet<string>(
                     ["analytics.read", "tenants.delete"],
@@ -110,7 +110,7 @@ public sealed class RuntimeSecurityMiddlewareTests
             Substitute.For<IIdEncryptionService>(),
             permCache
         );
-        currentUser.IsSystemProtectedAdmin.Should().BeFalse();
+        currentUser.IsSystemProtectedUser.Should().BeFalse();
         currentUser.HasPermission("analytics.read").Should().BeTrue();
         currentUser.HasPermission("tenants.delete").Should().BeFalse();
 
@@ -130,10 +130,10 @@ public sealed class RuntimeSecurityMiddlewareTests
     [Fact]
     public async Task TrustedCidrEnforcementMiddleware_ShouldBlockUntrustedIpAcrossAnyModule_AndSkipApiKeys()
     {
-        var adminId = Guid.NewGuid();
-        var evaluator = Substitute.For<IAdminCidrAllowlistEvaluator>();
+        var userId = Guid.NewGuid();
+        var evaluator = Substitute.For<IUserCidrAllowlistEvaluator>();
         evaluator
-            .EvaluateAsync(adminId, "198.51.100.42", Arg.Any<CancellationToken>())
+            .EvaluateAsync(userId, "198.51.100.42", Arg.Any<CancellationToken>())
             .Returns(
                 (false, "Client IP '198.51.100.42' is not within the configured CIDR allowlist.")
             );
@@ -156,8 +156,9 @@ public sealed class RuntimeSecurityMiddlewareTests
         blockedCtx.User = new ClaimsPrincipal(
             new ClaimsIdentity(
                 [
-                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
-                    new Claim("admin", "true"),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                    new Claim("principal_type", "user"),
+                    new Claim("operational_user", "true"),
                 ],
                 "Bearer"
             )
@@ -172,7 +173,7 @@ public sealed class RuntimeSecurityMiddlewareTests
             new ClaimsIdentity(
                 [
                     new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
-                    new Claim("admin", "true"),
+                    new Claim("operational_user", "true"),
                     new Claim("apiKey", "true"),
                 ],
                 "ApiKeyAuthentication"
@@ -218,7 +219,7 @@ public sealed class RuntimeSecurityMiddlewareTests
 
         var services = new ServiceCollection().BuildServiceProvider();
         var cache = Substitute.For<ICacheService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
             .GetPermissionsAsync(creatorId, Arg.Any<CancellationToken>())
             .Returns(
@@ -288,11 +289,11 @@ public sealed class RuntimeSecurityMiddlewareTests
     }
 
     [Fact]
-    public async Task PlatformTenantIdentityProvidersController_ShouldBePlatformAdminOnly_AndRejectInvalidTenant()
+    public async Task PlatformTenantIdentityProvidersController_ShouldBePlatformUserOnly_AndRejectInvalidTenant()
     {
         var type = typeof(PlatformTenantIdentityProvidersController);
         type.IsSealed.Should().BeTrue();
-        type.GetCustomAttributes(typeof(PlatformAdminOnlyAttribute), inherit: false)
+        type.GetCustomAttributes(typeof(PlatformUserOnlyAttribute), inherit: false)
             .Should()
             .NotBeEmpty();
 

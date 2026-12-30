@@ -66,8 +66,8 @@ public sealed record FieldUsageSnapshot(
 /// WHY THIS IS A SHARED SERVICE AND NOT INLINE IN EACH HANDLER
 /// ----------------------------------------------------------
 /// The usage page and the deletion gate must report the SAME number. If the gate counted differently
-/// from the page that told the admin what they were about to destroy, the refusal message would be a
-/// lie — and the admin's decision to force the delete anyway would be made on a figure nothing
+/// from the page that told the user what they were about to destroy, the refusal message would be a
+/// lie — and the user's decision to force the delete anyway would be made on a figure nothing
 /// produced. One implementation, two callers.
 ///
 /// THE TWO METHODS ARE SEPARATE ON PURPOSE
@@ -82,7 +82,7 @@ public interface IFieldUsageProbe
     /// Counts only what the caller's own tenant scope can see.
     ///
     /// <para>
-    /// Correct for a tenant-owned definition, and correct for a tenant admin asking about a
+    /// Correct for a tenant-owned definition, and correct for a tenant user asking about a
     /// platform-owned one — "how many of MY records use this field" is a legitimate and useful
     /// question, and the answer is marked caller-scoped so it cannot be mistaken for a total.
     /// </para>

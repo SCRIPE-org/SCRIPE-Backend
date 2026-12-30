@@ -8,7 +8,7 @@ namespace Identity.Application.Commands.UserGroup;
 /// <summary>
 /// Bulk delete user groups by IDs.
 /// </summary>
-public sealed record BulkDeleteUserGroupsCommand(List<string> Ids, bool CascadeAdmins = false)
+public sealed record BulkDeleteUserGroupsCommand(List<string> Ids, bool CascadeUsers = false)
     : ICommand<int>,
         IInvalidatesCache,
         IIdempotentCommand
@@ -17,5 +17,5 @@ public sealed record BulkDeleteUserGroupsCommand(List<string> Ids, bool CascadeA
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated by bulk user group deletion.</summary>
-    public string[] CachePrefixesToInvalidate => ["UserGroup:", "Admin:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate => ["UserGroup:", "User:", "AuthorizedNavigation:"];
 }

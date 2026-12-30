@@ -17,7 +17,7 @@ using Npgsql;
 namespace API.IntegrationTests.RowLevelSecurity;
 
 /// <summary>
-/// Live PostgreSQL 18.6 verification covering all 22 SCRIPE DbContexts (377/377 protected physical tables,
+/// Live PostgreSQL 18.6 verification covering all 22 SCRIPE DbContexts (390/390 protected physical tables,
 /// including separate-table owned entities), startup <see cref="RlsRuntimeRoleVerifier"/> fail-closed guards,
 /// and <see cref="RlsVerificationProbe"/> enforcement checks (including detection of Audit-mode downgrades).
 /// </summary>
@@ -33,7 +33,7 @@ public sealed class RlsAllModuleCoverageAndVerifierTests
     }
 
     [RlsPostgreSqlFact]
-    public async Task All22Modules_All377ProtectedTables_HaveEnableForceAnd4Policies_AndHistoryLockedDown()
+    public async Task All22Modules_All390ProtectedTables_HaveEnableForceAnd4Policies_AndHistoryLockedDown()
     {
         var specsByTable = new Dictionary<(string Schema, string Table), RlsEntityPolicySpec>();
 
@@ -53,8 +53,8 @@ public sealed class RlsAllModuleCoverageAndVerifierTests
             }
         }
 
-        // 383 -> 377 after retiring 6 Identity customization tables in SCRIPE-834.
-        specsByTable.Count.Should().Be(377);
+        // 383 -> 377 (SCRIPE-834) -> 390 (+13 HRMS contracting tables).
+        specsByTable.Count.Should().Be(390);
         specsByTable
             .Keys.Select(k => k.Schema)
             .Distinct()

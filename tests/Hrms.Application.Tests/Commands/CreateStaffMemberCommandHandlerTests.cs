@@ -15,9 +15,10 @@ using Entity = Hrms.Domain.Entities.StaffMember;
 public sealed class CreateStaffMemberCommandHandlerTests
 {
     private readonly IStaffMemberRepository _repository = Substitute.For<IStaffMemberRepository>();
+    private readonly IDistributedLock _linkLocks = Substitute.For<IDistributedLock>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
-    private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
+    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly ICustomerAccountReader _customerAccountReader =
         Substitute.For<ICustomerAccountReader>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
@@ -60,11 +61,14 @@ public sealed class CreateStaffMemberCommandHandlerTests
             .GetNextEmployeeCodeAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns("EMP-000001");
 
+        _linkLocks
+            .TryAcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(_ => (IAsyncDisposable?)Substitute.For<IAsyncDisposable>());
         _handler = new CreateStaffMemberCommandHandler(
             _repository,
             _idEncryption,
             _unitOfWork,
-            _adminReader,
+            _userReader,
             _customerAccountReader,
             _branchReader,
             _departmentReader,
@@ -73,7 +77,8 @@ public sealed class CreateStaffMemberCommandHandlerTests
             _l,
             _currentUser,
             _featureChecker,
-            scopeResolver: _scopeResolver
+            scopeResolver: _scopeResolver,
+            linkLocks: _linkLocks
         );
     }
 
@@ -131,40 +136,71 @@ public sealed class CreateStaffMemberCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldAssignIdentityUserId_WhenAdminExistsInCallersTenant()
+    public async Task Handle_RefusesContendedLinkBeforeCheckingOrSavingStaff()
     {
-        // Arrange
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
-        _idEncryption.TryDecrypt("encrypted-admin-id").Returns(adminId);
-        _adminReader
-            .GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
-            .Returns(new AdminSummary(adminId, tenantId, "admin1", "admin1@example.com"));
-
-        Entity? captured = null;
-        await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
-
-        var command = new CreateStaffMemberCommand(
-            "encrypted-admin-id",
-            "Layla",
-            "Haddad",
-            "layla.haddad@academy.eg",
-            JobTitle: "Head Coach",
-            IsActive: true
+        _idEncryption.TryDecrypt("link").Returns(userId);
+        _linkLocks
+            .TryAcquireAsync(
+                $"hrms:staff-link:{tenantId:N}:{userId:N}",
+                Arg.Any<TimeSpan>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((IAsyncDisposable?)null);
+        var result = await _handler.Handle(
+            new CreateStaffMemberCommand(
+                "link",
+                "Test",
+                "User",
+                "test@example.invalid",
+                JobTitle: "Coach",
+                IsActive: true
+            ),
+            default
         );
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 
-        // Act
-        var result = await _handler.Handle(command, CancellationToken.None);
-
-        // Assert
-        result.IsSuccess.Should().BeTrue();
-        captured.Should().NotBeNull();
-        captured!.IdentityUserId.Should().Be(adminId);
-        await _customerAccountReader
-            .DidNotReceiveWithAnyArgs()
-            .GetByIdAsync(default, default, default);
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_StaffLinkLeaseFollowsTransactionOwnership(bool ambient)
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("link").Returns(userId);
+        var handle = Substitute.For<IAsyncDisposable>();
+        _linkLocks
+            .TryAcquireAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(handle);
+        _unitOfWork.HasActiveTransaction.Returns(ambient);
+        _unitOfWork.TryDeferDisposalUntilTransactionEnd(handle).Returns(ambient);
+        _userReader
+            .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "missing"));
+        _customerAccountReader
+            .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "missing"));
+        var result = await _handler.Handle(
+            new CreateStaffMemberCommand(
+                "link",
+                "Test",
+                "User",
+                "test@example.invalid",
+                JobTitle: "Coach",
+                IsActive: true
+            ),
+            default
+        );
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        _unitOfWork.Received(ambient ? 1 : 0).TryDeferDisposalUntilTransactionEnd(handle);
+        await handle.Received(ambient ? 0 : 1).DisposeAsync();
     }
 
     [Fact]
@@ -176,12 +212,19 @@ public sealed class CreateStaffMemberCommandHandlerTests
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
         _idEncryption.TryDecrypt("encrypted-user-id").Returns(userId);
-        _adminReader
+        _userReader
             .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
-            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
+            .Returns(new UserSummary(userId, tenantId, "user1", "admin1@example.com"));
+        _userReader
+            .GetUnambiguousOperationalUserIdsAsync(
+                tenantId,
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(userId)),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(new HashSet<Guid> { userId });
         _customerAccountReader
             .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
-            .Returns(new CustomerAccountSummary(userId, tenantId, "user1", "user1@example.com"));
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "Not found."));
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
@@ -202,6 +245,223 @@ public sealed class CreateStaffMemberCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         captured.Should().NotBeNull();
         captured!.IdentityUserId.Should().Be(userId);
+        await _customerAccountReader
+            .Received(1)
+            .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldAssignIdentityUserId_WhenCustomerAccountExistsInCallersTenant()
+    {
+        // Arrange
+        var tenantId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
+        _idEncryption.TryDecrypt("encrypted-customer-account-id").Returns(customerAccountId);
+        _userReader
+            .GetByIdAsync(tenantId, customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
+        _customerAccountReader
+            .GetByIdAsync(tenantId, customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(new CustomerAccountSummary(customerAccountId, tenantId, "user1", "user1@example.com"));
+
+        Entity? captured = null;
+        await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+
+        var command = new CreateStaffMemberCommand(
+            "encrypted-customer-account-id",
+            "Layla",
+            "Haddad",
+            "layla.haddad@academy.eg",
+            JobTitle: "Head Coach",
+            IsActive: true
+        );
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.IdentityUserId.Should().Be(customerAccountId);
+        await _userReader.Received(1).GetByIdAsync(tenantId, customerAccountId, Arg.Any<CancellationToken>());
+        await _customerAccountReader
+            .Received(1)
+            .GetByIdAsync(tenantId, customerAccountId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectIdentityUserId_WhenBothAccountFamiliesContainSameId()
+    {
+        var tenantId = Guid.NewGuid();
+        var sharedId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("encrypted-shared-id").Returns(sharedId);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+        _userReader
+            .GetByIdAsync(tenantId, sharedId, Arg.Any<CancellationToken>())
+            .Returns(new UserSummary(sharedId, tenantId, "same-id", "user@example.com"));
+        _customerAccountReader
+            .GetByIdAsync(tenantId, sharedId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CustomerAccountSummary(sharedId, tenantId, "same-id", "customer@example.com")
+            );
+
+        var result = await _handler.Handle(
+            new CreateStaffMemberCommand(
+                "encrypted-shared-id",
+                "Layla",
+                "Haddad",
+                "layla.haddad@academy.eg",
+                JobTitle: "Head Coach",
+                IsActive: true
+            ),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _userReader
+            .Received(1)
+            .GetByIdAsync(tenantId, sharedId, Arg.Any<CancellationToken>());
+        await _customerAccountReader
+            .Received(1)
+            .GetByIdAsync(tenantId, sharedId, Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectIdentityUserId_WhenReaderReturnsForeignTenantSummary()
+    {
+        var tenantId = Guid.NewGuid();
+        var foreignTenantId = Guid.NewGuid();
+        var identityUserId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("encrypted-foreign-summary").Returns(identityUserId);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+        _userReader
+            .GetByIdAsync(tenantId, identityUserId, Arg.Any<CancellationToken>())
+            .Returns(
+                new UserSummary(identityUserId, foreignTenantId, "foreign", "foreign@example.com")
+            );
+        _customerAccountReader
+            .GetByIdAsync(tenantId, identityUserId, Arg.Any<CancellationToken>())
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "Not found."));
+
+        var result = await _handler.Handle(
+            new CreateStaffMemberCommand(
+                "encrypted-foreign-summary",
+                "Layla",
+                "Haddad",
+                "layla.haddad@academy.eg",
+                JobTitle: "Head Coach",
+                IsActive: true
+            ),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnConflict_WhenIdentityUserAlreadyHasActiveStaffProfile()
+    {
+        var tenantId = Guid.NewGuid();
+        var identityUserId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("encrypted-user-id").Returns(identityUserId);
+        _userReader
+            .GetByIdAsync(tenantId, identityUserId, Arg.Any<CancellationToken>())
+            .Returns(new UserSummary(identityUserId, tenantId, "user", "user@example.com"));
+        _userReader
+            .GetUnambiguousOperationalUserIdsAsync(
+                tenantId,
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(identityUserId)),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(new HashSet<Guid> { identityUserId });
+        _customerAccountReader
+            .GetByIdAsync(tenantId, identityUserId, Arg.Any<CancellationToken>())
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "Not found."));
+        _repository
+            .ExistsByIdentityUserIdAsync(
+                tenantId,
+                identityUserId,
+                null,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
+        var result = await _handler.Handle(
+            new CreateStaffMemberCommand(
+                "encrypted-user-id",
+                "Layla",
+                "Haddad",
+                "layla.haddad@academy.eg",
+                JobTitle: "Head Coach",
+                IsActive: true
+            ),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+        await _repository
+            .Received(1)
+            .ExistsByIdentityUserIdAsync(
+                tenantId,
+                identityUserId,
+                null,
+                Arg.Any<CancellationToken>()
+            );
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRejectIdentityUserId_WhenUserIsNotOperationallyEligible()
+    {
+        var tenantId = Guid.NewGuid();
+        var identityUserId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _idEncryption.TryDecrypt("encrypted-inactive-user").Returns(identityUserId);
+        _l.NotFound(Arg.Any<string>()).Returns("Not found");
+        _userReader
+            .GetByIdAsync(tenantId, identityUserId, Arg.Any<CancellationToken>())
+            .Returns(new UserSummary(identityUserId, tenantId, "inactive", "inactive@example.com"));
+        _userReader
+            .GetUnambiguousOperationalUserIdsAsync(
+                tenantId,
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(identityUserId)),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(new HashSet<Guid>());
+        _customerAccountReader
+            .GetByIdAsync(tenantId, identityUserId, Arg.Any<CancellationToken>())
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "Not found."));
+
+        var result = await _handler.Handle(
+            new CreateStaffMemberCommand(
+                "encrypted-inactive-user",
+                "Layla",
+                "Haddad",
+                "layla.haddad@academy.eg",
+                JobTitle: "Head Coach",
+                IsActive: true
+            ),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await _customerAccountReader
+            .Received(1)
+            .GetByIdAsync(tenantId, identityUserId, Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -212,9 +472,9 @@ public sealed class CreateStaffMemberCommandHandlerTests
         var foreignId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("encrypted-foreign-id").Returns(foreignId);
-        _adminReader
+        _userReader
             .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
-            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _customerAccountReader
             .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
@@ -261,7 +521,7 @@ public sealed class CreateStaffMemberCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _userReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _customerAccountReader
             .DidNotReceiveWithAnyArgs()
             .GetByIdAsync(default, default, default);
@@ -291,7 +551,7 @@ public sealed class CreateStaffMemberCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _userReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _customerAccountReader
             .DidNotReceiveWithAnyArgs()
             .GetByIdAsync(default, default, default);
@@ -539,7 +799,7 @@ public sealed class CreateStaffMemberCommandHandlerTests
             _repository,
             _idEncryption,
             _unitOfWork,
-            _adminReader,
+            _userReader,
             _customerAccountReader,
             _branchReader,
             _departmentReader,

@@ -111,7 +111,7 @@ public sealed class CreateCustomFieldKeyGateTests
             .Returns((CustomFieldTenantEncryptionKey?)null);
 
         var request = new CreateCustomFieldCommand(
-            "party.person",
+            "contacts.person",
             "ssn",
             "SSN",
             null,
@@ -159,7 +159,7 @@ public sealed class CreateCustomFieldKeyGateTests
         _tenantKeys.GetByTenantIdAsync(tenantId, Arg.Any<CancellationToken>()).Returns(activeKey);
 
         var request = new CreateCustomFieldCommand(
-            "party.person",
+            "contacts.person",
             "ssn",
             "SSN",
             null,

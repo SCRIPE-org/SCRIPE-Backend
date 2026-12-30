@@ -28,7 +28,7 @@ namespace Marketplace.Application.Tests;
 ///
 /// All three candidates are mandatory (non-nullable) positional fields with no
 /// <c>!= null</c> guard in the handler -- there is no patch-safe "omit this field" shape to test
-/// here, unlike <c>UpdateAdminCommand.Email</c> or <c>UpdatePartyOrganizationCommand.TaxId</c>
+/// here, unlike <c>UpdateUserCommand.Email</c> or <c>UpdateContactOrganizationCommand.TaxId</c>
 /// elsewhere in this rollout.
 /// </summary>
 public sealed class UpdateDeveloperProfileFieldRestrictionTests
@@ -70,7 +70,9 @@ public sealed class UpdateDeveloperProfileFieldRestrictionTests
         };
         _repository.GetByIdAsync(_profileId, Arg.Any<CancellationToken>()).Returns(_profile);
 
-        _handler = new UpdateDeveloperProfileCommandHandler(_repository, _unitOfWork);
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.TenantId.Returns(_profile.TenantId);
+        _handler = new UpdateDeveloperProfileCommandHandler(_repository, currentUser, _unitOfWork);
 
         _behavior = new FieldRestrictionEnforcementBehavior<
             UpdateDeveloperProfileCommand,
@@ -179,12 +181,12 @@ public sealed class UpdateDeveloperProfileFieldRestrictionTests
     }
 
     // (c) DeveloperName restricted, but the resolver's restriction is keyed on a DIFFERENT
-    // resource ("admins", not this handler's "developerprofile") -> passes through unaffected,
+    // resource ("users", not this handler's "developerprofile") -> passes through unaffected,
     // proving the resource-key scoping actually matters.
     [Fact]
     public async Task Handle_DeveloperNameRestrictedForDifferentResource_PassesThrough()
     {
-        SetRestrictedFields("admins", "DeveloperName");
+        SetRestrictedFields("users", "DeveloperName");
         SetRestrictedFields("developerprofile"); // nothing restricted for this resource
 
         var command = BuildCommand(_profileId, developerName: "New Developer");

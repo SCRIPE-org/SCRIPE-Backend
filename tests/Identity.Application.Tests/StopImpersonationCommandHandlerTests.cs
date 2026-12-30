@@ -3,7 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -12,26 +12,26 @@ namespace Identity.Application.Tests;
 
 public sealed class StopImpersonationCommandHandlerTests
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly IAdminSecurityService _adminSecurityService =
-        Substitute.For<IAdminSecurityService>();
-    private readonly IAdminPermissionCache _permissionCache =
-        Substitute.For<IAdminPermissionCache>();
+    private readonly IUserSecurityService _userSecurityService =
+        Substitute.For<IUserSecurityService>();
+    private readonly IUserPermissionCache _permissionCache =
+        Substitute.For<IUserPermissionCache>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
     private StopImpersonationCommandHandler CreateHandler() =>
         new(
-            _adminRepository,
+            _userRepository,
             _refreshTokenRepository,
             _jwtService,
             _currentUser,
-            _adminSecurityService,
+            _userSecurityService,
             _permissionCache,
             _unitOfWork,
             _auditService,
@@ -39,22 +39,22 @@ public sealed class StopImpersonationCommandHandlerTests
         );
 
     [Fact]
-    public async Task Handle_ShouldRejectAnotherAdminsImpersonationToken()
+    public async Task Handle_ShouldRejectAnotherUsersImpersonationToken()
     {
-        var authenticatedAdminId = Guid.NewGuid();
-        var tokenAdminId = Guid.NewGuid();
+        var authenticatedUserId = Guid.NewGuid();
+        var tokenUserId = Guid.NewGuid();
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = tokenAdminId,
-            ImpersonatorAdminId = Guid.NewGuid(),
+            UserId = tokenUserId,
+            ImpersonatorUserId = Guid.NewGuid(),
             Token = "dummy-refresh-token",
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddHours(1),
         };
 
-        _currentUser.Id.Returns(authenticatedAdminId);
-        _currentUser.IsAdmin.Returns(true);
+        _currentUser.Id.Returns(authenticatedUserId);
+        _currentUser.IsOperationalUser.Returns(true);
         _refreshTokenRepository
             .GetByTokenAsync(token.Token, Arg.Any<CancellationToken>())
             .Returns(token);
@@ -64,7 +64,7 @@ public sealed class StopImpersonationCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.SessionInvalidToken);
-        await _adminRepository.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);
+        await _userRepository.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);
         await _refreshTokenRepository
             .DidNotReceiveWithAnyArgs()
             .TryRevokeAsync(default, default!, default, default);

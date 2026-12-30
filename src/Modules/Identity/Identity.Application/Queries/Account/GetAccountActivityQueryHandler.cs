@@ -45,7 +45,7 @@ public sealed class GetAccountActivityQueryHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         var page = Math.Max(1, request.Page);
@@ -56,7 +56,7 @@ public sealed class GetAccountActivityQueryHandler
 
         var paged = string.IsNullOrWhiteSpace(request.Outcome)
             ? await _auditLogRepository.GetSecurityEventsForUserPagedAsync(
-                adminId,
+                userId,
                 page,
                 pageSize,
                 request.Search,
@@ -66,7 +66,7 @@ public sealed class GetAccountActivityQueryHandler
                 ct
             )
             : await _auditLogRepository.GetSecurityEventsForUserPagedAsync(
-                adminId,
+                userId,
                 page,
                 pageSize,
                 request.Search,
@@ -86,7 +86,7 @@ public sealed class GetAccountActivityQueryHandler
         {
             items = (
                 await _auditLogRepository.GetSecurityEventsForUserAsync(
-                    adminId,
+                    userId,
                     page: page,
                     pageSize: pageSize,
                     search: request.Search,

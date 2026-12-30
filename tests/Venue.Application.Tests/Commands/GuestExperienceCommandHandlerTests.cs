@@ -37,7 +37,7 @@ public sealed class GuestExperienceCommandHandlerTests
         Substitute.For<IFacilityRepository>();
     private readonly IVenueProfileRepository _venueProfileRepository =
         Substitute.For<IVenueProfileRepository>();
-    private readonly IPartyReader _partyReader = Substitute.For<IPartyReader>();
+    private readonly IContactReader _contactReader = Substitute.For<IContactReader>();
     private readonly IFinanceReservationSummaryReader _financeReader =
         Substitute.For<IFinanceReservationSummaryReader>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
@@ -90,6 +90,9 @@ public sealed class GuestExperienceCommandHandlerTests
             .Returns(callInfo => callInfo.Arg<Guid>().ToString("N"));
 
         _featureChecker
+            .IsEnabledAsync(_tenantId, "Venue.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
             .IsEnabledAsync(
                 _tenantId,
                 "Venue.GuestExperience.Enabled",
@@ -124,9 +127,9 @@ public sealed class GuestExperienceCommandHandlerTests
             RequestedStartUtc = DateTime.UtcNow.AddHours(2),
             RequestedEndUtc = DateTime.UtcNow.AddHours(3),
             CreatedAt = DateTime.UtcNow.AddDays(-1),
-            CustomerPartyId = Guid.NewGuid(),
-            BookerPartyId = Guid.NewGuid(),
-            PayerPartyId = Guid.NewGuid(),
+            CustomerContactId = Guid.NewGuid(),
+            BookerContactId = Guid.NewGuid(),
+            PayerContactId = Guid.NewGuid(),
         };
 
         foreach (
@@ -288,9 +291,9 @@ public sealed class GuestExperienceCommandHandlerTests
                     )
                 )
             );
-        _partyReader
+        _contactReader
             .GetByIdAsync(_tenantId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(Guid.NewGuid(), _tenantId, "John Doe")));
+            .Returns(Result.Success(new ContactSummary(Guid.NewGuid(), _tenantId, "John Doe")));
 
         var logger = Substitute.For<ILogger<ExchangeGuestSessionCommandHandler>>();
         var handler = new ExchangeGuestSessionCommandHandler(
@@ -300,7 +303,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _profileReader,
             _facilityRepository,
             _venueProfileRepository,
-            _partyReader,
+            _contactReader,
             _financeReader,
             _featureChecker,
             _sessionService,
@@ -342,7 +345,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _profileReader,
             _facilityRepository,
             _venueProfileRepository,
-            _partyReader,
+            _contactReader,
             _financeReader,
             _featureChecker,
             _sessionService,
@@ -376,7 +379,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _profileReader,
             _facilityRepository,
             _venueProfileRepository,
-            _partyReader,
+            _contactReader,
             _financeReader,
             _featureChecker,
             _sessionService,
@@ -456,7 +459,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _profileReader,
             _facilityRepository,
             _venueProfileRepository,
-            _partyReader,
+            _contactReader,
             _financeReader,
             _featureChecker,
             _sessionService,
@@ -589,7 +592,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             logger,
-            _l
+            _l,
+            _featureChecker
         );
 
         var command = new CancelGuestReservationCommand(
@@ -710,7 +714,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             Substitute.For<ILogger<CancelGuestReservationCommandHandler>>(),
-            _l
+            _l,
+            _featureChecker
         );
 
         var result = await handler.Handle(
@@ -842,7 +847,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             Substitute.For<ILogger<CancelGuestReservationCommandHandler>>(),
-            _l
+            _l,
+            _featureChecker
         );
 
         var result = await handler.Handle(
@@ -935,7 +941,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             logger,
-            _l
+            _l,
+            _featureChecker
         );
 
         var command = new CancelGuestReservationCommand(
@@ -1025,7 +1032,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             logger,
-            _l
+            _l,
+            _featureChecker
         );
 
         var command = new CancelGuestReservationCommand(
@@ -1173,7 +1181,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _reservationRepository,
             _resourceRepository,
             VenueOperationalScopeGuardTestDouble.Allow(),
-            _partyReader,
+            _contactReader,
             _emailSender,
             currentUser,
             _idEncryption,
@@ -1750,7 +1758,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             logger,
-            _l
+            _l,
+            _featureChecker
         );
 
         var command = new CancelGuestReservationCommand(
@@ -1810,9 +1819,9 @@ public sealed class GuestExperienceCommandHandlerTests
         _venueProfileRepository
             .GetByIdAsync(_venueProfileId, Arg.Any<CancellationToken>())
             .Returns(venueProfile);
-        _partyReader
+        _contactReader
             .GetByIdAsync(_tenantId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(Guid.NewGuid(), _tenantId, "Guest Viewer")));
+            .Returns(Result.Success(new ContactSummary(Guid.NewGuid(), _tenantId, "Guest Viewer")));
         _financeReader
             .GetSummaryByReservationIdAsync(_tenantId, _reservationId, Arg.Any<CancellationToken>())
             .Returns(Result.Success<FinanceReservationSummary?>(null));
@@ -1884,7 +1893,7 @@ public sealed class GuestExperienceCommandHandlerTests
             _profileReader,
             _facilityRepository,
             _venueProfileRepository,
-            _partyReader,
+            _contactReader,
             _financeReader,
             _featureChecker,
             _sessionService,
@@ -1914,10 +1923,11 @@ public sealed class GuestExperienceCommandHandlerTests
             _profileReader,
             _facilityRepository,
             _venueProfileRepository,
-            _partyReader,
-            _financeReader,
+            _contactReader,
             Substitute.For<ILogger<GetGuestReservationViewQueryHandler>>(),
-            _l
+            _l,
+            _financeReader,
+            featureChecker: _featureChecker
         );
 
         var viewResult = await viewHandler.Handle(
@@ -1945,7 +1955,8 @@ public sealed class GuestExperienceCommandHandlerTests
             _quota,
             _unitOfWork,
             Substitute.For<ILogger<CancelGuestReservationCommandHandler>>(),
-            _l
+            _l,
+            _featureChecker
         );
 
         var cancelResult = await cancelHandler.Handle(

@@ -43,14 +43,14 @@ public sealed class PasskeyController : ControllerBase
     public PasskeyController(ISender mediator) => _mediator = mediator;
 
     // ═══════════════════════════════════════════════════════════════════════
-    // Registration (Authenticated admin)
+    // Registration (Authenticated user)
     // ═══════════════════════════════════════════════════════════════════════
 
     /// <summary>
     /// Begin passkey registration. Returns options for navigator.credentials.create().
     /// </summary>
     [HttpPost("registration/begin")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(typeof(PasskeyRegistrationOptions), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -72,7 +72,7 @@ public sealed class PasskeyController : ControllerBase
     /// Complete passkey registration. Verifies attestation and stores credential.
     /// </summary>
     [HttpPost("registration/complete")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(typeof(PasskeyRegistrationResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -168,10 +168,10 @@ public sealed class PasskeyController : ControllerBase
 
     /// <summary>
     /// Begin an authenticated Sudo passkey assertion ceremony strictly bound to the
-    /// caller's administrator identity and the <c>sudo</c> ceremony type.
+    /// caller's operator identity and the <c>sudo</c> ceremony type.
     /// </summary>
     [HttpPost("sudo/begin")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("passkey-auth")]
     [ProducesResponseType(typeof(PasskeyAuthenticationOptions), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -191,7 +191,7 @@ public sealed class PasskeyController : ControllerBase
     /// to issue a short-lived sudo mode authorization ticket.
     /// </summary>
     [HttpPost("sudo-verify")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("passkey-auth")]
     [ProducesResponseType(typeof(SudoVerifyResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -222,14 +222,14 @@ public sealed class PasskeyController : ControllerBase
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // Management (Authenticated admin)
+    // Management (Authenticated user)
     // ═══════════════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// List all passkeys for the authenticated admin.
+    /// List all passkeys for the authenticated user.
     /// </summary>
     [HttpGet]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(IReadOnlyList<PasskeyListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ListPasskeys(CancellationToken ct)
@@ -246,7 +246,7 @@ public sealed class PasskeyController : ControllerBase
     /// Remove a passkey.
     /// </summary>
     [HttpDelete("{id}")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -267,7 +267,7 @@ public sealed class PasskeyController : ControllerBase
     /// Rename a passkey.
     /// </summary>
     [HttpPatch("{id}/name")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]

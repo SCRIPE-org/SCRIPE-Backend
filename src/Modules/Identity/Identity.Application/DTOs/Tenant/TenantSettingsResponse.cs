@@ -15,8 +15,8 @@ public record TenantSettingsResponse
     public VenueOperatorScopeMode OperationalScopeMode => VenueOperatorScopeMode;
 
     // Quota settings
-    /// <summary>Gets the maximum administrator count allowed for the tenant (-1 for unlimited).</summary>
-    public int MaxAdmins { get; init; } = -1;
+    /// <summary>Gets the maximum operator count allowed for the tenant (-1 for unlimited).</summary>
+    public int MaxUsers { get; init; } = -1;
 
     /// <summary>Gets the maximum custom role count allowed for the tenant (-1 for unlimited).</summary>
     public int MaxRoles { get; init; } = -1;
@@ -98,14 +98,29 @@ public record TenantSettingsResponse
     /// <summary>Gets the serialized dashboard theme tokens JSON payload.</summary>
     public string? DashboardThemeJson { get; init; }
 
+    /// <summary>Gets the typed tenant default UI theme mode ("light", "dark", or "system").</summary>
+    public string? DefaultThemeMode { get; init; }
+
+    /// <summary>Gets the typed tenant default interface language code ("en" or "ar").</summary>
+    public string? DefaultLanguage { get; init; }
+
+    /// <summary>Gets a value indicating whether the navigation sidebar defaults to collapsed for the tenant.</summary>
+    public bool DefaultSidebarCollapsed { get; init; }
+
     /// <summary>Gets the JSON list of allowed login layouts for the tenant.</summary>
     public string? AllowedLayoutsJson { get; init; }
 
-    /// <summary>Gets a value indicating whether administrators may customize their personal UI theme.</summary>
-    public bool AllowAdminThemeOverride { get; init; }
+    /// <summary>Gets a value indicating whether operators may customize their personal UI theme.</summary>
+    public bool AllowUserThemeOverride { get; init; }
 
-    /// <summary>Gets the JSON specification of settings administrators are permitted to override.</summary>
-    public string? AllowedAdminSettingsJson { get; init; }
+    /// <summary>Gets the typed policy indicating whether individual users may override tenant display defaults.</summary>
+    public bool AllowUserPreferenceOverride { get; init; }
+
+    /// <summary>Gets the JSON specification of settings operators are permitted to override.</summary>
+    public string? AllowedUserSettingsJson { get; init; }
+
+    /// <summary>Gets the typed JSON path allowlist of personal preferences users are permitted to override.</summary>
+    public string? AllowedUserPreferencePathsJson { get; init; }
 
     /// <summary>Gets the serialized unpublished draft login branding JSON payload.</summary>
     public string? DraftBrandingJson { get; init; }
@@ -141,7 +156,7 @@ public record TenantSettingsResponse
     public bool IsSafeMode { get; init; }
 
     /// <summary>
-    /// Context mode: "my" (tenant admin), "system" (system admin), "tenant" (drilldown)
+    /// Context mode: "my" (tenant user), "system" (system user), "tenant" (drilldown)
     /// </summary>
     public string Mode { get; init; } = "my";
 

@@ -16,7 +16,7 @@ public sealed class BulkDeleteCustomerAccountsCommandHandler
     : IRequestHandler<BulkDeleteCustomerAccountsCommand, Result<int>>
 {
     private readonly ICustomerAccountRepository _customerAccountRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -28,7 +28,7 @@ public sealed class BulkDeleteCustomerAccountsCommandHandler
     /// </summary>
     public BulkDeleteCustomerAccountsCommandHandler(
         ICustomerAccountRepository customerAccountRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         ITenantRepository tenantRepository,
         ICurrentUser currentUser,
         ILocalizer localizer,
@@ -37,7 +37,7 @@ public sealed class BulkDeleteCustomerAccountsCommandHandler
     )
     {
         _customerAccountRepository = customerAccountRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _tenantRepository = tenantRepository;
         _currentUser = currentUser;
         _l = localizer;
@@ -46,14 +46,14 @@ public sealed class BulkDeleteCustomerAccountsCommandHandler
     }
 
     /// <summary>
-    /// Handles the bulk delete users operation.
+    /// Deletes the selected customer accounts.
     /// </summary>
     public async Task<Result<int>> Handle(
         BulkDeleteCustomerAccountsCommand request,
         CancellationToken ct
     )
     {
-        // 1. Get Current Admin ID
+        // 1. Get Current User ID
         if (_currentUser.Id == null)
             return Result.Failure<int>(
                 Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"])
@@ -77,17 +77,17 @@ public sealed class BulkDeleteCustomerAccountsCommandHandler
         if (request.Ids is not null && !request.Ids.Any())
             return 0;
 
-        var adminId = _currentUser.Id.Value;
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
+        var userId = _currentUser.Id.Value;
+        var user = await _userRepository.GetWithRolesAsync(userId, ct);
 
-        if (admin == null || admin.IsDeleted || !admin.IsActive)
+        if (user == null || user.IsDeleted || !user.IsActive)
             return Result.Failure<int>(
-                Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"))
+                Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"))
             );
 
         // 2. Check Permissions / Scoping
         IEnumerable<Guid>? allowedTenantIds = null;
-        var isProtected = AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser);
+        var isProtected = AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser);
 
         if (_dataScopeService != null)
         {
@@ -108,12 +108,12 @@ public sealed class BulkDeleteCustomerAccountsCommandHandler
         }
         else
         {
-            var isGlobal = isProtected && admin.AdminRoles.Any(ar => ar.TenantId == null);
+            var isGlobal = isProtected && user.UserRoles.Any(ar => ar.TenantId == null);
 
             if (!isGlobal)
             {
-                var explicitlyAssignedTenantIds = admin
-                    .AdminRoles.Where(ar => ar.TenantId.HasValue)
+                var explicitlyAssignedTenantIds = user
+                    .UserRoles.Where(ar => ar.TenantId.HasValue)
                     .Select(ar => ar.TenantId!.Value)
                     .Distinct()
                     .ToList();

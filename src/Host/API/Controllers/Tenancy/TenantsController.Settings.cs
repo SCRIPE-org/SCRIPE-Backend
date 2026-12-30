@@ -46,7 +46,7 @@ public sealed partial class TenantsController
     {
         var command = new UpdateTenantSettingsCommand(
             id,
-            request.MaxAdmins,
+            request.MaxUsers,
             request.MaxRoles,
             request.MaxSubTenants,
             request.PasswordMinLength,
@@ -74,8 +74,8 @@ public sealed partial class TenantsController
             request.LoginBrandingJson,
             request.DashboardThemeJson,
             AllowedLayoutsJson: null,
-            request.AllowAdminThemeOverride,
-            request.AllowedAdminSettingsJson,
+            request.AllowUserThemeOverride,
+            request.AllowedUserSettingsJson,
             request.DraftBrandingJson,
             request.LoginTextOverridesJson,
             request.CustomFeaturesJson,
@@ -88,7 +88,12 @@ public sealed partial class TenantsController
             CheckBreachedPasswords: request.CheckBreachedPasswords,
             AuthenticationMode: request.AuthenticationMode,
             AllowOwnerBreakGlassLocalLogin: request.AllowOwnerBreakGlassLocalLogin,
-            DraftDashboardThemeJson: null
+            DraftDashboardThemeJson: null,
+            DefaultThemeMode: request.DefaultThemeMode,
+            DefaultLanguage: request.DefaultLanguage,
+            DefaultSidebarCollapsed: request.DefaultSidebarCollapsed,
+            AllowUserPreferenceOverride: request.AllowUserPreferenceOverride,
+            AllowedUserPreferencePathsJson: request.AllowedUserPreferencePathsJson
         )
         {
             RowVersion = request.RowVersion,

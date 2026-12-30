@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Domain.Interfaces;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using DomainUser = Identity.Domain.Entities.User;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 
 namespace Identity.Application.Services;
@@ -118,11 +118,11 @@ public static partial class ExternalProviderTenantPolicy
     }
 
     /// <summary>
-    /// Filters administrator candidates to active, activated, non-deleted accounts belonging to healthy
+    /// Filters operator candidates to active, activated, non-deleted accounts belonging to healthy
     /// workspaces allowed to use <paramref name="providerTenantId"/> (and unshadowed <paramref name="providerSlug"/>).
     /// </summary>
-    public static async Task<List<AdminEntity>> FilterAllowedAdminsAsync(
-        IEnumerable<AdminEntity> admins,
+    public static async Task<List<DomainUser>> FilterAllowedUsersAsync(
+        IEnumerable<DomainUser> users,
         Guid? providerTenantId,
         Guid? targetTenantId,
         ITenantRepository? tenantRepository,
@@ -131,15 +131,15 @@ public static partial class ExternalProviderTenantPolicy
         IIdentityProviderRepository? idpRepository = null
     )
     {
-        var allowed = new List<AdminEntity>();
-        foreach (var admin in admins)
+        var allowed = new List<DomainUser>();
+        foreach (var user in users)
         {
             if (
-                !admin.IsActive
-                || !admin.IsAccountActivated
-                || admin.IsDeleted
-                || (targetTenantId.HasValue && admin.TenantId != targetTenantId.Value)
-                || !IsTenantHealthy(admin.Tenant)
+                !user.IsActive
+                || !user.IsAccountActivated
+                || user.IsDeleted
+                || (targetTenantId.HasValue && user.TenantId != targetTenantId.Value)
+                || !IsTenantHealthy(user.Tenant)
             )
             {
                 continue;
@@ -148,8 +148,8 @@ public static partial class ExternalProviderTenantPolicy
             if (
                 await IsProviderAllowedForPrincipalAsync(
                     providerTenantId,
-                    admin.TenantId,
-                    admin.Tenant,
+                    user.TenantId,
+                    user.Tenant,
                     tenantRepository,
                     ct,
                     providerSlug,
@@ -157,7 +157,7 @@ public static partial class ExternalProviderTenantPolicy
                 )
             )
             {
-                allowed.Add(admin);
+                allowed.Add(user);
             }
         }
 
@@ -176,7 +176,8 @@ public static partial class ExternalProviderTenantPolicy
         if (!tenantId.HasValue || tenantRepository is null)
             return null;
 
-        var fetched = await tenantRepository.GetByIdWithSettingsAsync(tenantId.Value, ct)
+        var fetched =
+            await tenantRepository.GetByIdWithSettingsAsync(tenantId.Value, ct)
             ?? await tenantRepository.GetByIdAsync(tenantId.Value, ct);
         return fetched?.Code;
     }

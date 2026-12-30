@@ -56,9 +56,9 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(userId ?? Guid.NewGuid());
         user.TenantId.Returns(tenantId);
-        user.IsAdmin.Returns(true);
+        user.IsOperationalUser.Returns(true);
         user.IsAuthenticated.Returns(true);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.CanAccessTenant(tenantId).Returns(true);
         user.PermissionScopes.Returns(permissionScopes ?? new Dictionary<string, string>());
 
@@ -235,8 +235,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var missingActorId = Substitute.For<ICurrentUser>();
         missingActorId.Id.Returns((Guid?)null);
         missingActorId.TenantId.Returns(TenantA);
-        missingActorId.IsAdmin.Returns(true);
-        missingActorId.IsSystemProtectedAdmin.Returns(false);
+        missingActorId.IsOperationalUser.Returns(true);
+        missingActorId.IsSystemProtectedUser.Returns(false);
         missingActorId.HasPermission(SessionAccessPolicy.View).Returns(true);
         missingActorId.HasPermission(SessionAccessPolicy.ViewAll).Returns(true);
 
@@ -496,7 +496,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
             dataExchangeAthleteRepo,
             Substitute.For<IAcademyUnitOfWork>(),
             Substitute.For<IAthleteNumberGenerator>(),
-            Substitute.For<IPartyKernelContract>(),
+            Substitute.For<IContactsContract>(),
             Substitute.For<ISportsCoreContract>(),
             Substitute.For<IFeatureChecker>(),
             unprivilegedUser,
@@ -518,7 +518,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
             dataExchangeAthleteRepo,
             Substitute.For<IAcademyUnitOfWork>(),
             Substitute.For<IAthleteNumberGenerator>(),
-            Substitute.For<IPartyKernelContract>(),
+            Substitute.For<IContactsContract>(),
             Substitute.For<ISportsCoreContract>(),
             Substitute.For<IFeatureChecker>(),
             overrideUser,
@@ -874,7 +874,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
         branchAAthlete.FirstNameEn = "Tariq";
         branchAAthlete.LastNameEn = "Al-Harbi";
         branchAAthlete.PhoneNumber = "+966555987654";
-        branchAAthlete.GuardianPartyId = Guid.NewGuid();
+        branchAAthlete.GuardianContactId = Guid.NewGuid();
         branchAAthlete.GuardianName = "Faisal Al-Harbi";
         branchAAthlete.GuardianPhone = "+966555123456";
         branchAAthlete.EmergencyContactName = "Nadia Al-Harbi";
@@ -885,7 +885,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var branchBAthlete = NewAthlete(Guid.NewGuid(), TenantA, primaryBranchId: BranchB);
         branchBAthlete.FirstNameEn = "Tariq";
         branchBAthlete.LastNameEn = "BranchB";
-        branchBAthlete.GuardianPartyId = Guid.NewGuid();
+        branchBAthlete.GuardianContactId = Guid.NewGuid();
         branchBAthlete.GuardianName = "BranchB Guardian";
         branchBAthlete.GuardianPhone = "+966555123456";
 
@@ -1162,7 +1162,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
             athleteRepo,
             Substitute.For<IAcademyUnitOfWork>(),
             Substitute.For<ISportsCoreContract>(),
-            Substitute.For<IPartyKernelContract>(),
+            Substitute.For<IContactsContract>(),
             Substitute.For<IAthleteNumberGenerator>(),
             user,
             featureChecker,
@@ -1420,7 +1420,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
             permissions: new[]
             {
                 "compliance.dsr.view",
-                "party.people.manage-pii",
+                "contact.people.manage-pii",
                 "academy-athletes.view",
             }
         );
@@ -1433,7 +1433,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
         phantomView
             .NationalId.Should()
             .BeNull(
-                "Dotted compliance.dsr.view and party.people.manage-pii must NOT unlock NationalId"
+                "Dotted compliance.dsr.view and contact.people.manage-pii must NOT unlock NationalId"
             );
         phantomView.GuardianPhone.Should().BeNull();
         phantomView.EmergencyContactName.Should().BeNull();
@@ -1441,7 +1441,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
 
         var noAuditOverrideFailClosed = await YouthSafeguardingPolicy.SanitizeForUserAsync(
             athlete,
-            CreatePlatformAdminUser(TenantA),
+            CreatePlatformUser(TenantA),
             TenantA,
             auditService: null,
             hasAuditedPlatformOverride: true
@@ -1453,17 +1453,17 @@ public sealed class AcademyBranchAndFlsHardeningTests
         noAuditOverrideFailClosed.EmergencyContactPhone.Should().BeNull();
 
         var auditService = Substitute.For<IAuditService>();
-        var adminOverrideDenied = await YouthSafeguardingPolicy.SanitizeForUserAsync(
+        var userOverrideDenied = await YouthSafeguardingPolicy.SanitizeForUserAsync(
             athlete,
             legacyPhantomUser,
             TenantA,
             auditService,
             hasAuditedPlatformOverride: true
         );
-        adminOverrideDenied
+        userOverrideDenied
             .NationalId.Should()
             .BeNull(
-                "Tenant backoffice admin without IsSystemProtectedAdmin must not trigger platform override"
+                "Tenant backoffice operationalUser without IsSystemProtectedUser must not trigger platform override"
             );
         await auditService
             .DidNotReceive()
@@ -1475,7 +1475,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
 
         var auditedOverrideSuccess = await YouthSafeguardingPolicy.SanitizeForUserAsync(
             athlete,
-            CreatePlatformAdminUser(TenantA),
+            CreatePlatformUser(TenantA),
             TenantA,
             auditService,
             hasAuditedPlatformOverride: true
@@ -1841,7 +1841,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
         await using var db = CreateInMemoryDb();
         var notificationService = Substitute.For<INotificationService>();
         var staffReader = Substitute.For<IPersonnelDirectoryReader>();
-        var adminReader = Substitute.For<IAdminReader>();
+        var userReader = Substitute.For<IUserReader>();
         var logger = Substitute.For<ILogger<SessionLifecycleNotificationService>>();
         var idEncryption = Substitute.For<IIdEncryptionService>();
         var tenantResolver = Substitute.For<ITenantInfoResolver>();
@@ -1851,7 +1851,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
                 db,
                 notificationService,
                 staffReader,
-                adminReader,
+                userReader,
                 logger,
                 null!,
                 tenantResolver
@@ -1862,7 +1862,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
                 db,
                 notificationService,
                 staffReader,
-                adminReader,
+                userReader,
                 logger,
                 idEncryption,
                 null!
@@ -1873,7 +1873,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var suspendedSessionId = Guid.NewGuid();
         var activeSessionId = Guid.NewGuid();
         var groupId = Guid.NewGuid();
-        var adminUserId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
 
         db.TrainingSessions.AddRange(
             new TrainingSession
@@ -1933,8 +1933,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
         idEncryption.Encrypt(groupId).Returns("enc-group-active");
         idEncryption.Encrypt(BranchA).Returns("enc-branch-active");
 
-        adminReader
-            .GetAdminsWithPermissionAsync(
+        userReader
+            .GetUsersWithPermissionAsync(
                 TenantA,
                 "academy-sessions.view",
                 BranchA,
@@ -1943,25 +1943,25 @@ public sealed class AcademyBranchAndFlsHardeningTests
             .Returns(
                 new[]
                 {
-                    new AdminSummary(adminUserId, TenantA, "director", "dir@academy.test", "en"),
+                    new UserSummary(userId, TenantA, "director", "dir@academy.test", "en"),
                 }
             );
-        adminReader
-            .GetAdminsWithPermissionAsync(
+        userReader
+            .GetUsersWithPermissionAsync(
                 TenantB,
                 "academy-sessions.view",
                 BranchB,
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new[] { new AdminSummary(Guid.NewGuid(), TenantB, "bdir", "b@academy.test", "en") }
+                new[] { new UserSummary(Guid.NewGuid(), TenantB, "bdir", "b@academy.test", "en") }
             );
 
         var service = new SessionLifecycleNotificationService(
             db,
             notificationService,
             staffReader,
-            adminReader,
+            userReader,
             logger,
             idEncryption,
             tenantResolver
@@ -1997,7 +1997,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
                 Arg.Any<string>(),
                 NotificationType.Info,
                 NotificationTarget.User,
-                adminUserId,
+                userId,
                 TenantA,
                 NotificationCategory.Activity,
                 "/academy/sessions/enc-session-active",
@@ -2331,19 +2331,19 @@ public sealed class AcademyBranchAndFlsHardeningTests
     }
 
     [Fact]
-    public async Task TenantAdmin_WithOmittedPermissionScopesAndNoCoachAssignments_RetrievesScopedTrainingGroups()
+    public async Task TenantUser_WithOmittedPermissionScopesAndNoCoachAssignments_RetrievesScopedTrainingGroups()
     {
-        var tenantAdminPermissions = AcademyRoleTemplateCatalog.RolePermissions[
-            AcademyRoleTemplateCatalog.TenantAdmin
+        var tenantUserPermissions = AcademyRoleTemplateCatalog.RolePermissions[
+            AcademyRoleTemplateCatalog.TenantUser
         ];
-        var tenantAdmin = CreateBackofficeUser(
+        var tenantUser = CreateBackofficeUser(
             TenantA,
             Guid.NewGuid(),
             new Dictionary<string, string>(),
-            tenantAdminPermissions.ToArray()
+            tenantUserPermissions.ToArray()
         );
 
-        await using var db = CreateInMemoryDb(tenantAdmin);
+        await using var db = CreateInMemoryDb(tenantUser);
         var seasonId = Guid.NewGuid();
         var programId = Guid.NewGuid();
         var offeringAId = Guid.NewGuid();
@@ -2446,13 +2446,13 @@ public sealed class AcademyBranchAndFlsHardeningTests
             new AcademyRepository<ProgramOffering>(db),
             new AcademyRepository<TrainingGroupCoach>(db),
             Substitute.For<IPersonnelDirectoryReader>(),
-            tenantAdmin,
+            tenantUser,
             new AcademyRepository<AcademyProgram>(db),
             new AcademyRepository<AcademySeason>(db),
             scopeResolver,
             new AcademyAssignmentScopeGuard(
                 db,
-                tenantAdmin,
+                tenantUser,
                 Substitute.For<IPersonnelDirectoryReader>()
             )
         );
@@ -2466,7 +2466,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task SessionAttendanceService_WithOmittedOrNullPermissionScopes_AllowsAuthorizedBranchAdminAndDeniesForeignBranch(
+    public async Task SessionAttendanceService_WithOmittedOrNullPermissionScopes_AllowsAuthorizedBranchUserAndDeniesForeignBranch(
         bool useNullScopes
     )
     {
@@ -2742,14 +2742,14 @@ public sealed class AcademyBranchAndFlsHardeningTests
         );
     }
 
-    private static ICurrentUser CreatePlatformAdminUser(Guid tenantId)
+    private static ICurrentUser CreatePlatformUser(Guid tenantId)
     {
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(Guid.NewGuid());
         user.TenantId.Returns(tenantId);
-        user.IsAdmin.Returns(true);
+        user.IsOperationalUser.Returns(true);
         user.IsAuthenticated.Returns(true);
-        user.IsSystemProtectedAdmin.Returns(true);
+        user.IsSystemProtectedUser.Returns(true);
         user.CanAccessTenant(tenantId).Returns(true);
         return user;
     }
@@ -2787,7 +2787,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
         {
             Id = id,
             TenantId = tenantId,
-            PartyId = Guid.NewGuid(),
+            ContactId = Guid.NewGuid(),
             AthleteProfileId = Guid.NewGuid(),
             PrimaryBranchId = primaryBranchId,
             MembershipNumber = $"ATH-{id.ToString("N")[..5]}",

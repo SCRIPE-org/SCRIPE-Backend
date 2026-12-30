@@ -16,7 +16,7 @@ namespace API.Controllers;
 ///
 /// <para>
 /// Same authorization shape as <c>FieldGroupsController</c>: <c>[Authorize]</c> and
-/// <c>[AdminOnly]</c> gate the controller, and each action carries its own permission on the
+/// <c>[OperationalUserOnly]</c> gate the controller, and each action carries its own permission on the
 /// <c>custom-field-option-sets</c> resource. Binding is a permission of its own rather than a reuse
 /// of "update", because rebinding a field can deactivate options that field is currently offering,
 /// which is a different blast radius from renaming a set.
@@ -34,7 +34,7 @@ namespace API.Controllers;
 [BelongsToModule("CustomFields")]
 [API.Filters.Resource("custom-field-option-sets")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class OptionSetsController : ControllerBase
 {
@@ -201,7 +201,7 @@ public class OptionSetsController : ControllerBase
 
     /// <summary>
     /// Publish a Draft version, demoting whatever was Published before it. Fields already bound to an
-    /// earlier version are NOT moved -- they stay pinned until an admin rebinds them.
+    /// earlier version are NOT moved -- they stay pinned until a user rebinds them.
     /// </summary>
     [HttpPost("versions/{versionId}/publish")]
     [PermissionRequired("custom-field-option-sets.publish")]
@@ -225,7 +225,7 @@ public class OptionSetsController : ControllerBase
     /// <para>
     /// Refuses with the offending keys named if any hand-authored option on that field shares a key
     /// with an incoming set item -- a materialised option takes its key verbatim from the item, so the
-    /// admin has to rename their own option first.
+    /// user has to rename their own option first.
     /// </para>
     /// </summary>
     [HttpPost("bindings/{fieldVersionId}")]

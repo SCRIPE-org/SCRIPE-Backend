@@ -8,9 +8,9 @@ namespace Identity.Application.DTOs.Auth;
 /// <param name="TenantCode">Tenant code — used to build /login?_tenant={code} URL.</param>
 /// <param name="TenantName">Display name of the workspace.</param>
 /// <param name="LogoUrl">Logo URL for branding in the workspace picker card.</param>
-/// <param name="IsPlatformAdmin">True if this is the platform super admin workspace (no tenant).</param>
+/// <param name="IsPlatformUser">True if this is the platform super user workspace (no tenant).</param>
 /// <param name="IsActivated">False if account setup is still pending — card shown as disabled with "Setup pending" label.</param>
-/// <param name="IsDisabled">True when the workspace cannot be entered: tenant suspended, tenant cancelled, or admin deactivated. Distinct from IsActivated (which is specifically for pending first-time setup). Card is shown but non-clickable, with DisabledReason as a tooltip/label.</param>
+/// <param name="IsDisabled">True when the workspace cannot be entered: tenant suspended, tenant cancelled, or user deactivated. Distinct from IsActivated (which is specifically for pending first-time setup). Card is shown but non-clickable, with DisabledReason as a tooltip/label.</param>
 /// <param name="DisabledReason">Human-readable reason the workspace is disabled (e.g. "Suspended", "Cancelled", "Account deactivated"). Null when IsDisabled is false.</param>
 /// <param name="IsPasswordVerified">True when the password entered matched this specific workspace's credentials. False = wrong password for this workspace — card shows a lock icon + inline password form so user can unlock without going back.</param>
 /// <param name="IsLocked">True when the account for this workspace is currently locked out (too many failed attempts). Card is fully disabled — user must wait until LockedUntil expires.</param>
@@ -20,7 +20,7 @@ public sealed record WorkspaceChoiceDto(
     string TenantCode,
     string TenantName,
     string? LogoUrl,
-    bool IsPlatformAdmin,
+    bool IsPlatformUser,
     bool IsActivated,
     bool IsDisabled = false,
     string? DisabledReason = null,

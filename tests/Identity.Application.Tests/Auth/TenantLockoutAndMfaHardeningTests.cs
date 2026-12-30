@@ -33,13 +33,12 @@ public sealed class TenantLockoutAndMfaHardeningTests
     private readonly IDistributedCache _cache = new MemoryDistributedCache(
         Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
     );
-    private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
-    private readonly ICustomerAccountRepository _userRepo =
+    private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _customerAccountRepo =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
-    private readonly IAdminPasskeyRepository _passkeyRepo =
-        Substitute.For<IAdminPasskeyRepository>();
+    private readonly IUserPasskeyRepository _passkeyRepo = Substitute.For<IUserPasskeyRepository>();
     private readonly ITenantRepository _tenantRepo = Substitute.For<ITenantRepository>();
     private readonly IPasswordHasher _hasher = Substitute.For<IPasswordHasher>();
     private readonly ITfaService _tfa = Substitute.For<ITfaService>();
@@ -63,12 +62,12 @@ public sealed class TenantLockoutAndMfaHardeningTests
             },
         };
         _currentUser.IsAuthenticated.Returns(true);
-        _currentUser.IsAdmin.Returns(true);
+        _currentUser.IsOperationalUser.Returns(true);
         _currentUser.IsImpersonating.Returns(false);
         _currentUser.GetClaim("jti").Returns("sid-test");
         return new SudoService(
             _cache,
-            _adminRepo,
+            _userRepo,
             _passkeyRepo,
             Substitute.For<IWebAuthnChallengeRepository>(),
             _tenantRepo,
@@ -92,7 +91,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
     [Fact]
     public async Task SudoService_ShouldConsumeBackupCodeOnce_PreventReplay_AndEnforceRecursiveAncestorRequire2FA()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var childTenantId = Guid.NewGuid();
         var parentTenantId = Guid.NewGuid();
         var childTenant = new Tenant
@@ -113,9 +112,9 @@ public sealed class TenantLockoutAndMfaHardeningTests
             .GetByIdAsync(parentTenantId, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
             .Returns(parentTenant);
 
-        var admin = new Admin
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = childTenantId,
             Username = "sudo-adm",
             IsActive = true,
@@ -124,12 +123,12 @@ public sealed class TenantLockoutAndMfaHardeningTests
             TwoFactorSecret = "SECRET",
             BackupCodesJson = "[\"HASH-BAK1\"]",
         };
-        _currentUser.Id.Returns(adminId);
-        _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        _passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
+        _currentUser.Id.Returns(userId);
+        _userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
+        _userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
+        _passkeyRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns([]);
         _tfa.HashBackupCode("BAK-1").Returns("HASH-BAK1");
         _tfa.VerifyCode("SECRET", "654321").Returns(true);
         _tfa.HashCode("654321").Returns("HASH-654321");
@@ -137,33 +136,33 @@ public sealed class TenantLockoutAndMfaHardeningTests
         var sudo = CreateSudo();
 
         var passwordDowngrade = await sudo.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("password", Password: "pw")
         );
         passwordDowngrade.IsFailure.Should().BeTrue();
         passwordDowngrade.Error.Code.Should().Be("Identity.SudoPolicyDowngradeRefused");
 
         var backupOk = await sudo.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("totp", TotpCode: "BAK-1")
         );
         backupOk.IsSuccess.Should().BeTrue();
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
 
         var backupReplay = await sudo.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("totp", TotpCode: "BAK-1")
         );
         backupReplay.IsFailure.Should().BeTrue();
         backupReplay.Error.Code.Should().Be("Identity.SudoVerificationFailed");
 
         var totpFirst = await sudo.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("totp", TotpCode: "654321")
         );
         totpFirst.IsSuccess.Should().BeTrue();
         var totpReplay = await sudo.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("totp", TotpCode: "654321")
         );
         totpReplay.IsFailure.Should().BeTrue();
@@ -180,7 +179,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
         var policySvc = Substitute.For<ISecurityPolicyService>();
         var idEnc = Substitute.For<IIdEncryptionService>();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "2fa-adm",
@@ -198,9 +197,9 @@ public sealed class TenantLockoutAndMfaHardeningTests
                 IsDeleted = false,
             },
         };
-        _adminRepo
+        _userRepo
             .GetByIdentifierForLoginAsync("2fa-adm", tenantId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+            .Returns(operationalUser);
         idEnc.TryDecrypt("enc-t").Returns(tenantId);
         policySvc
             .GetEffectivePolicyAsync(tenantId, Arg.Any<CancellationToken>())
@@ -216,14 +215,14 @@ public sealed class TenantLockoutAndMfaHardeningTests
             );
 
         var handler = new Verify2FACommandHandler(
-            _adminRepo,
+            _userRepo,
             _refreshRepo,
             _hasher,
             jwt,
             _tfa,
             _uow,
-            Substitute.For<IAdminSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserSecurityService>(),
+            Substitute.For<IUserPermissionCache>(),
             _audit,
             Microsoft.Extensions.Options.Options.Create(new SecurityOptions()),
             _l,
@@ -243,8 +242,8 @@ public sealed class TenantLockoutAndMfaHardeningTests
         unactivated.IsFailure.Should().BeTrue();
         unactivated.Error.Code.Should().Be(ErrorCodes.AccountNotActivated);
 
-        admin.IsAccountActivated = true;
-        admin.Tenant.IsDeleted = true;
+        operationalUser.IsAccountActivated = true;
+        operationalUser.Tenant.IsDeleted = true;
         var deletedTenant = await handler.Handle(
             new Verify2FACommand("2fa-adm", "pw", "000000", "enc-t"),
             CancellationToken.None
@@ -252,7 +251,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
         deletedTenant.IsFailure.Should().BeTrue();
         deletedTenant.Error.Code.Should().Be(ErrorCodes.AccountDeactivated);
 
-        admin.Tenant.IsDeleted = false;
+        operationalUser.Tenant.IsDeleted = false;
         _hasher.Verify("pw", "h").Returns(true);
         _tfa.VerifyCode("S", "000000").Returns(false);
 
@@ -261,15 +260,15 @@ public sealed class TenantLockoutAndMfaHardeningTests
             CancellationToken.None
         );
         bad1.IsFailure.Should().BeTrue();
-        admin.FailedLoginAttempts.Should().Be(1);
-        admin.LockoutEnd.Should().BeNull();
+        operationalUser.FailedLoginAttempts.Should().Be(1);
+        operationalUser.LockoutEnd.Should().BeNull();
 
         var bad2 = await handler.Handle(
             new Verify2FACommand("2fa-adm", "pw", "000000", "enc-t"),
             CancellationToken.None
         );
         bad2.IsFailure.Should().BeTrue();
-        admin.LockoutEnd.Should().NotBeNull();
+        operationalUser.LockoutEnd.Should().NotBeNull();
         await _audit
             .Received()
             .LogLoginAttemptAsync(
@@ -290,12 +289,45 @@ public sealed class TenantLockoutAndMfaHardeningTests
     }
 
     [Fact]
-    public async Task UserLogin_ShouldIssuePending2FATicket_EnforceTenantLockout_AndLogLoginAttempts()
+    public async Task CustomerAccountLockoutAuditIdentifiesTheCustomerSubject()
+    {
+        var customerAccount = new CustomerAccount
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            Username = "member1",
+        };
+
+        await AccountLockoutRecordingHelper.RecordCustomerAccountFailureAsync(
+            customerAccount,
+            "Invalid verification code",
+            null,
+            _uow,
+            _audit,
+            fallbackMaxAttempts: 1
+        );
+
+        await _audit
+            .Received(1)
+            .LogSecurityEventAsync(
+                Core.Domain.Entities.AuditEventTypes.AccountLocked,
+                Arg.Is<string>(details =>
+                    details.StartsWith(
+                        "Customer account 'member1' locked",
+                        StringComparison.Ordinal
+                    )
+                ),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Fact]
+    public async Task CustomerAccountLogin_ShouldIssuePending2FATicket_EnforceTenantLockout_AndLogLoginAttempts()
     {
         _l[Arg.Any<string>(), Arg.Any<object[]>()].Returns(c => (string)c[0]);
         _l[Arg.Any<string>()].Returns(c => (string)c[0]);
         var tenantId = Guid.NewGuid();
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             Username = "member1",
@@ -307,7 +339,9 @@ public sealed class TenantLockoutAndMfaHardeningTests
             IsTwoFactorEnabled = true,
             Tenant = new Tenant { Id = tenantId, IsActive = true },
         };
-        _userRepo.GetByUsernameOrEmailAsync("member1", Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepo
+            .GetByUsernameOrEmailAsync("member1", Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
         _hasher.Verify("bad", "uh").Returns(false);
         _hasher.Verify("good", "uh").Returns(true);
 
@@ -327,11 +361,16 @@ public sealed class TenantLockoutAndMfaHardeningTests
 
         var tickets = Substitute.For<ITwoFactorPendingTicketService>();
         tickets
-            .IssueForCustomerAccountAsync(user.Id, "user:login", true, Arg.Any<CancellationToken>())
+            .IssueForCustomerAccountAsync(
+                customerAccount.Id,
+                "customer_account:login",
+                true,
+                Arg.Any<CancellationToken>()
+            )
             .Returns("user-2fa-ticket");
 
         var handler = new CustomerAccountLoginCommandHandler(
-            _userRepo,
+            _customerAccountRepo,
             _refreshRepo,
             _hasher,
             Substitute.For<IJwtService>(),
@@ -369,7 +408,7 @@ public sealed class TenantLockoutAndMfaHardeningTests
         );
         fail1.IsFailure.Should().BeTrue();
         fail2.IsFailure.Should().BeTrue();
-        user.LockoutEnd.Should().NotBeNull();
+        customerAccount.LockoutEnd.Should().NotBeNull();
         await _audit
             .Received()
             .LogLoginAttemptAsync(
@@ -390,13 +429,13 @@ public sealed class TenantLockoutAndMfaHardeningTests
         var activeImpToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = targetId,
-            ImpersonatorAdminId = impersonatorId,
+            UserId = targetId,
+            ImpersonatorUserId = impersonatorId,
             Token = "imp-rt",
             CreatedAt = tokenCreated,
             ExpiresAt = DateTime.UtcNow.AddHours(4),
         };
-        _currentUser.IsAdmin.Returns(true);
+        _currentUser.IsOperationalUser.Returns(true);
         _currentUser.Id.Returns(targetId);
         _refreshRepo
             .GetByTokenAsync("imp-rt", Arg.Any<CancellationToken>())
@@ -411,13 +450,13 @@ public sealed class TenantLockoutAndMfaHardeningTests
             .Returns(true);
 
         _l[Arg.Any<string>()].Returns(c => (string)c[0]);
-        var handler = new Identity.Application.Commands.Admin.StopImpersonationCommandHandler(
-            _adminRepo,
+        var handler = new Identity.Application.Commands.User.StopImpersonationCommandHandler(
+            _userRepo,
             _refreshRepo,
             Substitute.For<IJwtService>(),
             _currentUser,
-            Substitute.For<IAdminSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserSecurityService>(),
+            Substitute.For<IUserPermissionCache>(),
             _uow,
             _audit,
             _l,
@@ -426,13 +465,13 @@ public sealed class TenantLockoutAndMfaHardeningTests
         );
 
         var result = await handler.Handle(
-            new Identity.Application.Commands.Admin.StopImpersonationCommand("imp-rt"),
+            new Identity.Application.Commands.User.StopImpersonationCommand("imp-rt"),
             CancellationToken.None
         );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.SessionRevoked);
-        await _adminRepo
+        await _userRepo
             .DidNotReceive()
             .GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }

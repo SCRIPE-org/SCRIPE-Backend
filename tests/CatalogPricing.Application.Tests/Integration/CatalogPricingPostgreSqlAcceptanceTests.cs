@@ -21,6 +21,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NSubstitute;
 using TestCommon.Authorization;
+using TestCommon.Persistence;
 
 namespace CatalogPricing.Application.Tests.Integration;
 
@@ -602,7 +603,7 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                     seededContext
                 ).GetByOfferingIdAsync(seed.OfferingId);
                 Assert.NotNull(seededQuote);
-                Assert.Equal(seed.PayerPartyId, seededQuote.PartyId);
+                Assert.Equal(seed.PayerContactId, seededQuote.ContactId);
                 Assert.Equal(1, seededQuote.Quantity);
                 Assert.Equal(seed.StartUtc, seededQuote.RequestedStartUtc);
                 Assert.Equal(seed.EndUtc, seededQuote.RequestedEndUtc);
@@ -655,7 +656,7 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
 
                 var changedIntent = seed.Request(normalizedKey) with
                 {
-                    PayerPartyId = Guid.NewGuid(),
+                    PayerContactId = Guid.NewGuid(),
                 };
                 var conflict = await BuildService(replayContext).CapturePendingAsync(changedIntent);
                 Assert.True(conflict.IsFailure);
@@ -789,12 +790,12 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         var ids = Substitute.For<IIdEncryptionService>();
         ids.TryDecrypt("offering").Returns(graph.OfferingId);
         ids.TryDecrypt("resource").Returns(graph.ResourceId);
-        ids.TryDecrypt("party").Returns(graph.PayerPartyId);
+        ids.TryDecrypt("contact").Returns(graph.PayerContactId);
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString("N"));
-        var parties = Substitute.For<IPartyReader>();
-        parties
-            .GetByIdAsync(graph.TenantId, graph.PayerPartyId, Arg.Any<CancellationToken>())
-            .Returns(new PartySummary(graph.PayerPartyId, graph.TenantId, "Synthetic customer"));
+        var contacts = Substitute.For<IContactReader>();
+        contacts
+            .GetByIdAsync(graph.TenantId, graph.PayerContactId, Arg.Any<CancellationToken>())
+            .Returns(new ContactSummary(graph.PayerContactId, graph.TenantId, "Synthetic customer"));
         var resources = Substitute.For<ISchedulableResourceReader>();
         resources
             .GetByIdAsync(graph.TenantId, graph.ResourceId, Arg.Any<CancellationToken>())
@@ -848,7 +849,7 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
             new CatalogPricingUnitOfWork(context),
             currentUser,
             ids,
-            parties,
+            contacts,
             resources,
             new CatalogPricingOperationalScopeGuard(currentUser, profiles, scopeResolver),
             clock,
@@ -903,7 +904,7 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         new(
             "offering",
             "resource",
-            "party",
+            "contact",
             quantity,
             graph.StartUtc,
             graph.EndUtc,
@@ -1136,32 +1137,63 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         return connectionString;
     }
 
-    private static string RequireApprovedSqlServerConnection()
+    private static string RequireApprovedSqlServerConnection() =>
+        RequireSqlServerTarget(Environment.GetEnvironmentVariable(SqlServerConnectionVariable));
+
+    private static string RequireSqlServerTarget(string? connectionString)
     {
-        var connectionString = Environment.GetEnvironmentVariable(SqlServerConnectionVariable);
         if (string.IsNullOrWhiteSpace(connectionString))
             throw new InvalidOperationException(
                 $"Set {SqlServerConnectionVariable} to the approved disposable SQL Server LocalDB database."
             );
 
         var builder = new SqlConnectionStringBuilder(connectionString);
-        if (
-            !builder.DataSource.Contains(
-                "(localdb)\\MSSQLLocalDB",
-                StringComparison.OrdinalIgnoreCase
-            )
-            || !builder.IntegratedSecurity
-            || !string.Equals(
-                builder.InitialCatalog,
-                ApprovedSqlServerDatabase,
-                StringComparison.Ordinal
-            )
-        )
+        var approvedDefault =
+            builder.DataSource.Equals(@"(localdb)\MSSQLLocalDB", StringComparison.OrdinalIgnoreCase)
+            && builder.InitialCatalog == ApprovedSqlServerDatabase
+            && IsolatedLocalDb.UsesLocalAuthentication(builder);
+        if (!approvedDefault && !IsolatedLocalDb.IsMatch(builder, "Catalog"))
             throw new InvalidOperationException(
                 "CatalogPricing acceptance requires the exact approved LocalDB scratch database with integrated security."
             );
 
-        return connectionString;
+        return builder.ConnectionString;
+    }
+
+    [Fact]
+    public void ScratchCatalogMustMatchTheDedicatedInstance()
+    {
+        var suffix = Guid.NewGuid().ToString("N");
+        var target = new SqlConnectionStringBuilder
+        {
+            DataSource = $@"(localdb)\ScripeCatalog_{suffix}",
+            InitialCatalog = $"{ApprovedSqlServerDatabase}_{suffix}",
+            IntegratedSecurity = true,
+        };
+        Assert.Equal(target.ConnectionString, RequireSqlServerTarget(target.ConnectionString));
+        Assert.False(IsolatedLocalDb.IsMatch(target, "Academy"));
+
+        void Reject(Action<SqlConnectionStringBuilder> edit)
+        {
+            var altered = new SqlConnectionStringBuilder(target.ConnectionString);
+            edit(altered);
+            Assert.Throws<InvalidOperationException>(() =>
+                RequireSqlServerTarget(altered.ConnectionString)
+            );
+        }
+
+        Reject(c => c.DataSource = @"remote\(localdb)\MSSQLLocalDB");
+        Reject(c => c.DataSource = @"(localdb)\MSSQLLocalDB");
+        Reject(c => c.InitialCatalog = ApprovedSqlServerDatabase);
+        Reject(c => c.InitialCatalog = $"{ApprovedSqlServerDatabase}_{Guid.NewGuid():N}");
+        Reject(c => c.AttachDBFilename = "other.mdf");
+        Reject(c => c.FailoverPartner = "other");
+        Reject(c => c.IntegratedSecurity = false);
+        Reject(c => c.UserID = "other");
+        target.DataSource = @"(localdb)\MSSQLLocalDB";
+        target.InitialCatalog = ApprovedSqlServerDatabase;
+        Assert.Equal(target.ConnectionString, RequireSqlServerTarget(target.ConnectionString));
+        Reject(c => c.DataSource += "other");
     }
 
     private sealed class FailOnceCatalogItemSaveInterceptor(Guid catalogItemId)
@@ -1224,7 +1256,7 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         public Guid ProfileId { get; } = Guid.NewGuid();
         public Guid FacilityId { get; } = Guid.NewGuid();
         public Guid SiteId { get; } = Guid.NewGuid();
-        public Guid PayerPartyId { get; } = Guid.NewGuid();
+        public Guid PayerContactId { get; } = Guid.NewGuid();
         public DateTime StartUtc { get; } =
             new(DateTime.UtcNow.AddDays(2).Ticks / 10 * 10, DateTimeKind.Utc);
         public DateTime EndUtc => StartUtc.AddHours(1);
@@ -1268,7 +1300,7 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 QuoteNumber = $"Q-{Guid.NewGuid():N}"[..25],
                 OfferingId = OfferingId,
                 SchedulableResourceId = ResourceId,
-                PartyId = PayerPartyId,
+                ContactId = PayerContactId,
                 Quantity = 1,
                 RequestedStartUtc = StartUtc,
                 RequestedEndUtc = EndUtc,
@@ -1298,7 +1330,7 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 QuoteId,
                 ReservationId,
                 ResourceId,
-                PayerPartyId,
+                PayerContactId,
                 1,
                 StartUtc,
                 EndUtc,

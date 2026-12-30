@@ -5,7 +5,7 @@ using WorkspaceEntity = Identity.Domain.Entities.Workspace;
 namespace Identity.Application.Queries.Menu;
 
 /// <summary>
-/// Shared read-only projection helpers for persisted admin workspace pins and virtual default
+/// Shared read-only projection helpers for persisted user workspace pins and virtual default
 /// workspace selection.
 /// </summary>
 internal static class DefaultPinnedWorkspaceSelector
@@ -21,34 +21,34 @@ internal static class DefaultPinnedWorkspaceSelector
             .FirstOrDefault();
 
     internal static async Task<Dictionary<Guid, int>> ResolvePinsAsync(
-        Guid? adminId,
+        Guid? userId,
         Guid? tenantContext,
-        IAdminWorkspacePinRepository pinRepository,
+        IUserWorkspacePinRepository pinRepository,
         CancellationToken ct
     )
     {
-        if (adminId is not Guid freshAdminId)
+        if (userId is not Guid freshUserId)
             return [];
 
-        var snapshot = await pinRepository.GetSnapshotForAdminAsync(
-            freshAdminId,
+        var snapshot = await pinRepository.GetSnapshotForUserAsync(
+            freshUserId,
             tenantContext,
             ct
         );
         if (snapshot is not null)
             return snapshot.ActivePins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
 
-        var pins = (await pinRepository.GetByAdminIdAsync(freshAdminId, tenantContext, ct)) ?? [];
+        var pins = (await pinRepository.GetByUserIdAsync(freshUserId, tenantContext, ct)) ?? [];
         return pins.ToDictionary(p => p.WorkspaceId, p => p.SortOrder);
     }
 
     internal static async Task<WorkspaceEntity?> ResolveVirtualDefaultAsync(
         IMenuAccessEvaluationService? menuEvaluationService,
-        Guid? adminId,
+        Guid? userId,
         Guid? tenantContext,
         Guid? claimTenantId,
-        bool isSuperAdmin,
-        bool isSystemProtectedAdmin,
+        bool isSuperUser,
+        bool isSystemProtectedUser,
         IEnumerable<string>? permissions,
         bool isMembershipContext,
         IWorkspaceRepository workspaceRepository,
@@ -60,17 +60,17 @@ internal static class DefaultPinnedWorkspaceSelector
         var evaluation = menuEvaluationService is not null
             ? await menuEvaluationService.EvaluateForCurrentUserAsync(ct)
             : await MenuAccessEvaluationLoader.LoadAndEvaluateAsync(
-                adminId: adminId,
+                userId: userId,
                 effectiveTenantId: tenantContext,
                 claimTenantId: claimTenantId ?? tenantContext,
-                isSuperAdmin: isSuperAdmin,
-                isSystemProtectedAdmin: isSystemProtectedAdmin,
+                isSuperUser: isSuperUser,
+                isSystemProtectedUser: isSystemProtectedUser,
                 permissions: permissions ?? [],
                 menuItemRepository: menuItemRepository,
                 workspaceRepository: workspaceRepository,
                 featureChecker: featureChecker,
                 roleMenuItemRepository: null,
-                adminRepository: null,
+                userRepository: null,
                 permissionCache: null,
                 evaluator: null,
                 ct: ct,
@@ -89,7 +89,7 @@ internal static class DefaultPinnedWorkspaceSelector
             if (
                 msg.Contains("duplicate", StringComparison.OrdinalIgnoreCase)
                 || msg.Contains("unique", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("IX_AdminWorkspacePins", StringComparison.OrdinalIgnoreCase)
+                || msg.Contains("IX_UserWorkspacePins", StringComparison.OrdinalIgnoreCase)
                 || msg.Contains("UNIQUE constraint", StringComparison.OrdinalIgnoreCase)
                 || msg.Contains("duplicate key", StringComparison.OrdinalIgnoreCase)
             )

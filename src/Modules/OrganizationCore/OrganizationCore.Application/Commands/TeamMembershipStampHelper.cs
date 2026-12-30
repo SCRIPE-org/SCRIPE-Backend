@@ -11,26 +11,26 @@ internal static class TeamMembershipStampHelper
 {
     internal static async Task TryBumpOperationalScopeStampAsync(
         IOperationalScopeCacheStampService? scopeCacheStamp,
-        Guid adminId,
+        Guid userId,
         Guid tenantId,
         ILogger? logger
     )
     {
-        if (scopeCacheStamp is null || adminId == Guid.Empty || tenantId == Guid.Empty)
+        if (scopeCacheStamp is null || userId == Guid.Empty || tenantId == Guid.Empty)
         {
             return;
         }
 
         try
         {
-            await scopeCacheStamp.BumpAsync(adminId, tenantId, CancellationToken.None);
+            await scopeCacheStamp.BumpAsync(userId, tenantId, CancellationToken.None);
         }
         catch (Exception ex)
         {
             logger?.LogWarning(
                 ex,
-                "Transient operational-scope stamp bump failure after TeamMembership commit for Admin {AdminId} in Tenant {TenantId}; durable Outbox replay will reconcile.",
-                adminId,
+                "Transient operational-scope stamp bump failure after TeamMembership commit for User {UserId} in Tenant {TenantId}; durable Outbox replay will reconcile.",
+                userId,
                 tenantId
             );
         }

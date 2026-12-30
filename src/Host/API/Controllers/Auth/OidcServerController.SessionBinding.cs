@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Core.Application.Authorization;
 using global::Identity.Application.Queries.GetOidcIdentity;
 
 namespace API.Controllers;
@@ -21,23 +22,25 @@ public sealed partial class OidcServerController
             return false;
         }
 
-        var userIdRaw = sessionPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        var userIdRaw =
+            sessionPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value
             ?? sessionPrincipal.FindFirst("sub")?.Value;
         if (!Guid.TryParse(userIdRaw, out var sessionUserId))
         {
             return false;
         }
 
-        var sessionIsAdmin = string.Equals(
-            sessionPrincipal.FindFirst("admin")?.Value,
-            "true",
-            StringComparison.OrdinalIgnoreCase
-        );
+        if (
+            !AccountPrincipalTypes.TryReadSessionPrincipal(sessionPrincipal, out var sessionIsOperationalUser)
+        )
+        {
+            return false;
+        }
 
         var identityCheck = await _mediator.Send(new GetOidcIdentityQuery(refreshTokenValue), ct);
         return identityCheck.IsSuccess
             && identityCheck.Value is not null
             && identityCheck.Value.Id == sessionUserId
-            && identityCheck.Value.IsAdmin == sessionIsAdmin;
+            && identityCheck.Value.IsOperationalUser == sessionIsOperationalUser;
     }
 }

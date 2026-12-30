@@ -17,7 +17,7 @@
     "actorRequired": "An authenticated actor is required to record a payment.",
     "invalidId": "One or more supplied identifiers are invalid.",
     "recordNotFound": "Finance record not found.",
-    "partyNotFound": "Customer or payer not found.",
+    "contactNotFound": "Customer or payer not found.",
     "resourceProfileRequired": "A facility resource profile is required for a resource-linked finance record.",
     "currencyInvalid": "Currency must be a three-letter ISO code.",
     "idempotencyKeyInvalid": "A non-empty idempotency key of at most 120 characters is required.",

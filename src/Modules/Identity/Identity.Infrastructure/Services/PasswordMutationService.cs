@@ -22,7 +22,7 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
     private readonly ITenantPasswordValidator _passwordValidator;
     private readonly ISecurityPolicyService _securityPolicyService;
     private readonly IPasswordHistoryRepository _passwordHistoryRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -43,7 +43,7 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
         ITenantPasswordValidator passwordValidator,
         ISecurityPolicyService securityPolicyService,
         IPasswordHistoryRepository passwordHistoryRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         ICustomerAccountRepository customerAccountRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IIdentityUnitOfWork unitOfWork,
@@ -61,7 +61,7 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
         _passwordValidator = passwordValidator;
         _securityPolicyService = securityPolicyService;
         _passwordHistoryRepository = passwordHistoryRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _customerAccountRepository = customerAccountRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _unitOfWork = unitOfWork;
@@ -150,25 +150,25 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
     }
 
     /// <inheritdoc />
-    public async Task<Result<PasswordMutationOutcome>> MutateAdminPasswordAsync(
-        Admin admin,
+    public async Task<Result<PasswordMutationOutcome>> MutateUserPasswordAsync(
+        global::Identity.Domain.Entities.User user,
         string newPassword,
         PasswordMutationOptions options,
         CancellationToken ct = default
     )
     {
-        var guardError = CheckImpersonationAndCurrentPassword(admin.PasswordHash, options);
+        var guardError = CheckImpersonationAndCurrentPassword(user.PasswordHash, options);
         if (guardError is not null)
         {
             return guardError;
         }
 
-        var effectiveTenantId = options.ValidationContext?.TenantId ?? admin.TenantId;
-        var validationContext = BuildAdminValidationContext(admin, options.ValidationContext);
+        var effectiveTenantId = options.ValidationContext?.TenantId ?? user.TenantId;
+        var validationContext = BuildUserValidationContext(user, options.ValidationContext);
         var candidateResult = await ValidatePasswordCandidateAsync(
-            PasswordPrincipalType.Admin,
-            admin.Id,
-            admin.PasswordHash,
+            PasswordPrincipalType.User,
+            user.Id,
+            user.PasswordHash,
             newPassword,
             effectiveTenantId,
             validationContext,
@@ -181,36 +181,36 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
         }
 
         var now = DateTime.UtcNow;
-        var previousHash = admin.PasswordHash;
+        var previousHash = user.PasswordHash;
         var newHash = _passwordHasher.Hash(newPassword);
-        var recipientEmail = admin.Email;
-        var displayName = admin.FirstName ?? admin.Username;
-        var username = admin.Username;
+        var recipientEmail = user.Email;
+        var displayName = user.FirstName ?? user.Username;
+        var username = user.Username;
 
-        admin.PasswordHash = newHash;
-        admin.PasswordLastChanged = now;
+        user.PasswordHash = newHash;
+        user.PasswordLastChanged = now;
         if (options.SetMustChangePassword)
         {
-            admin.MustChangePassword = true;
+            user.MustChangePassword = true;
         }
         else if (options.ClearMustChangePassword)
         {
-            admin.MustChangePassword = false;
+            user.MustChangePassword = false;
         }
 
         if (options.UnlockAccount)
         {
-            admin.FailedLoginAttempts = 0;
-            admin.LockoutEnd = null;
+            user.FailedLoginAttempts = 0;
+            user.LockoutEnd = null;
         }
 
-        _adminRepository.MarkPasswordCredentialsUpdated(admin);
+        _userRepository.MarkPasswordCredentialsUpdated(user);
 
         if (options.RecordHistory)
         {
             await AppendPasswordHistoryAsync(
-                PasswordPrincipalType.Admin,
-                admin.Id,
+                PasswordPrincipalType.User,
+                user.Id,
                 previousHash,
                 newHash,
                 effectiveTenantId,
@@ -220,12 +220,12 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
         }
 
         using var rlsScope = BeginPreAuthScopeIfUnauthenticated(
-            "PasswordMutationService.MutateAdminPasswordAsync"
+            "PasswordMutationService.MutateUserPasswordAsync"
         );
         if (options.RevokeAllSessions)
         {
-            await _refreshTokenRepository.RevokeAllForAdminAsync(
-                admin.Id,
+            await _refreshTokenRepository.RevokeAllForUserAsync(
+                user.Id,
                 ResolveRevocationReason(options),
                 ct
             );
@@ -236,8 +236,8 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
         {
             await _unitOfWork.SaveChangesAsync(ct);
             revocationCutoff = await PublishPasswordChangedSideEffectsAsync(
-                PasswordPrincipalType.Admin,
-                admin.Id,
+                PasswordPrincipalType.User,
+                user.Id,
                 recipientEmail,
                 displayName,
                 username,
@@ -250,8 +250,8 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
         }
 
         return new PasswordMutationOutcome(
-            admin.Id,
-            PasswordPrincipalType.Admin,
+            user.Id,
+            PasswordPrincipalType.User,
             now,
             revocationCutoff
         );

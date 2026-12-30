@@ -6,7 +6,7 @@ using Identity.Application.DTOs.Account;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Account;
 
@@ -17,18 +17,18 @@ namespace Identity.Application.Commands.Account;
 public sealed partial class CreateAccountGovernanceActionCommandHandler
 {
     private async Task<Result<AccountDelegationItemDto>> HandleBreakGlassAsync(
-        AdminEntity caller,
+        DomainUser caller,
         string grantorName,
         CreateAccountGovernanceActionRequest p,
         AccountScopePolicyHelper.CallerCapabilityContext capability,
         CancellationToken ct
     )
     {
-        if (capability.IsPlatformAdmin)
+        if (capability.IsPlatformUser)
         {
             return Error.Forbidden(
                 "Identity.BreakGlassNotApplicable",
-                "Platform Sovereign administrators already hold standing platform authority and cannot trigger self-service Break-Glass elevation."
+                "Platform Sovereign operators already hold standing platform authority and cannot trigger self-service Break-Glass elevation."
             );
         }
 
@@ -59,14 +59,13 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         }
 
         var now = DateTime.UtcNow;
-        var existingDelegations = (
-            await _sovereignRepository.GetDelegationsAsync(caller.Id, caller.TenantId, ct)
-        ) ?? [];
+        var existingDelegations =
+            (await _sovereignRepository.GetDelegationsAsync(caller.Id, caller.TenantId, ct)) ?? [];
 
         if (
             existingDelegations.Any(d =>
                 string.Equals(d.DelegationType, "BreakGlass", StringComparison.OrdinalIgnoreCase)
-                && d.PrincipalAdminId == caller.Id
+                && d.PrincipalUserId == caller.Id
                 && !d.RevokedAtUtc.HasValue
                 && d.ExpiresAtUtc > now
             )
@@ -74,14 +73,14 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         {
             return Error.Conflict(
                 ErrorCodes.OperationConflict,
-                "An active Break-Glass elevation already exists for this administrator."
+                "An active Break-Glass elevation already exists for this operator."
             );
         }
 
         var custodyGrants = existingDelegations
             .Where(d =>
-                d.DelegateAdminId == caller.Id
-                && d.PrincipalAdminId != caller.Id
+                d.DelegateUserId == caller.Id
+                && d.PrincipalUserId != caller.Id
                 && (
                     string.Equals(
                         d.DelegationType,
@@ -102,22 +101,22 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
 
         var hasBreakGlassPermission =
             capability.EffectivePermissions.Contains("identity.break_glass.request")
-            || capability.EffectivePermissions.Contains("admins.break_glass")
+            || capability.EffectivePermissions.Contains("users.break_glass")
             || capability.EffectivePermissions.Contains("account.break_glass");
 
-        var isTenantSuperAdmin = caller.AdminRoles.Any(ar =>
+        var isTenantSuperUser = caller.UserRoles.Any(ar =>
             ar.IsActive
             && !ar.IsDeleted
             && ar.Role is not null
             && !ar.Role.IsDeleted
-            && ar.Role.IsTenantSuperAdmin
+            && ar.Role.IsTenantSuperUser
         );
 
-        if (custodyGrants.Count == 0 && !hasBreakGlassPermission && !isTenantSuperAdmin)
+        if (custodyGrants.Count == 0 && !hasBreakGlassPermission && !isTenantSuperUser)
         {
             return Error.Forbidden(
                 "Identity.BreakGlassIneligible",
-                "Administrator does not hold a Break-Glass eligible role, permission, or active pre-approved Succession Custody policy."
+                "Operator does not hold a Break-Glass eligible role, permission, or active pre-approved Succession Custody policy."
             );
         }
 
@@ -167,7 +166,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
             caller,
             capability,
             custodyGrants,
-            isTenantSuperAdmin,
+            isTenantSuperUser,
             ct
         );
 
@@ -199,11 +198,11 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         }
 
         var combinedJustification = Truncate($"[Ticket: {ticket}] {rawJustification}", 500);
-        var delegation = new AdminDelegation
+        var delegation = new UserDelegation
         {
             Id = Guid.NewGuid(),
-            PrincipalAdminId = caller.Id,
-            DelegateAdminId = caller.Id,
+            PrincipalUserId = caller.Id,
+            DelegateUserId = caller.Id,
             DelegateDisplayName = grantorName,
             TenantId = caller.TenantId,
             DelegationType = "BreakGlass",
@@ -215,14 +214,14 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
 
         await _sovereignRepository.AddDelegationAsync(delegation, ct);
         await _unitOfWork.SaveChangesAsync(ct);
-        _permissionCache?.InvalidateAdmin(caller.Id);
+        _permissionCache?.InvalidateUser(caller.Id);
 
         await _auditService.LogSecurityEventAsync(
             "Account.BreakGlassElevated",
             JsonSerializer.Serialize(
                 new
                 {
-                    AdminId = caller.Id,
+                    UserId = caller.Id,
                     TenantId = caller.TenantId,
                     DelegationId = delegation.Id,
                     IncidentTicketId = ticket,
@@ -254,7 +253,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
             {
                 _logger?.LogWarning(
                     ex,
-                    "Post-commit break-glass notification failed for admin {AdminId}.",
+                    "Post-commit break-glass notification failed for user {UserId}.",
                     caller.Id
                 );
             }

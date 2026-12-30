@@ -27,7 +27,7 @@ public sealed class GetCustomFieldsQueryHandlerTests
     public async Task Handle_ShouldSurfaceIsGlobal_ForEachMappedItem()
     {
         // A GLOBAL definition (TenantId == null) must round-trip IsGlobal = true through
-        // the handler untouched, so the frontend can badge it -- otherwise a tenant admin
+        // the handler untouched, so the frontend can badge it -- otherwise a tenant user
         // sees platform-owned rows indistinguishable from their own and only discovers the
         // difference via a confusing NotFound on edit/delete.
         var query = new GetCustomFieldsQuery();
@@ -43,7 +43,7 @@ public sealed class GetCustomFieldsQueryHandlerTests
         {
             new(
                 "id1",
-                "party.person",
+                "contacts.person",
                 "k1",
                 "L1",
                 null,
@@ -56,7 +56,7 @@ public sealed class GetCustomFieldsQueryHandlerTests
             ),
             new(
                 "id2",
-                "party.person",
+                "contacts.person",
                 "k2",
                 "L2",
                 null,

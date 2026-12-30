@@ -29,7 +29,7 @@ namespace CustomFields.Application.Queries;
 /// <item><b>Permitted?</b> <c>{PermissionResource}.view</c> — the IDENTICAL string
 /// <see cref="GetEntityCustomFieldValuesQueryHandler"/> and
 /// <see cref="GetBulkEntityCustomFieldValuesQueryHandler"/> check, never
-/// <c>custom-fields.export</c> (the definitions export's OWN admin-scoped permission). Values belong
+/// <c>custom-fields.export</c> (the definitions export's OWN user-scoped permission). Values belong
 /// to the owner entity type's data, not to Custom Fields' own configuration surface, and there is no
 /// elevated "bulk view" permission anywhere else in this module — the bulk table-columns read already
 /// serves up to 100 owners under this same single permission. Inventing one here for the export alone
@@ -213,7 +213,7 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
         // Tier-1 field-level security -- THE security-critical line. See the type doc's gate 4.
         var restrictedKeys = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
         var canViewSensitive =
-            _currentUser.IsSystemProtectedAdmin
+            _currentUser.IsSystemProtectedUser
             || _currentUser.HasPermission("custom-fields.view-sensitive");
         var definitions = (
             restrictedKeys.Count == 0

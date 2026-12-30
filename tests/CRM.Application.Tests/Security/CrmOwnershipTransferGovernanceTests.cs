@@ -31,7 +31,7 @@ public sealed class CrmOwnershipTransferGovernanceTests
         user.ContextTenantId.Returns(tenantId);
         user.EffectiveTenantId.Returns(tenantId);
         user.Username.Returns(username);
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.HasPermission(Arg.Any<string>())
             .Returns(ci =>
                 ci.Arg<string>()

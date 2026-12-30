@@ -1,4 +1,8 @@
 using ClosedXML.Excel;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.DataExchange;
+using Contacts.Infrastructure.Persistence;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
@@ -24,10 +28,6 @@ using Identity.Infrastructure.DataExchange;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using PartyKernel.Domain.Entities;
-using PartyKernel.Domain.Enums;
-using PartyKernel.Infrastructure.DataExchange;
-using PartyKernel.Infrastructure.Persistence;
 
 namespace DataTransfer.Application.Tests;
 
@@ -164,21 +164,21 @@ public sealed class CrossModuleProviderNormalizationTests
         var currentUser = new TestCurrentUser(tenantId);
         using var crmDb = CreateCrmDb(tenantId, currentUser);
 
-        var orgPartyId = Guid.NewGuid();
-        var personPartyId = Guid.NewGuid();
-        IReadOnlyList<BatchPartyEnsureRequestItem>? capturedOrgBatch = null;
-        IReadOnlyList<BatchPartyEnsureRequestItem>? capturedPersonBatch = null;
+        var orgContactId = Guid.NewGuid();
+        var personContactId = Guid.NewGuid();
+        IReadOnlyList<BatchContactEnsureRequestItem>? capturedOrgBatch = null;
+        IReadOnlyList<BatchContactEnsureRequestItem>? capturedPersonBatch = null;
 
-        var partyRead = Substitute.For<ICrmPartyReadService>();
-        partyRead
-            .FindCandidatePartiesAsync(
+        var contactRead = Substitute.For<ICrmContactDirectoryReadService>();
+        contactRead
+            .FindCandidateContactsAsync(
                 Arg.Any<string>(),
-                Arg.Any<CrmPartyReadPurpose>(),
+                Arg.Any<CrmContactDirectoryReadPurpose>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns([]);
-        partyRead
-            .ResolvePartyIdsBatchAsync(
+        contactRead
+            .ResolveContactIdsBatchAsync(
                 Arg.Any<string>(),
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<IReadOnlyCollection<string>>(),
@@ -198,9 +198,9 @@ public sealed class CrossModuleProviderNormalizationTests
                 )
                 {
                     if (names.Contains("Pyramids Sports Co", StringComparer.OrdinalIgnoreCase))
-                        byName["Pyramids Sports Co"] = orgPartyId;
+                        byName["Pyramids Sports Co"] = orgContactId;
                     if (emails.Contains("sales@pyramids.test", StringComparer.OrdinalIgnoreCase))
-                        byEmail["sales@pyramids.test"] = orgPartyId;
+                        byEmail["sales@pyramids.test"] = orgContactId;
                 }
                 else if (
                     string.Equals(kind, "Person", StringComparison.OrdinalIgnoreCase)
@@ -208,41 +208,41 @@ public sealed class CrossModuleProviderNormalizationTests
                 )
                 {
                     if (names.Contains("Hossam Adel", StringComparer.OrdinalIgnoreCase))
-                        byName["Hossam Adel"] = personPartyId;
+                        byName["Hossam Adel"] = personContactId;
                     if (emails.Contains("hossam@pyramids.test", StringComparer.OrdinalIgnoreCase))
-                        byEmail["hossam@pyramids.test"] = personPartyId;
+                        byEmail["hossam@pyramids.test"] = personContactId;
                 }
 
-                return Task.FromResult<CrmPartyBatchMatchResult?>(
-                    new CrmPartyBatchMatchResult(byName, byEmail)
+                return Task.FromResult<CrmContactBatchMatchResult?>(
+                    new CrmContactBatchMatchResult(byName, byEmail)
                 );
             });
 
-        var partyWrite = Substitute.For<ICrmPartyWriteFacade>();
-        partyWrite
-            .EnsurePartiesBatchAsync(
-                Arg.Any<IReadOnlyList<BatchPartyEnsureRequestItem>>(),
+        var contactWrite = Substitute.For<ICrmContactDirectoryWriteFacade>();
+        contactWrite
+            .EnsureContactsBatchAsync(
+                Arg.Any<IReadOnlyList<BatchContactEnsureRequestItem>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(ci =>
             {
-                var items = ci.ArgAt<IReadOnlyList<BatchPartyEnsureRequestItem>>(0);
+                var items = ci.ArgAt<IReadOnlyList<BatchContactEnsureRequestItem>>(0);
                 if (items.Any(i => i.Kind == "Organization"))
                 {
                     capturedOrgBatch = items;
-                    return Task.FromResult<IReadOnlyDictionary<int, BatchPartyEnsureResultItem>>(
+                    return Task.FromResult<IReadOnlyDictionary<int, BatchContactEnsureResultItem>>(
                         items.ToDictionary(
                             i => i.RowNumber,
-                            i => new BatchPartyEnsureResultItem(i.RowNumber, orgPartyId, true)
+                            i => new BatchContactEnsureResultItem(i.RowNumber, orgContactId, true)
                         )
                     );
                 }
 
                 capturedPersonBatch = items;
-                return Task.FromResult<IReadOnlyDictionary<int, BatchPartyEnsureResultItem>>(
+                return Task.FromResult<IReadOnlyDictionary<int, BatchContactEnsureResultItem>>(
                     items.ToDictionary(
                         i => i.RowNumber,
-                        i => new BatchPartyEnsureResultItem(i.RowNumber, personPartyId, true)
+                        i => new BatchContactEnsureResultItem(i.RowNumber, personContactId, true)
                     )
                 );
             });
@@ -251,8 +251,8 @@ public sealed class CrossModuleProviderNormalizationTests
         var emptyFls = CreateEmptyFls();
         var accountProvider = new CrmAccountDataExchangeProvider(
             crmDb,
-            partyRead,
-            partyWrite,
+            contactRead,
+            contactWrite,
             currentUser,
             visibilityPolicy,
             emptyFls
@@ -291,7 +291,7 @@ public sealed class CrossModuleProviderNormalizationTests
                 e.ColumnKey == "PreferredCurrencyCode" && e.ErrorCode == "MAX_LENGTH_EXCEEDED"
             );
 
-        // Ensure invalid row fails without invoking ICrmPartyWriteFacade
+        // Ensure invalid row fails without invoking ICrmContactDirectoryWriteFacade
         var invalidExec = await accountProvider.ExecuteChunkAsync([invalidAccountRow], accountCtx);
         invalidExec.Outcomes.Single().Success.Should().BeFalse();
         capturedOrgBatch.Should().BeNull();
@@ -317,7 +317,7 @@ public sealed class CrossModuleProviderNormalizationTests
         capturedOrgBatch![0].PrimaryEmail.Should().Be("sales@pyramids.test");
         capturedOrgBatch[0].PrimaryPhone.Should().Be("+201009998877");
 
-        var savedAccount = await crmDb.Set<CrmAccountPartyRef>().SingleAsync();
+        var savedAccount = await crmDb.Set<CrmAccountContactRef>().SingleAsync();
         savedAccount.CommercialTierCode.Should().Be("Gold");
         savedAccount.PreferredCurrencyCode.Should().Be("EGP");
 
@@ -351,8 +351,8 @@ public sealed class CrossModuleProviderNormalizationTests
         // Contact test: valid insert passes normalized values; N/A PrimaryAccount preserves FK
         var contactProvider = new CrmContactDataExchangeProvider(
             crmDb,
-            partyRead,
-            partyWrite,
+            contactRead,
+            contactWrite,
             currentUser,
             visibilityPolicy,
             emptyFls
@@ -387,7 +387,7 @@ public sealed class CrossModuleProviderNormalizationTests
         capturedPersonBatch![0].PrimaryEmail.Should().Be("hossam@pyramids.test");
         capturedPersonBatch[0].PrimaryPhone.Should().Be("01055566677");
 
-        var savedContact = await crmDb.Set<CrmContactPartyRef>().SingleAsync();
+        var savedContact = await crmDb.Set<CrmPersonContactRef>().SingleAsync();
         savedContact.PrimaryAccountId.Should().Be(savedAccount.Id);
 
         var contactUpdateRow = new DataExchangeRowPayload(
@@ -449,14 +449,14 @@ public sealed class CrossModuleProviderNormalizationTests
         var pipelineRepo = Substitute.For<ICrmPipelineRepository>();
         pipelineRepo.GetDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(pipeline);
         pipelineRepo.EnsureDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(pipeline);
-        var partyRead = Substitute.For<ICrmPartyReadService>();
+        var contactRead = Substitute.For<ICrmContactDirectoryReadService>();
 
         var visibilityPolicy = new CrmRecordVisibilityPolicy(crmDb);
         var emptyFls = CreateEmptyFls();
         var oppProvider = new CrmOpportunityDataExchangeProvider(
             crmDb,
             pipelineRepo,
-            partyRead,
+            contactRead,
             null,
             currentUser,
             visibilityPolicy,
@@ -513,7 +513,7 @@ public sealed class CrossModuleProviderNormalizationTests
         // CrmActivity: token-normalized ActivityKind, Arabic bool ContainsPii, reject invalid date/bool
         var activityProvider = new CrmActivityDataExchangeProvider(
             crmDb,
-            partyRead,
+            contactRead,
             null,
             currentUser,
             visibilityPolicy,
@@ -598,12 +598,12 @@ public sealed class CrossModuleProviderNormalizationTests
     }
 
     [Fact]
-    public async Task PartyKernel_PersonOrgAndContactPoint_NormalizeAndDemoteConflictingPrimaries()
+    public async Task Contacts_PersonOrgAndContactPoint_NormalizeAndDemoteConflictingPrimaries()
     {
         var tenantId = Guid.NewGuid();
-        using var partyDb = CreatePartyDb(tenantId);
+        using var contactDb = CreateContactDb(tenantId);
 
-        var personProvider = new PartyPersonDataExchangeProvider(partyDb);
+        var personProvider = new PersonProfileDataExchangeProvider(contactDb);
         var personCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
@@ -650,13 +650,13 @@ public sealed class CrossModuleProviderNormalizationTests
         personExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
         personExec.Outcomes.Count(o => !o.Success).Should().Be(1);
 
-        var savedPerson = await partyDb.Set<PartyPerson>().SingleAsync();
+        var savedPerson = await contactDb.Set<PersonProfile>().SingleAsync();
         savedPerson.DateOfBirth.Should().Be(new DateTime(2005, 3, 15, 0, 0, 0, DateTimeKind.Utc));
         savedPerson.IsMinor.Should().BeTrue();
 
-        var personContacts = await partyDb
+        var personContacts = await contactDb
             .Set<ContactPoint>()
-            .Where(c => c.PartyId == savedPerson.PartyId)
+            .Where(c => c.ContactId == savedPerson.ContactId)
             .ToListAsync();
         personContacts
             .Should()
@@ -665,8 +665,8 @@ public sealed class CrossModuleProviderNormalizationTests
             .Should()
             .Contain(c => c.Type == ContactPointType.Phone && c.Value == "01012345678");
 
-        // PartyOrganization
-        var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
+        // ContactOrganization
+        var orgProvider = new OrganizationProfileDataExchangeProvider(contactDb);
         var orgCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
@@ -687,9 +687,9 @@ public sealed class CrossModuleProviderNormalizationTests
         var orgExec = await orgProvider.ExecuteChunkAsync([goodOrg], orgCtx);
         orgExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
 
-        var orgContacts = await partyDb
+        var orgContacts = await contactDb
             .Set<ContactPoint>()
-            .Where(c => c.PartyId != savedPerson.PartyId)
+            .Where(c => c.ContactId != savedPerson.ContactId)
             .ToListAsync();
         orgContacts
             .Should()
@@ -698,12 +698,12 @@ public sealed class CrossModuleProviderNormalizationTests
             .Should()
             .Contain(c => c.Type == ContactPointType.Phone && c.Value == "+966501112233");
 
-        // PartyContactPoint: adding a new primary Email contact demotes the existing primary Email on the same PartyId
-        var cpProvider = new PartyContactPointDataExchangeProvider(partyDb);
+        // ContactContactPoint: adding a new primary Email contact demotes the existing primary Email on the same ContactId
+        var cpProvider = new ContactPointDataExchangeProvider(contactDb);
         var cpCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Upsert,
-            ["PartyRef", "Type", "Value", "IsPrimary"]
+            ["ContactRef", "Type", "Value", "IsPrimary"]
         );
 
         var newPrimaryRow = new DataExchangeRowPayload(
@@ -712,14 +712,14 @@ public sealed class CrossModuleProviderNormalizationTests
             null,
             new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
             {
-                ["PartyRef"] = "Youssef Tarek",
+                ["ContactRef"] = "Youssef Tarek",
                 ["Type"] = "email",
                 ["Value"] = "Youssef Alt <Alt.Youssef@Club.Test>",
                 ["IsPrimary"] = "نعم",
             },
             new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
             {
-                ["PartyRef"] = savedPerson.PartyId,
+                ["ContactRef"] = savedPerson.ContactId,
             }
         );
         var badBoolCp = new DataExchangeRowPayload(
@@ -728,14 +728,14 @@ public sealed class CrossModuleProviderNormalizationTests
             null,
             new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
             {
-                ["PartyRef"] = "Youssef Tarek",
+                ["ContactRef"] = "Youssef Tarek",
                 ["Type"] = "Phone",
                 ["Value"] = "01099988877",
                 ["IsPrimary"] = "sometimes",
             },
             new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
             {
-                ["PartyRef"] = savedPerson.PartyId,
+                ["ContactRef"] = savedPerson.ContactId,
             }
         );
 
@@ -748,9 +748,9 @@ public sealed class CrossModuleProviderNormalizationTests
         cpExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
         cpExec.Outcomes.Count(o => !o.Success).Should().Be(1);
 
-        var emailPointsAfter = await partyDb
+        var emailPointsAfter = await contactDb
             .Set<ContactPoint>()
-            .Where(c => c.PartyId == savedPerson.PartyId && c.Type == ContactPointType.Email)
+            .Where(c => c.ContactId == savedPerson.ContactId && c.Type == ContactPointType.Email)
             .ToListAsync();
         emailPointsAfter.Should().HaveCount(2);
         emailPointsAfter.Single(c => c.Value == "youssef@club.test").IsPrimary.Should().BeFalse();
@@ -761,7 +761,7 @@ public sealed class CrossModuleProviderNormalizationTests
     }
 
     [Fact]
-    public async Task Identity_UserAndAdmin_NormalizeDatesGenderContactsAndEnforceMaxLengths()
+    public async Task Identity_UserAndUser_NormalizeDatesGenderContactsAndEnforceMaxLengths()
     {
         var tenantId = Guid.NewGuid();
         using var identityDb = CreateIdentityDb(tenantId);
@@ -785,7 +785,7 @@ public sealed class CrossModuleProviderNormalizationTests
             .GetFrontendBaseUrlAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns("http://localhost:3000");
 
-        var userProvider = new CustomerAccountDataExchangeProvider(
+        var customerAccountProvider = new CustomerAccountDataExchangeProvider(
             identityDb,
             hasher,
             emailSender,
@@ -793,7 +793,7 @@ public sealed class CrossModuleProviderNormalizationTests
             NullLogger<CustomerAccountDataExchangeProvider>.Instance
         );
 
-        var userCtx = CreateContext(
+        var customerAccountCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
             [
@@ -809,7 +809,7 @@ public sealed class CrossModuleProviderNormalizationTests
             DataExchangeIdentityOnboardingMode.StagedPendingInvite
         );
 
-        var goodUser = new DataExchangeRowPayload(
+        var goodCustomerAccount = new DataExchangeRowPayload(
             "Users",
             2,
             null,
@@ -841,44 +841,44 @@ public sealed class CrossModuleProviderNormalizationTests
             new()
         );
 
-        var userVal = await userProvider.ValidateRowAsync(tooLongUser, userCtx);
-        userVal.Should().Contain(e => e.ColumnKey == "Email");
-        userVal.Should().Contain(e => e.ColumnKey == "PhoneNumber");
-        userVal.Should().Contain(e => e.ColumnKey == "BirthDate");
-        userVal
+        var customerAccountVal = await customerAccountProvider.ValidateRowAsync(tooLongUser, customerAccountCtx);
+        customerAccountVal.Should().Contain(e => e.ColumnKey == "Email");
+        customerAccountVal.Should().Contain(e => e.ColumnKey == "PhoneNumber");
+        customerAccountVal.Should().Contain(e => e.ColumnKey == "BirthDate");
+        customerAccountVal
             .Should()
             .Contain(e => e.ColumnKey == "IsActive" && e.ErrorCode == "INVALID_BOOLEAN");
 
-        var userExec = await userProvider.ExecuteChunkAsync([goodUser, tooLongUser], userCtx);
-        userExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
-        userExec.Outcomes.Count(o => !o.Success).Should().Be(1);
+        var customerAccountExec = await customerAccountProvider.ExecuteChunkAsync([goodCustomerAccount, tooLongUser], customerAccountCtx);
+        customerAccountExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
+        customerAccountExec.Outcomes.Count(o => !o.Success).Should().Be(1);
 
-        var savedUser = await identityDb.Set<CustomerAccount>().SingleAsync();
-        savedUser.Email.Should().Be("athlete.one@club.test");
-        savedUser.PhoneNumber.Should().Be("01023456789");
-        savedUser.BirthDate.Should().Be(new DateTime(2001, 3, 15, 0, 0, 0, DateTimeKind.Utc));
-        savedUser.Gender.Should().Be((int)Gender.PreferNotToSay);
+        var savedCustomerAccount = await identityDb.Set<CustomerAccount>().SingleAsync();
+        savedCustomerAccount.Email.Should().Be("athlete.one@club.test");
+        savedCustomerAccount.PhoneNumber.Should().Be("01023456789");
+        savedCustomerAccount.BirthDate.Should().Be(new DateTime(2001, 3, 15, 0, 0, 0, DateTimeKind.Utc));
+        savedCustomerAccount.Gender.Should().Be((int)Gender.PreferNotToSay);
 
-        // Admin
+        // User
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.ArgAt<string>(0));
         var currentUser = new TestCurrentUser(tenantId);
 
-        var adminProvider = new AdminDataExchangeProvider(
+        var userProvider = new UserDataExchangeProvider(
             identityDb,
             roleRepo,
-            adminRepo,
+            userRepo,
             currentUser,
             hasher,
             emailSender,
             urlResolver,
             localizer,
-            NullLogger<AdminDataExchangeProvider>.Instance
+            NullLogger<UserDataExchangeProvider>.Instance
         );
 
-        var adminCtx = CreateContext(
+        var userCtx = CreateContext(
             tenantId,
             DataExchangeImportMode.Insert,
             [
@@ -893,13 +893,13 @@ public sealed class CrossModuleProviderNormalizationTests
             DataExchangeIdentityOnboardingMode.StagedPendingInvite
         );
 
-        var goodAdmin = new DataExchangeRowPayload(
-            "Admins",
+        var goodUser = new DataExchangeRowPayload(
+            "Users",
             2,
             null,
             new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
             {
-                ["Username"] = "ops.admin",
+                ["Username"] = "ops.user",
                 ["Email"] = "mailto:Ops.Admin@Club.Test",
                 ["FirstName"] = "Nadia",
                 ["LastName"] = "Saeed",
@@ -909,13 +909,13 @@ public sealed class CrossModuleProviderNormalizationTests
             },
             new()
         );
-        var badAdmin = new DataExchangeRowPayload(
-            "Admins",
+        var badUser = new DataExchangeRowPayload(
+            "Users",
             3,
             null,
             new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
             {
-                ["Username"] = "bad.admin",
+                ["Username"] = "bad.user",
                 ["Email"] = "ok@club.test",
                 ["PhoneNumber"] = "+20100123456789012345", // > 20
                 ["IsActive"] = "dunno",
@@ -924,46 +924,48 @@ public sealed class CrossModuleProviderNormalizationTests
             new()
         );
 
-        var adminVal = await adminProvider.ValidateRowAsync(badAdmin, adminCtx);
-        adminVal.Should().Contain(e => e.ColumnKey == "PhoneNumber");
-        adminVal
+        var userVal = await userProvider.ValidateRowAsync(badUser, userCtx);
+        userVal.Should().Contain(e => e.ColumnKey == "PhoneNumber");
+        userVal
             .Should()
             .Contain(e => e.ColumnKey == "IsActive" && e.ErrorCode == "INVALID_BOOLEAN");
-        adminVal
+        userVal
             .Should()
             .Contain(e =>
                 e.ColumnKey == "IsAvailableForOperations" && e.ErrorCode == "INVALID_BOOLEAN"
             );
 
-        var adminExec = await adminProvider.ExecuteChunkAsync([goodAdmin, badAdmin], adminCtx);
-        adminExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
-        adminExec.Outcomes.Count(o => !o.Success).Should().Be(1);
+        var userExec = await userProvider.ExecuteChunkAsync([goodUser, badUser], userCtx);
+        userExec.Outcomes.Count(o => o.Success && o.WasCreated).Should().Be(1);
+        userExec.Outcomes.Count(o => !o.Success).Should().Be(1);
 
-        var savedAdmin = await identityDb.Set<Admin>().SingleAsync();
-        savedAdmin.Email.Should().Be("ops.admin@club.test");
-        savedAdmin.PhoneNumber.Should().Be("+201007778899");
-        savedAdmin.IsAvailableForOperations.Should().BeFalse();
+        var savedUser = await identityDb
+            .Set<global::Identity.Domain.Entities.User>()
+            .SingleAsync();
+        savedUser.Email.Should().Be("ops.admin@club.test");
+        savedUser.PhoneNumber.Should().Be("+201007778899");
+        savedUser.IsAvailableForOperations.Should().BeFalse();
     }
 
     [Fact]
-    public async Task Orchestrator_CustomFieldRoundTrip_CrmLeadPartyContactPointAndIdentityUser_WorksWithoutExplicitIdSelection()
+    public async Task Orchestrator_CustomFieldRoundTrip_CrmLeadContactContactPointAndIdentityUser_WorksWithoutExplicitIdSelection()
     {
         var tenantId = Guid.NewGuid();
         var currentUser = new TestCurrentUser(tenantId);
         using var crmDb = CreateCrmDb(tenantId, currentUser);
-        using var partyDb = CreatePartyDb(tenantId);
+        using var contactDb = CreateContactDb(tenantId);
         using var identityDb = CreateIdentityDb(tenantId);
 
-        // Seed parent Party so party.contact-point import has a valid PartyId
-        var seededParty = new Party
+        // Seed parent Contact so contact.contact-point import has a valid ContactId
+        var seededContact = new Contact
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            Type = PartyType.Person,
+            Type = ContactType.Person,
             DisplayName = "Custom Field Contact Owner",
         };
-        partyDb.Set<Party>().Add(seededParty);
-        await partyDb.SaveChangesAsync();
+        contactDb.Set<Contact>().Add(seededContact);
+        await contactDb.SaveChangesAsync();
 
         var leadProvider = new CrmLeadDataExchangeProvider(
             crmDb,
@@ -971,7 +973,7 @@ public sealed class CrossModuleProviderNormalizationTests
             new CrmRecordVisibilityPolicy(crmDb),
             CreateEmptyFls()
         );
-        var cpProvider = new PartyContactPointDataExchangeProvider(partyDb);
+        var cpProvider = new ContactPointDataExchangeProvider(contactDb);
 
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Hash(Arg.Any<string>()).Returns("HASHED");
@@ -980,7 +982,7 @@ public sealed class CrossModuleProviderNormalizationTests
         urlResolver
             .GetFrontendBaseUrlAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns("http://localhost:3000");
-        var userProvider = new CustomerAccountDataExchangeProvider(
+        var customerAccountProvider = new CustomerAccountDataExchangeProvider(
             identityDb,
             hasher,
             emailSender,
@@ -991,13 +993,13 @@ public sealed class CrossModuleProviderNormalizationTests
         var cfBridge = new RecordingCustomFieldBridge();
         var (orchestrator, _, _) = BuildOrchestrator(
             tenantId,
-            [leadProvider, cpProvider, userProvider],
+            [leadProvider, cpProvider, customerAccountProvider],
             cfBridge,
             [
                 new EntityTypeItem("crm.lead", "CRM", "Lead", "العميل المحتمل", "crm.leads"),
                 new EntityTypeItem(
-                    "party.contact-point",
-                    "PartyKernel",
+                    "contacts.contact-point",
+                    "Contacts",
                     "Contact Point",
                     "نقطة الاتصال",
                     "contact-points"
@@ -1024,11 +1026,11 @@ public sealed class CrossModuleProviderNormalizationTests
             expectedCfValue: "VIP-Lead"
         );
 
-        // 2. party.contact-point import + cf:Tier + selective export without "Id"
+        // 2. contact.contact-point import + cf:Tier + selective export without "Id"
         await RoundTripCustomFieldAsync(
             orchestrator,
-            entityKey: "party.contact-point",
-            headers: ["PartyRef", "Type", "Value", "IsPrimary", "cf:Tier"],
+            entityKey: "contacts.contact-point",
+            headers: ["ContactRef", "Type", "Value", "IsPrimary", "cf:Tier"],
             row:
             [
                 "Custom Field Contact Owner",
@@ -1178,9 +1180,9 @@ public sealed class CrossModuleProviderNormalizationTests
             currentUser ?? new TestCurrentUser(tenantId)
         );
 
-    private static PostgreSqlPartyKernelDbContext CreatePartyDb(Guid tenantId) =>
+    private static PostgreSqlContactsDbContext CreateContactDb(Guid tenantId) =>
         new(
-            new DbContextOptionsBuilder<PostgreSqlPartyKernelDbContext>()
+            new DbContextOptionsBuilder<PostgreSqlContactsDbContext>()
                 .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
                 .Options,
             new DatabaseOptions { Mode = "Single", Provider = "PostgreSql" },
@@ -1399,16 +1401,16 @@ public sealed class CrossModuleProviderNormalizationTests
         public Guid? Id { get; } = Guid.NewGuid();
         public string? Username => "tester";
         public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => true;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public Guid? TenantId => tenantId;
         public Guid? ClaimTenantId => tenantId;
         public string? TenantHierarchyPath => null;
         public bool IncludeChildTenants => false;
         public Guid? ContextTenantId => null;
         public Guid? EffectiveTenantId => tenantId;
-        public IEnumerable<string> Roles => ["Admin"];
+        public IEnumerable<string> Roles => ["User"];
         public IEnumerable<string> Permissions => [];
         public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
             new Dictionary<string, List<string>>();
@@ -1425,7 +1427,7 @@ public sealed class CrossModuleProviderNormalizationTests
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
 
         public bool HasRole(string role) =>
-            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+            role.Equals("User", StringComparison.OrdinalIgnoreCase);
 
         public string? GetClaim(string claimType) => null;
     }

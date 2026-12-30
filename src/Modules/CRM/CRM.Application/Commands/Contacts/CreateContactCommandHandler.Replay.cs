@@ -70,22 +70,22 @@ public sealed partial class CreateContactCommandHandler
     }
 
     private async Task<CrmContactDto> MapContactToDtoAsync(
-        CrmContactPartyRef contact,
-        CrmAccountPartyRef? linkedAccountRef,
+        CrmPersonContactRef contact,
+        CrmAccountContactRef? linkedAccountRef,
         CreateContactCommand request,
         bool isReplay,
         CancellationToken ct
     )
     {
-        CrmPartyMaskedSummaryDto? personSummary = null;
-        CrmPartyMaskedSummaryDto? accountSummary = null;
+        CrmContactMaskedSummaryDto? personSummary = null;
+        CrmContactMaskedSummaryDto? accountSummary = null;
         string? email = request.Email?.Trim();
         string? phone = request.Phone?.Trim();
         try
         {
-            personSummary = await _partyReadService.GetPartySummaryAsync(contact.PersonPartyId, ct);
-            var contactPoints = await _partyReadService.GetPartyContactPointsAsync(
-                contact.PersonPartyId,
+            personSummary = await _contactReadService.GetContactSummaryAsync(contact.PersonContactId, ct);
+            var contactPoints = await _contactReadService.GetContactPointsAsync(
+                contact.PersonContactId,
                 ct
             );
             email = contactPoints
@@ -103,7 +103,7 @@ public sealed partial class CreateContactCommandHandler
                     ?? await _accountRepository.GetByIdAsync(contact.PrimaryAccountId.Value, ct);
                 if (acc != null)
                 {
-                    accountSummary = await _partyReadService.GetPartySummaryAsync(acc.PartyId, ct);
+                    accountSummary = await _contactReadService.GetContactSummaryAsync(acc.CanonicalContactId, ct);
                 }
             }
         }
@@ -114,8 +114,8 @@ public sealed partial class CreateContactCommandHandler
 
         if (personSummary == null && !string.IsNullOrWhiteSpace(request.FullNameEn))
         {
-            personSummary = new CrmPartyMaskedSummaryDto(
-                contact.PersonPartyId,
+            personSummary = new CrmContactMaskedSummaryDto(
+                contact.PersonContactId,
                 request.FullNameEn.Trim(),
                 request.FullNameAr?.Trim(),
                 "Person",

@@ -25,7 +25,7 @@ public sealed class BackfillBranchSearchNamesCommandHandler(
         CancellationToken ct
     )
     {
-        if (!currentUser.IsSuperAdmin)
+        if (!currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,

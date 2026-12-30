@@ -278,7 +278,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
                 {
                     Id = fieldId,
                     TenantId = tenantA,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "shirt_size",
                     LabelEn = "Shirt Size",
                     ValueType = CustomFieldValueType.Text,
@@ -297,7 +297,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
                     Id = Guid.NewGuid(),
                     TenantId = tenantA,
                     CustomFieldId = fieldId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     ValueText = "tenant-a-value",
                 },
@@ -306,7 +306,7 @@ public sealed class TenantQueryFilterTests : BaseIntegrationTest
                     Id = Guid.NewGuid(),
                     TenantId = tenantB,
                     CustomFieldId = fieldId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     ValueText = "tenant-b-value",
                 }

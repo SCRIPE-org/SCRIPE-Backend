@@ -2,8 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Identity.Application.Abstractions;
-using AdminEntity = Identity.Domain.Entities.Admin;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -26,22 +26,26 @@ internal static class PasswordRecoveryHelpers
         return Convert.ToBase64String(rawBytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
-    internal static bool IsEligibleAdmin(AdminEntity admin) =>
-        !admin.IsDeleted
-        && admin.IsActive
-        && admin.IsAccountActivated
-        && (
-            admin.Tenant is null
-            || (admin.Tenant.IsActive && !admin.Tenant.IsSuspended && !admin.Tenant.IsDeleted)
-        );
-
-    internal static bool IsEligibleCustomerAccount(CustomerAccountEntity user) =>
+    internal static bool IsEligibleUser(DomainUser user) =>
         !user.IsDeleted
         && user.IsActive
         && user.IsAccountActivated
         && (
             user.Tenant is null
             || (user.Tenant.IsActive && !user.Tenant.IsSuspended && !user.Tenant.IsDeleted)
+        );
+
+    internal static bool IsEligibleCustomerAccount(CustomerAccountEntity customerAccount) =>
+        !customerAccount.IsDeleted
+        && customerAccount.IsActive
+        && customerAccount.IsAccountActivated
+        && (
+            customerAccount.Tenant is null
+            || (
+                customerAccount.Tenant.IsActive
+                && !customerAccount.Tenant.IsSuspended
+                && !customerAccount.Tenant.IsDeleted
+            )
         );
 
     internal static string ResolveMethod(string? explicitMethod, string? code)

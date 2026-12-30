@@ -430,7 +430,7 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
 
         var invoices = Substitute.For<ICustomerInvoiceRepository>();
         var lines = Substitute.For<ICustomerInvoiceLineRepository>();
-        var parties = Substitute.For<IPartyReader>();
+        var contacts = Substitute.For<IContactReader>();
         invoices
             .GetByIdAsync(invoiceId, Arg.Any<CancellationToken>())
             .Returns(
@@ -440,8 +440,8 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
                     TenantId = TenantA,
                     InvoiceNumber = "INV-CONS-1",
                     Status = InvoiceStatus.Issued,
-                    CustomerPartyId = customerId,
-                    PayerPartyId = payerId,
+                    CustomerContactId = customerId,
+                    PayerContactId = payerId,
                     ScopeLevel = OperationalScopeLevel.Consolidated,
                     CurrencyCode = "USD",
                     SubtotalAmount = 500m,
@@ -452,7 +452,7 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
         lines
             .GetByInvoiceIdAsync(invoiceId, Arg.Any<CancellationToken>())
             .Returns([lineA, lineB1, lineB2]);
-        parties
+        contacts
             .GetDisplayNamesByIdsAsync(
                 TenantA,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -466,7 +466,7 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
             new FinanceOperationalScopeGuard(user, resolver),
             user,
             _ids,
-            parties,
+            contacts,
             _l
         );
 
@@ -786,11 +786,11 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
         entityTypes.IsRegistered("unknown.entity").Returns(false);
         entityTypes.IsRegistered("academy.enrollment").Returns(true);
 
-        var partyId = Guid.NewGuid();
-        var parties = Substitute.For<IPartyReader>();
-        parties
-            .GetByIdAsync(TenantA, partyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(partyId, TenantA, "Member")));
+        var contactId = Guid.NewGuid();
+        var contacts = Substitute.For<IContactReader>();
+        contacts
+            .GetByIdAsync(TenantA, contactId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new ContactSummary(contactId, TenantA, "Member")));
 
         var branches = Substitute.For<IBranchReader>();
         branches
@@ -835,7 +835,7 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
             uow,
             user,
             _ids,
-            parties,
+            contacts,
             snapshots,
             guard,
             _l,
@@ -849,8 +849,8 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
         var enrollmentId = Guid.NewGuid();
         var badProvenance = await invoiceHandler.Handle(
             new IssueCustomerInvoiceCommand(
-                _ids.Encrypt(partyId),
-                _ids.Encrypt(partyId),
+                _ids.Encrypt(contactId),
+                _ids.Encrypt(contactId),
                 null,
                 null,
                 null,
@@ -875,8 +875,8 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
 
         var goodInvoice = await invoiceHandler.Handle(
             new IssueCustomerInvoiceCommand(
-                _ids.Encrypt(partyId),
-                _ids.Encrypt(partyId),
+                _ids.Encrypt(contactId),
+                _ids.Encrypt(contactId),
                 null,
                 null,
                 null,
@@ -929,7 +929,7 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
             uow,
             user,
             _ids,
-            parties,
+            contacts,
             guard,
             _l,
             NullLogger<RecordExternalPaymentCommandHandler>.Instance,
@@ -940,7 +940,7 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
         );
         var goodPay = await paymentHandler.Handle(
             new RecordExternalPaymentCommand(
-                _ids.Encrypt(partyId),
+                _ids.Encrypt(contactId),
                 null,
                 null,
                 null,
@@ -1111,7 +1111,7 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
                             TenantA,
                             boundEvent.ReservationId,
                             ResourceA,
-                            boundEvent.PayerPartyId,
+                            boundEvent.PayerContactId,
                             "USD",
                             100m,
                             IsBound: true,
@@ -1269,11 +1269,11 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
             .CanAccessBranchAsync(TenantA, BranchB, ct: Arg.Any<CancellationToken>())
             .Returns(false);
 
-        var partyId = Guid.NewGuid();
-        var parties = Substitute.For<IPartyReader>();
-        parties
-            .GetByIdAsync(TenantA, partyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(partyId, TenantA, "Member")));
+        var contactId = Guid.NewGuid();
+        var contacts = Substitute.For<IContactReader>();
+        contacts
+            .GetByIdAsync(TenantA, contactId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new ContactSummary(contactId, TenantA, "Member")));
         var branches = Substitute.For<IBranchReader>();
         branches
             .GetByIdAsync(TenantA, BranchA, Arg.Any<CancellationToken>())
@@ -1296,7 +1296,7 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
             uow,
             user,
             _ids,
-            parties,
+            contacts,
             snapshots,
             new FinanceOperationalScopeGuard(user, resolver),
             _l,
@@ -1307,8 +1307,8 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
         // Unauthorized header BranchB on Consolidated invoice must fail closed even when line is BranchA.
         var badHeader = await handler.Handle(
             new IssueCustomerInvoiceCommand(
-                _ids.Encrypt(partyId),
-                _ids.Encrypt(partyId),
+                _ids.Encrypt(contactId),
+                _ids.Encrypt(contactId),
                 null,
                 null,
                 null,
@@ -1344,8 +1344,8 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
             Id = existingInvId,
             TenantId = TenantA,
             InvoiceNumber = "INV-C1",
-            CustomerPartyId = partyId,
-            PayerPartyId = partyId,
+            CustomerContactId = contactId,
+            PayerContactId = contactId,
             CurrencyCode = "USD",
             TotalAmount = 100m,
             ScopeLevel = OperationalScopeLevel.Consolidated,
@@ -1378,8 +1378,8 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
 
         var crossBranchReplay = await handler.Handle(
             new IssueCustomerInvoiceCommand(
-                _ids.Encrypt(partyId),
-                _ids.Encrypt(partyId),
+                _ids.Encrypt(contactId),
+                _ids.Encrypt(contactId),
                 null,
                 null,
                 null,
@@ -1430,8 +1430,8 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
             TenantId = TenantA,
             InvoiceNumber = "INV-CONS-LIST",
             Status = InvoiceStatus.Issued,
-            CustomerPartyId = Guid.NewGuid(),
-            PayerPartyId = payerId,
+            CustomerContactId = Guid.NewGuid(),
+            PayerContactId = payerId,
             ReservationId = Guid.NewGuid(),
             SchedulableResourceId = ResourceA,
             FacilityResourceProfileId = ProfileA,
@@ -1463,8 +1463,8 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
             )
             .Returns(((IReadOnlyList<CustomerInvoice>)[consolidated], 1));
 
-        var parties = Substitute.For<IPartyReader>();
-        parties
+        var contacts = Substitute.For<IContactReader>();
+        contacts
             .GetDisplayNamesByIdsAsync(
                 TenantA,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
@@ -1477,7 +1477,7 @@ public sealed class FinanceScopeAndRedactedInvoiceTests
             new FinanceOperationalScopeGuard(user, resolver),
             user,
             _ids,
-            parties,
+            contacts,
             _l
         );
 

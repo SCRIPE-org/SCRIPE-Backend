@@ -31,7 +31,7 @@ public sealed class OrganizationCoreListSortingTests
     {
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.IsAuthenticated.Returns(true);
-        _currentUser.IsAdmin.Returns(true);
+        _currentUser.IsOperationalUser.Returns(true);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
     }
 

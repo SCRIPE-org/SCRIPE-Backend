@@ -177,7 +177,7 @@ public static partial class EffectiveFeatureMapBuilder
         IFeatureRepository? featureRepo,
         IFeatureCache featureCache,
         IPublisher publisher,
-        Guid assignedByAdminId = default,
+        Guid assignedByUserId = default,
         Edition? updatedEdition = null,
         TenantSubscription? fallbackSubscription = null,
         CancellationToken ct = default
@@ -205,7 +205,7 @@ public static partial class EffectiveFeatureMapBuilder
                     EndDate: snapshot.BaseEndDate,
                     EffectiveFeatures: snapshot.EffectiveFeatures,
                     SubscriptionStatus: snapshot.SubscriptionStatus,
-                    AssignedByAdminId: assignedByAdminId,
+                    AssignedByUserId: assignedByUserId,
                     BundleExpansions: null
                 )
             ),
@@ -227,7 +227,7 @@ public static partial class EffectiveFeatureMapBuilder
         IFeatureCache featureCache,
         IPublisher publisher,
         ITenantInfoResolver? tenantInfoResolver = null,
-        Guid assignedByAdminId = default,
+        Guid assignedByUserId = default,
         CancellationToken ct = default
     )
     {
@@ -257,7 +257,7 @@ public static partial class EffectiveFeatureMapBuilder
                 featureRepo,
                 featureCache,
                 publisher,
-                assignedByAdminId: assignedByAdminId,
+                assignedByUserId: assignedByUserId,
                 updatedEdition: edition,
                 fallbackSubscription: sub,
                 ct: ct

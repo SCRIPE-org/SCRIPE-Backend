@@ -17,7 +17,7 @@ public sealed class EntitlementsEntityExistenceChecker(
     ITenantPlanRepository tenantPlans,
     ITenantPlanPromotionRepository tenantPlanPromotions,
     ITenantFeatureDefinitionRepository tenantFeatureDefinitions,
-    IUserSubscriptionRepository userSubscriptions,
+    ICustomerAccountSubscriptionRepository customerAccountSubscriptions,
     ITenantPaymentGatewayRepository tenantPaymentGateways,
     IOnboardingQuestionRepository onboardingQuestions,
     IRecommendationRuleRepository onboardingRules
@@ -28,7 +28,7 @@ public sealed class EntitlementsEntityExistenceChecker(
         "entitlements.tenant-plan",
         "entitlements.tenant-plan-promotion",
         "entitlements.tenant-feature-definition",
-        "entitlements.user-subscription",
+        "entitlements.customer-account-subscription",
         "entitlements.tenant-payment-gateway",
         "entitlements.onboarding-question",
         "entitlements.onboarding-rule",
@@ -54,7 +54,7 @@ public sealed class EntitlementsEntityExistenceChecker(
                 ct
             )
                 is not null,
-            "entitlements.user-subscription" => await userSubscriptions.GetByIdAsync(entityId, ct)
+            "entitlements.customer-account-subscription" => await customerAccountSubscriptions.GetByIdAsync(entityId, ct)
                 is not null,
             "entitlements.tenant-payment-gateway" => await tenantPaymentGateways.GetByIdAsync(
                 entityId,
@@ -101,8 +101,8 @@ public sealed class EntitlementsEntityExistenceChecker(
             )
                 .Select(e => e.Id)
                 .ToList(),
-            "entitlements.user-subscription" => (
-                await userSubscriptions.FindAsync(e => entityIds.Contains(e.Id), ct)
+            "entitlements.customer-account-subscription" => (
+                await customerAccountSubscriptions.FindAsync(e => entityIds.Contains(e.Id), ct)
             )
                 .Select(e => e.Id)
                 .ToList(),

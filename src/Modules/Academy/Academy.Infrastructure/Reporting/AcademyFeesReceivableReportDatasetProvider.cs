@@ -78,7 +78,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
         var branchId = ResolveGuidFilter(context.Filters, "branchId");
         var programId = ResolveGuidFilter(context.Filters, "programId");
         var offeringId = ResolveGuidFilter(context.Filters, "offeringId");
-        var payerPartyId = ResolveGuidFilter(context.Filters, "payerPartyId");
+        var payerContactId = ResolveGuidFilter(context.Filters, "payerContactId");
         var billingStatus = TryGetFilter(context.Filters, "billingStatus");
         bool? overdueOnly =
             TryGetFilter(context.Filters, "overdueOnly") is { } ov
@@ -91,7 +91,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
             branchId,
             programId,
             offeringId,
-            payerPartyId,
+            payerContactId,
             billingStatus,
             overdueOnly,
             currencyCode,
@@ -113,7 +113,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
         Guid? branchId,
         Guid? programId,
         Guid? offeringId,
-        Guid? payerPartyId,
+        Guid? payerContactId,
         string? billingStatus,
         bool? overdueOnly,
         string? currencyCode,
@@ -125,7 +125,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
             branchId,
             programId,
             offeringId,
-            payerPartyId,
+            payerContactId,
             billingStatus,
             overdueOnly,
             currencyCode,
@@ -145,7 +145,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
         Guid? branchId,
         Guid? programId,
         Guid? offeringId,
-        Guid? payerPartyId,
+        Guid? payerContactId,
         string? billingStatus,
         bool? overdueOnly,
         string? currencyCode,
@@ -178,7 +178,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
                     BranchId: branchId,
                     ProgramId: programId,
                     OfferingId: offeringId,
-                    PayerPartyId: payerPartyId,
+                    PayerContactId: payerContactId,
                     BillingStatus: billingStatus,
                     OverdueOnly: overdueOnly,
                     CurrencyCode: currencyCode,
@@ -504,7 +504,13 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
     )
     {
         var primary = summaries.FirstOrDefault();
-        var cur = primary?.CurrencyCode ?? "SAR";
+        var cur = string.IsNullOrWhiteSpace(primary?.CurrencyCode) ? null : primary.CurrencyCode;
+        var curLabel = cur is not null ? $" ({cur})" : string.Empty;
+        var invoicedText = cur is not null ? $"{cur} {(primary?.TotalInvoiced ?? 0m):N2}" : "—";
+        var outstandingText = cur is not null
+            ? $"{cur} {(primary?.TotalOutstanding ?? 0m):N2}"
+            : "—";
+        var overdueText = cur is not null ? $"{cur} {(primary?.TotalOverdue ?? 0m):N2}" : "—";
         var cards = new List<ReportKpiCard>
         {
             new(
@@ -517,10 +523,8 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
                 true
             ),
             new(
-                isAr ? $"إجمالي المفوتر ({cur})" : $"Invoiced ({cur})",
-                hideTotals
-                    ? (isAr ? "مقيد (FLS)" : "Restricted")
-                    : $"{cur} {(primary?.TotalInvoiced ?? 0m):N2}",
+                isAr ? $"إجمالي المفوتر{curLabel}" : $"Invoiced{curLabel}",
+                hideTotals ? (isAr ? "مقيد (FLS)" : "Restricted") : invoicedText,
                 isAr
                     ? $"{primary?.InvoicedCount ?? 0} فاتورة"
                     : $"{primary?.InvoicedCount ?? 0} invoiced",
@@ -529,10 +533,8 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
                 hideTotals
             ),
             new(
-                isAr ? $"المتبقي ({cur})" : $"Outstanding ({cur})",
-                hideTotals
-                    ? (isAr ? "مقيد (FLS)" : "Restricted")
-                    : $"{cur} {(primary?.TotalOutstanding ?? 0m):N2}",
+                isAr ? $"المتبقي{curLabel}" : $"Outstanding{curLabel}",
+                hideTotals ? (isAr ? "مقيد (FLS)" : "Restricted") : outstandingText,
                 isAr
                     ? $"{primary?.OutstandingCount ?? 0} قيد التحصيل"
                     : $"{primary?.OutstandingCount ?? 0} open",
@@ -541,10 +543,8 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
                 hideTotals
             ),
             new(
-                isAr ? $"المتأخرات ({cur})" : $"Overdue ({cur})",
-                hideTotals
-                    ? (isAr ? "مقيد (FLS)" : "Restricted")
-                    : $"{cur} {(primary?.TotalOverdue ?? 0m):N2}",
+                isAr ? $"المتأخرات{curLabel}" : $"Overdue{curLabel}",
+                hideTotals ? (isAr ? "مقيد (FLS)" : "Restricted") : overdueText,
                 isAr
                     ? $"{primary?.OverdueCount ?? 0} متأخر"
                     : $"{primary?.OverdueCount ?? 0} overdue",
@@ -584,7 +584,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
             return !string.IsNullOrWhiteSpace(scopeAr)
                 ? scopeAr
                 : (
-                    _currentUser.IsSystemProtectedAdmin
+                    _currentUser.IsSystemProtectedUser
                         ? "كافة فروع المستأجر"
                         : "نطاق الأكاديمية المحدد"
                 );
@@ -592,7 +592,7 @@ public sealed class AcademyFeesReceivableReportDatasetProvider
         return !string.IsNullOrWhiteSpace(scopeEn)
             ? scopeEn
             : (
-                _currentUser.IsSystemProtectedAdmin
+                _currentUser.IsSystemProtectedUser
                     ? "All Tenant Branches"
                     : "Scoped Academy Access"
             );

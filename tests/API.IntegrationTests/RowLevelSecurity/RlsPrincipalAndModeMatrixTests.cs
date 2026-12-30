@@ -14,7 +14,7 @@ namespace API.IntegrationTests.RowLevelSecurity;
 /// <summary>
 /// Live zero-mock PostgreSQL verification of all seven SCRIPE principal and execution modes
 /// against <c>scripe_app</c> (<c>NOSUPERUSER NOBYPASSRLS</c>):
-/// (1) Tenant Admin, (2) Platform Protected Admin, (3) Non-Protected Tenantless Caller (fail-closed),
+/// (1) Tenant User, (2) Platform Protected User, (3) Non-Protected Tenantless Caller (fail-closed),
 /// (4) Parent-to-Child Hierarchy (<see cref="RlsHierarchyScope"/>), (5) Standing <c>TenantMembership</c>,
 /// (6) Anonymous Pre-Auth (<see cref="RlsElevationReason.PreAuthLookup"/> / <see cref="RlsElevationReason.WebhookIngress"/>),
 /// and (7) Background Jobs &amp; Seeders (<see cref="RlsElevationReason.SystemSeeder"/> / <see cref="RlsElevationReason.BackgroundJob"/> / <see cref="RlsElevationReason.ComplianceDsr"/>).
@@ -44,17 +44,17 @@ public sealed class RlsPrincipalAndModeMatrixTests
         var leadSiblingId = Guid.NewGuid();
         var leadMemberTargetId = Guid.NewGuid();
 
-        var adminParentId = Guid.NewGuid();
-        var adminChildId = Guid.NewGuid();
-        var adminPlatformId = Guid.NewGuid();
+        var userParentId = Guid.NewGuid();
+        var userChildId = Guid.NewGuid();
+        var userPlatformId = Guid.NewGuid();
         var membershipId = Guid.NewGuid();
 
         var allLeadIds = new[] { leadParentId, leadChildId, leadSiblingId, leadMemberTargetId };
-        var allAdminIds = new[] { adminParentId, adminChildId, adminPlatformId };
+        var allUserIds = new[] { userParentId, userChildId, userPlatformId };
 
         try
         {
-            // Seed tenants, admins, membership, and CRM leads via scripe_migrator.
+            // Seed tenants, users, membership, and CRM leads via scripe_migrator.
             await using (var idMig = _fixture.CreateMigratorContext<PostgreSqlIdentityDbContext>())
             {
                 idMig.Tenants.AddRange(
@@ -88,31 +88,31 @@ public sealed class RlsPrincipalAndModeMatrixTests
                         HierarchyLevel = 0,
                     }
                 );
-                idMig.Admins.AddRange(
-                    new Admin
+                idMig.Users.AddRange(
+                    new global::Identity.Domain.Entities.User
                     {
-                        Id = adminParentId,
+                        Id = userParentId,
                         TenantId = parentTenant,
                         Username = $"m-adm-par-{suffix}",
                         Email = $"m-adm-par-{suffix}@rls.test",
                         PasswordHash = "hash",
                     },
-                    new Admin
+                    new global::Identity.Domain.Entities.User
                     {
-                        Id = adminChildId,
+                        Id = userChildId,
                         TenantId = childTenant,
                         Username = $"m-adm-chd-{suffix}",
                         Email = $"m-adm-chd-{suffix}@rls.test",
                         PasswordHash = "hash",
                     },
-                    new Admin
+                    new global::Identity.Domain.Entities.User
                     {
-                        Id = adminPlatformId,
+                        Id = userPlatformId,
                         TenantId = null,
                         Username = $"m-adm-plat-{suffix}",
                         Email = $"m-adm-plat-{suffix}@rls.test",
                         PasswordHash = "hash",
-                        IsSuperAdmin = true,
+                        IsSuperUser = true,
                         IsProtected = true,
                     }
                 );
@@ -120,10 +120,10 @@ public sealed class RlsPrincipalAndModeMatrixTests
                     new TenantMembership
                     {
                         Id = membershipId,
-                        AdminId = adminParentId,
+                        UserId = userParentId,
                         MemberTenantId = memberTargetTenant,
                         GrantedAt = DateTime.UtcNow,
-                        GrantedByAdminId = adminPlatformId,
+                        GrantedByUserId = userPlatformId,
                     }
                 );
                 await idMig.SaveChangesAsync();
@@ -164,16 +164,16 @@ public sealed class RlsPrincipalAndModeMatrixTests
                 await crmMig.SaveChangesAsync();
             }
 
-            // ── Mode 1: Tenant Admin (Home = ParentTenant) ──
+            // ── Mode 1: Tenant User (Home = ParentTenant) ──
             {
-                var tenantAdmin = FakeCurrentUser
+                var tenantUser = FakeCurrentUser
                     .Authenticated()
-                    .WithId(adminParentId)
-                    .WithUsername("mode1-tenant-admin")
+                    .WithId(userParentId)
+                    .WithUsername("mode1-tenant-user")
                     .ForTenant(parentTenant);
 
                 await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(
-                    tenantAdmin
+                    tenantUser
                 );
                 var visibleLeads = await crmApp
                     .Leads.IgnoreQueryFilters()
@@ -183,38 +183,38 @@ public sealed class RlsPrincipalAndModeMatrixTests
                 visibleLeads.Should().Equal(leadParentId);
 
                 await using var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(
-                    tenantAdmin
+                    tenantUser
                 );
-                var visibleAdmins = await idApp
-                    .Admins.IgnoreQueryFilters()
-                    .Where(a => allAdminIds.Contains(a.Id))
+                var visibleUsers = await idApp
+                    .Users.IgnoreQueryFilters()
+                    .Where(a => allUserIds.Contains(a.Id))
                     .Select(a => a.Id)
                     .ToListAsync();
-                visibleAdmins.Should().Equal(adminParentId);
+                visibleUsers.Should().Equal(userParentId);
             }
 
-            // ── Mode 2: Platform Protected Admin (IsPlatformScope = true) ──
+            // ── Mode 2: Platform Protected User (IsPlatformScope = true) ──
             {
-                var platformAdmin = FakeCurrentUser
-                    .SystemProtectedAdmin()
-                    .WithId(adminPlatformId)
-                    .WithUsername("mode2-platform-admin")
+                var platformUser = FakeCurrentUser
+                    .SystemProtectedUser()
+                    .WithId(userPlatformId)
+                    .WithUsername("mode2-platform-user")
                     .ForTenant(null);
 
-                // On HybridStrict Identity.Admins: sees ONLY platform (TenantId IS NULL) row without elevation.
+                // On HybridStrict Identity.Users: sees ONLY platform (TenantId IS NULL) row without elevation.
                 await using var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(
-                    platformAdmin
+                    platformUser
                 );
-                var visibleAdmins = await idApp
-                    .Admins.IgnoreQueryFilters()
-                    .Where(a => allAdminIds.Contains(a.Id))
+                var visibleUsers = await idApp
+                    .Users.IgnoreQueryFilters()
+                    .Where(a => allUserIds.Contains(a.Id))
                     .Select(a => a.Id)
                     .ToListAsync();
-                visibleAdmins.Should().Equal(adminPlatformId);
+                visibleUsers.Should().Equal(userPlatformId);
 
                 // On StrictTenant CRM.Leads: sees 0 rows without explicit drill-down or PlatformCrossTenant elevation.
                 await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(
-                    platformAdmin
+                    platformUser
                 );
                 var withoutElevation = await crmApp
                     .Leads.IgnoreQueryFilters()
@@ -246,14 +246,14 @@ public sealed class RlsPrincipalAndModeMatrixTests
 
             // ── Mode 3: Non-Protected Tenantless Caller (fail-closed -> 0 rows) ──
             {
-                var tenantlessNonAdmin = FakeCurrentUser
+                var tenantlessNonUser = FakeCurrentUser
                     .Authenticated()
                     .WithUsername("mode3-tenantless-caller")
                     .AsClientUser()
                     .ForTenant(null);
 
                 await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(
-                    tenantlessNonAdmin
+                    tenantlessNonUser
                 );
                 var visibleLeads = await crmApp
                     .Leads.IgnoreQueryFilters()
@@ -262,25 +262,25 @@ public sealed class RlsPrincipalAndModeMatrixTests
                 visibleLeads.Should().Be(0);
 
                 await using var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(
-                    tenantlessNonAdmin
+                    tenantlessNonUser
                 );
-                var visibleAdmins = await idApp
-                    .Admins.IgnoreQueryFilters()
-                    .Where(a => allAdminIds.Contains(a.Id))
+                var visibleUsers = await idApp
+                    .Users.IgnoreQueryFilters()
+                    .Where(a => allUserIds.Contains(a.Id))
                     .CountAsync();
-                visibleAdmins.Should().Be(0);
+                visibleUsers.Should().Be(0);
             }
 
             // ── Mode 4: Parent-to-Child Hierarchy (RlsHierarchyScope -> app.allowed_tenant_ids) ──
             {
-                var hierarchyAdmin = FakeCurrentUser
+                var hierarchyUser = FakeCurrentUser
                     .Authenticated()
-                    .WithId(adminParentId)
-                    .WithUsername("mode4-hierarchy-admin")
+                    .WithId(userParentId)
+                    .WithUsername("mode4-hierarchy-user")
                     .ForTenant(parentTenant);
 
                 await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(
-                    hierarchyAdmin
+                    hierarchyUser
                 );
                 using (RlsHierarchyScope.Begin([parentTenant, childTenant]))
                 {
@@ -308,16 +308,16 @@ public sealed class RlsPrincipalAndModeMatrixTests
 
             // ── Mode 5: Standing TenantMembership (sees ONLY MemberTenantId on business tables) ──
             {
-                var memberSwitchedAdmin = FakeCurrentUser
+                var memberSwitchedUser = FakeCurrentUser
                     .Authenticated()
-                    .WithId(adminParentId)
+                    .WithId(userParentId)
                     .WithUsername("mode5-standing-membership")
                     .ForTenant(parentTenant)
                     .WithPermissions(FakeCurrentUser.DrillDownPermission)
                     .WithTenantContext(memberTargetTenant);
 
                 await using var crmApp = _fixture.CreateAppContext<PostgreSqlCRMDbContext>(
-                    memberSwitchedAdmin
+                    memberSwitchedUser
                 );
                 var visibleLeads = await crmApp
                     .Leads.IgnoreQueryFilters()
@@ -327,7 +327,7 @@ public sealed class RlsPrincipalAndModeMatrixTests
                 visibleLeads.Should().Equal(leadMemberTargetId);
 
                 await using var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(
-                    memberSwitchedAdmin
+                    memberSwitchedUser
                 );
                 var visibleMemberships = await idApp
                     .TenantMemberships.IgnoreQueryFilters()
@@ -347,8 +347,8 @@ public sealed class RlsPrincipalAndModeMatrixTests
                 Assert.Equal(
                     0,
                     await idApp
-                        .Admins.IgnoreQueryFilters()
-                        .Where(a => a.Id == adminParentId)
+                        .Users.IgnoreQueryFilters()
+                        .Where(a => a.Id == userParentId)
                         .CountAsync()
                 );
 
@@ -360,18 +360,18 @@ public sealed class RlsPrincipalAndModeMatrixTests
                 )
                 {
                     var found = await idApp
-                        .Admins.IgnoreQueryFilters()
-                        .Where(a => a.Id == adminParentId)
+                        .Users.IgnoreQueryFilters()
+                        .Where(a => a.Id == userParentId)
                         .Select(a => a.Id)
                         .SingleAsync();
-                    found.Should().Be(adminParentId);
+                    found.Should().Be(userParentId);
                 }
 
                 Assert.Equal(
                     0,
                     await idApp
-                        .Admins.IgnoreQueryFilters()
-                        .Where(a => a.Id == adminParentId)
+                        .Users.IgnoreQueryFilters()
+                        .Where(a => a.Id == userParentId)
                         .CountAsync()
                 );
 
@@ -447,12 +447,12 @@ public sealed class RlsPrincipalAndModeMatrixTests
             cmd.CommandText = """
                 DELETE FROM crm.crm_leads WHERE id = ANY(@leadIds);
                 DELETE FROM identity.tenant_memberships WHERE id = @memId;
-                DELETE FROM identity.admins WHERE id = ANY(@adminIds);
+                DELETE FROM identity.users WHERE id = ANY(@userIds);
                 DELETE FROM identity.tenants WHERE id = ANY(@tenantIds);
                 """;
             cmd.Parameters.AddWithValue("leadIds", allLeadIds);
             cmd.Parameters.AddWithValue("memId", membershipId);
-            cmd.Parameters.AddWithValue("adminIds", allAdminIds);
+            cmd.Parameters.AddWithValue("userIds", allUserIds);
             cmd.Parameters.AddWithValue(
                 "tenantIds",
                 new[] { childTenant, parentTenant, siblingTenant, memberTargetTenant }

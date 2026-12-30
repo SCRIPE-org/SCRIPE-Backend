@@ -9,8 +9,8 @@ namespace CRM.Infrastructure.DataExchange;
 internal static partial class CrmContactExportHelper
 {
     private static bool MatchesInMemoryFallbackSearch(
-        CrmContactPartyRef contact,
-        CrmPartyMaskedSummaryDto? summary,
+        CrmPersonContactRef contact,
+        CrmContactMaskedSummaryDto? summary,
         string? email,
         string? phone,
         string? accountName,
@@ -65,8 +65,8 @@ internal static partial class CrmContactExportHelper
         );
 
     private static Dictionary<string, string?> BuildExportRow(
-        CrmContactPartyRef x,
-        CrmPartyMaskedSummaryDto? summary,
+        CrmPersonContactRef x,
+        CrmContactMaskedSummaryDto? summary,
         string? email,
         string? phone,
         string? accountName,

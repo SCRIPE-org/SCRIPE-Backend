@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Application.Behaviors;
 using Identity.Application.Commands.Account;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.IdentityProvider;
 using Identity.Application.Commands.OAuthApplication;
@@ -24,26 +24,26 @@ public sealed class SudoProtectedCommandsBehaviorTests
     [Fact]
     public async Task AllNewlyProtectedCommands_ShouldReturn403SudoRequired_WhenNotElevated()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var (cu, eval, sudo) = SudoCommandCoverageReflectionTests.CreateSecurityMocks(
-            adminId,
+            userId,
             false
         );
 
-        await AssertBlockedAsync(new RevokeSessionCommand(adminId, "tok-1"), cu, eval, sudo);
-        await AssertBlockedAsync<ChangeAdminPasswordCommand, TokenResponse>(
-            new ChangeAdminPasswordCommand(adminId.ToString(), "Old!Pass1", "New!Pass2"),
+        await AssertBlockedAsync(new RevokeSessionCommand(userId, "tok-1"), cu, eval, sudo);
+        await AssertBlockedAsync<ChangeUserPasswordCommand, TokenResponse>(
+            new ChangeUserPasswordCommand(userId.ToString(), "Old!Pass1", "New!Pass2"),
             cu,
             eval,
             sudo
         );
         await AssertBlockedAsync<UpdateAccountDossierCommand, AccountDossierDto>(
-            new UpdateAccountDossierCommand(adminId, "First", "Last", null),
+            new UpdateAccountDossierCommand(userId, "First", "Last", null),
             cu,
             eval,
             sudo
         );
-        await AssertBlockedAsync(new TransferProtectionCommand("enc-target-admin"), cu, eval, sudo);
+        await AssertBlockedAsync(new TransferProtectionCommand("enc-target-user"), cu, eval, sudo);
         await AssertBlockedAsync<CreateIdentityProviderCommand, string>(
             new CreateIdentityProviderCommand(
                 "Okta",

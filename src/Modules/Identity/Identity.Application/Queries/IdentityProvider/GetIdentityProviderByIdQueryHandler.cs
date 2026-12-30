@@ -63,7 +63,7 @@ public sealed class GetIdentityProviderByIdQueryHandler
         );
         if (!scopeAllowed)
             return Result.Failure<IdentityProviderResponse>(
-                Error.Forbidden(ErrorCodes.Forbidden, "Platform administrator scope is required.")
+                Error.Forbidden(ErrorCodes.Forbidden, "Platform operator scope is required.")
             );
 
         var provider = await _repository.GetByIdAsync(id, ct);
@@ -92,7 +92,7 @@ public sealed class GetIdentityProviderByIdQueryHandler
             SamlSsoUrl: provider.SamlSsoUrl,
             SamlCertificate: provider.SamlCertificate,
             ClaimMappingJson: provider.ClaimMappingJson,
-            EnabledForAdmins: provider.EnabledForAdmins,
+            EnabledForOperationalUsers: provider.EnabledForOperationalUsers,
             EnabledForCustomerAccounts: provider.EnabledForCustomerAccounts,
             IconUrl: provider.IconUrl,
             ButtonColor: provider.ButtonColor,

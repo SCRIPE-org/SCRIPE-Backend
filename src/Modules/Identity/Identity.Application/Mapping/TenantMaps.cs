@@ -5,7 +5,7 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Mapping;
 
 /// <summary>
-/// Compile-time source-generated mapper for <see cref="Tenant"/> detail and list projections using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated mapper for <see cref="Tenant"/> detail and list projections using AstraFlow Roslyn generator.
 /// </summary>
 public static partial class TenantMaps
 {
@@ -55,7 +55,7 @@ public static partial class TenantMaps
             SuspensionReason = entity.SuspensionReason,
             CreatedAt = entity.CreatedAt,
             ChildCount = entity.ChildTenants?.Count ?? 0,
-            AdminCount = entity.AdminRoles?.Count ?? 0,
+            UserCount = entity.UserRoles?.Count ?? 0,
             EditionName = entity.EditionName,
             EditionEndDate = entity.EditionEndDate,
             PrimaryDomain = entity.Domains?.FirstOrDefault(d => d.IsPrimary)?.Domain,
@@ -114,7 +114,7 @@ public static partial class TenantMaps
             dto.SuspensionReason,
             dto.CreatedAt,
             dto.ChildCount,
-            dto.AdminCount,
+            dto.UserCount,
             dto.EditionName,
             dto.EditionEndDate,
             PrimaryDomain: dto.PrimaryDomain,

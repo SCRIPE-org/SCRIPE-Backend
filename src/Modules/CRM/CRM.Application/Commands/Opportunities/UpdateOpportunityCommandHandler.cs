@@ -23,33 +23,33 @@ public sealed partial class UpdateOpportunityCommandHandler
 
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmPipelineRepository _pipelineRepository;
-    private readonly ICrmAccountPartyRefRepository _accountPartyRefRepository;
-    private readonly ICrmPartyOperationCorrelationRepository _correlationRepository;
+    private readonly ICrmAccountContactRefRepository _accountContactRefRepository;
+    private readonly ICrmContactOperationCorrelationRepository _correlationRepository;
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICrmIdempotencyStore _idempotencyStore;
     private readonly ICurrentUser _currentUser;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
-    private readonly Core.Application.Abstractions.Crm.ICrmPartyReadService? _partyReadService;
+    private readonly Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? _contactReadService;
 
     public UpdateOpportunityCommandHandler(
         ICrmOpportunityRepository opportunityRepository,
         ICrmPipelineRepository pipelineRepository,
-        ICrmAccountPartyRefRepository accountPartyRefRepository,
-        ICrmPartyOperationCorrelationRepository correlationRepository,
+        ICrmAccountContactRefRepository accountContactRefRepository,
+        ICrmContactOperationCorrelationRepository correlationRepository,
         ICRMUnitOfWork unitOfWork,
         ICrmIdempotencyStore idempotencyStore,
         ICurrentUser currentUser,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
-        Core.Application.Abstractions.Crm.ICrmPartyReadService? partyReadService = null
+        Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? contactReadService = null
     )
     {
         _opportunityRepository = opportunityRepository;
         _pipelineRepository = pipelineRepository;
-        _accountPartyRefRepository = accountPartyRefRepository;
+        _accountContactRefRepository = accountContactRefRepository;
         _correlationRepository = correlationRepository;
         _unitOfWork = unitOfWork;
         _idempotencyStore = idempotencyStore;
@@ -57,7 +57,7 @@ public sealed partial class UpdateOpportunityCommandHandler
         _visibilityPolicy = visibilityPolicy;
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
-        _partyReadService = partyReadService;
+        _contactReadService = contactReadService;
     }
 
     public async Task<Result<CrmOpportunityDto>> Handle(
@@ -84,7 +84,7 @@ public sealed partial class UpdateOpportunityCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.opportunities.update")
         )
         {
@@ -235,21 +235,21 @@ public sealed partial class UpdateOpportunityCommandHandler
         var pipeline = await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
             ?? await _pipelineRepository.EnsureDefaultPipelineAsync(ct);
 
-        var partyGateStage = pipeline
+        var contactGateStage = pipeline
             .Stages.OrderBy(s => s.SortOrder)
-            .FirstOrDefault(s => s.RequiresVerifiedParty());
+            .FirstOrDefault(s => s.RequiresVerifiedContact());
         var currentStage = pipeline.Stages.FirstOrDefault(s => s.StageKey == opportunity.StageKey);
 
         var traversedExitFields = CollectTraversedExitFields(pipeline, currentStage);
 
-        var requiresPartyInCurrentStage =
-            (currentStage?.RequiresVerifiedParty(partyGateStage?.SortOrder) ?? false)
-            || traversedExitFields.Contains("partyId");
+        var requiresContactInCurrentStage =
+            (currentStage?.RequiresVerifiedContact(contactGateStage?.SortOrder) ?? false)
+            || traversedExitFields.Contains("canonicalContactId");
 
-        var (newAccountId, newPartyId, linkError) = await ResolveAccountAndPartyLinksAsync(
+        var (newAccountId, newContactId, linkError) = await ResolveAccountAndContactLinksAsync(
             request,
             opportunity,
-            requiresPartyInCurrentStage,
+            requiresContactInCurrentStage,
             tenantId.Value,
             ct
         );
@@ -264,7 +264,7 @@ public sealed partial class UpdateOpportunityCommandHandler
             currentStage,
             request,
             newAccountId,
-            newPartyId,
+            newContactId,
             isTargetCloseDateRestricted
         );
         if (lockError is not null)
@@ -294,13 +294,13 @@ public sealed partial class UpdateOpportunityCommandHandler
         opportunity.TargetCloseDate = effectiveTargetCloseDate;
         opportunity.DealKind = effectiveDealKind;
         opportunity.AccountId = newAccountId;
-        opportunity.PartyId = newPartyId;
+        opportunity.CanonicalContactId = newContactId;
         opportunity.AdvanceRowVersion();
 
-        await EnsureOpportunityPartyCorrelationIfMissingAsync(
+        await EnsureOpportunityContactCorrelationIfMissingAsync(
             tenantId.Value,
             opportunity.Id,
-            newPartyId,
+            newContactId,
             ct
         );
 

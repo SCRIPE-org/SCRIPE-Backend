@@ -4,10 +4,10 @@ namespace Identity.Application.DTOs.IdentityContext;
 /// Response DTO containing the authenticated actor context, home/effective tenants, and privilege flags.
 /// </summary>
 public sealed record ActorContextResponse(
-    string AdminId,
+    string UserId,
     string? HomeTenantId,
     string? EffectiveTenantId,
-    bool IsSystemProtectedAdmin,
-    bool IsSuperAdmin,
+    bool IsSystemProtectedUser,
+    bool IsSuperUser,
     string? TenantHierarchyPath
 );

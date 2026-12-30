@@ -4,7 +4,7 @@ using Identity.Domain.Entities;
 namespace Identity.Infrastructure.DataExchange;
 
 /// <summary>
-/// User creation and update mutation routines for <see cref="CustomerAccountDataExchangeProvider"/>.
+/// CustomerAccount creation and update mutation routines for <see cref="CustomerAccountDataExchangeProvider"/>.
 /// </summary>
 public sealed partial class CustomerAccountDataExchangeProvider
 {
@@ -22,7 +22,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
         IDictionary<string, CustomerAccount> byEmail,
         ICollection<DataExchangeGeneratedCredential> credentials,
         ICollection<(
-            Guid UserId,
+            Guid CustomerAccountId,
             string Email,
             string Username,
             string RawToken
@@ -38,7 +38,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
                 row.ExternalKey,
                 "REQUIRED_FIELD",
                 "Username",
-                "Username is required for user creation."
+                "Username is required for customer account creation."
             );
 
         if (
@@ -126,7 +126,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
             }
         }
 
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             TenantId = context.TenantId,
@@ -151,13 +151,13 @@ public sealed partial class CustomerAccountDataExchangeProvider
             CreatedBy = context.ActorUserId,
         };
 
-        await db.CustomerAccounts.AddAsync(user, context.CancellationToken);
-        byUsername[username.ToLowerInvariant()] = user;
+        await db.CustomerAccounts.AddAsync(customerAccount, context.CancellationToken);
+        byUsername[username.ToLowerInvariant()] = customerAccount;
         if (email is not null)
-            byEmail[email] = user;
+            byEmail[email] = customerAccount;
         collidingCustomerAccounts.Add(
             new CollidingCustomerAccountProjection(
-                user.Id,
+                customerAccount.Id,
                 context.TenantId,
                 false,
                 username.ToLowerInvariant(),
@@ -171,13 +171,13 @@ public sealed partial class CustomerAccountDataExchangeProvider
             && !string.IsNullOrWhiteSpace(email)
         )
         {
-            pendingInviteEmails.Add((user.Id, email, username, rawSetupToken));
+            pendingInviteEmails.Add((customerAccount.Id, email, username, rawSetupToken));
         }
 
         return new DataExchangeRowOutcome(
             row.RowNumber,
             true,
-            user.Id,
+            customerAccount.Id,
             true,
             row.ExternalKey,
             null,

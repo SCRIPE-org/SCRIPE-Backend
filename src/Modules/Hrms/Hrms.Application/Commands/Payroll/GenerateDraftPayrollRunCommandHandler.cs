@@ -411,7 +411,7 @@ public sealed class GenerateDraftPayrollRunCommandHandler
         );
 
         var canViewSensitive =
-            _currentUser.IsSuperAdmin
+            _currentUser.IsSuperUser
             || _currentUser.HasPermission("payroll.view-sensitive")
             || _currentUser.HasPermission("compensation.view");
 

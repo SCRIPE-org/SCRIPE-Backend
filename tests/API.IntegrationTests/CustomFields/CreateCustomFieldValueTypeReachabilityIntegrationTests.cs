@@ -56,10 +56,10 @@ namespace API.IntegrationTests.CustomFields;
 [Collection("DatabaseCollection")]
 public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : BaseIntegrationTest
 {
-    private const string EntityTypeKey = "party.person";
+    private const string EntityTypeKey = "contacts.person";
     private const string OutOfRangeValueTypeJson = """
         {
-          "entityTypeKey": "party.person",
+          "entityTypeKey": "contacts.person",
           "key": "bogus_field",
           "labelEn": "Bogus",
           "valueType": 999,
@@ -252,12 +252,12 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
 
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem PartyPerson = new(
+        private static readonly EntityTypeItem ContactPerson = new(
             EntityTypeKey,
-            "PartyKernel",
-            "Party Person",
+            "Contacts",
+            "Contact Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
 
         public void Register(
@@ -272,11 +272,11 @@ public sealed class CreateCustomFieldValueTypeReachabilityIntegrationTests : Bas
             // No-op: this fake's one entry is fixed at construction.
         }
 
-        public bool IsRegistered(string key) => key == PartyPerson.Key;
+        public bool IsRegistered(string key) => key == ContactPerson.Key;
 
-        public EntityTypeItem? Get(string key) => key == PartyPerson.Key ? PartyPerson : null;
+        public EntityTypeItem? Get(string key) => key == ContactPerson.Key ? ContactPerson : null;
 
-        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { PartyPerson };
+        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { ContactPerson };
     }
 
     private sealed class FakeFieldRestrictionQuery : IFieldRestrictionQuery

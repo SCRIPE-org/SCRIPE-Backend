@@ -51,11 +51,11 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
         var leadBId = Guid.NewGuid();
         var invoiceAId = Guid.NewGuid();
         var invoiceBId = Guid.NewGuid();
+        var customerAccountAId = Guid.NewGuid();
+        var customerAccountBId = Guid.NewGuid();
         var userAId = Guid.NewGuid();
         var userBId = Guid.NewGuid();
-        var adminAId = Guid.NewGuid();
-        var adminBId = Guid.NewGuid();
-        var adminPlatformId = Guid.NewGuid();
+        var userPlatformId = Guid.NewGuid();
         var customFieldAId = Guid.NewGuid();
         var customFieldBId = Guid.NewGuid();
         var customFieldGlobalId = Guid.NewGuid();
@@ -141,44 +141,44 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 idMig.CustomerAccounts.AddRange(
                     new CustomerAccount
                     {
-                        Id = userAId,
+                        Id = customerAccountAId,
                         TenantId = tenantA,
                         Username = $"user-a-{suffix}",
                         PasswordHash = "hash-a",
                     },
                     new CustomerAccount
                     {
-                        Id = userBId,
+                        Id = customerAccountBId,
                         TenantId = tenantB,
                         Username = $"user-b-{suffix}",
                         PasswordHash = "hash-b",
                     }
                 );
-                idMig.Admins.AddRange(
-                    new Admin
+                idMig.Users.AddRange(
+                    new global::Identity.Domain.Entities.User
                     {
-                        Id = adminAId,
+                        Id = userAId,
                         TenantId = tenantA,
-                        Username = $"admin-a-{suffix}",
-                        Email = $"admin-a-{suffix}@rls.test",
+                        Username = $"user-a-{suffix}",
+                        Email = $"user-a-{suffix}@rls.test",
                         PasswordHash = "hash-a",
                     },
-                    new Admin
+                    new global::Identity.Domain.Entities.User
                     {
-                        Id = adminBId,
+                        Id = userBId,
                         TenantId = tenantB,
-                        Username = $"admin-b-{suffix}",
-                        Email = $"admin-b-{suffix}@rls.test",
+                        Username = $"user-b-{suffix}",
+                        Email = $"user-b-{suffix}@rls.test",
                         PasswordHash = "hash-b",
                     },
-                    new Admin
+                    new global::Identity.Domain.Entities.User
                     {
-                        Id = adminPlatformId,
+                        Id = userPlatformId,
                         TenantId = null,
-                        Username = $"admin-plat-{suffix}",
-                        Email = $"admin-plat-{suffix}@rls.test",
+                        Username = $"user-plat-{suffix}",
+                        Email = $"user-plat-{suffix}@rls.test",
                         PasswordHash = "hash-p",
-                        IsSuperAdmin = true,
+                        IsSuperUser = true,
                     }
                 );
                 await idMig.SaveChangesAsync();
@@ -194,7 +194,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                         Id = customFieldAId,
                         TenantId = tenantA,
                         IsGloballyAvailable = false,
-                        EntityTypeKey = "party.person",
+                        EntityTypeKey = "contacts.person",
                         Key = $"cf_a_{suffix}",
                         LabelEn = "CF A",
                         ValueType = CustomFieldValueType.Text,
@@ -204,7 +204,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                         Id = customFieldBId,
                         TenantId = tenantB,
                         IsGloballyAvailable = false,
-                        EntityTypeKey = "party.person",
+                        EntityTypeKey = "contacts.person",
                         Key = $"cf_b_{suffix}",
                         LabelEn = "CF B",
                         ValueType = CustomFieldValueType.Text,
@@ -214,7 +214,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                         Id = customFieldGlobalId,
                         TenantId = null,
                         IsGloballyAvailable = true,
-                        EntityTypeKey = "party.person",
+                        EntityTypeKey = "contacts.person",
                         Key = $"cf_global_{suffix}",
                         LabelEn = "CF Global",
                         ValueType = CustomFieldValueType.Text,
@@ -224,7 +224,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                         Id = customFieldPlatformOnlyId,
                         TenantId = null,
                         IsGloballyAvailable = false,
-                        EntityTypeKey = "party.person",
+                        EntityTypeKey = "contacts.person",
                         Key = $"cf_plat_{suffix}",
                         LabelEn = "CF Platform Only",
                         ValueType = CustomFieldValueType.Text,
@@ -292,9 +292,9 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                             ResourceId = resourceAId,
                             RequestedStartUtc = start,
                             RequestedEndUtc = start.AddHours(1),
-                            CustomerPartyId = Guid.NewGuid(),
-                            BookerPartyId = Guid.NewGuid(),
-                            PayerPartyId = Guid.NewGuid(),
+                            CustomerContactId = Guid.NewGuid(),
+                            BookerContactId = Guid.NewGuid(),
+                            PayerContactId = Guid.NewGuid(),
                         },
                         new Reservation
                         {
@@ -304,9 +304,9 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                             ResourceId = resourceBId,
                             RequestedStartUtc = start,
                             RequestedEndUtc = start.AddHours(1),
-                            CustomerPartyId = Guid.NewGuid(),
-                            BookerPartyId = Guid.NewGuid(),
-                            PayerPartyId = Guid.NewGuid(),
+                            CustomerContactId = Guid.NewGuid(),
+                            BookerContactId = Guid.NewGuid(),
+                            PayerContactId = Guid.NewGuid(),
                         }
                     );
                 await venueMig.SaveChangesAsync();
@@ -329,8 +329,8 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                     {
                         Id = dsrAId,
                         TenantId = tenantA,
-                        SubjectType = SubjectType.User,
-                        SubjectId = userAId,
+                        SubjectType = SubjectType.CustomerAccount,
+                        SubjectId = customerAccountAId,
                         SubjectEmail = $"dsr-a-{suffix}@rls.test",
                         RequestType = DsrRequestType.Export,
                         RegulationProfileId = regProfileId,
@@ -340,8 +340,8 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                     {
                         Id = dsrBId,
                         TenantId = tenantB,
-                        SubjectType = SubjectType.User,
-                        SubjectId = userBId,
+                        SubjectType = SubjectType.CustomerAccount,
+                        SubjectId = customerAccountBId,
                         SubjectEmail = $"dsr-b-{suffix}@rls.test",
                         RequestType = DsrRequestType.Export,
                         RegulationProfileId = regProfileId,
@@ -351,8 +351,8 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                     {
                         Id = dsrPlatformId,
                         TenantId = null,
-                        SubjectType = SubjectType.Admin,
-                        SubjectId = adminPlatformId,
+                        SubjectType = SubjectType.User,
+                        SubjectId = userPlatformId,
                         SubjectEmail = $"dsr-p-{suffix}@rls.test",
                         RequestType = DsrRequestType.Export,
                         RegulationProfileId = regProfileId,
@@ -408,19 +408,19 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 var idApp = _fixture.CreateAppContext<PostgreSqlIdentityDbContext>(tenantAUser)
             )
             {
-                var users = await idApp
+                var customerAccounts = await idApp
                     .CustomerAccounts.IgnoreQueryFilters()
-                    .Where(u => u.Id == userAId || u.Id == userBId)
+                    .Where(u => u.Id == customerAccountAId || u.Id == customerAccountBId)
                     .Select(u => u.Id)
                     .ToListAsync();
-                users.Should().Equal(userAId);
+                customerAccounts.Should().Equal(customerAccountAId);
 
-                var admins = await idApp
-                    .Admins.IgnoreQueryFilters()
-                    .Where(a => a.Id == adminAId || a.Id == adminBId || a.Id == adminPlatformId)
+                var users = await idApp
+                    .Users.IgnoreQueryFilters()
+                    .Where(a => a.Id == userAId || a.Id == userBId || a.Id == userPlatformId)
                     .Select(a => a.Id)
                     .ToListAsync();
-                admins.Should().Equal(adminAId);
+                users.Should().Equal(userAId);
             }
 
             await using (
@@ -495,8 +495,8 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
             {
                 ("crm.crm_leads", leadAId, leadBId, null),
                 ("entitlements.invoices", invoiceAId, invoiceBId, null),
-                ("identity.customer_accounts", userAId, userBId, null),
-                ("identity.admins", adminAId, adminBId, adminPlatformId),
+                ("identity.customer_accounts", customerAccountAId, customerAccountBId, null),
+                ("identity.users", userAId, userBId, userPlatformId),
                 (
                     "customfields.custom_fields",
                     customFieldAId,
@@ -579,11 +579,11 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
                 leadBId,
                 invoiceAId,
                 invoiceBId,
+                customerAccountAId,
+                customerAccountBId,
                 userAId,
                 userBId,
-                adminAId,
-                adminBId,
-                adminPlatformId,
+                userPlatformId,
                 tenantA,
                 tenantB,
                 customFieldAId,
@@ -614,7 +614,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
             ("crm", "crm_leads"),
             ("entitlements", "invoices"),
             ("identity", "customer_accounts"),
-            ("identity", "admins"),
+            ("identity", "users"),
             ("customfields", "custom_fields"),
             ("integrations", "api_keys"),
             ("venue", "reservations"),
@@ -754,11 +754,11 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
         Guid leadBId,
         Guid invoiceAId,
         Guid invoiceBId,
+        Guid customerAccountAId,
+        Guid customerAccountBId,
         Guid userAId,
         Guid userBId,
-        Guid adminAId,
-        Guid adminBId,
-        Guid adminPlatformId,
+        Guid userPlatformId,
         Guid tenantA,
         Guid tenantB,
         Guid customFieldAId,
@@ -783,7 +783,7 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
             DELETE FROM crm.crm_leads WHERE id IN (@leadA, @leadB);
             DELETE FROM entitlements.invoices WHERE id IN (@invA, @invB);
             DELETE FROM identity.customer_accounts WHERE id IN (@uA, @uB);
-            DELETE FROM identity.admins WHERE id IN (@aA, @aB, @aP);
+            DELETE FROM identity.users WHERE id IN (@aA, @aB, @aP);
             DELETE FROM identity.tenants WHERE id IN (@tA, @tB);
             DELETE FROM customfields.custom_fields WHERE id IN (@cfA, @cfB, @cfG, @cfP);
             DELETE FROM integrations.api_keys WHERE id IN (@kA, @kB);
@@ -796,11 +796,11 @@ public sealed class RlsIgnoreQueryFiltersBypassProofTests
         cmd.Parameters.AddWithValue("leadB", leadBId);
         cmd.Parameters.AddWithValue("invA", invoiceAId);
         cmd.Parameters.AddWithValue("invB", invoiceBId);
-        cmd.Parameters.AddWithValue("uA", userAId);
-        cmd.Parameters.AddWithValue("uB", userBId);
-        cmd.Parameters.AddWithValue("aA", adminAId);
-        cmd.Parameters.AddWithValue("aB", adminBId);
-        cmd.Parameters.AddWithValue("aP", adminPlatformId);
+        cmd.Parameters.AddWithValue("uA", customerAccountAId);
+        cmd.Parameters.AddWithValue("uB", customerAccountBId);
+        cmd.Parameters.AddWithValue("aA", userAId);
+        cmd.Parameters.AddWithValue("aB", userBId);
+        cmd.Parameters.AddWithValue("aP", userPlatformId);
         cmd.Parameters.AddWithValue("tA", tenantA);
         cmd.Parameters.AddWithValue("tB", tenantB);
         cmd.Parameters.AddWithValue("cfA", customFieldAId);

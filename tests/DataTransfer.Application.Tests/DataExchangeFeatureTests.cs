@@ -176,8 +176,8 @@ public sealed class DataExchangeFeatureTests
     }
 
     [Theory]
-    [InlineData("party.contact-point", "party.contact_point")]
-    [InlineData("party.contact_point", "party.contact-point")]
+    [InlineData("contacts.contact-point", "contacts.contact_point")]
+    [InlineData("contacts.contact_point", "contacts.contact-point")]
     public async Task NormalizeEntityKeyAlias_ResolvesHyphenatedAndUnderscoreAliasesIdentically(
         string registeredKey,
         string queriedKey
@@ -373,21 +373,21 @@ public sealed class DataExchangeFeatureTests
         var auditService = Substitute.For<IAuditService>();
         var blobStorage = new InMemoryTestBlobStorage();
 
-        var adminInfoResolver = Substitute.For<IAdminInfoResolver>();
-        adminInfoResolver
-            .IsActiveAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        var userInfoResolver = Substitute.For<IUserInfoResolver>();
+        userInfoResolver
+            .IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var adminPermissionCache = Substitute.For<IAdminPermissionCache>();
-        adminPermissionCache
+        var userPermissionCache = Substitute.For<IUserPermissionCache>();
+        userPermissionCache
             .GetPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => new HashSet<string>(
                 currentUser.Permissions,
                 StringComparer.OrdinalIgnoreCase
             ));
-        adminPermissionCache
-            .GetIsSystemProtectedAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(currentUser.IsSystemProtectedAdmin);
+        userPermissionCache
+            .GetIsSystemProtectedUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(currentUser.IsSystemProtectedUser);
 
         var tenantInfoResolver = Substitute.For<ITenantInfoResolver>();
         tenantInfoResolver
@@ -425,8 +425,8 @@ public sealed class DataExchangeFeatureTests
             notificationService: null,
             wakeupSignal: null,
             cancellationRegistry: cancelRegistry,
-            adminInfoResolver: adminInfoResolver,
-            adminPermissionCache: adminPermissionCache,
+            userInfoResolver: userInfoResolver,
+            userPermissionCache: userPermissionCache,
             tenantInfoResolver: tenantInfoResolver,
             accountRevocationCache: accountRevocationCache
         );
@@ -560,16 +560,16 @@ public sealed class DataExchangeFeatureTests
         public Guid? Id { get; } = Guid.NewGuid();
         public string? Username => "tester";
         public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => true;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public Guid? TenantId => tenantId;
         public Guid? ClaimTenantId => tenantId;
         public string? TenantHierarchyPath => null;
         public bool IncludeChildTenants => false;
         public Guid? ContextTenantId => null;
         public Guid? EffectiveTenantId => tenantId;
-        public IEnumerable<string> Roles => ["Admin"];
+        public IEnumerable<string> Roles => ["User"];
         public IEnumerable<string> Permissions => AllPerms;
         public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
             new Dictionary<string, List<string>>();
@@ -586,7 +586,7 @@ public sealed class DataExchangeFeatureTests
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
 
         public bool HasRole(string role) =>
-            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+            role.Equals("User", StringComparison.OrdinalIgnoreCase);
 
         public string? GetClaim(string claimType) => null;
     }

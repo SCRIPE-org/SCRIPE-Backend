@@ -36,14 +36,14 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             return;
         }
 
-        var youthDataPurpose = purposes.FirstOrDefault(p => p.Key == "youth_data_processing")
-            ?? purposes.First();
-        var coachEvalPurpose = purposes.FirstOrDefault(p => p.Key == "coach_evaluation")
-            ?? purposes.First();
-        var mediaCapturePurpose = purposes.FirstOrDefault(p => p.Key == "media_capture")
-            ?? purposes.First();
-        var emergencyPurpose = purposes.FirstOrDefault(p => p.Key == "emergency_contact")
-            ?? purposes.First();
+        var youthDataPurpose =
+            purposes.FirstOrDefault(p => p.Key == "youth_data_processing") ?? purposes.First();
+        var coachEvalPurpose =
+            purposes.FirstOrDefault(p => p.Key == "coach_evaluation") ?? purposes.First();
+        var mediaCapturePurpose =
+            purposes.FirstOrDefault(p => p.Key == "media_capture") ?? purposes.First();
+        var emergencyPurpose =
+            purposes.FirstOrDefault(p => p.Key == "emergency_contact") ?? purposes.First();
 
         var consentEntries = new[]
         {
@@ -51,8 +51,8 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             new
             {
                 TenantId = DevSeedConstants.AhlyTenantId,
-                SubjectType = SubjectType.User,
-                SubjectId = DevSeedConstants.ParentFaroukPartyId,
+                SubjectType = SubjectType.CustomerAccount,
+                SubjectId = DevSeedConstants.ParentFaroukContactId,
                 PurposeId = youthDataPurpose.Id,
                 Action = ConsentAction.Granted,
                 Method = "onboarding_guardian_flow",
@@ -61,8 +61,8 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             new
             {
                 TenantId = DevSeedConstants.AhlyTenantId,
-                SubjectType = SubjectType.User,
-                SubjectId = DevSeedConstants.ParentFaroukPartyId,
+                SubjectType = SubjectType.CustomerAccount,
+                SubjectId = DevSeedConstants.ParentFaroukContactId,
                 PurposeId = emergencyPurpose.Id,
                 Action = ConsentAction.Granted,
                 Method = "onboarding_guardian_flow",
@@ -71,8 +71,8 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             new
             {
                 TenantId = DevSeedConstants.AhlyTenantId,
-                SubjectType = SubjectType.User,
-                SubjectId = DevSeedConstants.ParentFaroukPartyId,
+                SubjectType = SubjectType.CustomerAccount,
+                SubjectId = DevSeedConstants.ParentFaroukContactId,
                 PurposeId = mediaCapturePurpose.Id,
                 Action = ConsentAction.Granted,
                 Method = "onboarding_guardian_flow",
@@ -82,8 +82,8 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             new
             {
                 TenantId = DevSeedConstants.AhlyTenantId,
-                SubjectType = SubjectType.Admin,
-                SubjectId = DevSeedConstants.CoachTarekPartyId,
+                SubjectType = SubjectType.User,
+                SubjectId = DevSeedConstants.CoachTarekContactId,
                 PurposeId = coachEvalPurpose.Id,
                 Action = ConsentAction.Granted,
                 Method = "staff_onboarding",
@@ -93,8 +93,8 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             new
             {
                 TenantId = DevSeedConstants.FalconTenantId,
-                SubjectType = SubjectType.User,
-                SubjectId = DevSeedConstants.ParentFaroukPartyId,
+                SubjectType = SubjectType.CustomerAccount,
+                SubjectId = DevSeedConstants.ParentFaroukContactId,
                 PurposeId = youthDataPurpose.Id,
                 Action = ConsentAction.Granted,
                 Method = "padel_academy_intake",
@@ -104,8 +104,8 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             new
             {
                 TenantId = DevSeedConstants.FalconTenantId,
-                SubjectType = SubjectType.Admin,
-                SubjectId = DevSeedConstants.PhysioSarahPartyId,
+                SubjectType = SubjectType.User,
+                SubjectId = DevSeedConstants.PhysioSarahContactId,
                 PurposeId = coachEvalPurpose.Id,
                 Action = ConsentAction.Granted,
                 Method = "medical_staff_contract",
@@ -115,8 +115,8 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             new
             {
                 TenantId = DevSeedConstants.ArabContractorsTenantId,
-                SubjectType = SubjectType.Admin,
-                SubjectId = DevSeedConstants.AcfcCoachAhmedHassanPartyId,
+                SubjectType = SubjectType.User,
+                SubjectId = DevSeedConstants.AcfcCoachAhmedHassanContactId,
                 PurposeId = coachEvalPurpose.Id,
                 Action = ConsentAction.Granted,
                 Method = "staff_onboarding",
@@ -224,14 +224,14 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             {
                 Id = Guid.NewGuid(),
                 TenantId = DevSeedConstants.AhlyTenantId,
-                SubjectType = SubjectType.User,
-                SubjectId = DevSeedConstants.ParentFaroukPartyId,
+                SubjectType = SubjectType.CustomerAccount,
+                SubjectId = DevSeedConstants.ParentFaroukContactId,
                 SubjectEmail = "farouk.parent@dev.local",
                 RequestType = DsrRequestType.Export,
                 RegulationProfileId = regId,
                 Status = DsrStatus.Completed,
                 Deadline = DateTime.UtcNow.AddDays(25),
-                AssignedToAdminId = DevSeedConstants.AhlySuperAdminId,
+                AssignedToUserId = DevSeedConstants.AhlySuperUserId,
                 Resolution =
                     "Full export bundle generated and encrypted download link dispatched to user email.",
                 ExportFileUrl = "https://storage.scripe.local/dsr-exports/export-farouk-2026.zip",
@@ -242,14 +242,14 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             {
                 Id = Guid.NewGuid(),
                 TenantId = DevSeedConstants.AhlyTenantId,
-                SubjectType = SubjectType.User,
-                SubjectId = DevSeedConstants.AthleteOmarPartyId,
+                SubjectType = SubjectType.CustomerAccount,
+                SubjectId = DevSeedConstants.AthleteOmarContactId,
                 SubjectEmail = "omar.farouk@ahly-dev.local",
                 RequestType = DsrRequestType.Rectification,
                 RegulationProfileId = regId,
                 Status = DsrStatus.Pending,
                 Deadline = DateTime.UtcNow.AddDays(20),
-                AssignedToAdminId = DevSeedConstants.AhlySuperAdminId,
+                AssignedToUserId = DevSeedConstants.AhlySuperUserId,
                 CreatedAt = DateTime.UtcNow.AddDays(-2),
             },
         };
@@ -275,8 +275,8 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             new()
             {
                 Id = Guid.NewGuid(),
-                ModuleName = "PartyKernel",
-                EntityName = "PartyPerson",
+                ModuleName = "Contacts",
+                EntityName = "PersonProfile",
                 FieldName = "FullName",
                 Description = "Full legal and display name for registered athletes and contacts",
                 DataCategory = "Profile",
@@ -288,7 +288,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
             new()
             {
                 Id = Guid.NewGuid(),
-                ModuleName = "PartyKernel",
+                ModuleName = "Contacts",
                 EntityName = "ContactPoint",
                 FieldName = "Value",
                 Description = "Phone numbers and email addresses for operational notifications",
@@ -421,7 +421,7 @@ public class ComplianceDevDataSeeder : IModuleDevDataSeeder
                 RegulationProfileId = regId,
                 Name = "Security Audit Logs (1 Year)",
                 Description =
-                    "Access, login, and administrative event logs preserved for security forensics",
+                    "Access, login, and operational event logs preserved for security forensics",
                 Category = RetentionCategory.AuditLogs,
                 RetentionDays = 365,
                 MinRetentionDays = 90,

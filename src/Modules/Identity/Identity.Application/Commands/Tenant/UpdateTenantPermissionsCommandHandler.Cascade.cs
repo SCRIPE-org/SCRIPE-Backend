@@ -232,7 +232,7 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
                     TenantId: tenantId,
                     AddedPermissions: addedCodes,
                     RemovedPermissions: removedCodes,
-                    ChangedByAdminId: _currentUser.Id ?? Guid.Empty
+                    ChangedByUserId: _currentUser.Id ?? Guid.Empty
                 )
             ),
             ct

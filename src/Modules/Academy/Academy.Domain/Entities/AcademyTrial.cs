@@ -8,7 +8,7 @@ namespace Academy.Domain.Entities;
 /// Sovereign trial application and technical evaluation lifecycle.
 /// Enforces two-key principle:
 /// 1. Head Coach or Coach evaluates technical performance (TechnicalRecommendation, RecommendedLevel, Notes)
-/// 2. Academy Director or Admin accepts and converts into governed enrollment.
+/// 2. Academy Director or User accepts and converts into governed enrollment.
 /// </summary>
 public sealed class AcademyTrial : AuditableEntity<Guid>, ITenantAwareEntity
 {
@@ -35,9 +35,9 @@ public sealed class AcademyTrial : AuditableEntity<Guid>, ITenantAwareEntity
     public string? TechnicalNotes { get; set; }
     public DateTimeOffset? EvaluatedAt { get; set; }
 
-    // Administrative Governance (Admin/Director realm)
+    // Operational Governance (User/Director realm)
     [AuditRedacted]
-    public string? AdminDecisionNotes { get; set; }
+    public string? UserDecisionNotes { get; set; }
     public Guid? DecidedBy { get; set; }
     public DateTimeOffset? DecidedAt { get; set; }
 }

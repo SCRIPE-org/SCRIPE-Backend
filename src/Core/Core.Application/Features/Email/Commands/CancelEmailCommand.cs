@@ -61,7 +61,7 @@ public sealed class CancelEmailCommandHandler : IRequestHandler<CancelEmailComma
             if (log.TenantId != _currentUser.TenantId)
                 return Error.NotFound("Email log not found.");
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound("Email log not found.");
         }
@@ -74,7 +74,7 @@ public sealed class CancelEmailCommandHandler : IRequestHandler<CancelEmailComma
         await _logRepo.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
-            "Pending email cancelled: Id={Id}, CancelledBy={AdminId}",
+            "Pending email cancelled: Id={Id}, CancelledBy={UserId}",
             log.Id,
             _currentUser.Id
         );

@@ -20,7 +20,7 @@ public class ValueTypeConversionTests
         new()
         {
             Id = Guid.NewGuid(),
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             OwnerEntityId = Guid.NewGuid(),
             FieldDefinitionId = Guid.NewGuid(),
             FieldVersionId = Guid.NewGuid(),

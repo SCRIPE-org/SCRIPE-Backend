@@ -22,7 +22,7 @@ namespace API.Controllers;
 
 /// <summary>
 /// Tenant Plan management — CRUD for plans a tenant creates for their end-users (Tier 2).
-/// Admin-only: tenants manage their own plans through this controller.
+/// User-only: tenants manage their own plans through this controller.
 /// TenantId is resolved from the JWT context (ICurrentUser), not from query params.
 /// </summary>
 [ApiController]
@@ -31,7 +31,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [API.Filters.Resource("tenant_plans")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class TenantPlansController : ControllerBase
 {

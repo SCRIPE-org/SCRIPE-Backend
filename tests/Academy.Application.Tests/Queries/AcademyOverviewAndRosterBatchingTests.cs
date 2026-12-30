@@ -25,7 +25,7 @@ public sealed class AcademyOverviewAndRosterBatchingTests
         dbUser.TenantId.Returns(tenantId);
         dbUser.EffectiveTenantId.Returns(tenantId);
         dbUser.IsAuthenticated.Returns(true);
-        dbUser.IsSuperAdmin.Returns(true);
+        dbUser.IsSuperUser.Returns(true);
 
         var options = new DbContextOptionsBuilder<TestAcademyDbContext>()
             .UseInMemoryDatabase($"academy-batching-{Guid.NewGuid():N}")

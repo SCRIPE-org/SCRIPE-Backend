@@ -39,10 +39,14 @@ public class DeveloperProfileRepository
         int page,
         int pageSize,
         string? search,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        Guid? tenantId = null
     )
     {
         var query = AsNoTracking().Include(p => p.AppListings).AsQueryable();
+
+        if (tenantId.HasValue)
+            query = query.Where(p => p.TenantId == tenantId.Value);
 
         if (!string.IsNullOrWhiteSpace(search))
             query = query.Where(p =>

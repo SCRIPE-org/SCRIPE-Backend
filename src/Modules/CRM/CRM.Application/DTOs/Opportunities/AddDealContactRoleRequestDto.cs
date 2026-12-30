@@ -15,7 +15,7 @@ namespace CRM.Application.DTOs.Opportunities;
 /// Request payload for adding a stakeholder role to a deal's buying committee.
 /// </summary>
 public sealed record AddDealContactRoleRequestDto(
-    string? ContactPartyId = null,
+    string? CanonicalContactId = null,
     string StakeholderRole = "DecisionMaker",
     bool IsPrimary = false,
     string? Notes = null

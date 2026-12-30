@@ -7,7 +7,7 @@ using Identity.Application.DTOs.Account;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Account;
 
@@ -28,12 +28,12 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IPermissionRepository? _permissionRepository;
     private readonly ITenantPermissionRepository? _tenantPermissionRepository;
     private readonly INotificationService? _notificationService;
     private readonly IFeatureChecker? _featureChecker;
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserPermissionCache? _permissionCache;
     private readonly ILogger<CreateAccountGovernanceActionCommandHandler>? _logger;
 
     /// <summary>
@@ -46,13 +46,13 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         IIdEncryptionService idEncryption,
         IAuditService auditService,
         ILocalizer localizer,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IPermissionRepository? permissionRepository = null,
         ITenantPermissionRepository? tenantPermissionRepository = null,
         INotificationService? notificationService = null,
         IFeatureChecker? featureChecker = null,
         ILogger<CreateAccountGovernanceActionCommandHandler>? logger = null,
-        IAdminPermissionCache? permissionCache = null
+        IUserPermissionCache? permissionCache = null
     )
     {
         _currentUser = currentUser;
@@ -61,7 +61,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         _idEncryption = idEncryption;
         _auditService = auditService;
         _l = localizer;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _permissionRepository = permissionRepository;
         _tenantPermissionRepository = tenantPermissionRepository;
         _notificationService = notificationService;
@@ -78,7 +78,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId || adminId == Guid.Empty)
+        if (_currentUser.Id is not Guid userId || userId == Guid.Empty)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         if (_currentUser.IsPersonalAccessToken)
@@ -108,9 +108,9 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
             );
         }
 
-        var caller = await _adminRepository.GetWithRolesAsync(adminId, ct);
+        var caller = await _userRepository.GetWithRolesAsync(userId, ct);
         if (caller is null || caller.IsDeleted || !caller.IsActive)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
         var capability = await AccountScopePolicyHelper.ResolveCallerCapabilitiesAsync(
             caller,
@@ -155,10 +155,10 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
         return "VacationActingAs";
     }
 
-    private static string FormatDisplayName(AdminEntity admin)
+    private static string FormatDisplayName(DomainUser user)
     {
-        var fullName = $"{admin.FirstName} {admin.LastName}".Trim();
-        return string.IsNullOrWhiteSpace(fullName) ? admin.Username : fullName;
+        var fullName = $"{user.FirstName} {user.LastName}".Trim();
+        return string.IsNullOrWhiteSpace(fullName) ? user.Username : fullName;
     }
 
     private static string Truncate(string value, int maxLength) =>

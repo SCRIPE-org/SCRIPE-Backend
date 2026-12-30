@@ -9,8 +9,8 @@ using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Passkey;
-using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Application.Options;
 using Identity.Application.Queries.Passkey;
 using Identity.Domain.Entities;
@@ -26,9 +26,9 @@ namespace Identity.Application.Tests;
 public sealed class PasskeyHandlersTests
 {
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
-    private readonly IAdminPasskeyRepository _passkeyRepository =
-        Substitute.For<IAdminPasskeyRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
+    private readonly IUserPasskeyRepository _passkeyRepository =
+        Substitute.For<IUserPasskeyRepository>();
     private readonly IWebAuthnChallengeRepository _challengeRepository =
         Substitute.For<IWebAuthnChallengeRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
@@ -39,10 +39,10 @@ public sealed class PasskeyHandlersTests
     private readonly IRefreshTokenRepository _refreshTokenRepository =
         Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
-    private readonly IAdminSecurityService _adminSecurityService =
-        Substitute.For<IAdminSecurityService>();
-    private readonly IAdminPermissionCache _permissionCache =
-        Substitute.For<IAdminPermissionCache>();
+    private readonly IUserSecurityService _userSecurityService =
+        Substitute.For<IUserSecurityService>();
+    private readonly IUserPermissionCache _permissionCache =
+        Substitute.For<IUserPermissionCache>();
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider =
         Substitute.For<ISubscriptionStatusProvider>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
@@ -56,23 +56,23 @@ public sealed class PasskeyHandlersTests
     }
 
     [Fact]
-    public async Task BeginRegistration_ShouldReturnOptions_WhenAdminExists()
+    public async Task BeginRegistration_ShouldReturnOptions_WhenUserExists()
     {
-        var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var userId = Guid.NewGuid();
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
-            Username = "testadmin",
+            Id = userId,
+            Username = "testuser",
             FirstName = "Test",
-            LastName = "Admin",
+            LastName = "User",
         };
-        _currentUser.Id.Returns(adminId);
-        _adminRepository
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        _currentUser.Id.Returns(userId);
+        _userRepository
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
         _passkeyRepository
-            .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new List<AdminPasskey>());
+            .GetByUserIdAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(new List<UserPasskey>());
 
         var dummyChallenge = new byte[] { 1, 2, 3, 4 };
         var dummyRegOptions = new RegistrationOptionsDto(
@@ -85,9 +85,9 @@ public sealed class PasskeyHandlersTests
         );
         _webAuthnService
             .BeginRegistrationWithModeAsync(
-                adminId,
-                admin.Username,
-                "Test Admin",
+                userId,
+                user.Username,
+                "Test User",
                 Arg.Any<IReadOnlyList<byte[]>>(),
                 mode: Arg.Any<string?>(),
                 origin: Arg.Any<string?>(),
@@ -105,7 +105,7 @@ public sealed class PasskeyHandlersTests
 
         var handler = new BeginPasskeyRegistrationHandler(
             _currentUser,
-            _adminRepository,
+            _userRepository,
             _passkeyRepository,
             _challengeRepository,
             _unitOfWork,
@@ -127,7 +127,7 @@ public sealed class PasskeyHandlersTests
             .Received(1)
             .AddAsync(
                 Arg.Is<WebAuthnChallenge>(c =>
-                    c.AdminId == adminId
+                    c.UserId == userId
                     && c.Challenge == WebAuthnChallengeHelper.ToBase64Url(dummyChallenge)
                     && c.OptionsJson == "{\"rp\":{\"id\":\"localhost\"}}"
                 ),
@@ -139,8 +139,8 @@ public sealed class PasskeyHandlersTests
     [Fact]
     public async Task CompleteRegistration_ShouldStorePasskey_WhenChallengeIsValid()
     {
-        var adminId = Guid.NewGuid();
-        _currentUser.Id.Returns(adminId);
+        var userId = Guid.NewGuid();
+        _currentUser.Id.Returns(userId);
 
         var challengeBytes = new byte[] { 5, 6, 7, 8 };
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(challengeBytes);
@@ -150,7 +150,7 @@ public sealed class PasskeyHandlersTests
         {
             Id = Guid.NewGuid(),
             Challenge = challengeB64Url,
-            AdminId = adminId,
+            UserId = userId,
             CeremonyType = "registration",
             OptionsJson = optionsJson,
             Origin = "http://localhost:3000",
@@ -164,7 +164,7 @@ public sealed class PasskeyHandlersTests
             .ConsumeAtomicallyAsync(
                 challengeB64Url,
                 "registration",
-                adminId,
+                userId,
                 "http://localhost:3000",
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
@@ -232,8 +232,8 @@ public sealed class PasskeyHandlersTests
         await _passkeyRepository
             .Received(1)
             .AddAsync(
-                Arg.Is<AdminPasskey>(p =>
-                    p.AdminId == adminId
+                Arg.Is<UserPasskey>(p =>
+                    p.UserId == userId
                     && p.DeviceName == "My Laptop"
                     && p.Aaguid == winHelloAaguid.ToString()
                     && p.Transports == "internal,hybrid"
@@ -249,8 +249,8 @@ public sealed class PasskeyHandlersTests
     [Fact]
     public async Task CompleteRegistration_ShouldEvictCaches_AndRejectReplay_WhenAtomicConsumeReturnsNullOnSecondCall()
     {
-        var adminId = Guid.NewGuid();
-        _currentUser.Id.Returns(adminId);
+        var userId = Guid.NewGuid();
+        _currentUser.Id.Returns(userId);
 
         var challengeBytes = new byte[] { 1, 2, 3, 4, 5 };
         var (b64Url, _, _) = WebAuthnChallengeHelper.NormalizeChallengeVariations(
@@ -263,7 +263,7 @@ public sealed class PasskeyHandlersTests
         cache.Set(
             $"passkey_challenge:{b64Url}",
             new CachedWebAuthnChallenge(
-                adminId,
+                userId,
                 challengeBytes,
                 "registration",
                 DateTime.UtcNow.AddMinutes(5),
@@ -276,7 +276,7 @@ public sealed class PasskeyHandlersTests
         {
             Id = Guid.NewGuid(),
             Challenge = b64Url,
-            AdminId = adminId,
+            UserId = userId,
             CeremonyType = "registration",
             OptionsJson = "{\"rp\":{\"id\":\"localhost\"}}",
         };
@@ -286,7 +286,7 @@ public sealed class PasskeyHandlersTests
             .ConsumeAtomicallyAsync(
                 Arg.Any<string>(),
                 "registration",
-                adminId,
+                userId,
                 Arg.Any<string?>(),
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
@@ -349,7 +349,7 @@ public sealed class PasskeyHandlersTests
         cache.TryGetValue($"passkey_challenge:{b64Url}", out _).Should().BeFalse();
         await _passkeyRepository
             .Received(1)
-            .AddAsync(Arg.Any<AdminPasskey>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<UserPasskey>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -379,7 +379,7 @@ public sealed class PasskeyHandlersTests
         _idEncryptionService.TryDecrypt("tenant-1").Returns(Guid.Empty);
 
         var handler = new BeginPasskeyAuthenticationHandler(
-            _adminRepository,
+            _userRepository,
             _passkeyRepository,
             _challengeRepository,
             _unitOfWork,
@@ -389,7 +389,7 @@ public sealed class PasskeyHandlersTests
         );
 
         var result = await handler.Handle(
-            new BeginPasskeyAuthenticationCommand("testadmin", "tenant-1"),
+            new BeginPasskeyAuthenticationCommand("testuser", "tenant-1"),
             CancellationToken.None
         );
 
@@ -416,7 +416,7 @@ public sealed class PasskeyHandlersTests
         _idEncryptionService.TryDecrypt("bad-tenant-id").Returns((Guid?)null);
 
         var handler = new BeginPasskeyAuthenticationHandler(
-            _adminRepository,
+            _userRepository,
             _passkeyRepository,
             _challengeRepository,
             _unitOfWork,
@@ -426,7 +426,7 @@ public sealed class PasskeyHandlersTests
         );
 
         var result = await handler.Handle(
-            new BeginPasskeyAuthenticationCommand("testadmin", "bad-tenant-id"),
+            new BeginPasskeyAuthenticationCommand("testuser", "bad-tenant-id"),
             CancellationToken.None
         );
 
@@ -437,18 +437,18 @@ public sealed class PasskeyHandlersTests
     [Fact]
     public async Task VerifyAuthentication_ShouldIssueTokens_WhenAssertionIsValid()
     {
-        var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var userId = Guid.NewGuid();
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
-            Username = "testadmin",
+            Id = userId,
+            Username = "testuser",
             IsActive = true,
             IsAccountActivated = true,
         };
-        var passkey = new AdminPasskey
+        var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = userId,
             CredentialId = Convert.ToBase64String(new byte[] { 1, 2, 3 }),
             PublicKey = Convert.ToBase64String(new byte[] { 4, 5, 6 }),
             SignatureCounter = 0,
@@ -458,10 +458,10 @@ public sealed class PasskeyHandlersTests
         _passkeyRepository
             .GetByCredentialIdAsync(passkey.CredentialId, Arg.Any<CancellationToken>())
             .Returns(passkey);
-        _adminRepository
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepository
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
+        _userRepository.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var challengeBytes = new byte[] { 14, 15, 16 };
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(challengeBytes);
@@ -514,20 +514,20 @@ public sealed class PasskeyHandlersTests
             HierarchyPath: "",
             RestrictedFields: new Dictionary<string, List<string>>(),
             PermissionScopes: new Dictionary<string, string>(),
-            IsSystemProtectedAdmin: false
+            IsSystemProtectedUser: false
         );
-        _adminSecurityService.ExtractTokenData(admin).Returns(tokenData);
+        _userSecurityService.ExtractTokenData(user).Returns(tokenData);
 
         _jwtService
-            .GenerateAdminToken(adminId, "testadmin", null, "", false)
+            .GenerateUserToken(userId, "testuser", null, "", false)
             .Returns("access-token-123");
         _jwtService.GenerateRefreshToken().Returns("refresh-token-123");
 
-        var userResponse = new AdminResponse(
-            Id: "admin-id",
-            Username: "testadmin",
+        var userResponse = new UserResponse(
+            Id: "user-id",
+            Username: "testuser",
             FirstName: "Test",
-            LastName: "Admin",
+            LastName: "User",
             PhoneNumber: null,
             Email: "admin@example.test",
             ProfileImageUrl: null,
@@ -536,26 +536,26 @@ public sealed class PasskeyHandlersTests
             CreatedAt: DateTime.UtcNow,
             ModifiedAt: null,
             Notes: null,
-            Roles: new List<AdminRoleResponse>(),
+            Roles: new List<UserRoleResponse>(),
             Permissions: new List<string>(),
             TenantId: null,
             TenantName: null,
-            IsSuperAdmin: false,
+            IsSuperUser: false,
             IsProtected: false,
             IsAccountActivated: true,
             MustChangePassword: false
         );
-        _mapper.Map<AdminResponse>(admin).Returns(userResponse);
+        _mapper.Map<UserResponse>(user).Returns(userResponse);
 
         var handler = new VerifyPasskeyAuthenticationHandler(
-            _adminRepository,
+            _userRepository,
             _refreshTokenRepository,
             _passkeyRepository,
             _challengeRepository,
             _unitOfWork,
             _webAuthnService,
             _jwtService,
-            _adminSecurityService,
+            _userSecurityService,
             _permissionCache,
             _subscriptionStatusProvider,
             _auditService,
@@ -597,30 +597,28 @@ public sealed class PasskeyHandlersTests
         await _refreshTokenRepository
             .Received(1)
             .AddAsync(
-                Arg.Is<RefreshToken>(rt =>
-                    rt.AdminId == adminId && rt.Token == "refresh-token-123"
-                ),
+                Arg.Is<RefreshToken>(rt => rt.UserId == userId && rt.Token == "refresh-token-123"),
                 Arg.Any<CancellationToken>()
             );
         await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task VerifyAuthentication_ShouldPropagateMustChangePassword_WhenAdminRequiresFirstLoginChange()
+    public async Task VerifyAuthentication_ShouldPropagateMustChangePassword_WhenUserRequiresFirstLoginChange()
     {
-        var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var userId = Guid.NewGuid();
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "firstlogin",
             IsActive = true,
             IsAccountActivated = true,
             MustChangePassword = true,
         };
-        var passkey = new AdminPasskey
+        var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = userId,
             CredentialId = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 1, 2, 3, 4 }),
             PublicKey = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 4, 5, 6, 7 }),
             SignatureCounter = 0,
@@ -630,10 +628,10 @@ public sealed class PasskeyHandlersTests
         _passkeyRepository
             .GetByCredentialIdAsync(passkey.CredentialId, Arg.Any<CancellationToken>())
             .Returns(passkey);
-        _adminRepository
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepository
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
+        _userRepository.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 9, 8, 7 });
         var challenge = new WebAuthnChallenge
@@ -692,24 +690,24 @@ public sealed class PasskeyHandlersTests
             HierarchyPath: "",
             RestrictedFields: new Dictionary<string, List<string>>(),
             PermissionScopes: new Dictionary<string, string>(),
-            IsSystemProtectedAdmin: false
+            IsSystemProtectedUser: false
         );
-        _adminSecurityService.ExtractTokenData(admin).Returns(tokenData);
+        _userSecurityService.ExtractTokenData(user).Returns(tokenData);
         _jwtService
-            .GenerateAdminToken(adminId, "firstlogin", null, "", true)
+            .GenerateUserToken(userId, "firstlogin", null, "", true)
             .Returns("mcp-jwt-token");
         _jwtService.GenerateRefreshToken().Returns("refresh-mcp");
-        _mapper.Map<AdminResponse>(admin).Returns((AdminResponse)null!);
+        _mapper.Map<UserResponse>(user).Returns((UserResponse)null!);
 
         var handler = new VerifyPasskeyAuthenticationHandler(
-            _adminRepository,
+            _userRepository,
             _refreshTokenRepository,
             _passkeyRepository,
             _challengeRepository,
             _unitOfWork,
             _webAuthnService,
             _jwtService,
-            _adminSecurityService,
+            _userSecurityService,
             _permissionCache,
             _subscriptionStatusProvider,
             _auditService,
@@ -736,29 +734,29 @@ public sealed class PasskeyHandlersTests
         result.IsSuccess.Should().BeTrue();
         result.Value.MustChangePassword.Should().BeTrue();
         result.Value.AccessToken.Should().Be("mcp-jwt-token");
-        _jwtService.Received(1).GenerateAdminToken(adminId, "firstlogin", null, "", true);
+        _jwtService.Received(1).GenerateUserToken(userId, "firstlogin", null, "", true);
     }
 
     /// <summary>
-    /// Ensures a non-UV WebAuthn assertion still triggers a 2FA challenge for TOTP-enrolled admins,
+    /// Ensures a non-UV WebAuthn assertion still triggers a 2FA challenge for TOTP-enrolled users,
     /// whereas a WebAuthn AAL2+ assertion with UP+UV satisfies MFA directly (HIGH-11).
     /// </summary>
     [Fact]
-    public async Task VerifyAuthentication_ShouldReturnRequires2FA_WhenAdminHasTwoFactor_AndNotUserVerified()
+    public async Task VerifyAuthentication_ShouldReturnRequires2FA_WhenUserHasTwoFactor_AndNotUserVerified()
     {
-        var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var userId = Guid.NewGuid();
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
-            Username = "mfa-admin",
+            Id = userId,
+            Username = "mfa-user",
             IsActive = true,
             IsAccountActivated = true,
             IsTwoFactorEnabled = true,
         };
-        var passkey = new AdminPasskey
+        var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = userId,
             CredentialId = Convert.ToBase64String(new byte[] { 21, 22, 23 }),
             PublicKey = Convert.ToBase64String(new byte[] { 24, 25, 26 }),
             SignatureCounter = 0,
@@ -768,9 +766,9 @@ public sealed class PasskeyHandlersTests
         _passkeyRepository
             .GetByCredentialIdAsync(passkey.CredentialId, Arg.Any<CancellationToken>())
             .Returns(passkey);
-        _adminRepository
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        _userRepository
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
 
         var challengeBytes = new byte[] { 27, 28, 29 };
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(challengeBytes);
@@ -822,14 +820,14 @@ public sealed class PasskeyHandlersTests
             );
 
         var handler = new VerifyPasskeyAuthenticationHandler(
-            _adminRepository,
+            _userRepository,
             _refreshTokenRepository,
             _passkeyRepository,
             _challengeRepository,
             _unitOfWork,
             _webAuthnService,
             _jwtService,
-            _adminSecurityService,
+            _userSecurityService,
             _permissionCache,
             _subscriptionStatusProvider,
             _auditService,
@@ -873,25 +871,25 @@ public sealed class PasskeyHandlersTests
         await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
 
         await _refreshTokenRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
-        await _adminRepository.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);
+        await _userRepository.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);
     }
 
     [Fact]
-    public async Task VerifyAuthentication_ShouldSatisfyMfaAndIssueTokens_WhenAdminHasTwoFactor_AndUserVerified()
+    public async Task VerifyAuthentication_ShouldSatisfyMfaAndIssueTokens_WhenUserHasTwoFactor_AndUserVerified()
     {
-        var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var userId = Guid.NewGuid();
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
-            Username = "mfa-uv-admin",
+            Id = userId,
+            Username = "mfa-uv-user",
             IsActive = true,
             IsAccountActivated = true,
             IsTwoFactorEnabled = true,
         };
-        var passkey = new AdminPasskey
+        var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = userId,
             CredentialId = Convert.ToBase64String(new byte[] { 31, 32, 33 }),
             PublicKey = Convert.ToBase64String(new byte[] { 34, 35, 36 }),
             SignatureCounter = 0,
@@ -900,10 +898,10 @@ public sealed class PasskeyHandlersTests
         _passkeyRepository
             .GetByCredentialIdAsync(passkey.CredentialId, Arg.Any<CancellationToken>())
             .Returns(passkey);
-        _adminRepository
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepository
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
+        _userRepository.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 37, 38, 39 });
         var challenge = new WebAuthnChallenge
@@ -954,8 +952,8 @@ public sealed class PasskeyHandlersTests
                 )
             );
 
-        _adminSecurityService
-            .ExtractTokenData(admin)
+        _userSecurityService
+            .ExtractTokenData(user)
             .Returns(
                 new TokenGenerationModel(
                     [],
@@ -968,9 +966,9 @@ public sealed class PasskeyHandlersTests
                 )
             );
         _jwtService
-            .GenerateAdminToken(
-                adminId,
-                "mfa-uv-admin",
+            .GenerateUserToken(
+                userId,
+                "mfa-uv-user",
                 null,
                 "",
                 false,
@@ -984,14 +982,14 @@ public sealed class PasskeyHandlersTests
         _jwtService.ExpiryMinutes.Returns(60);
 
         var handler = new VerifyPasskeyAuthenticationHandler(
-            _adminRepository,
+            _userRepository,
             _refreshTokenRepository,
             _passkeyRepository,
             _challengeRepository,
             _unitOfWork,
             _webAuthnService,
             _jwtService,
-            _adminSecurityService,
+            _userSecurityService,
             _permissionCache,
             _subscriptionStatusProvider,
             _auditService,
@@ -1026,22 +1024,22 @@ public sealed class PasskeyHandlersTests
     [Fact]
     public async Task ListPasskeys_ShouldReturnPasskeys()
     {
-        var adminId = Guid.NewGuid();
-        _currentUser.Id.Returns(adminId);
+        var userId = Guid.NewGuid();
+        _currentUser.Id.Returns(userId);
 
-        var passkeys = new List<AdminPasskey>
+        var passkeys = new List<UserPasskey>
         {
             new()
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = userId,
                 DeviceName = "YubiKey",
                 CredentialId = "cred-1",
                 CreatedAt = DateTime.UtcNow,
             },
         };
         _passkeyRepository
-            .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
+            .GetByUserIdAsync(userId, Arg.Any<CancellationToken>())
             .Returns(passkeys);
         _idEncryptionService.Encrypt(Arg.Any<Guid>()).Returns("encrypted-passkey-id");
 
@@ -1062,16 +1060,16 @@ public sealed class PasskeyHandlersTests
     [Fact]
     public async Task RenamePasskey_ShouldUpdateDeviceName_WhenOwnerRequests()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var passkeyId = Guid.NewGuid();
         const string encryptedPasskeyId = "enc-passkey-1";
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _idEncryptionService.TryDecrypt(encryptedPasskeyId).Returns(passkeyId);
 
-        var passkey = new AdminPasskey
+        var passkey = new UserPasskey
         {
             Id = passkeyId,
-            AdminId = adminId,
+            UserId = userId,
             DeviceName = "Old Name",
         };
         _passkeyRepository.GetByIdAsync(passkeyId, Arg.Any<CancellationToken>()).Returns(passkey);
@@ -1098,18 +1096,18 @@ public sealed class PasskeyHandlersTests
     [Fact]
     public async Task RenamePasskey_ShouldReturn403Forbidden_And404NotFound_OnInvalidOwnershipOrId()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var otherPasskeyId = Guid.NewGuid();
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _idEncryptionService.TryDecrypt("bad-id").Returns((Guid?)null);
         _idEncryptionService.TryDecrypt("other-id").Returns(otherPasskeyId);
         _passkeyRepository
             .GetByIdAsync(otherPasskeyId, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminPasskey
+                new UserPasskey
                 {
                     Id = otherPasskeyId,
-                    AdminId = Guid.NewGuid(),
+                    UserId = Guid.NewGuid(),
                     DeviceName = "Other",
                 }
             );
@@ -1141,21 +1139,21 @@ public sealed class PasskeyHandlersTests
     [Fact]
     public async Task RemovePasskey_ShouldDeletePasskey_WhenOwnerAndSudoPolicyPermit()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var passkeyId = Guid.NewGuid();
         const string encryptedPasskeyId = "enc-passkey-remove";
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _idEncryptionService.TryDecrypt(encryptedPasskeyId).Returns(passkeyId);
 
         var sudoService = Substitute.For<ISudoService>();
         sudoService
-            .CanRemovePasskeyAsync(adminId, passkeyId, Arg.Any<CancellationToken>())
+            .CanRemovePasskeyAsync(userId, passkeyId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
-        var passkey = new AdminPasskey
+        var passkey = new UserPasskey
         {
             Id = passkeyId,
-            AdminId = adminId,
+            UserId = userId,
             DeviceName = "Touch ID",
         };
         _passkeyRepository.GetByIdAsync(passkeyId, Arg.Any<CancellationToken>()).Returns(passkey);
@@ -1184,10 +1182,10 @@ public sealed class PasskeyHandlersTests
     [Fact]
     public async Task RemovePasskey_ShouldReturn422LastCredentialLocked_And403And404Guards()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var passkeyId = Guid.NewGuid();
         var otherPasskeyId = Guid.NewGuid();
-        _currentUser.Id.Returns(adminId);
+        _currentUser.Id.Returns(userId);
         _idEncryptionService.TryDecrypt("bad-id").Returns((Guid?)null);
         _idEncryptionService.TryDecrypt("other-id").Returns(otherPasskeyId);
         _idEncryptionService.TryDecrypt("last-id").Returns(passkeyId);
@@ -1195,27 +1193,27 @@ public sealed class PasskeyHandlersTests
         _passkeyRepository
             .GetByIdAsync(otherPasskeyId, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminPasskey
+                new UserPasskey
                 {
                     Id = otherPasskeyId,
-                    AdminId = Guid.NewGuid(),
+                    UserId = Guid.NewGuid(),
                     DeviceName = "Foreign",
                 }
             );
         _passkeyRepository
             .GetByIdAsync(passkeyId, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminPasskey
+                new UserPasskey
                 {
                     Id = passkeyId,
-                    AdminId = adminId,
+                    UserId = userId,
                     DeviceName = "Final Key",
                 }
             );
 
         var sudoService = Substitute.For<ISudoService>();
         sudoService
-            .CanRemovePasskeyAsync(adminId, passkeyId, Arg.Any<CancellationToken>())
+            .CanRemovePasskeyAsync(userId, passkeyId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Failure(
                     Error.Validation(
@@ -1253,24 +1251,24 @@ public sealed class PasskeyHandlersTests
         forbidden.Error.Type.Should().Be(ErrorType.Forbidden);
         locked.Error.Type.Should().Be(ErrorType.Validation);
         locked.Error.Code.Should().Be("Identity.LastCredentialLocked");
-        _passkeyRepository.DidNotReceive().Delete(Arg.Any<AdminPasskey>());
+        _passkeyRepository.DidNotReceive().Delete(Arg.Any<UserPasskey>());
     }
 
     [Fact]
     public async Task BiometricSudoVerify_ShouldIssueSessionBoundSudoToken_WhenAssertionIsValid()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var passkeyId = Guid.NewGuid();
-        _currentUser.Id.Returns(adminId);
-        _currentUser.IsAdmin.Returns(true);
+        _currentUser.Id.Returns(userId);
+        _currentUser.IsOperationalUser.Returns(true);
 
         var credentialIdBytes = new byte[] { 1, 2, 3 };
         var publicKeyBytes = new byte[] { 4, 5, 6 };
         var credentialIdB64Url = WebAuthnChallengeHelper.ToBase64Url(credentialIdBytes);
-        var passkey = new AdminPasskey
+        var passkey = new UserPasskey
         {
             Id = passkeyId,
-            AdminId = adminId,
+            UserId = userId,
             CredentialId = credentialIdB64Url,
             PublicKey = WebAuthnChallengeHelper.ToBase64Url(publicKeyBytes),
             DeviceName = "MacBook Pro Touch ID",
@@ -1285,7 +1283,7 @@ public sealed class PasskeyHandlersTests
         {
             Id = Guid.NewGuid(),
             Challenge = challengeB64Url,
-            AdminId = adminId,
+            UserId = userId,
             CeremonyType = "sudo",
             OptionsJson = "{\"rpId\":\"localhost\"}",
         };
@@ -1299,7 +1297,7 @@ public sealed class PasskeyHandlersTests
             .ConsumeAtomicallyAsync(
                 challengeB64Url,
                 "sudo",
-                adminId,
+                userId,
                 Arg.Any<string?>(),
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
@@ -1324,11 +1322,11 @@ public sealed class PasskeyHandlersTests
 
         var sudoService = Substitute.For<ISudoService>();
         sudoService
-            .EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>())
+            .EnsureNotLockedOutAsync(userId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         var expiresAt = DateTime.UtcNow.AddMinutes(15);
         sudoService
-            .IssueElevationTicketAsync(adminId, "passkey", Arg.Any<CancellationToken>())
+            .IssueElevationTicketAsync(userId, "passkey", Arg.Any<CancellationToken>())
             .Returns(
                 new SudoVerifyResponseDto(
                     IsActive: true,
@@ -1371,29 +1369,29 @@ public sealed class PasskeyHandlersTests
         passkey.LastUsedAt.Should().NotBeNull();
         await sudoService
             .Received(1)
-            .ResetFailedAttemptsAsync(adminId, Arg.Any<CancellationToken>());
+            .ResetFailedAttemptsAsync(userId, Arg.Any<CancellationToken>());
         await sudoService
             .Received(1)
-            .IssueElevationTicketAsync(adminId, "passkey", Arg.Any<CancellationToken>());
+            .IssueElevationTicketAsync(userId, "passkey", Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task VerifyAuthentication_ShouldEvictCachedChallenge_AndConsumeAtomically_WhenChallengeWasCachedInMemory()
     {
-        var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var userId = Guid.NewGuid();
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
-            Username = "testadmin",
+            Id = userId,
+            Username = "testuser",
             IsActive = true,
             IsAccountActivated = true,
         };
         var credBytes = new byte[] { 1, 2, 3 };
-        var passkey = new AdminPasskey
+        var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = userId,
             CredentialId = Convert.ToBase64String(credBytes),
             PublicKey = Convert.ToBase64String(new byte[] { 4, 5, 6 }),
             SignatureCounter = 0,
@@ -1403,10 +1401,10 @@ public sealed class PasskeyHandlersTests
         _passkeyRepository
             .GetByCredentialIdAsync(passkey.CredentialId, Arg.Any<CancellationToken>())
             .Returns(passkey);
-        _adminRepository
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepository
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
+        _userRepository.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var challengeBytes = new byte[] { 14, 15, 16 };
         var challengeString = Convert.ToBase64String(challengeBytes);
@@ -1415,7 +1413,7 @@ public sealed class PasskeyHandlersTests
 
         var cache = new MemoryCache(new MemoryCacheOptions());
         var cached = new CachedWebAuthnChallenge(
-            adminId,
+            userId,
             challengeBytes,
             "authentication",
             DateTime.UtcNow.AddMinutes(5),
@@ -1426,7 +1424,7 @@ public sealed class PasskeyHandlersTests
         var dbChallenge = new WebAuthnChallenge
         {
             Id = dbChallengeId,
-            AdminId = adminId,
+            UserId = userId,
             Challenge = b64Url,
             CeremonyType = "authentication",
             OptionsJson = "{\"rpId\":\"localhost\"}",
@@ -1474,20 +1472,20 @@ public sealed class PasskeyHandlersTests
             HierarchyPath: "",
             RestrictedFields: new Dictionary<string, List<string>>(),
             PermissionScopes: new Dictionary<string, string>(),
-            IsSystemProtectedAdmin: false
+            IsSystemProtectedUser: false
         );
-        _adminSecurityService.ExtractTokenData(admin).Returns(tokenData);
+        _userSecurityService.ExtractTokenData(user).Returns(tokenData);
 
         _jwtService
-            .GenerateAdminToken(adminId, "testadmin", null, "", false)
+            .GenerateUserToken(userId, "testuser", null, "", false)
             .Returns("access-token-123");
         _jwtService.GenerateRefreshToken().Returns("refresh-token-123");
 
-        var userResponse = new AdminResponse(
-            Id: "admin-id",
-            Username: "testadmin",
+        var userResponse = new UserResponse(
+            Id: "user-id",
+            Username: "testuser",
             FirstName: "Test",
-            LastName: "Admin",
+            LastName: "User",
             PhoneNumber: null,
             Email: "admin@example.test",
             ProfileImageUrl: null,
@@ -1496,26 +1494,26 @@ public sealed class PasskeyHandlersTests
             CreatedAt: DateTime.UtcNow,
             ModifiedAt: null,
             Notes: null,
-            Roles: new List<AdminRoleResponse>(),
+            Roles: new List<UserRoleResponse>(),
             Permissions: new List<string>(),
             TenantId: null,
             TenantName: null,
-            IsSuperAdmin: false,
+            IsSuperUser: false,
             IsProtected: false,
             IsAccountActivated: true,
             MustChangePassword: false
         );
-        _mapper.Map<AdminResponse>(admin).Returns(userResponse);
+        _mapper.Map<UserResponse>(user).Returns(userResponse);
 
         var handler = new VerifyPasskeyAuthenticationHandler(
-            _adminRepository,
+            _userRepository,
             _refreshTokenRepository,
             _passkeyRepository,
             _challengeRepository,
             _unitOfWork,
             _webAuthnService,
             _jwtService,
-            _adminSecurityService,
+            _userSecurityService,
             _permissionCache,
             _subscriptionStatusProvider,
             _auditService,
@@ -1556,18 +1554,18 @@ public sealed class PasskeyHandlersTests
     }
 
     [Fact]
-    public async Task BiometricSudoVerify_ShouldFail_WhenPasskeyBelongsToAnotherAdmin()
+    public async Task BiometricSudoVerify_ShouldFail_WhenPasskeyBelongsToAnotherUser()
     {
-        var adminId = Guid.NewGuid();
-        _currentUser.Id.Returns(adminId);
-        _currentUser.IsAdmin.Returns(true);
+        var userId = Guid.NewGuid();
+        _currentUser.Id.Returns(userId);
+        _currentUser.IsOperationalUser.Returns(true);
 
         var sudoService = Substitute.For<ISudoService>();
         sudoService
-            .EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>())
+            .EnsureNotLockedOutAsync(userId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         sudoService
-            .RecordFailedAttemptAsync(adminId, "passkey", Arg.Any<CancellationToken>())
+            .RecordFailedAttemptAsync(userId, "passkey", Arg.Any<CancellationToken>())
             .Returns(
                 Result.Failure(
                     Error.Unauthorized(ErrorCodes.InvalidCredentials, "Invalid passkey.")
@@ -1585,7 +1583,7 @@ public sealed class PasskeyHandlersTests
             .ConsumeAtomicallyAsync(
                 challengeB64Url,
                 "sudo",
-                adminId,
+                userId,
                 Arg.Any<string?>(),
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
@@ -1594,17 +1592,17 @@ public sealed class PasskeyHandlersTests
                 new WebAuthnChallenge
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = userId,
                     Challenge = challengeB64Url,
                     CeremonyType = "sudo",
                     OptionsJson = "{\"rpId\":\"localhost\"}",
                 }
             );
 
-        var passkey = new AdminPasskey
+        var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
             CredentialId = "other-cred",
             PublicKey = "other-key",
             DeviceName = "Alien YubiKey",
@@ -1633,7 +1631,7 @@ public sealed class PasskeyHandlersTests
         result.Error.Code.Should().Be(ErrorCodes.InvalidCredentials);
         await sudoService
             .Received(1)
-            .RecordFailedAttemptAsync(adminId, "passkey", Arg.Any<CancellationToken>());
+            .RecordFailedAttemptAsync(userId, "passkey", Arg.Any<CancellationToken>());
         await sudoService
             .DidNotReceive()
             .IssueElevationTicketAsync(
@@ -1706,14 +1704,14 @@ public sealed class PasskeyHandlersTests
     }
 
     [Fact]
-    public async Task BeginAuthentication_ShouldResolveTenantAdmin_WhenTenantIdIsOmitted()
+    public async Task BeginAuthentication_ShouldResolveTenantUser_WhenTenantIdIsOmitted()
     {
-        var tenantAdminId = Guid.NewGuid();
+        var tenantUserId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var tenantAdmin = new Admin
+        var tenantUser = new global::Identity.Domain.Entities.User
         {
-            Id = tenantAdminId,
-            Username = "ahly.admin",
+            Id = tenantUserId,
+            Username = "ahly.user",
             Email = "ahly.admin@scripe-dev.local",
             TenantId = tenantId,
             IsActive = true,
@@ -1721,19 +1719,19 @@ public sealed class PasskeyHandlersTests
             IsDeleted = false,
         };
         var credBytes = new byte[] { 10, 11, 12 };
-        _adminRepository
+        _userRepository
             .FindByIdentifierAcrossTenantsAsync(
                 "ahly.admin@scripe-dev.local",
                 Arg.Any<CancellationToken>()
             )
-            .Returns([tenantAdmin]);
+            .Returns([tenantUser]);
         _passkeyRepository
-            .GetByAdminIdAsync(tenantAdminId, Arg.Any<CancellationToken>())
+            .GetByUserIdAsync(tenantUserId, Arg.Any<CancellationToken>())
             .Returns([
-                new AdminPasskey
+                new UserPasskey
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = tenantAdminId,
+                    UserId = tenantUserId,
                     CredentialId = WebAuthnChallengeHelper.ToBase64Url(credBytes),
                     PublicKey = "pub",
                     DeviceName = "Al-Ahly YubiKey",
@@ -1758,7 +1756,7 @@ public sealed class PasskeyHandlersTests
         _idEncryptionService.TryDecrypt("tenant-1").Returns(Guid.Empty);
 
         var handler = new BeginPasskeyAuthenticationHandler(
-            _adminRepository,
+            _userRepository,
             _passkeyRepository,
             _challengeRepository,
             _unitOfWork,
@@ -1782,7 +1780,7 @@ public sealed class PasskeyHandlersTests
             .Received(1)
             .AddAsync(
                 Arg.Is<WebAuthnChallenge>(c =>
-                    c.AdminId == tenantAdminId && c.CeremonyType == "authentication"
+                    c.UserId == tenantUserId && c.CeremonyType == "authentication"
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -1791,20 +1789,20 @@ public sealed class PasskeyHandlersTests
     [Fact]
     public async Task BeginAuthentication_ShouldKeepAllowedCredentialsNull_WhenMultipleWorkspacesMatchWithoutTenantId()
     {
-        var adminA = new Admin
+        var userA = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            Username = "shared.admin",
+            Username = "shared.user",
             Email = "shared.admin@scripe-dev.local",
             TenantId = Guid.NewGuid(),
             IsActive = true,
             IsAccountActivated = true,
             IsDeleted = false,
         };
-        var adminB = new Admin
+        var userB = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            Username = "shared.admin",
+            Username = "shared.user",
             Email = "shared.admin@scripe-dev.local",
             TenantId = Guid.NewGuid(),
             IsActive = true,
@@ -1812,9 +1810,9 @@ public sealed class PasskeyHandlersTests
             IsDeleted = false,
         };
 
-        _adminRepository
-            .FindByIdentifierAcrossTenantsAsync("shared.admin", Arg.Any<CancellationToken>())
-            .Returns([adminA, adminB]);
+        _userRepository
+            .FindByIdentifierAcrossTenantsAsync("shared.user", Arg.Any<CancellationToken>())
+            .Returns([userA, userB]);
 
         _webAuthnService
             .BeginAuthenticationWithOptionsAsync(
@@ -1834,7 +1832,7 @@ public sealed class PasskeyHandlersTests
         _idEncryptionService.TryDecrypt("tenant-1").Returns(Guid.Empty);
 
         var handler = new BeginPasskeyAuthenticationHandler(
-            _adminRepository,
+            _userRepository,
             _passkeyRepository,
             _challengeRepository,
             _unitOfWork,
@@ -1844,7 +1842,7 @@ public sealed class PasskeyHandlersTests
         );
 
         var result = await handler.Handle(
-            new BeginPasskeyAuthenticationCommand("shared.admin", TenantId: null),
+            new BeginPasskeyAuthenticationCommand("shared.user", TenantId: null),
             CancellationToken.None
         );
 
@@ -1852,12 +1850,12 @@ public sealed class PasskeyHandlersTests
         result.Value.AllowCredentials.Should().BeNull();
         await _passkeyRepository
             .DidNotReceive()
-            .GetByAdminIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+            .GetByUserIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _challengeRepository
             .Received(1)
             .AddAsync(
                 Arg.Is<WebAuthnChallenge>(c =>
-                    c.AdminId == null && c.CeremonyType == "authentication"
+                    c.UserId == null && c.CeremonyType == "authentication"
                 ),
                 Arg.Any<CancellationToken>()
             );
@@ -1866,9 +1864,9 @@ public sealed class PasskeyHandlersTests
     [Fact]
     public async Task BiometricSudoVerify_ShouldFail_WhenChallengeHasNoOptionsJson()
     {
-        var adminId = Guid.NewGuid();
-        _currentUser.Id.Returns(adminId);
-        _currentUser.IsAdmin.Returns(true);
+        var userId = Guid.NewGuid();
+        _currentUser.Id.Returns(userId);
+        _currentUser.IsOperationalUser.Returns(true);
 
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 15, 25, 35, 45 });
         var clientDataJsonBase64 = Convert.ToBase64String(
@@ -1879,14 +1877,14 @@ public sealed class PasskeyHandlersTests
 
         var sudoService = Substitute.For<ISudoService>();
         sudoService
-            .EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>())
+            .EnsureNotLockedOutAsync(userId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
         _challengeRepository
             .ConsumeAtomicallyAsync(
                 challengeB64Url,
                 "sudo",
-                adminId,
+                userId,
                 Arg.Any<string?>(),
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
@@ -1896,7 +1894,7 @@ public sealed class PasskeyHandlersTests
                 {
                     Id = Guid.NewGuid(),
                     Challenge = challengeB64Url,
-                    AdminId = adminId,
+                    UserId = userId,
                     CeremonyType = "sudo",
                     OptionsJson = null,
                 }
@@ -1932,16 +1930,16 @@ public sealed class PasskeyHandlersTests
     [Fact]
     public async Task BiometricSudoVerify_ShouldReturnUnauthorizedSessionContextMissing_WhenTicketIssuanceLacksSessionClaim()
     {
-        var adminId = Guid.NewGuid();
-        _currentUser.Id.Returns(adminId);
-        _currentUser.IsAdmin.Returns(true);
+        var userId = Guid.NewGuid();
+        _currentUser.Id.Returns(userId);
+        _currentUser.IsOperationalUser.Returns(true);
 
         var credentialIdBytes = new byte[] { 21, 22, 23 };
         var credentialIdB64Url = WebAuthnChallengeHelper.ToBase64Url(credentialIdBytes);
-        var passkey = new AdminPasskey
+        var passkey = new UserPasskey
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = userId,
             CredentialId = credentialIdB64Url,
             PublicKey = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 24, 25, 26 }),
             DeviceName = "Security Key",
@@ -1962,7 +1960,7 @@ public sealed class PasskeyHandlersTests
             .ConsumeAtomicallyAsync(
                 challengeB64Url,
                 "sudo",
-                adminId,
+                userId,
                 Arg.Any<string?>(),
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
@@ -1972,7 +1970,7 @@ public sealed class PasskeyHandlersTests
                 {
                     Id = Guid.NewGuid(),
                     Challenge = challengeB64Url,
-                    AdminId = adminId,
+                    UserId = userId,
                     CeremonyType = "sudo",
                     OptionsJson = "{\"rpId\":\"localhost\"}",
                 }
@@ -1996,10 +1994,10 @@ public sealed class PasskeyHandlersTests
 
         var sudoService = Substitute.For<ISudoService>();
         sudoService
-            .EnsureNotLockedOutAsync(adminId, Arg.Any<CancellationToken>())
+            .EnsureNotLockedOutAsync(userId, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         sudoService
-            .IssueElevationTicketAsync(adminId, "passkey", Arg.Any<CancellationToken>())
+            .IssueElevationTicketAsync(userId, "passkey", Arg.Any<CancellationToken>())
             .Returns<SudoVerifyResponseDto>(_ =>
                 throw new InvalidOperationException(
                     "Cannot issue a session-bound Sudo ticket without an active 'sid' or 'jti' session claim."
@@ -2046,8 +2044,8 @@ public sealed class PasskeyHandlersTests
         string? suppliedToken
     )
     {
-        var adminId = Guid.NewGuid();
-        _currentUser.Id.Returns(adminId);
+        var userId = Guid.NewGuid();
+        _currentUser.Id.Returns(userId);
 
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 51, 52, 53, 54 });
         var clientDataJsonBase64 = Convert.ToBase64String(
@@ -2060,7 +2058,7 @@ public sealed class PasskeyHandlersTests
             .ConsumeAtomicallyAsync(
                 challengeB64Url,
                 "registration",
-                adminId,
+                userId,
                 "http://localhost:3000",
                 string.IsNullOrWhiteSpace(suppliedToken) ? null : suppliedToken.Trim(),
                 Arg.Any<CancellationToken>()
@@ -2069,7 +2067,7 @@ public sealed class PasskeyHandlersTests
                 new WebAuthnChallenge
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = userId,
                     Challenge = challengeB64Url,
                     CeremonyType = "registration",
                     ChallengeToken = "expected-reg-token",
@@ -2103,7 +2101,7 @@ public sealed class PasskeyHandlersTests
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
         await _passkeyRepository
             .DidNotReceive()
-            .AddAsync(Arg.Any<AdminPasskey>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<UserPasskey>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -2143,14 +2141,14 @@ public sealed class PasskeyHandlersTests
             );
 
         var handler = new VerifyPasskeyAuthenticationHandler(
-            _adminRepository,
+            _userRepository,
             _refreshTokenRepository,
             _passkeyRepository,
             _challengeRepository,
             _unitOfWork,
             _webAuthnService,
             _jwtService,
-            _adminSecurityService,
+            _userSecurityService,
             _permissionCache,
             _subscriptionStatusProvider,
             _auditService,

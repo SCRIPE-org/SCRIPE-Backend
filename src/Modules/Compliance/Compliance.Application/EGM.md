@@ -13,6 +13,8 @@ AstraFlow CQRS commands, queries, FluentValidation validators, export redaction 
 - **Catalogs**: `ComplianceEntityTypeCatalog`, `ComplianceWebhookEventCatalog`
 
 ## Invariants
+- **DSR review** uses `compliance_dsr` for field restrictions. The resolver combines this with legacy `compliancedsr` restrictions without changing permission grants. Review text appears in both resolution and status history. Mask both, preserve restricted text on omission and keep the authenticated reviewer on status history. JSON download projection also applies to nested subject fields.
+- **Data inventory** combines `compliance_data_inventory` and legacy `compliancedatainventory` restrictions. Category, erasure and export fields share restrictions across command and response names. Check protected flag changes against the stored values before applying updates. Preserve omitted protected descriptions.
 - **Feature & Tenant Scope Discipline**: Operations gate on `Compliance.Enabled` and sub-feature flags (`Compliance.DataSubjectRequests.Enabled`, `Compliance.DataRetention.Enabled`, `Compliance.ConsentManagement.Enabled`, `Compliance.AuditTrail.Enabled`, `Compliance.Dsr.Enabled`, `Compliance.Reports.Enabled`) and resolve tenant scope via `ComplianceTenantScopeHelper`.
 - **Export Redaction Safety**: Compliance report exports pass through `ComplianceReportExportRedactionHelper` before emission.
 - **Zero Peer Dependencies**: References only `Compliance.Domain` and `Core.Application`.

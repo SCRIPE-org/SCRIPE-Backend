@@ -515,7 +515,7 @@ public static class MessageTemplateSeeder
         // Values that are locale-neutral either way (proper names, URLs, codes, ISO dates)
         // are shared verbatim between languages. ──
         const string schWelcome =
-            @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed Hassan""},{""key"":""Username"",""type"":""text"",""required"":true,""sample"":""ahmed.admin""},{""key"":""CompanyName"",""type"":""text"",""required"":true,""sample"":""SCRIPE""},{""key"":""LoginUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/login""}]";
+            @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed Hassan""},{""key"":""Username"",""type"":""text"",""required"":true,""sample"":""ahmed.user""},{""key"":""CompanyName"",""type"":""text"",""required"":true,""sample"":""SCRIPE""},{""key"":""LoginUrl"",""type"":""text"",""required"":false,""sample"":""https://admin.scripe.org/login""}]";
         const string schReset =
             @"[{""key"":""Name"",""type"":""text"",""required"":true,""sample"":""Ahmed""},{""key"":""ResetUrl"",""type"":""text"",""required"":true,""sample"":""https://admin.scripe.org/reset-password#token=abc""},{""key"":""ExpiryMinutes"",""type"":""number"",""required"":false,""sample"":""15""}]";
         const string schVerify =
@@ -553,7 +553,7 @@ public static class MessageTemplateSeeder
                 "en",
                 "Welcome to {{CompanyName}}! 🎉",
                 welcomeEn,
-                "Sent when a new admin account is created.",
+                "Sent when a new user account is created.",
                 schWelcome,
                 DesignVarsEn
             ),

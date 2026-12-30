@@ -23,7 +23,7 @@ namespace CustomFields.Application.Tests.Services;
 ///     and the shipped middleware compares with OrdinalIgnoreCase. A case-sensitive
 ///     resolver would hide a field in the table and show it in the form depending on
 ///     capitalisation.
-///  3. The system-protected admin is exempt -- the same exemption the middleware makes, not
+///  3. The system-protected user is exempt -- the same exemption the middleware makes, not
 ///     a new one.
 ///  4. An unrecognised resource fails OPEN, deliberately, and that decision is asserted so
 ///     it cannot be "tightened" later without someone reading why. Failing closed would
@@ -31,16 +31,95 @@ namespace CustomFields.Application.Tests.Services;
 /// </summary>
 public sealed class CustomFieldRestrictionResolverTests
 {
-    private const string HostResource = "party-people";
+    private const string HostResource = "person-profiles";
+
+    [Theory]
+    [InlineData("compliance_data_inventory", "ComplianceDataInventory")]
+    [InlineData("compliance_data_inventory", "compliance")]
+    [InlineData("compliance_dsr", "ComplianceDSR")]
+    public async Task ComplianceFields_ShouldPreserveHiddenSiblingsAcrossPolicyKeys(
+        string resource,
+        string alias
+    )
+    {
+        var snapshot = new Dictionary<string, List<string>>
+        {
+            [resource] = ["privateCode"],
+            [alias] = ["AuditNote", "cf:internalReview"],
+            [HostResource] = ["visible"],
+        };
+        var resolver = Build(snapshot);
+
+        var keys = resolver.GetRestrictedKeys(resource);
+        keys.Contains("auditNote").Should().BeTrue();
+        keys.Contains("internalReview").Should().BeTrue();
+        keys.Contains("privateCode").Should().BeTrue();
+        keys.Contains("visible").Should().BeFalse();
+        resolver.IsRestricted(HostResource, "auditNote").Should().BeFalse();
+        var strict = await resolver.ResolveStrictAsync(resource);
+        strict.IsAvailable.Should().BeTrue();
+        strict.RestrictedKeys.Should().BeEquivalentTo(keys);
+        snapshot[resource].Should().BeEquivalentTo(new[] { "privateCode" });
+    }
 
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
+    [Theory]
+    [InlineData("compliance_data_inventory", "compliancedsr")]
+    [InlineData("compliance_dsr", "compliancedatainventory")]
+    [InlineData("compliance_retention", "compliance")]
+    public void ComplianceFields_ShouldNotTransferAnotherHostsPolicy(string resource, string other)
+    {
+        var resolver = Build(new Dictionary<string, List<string>> { [other] = ["auditNote"] });
+        resolver.IsRestricted(resource, "auditNote").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ResolveStrictAsync_ShouldReportUnavailableWithoutPolicySources()
+    {
+        var resolver = Build();
+        _currentUser.RestrictedFields.Returns((IReadOnlyDictionary<string, List<string>>)null!);
+        var strict = await resolver.ResolveStrictAsync("compliance_dsr");
+        strict.IsAvailable.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ResolveStrictAsync_ShouldUnionOnlyInventoryPoliciesOnCacheMiss()
+    {
+        _currentUser.RestrictedFields.Returns((IReadOnlyDictionary<string, List<string>>)null!);
+        var query = Substitute.For<IFieldRestrictionQuery>();
+        using var cts = new CancellationTokenSource();
+        query
+            .GetFieldsRestrictedByAnyoneAsync("compliance_data_inventory", cts.Token)
+            .Returns(new HashSet<string> { "privateCode" });
+        query
+            .GetFieldsRestrictedByAnyoneAsync("compliancedatainventory", cts.Token)
+            .Returns(new HashSet<string> { " CF:auditNote " });
+        query
+            .GetFieldsRestrictedByAnyoneAsync("compliance", cts.Token)
+            .Returns(new HashSet<string> { "review" });
+        var resolver = new CustomFieldRestrictionResolver(
+            _currentUser,
+            NullLogger<CustomFieldRestrictionResolver>.Instance,
+            query
+        );
+
+        var strict = await resolver.ResolveStrictAsync("compliance_data_inventory", cts.Token);
+        strict.IsAvailable.Should().BeTrue();
+        strict
+            .RestrictedKeys.Should()
+            .BeEquivalentTo(new[] { "privateCode", "auditNote", "review" });
+        await query
+            .DidNotReceive()
+            .GetFieldsRestrictedByAnyoneAsync("compliancedsr", Arg.Any<CancellationToken>());
+    }
+
     private CustomFieldRestrictionResolver Build(
         Dictionary<string, List<string>>? restrictedFields = null,
-        bool isSystemProtectedAdmin = false
+        bool isSystemProtectedUser = false
     )
     {
-        _currentUser.IsSystemProtectedAdmin.Returns(isSystemProtectedAdmin);
+        _currentUser.IsSystemProtectedUser.Returns(isSystemProtectedUser);
         _currentUser.RestrictedFields.Returns(
             restrictedFields ?? new Dictionary<string, List<string>>()
         );
@@ -69,12 +148,12 @@ public sealed class CustomFieldRestrictionResolverTests
         var resolver = Build(
             new Dictionary<string, List<string>>
             {
-                ["admins"] = new() { "salary" },
+                ["users"] = new() { "salary" },
                 [HostResource] = new() { "nationalId" },
             }
         );
 
-        // A restriction on `admins` must not hide `salary` on party-people. The shipped
+        // A restriction on `users` must not hide `salary` on person-profiles. The shipped
         // response middleware nulls any property with a matching name ANYWHERE in the
         // response tree, so it cannot make this distinction; a typed, resource-scoped
         // lookup is precise by construction, and this case is what pins that difference.
@@ -86,7 +165,7 @@ public sealed class CustomFieldRestrictionResolverTests
     }
 
     [Fact]
-    public void GetRestrictedKeys_ShouldIgnoreCase_BecauseTheNamesAreHandTypedByAnAdmin()
+    public void GetRestrictedKeys_ShouldIgnoreCase_BecauseTheNamesAreHandTypedByAnUser()
     {
         var resolver = Build(
             new Dictionary<string, List<string>> { [HostResource] = new() { "Salary" } }
@@ -100,11 +179,11 @@ public sealed class CustomFieldRestrictionResolverTests
     }
 
     [Fact]
-    public void GetRestrictedKeys_ShouldBeEmpty_ForTheSystemProtectedAdmin()
+    public void GetRestrictedKeys_ShouldBeEmpty_ForTheSystemProtectedUser()
     {
         var resolver = Build(
             new Dictionary<string, List<string>> { [HostResource] = new() { "salary" } },
-            isSystemProtectedAdmin: true
+            isSystemProtectedUser: true
         );
 
         resolver.GetRestrictedKeys(HostResource).Should().BeEmpty();
@@ -115,7 +194,7 @@ public sealed class CustomFieldRestrictionResolverTests
     public void GetRestrictedKeys_ShouldBeEmpty_WhenTheResourceHasNoEntry()
     {
         var resolver = Build(
-            new Dictionary<string, List<string>> { ["admins"] = new() { "salary" } }
+            new Dictionary<string, List<string>> { ["users"] = new() { "salary" } }
         );
 
         // Fail-open on an unknown resource, asserted deliberately: the alternative blanks
@@ -158,7 +237,7 @@ public sealed class CustomFieldRestrictionResolverTests
         // state is observable rather than silent. Whether the PRODUCT should fail closed on
         // a cache outage is an availability decision above this class's pay grade, recorded
         // in SCRIPE_FieldLevelSecurity_Write_Path_Finding.md.
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.RestrictedFields.Returns((IReadOnlyDictionary<string, List<string>>)null!);
         var resolver = new CustomFieldRestrictionResolver(
             _currentUser,

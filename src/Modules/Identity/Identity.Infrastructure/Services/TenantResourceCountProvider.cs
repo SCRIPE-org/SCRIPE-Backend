@@ -9,7 +9,7 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed class TenantResourceCountProvider : ITenantResourceCountProvider
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IUserGroupRepository _userGroupRepository;
@@ -18,21 +18,21 @@ public sealed class TenantResourceCountProvider : ITenantResourceCountProvider
     /// Initializes a new instance of <see cref="TenantResourceCountProvider"/>.
     /// </summary>
     public TenantResourceCountProvider(
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IRoleRepository roleRepository,
         ITenantRepository tenantRepository,
         IUserGroupRepository userGroupRepository
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _roleRepository = roleRepository;
         _tenantRepository = tenantRepository;
         _userGroupRepository = userGroupRepository;
     }
 
     /// <inheritdoc />
-    public async Task<int> GetAdminCountAsync(Guid tenantId, CancellationToken ct = default) =>
-        await _adminRepository.CountByTenantIdAsync(tenantId, ct);
+    public async Task<int> GetUserCountAsync(Guid tenantId, CancellationToken ct = default) =>
+        await _userRepository.CountByTenantIdAsync(tenantId, ct);
 
     /// <inheritdoc />
     public async Task<int> GetRoleCountAsync(Guid tenantId, CancellationToken ct = default) =>

@@ -10,7 +10,7 @@ namespace Identity.Application.Tests;
 public class IdentityEntityTypeCatalogTests
 {
     [Fact]
-    public void Register_AddsUser_WithNonEmptyPermissionResource()
+    public void Register_AddsCustomerAccount_WithNonEmptyPermissionResource()
     {
         var services = new ServiceCollection();
         services.AddSingleton<IEntityTypeRegistry, Core.Application.Services.EntityTypeRegistry>();
@@ -26,7 +26,7 @@ public class IdentityEntityTypeCatalogTests
     }
 
     [Fact]
-    public void Register_AddsAdmin_WithNonEmptyPermissionResource()
+    public void Register_AddsUser_WithNonEmptyPermissionResource()
     {
         var services = new ServiceCollection();
         services.AddSingleton<IEntityTypeRegistry, Core.Application.Services.EntityTypeRegistry>();
@@ -35,15 +35,11 @@ public class IdentityEntityTypeCatalogTests
 
         new IdentityEntityTypeCatalog().Register(registry);
 
-        // Reversed 2026-08-14: Admin is a real, distinct entity from User (its
-        // own table, same credential surface), with a full CRUD screen. The
-        // earlier exclusion rationale ("platform infrastructure") didn't hold
-        // once checked against User, which carries identical infrastructure
-        // and is registered -- see IdentityEntityTypeCatalog.cs's own comment.
-        var item = registry.Get("identity.admin");
+        // Operational users and customer accounts have distinct CRUD and field restrictions.
+        var item = registry.Get("identity.user");
         Assert.NotNull(item);
         Assert.Equal("Identity", item!.OwningModule);
-        Assert.Equal("admins", item.PermissionResource);
+        Assert.Equal("users", item.PermissionResource);
     }
 
     [Fact]
@@ -59,7 +55,7 @@ public class IdentityEntityTypeCatalogTests
         // Tenant is platform/identity infrastructure (the container every
         // tenant's data lives inside) -- exactly one row per tenant, not a
         // collection a tenant creates many of. Fails D7 the same way
-        // Entitlements.Edition/Feature do. Unlike Admin, this exclusion was
+        // Entitlements.Edition/Feature do. Unlike User, this exclusion was
         // never reversed.
         registry.Get("identity.tenant").Should().BeNull();
     }
@@ -98,7 +94,7 @@ public class IdentityEntityTypeCatalogTests
     {
         var checker = new IdentityEntityExistenceChecker(null!, null!, null!);
         Assert.Equal(
-            ["identity.customer-account", "identity.user-group", "identity.admin"],
+            ["identity.customer-account", "identity.user-group", "identity.user"],
             checker.HandledKeys
         );
     }

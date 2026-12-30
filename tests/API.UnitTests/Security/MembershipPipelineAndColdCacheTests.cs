@@ -3,6 +3,8 @@ using API.Controllers;
 using API.Middleware;
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
+using Contacts.Application.DTOs;
+using Contacts.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
@@ -20,8 +22,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using PartyKernel.Application.DTOs;
-using PartyKernel.Domain.Enums;
 
 namespace API.UnitTests.Security;
 
@@ -143,21 +143,21 @@ public sealed class MembershipPipelineAndColdCacheTests
     [Fact]
     public async Task TenantContextMiddleware_ColdCacheWithoutTenantContextHeader_WarmsCacheForSynchronousChecks()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var cachedSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var cacheLoaded = false;
 
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
+        var permissionCache = Substitute.For<IUserPermissionCache>();
         permissionCache
-            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>?>())
+            .TryGetCachedPermissions(userId, out Arg.Any<HashSet<string>?>())
             .Returns(ci =>
             {
                 ci[1] = cacheLoaded ? cachedSet : null;
                 return cacheLoaded;
             });
         permissionCache
-            .GetPermissionsAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPermissionsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 cacheLoaded = true;
@@ -165,7 +165,7 @@ public sealed class MembershipPipelineAndColdCacheTests
                 return cachedSet;
             });
         permissionCache
-            .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .GetIsSystemProtectedUserAsync(userId, Arg.Any<CancellationToken>())
             .Returns(false);
 
         var httpContext = new DefaultHttpContext
@@ -176,9 +176,10 @@ public sealed class MembershipPipelineAndColdCacheTests
             User = new ClaimsPrincipal(
                 new ClaimsIdentity(
                     [
-                        new(ClaimTypes.NameIdentifier, adminId.ToString()),
+                        new(ClaimTypes.NameIdentifier, userId.ToString()),
                         new("tenantId", homeTenantId.ToString()),
-                        new("admin", "true"),
+                        new("principal_type", "user"),
+                        new("operational_user", "true"),
                     ],
                     "Bearer"
                 )
@@ -214,39 +215,39 @@ public sealed class MembershipPipelineAndColdCacheTests
 
         await permissionCache
             .Received(1)
-            .GetPermissionsAsync(adminId, Arg.Any<CancellationToken>());
+            .GetPermissionsAsync(userId, Arg.Any<CancellationToken>());
         await permissionCache
             .Received(1)
-            .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>());
+            .GetIsSystemProtectedUserAsync(userId, Arg.Any<CancellationToken>());
         downstreamHasPermission.Should().BeTrue();
     }
 
     [Fact]
-    public async Task TenantContextMiddleware_ColdCacheWithTenantContext_WarmsNonApiKeyAdminAndAllowsDrillDown()
+    public async Task TenantContextMiddleware_ColdCacheWithTenantContext_WarmsNonApiKeyUserAndAllowsDrillDown()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
         var cacheLoaded = false;
         HashSet<string> loadedPerms = ["tenants.drill_down"];
 
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
+        var permissionCache = Substitute.For<IUserPermissionCache>();
         permissionCache
-            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>?>())
+            .TryGetCachedPermissions(userId, out Arg.Any<HashSet<string>?>())
             .Returns(ci =>
             {
                 ci[1] = cacheLoaded ? loadedPerms : null;
                 return cacheLoaded;
             });
         permissionCache
-            .GetPermissionsAsync(adminId, Arg.Any<CancellationToken>())
+            .GetPermissionsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 cacheLoaded = true;
                 return loadedPerms;
             });
         permissionCache
-            .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .GetIsSystemProtectedUserAsync(userId, Arg.Any<CancellationToken>())
             .Returns(false);
 
         var tenantRepo = Substitute.For<ITenantRepository>();
@@ -265,9 +266,10 @@ public sealed class MembershipPipelineAndColdCacheTests
             User = new ClaimsPrincipal(
                 new ClaimsIdentity(
                     [
-                        new(ClaimTypes.NameIdentifier, adminId.ToString()),
+                        new(ClaimTypes.NameIdentifier, userId.ToString()),
                         new("tenantId", homeTenantId.ToString()),
-                        new("admin", "true"),
+                        new("principal_type", "user"),
+                        new("operational_user", "true"),
                     ],
                     "Bearer"
                 )
@@ -317,7 +319,7 @@ public sealed class MembershipPipelineAndColdCacheTests
     [Fact]
     public async Task TenantContextMiddleware_ColdCacheSkipsApiKeyAndEndUserCallers()
     {
-        var permissionCache = Substitute.For<IAdminPermissionCache>();
+        var permissionCache = Substitute.For<IUserPermissionCache>();
         var middleware = new TenantContextMiddleware(
             _ => Task.CompletedTask,
             NullLogger<TenantContextMiddleware>.Instance
@@ -337,7 +339,8 @@ public sealed class MembershipPipelineAndColdCacheTests
                     [
                         new(ClaimTypes.NameIdentifier, apiKeyId.ToString()),
                         new("auth_method", "api_key"),
-                        new("admin", "true"),
+                        new("principal_type", "user"),
+                        new("operational_user", "true"),
                     ],
                     "ApiKeyAuthentication"
                 )
@@ -362,7 +365,7 @@ public sealed class MembershipPipelineAndColdCacheTests
                 .BuildServiceProvider(),
             User = new ClaimsPrincipal(
                 new ClaimsIdentity(
-                    [new(ClaimTypes.NameIdentifier, userId.ToString()), new("admin", "false")],
+                    [new(ClaimTypes.NameIdentifier, userId.ToString()), new("operational_user", "false")],
                     "Bearer"
                 )
             ),
@@ -378,13 +381,13 @@ public sealed class MembershipPipelineAndColdCacheTests
         await permissionCache.DidNotReceiveWithAnyArgs().GetPermissionsAsync(default, default);
         await permissionCache
             .DidNotReceiveWithAnyArgs()
-            .GetIsSystemProtectedAdminAsync(default, default);
+            .GetIsSystemProtectedUserAsync(default, default);
     }
 
     [Fact]
     public void CurrentUserService_PersonalAccessTokenInMembershipMode_IntersectsPatScopeWithEffectivePermissions()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var homeTenantId = Guid.NewGuid();
         var memberTenantId = Guid.NewGuid();
 
@@ -393,9 +396,10 @@ public sealed class MembershipPipelineAndColdCacheTests
             User = new ClaimsPrincipal(
                 new ClaimsIdentity(
                     [
-                        new(ClaimTypes.NameIdentifier, adminId.ToString()),
+                        new(ClaimTypes.NameIdentifier, userId.ToString()),
                         new("tenantId", homeTenantId.ToString()),
-                        new("admin", "true"),
+                        new("principal_type", "user"),
+                        new("operational_user", "true"),
                         new("auth_method", "pat"),
                         new("pat_scope", "crm.leads.view"),
                         new("pat_scope", "billing.manage"),
@@ -422,7 +426,7 @@ public sealed class MembershipPipelineAndColdCacheTests
             accessor,
             NullLogger<CurrentUserService>.Instance,
             _idEncryption,
-            Substitute.For<IAdminPermissionCache>()
+            Substitute.For<IUserPermissionCache>()
         );
 
         currentUser.IsPersonalAccessToken.Should().BeTrue();
@@ -436,12 +440,12 @@ public sealed class MembershipPipelineAndColdCacheTests
     [Fact]
     public async Task AuditHub_JoinTenantGroup_RequiresIdentityAuditFeatureEnabled()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.Id.Returns(userId);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.IsAuthenticated.Returns(true);
         currentUser.HasPermission("audit.view").Returns(true);
         currentUser.CanAccessTenant(tenantId).Returns(true);
@@ -469,7 +473,9 @@ public sealed class MembershipPipelineAndColdCacheTests
         var callerContext = Substitute.For<HubCallerContext>();
         callerContext.ConnectionId.Returns("conn-1");
         callerContext.User.Returns(
-            new ClaimsPrincipal(new ClaimsIdentity([new("admin", "true")], "Bearer"))
+            new ClaimsPrincipal(
+                new ClaimsIdentity([new("principal_type", "user"), new("operational_user", "true")], "Bearer")
+            )
         );
 
         var hub = new AuditHub(
@@ -509,40 +515,29 @@ public sealed class MembershipPipelineAndColdCacheTests
     }
 
     [Fact]
-    public async Task PartiesController_Create_RefusesWhenDynamicCreatePermissionFeatureIsDisabled()
+    public async Task ContactsController_TypedCreatePermissions_FailClosedWhenFeatureIsDisabled()
     {
         var tenantId = Guid.NewGuid();
-        var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.EffectiveTenantId.Returns(tenantId);
-        currentUser.HasPermission("parties.create").Returns(true);
-
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
-            .IsEnabledAsync(tenantId, "PartyKernel.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(tenantId, "Contacts.Enabled", Arg.Any<CancellationToken>())
             .Returns(false);
 
         var catalog = new PermissionCatalogCache([
-            new StubProvider(Def("parties", "create", "PartyKernel", "PartyKernel.Enabled")),
+            new StubProvider(Def("person-profiles", "create", "Contacts", "Contacts.Enabled")),
         ]);
 
-        var mediator = Substitute.For<ISender>();
-        var controller = new PartiesController(
-            mediator,
-            _idEncryption,
-            currentUser,
+        var enabled = await catalog.IsPermissionFeatureEnabledAsync(
+            "person-profiles.create",
             featureChecker,
-            catalog
-        )
-        {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
-        };
-
-        var result = await controller.Create(
-            new CreatePartyRequest { Type = PartyType.Person, DisplayName = "Acme Player" },
+            tenantId,
             CancellationToken.None
         );
 
-        result.Should().BeOfType<ForbidResult>();
-        await mediator.DidNotReceiveWithAnyArgs().Send(default!, default);
+        enabled.Should().BeFalse();
+        typeof(global::API.Controllers.Contacts.ContactsController)
+            .GetMethod("Create")
+            .Should()
+            .BeNull();
     }
 }

@@ -83,8 +83,8 @@
     "unsupportedAttachmentMode": "يجب أن يكون وضع إرفاق مفتاح المرور 'platform' أو 'hybrid' أو 'cross-platform'."
   },
   "sudo": {
-    "adminAuthRequired": "مطلوب مصادقة المسؤول.",
-    "biometricAdminAuthRequired": "مطلوب مصادقة المسؤول للتحقق الحيوي في وضع Sudo.",
+    "userAuthRequired": "مطلوب مصادقة المسؤول.",
+    "biometricUserAuthRequired": "مطلوب مصادقة المسؤول للتحقق الحيوي في وضع Sudo.",
     "impersonationForbidden": "لا يُسمح بالتحقق في وضع Sudo أثناء انتحال صفة مسؤول آخر.",
     "biometricImpersonationForbidden": "التحقق الحيوي في وضع Sudo محظور أثناء انتحال صفة مسؤول آخر.",
     "passkeyChallengeInvalid": "لم يتم العثور على تحدي مفتاح مرور صالح لوضع Sudo. يرجى إعادة بدء التحقق.",
@@ -99,7 +99,7 @@
     "revokedOrExpired": "لم تعد تذكرة Sudo نشطة في حالة الجلسة الموزعة.",
     "ticketAccountUnavailable": "لم تعد تذكرة Sudo نشطة لأن حساب المسؤول غير متاح.",
     "policyDowngradeRefused": "لم يعد عامل التصعيد الخاص بك يفي بسياسة المصادقة الإلزامية لحسابك. يرجى إعادة المصادقة بأقوى عامل مسجل لديك.",
-    "adminAccountInactive": "حساب المسؤول غير نشط.",
+    "userAccountInactive": "حساب المسؤول غير نشط.",
     "noEnrolledPasskeys": "لم يتم العثور على مفاتيح مرور نشطة مسجلة لهذا المسؤول.",
     "bruteForceLockedUntil": "تم قفل التحقق من وضع Sudo مؤقتًا حتى {lockedUntil} بعد محاولات فاشلة متكررة.",
     "tooManyFailedAttemptsLocked": "محاولات تحقق فاشلة كثيرة جدًا في وضع Sudo. تم قفل التحقق حتى {lockedUntil}.",

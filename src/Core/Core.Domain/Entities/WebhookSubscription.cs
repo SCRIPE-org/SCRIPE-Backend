@@ -57,7 +57,7 @@ public class WebhookSubscription : AuditableEntity<Guid>
 
     /// <summary>
     /// Event types this subscription listens for.
-    /// Stored as JSON array, e.g. ["admin.created", "tenant.updated"].
+    /// Stored as JSON array, e.g. ["user.created", "tenant.updated"].
     /// </summary>
     public string[] Events { get; set; } = [];
 

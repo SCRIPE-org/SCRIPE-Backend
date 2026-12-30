@@ -4,7 +4,7 @@ namespace Entitlements.Domain.Entities;
 
 /// <summary>
 /// Junction table binding an Edition to a Feature with a specific value override.
-/// Example: Edition "Pro" → Feature "Identity.MaxAdmins" → Value "25".
+/// Example: Edition "Pro" → Feature "Identity.MaxUsers" → Value "25".
 /// </summary>
 public class EditionFeature : AuditableEntity<Guid>
 {
@@ -19,7 +19,7 @@ public class EditionFeature : AuditableEntity<Guid>
     /// <summary>
     /// Optional per-edition display label override (English).
     /// When set, plan cards and comparison tables show this text instead of the raw feature name + value.
-    /// E.g., instead of "Max Admins: 25", show "Up to 25 Admins".
+    /// E.g., instead of "Max Users: 25", show "Up to 25 Users".
     /// When null, falls back to Feature.DisplayNameEn + formatted value.
     /// </summary>
     [MaxLength(500)]
@@ -35,7 +35,7 @@ public class EditionFeature : AuditableEntity<Guid>
     /// <summary>
     /// When true, this feature appears in the plan card's "top features" highlight list.
     /// When false, it only appears in the full comparison table.
-    /// Controlled via seeding or admin UI to curate what customers see first.
+    /// Controlled via seeding or user UI to curate what customers see first.
     /// </summary>
     public bool IsHighlight { get; set; }
 

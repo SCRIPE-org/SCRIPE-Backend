@@ -9,6 +9,9 @@ using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Academy.Infrastructure.Persistence;
 using Academy.Infrastructure.Services;
+using Contacts.Domain.Entities;
+using Contacts.Domain.Enums;
+using Contacts.Infrastructure.Persistence;
 // Core abstractions
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
@@ -37,9 +40,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Infrastructure.Persistence;
-using PartyKernel.Domain.Entities;
-using PartyKernel.Domain.Enums;
-using PartyKernel.Infrastructure.Persistence;
 using SportsCore.Domain.Entities;
 using SportsCore.Infrastructure.Persistence;
 using SportsCore.Infrastructure.Persistence.Seeding;
@@ -85,17 +85,17 @@ public static class AcademyUatEnvironmentProvisioner
         "12345678-0006-0000-0000-000000000006"
     );
 
-    // Party IDs
-    public static readonly Guid GuardianFahadPartyId = Guid.Parse(
+    // Contact IDs
+    public static readonly Guid GuardianFahadContactId = Guid.Parse(
         "22222222-0001-0000-0000-000000000001"
     );
-    public static readonly Guid AthleteTariqPartyId = Guid.Parse(
+    public static readonly Guid AthleteTariqContactId = Guid.Parse(
         "22222222-0002-0000-0000-000000000002"
     );
-    public static readonly Guid AthleteSaraPartyId = Guid.Parse(
+    public static readonly Guid AthleteSaraContactId = Guid.Parse(
         "22222222-0003-0000-0000-000000000003"
     );
-    public static readonly Guid AthleteKhaledPartyId = Guid.Parse(
+    public static readonly Guid AthleteKhaledContactId = Guid.Parse(
         "22222222-0004-0000-0000-000000000004"
     );
 
@@ -265,8 +265,8 @@ public static class AcademyUatEnvironmentProvisioner
                 logger
             );
             await ExecuteRequiredStepAsync(
-                "PartyKernel",
-                () => ProvisionPartyKernelAsync(serviceProvider, logger, ct),
+                "Contacts",
+                () => ProvisionContactsAsync(serviceProvider, logger, ct),
                 logger
             );
             await ExecuteRequiredStepAsync(
@@ -531,7 +531,7 @@ public static class AcademyUatEnvironmentProvisioner
                     SecondaryColor = "#1565C0",
                     LoginHeadline = "Al-Hilal Academy Operations",
                     LoginSubtitle = "Multi-Sport Athlete & Cohort Management",
-                    MaxAdmins = 100,
+                    MaxUsers = 100,
                     MaxRoles = 50,
                     PasswordMinLength = 8,
                     CreatedAt = DateTime.UtcNow,
@@ -598,42 +598,42 @@ public static class AcademyUatEnvironmentProvisioner
             );
         }
 
-        // 1d. Ensure Platform Super Admin (resolved dynamically; never via a hardcoded seed GUID)
-        var superAdmin = await context
-            .Admins.IgnoreQueryFilters()
+        // 1d. Ensure Platform Super User (resolved dynamically; never via a hardcoded seed GUID)
+        var superUser = await context
+            .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
                     !a.IsDeleted
                     && a.TenantId == null
                     && (
-                        a.Username == InternalTenantConstants.PlatformSuperAdminUsername
-                        || a.Email == InternalTenantConstants.PlatformSuperAdminEmail
+                        a.Username == InternalTenantConstants.PlatformSuperUsername
+                        || a.Email == InternalTenantConstants.PlatformSuperUserEmail
                         || a.Email == "superadmin@scripe-dev.local"
-                        || (a.IsSuperAdmin && a.IsProtected)
+                        || (a.IsSuperUser && a.IsProtected)
                     ),
                 ct
             );
-        if (superAdmin == null)
+        if (superUser == null)
         {
-            superAdmin = new Admin
+            superUser = new global::Identity.Domain.Entities.User
             {
                 Id = Guid.NewGuid(),
-                Username = InternalTenantConstants.PlatformSuperAdminUsername,
-                Email = InternalTenantConstants.PlatformSuperAdminEmail,
+                Username = InternalTenantConstants.PlatformSuperUsername,
+                Email = InternalTenantConstants.PlatformSuperUserEmail,
                 FirstName = "Platform",
-                LastName = "SuperAdmin",
+                LastName = "SuperUser",
                 PasswordHash = passwordHash,
                 TenantId = null,
-                IsSuperAdmin = true,
+                IsSuperUser = true,
                 IsProtected = true,
                 IsActive = true,
                 IsAccountActivated = true,
                 CreatedAt = DateTime.UtcNow,
             };
-            await context.Admins.AddAsync(superAdmin, ct);
+            await context.Users.AddAsync(superUser, ct);
             await context.SaveChangesAsync(ct);
         }
-        // If superAdmin already exists, NEVER overwrite its password, active status, or account state.
+        // If superUser already exists, NEVER overwrite its password, active status, or account state.
 
         var allPerms = existingPerms;
         var existingTenantPermIds = await context
@@ -650,7 +650,7 @@ public static class AcademyUatEnvironmentProvisioner
                 Id = Guid.NewGuid(),
                 TenantId = UatTenantId,
                 PermissionId = p.Id,
-                AssignedBy = superAdmin.Id,
+                AssignedBy = superUser.Id,
                 AssignedAt = DateTime.UtcNow,
                 CreatedAt = DateTime.UtcNow,
             })
@@ -671,8 +671,8 @@ public static class AcademyUatEnvironmentProvisioner
         {
             new
             {
-                Code = "TENANT_SUPER_ADMIN",
-                NameEn = "Tenant Super Admin",
+                Code = "TENANT_SUPER_USER",
+                NameEn = "Tenant Super User",
                 NameAr = "مدير المستأجر الأعلى",
                 Priority = 10,
             },
@@ -692,7 +692,7 @@ public static class AcademyUatEnvironmentProvisioner
             },
             new
             {
-                Code = AcademyRoleTemplateCatalog.AcademyAdmin,
+                Code = AcademyRoleTemplateCatalog.AcademyUser,
                 NameEn = "Branch Manager",
                 NameAr = "مدير الفرع",
                 Priority = 40,
@@ -777,7 +777,7 @@ public static class AcademyUatEnvironmentProvisioner
 
             List<Permission> permsToAssign;
             if (
-                roleCode == "TENANT_SUPER_ADMIN"
+                roleCode == "TENANT_SUPER_USER"
                 || roleCode == AcademyRoleTemplateCatalog.TenantOwner
             )
             {
@@ -828,7 +828,7 @@ public static class AcademyUatEnvironmentProvisioner
                 else if (
                     string.Equals(
                         roleCode,
-                        AcademyRoleTemplateCatalog.AcademyAdmin,
+                        AcademyRoleTemplateCatalog.AcademyUser,
                         StringComparison.OrdinalIgnoreCase
                     )
                 )
@@ -868,23 +868,23 @@ public static class AcademyUatEnvironmentProvisioner
             }
         }
 
-        // 1f. Ensure SYSTEM_SUPER_ADMIN role on superadmin
+        // 1f. Ensure SYSTEM_SUPER_USER role on superadmin
         var sysSuperRole = await context
             .Roles.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(r => r.Code == "SYSTEM_SUPER_ADMIN", ct);
+            .FirstOrDefaultAsync(r => r.Code == "SYSTEM_SUPER_USER", ct);
         if (sysSuperRole != null)
         {
             if (
                 !await context
-                    .AdminRoles.IgnoreQueryFilters()
-                    .AnyAsync(ar => ar.AdminId == superAdmin.Id && ar.RoleId == sysSuperRole.Id, ct)
+                    .UserRoles.IgnoreQueryFilters()
+                    .AnyAsync(ar => ar.UserId == superUser.Id && ar.RoleId == sysSuperRole.Id, ct)
             )
             {
-                await context.AdminRoles.AddAsync(
-                    new AdminRole
+                await context.UserRoles.AddAsync(
+                    new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = superAdmin.Id,
+                        UserId = superUser.Id,
                         RoleId = sysSuperRole.Id,
                         TenantId = null,
                         IsActive = true,
@@ -897,15 +897,15 @@ public static class AcademyUatEnvironmentProvisioner
         }
 
         // 1g. Ensure 8 PBAC Personas for UAT (All with password: DevSeedConstants.DefaultPassword = "P@ssw0rd")
-        var adminPersonas = new[]
+        var userPersonas = new[]
         {
             new
             {
-                Username = "uat.tenantadmin",
+                Username = "uat.tenantuser",
                 Email = "uat.tenantadmin@hilal.local",
                 First = "Hamad",
                 Last = "Al-Qarni",
-                RoleCode = "TENANT_SUPER_ADMIN",
+                RoleCode = "TENANT_SUPER_USER",
             },
             new
             {
@@ -921,7 +921,7 @@ public static class AcademyUatEnvironmentProvisioner
                 Email = "uat.branchmanager@hilal.local",
                 First = "Saud",
                 Last = "Al-Otaibi",
-                RoleCode = AcademyRoleTemplateCatalog.AcademyAdmin,
+                RoleCode = AcademyRoleTemplateCatalog.AcademyUser,
             },
             new
             {
@@ -965,18 +965,18 @@ public static class AcademyUatEnvironmentProvisioner
             },
         };
 
-        foreach (var p in adminPersonas)
+        foreach (var p in userPersonas)
         {
-            var admin = await context
-                .Admins.IgnoreQueryFilters()
+            var user = await context
+                .Users.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(
                     a => a.TenantId == UatTenantId && a.Username == p.Username,
                     ct
                 );
 
-            if (admin == null)
+            if (user == null)
             {
-                admin = new Admin
+                user = new global::Identity.Domain.Entities.User
                 {
                     Id = Guid.NewGuid(),
                     TenantId = UatTenantId,
@@ -989,29 +989,29 @@ public static class AcademyUatEnvironmentProvisioner
                     IsAccountActivated = true,
                     CreatedAt = DateTime.UtcNow,
                 };
-                await context.Admins.AddAsync(admin, ct);
+                await context.Users.AddAsync(user, ct);
                 await context.SaveChangesAsync(ct);
             }
             else
             {
                 // Preserve existing user passwords on fixture reruns
-                admin.IsActive = true;
-                admin.IsAccountActivated = true;
+                user.IsActive = true;
+                user.IsAccountActivated = true;
                 await context.SaveChangesAsync(ct);
             }
 
             if (roleMap.TryGetValue(p.RoleCode, out var assignedRole))
             {
                 var hasRole = await context
-                    .AdminRoles.IgnoreQueryFilters()
-                    .AnyAsync(ar => ar.AdminId == admin.Id && ar.RoleId == assignedRole.Id, ct);
+                    .UserRoles.IgnoreQueryFilters()
+                    .AnyAsync(ar => ar.UserId == user.Id && ar.RoleId == assignedRole.Id, ct);
                 if (!hasRole)
                 {
-                    await context.AdminRoles.AddAsync(
-                        new AdminRole
+                    await context.UserRoles.AddAsync(
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = admin.Id,
+                            UserId = user.Id,
                             RoleId = assignedRole.Id,
                             TenantId = UatTenantId,
                             IsActive = true,
@@ -1042,7 +1042,7 @@ public static class AcademyUatEnvironmentProvisioner
                     .AnyAsync(
                         g =>
                             g.TenantId == UatTenantId
-                            && g.AdminId == admin.Id
+                            && g.UserId == user.Id
                             && g.TargetKind == OperationalScopeTargetKind.Branch
                             && g.TargetId == branchId
                             && !g.IsDeleted
@@ -1057,13 +1057,13 @@ public static class AcademyUatEnvironmentProvisioner
                         {
                             Id = Guid.NewGuid(),
                             TenantId = UatTenantId,
-                            AdminId = admin.Id,
+                            UserId = user.Id,
                             TargetKind = OperationalScopeTargetKind.Branch,
                             TargetId = branchId,
                             GrantedAt = DateTime.UtcNow,
                             ExpiresAt = null,
                             Reason = "Academy UAT persona branch operational scope grant",
-                            GrantedByAdminId = superAdmin.Id,
+                            GrantedByUserId = superUser.Id,
                             IsRevoked = false,
                             CreatedAt = DateTime.UtcNow,
                         },
@@ -1112,7 +1112,7 @@ public static class AcademyUatEnvironmentProvisioner
             );
         }
 
-        var cache = sp.GetService<Core.Application.Abstractions.IAdminPermissionCache>();
+        var cache = sp.GetService<Core.Application.Abstractions.IUserPermissionCache>();
         cache?.InvalidateAll();
 
         logger.LogInformation("  [Identity] Seeded all 8 PBAC Personas for UAT successfully ✅");
@@ -1148,9 +1148,10 @@ public static class AcademyUatEnvironmentProvisioner
 
             // Ensure active subscription
             var allEditions = await context.Editions.IgnoreQueryFilters().ToListAsync(ct);
-            var edition = allEditions.FirstOrDefault(e =>
-                e.Name.Contains("enterprise", StringComparison.OrdinalIgnoreCase)
-            )
+            var edition =
+                allEditions.FirstOrDefault(e =>
+                    e.Name.Contains("enterprise", StringComparison.OrdinalIgnoreCase)
+                )
                 ?? allEditions.FirstOrDefault(e =>
                     e.Name.Contains("pro", StringComparison.OrdinalIgnoreCase)
                 )
@@ -1537,9 +1538,9 @@ public static class AcademyUatEnvironmentProvisioner
         // Athlete Profiles
         var athletes = new[]
         {
-            new { Id = AthleteProfileTariqId, PartyId = AthleteTariqPartyId },
-            new { Id = AthleteProfileSaraId, PartyId = AthleteSaraPartyId },
-            new { Id = AthleteProfileKhaledId, PartyId = AthleteKhaledPartyId },
+            new { Id = AthleteProfileTariqId, ContactId = AthleteTariqContactId },
+            new { Id = AthleteProfileSaraId, ContactId = AthleteSaraContactId },
+            new { Id = AthleteProfileKhaledId, ContactId = AthleteKhaledContactId },
         };
 
         foreach (var a in athletes)
@@ -1555,7 +1556,7 @@ public static class AcademyUatEnvironmentProvisioner
                     {
                         Id = a.Id,
                         TenantId = UatTenantId,
-                        PartyId = a.PartyId,
+                        ContactId = a.ContactId,
                         CreatedAt = DateTime.UtcNow,
                     },
                     ct
@@ -1569,15 +1570,15 @@ public static class AcademyUatEnvironmentProvisioner
         );
     }
 
-    // ── 5. PartyKernel (Guardians, Children, Adult Athlete) ──
-    private static async Task ProvisionPartyKernelAsync(
+    // ── 5. Contacts (Guardians, Children, Adult Athlete) ──
+    private static async Task ProvisionContactsAsync(
         IServiceProvider sp,
         ILogger logger,
         CancellationToken ct
     )
     {
         using var scope = sp.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<PartyKernelDbContext>();
+        var context = scope.ServiceProvider.GetRequiredService<ContactsDbContext>();
 
         try
         {
@@ -1589,13 +1590,13 @@ public static class AcademyUatEnvironmentProvisioner
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "MigrateAsync PartyKernel");
+            logger.LogWarning(ex, "MigrateAsync Contacts");
         }
 
         // Guardian: Fahad Al-Mansour
-        await EnsurePartyPersonAsync(
+        await EnsureContactPersonAsync(
             context,
-            GuardianFahadPartyId,
+            GuardianFahadContactId,
             "Fahad Al-Mansour / فهد المنصور",
             "Fahad",
             "Al-Mansour",
@@ -1607,9 +1608,9 @@ public static class AcademyUatEnvironmentProvisioner
         );
 
         // Child 1: Tariq Al-Mansour (10yo - Football)
-        await EnsurePartyPersonAsync(
+        await EnsureContactPersonAsync(
             context,
-            AthleteTariqPartyId,
+            AthleteTariqContactId,
             "Tariq Al-Mansour / طارق المنصور",
             "Tariq",
             "Al-Mansour",
@@ -1621,9 +1622,9 @@ public static class AcademyUatEnvironmentProvisioner
         );
 
         // Child 2: Sara Al-Mansour (8yo - Swimming)
-        await EnsurePartyPersonAsync(
+        await EnsureContactPersonAsync(
             context,
-            AthleteSaraPartyId,
+            AthleteSaraContactId,
             "Sara Al-Mansour / سارة المنصور",
             "Sara",
             "Al-Mansour",
@@ -1635,9 +1636,9 @@ public static class AcademyUatEnvironmentProvisioner
         );
 
         // Adult: Khaled Omar (28yo - Adult self-payer)
-        await EnsurePartyPersonAsync(
+        await EnsureContactPersonAsync(
             context,
-            AthleteKhaledPartyId,
+            AthleteKhaledContactId,
             "Khaled Omar / خالد عمر",
             "Khaled",
             "Omar",
@@ -1651,23 +1652,23 @@ public static class AcademyUatEnvironmentProvisioner
         // Guardian Relationships (Fahad -> Tariq, Fahad -> Sara)
         if (
             !await context
-                .PartyRelationships.IgnoreQueryFilters()
+                .ContactRelationships.IgnoreQueryFilters()
                 .AnyAsync(
                     r =>
-                        r.SourcePartyId == GuardianFahadPartyId
-                        && r.TargetPartyId == AthleteTariqPartyId,
+                        r.SourceContactId == GuardianFahadContactId
+                        && r.TargetContactId == AthleteTariqContactId,
                     ct
                 )
         )
         {
-            await context.PartyRelationships.AddAsync(
-                new PartyRelationship
+            await context.ContactRelationships.AddAsync(
+                new ContactRelationship
                 {
                     Id = Guid.NewGuid(),
                     TenantId = UatTenantId,
-                    SourcePartyId = GuardianFahadPartyId,
-                    TargetPartyId = AthleteTariqPartyId,
-                    RelationshipType = PartyRelationshipType.Guardian,
+                    SourceContactId = GuardianFahadContactId,
+                    TargetContactId = AthleteTariqContactId,
+                    RelationshipType = ContactRelationshipType.Guardian,
                     ValidFrom = DateTime.UtcNow.AddMonths(-12),
                     CreatedAt = DateTime.UtcNow,
                 },
@@ -1677,23 +1678,23 @@ public static class AcademyUatEnvironmentProvisioner
 
         if (
             !await context
-                .PartyRelationships.IgnoreQueryFilters()
+                .ContactRelationships.IgnoreQueryFilters()
                 .AnyAsync(
                     r =>
-                        r.SourcePartyId == GuardianFahadPartyId
-                        && r.TargetPartyId == AthleteSaraPartyId,
+                        r.SourceContactId == GuardianFahadContactId
+                        && r.TargetContactId == AthleteSaraContactId,
                     ct
                 )
         )
         {
-            await context.PartyRelationships.AddAsync(
-                new PartyRelationship
+            await context.ContactRelationships.AddAsync(
+                new ContactRelationship
                 {
                     Id = Guid.NewGuid(),
                     TenantId = UatTenantId,
-                    SourcePartyId = GuardianFahadPartyId,
-                    TargetPartyId = AthleteSaraPartyId,
-                    RelationshipType = PartyRelationshipType.Guardian,
+                    SourceContactId = GuardianFahadContactId,
+                    TargetContactId = AthleteSaraContactId,
+                    RelationshipType = ContactRelationshipType.Guardian,
                     ValidFrom = DateTime.UtcNow.AddMonths(-12),
                     CreatedAt = DateTime.UtcNow,
                 },
@@ -1703,13 +1704,13 @@ public static class AcademyUatEnvironmentProvisioner
 
         await context.SaveChangesAsync(ct);
         logger.LogInformation(
-            "  [PartyKernel] Guardians, siblings, and family relationships established ✅"
+            "  [Contacts] Guardians, siblings, and family relationships established ✅"
         );
     }
 
-    private static async Task EnsurePartyPersonAsync(
-        PartyKernelDbContext context,
-        Guid partyId,
+    private static async Task EnsureContactPersonAsync(
+        ContactsDbContext context,
+        Guid contactId,
         string display,
         string given,
         string family,
@@ -1720,32 +1721,32 @@ public static class AcademyUatEnvironmentProvisioner
         CancellationToken ct
     )
     {
-        var party = await context
-            .Parties.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(p => p.Id == partyId, ct);
-        if (party == null)
+        var contact = await context
+            .Contacts.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(p => p.Id == contactId, ct);
+        if (contact == null)
         {
-            party = new Party
+            contact = new Contact
             {
-                Id = partyId,
+                Id = contactId,
                 TenantId = UatTenantId,
-                Type = PartyType.Person,
+                Type = ContactType.Person,
                 DisplayName = display,
                 CreatedAt = DateTime.UtcNow.AddMonths(-12),
             };
-            await context.Parties.AddAsync(party, ct);
+            await context.Contacts.AddAsync(contact, ct);
         }
 
         var person = await context
-            .PartyPeople.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(p => p.PartyId == partyId, ct);
+            .PersonProfiles.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(p => p.ContactId == contactId, ct);
         if (person == null)
         {
-            person = new PartyPerson
+            person = new PersonProfile
             {
                 Id = Guid.NewGuid(),
                 TenantId = UatTenantId,
-                PartyId = partyId,
+                ContactId = contactId,
                 GivenName = given,
                 FamilyName = family,
                 FullName = $"{given} {family}",
@@ -1753,7 +1754,7 @@ public static class AcademyUatEnvironmentProvisioner
                 IsMinor = isMinor,
                 CreatedAt = DateTime.UtcNow.AddMonths(-12),
             };
-            await context.PartyPeople.AddAsync(person, ct);
+            await context.PersonProfiles.AddAsync(person, ct);
         }
 
         if (!string.IsNullOrEmpty(phone))
@@ -1761,7 +1762,7 @@ public static class AcademyUatEnvironmentProvisioner
             if (
                 !await context
                     .ContactPoints.IgnoreQueryFilters()
-                    .AnyAsync(c => c.PartyId == partyId && c.Value == phone, ct)
+                    .AnyAsync(c => c.ContactId == contactId && c.Value == phone, ct)
             )
             {
                 await context.ContactPoints.AddAsync(
@@ -1769,7 +1770,7 @@ public static class AcademyUatEnvironmentProvisioner
                     {
                         Id = Guid.NewGuid(),
                         TenantId = UatTenantId,
-                        PartyId = partyId,
+                        ContactId = contactId,
                         Type = ContactPointType.Phone,
                         Value = phone,
                         IsPrimary = true,
@@ -1785,7 +1786,7 @@ public static class AcademyUatEnvironmentProvisioner
             if (
                 !await context
                     .ContactPoints.IgnoreQueryFilters()
-                    .AnyAsync(c => c.PartyId == partyId && c.Value == email, ct)
+                    .AnyAsync(c => c.ContactId == contactId && c.Value == email, ct)
             )
             {
                 await context.ContactPoints.AddAsync(
@@ -1793,7 +1794,7 @@ public static class AcademyUatEnvironmentProvisioner
                     {
                         Id = Guid.NewGuid(),
                         TenantId = UatTenantId,
-                        PartyId = partyId,
+                        ContactId = contactId,
                         Type = ContactPointType.Email,
                         Value = email,
                         IsPrimary = true,
@@ -1805,7 +1806,7 @@ public static class AcademyUatEnvironmentProvisioner
         }
     }
 
-    // ── 6. HRMS (Staff Members for Coaches and Admins) ──
+    // ── 6. HRMS (Staff Members for Coaches and Users) ──
     private static async Task ProvisionHrmsAsync(
         IServiceProvider sp,
         ILogger logger,
@@ -1829,9 +1830,9 @@ public static class AcademyUatEnvironmentProvisioner
             logger.LogWarning(ex, "MigrateAsync Hrms");
         }
 
-        var adminsByUsername = (
+        var usersByUsername = (
             await idCtx
-                .Admins.IgnoreQueryFilters()
+                .Users.IgnoreQueryFilters()
                 .Where(a => a.TenantId == UatTenantId && !a.IsDeleted)
                 .Select(a => new { a.Id, a.Username })
                 .ToListAsync(ct)
@@ -1903,9 +1904,9 @@ public static class AcademyUatEnvironmentProvisioner
 
         foreach (var s in staff)
         {
-            Guid? linkedAdminId =
-                s.Username != null && adminsByUsername.TryGetValue(s.Username, out var adminId)
-                    ? adminId
+            Guid? linkedUserId =
+                s.Username != null && usersByUsername.TryGetValue(s.Username, out var userId)
+                    ? userId
                     : null;
 
             var member = await context
@@ -1918,7 +1919,7 @@ public static class AcademyUatEnvironmentProvisioner
                     {
                         Id = s.Id,
                         TenantId = UatTenantId,
-                        IdentityUserId = linkedAdminId,
+                        IdentityUserId = linkedUserId,
                         FirstName = s.First,
                         LastName = s.Last,
                         JobTitle = s.Job,
@@ -1929,9 +1930,9 @@ public static class AcademyUatEnvironmentProvisioner
                     ct
                 );
             }
-            else if (member.IdentityUserId != linkedAdminId)
+            else if (member.IdentityUserId != linkedUserId)
             {
-                member.IdentityUserId = linkedAdminId;
+                member.IdentityUserId = linkedUserId;
             }
 
             var staffIdStr = s.Id.ToString("D");
@@ -2190,9 +2191,9 @@ public static class AcademyUatEnvironmentProvisioner
             new
             {
                 MembershipNumber = "ATH-00001",
-                PartyId = AthleteTariqPartyId,
+                ContactId = AthleteTariqContactId,
                 ProfileId = AthleteProfileTariqId,
-                GuardianId = (Guid?)GuardianFahadPartyId,
+                GuardianId = (Guid?)GuardianFahadContactId,
                 FirstEn = "Tariq",
                 LastEn = "Al-Mansour",
                 FirstAr = "طارق",
@@ -2212,9 +2213,9 @@ public static class AcademyUatEnvironmentProvisioner
             new
             {
                 MembershipNumber = "ATH-00002",
-                PartyId = AthleteSaraPartyId,
+                ContactId = AthleteSaraContactId,
                 ProfileId = AthleteProfileSaraId,
-                GuardianId = (Guid?)GuardianFahadPartyId,
+                GuardianId = (Guid?)GuardianFahadContactId,
                 FirstEn = "Sara",
                 LastEn = "Al-Mansour",
                 FirstAr = "سارة",
@@ -2234,7 +2235,7 @@ public static class AcademyUatEnvironmentProvisioner
             new
             {
                 MembershipNumber = "ATH-00003",
-                PartyId = AthleteKhaledPartyId,
+                ContactId = AthleteKhaledContactId,
                 ProfileId = AthleteProfileKhaledId,
                 GuardianId = (Guid?)null,
                 FirstEn = "Khaled",
@@ -2260,16 +2261,16 @@ public static class AcademyUatEnvironmentProvisioner
         {
             var existing = await context
                 .Athletes.IgnoreQueryFilters()
-                .FirstOrDefaultAsync(ath => ath.PartyId == a.PartyId, ct);
+                .FirstOrDefaultAsync(ath => ath.ContactId == a.ContactId, ct);
             if (existing == null)
             {
                 existing = new AcademyAthlete
                 {
                     Id = Guid.NewGuid(),
                     TenantId = UatTenantId,
-                    PartyId = a.PartyId,
+                    ContactId = a.ContactId,
                     AthleteProfileId = a.ProfileId,
-                    GuardianPartyId = a.GuardianId,
+                    GuardianContactId = a.GuardianId,
                     PrimaryBranchId = a.BranchId,
                     MembershipNumber = a.MembershipNumber,
                     QrCodeToken = GenerateQrCodeToken(),
@@ -2322,7 +2323,7 @@ public static class AcademyUatEnvironmentProvisioner
                 }
                 await context.SaveChangesAsync(ct);
             }
-            academyAthletes[a.PartyId] = existing;
+            academyAthletes[a.ContactId] = existing;
         }
 
         var seqGen = scope.ServiceProvider.GetService<ISequenceGenerator>();
@@ -2347,9 +2348,9 @@ public static class AcademyUatEnvironmentProvisioner
             {
                 Id = EnrollmentTariqId,
                 TenantId = UatTenantId,
-                AthleteId = academyAthletes[AthleteTariqPartyId].Id,
+                AthleteId = academyAthletes[AthleteTariqContactId].Id,
                 OfferingId = OfferingFootballU10Id,
-                PayerPartyId = GuardianFahadPartyId,
+                PayerContactId = GuardianFahadContactId,
                 EnrollmentDate = new DateOnly(2026, 9, 1),
                 Status = EnrollmentStatus.Active,
                 PriceAmount = 500m,
@@ -2371,9 +2372,9 @@ public static class AcademyUatEnvironmentProvisioner
             {
                 Id = EnrollmentSaraId,
                 TenantId = UatTenantId,
-                AthleteId = academyAthletes[AthleteSaraPartyId].Id,
+                AthleteId = academyAthletes[AthleteSaraContactId].Id,
                 OfferingId = OfferingSwimmingJuniorsId,
-                PayerPartyId = GuardianFahadPartyId,
+                PayerContactId = GuardianFahadContactId,
                 EnrollmentDate = new DateOnly(2026, 9, 1),
                 Status = EnrollmentStatus.Active,
                 PriceAmount = 600m,
@@ -2479,7 +2480,7 @@ public static class AcademyUatEnvironmentProvisioner
                 .AnyAsync(
                     m =>
                         m.GroupId == GroupFootballFalconsId
-                        && m.AthleteId == academyAthletes[AthleteTariqPartyId].Id,
+                        && m.AthleteId == academyAthletes[AthleteTariqContactId].Id,
                     ct
                 )
         )
@@ -2491,7 +2492,7 @@ public static class AcademyUatEnvironmentProvisioner
                     TenantId = UatTenantId,
                     GroupId = GroupFootballFalconsId,
                     EnrollmentId = EnrollmentTariqId,
-                    AthleteId = academyAthletes[AthleteTariqPartyId].Id,
+                    AthleteId = academyAthletes[AthleteTariqContactId].Id,
                     StartDate = new DateOnly(2026, 9, 1),
                     Status = GroupMembershipStatus.Active,
                     CreatedAt = DateTime.UtcNow,
@@ -2506,7 +2507,7 @@ public static class AcademyUatEnvironmentProvisioner
                 .AnyAsync(
                     m =>
                         m.GroupId == GroupSwimmingDolphinsId
-                        && m.AthleteId == academyAthletes[AthleteSaraPartyId].Id,
+                        && m.AthleteId == academyAthletes[AthleteSaraContactId].Id,
                     ct
                 )
         )
@@ -2518,7 +2519,7 @@ public static class AcademyUatEnvironmentProvisioner
                     TenantId = UatTenantId,
                     GroupId = GroupSwimmingDolphinsId,
                     EnrollmentId = EnrollmentSaraId,
-                    AthleteId = academyAthletes[AthleteSaraPartyId].Id,
+                    AthleteId = academyAthletes[AthleteSaraContactId].Id,
                     StartDate = new DateOnly(2026, 9, 1),
                     Status = GroupMembershipStatus.Active,
                     CreatedAt = DateTime.UtcNow,
@@ -2589,7 +2590,7 @@ public static class AcademyUatEnvironmentProvisioner
                 {
                     Id = TrialKhaledFootballId,
                     TenantId = UatTenantId,
-                    AthleteId = academyAthletes[AthleteKhaledPartyId].Id,
+                    AthleteId = academyAthletes[AthleteKhaledContactId].Id,
                     OfferingId = OfferingFootballU10Id,
                     ScheduledDate = DateOnly.FromDateTime(DateTime.UtcNow),
                     ScheduledTime = "17:00",
@@ -2645,8 +2646,8 @@ public static class AcademyUatEnvironmentProvisioner
                     TenantId = UatTenantId,
                     InvoiceNumber = "INV-HILAL-2026-00001",
                     Status = Finance.Domain.Entities.InvoiceStatus.Issued,
-                    CustomerPartyId = AthleteTariqPartyId,
-                    PayerPartyId = GuardianFahadPartyId,
+                    CustomerContactId = AthleteTariqContactId,
+                    PayerContactId = GuardianFahadContactId,
                     CurrencyCode = "SAR",
                     SubtotalAmount = 500m,
                     TotalAmount = 500m,

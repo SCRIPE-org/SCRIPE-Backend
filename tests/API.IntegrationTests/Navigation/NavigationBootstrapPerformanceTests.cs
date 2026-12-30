@@ -83,7 +83,7 @@ public sealed class NavigationBootstrapPerformanceTests
 
         using var client = instrumentedFactory.CreateClient();
 
-        var (adminEmail, password, encryptedTenantId) = await SeedTenantAdminWithVenueAndCrmAsync(
+        var (userEmail, password, encryptedTenantId) = await SeedTenantUserWithVenueAndCrmAsync(
             instrumentedFactory.Services
         );
 
@@ -91,9 +91,9 @@ public sealed class NavigationBootstrapPerformanceTests
         interceptor.Reset();
         var loginSw = Stopwatch.StartNew();
         using var loginResponse = await client.PostAsJsonAsync(
-            "/api/v1/auth/admin/login",
-            new AdminLoginRequest(
-                Identifier: adminEmail,
+            "/api/v1/auth/user/login",
+            new UserLoginRequest(
+                Identifier: userEmail,
                 Password: password,
                 TenantId: encryptedTenantId,
                 DeviceInfo: "NavigationBootstrapPerformanceTests"
@@ -132,7 +132,7 @@ public sealed class NavigationBootstrapPerformanceTests
 
         var bootstrapSqlCount = interceptor.CommandCount;
 
-        // Verify the seeded tenant admin actually received unlocked Venue + CRM workspaces
+        // Verify the seeded tenant user actually received unlocked Venue + CRM workspaces
         using (var navJson = JsonDocument.Parse(navBody))
         {
             var groups = navJson
@@ -168,14 +168,14 @@ public sealed class NavigationBootstrapPerformanceTests
         using var instrumentedFactory = CreateInstrumentedFactory(interceptor);
         using var client = instrumentedFactory.CreateClient();
 
-        var (adminEmail, password, encryptedTenantId) = await SeedTenantAdminWithVenueAndCrmAsync(
+        var (userEmail, password, encryptedTenantId) = await SeedTenantUserWithVenueAndCrmAsync(
             instrumentedFactory.Services
         );
 
         var (token, loginSqlCount, _) = await LoginAndMeasureAsync(
             client,
             interceptor,
-            adminEmail,
+            userEmail,
             password,
             encryptedTenantId
         );
@@ -197,14 +197,14 @@ public sealed class NavigationBootstrapPerformanceTests
         using var instrumentedFactory = CreateInstrumentedFactory(interceptor);
         using var client = instrumentedFactory.CreateClient();
 
-        var (adminEmail, password, encryptedTenantId) = await SeedTenantAdminWithVenueAndCrmAsync(
+        var (userEmail, password, encryptedTenantId) = await SeedTenantUserWithVenueAndCrmAsync(
             instrumentedFactory.Services
         );
 
         var (token, loginSqlCount, loginMs) = await LoginAndMeasureAsync(
             client,
             interceptor,
-            adminEmail,
+            userEmail,
             password,
             encryptedTenantId
         );
@@ -272,7 +272,7 @@ public sealed class NavigationBootstrapPerformanceTests
         using var instrumentedFactory = CreateInstrumentedFactory(interceptor);
         using var client = instrumentedFactory.CreateClient();
 
-        var (adminEmail, password, encryptedTenantId) = await SeedTenantAdminWithVenueAndCrmAsync(
+        var (userEmail, password, encryptedTenantId) = await SeedTenantUserWithVenueAndCrmAsync(
             instrumentedFactory.Services
         );
 
@@ -301,7 +301,7 @@ public sealed class NavigationBootstrapPerformanceTests
         var (token, _, _) = await LoginAndMeasureAsync(
             client,
             interceptor,
-            adminEmail,
+            userEmail,
             password,
             encryptedTenantId
         );
@@ -338,14 +338,14 @@ public sealed class NavigationBootstrapPerformanceTests
         using var instrumentedFactory = CreateInstrumentedFactory(interceptor);
         using var setupClient = instrumentedFactory.CreateClient();
 
-        var (adminEmail, password, encryptedTenantId) = await SeedTenantAdminWithVenueAndCrmAsync(
+        var (userEmail, password, encryptedTenantId) = await SeedTenantUserWithVenueAndCrmAsync(
             instrumentedFactory.Services
         );
 
         var (token, _, _) = await LoginAndMeasureAsync(
             setupClient,
             interceptor,
-            adminEmail,
+            userEmail,
             password,
             encryptedTenantId
         );
@@ -432,7 +432,7 @@ public sealed class NavigationBootstrapPerformanceTests
     )> LoginAndMeasureAsync(
         HttpClient client,
         SqlCommandCounterInterceptor interceptor,
-        string adminEmail,
+        string userEmail,
         string password,
         string encryptedTenantId
     )
@@ -440,9 +440,9 @@ public sealed class NavigationBootstrapPerformanceTests
         interceptor.Reset();
         var sw = Stopwatch.StartNew();
         using var loginResponse = await client.PostAsJsonAsync(
-            "/api/v1/auth/admin/login",
-            new AdminLoginRequest(
-                Identifier: adminEmail,
+            "/api/v1/auth/user/login",
+            new UserLoginRequest(
+                Identifier: userEmail,
                 Password: password,
                 TenantId: encryptedTenantId,
                 DeviceInfo: "NavigationBootstrapPerformanceTests"
@@ -465,7 +465,7 @@ public sealed class NavigationBootstrapPerformanceTests
         string Email,
         string Password,
         string EncryptedTenantId
-    )> SeedTenantAdminWithVenueAndCrmAsync(IServiceProvider services)
+    )> SeedTenantUserWithVenueAndCrmAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
         var sp = scope.ServiceProvider;
@@ -484,7 +484,7 @@ public sealed class NavigationBootstrapPerformanceTests
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var tenantId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         const string password = "IntegrationTest!2026";
         var email = $"navperf_{suffix}@scripe-test.local";
 
@@ -509,7 +509,7 @@ public sealed class NavigationBootstrapPerformanceTests
             NameAr = "مشغل الملاعب والمبيعات",
             Code = $"VENUE_CRM_OP_{suffix.ToUpperInvariant()}",
             IsSystem = false,
-            IsTenantSuperAdmin = false,
+            IsTenantSuperUser = false,
             Priority = 10,
         };
         identityDb.Roles.Add(role);
@@ -534,7 +534,7 @@ public sealed class NavigationBootstrapPerformanceTests
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     PermissionId = permissionId,
-                    AssignedBy = adminId,
+                    AssignedBy = userId,
                     AssignedAt = DateTime.UtcNow,
                     IsActive = true,
                 }
@@ -549,28 +549,28 @@ public sealed class NavigationBootstrapPerformanceTests
             );
         }
 
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = $"navperf_{suffix}",
             Email = email,
             FirstName = "Nav",
             LastName = "Perf",
             PasswordHash = passwordHasher.Hash(password),
-            IsSuperAdmin = false,
+            IsSuperUser = false,
             IsProtected = false,
             IsActive = true,
             IsAccountActivated = true,
             MustChangePassword = false,
         };
-        identityDb.Admins.Add(admin);
+        identityDb.Users.Add(user);
 
-        identityDb.AdminRoles.Add(
-            new AdminRole
+        identityDb.UserRoles.Add(
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = userId,
                 RoleId = roleId,
                 TenantId = tenantId,
                 IsActive = true,

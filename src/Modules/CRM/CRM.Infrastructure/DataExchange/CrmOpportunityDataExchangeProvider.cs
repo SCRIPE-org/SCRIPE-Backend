@@ -11,12 +11,12 @@ namespace CRM.Infrastructure.DataExchange;
 
 /// <summary>
 /// SCRIPE Data Exchange provider for CRM Opportunities (<c>crm.opportunity</c>).
-/// Enforces PD-1 party gate for Proposal+ stages, CRM.MaxOpportunities quota, and default pipeline stage resolution.
+/// Enforces PD-1 contact gate for Proposal+ stages, CRM.MaxOpportunities quota, and default pipeline stage resolution.
 /// </summary>
 public sealed partial class CrmOpportunityDataExchangeProvider(
     CRMDbContext db,
     ICrmPipelineRepository pipelineRepository,
-    ICrmPartyReadService partyReadService,
+    ICrmContactDirectoryReadService contactReadService,
     IFeatureChecker? featureChecker = null,
     ICurrentUser? currentUser = null,
     ICrmRecordVisibilityPolicy? visibilityPolicy = null,

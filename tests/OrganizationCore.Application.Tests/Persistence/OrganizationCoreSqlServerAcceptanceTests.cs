@@ -7,14 +7,14 @@ using Core.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using OrganizationCore.Domain.Entities;
+using OrganizationCore.Infrastructure.Migrations.SqlServer;
 using OrganizationCore.Infrastructure.Persistence;
 using OrganizationCore.Infrastructure.Persistence.Repositories;
 using TestCommon.Authorization;
+using TestCommon.Persistence;
 
 namespace OrganizationCore.Application.Tests.Persistence;
 
@@ -378,22 +378,21 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
             EnableRetryOnFailure = false,
         };
 
-        await using var context = new SqlServerOrganizationCoreDbContext(options, databaseOptions);
+        var tenantId = Guid.NewGuid();
+        await using var context = new SqlServerOrganizationCoreDbContext(
+            options,
+            databaseOptions,
+            FakeCurrentUser.Authenticated().ForTenant(tenantId)
+        );
         await context.Database.MigrateAsync();
 
-        const string cutoverMigration = "20261016173000_MoveOrganizationCoreTablesToSchema";
-        var migrationIds = context.Database.GetMigrations().ToArray();
-        var cutoverIndex = Array.IndexOf(migrationIds, cutoverMigration);
-        Assert.True(
-            cutoverIndex > 0,
-            $"Expected {cutoverMigration} to follow an existing migration."
-        );
-        var previousMigration = migrationIds[cutoverIndex - 1];
-        var migrator = context.Database.GetService<IMigrator>();
-
+        // The active Init chain owns the schema. Replay only the retained transfer in this transaction.
+        var transfer = new MoveOrganizationCoreTablesToSchema();
+        await using var transaction = await context.Database.BeginTransactionAsync();
         var entity = new LegalEntity
         {
             Id = Guid.NewGuid(),
+            TenantId = tenantId,
             Name = $"Migration rollback {Guid.NewGuid():N}",
             Country = "EG",
             CreatedAt = DateTime.UtcNow,
@@ -405,7 +404,7 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
             context.LegalEntities.Add(entity);
             await context.SaveChangesAsync();
 
-            await migrator.MigrateAsync(previousMigration);
+            await RetainedSqlServerOperation.ApplyAsync(context, transfer, reverse: true);
             context.ChangeTracker.Clear();
 
             Assert.True(
@@ -432,12 +431,12 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
                 entity.Name,
                 await context
                     .Database.SqlQuery<string>(
-                        $"SELECT [Name] AS [Value] FROM [dbo].[LegalEntities] WHERE [Id] = {entity.Id}"
+                        $"SELECT [Name] AS [Value] FROM [dbo].[LegalEntities] WHERE [Id] = {entity.Id} AND [TenantId] = {tenantId}"
                     )
                     .SingleAsync()
             );
 
-            await migrator.MigrateAsync();
+            await RetainedSqlServerOperation.ApplyAsync(context, transfer, reverse: false);
             context.ChangeTracker.Clear();
 
             Assert.True(
@@ -464,19 +463,14 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
                 entity.Name,
                 await context
                     .LegalEntities.AsNoTracking()
-                    .Where(candidate => candidate.Id == entity.Id)
+                    .Where(candidate => candidate.Id == entity.Id && candidate.TenantId == tenantId)
                     .Select(candidate => candidate.Name)
                     .SingleAsync()
             );
         }
         finally
         {
-            await migrator.MigrateAsync();
-            context.ChangeTracker.Clear();
-            await context
-                .LegalEntities.IgnoreQueryFilters()
-                .Where(candidate => candidate.Id == entity.Id)
-                .ExecuteDeleteAsync();
+            await transaction.RollbackAsync();
         }
     }
 
@@ -486,7 +480,11 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
     [OrganizationCoreSqlServerFact]
     public async Task Sql_server_schema_transfer_collision_aborts_without_partial_moves()
     {
-        var connectionString = GetApprovedLocalDbConnection();
+        // SQL Server does not support transaction savepoints with MARS enabled.
+        var connectionString = new SqlConnectionStringBuilder(GetApprovedLocalDbConnection())
+        {
+            MultipleActiveResultSets = false,
+        }.ConnectionString;
         var options = new DbContextOptionsBuilder<SqlServerOrganizationCoreDbContext>()
             .UseSqlServer(connectionString, provider =>
                 provider.MigrationsAssembly(
@@ -505,19 +503,12 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
         await using var context = new SqlServerOrganizationCoreDbContext(options, databaseOptions);
         await context.Database.MigrateAsync();
 
-        const string cutoverMigration = "20261016173000_MoveOrganizationCoreTablesToSchema";
-        var migrationIds = context.Database.GetMigrations().ToArray();
-        var cutoverIndex = Array.IndexOf(migrationIds, cutoverMigration);
-        Assert.True(
-            cutoverIndex > 0,
-            $"Expected {cutoverMigration} to follow an existing migration."
-        );
-        var migrator = context.Database.GetService<IMigrator>();
-        var previousMigration = migrationIds[cutoverIndex - 1];
-
+        // The active Init chain owns the schema. Replay only the retained transfer in this transaction.
+        var transfer = new MoveOrganizationCoreTablesToSchema();
+        await using var transaction = await context.Database.BeginTransactionAsync();
         try
         {
-            await migrator.MigrateAsync(previousMigration);
+            await RetainedSqlServerOperation.ApplyAsync(context, transfer, reverse: true);
             await context.Database.ExecuteSqlRawAsync(
                 """
                 SELECT TOP (0) * INTO [organizationcore].[LegalEntities]
@@ -525,9 +516,16 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
                 """
             );
 
-            var error = await Assert.ThrowsAsync<SqlException>(() => migrator.MigrateAsync());
+            // Isolate the failed Up so we can inspect the original dbo state after rollback.
+            const string beforeTransfer = "BeforeOrganizationCoreTransfer";
+            await transaction.CreateSavepointAsync(beforeTransfer);
+            var error = await Assert.ThrowsAsync<SqlException>(() =>
+                RetainedSqlServerOperation.ApplyAsync(context, transfer, reverse: false)
+            );
 
             Assert.Equal(51000, error.Number);
+            Assert.Contains("[LegalEntities]", error.Message);
+            await transaction.RollbackToSavepointAsync(beforeTransfer);
             Assert.True(
                 await context
                     .Database.SqlQueryRaw<bool>(
@@ -551,13 +549,8 @@ public sealed class OrganizationCoreSqlServerAcceptanceTests
         }
         finally
         {
-            await context.Database.ExecuteSqlRawAsync(
-                """
-                IF OBJECT_ID(N'[organizationcore].[LegalEntities]', N'U') IS NOT NULL
-                    DROP TABLE [organizationcore].[LegalEntities];
-                """
-            );
-            await migrator.MigrateAsync();
+            // Roll back both the collision fixture and Down. Never drop a pre-existing table.
+            await transaction.RollbackAsync();
         }
     }
 

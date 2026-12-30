@@ -15,20 +15,20 @@ public abstract partial class IdentityDbContext
     )
     {
         return await (
-            from assignment in AdminRoles.IgnoreQueryFilters().AsNoTracking()
-            join admin in Admins.IgnoreQueryFilters().AsNoTracking()
-                on assignment.AdminId equals admin.Id
+            from assignment in UserRoles.IgnoreQueryFilters().AsNoTracking()
+            join user in Users.IgnoreQueryFilters().AsNoTracking()
+                on assignment.UserId equals user.Id
             join role in Roles.IgnoreQueryFilters().AsNoTracking()
                 on assignment.RoleId equals role.Id
             where
                 assignment.RoleId == roleId
                 && !assignment.IsDeleted
-                && !admin.IsDeleted
-                && admin.TenantId == tenantId
+                && !user.IsDeleted
+                && user.TenantId == tenantId
                 && !role.IsDeleted
                 && (role.TenantId == null || role.TenantId == tenantId)
                 && (assignment.TenantId == null || assignment.TenantId == tenantId)
-            select admin.Id
+            select user.Id
         )
             .Distinct()
             .ToListAsync(ct);
@@ -40,11 +40,11 @@ public abstract partial class IdentityDbContext
         Guid? tenantId,
         CancellationToken ct = default
     ) =>
-        Admins
+        Users
             .IgnoreQueryFilters()
             .AsNoTracking()
             .AnyAsync(
-                admin => admin.Id == recipientId && !admin.IsDeleted && admin.TenantId == tenantId,
+                user => user.Id == recipientId && !user.IsDeleted && user.TenantId == tenantId,
                 ct
             );
 
@@ -54,7 +54,7 @@ public abstract partial class IdentityDbContext
         CancellationToken ct = default
     )
     {
-        return await Admins
+        return await Users
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => a.TenantId == tenantId && !a.IsDeleted)
@@ -65,7 +65,7 @@ public abstract partial class IdentityDbContext
     /// <inheritdoc />
     public async Task<List<Guid>> GetAllUserIdsAsync(CancellationToken ct = default)
     {
-        return await Admins
+        return await Users
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => !a.IsDeleted)
@@ -81,7 +81,7 @@ public abstract partial class IdentityDbContext
     {
         // The dispatch contract carries an untyped ID. A missing address or a deleted
         // principal must never redirect a message to the other account family.
-        var addresses = await Admins
+        var addresses = await Users
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => a.Id == recipientId)

@@ -21,25 +21,25 @@ public sealed partial class UpdateContactCommandHandler
 {
     public const string OperationKey = "crm.contacts.update";
 
-    private readonly ICrmContactPartyRefRepository _contactRepository;
-    private readonly ICrmAccountPartyRefRepository _accountRepository;
+    private readonly ICrmPersonContactRefRepository _contactRepository;
+    private readonly ICrmAccountContactRefRepository _accountRepository;
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICrmPartyReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _contactReadService;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public UpdateContactCommandHandler(
-        ICrmContactPartyRefRepository contactRepository,
-        ICrmAccountPartyRefRepository accountRepository,
+        ICrmPersonContactRefRepository contactRepository,
+        ICrmAccountContactRefRepository accountRepository,
         ICRMUnitOfWork unitOfWork,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         ICrmIdempotencyStore? idempotencyStore = null,
         CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
@@ -51,7 +51,7 @@ public sealed partial class UpdateContactCommandHandler
         _visibilityPolicy = visibilityPolicy;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
-        _partyReadService = partyReadService;
+        _contactReadService = contactReadService;
         _idempotencyStore = idempotencyStore;
         _referenceGuard = referenceGuard;
         _restrictedFieldsResolver = restrictedFieldsResolver;
@@ -81,7 +81,7 @@ public sealed partial class UpdateContactCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.contacts.update")
         )
         {

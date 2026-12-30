@@ -22,7 +22,7 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class AccountSetupCommandHandlerTests
 {
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
     private readonly ITenantPasswordValidator _passwordValidator =
         Substitute.For<ITenantPasswordValidator>();
@@ -36,7 +36,7 @@ public sealed class AccountSetupCommandHandlerTests
     private readonly ValidateSetupTokenQueryHandler _validateHandler;
     private readonly ActivateAccountCommandHandler _activateHandler;
 
-    private readonly Guid _adminId = Guid.NewGuid();
+    private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _tenantId = Guid.NewGuid();
     private const string RawToken = "secure-setup-token-12345";
     private readonly string _tokenHash;
@@ -47,10 +47,10 @@ public sealed class AccountSetupCommandHandlerTests
     public AccountSetupCommandHandlerTests()
     {
         _tokenHash = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(RawToken)));
-        _idEncryption.Encrypt(_adminId).Returns("enc-" + _adminId);
+        _idEncryption.Encrypt(_userId).Returns("enc-" + _userId);
         _idEncryption.Encrypt(_tenantId).Returns("enc-" + _tenantId);
 
-        _adminRepository
+        _userRepository
             .TryConsumeSetupTokenAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<string>(),
@@ -91,7 +91,7 @@ public sealed class AccountSetupCommandHandlerTests
         _passwordHasher.Hash(Arg.Any<string>()).Returns("hashed_password");
 
         _validateHandler = new ValidateSetupTokenQueryHandler(
-            _adminRepository,
+            _userRepository,
             _securityPolicyService,
             _idEncryption
         );
@@ -104,7 +104,7 @@ public sealed class AccountSetupCommandHandlerTests
             _passwordValidator,
             _securityPolicyService,
             Substitute.For<IPasswordHistoryRepository>(),
-            _adminRepository,
+            _userRepository,
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             _unitOfWork,
@@ -118,21 +118,21 @@ public sealed class AccountSetupCommandHandlerTests
         );
 
         _activateHandler = new ActivateAccountCommandHandler(
-            _adminRepository,
+            _userRepository,
             mutationService,
             _unitOfWork
         );
     }
 
     /// <summary>
-    /// Verifies a valid setup token returns expected admin identity and profile metadata.
+    /// Verifies a valid setup token returns expected user identity and profile metadata.
     /// </summary>
     [Fact]
-    public async Task ValidateToken_WhenValid_ReturnsAdminInfoAndProfileFields()
+    public async Task ValidateToken_WhenValid_ReturnsUserInfoAndProfileFields()
     {
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             TenantId = _tenantId,
             Username = "johndoe",
             Email = "john@example.com",
@@ -145,9 +145,9 @@ public sealed class AccountSetupCommandHandlerTests
             AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(24),
         };
 
-        _adminRepository
+        _userRepository
             .GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
-            .Returns(admin);
+            .Returns(user);
 
         var result = await _validateHandler.Handle(
             new ValidateSetupTokenQuery(RawToken),
@@ -156,13 +156,13 @@ public sealed class AccountSetupCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.IsValid.Should().BeTrue();
-        result.Value.AdminUsername.Should().Be("johndoe");
+        result.Value.Username.Should().Be("johndoe");
         result.Value.Email.Should().Be("john@example.com");
         result.Value.FirstName.Should().Be("John");
         result.Value.LastName.Should().Be("Doe");
         result.Value.PhoneNumber.Should().Be("+1234567890");
         result.Value.ProfileImageUrl.Should().Be("https://example.com/avatar.png");
-        result.Value.AdminId.Should().Be("enc-" + _adminId);
+        result.Value.UserId.Should().Be("enc-" + _userId);
         result.Value.TenantId.Should().Be("enc-" + _tenantId);
         result.Value.PasswordPolicy.Should().NotBeNull();
         result.Value.PasswordMinLength.Should().Be(8);
@@ -174,9 +174,9 @@ public sealed class AccountSetupCommandHandlerTests
     [Fact]
     public async Task ValidateToken_WhenExpired_ReturnsInvalidWithErrorMessage()
     {
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             TenantId = _tenantId,
             Username = "johndoe",
             Email = "john@example.com",
@@ -185,9 +185,9 @@ public sealed class AccountSetupCommandHandlerTests
             AccountSetupTokenExpiry = DateTime.UtcNow.AddMinutes(-5),
         };
 
-        _adminRepository
+        _userRepository
             .GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
-            .Returns(admin);
+            .Returns(user);
 
         var result = await _validateHandler.Handle(
             new ValidateSetupTokenQuery(RawToken),
@@ -196,7 +196,7 @@ public sealed class AccountSetupCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.IsValid.Should().BeFalse();
-        result.Value.AdminUsername.Should().BeEmpty();
+        result.Value.Username.Should().BeEmpty();
         result.Value.Email.Should().BeEmpty();
         result.Value.TenantName.Should().BeEmpty();
         result.Value.TenantId.Should().BeNull();
@@ -210,9 +210,9 @@ public sealed class AccountSetupCommandHandlerTests
     [Fact]
     public async Task ActivateAccount_WhenValid_UpdatesPasswordAndProfileFieldsAndClearsToken()
     {
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             Username = "johndoe",
             Email = "john@example.com",
             FirstName = "Initial",
@@ -222,9 +222,9 @@ public sealed class AccountSetupCommandHandlerTests
             AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2),
         };
 
-        _adminRepository
+        _userRepository
             .GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
-            .Returns(admin);
+            .Returns(user);
 
         var command = new ActivateAccountCommand(
             RawToken,
@@ -233,7 +233,7 @@ public sealed class AccountSetupCommandHandlerTests
             FirstName: "UpdatedFirst",
             LastName: "UpdatedLast",
             PhoneNumber: "+9876543210",
-            ProfileImageUrl: "/api/files/admins/new-avatar.jpg"
+            ProfileImageUrl: "/api/files/users/new-avatar.jpg"
         );
 
         var result = await _activateHandler.Handle(command, CancellationToken.None);
@@ -241,20 +241,20 @@ public sealed class AccountSetupCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Success.Should().BeTrue();
 
-        admin.IsAccountActivated.Should().BeTrue();
-        admin.AccountSetupTokenHash.Should().BeNull();
-        admin.AccountSetupTokenExpiry.Should().BeNull();
-        admin.PasswordHash.Should().Be("hashed_password");
-        admin.FirstName.Should().Be("UpdatedFirst");
-        admin.LastName.Should().Be("UpdatedLast");
-        admin.PhoneNumber.Should().Be("+9876543210");
-        admin.ProfileImageUrl.Should().Be("/api/files/admins/new-avatar.jpg");
+        user.IsAccountActivated.Should().BeTrue();
+        user.AccountSetupTokenHash.Should().BeNull();
+        user.AccountSetupTokenExpiry.Should().BeNull();
+        user.PasswordHash.Should().Be("hashed_password");
+        user.FirstName.Should().Be("UpdatedFirst");
+        user.LastName.Should().Be("UpdatedLast");
+        user.PhoneNumber.Should().Be("+9876543210");
+        user.ProfileImageUrl.Should().Be("/api/files/users/new-avatar.jpg");
 
-        _adminRepository.Received(1).MarkPasswordCredentialsUpdated(admin);
-        await _adminRepository
+        _userRepository.Received(1).MarkPasswordCredentialsUpdated(user);
+        await _userRepository
             .Received(1)
             .TryConsumeSetupTokenAsync(
-                _adminId,
+                _userId,
                 _tokenHash,
                 Arg.Any<DateTime>(),
                 Arg.Any<CancellationToken>()
@@ -285,7 +285,7 @@ public sealed class AccountSetupCommandHandlerTests
     }
 
     /// <summary>
-    /// Verifies setup token validation rejects admins belonging to suspended or inactive tenants without leaking PII.
+    /// Verifies setup token validation rejects users belonging to suspended or inactive tenants without leaking PII.
     /// </summary>
     [Theory]
     [InlineData(true, true)]
@@ -295,9 +295,9 @@ public sealed class AccountSetupCommandHandlerTests
         bool isActive
     )
     {
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             TenantId = _tenantId,
             Tenant = new Tenant
             {
@@ -313,9 +313,9 @@ public sealed class AccountSetupCommandHandlerTests
             AccountSetupTokenHash = _tokenHash,
             AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2),
         };
-        _adminRepository
+        _userRepository
             .GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
-            .Returns(admin);
+            .Returns(user);
 
         var result = await _validateHandler.Handle(
             new ValidateSetupTokenQuery(RawToken),
@@ -324,7 +324,7 @@ public sealed class AccountSetupCommandHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.IsValid.Should().BeFalse();
-        result.Value.AdminUsername.Should().BeEmpty();
+        result.Value.Username.Should().BeEmpty();
         result.Value.Email.Should().BeEmpty();
         result.Value.TenantName.Should().BeEmpty();
         result.Value.PasswordPolicy.Should().BeNull();
@@ -334,34 +334,34 @@ public sealed class AccountSetupCommandHandlerTests
     /// Verifies custom-fields setup query blocks inactive, locked, or suspended-tenant invitations before querying custom fields.
     /// </summary>
     [Fact]
-    public async Task GetSetupAccountCustomFields_WhenAdminInactiveLockedOrTenantSuspended_ReturnsEmptyWithoutQueryingFields()
+    public async Task GetSetupAccountCustomFields_WhenUserInactiveLockedOrTenantSuspended_ReturnsEmptyWithoutQueryingFields()
     {
         var customFieldService = Substitute.For<ISetupAccountCustomFieldService>();
         var queryHandler = new GetSetupAccountCustomFieldsQueryHandler(
-            _adminRepository,
+            _userRepository,
             customFieldService
         );
 
         var candidates = new[]
         {
-            new Admin
+            new global::Identity.Domain.Entities.User
             {
-                Id = _adminId,
+                Id = _userId,
                 IsActive = false,
                 AccountSetupTokenHash = _tokenHash,
                 AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2),
             },
-            new Admin
+            new global::Identity.Domain.Entities.User
             {
-                Id = _adminId,
+                Id = _userId,
                 IsActive = true,
                 AccountSetupTokenFailedAttempts = PasswordResetToken.MaxVerificationAttempts,
                 AccountSetupTokenHash = _tokenHash,
                 AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2),
             },
-            new Admin
+            new global::Identity.Domain.Entities.User
             {
-                Id = _adminId,
+                Id = _userId,
                 IsActive = true,
                 TenantId = _tenantId,
                 Tenant = new Tenant
@@ -377,7 +377,7 @@ public sealed class AccountSetupCommandHandlerTests
 
         foreach (var candidate in candidates)
         {
-            _adminRepository
+            _userRepository
                 .GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
                 .Returns(candidate);
 
@@ -415,7 +415,7 @@ public sealed class AccountSetupCommandHandlerTests
             _passwordValidator,
             _securityPolicyService,
             Substitute.For<IPasswordHistoryRepository>(),
-            _adminRepository,
+            _userRepository,
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             _unitOfWork,
@@ -428,28 +428,28 @@ public sealed class AccountSetupCommandHandlerTests
             NullLogger<PasswordMutationService>.Instance
         );
         var handler = new ActivateAccountCommandHandler(
-            _adminRepository,
+            _userRepository,
             mutationService,
             _unitOfWork,
             customFieldService,
             imageService
         );
 
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = _adminId,
+            Id = _userId,
             Username = "johndoe",
             Email = "john@example.com",
             IsAccountActivated = false,
             AccountSetupTokenHash = _tokenHash,
             AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(2),
         };
-        _adminRepository
+        _userRepository
             .GetBySetupTokenHashAsync(_tokenHash, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        _adminRepository
+            .Returns(user);
+        _userRepository
             .TryConsumeSetupTokenAsync(
-                _adminId,
+                _userId,
                 _tokenHash,
                 Arg.Any<DateTime>(),
                 Arg.Any<CancellationToken>()

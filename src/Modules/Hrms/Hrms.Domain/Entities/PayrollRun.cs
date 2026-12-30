@@ -34,7 +34,7 @@ public class PayrollRun : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Total count of employees included in this payroll run.</summary>
     public int TotalEmployeesCount { get; set; }
 
-    /// <summary>Count of employees requiring administrative or statutory review.</summary>
+    /// <summary>Count of employees requiring operational or statutory review.</summary>
     public int NeedsReviewCount { get; set; }
 
     /// <summary>Optional operational or audit notes for this run.</summary>

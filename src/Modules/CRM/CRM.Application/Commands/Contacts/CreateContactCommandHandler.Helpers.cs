@@ -9,19 +9,19 @@ namespace CRM.Application.Commands.Contacts;
 /// </summary>
 public sealed partial class CreateContactCommandHandler
 {
-    private async Task<Result<Guid>> ResolvePersonPartyIdAsync(
+    private async Task<Result<Guid>> ResolvePersonContactIdAsync(
         CreateContactCommand request,
         CancellationToken ct
     )
     {
         Guid? decryptedPersonId = null;
-        if (!string.IsNullOrWhiteSpace(request.PersonPartyId))
+        if (!string.IsNullOrWhiteSpace(request.PersonContactId))
         {
-            decryptedPersonId = _idEncryption.TryDecrypt(request.PersonPartyId);
+            decryptedPersonId = _idEncryption.TryDecrypt(request.PersonContactId);
         }
-        else if (!string.IsNullOrWhiteSpace(request.FullNameEn) && _partyWriteFacade != null)
+        else if (!string.IsNullOrWhiteSpace(request.FullNameEn) && _contactWriteFacade != null)
         {
-            var ensuredPersonId = await _partyWriteFacade.EnsurePersonPartyAsync(
+            var ensuredPersonId = await _contactWriteFacade.EnsurePersonContactAsync(
                 request.FullNameEn.Trim(),
                 request.FullNameAr?.Trim(),
                 ct
@@ -29,7 +29,7 @@ public sealed partial class CreateContactCommandHandler
 
             if (!string.IsNullOrWhiteSpace(request.Email))
             {
-                await _partyWriteFacade.EnsureContactPointAsync(
+                await _contactWriteFacade.EnsureContactPointAsync(
                     ensuredPersonId,
                     "Email",
                     request.Email.Trim(),
@@ -40,7 +40,7 @@ public sealed partial class CreateContactCommandHandler
 
             if (!string.IsNullOrWhiteSpace(request.Phone))
             {
-                await _partyWriteFacade.EnsureContactPointAsync(
+                await _contactWriteFacade.EnsureContactPointAsync(
                     ensuredPersonId,
                     "Phone",
                     request.Phone.Trim(),
@@ -55,7 +55,7 @@ public sealed partial class CreateContactCommandHandler
         if (!decryptedPersonId.HasValue || decryptedPersonId.Value == Guid.Empty)
         {
             return Error.Validation(
-                "CRM_CONTACT_INVALID_PARTY",
+                "CRM_CONTACT_INVALID_CONTACT",
                 "A valid contact selection or contact full name is required."
             );
         }
@@ -64,16 +64,16 @@ public sealed partial class CreateContactCommandHandler
     }
 
     private async Task<
-        Result<(Guid? PrimaryAccountId, CrmAccountPartyRef? LinkedAccountRef)>
+        Result<(Guid? PrimaryAccountId, CrmAccountContactRef? LinkedAccountRef)>
     > ResolvePrimaryAccountAsync(
         CreateContactCommand request,
         Guid tenantId,
-        Guid personPartyId,
+        Guid personContactId,
         CancellationToken ct
     )
     {
         Guid? primaryAccountId = null;
-        CrmAccountPartyRef? linkedAccountRef = null;
+        CrmAccountContactRef? linkedAccountRef = null;
         if (!string.IsNullOrWhiteSpace(request.PrimaryAccountId))
         {
             var decAcc = _idEncryption.TryDecrypt(request.PrimaryAccountId);
@@ -97,11 +97,11 @@ public sealed partial class CreateContactCommandHandler
             linkedAccountRef = acc;
         }
 
-        if (linkedAccountRef != null && _partyWriteFacade != null)
+        if (linkedAccountRef != null && _contactWriteFacade != null)
         {
-            await _partyWriteFacade.EnsureRelationshipAsync(
-                linkedAccountRef.PartyId,
-                personPartyId,
+            await _contactWriteFacade.EnsureRelationshipAsync(
+                linkedAccountRef.CanonicalContactId,
+                personContactId,
                 "PrimaryContact",
                 ct
             );

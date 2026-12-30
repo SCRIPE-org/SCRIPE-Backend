@@ -76,7 +76,7 @@ public sealed class IdentityProviderProbeAndSamlValidationTests
         var idpRepo = Substitute.For<IIdentityProviderRepository>();
         var probe = Substitute.For<IIdpConnectionProbe>();
         var user = Substitute.For<ICurrentUser>();
-        user.IsSystemProtectedAdmin.Returns(true);
+        user.IsSystemProtectedUser.Returns(true);
 
         var entraId = Guid.NewGuid();
         var encEntra = idEnc.Encrypt(entraId);

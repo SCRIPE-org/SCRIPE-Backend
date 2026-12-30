@@ -67,7 +67,7 @@ public sealed class WorkspaceEntryControllersTests
 
         var result = await controller.SetWorkspaceEntryPreference(
             "crm",
-            new SetAdminWorkspaceEntryRequest("menu:crm-leads"),
+            new SetUserWorkspaceEntryRequest("menu:crm-leads"),
             CancellationToken.None
         );
 
@@ -75,7 +75,7 @@ public sealed class WorkspaceEntryControllersTests
         objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         await sender
             .DidNotReceive()
-            .Send(Arg.Any<SetAdminWorkspaceEntryCommand>(), Arg.Any<CancellationToken>());
+            .Send(Arg.Any<SetUserWorkspaceEntryCommand>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -90,14 +90,14 @@ public sealed class WorkspaceEntryControllersTests
         objectResult.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
         await sender
             .DidNotReceive()
-            .Send(Arg.Any<ResetAdminWorkspaceEntryCommand>(), Arg.Any<CancellationToken>());
+            .Send(Arg.Any<ResetUserWorkspaceEntryCommand>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task AccountController_SetAndResetWorkspaceEntry_ForwardCommandsCorrectly()
     {
         var sender = Substitute.For<ISender>();
-        var dto = new AdminWorkspaceEntryPreferenceDto(
+        var dto = new UserWorkspaceEntryPreferenceDto(
             "crm",
             "platform",
             "menu:crm-leads",
@@ -108,10 +108,10 @@ public sealed class WorkspaceEntryControllersTests
             DateTime.UtcNow
         );
         sender
-            .Send(Arg.Any<SetAdminWorkspaceEntryCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<SetUserWorkspaceEntryCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(dto));
         sender
-            .Send(Arg.Any<ResetAdminWorkspaceEntryCommand>(), Arg.Any<CancellationToken>())
+            .Send(Arg.Any<ResetUserWorkspaceEntryCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
         var controller = CreateAccountController(sender);
@@ -119,7 +119,7 @@ public sealed class WorkspaceEntryControllersTests
 
         var putResult = await controller.SetWorkspaceEntryPreference(
             "crm",
-            new SetAdminWorkspaceEntryRequest("menu:crm-leads", rv),
+            new SetUserWorkspaceEntryRequest("menu:crm-leads", rv),
             CancellationToken.None
         );
 

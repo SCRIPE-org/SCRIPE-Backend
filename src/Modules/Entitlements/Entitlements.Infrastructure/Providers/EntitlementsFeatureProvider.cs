@@ -130,10 +130,10 @@ public sealed class EntitlementsFeatureProvider : IModuleFeatureProvider
                 408
             ),
             new(
-                "Entitlements.UserSubscriptions.Enabled",
-                "User Subscriptions",
+                "Entitlements.CustomerAccountSubscriptions.Enabled",
+                "Customer Account Subscriptions",
                 "اشتراكات المستخدمين",
-                "Enable user subscription management for tenant plans",
+                "Enable customer account subscription management for tenant plans",
                 null,
                 "Boolean",
                 "false",
@@ -207,10 +207,10 @@ public sealed class EntitlementsFeatureProvider : IModuleFeatureProvider
                 415
             ),
             new(
-                "Entitlements.UserSubscriptions.MaxPerTenant",
-                "Max User Subscriptions",
+                "Entitlements.CustomerAccountSubscriptions.MaxPerTenant",
+                "Max Customer Account Subscriptions",
                 "الحد الأقصى لاشتراكات المستخدمين",
-                "Maximum user subscriptions per tenant (-1 = unlimited, 0 = none)",
+                "Maximum customer account subscriptions per tenant (-1 = unlimited, 0 = none)",
                 null,
                 "Numeric",
                 "0",

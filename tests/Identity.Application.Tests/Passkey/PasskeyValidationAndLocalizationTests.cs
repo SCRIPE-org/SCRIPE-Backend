@@ -31,10 +31,10 @@ namespace Identity.Application.Tests.Passkey;
 public sealed class PasskeyValidationAndLocalizationTests
 {
     [Fact]
-    public void AdminPasskeyAndDtos_ShouldEnforce200CharDeviceNameMaxLength()
+    public void UserPasskeyAndDtos_ShouldEnforce200CharDeviceNameMaxLength()
     {
-        typeof(AdminPasskey)
-            .GetProperty(nameof(AdminPasskey.DeviceName))!
+        typeof(UserPasskey)
+            .GetProperty(nameof(UserPasskey.DeviceName))!
             .GetCustomAttribute<MaxLengthAttribute>()!
             .Length.Should()
             .Be(200);
@@ -122,12 +122,12 @@ public sealed class PasskeyValidationAndLocalizationTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns((Guid?)null);
-        currentUser.IsAdmin.Returns(false);
+        currentUser.IsOperationalUser.Returns(false);
 
         var regBegin = new BeginPasskeyRegistrationHandler(
             currentUser,
-            Substitute.For<IAdminRepository>(),
-            Substitute.For<IAdminPasskeyRepository>(),
+            Substitute.For<IUserRepository>(),
+            Substitute.For<IUserPasskeyRepository>(),
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IWebAuthnService>(),
@@ -142,7 +142,7 @@ public sealed class PasskeyValidationAndLocalizationTests
 
         var regComplete = new CompletePasskeyRegistrationHandler(
             currentUser,
-            Substitute.For<IAdminPasskeyRepository>(),
+            Substitute.For<IUserPasskeyRepository>(),
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IWebAuthnService>(),
@@ -160,8 +160,8 @@ public sealed class PasskeyValidationAndLocalizationTests
         var idEnc = Substitute.For<IIdEncryptionService>();
         idEnc.TryDecrypt("bad-tenant").Returns((Guid?)null);
         var authBegin = new BeginPasskeyAuthenticationHandler(
-            Substitute.For<IAdminRepository>(),
-            Substitute.For<IAdminPasskeyRepository>(),
+            Substitute.For<IUserRepository>(),
+            Substitute.For<IUserPasskeyRepository>(),
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IWebAuthnService>(),
@@ -177,7 +177,7 @@ public sealed class PasskeyValidationAndLocalizationTests
 
         var bioHandler = new BiometricSudoVerifyHandler(
             currentUser,
-            Substitute.For<IAdminPasskeyRepository>(),
+            Substitute.For<IUserPasskeyRepository>(),
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IWebAuthnService>(),
@@ -201,7 +201,7 @@ public sealed class PasskeyValidationAndLocalizationTests
             new VerifySudoCommand(new VerifySudoRequest("password", Password: "x")),
             CancellationToken.None
         );
-        sudoCmdErr.Error.Message.Should().Be("AR:sudo.adminAuthRequired");
+        sudoCmdErr.Error.Message.Should().Be("AR:sudo.userAuthRequired");
 
         var sudoStatusHandler = new GetSudoStatusQueryHandler(
             Substitute.For<ISudoService>(),
@@ -212,20 +212,20 @@ public sealed class PasskeyValidationAndLocalizationTests
             new GetSudoStatusQuery(),
             CancellationToken.None
         );
-        statusErr.Error.Message.Should().Be("AR:sudo.adminAuthRequired");
+        statusErr.Error.Message.Should().Be("AR:sudo.userAuthRequired");
 
         // Verify SudoService also localizes its domain error responses via ILocalizer.
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var authUser = Substitute.For<ICurrentUser>();
-        authUser.Id.Returns(adminId);
-        authUser.IsAdmin.Returns(true);
+        authUser.Id.Returns(userId);
+        authUser.IsOperationalUser.Returns(true);
         authUser.IsImpersonating.Returns(true);
         var sudoSvc = new SudoService(
             new MemoryDistributedCache(
                 Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
             ),
-            Substitute.For<IAdminRepository>(),
-            Substitute.For<IAdminPasskeyRepository>(),
+            Substitute.For<IUserRepository>(),
+            Substitute.For<IUserPasskeyRepository>(),
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<ITenantRepository>(),
             Substitute.For<IPasswordHasher>(),
@@ -250,7 +250,7 @@ public sealed class PasskeyValidationAndLocalizationTests
             localizer: l
         );
         var impErr = await sudoSvc.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("password", Password: "pw")
         );
         impErr.Error.Message.Should().Be("AR:sudo.impersonationForbidden");

@@ -6,7 +6,7 @@ using Identity.Domain.Entities;
 namespace Identity.Application.Mapping;
 
 /// <summary>
-/// Compile-time source-generated mapper for <see cref="Role"/> and <see cref="RolePermission"/> using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated mapper for <see cref="Role"/> and <see cref="RolePermission"/> using AstraFlow Roslyn generator.
 /// </summary>
 public static partial class RoleMaps
 {
@@ -120,7 +120,7 @@ public static partial class RoleMaps
             DefaultLandingTarget = entity.DefaultLandingTarget,
             IsLandingEnforced = entity.IsLandingEnforced,
             RowVersion = entity.RowVersion,
-            IsTenantSuperAdmin = entity.IsTenantSuperAdmin,
+            IsTenantSuperUser = entity.IsTenantSuperUser,
             IsPermissionLocked = entity.IsPermissionLocked,
         };
     }
@@ -150,7 +150,7 @@ public static partial class RoleMaps
             dto.DefaultLandingTarget,
             dto.IsLandingEnforced,
             dto.RowVersion,
-            dto.IsTenantSuperAdmin,
+            dto.IsTenantSuperUser,
             dto.IsPermissionLocked
         );
     }

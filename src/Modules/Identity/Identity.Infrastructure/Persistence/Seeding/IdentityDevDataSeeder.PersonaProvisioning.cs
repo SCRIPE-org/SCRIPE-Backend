@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Departmental persona provisioning helpers creating admin, role, group, and contact records.
+/// Departmental persona provisioning helpers creating user, role, group, and contact records.
 /// </summary>
 public partial class IdentityDevDataSeeder
 {
@@ -20,7 +20,7 @@ public partial class IdentityDevDataSeeder
         CancellationToken ct
     )
     {
-        // Seed each persona role, role-permissions, admin, and admin-role
+        // Seed each persona role, role-permissions, user, and user-role
         foreach (var persona in personas)
         {
             var roleCode = $"T_{tenantCode}_{persona.RoleSuffix}";
@@ -155,22 +155,22 @@ public partial class IdentityDevDataSeeder
                 }
             }
 
-            var existingAdmin = await context
-                .Admins.IgnoreQueryFilters()
+            var existingUser = await context
+                .Users.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(
                     a =>
-                        a.Id == persona.AdminId
+                        a.Id == persona.UserId
                         || a.Username == persona.Username
                         || (a.TenantId == tenantId && a.Email == persona.Email),
                     ct
                 );
 
-            Guid adminId;
-            if (existingAdmin == null)
+            Guid userId;
+            if (existingUser == null)
             {
-                var admin = new Admin
+                var user = new global::Identity.Domain.Entities.User
                 {
-                    Id = persona.AdminId,
+                    Id = persona.UserId,
                     Username = persona.Username,
                     Email = persona.Email,
                     FirstName = persona.FirstName,
@@ -178,7 +178,7 @@ public partial class IdentityDevDataSeeder
                     PhoneNumber = persona.PhoneNumber,
                     PasswordHash = hashedPassword,
                     TenantId = tenantId,
-                    IsSuperAdmin = false,
+                    IsSuperUser = false,
                     IsProtected = false,
                     IsActive = true,
                     IsAccountActivated = true,
@@ -186,9 +186,9 @@ public partial class IdentityDevDataSeeder
                     LastLoginAt = DateTime.UtcNow.AddHours(-12),
                     CreatedAt = DateTime.UtcNow.AddMonths(-9),
                 };
-                await context.Admins.AddAsync(admin, ct);
+                await context.Users.AddAsync(user, ct);
                 await context.SaveChangesAsync(ct);
-                adminId = admin.Id;
+                userId = user.Id;
                 logger.LogInformation(
                     "Seeded Departmental Persona: {Email} ({RoleName}) with password 'P@ssw0rd'",
                     persona.Email,
@@ -197,26 +197,26 @@ public partial class IdentityDevDataSeeder
             }
             else
             {
-                existingAdmin.PasswordHash = hashedPassword;
-                existingAdmin.IsActive = true;
-                existingAdmin.IsAccountActivated = true;
-                existingAdmin.IsProtected = false;
-                existingAdmin.FailedLoginAttempts = 0;
+                existingUser.PasswordHash = hashedPassword;
+                existingUser.IsActive = true;
+                existingUser.IsAccountActivated = true;
+                existingUser.IsProtected = false;
+                existingUser.FailedLoginAttempts = 0;
                 await context.SaveChangesAsync(ct);
-                adminId = existingAdmin.Id;
+                userId = existingUser.Id;
             }
 
             if (
                 !await context
-                    .AdminRoles.IgnoreQueryFilters()
-                    .AnyAsync(ar => ar.AdminId == adminId && ar.RoleId == role.Id, ct)
+                    .UserRoles.IgnoreQueryFilters()
+                    .AnyAsync(ar => ar.UserId == userId && ar.RoleId == role.Id, ct)
             )
             {
-                await context.AdminRoles.AddAsync(
-                    new AdminRole
+                await context.UserRoles.AddAsync(
+                    new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = adminId,
+                        UserId = userId,
                         RoleId = role.Id,
                         TenantId = tenantId,
                         InheritToChildren = false,
@@ -238,7 +238,7 @@ public partial class IdentityDevDataSeeder
 
         return roleSuffix switch
         {
-            "CRM_MANAGER" or "CRM_OPS_ADMIN" or "CRM_EXEC_VIEWER" => "tenant_all",
+            "CRM_MANAGER" or "CRM_OPS_USER" or "CRM_EXEC_VIEWER" => "tenant_all",
             "CRM_SALES_MANAGER" => "managed_teams",
             "CRM_SALES_REP_COLLAB" => isRead ? "tenant_all" : "own",
             "CRM_SALES_REP_TEAM" => isRead ? "team" : "own",

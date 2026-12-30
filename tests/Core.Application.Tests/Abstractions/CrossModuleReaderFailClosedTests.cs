@@ -8,7 +8,7 @@ namespace Core.Application.Tests.Abstractions;
 
 /// <summary>
 /// Regression guard for D-25: the three cross-module validation readers
-/// (<see cref="ISiteReader"/>, <see cref="IPartyReader"/>, <see cref="IStaffReader"/>)
+/// (<see cref="ISiteReader"/>, <see cref="IContactReader"/>, <see cref="IStaffReader"/>)
 /// must have exactly one real, repository-backed implementation and no permissive
 /// no-op fallback.
 ///
@@ -46,10 +46,10 @@ public sealed class CrossModuleReaderFailClosedTests
     }
 
     [Fact]
-    public void IPartyReader_HasExactlyOneImplementationAndItIsNotANoOp()
+    public void IContactReader_HasExactlyOneImplementationAndItIsNotANoOp()
     {
-        AssertExactlyOneRealImplementation<IPartyReader>(
-            typeof(PartyKernel.Infrastructure.Services.PartyReader)
+        AssertExactlyOneRealImplementation<IContactReader>(
+            typeof(Contacts.Infrastructure.Services.ContactReader)
         );
     }
 

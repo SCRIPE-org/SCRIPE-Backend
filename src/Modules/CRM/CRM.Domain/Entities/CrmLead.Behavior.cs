@@ -69,23 +69,23 @@ public partial class CrmLead
     }
 
     /// <summary>
-    /// Links an organization and/or person party from PartyKernel to the lead.
+    /// Links an organization and/or person contact from Contacts to the lead.
     /// </summary>
-    public void LinkParty(Guid? organizationPartyId, Guid? personPartyId, Guid? accountId = null)
+    public void LinkContact(Guid? organizationContactId, Guid? personContactId, Guid? accountId = null)
     {
         if (IsTerminal)
         {
             throw new InvalidOperationException(
-                $"Cannot link party to lead in terminal state {Status}."
+                $"Cannot link contact to lead in terminal state {Status}."
             );
         }
-        OrganizationPartyId = organizationPartyId;
-        PersonPartyId = personPartyId;
+        OrganizationContactId = organizationContactId;
+        PersonContactId = personContactId;
         if (accountId.HasValue)
         {
             AccountId = accountId;
         }
-        VerifiedPartyId = organizationPartyId ?? personPartyId ?? VerifiedPartyId;
+        VerifiedContactId = organizationContactId ?? personContactId ?? VerifiedContactId;
         AdvanceRowVersion();
     }
 

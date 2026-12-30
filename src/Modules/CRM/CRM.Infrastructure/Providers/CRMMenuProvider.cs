@@ -7,7 +7,7 @@ namespace CRM.Infrastructure.Providers;
 ///
 /// Declares an isolated workspace for CRM in the Nexus primary rail.
 /// Each workspace gets its own secondary-rail navigation, fully isolated from
-/// the admin workspace unless you set Workspace.Key = "admin".
+/// the user workspace unless you set Workspace.Key = "user".
 ///
 /// WORKSPACE KEY: "crm"  |  SORT ORDER: 10
 /// </summary>

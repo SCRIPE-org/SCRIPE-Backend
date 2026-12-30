@@ -42,7 +42,7 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
     private readonly IPublisher _publisher;
     private readonly IFeatureCache _featureCache;
     private readonly IEmailSender _emailSender;
-    private readonly ITenantAdminEmailResolver _contactResolver;
+    private readonly ITenantUserEmailResolver _contactResolver;
     private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly ITenantUrlResolver _urlResolver;
     private readonly IDunningNotificationRepository _dunningRepo;
@@ -63,7 +63,7 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         IPublisher publisher,
         IFeatureCache featureCache,
         IEmailSender emailSender,
-        ITenantAdminEmailResolver contactResolver,
+        ITenantUserEmailResolver contactResolver,
         ITenantInfoResolver tenantInfoResolver,
         ITenantUrlResolver urlResolver,
         IDunningNotificationRepository dunningRepo,
@@ -253,7 +253,7 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
             if (contact == null || string.IsNullOrWhiteSpace(contact.Email))
                 return;
 
-            var adminName = contact.DisplayName;
+            var userName = contact.DisplayName;
             var editionName = subscription.Edition?.DisplayNameEn
                 ?? subscription.Edition?.Name
                 ?? "Your Plan";
@@ -272,7 +272,7 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
             var subject = $"⚠️ Payment Failed — Action Required for {editionName}";
             var logoUrl = ScripeEmailTheme.LogoUrl(_urlResolver.GetPlatformUrl(""));
             var body = BuildPaymentFailedEmailBody(
-                adminName,
+                userName,
                 tenantInfo.Name,
                 editionName,
                 failureReason,
@@ -599,7 +599,7 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
     }
 
     private static string BuildPaymentFailedEmailBody(
-        string adminName,
+        string userName,
         string tenantName,
         string editionName,
         string failureReason,
@@ -608,13 +608,13 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         string? logoUrl
     )
     {
-        var safeAdminName = Html(adminName);
+        var safeUserName = Html(userName);
         var safeTenantName = Html(tenantName);
         var safeEditionName = Html(editionName);
         var safeFailureReason = Html(failureReason);
 
         var content =
-            P($"Hi {Strong(safeAdminName)},")
+            P($"Hi {Strong(safeUserName)},")
             + P(
                 $"We attempted to charge your payment method for the {Em(safeEditionName)} subscription for {Strong(safeTenantName)}, but the payment was declined."
             )

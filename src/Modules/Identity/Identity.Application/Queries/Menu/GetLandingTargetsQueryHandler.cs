@@ -62,11 +62,11 @@ public sealed partial class GetLandingTargetsQueryHandler
         var contextKey = effectiveTenantId?.ToString("D") ?? "platform";
 
         // Tenant-bound callers must never inspect platform-scoped role landing targets or
-        // trigger a platform-level evaluation across admin/platform workspaces.
+        // trigger a platform-level evaluation across user/platform workspaces.
         if (
             scopeMode == ScopePlatformRole
             && _currentUser.ClaimTenantId.HasValue
-            && !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.IsSystemProtectedUser
         )
         {
             return Result<LandingTargetsCatalogResponse>.Success(

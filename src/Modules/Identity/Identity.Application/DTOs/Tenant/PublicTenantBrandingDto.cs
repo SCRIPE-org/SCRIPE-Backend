@@ -7,7 +7,7 @@ namespace Identity.Application.DTOs.Tenant;
 /// Contains only safe-to-expose branding data — no internal IDs, no secrets.
 /// Enhanced with customization system fields for login page rendering.
 /// </summary>
-/// <param name="TenantId">Encrypted tenant identifier, or null for platform administrators.</param>
+/// <param name="TenantId">Encrypted tenant identifier, or null for platform operators.</param>
 /// <param name="Name">Display name of the tenant.</param>
 /// <param name="CompanyName">Configured company display name.</param>
 /// <param name="LogoUrl">Brand logo image URL.</param>
@@ -22,17 +22,17 @@ namespace Identity.Application.DTOs.Tenant;
 /// <param name="CustomFeaturesJson">Serialized custom showcase feature blocks JSON.</param>
 /// <param name="SlotConfigJson">Serialized login page layout slot configuration JSON.</param>
 /// <param name="DashboardThemeJson">Tenant display defaults (theme, language, sidebar).</param>
-/// <param name="AllowAdminThemeOverride">True if individual admins may override dashboard theme settings.</param>
-/// <param name="AllowedAdminSettingsJson">JSON allow-list of dashboard settings admins can customize.</param>
+/// <param name="AllowUserThemeOverride">True if individual users may override dashboard theme settings.</param>
+/// <param name="AllowedUserSettingsJson">JSON allow-list of dashboard settings users can customize.</param>
 /// <param name="AuthPagesBrandingJson">Per-auth-page overrides (register, forgot-password, etc.).</param>
 /// <param name="TermsOfServiceUrl">Terms of Service link URL.</param>
 /// <param name="PrivacyPolicyUrl">Privacy Policy link URL.</param>
 /// <param name="IsSafeMode">True when custom branding overrides are temporarily disabled via safe mode.</param>
 /// <param name="Status">Tenant status: "suspended", "canceled", or null when active.</param>
-/// <param name="StatusReason">Administrative suspension or cancellation reason, if applicable.</param>
+/// <param name="StatusReason">Operational suspension or cancellation reason, if applicable.</param>
 /// <param name="DraftBrandingJson">Serialized unpublished draft branding JSON.</param>
 /// <param name="SettingsVersion">Monotonic version number of the tenant settings snapshot.</param>
-/// <param name="Mode">Context mode: "my" (tenant admin), "system" (system admin), "tenant" (drilldown)</param>
+/// <param name="Mode">Context mode: "my" (tenant user), "system" (system user), "tenant" (drilldown)</param>
 public record PublicTenantBrandingDto(
     string? TenantId,
     string Name,
@@ -50,9 +50,9 @@ public record PublicTenantBrandingDto(
     string? CustomFeaturesJson = null,
     string? SlotConfigJson = null,
     string? DashboardThemeJson = null, // tenant display defaults (theme, language, sidebar)
-    // Admin override control — determines which dashboard settings individual admins can customize
-    bool AllowAdminThemeOverride = true,
-    string? AllowedAdminSettingsJson = null,
+    // User override control — determines which dashboard settings individual users can customize
+    bool AllowUserThemeOverride = true,
+    string? AllowedUserSettingsJson = null,
     string? AuthPagesBrandingJson = null, // per-auth-page overrides (register, forgot-password, etc.)
     string? TermsOfServiceUrl = null,
     string? PrivacyPolicyUrl = null,
@@ -70,5 +70,10 @@ public record PublicTenantBrandingDto(
     string? DisplayName = null,
     string? DarkLogoUrl = null,
     string? VerifiedDomain = null,
-    string GovernedThemeMode = "system"
+    string GovernedThemeMode = "system",
+    string? DefaultThemeMode = null,
+    string? DefaultLanguage = null,
+    bool DefaultSidebarCollapsed = false,
+    bool AllowUserPreferenceOverride = true,
+    string? AllowedUserPreferencePathsJson = null
 );

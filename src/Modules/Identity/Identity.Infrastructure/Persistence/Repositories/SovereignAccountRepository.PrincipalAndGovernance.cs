@@ -22,47 +22,47 @@ public sealed partial class SovereignAccountRepository
     }
 
     /// <inheritdoc />
-    public async Task<int> CountActivePlatformSuperAdminsAsync(CancellationToken ct = default)
+    public async Task<int> CountActivePlatformSuperUsersAsync(CancellationToken ct = default)
     {
-        using var _ = BeginSovereignScope(nameof(CountActivePlatformSuperAdminsAsync));
+        using var _ = BeginSovereignScope(nameof(CountActivePlatformSuperUsersAsync));
         return await _db
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .CountAsync(
                 a =>
                     !a.IsDeleted
                     && a.IsActive
                     && a.TenantId == null
-                    && (a.IsSuperAdmin || a.IsProtected),
+                    && (a.IsSuperUser || a.IsProtected),
                 ct
             );
     }
 
     /// <inheritdoc />
-    public async Task<int> CountActiveTenantSuperAdminsAsync(
+    public async Task<int> CountActiveTenantSuperUsersAsync(
         Guid tenantId,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginSovereignScope(nameof(CountActiveTenantSuperAdminsAsync));
+        using var _ = BeginSovereignScope(nameof(CountActiveTenantSuperUsersAsync));
         return await _db
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
             .CountAsync(
                 a =>
                     !a.IsDeleted
                     && a.IsActive
                     && a.TenantId == tenantId
-                    && (a.IsSuperAdmin || a.IsProtected),
+                    && (a.IsSuperUser || a.IsProtected),
                 ct
             );
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Admin>> SearchColleaguesAsync(
+    public async Task<IReadOnlyList<global::Identity.Domain.Entities.User>> SearchColleaguesAsync(
         Guid? tenantId,
         bool platformScope,
-        Guid excludeAdminId,
+        Guid excludeUserId,
         string? search,
         int limit,
         CancellationToken ct = default
@@ -72,15 +72,15 @@ public sealed partial class SovereignAccountRepository
         var boundedLimit = Math.Clamp(limit, 1, 50);
         if (!platformScope && (!tenantId.HasValue || tenantId.Value == Guid.Empty))
         {
-            return Array.Empty<Admin>();
+            return Array.Empty<global::Identity.Domain.Entities.User>();
         }
 
         var query = _db
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
-            .Include(a => a.AdminRoles)
+            .Include(a => a.UserRoles)
                 .ThenInclude(ar => ar.Role)
-            .Where(a => !a.IsDeleted && a.IsActive && a.Id != excludeAdminId);
+            .Where(a => !a.IsDeleted && a.IsActive && a.Id != excludeUserId);
 
         query = platformScope
             ? query.Where(a => a.TenantId == null)
@@ -106,11 +106,11 @@ public sealed partial class SovereignAccountRepository
     }
 
     /// <inheritdoc />
-    public async Task<Admin?> ResolveDelegationTargetAsync(
+    public async Task<global::Identity.Domain.Entities.User?> ResolveDelegationTargetAsync(
         Guid? tenantId,
         bool platformScope,
-        Guid callerAdminId,
-        Guid? targetAdminId,
+        Guid callerUserId,
+        Guid? targetUserId,
         string? identifier,
         CancellationToken ct = default
     )
@@ -122,17 +122,17 @@ public sealed partial class SovereignAccountRepository
         }
 
         var query = _db
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(a => !a.IsDeleted && a.IsActive && a.Id != callerAdminId);
+            .Where(a => !a.IsDeleted && a.IsActive && a.Id != callerUserId);
 
         query = platformScope
             ? query.Where(a => a.TenantId == null)
             : query.Where(a => a.TenantId == tenantId!.Value);
 
-        if (targetAdminId.HasValue && targetAdminId.Value != Guid.Empty)
+        if (targetUserId.HasValue && targetUserId.Value != Guid.Empty)
         {
-            var id = targetAdminId.Value;
+            var id = targetUserId.Value;
             return await query.FirstOrDefaultAsync(a => a.Id == id, ct);
         }
 

@@ -11,10 +11,10 @@ public class OtpCode : AuditableEntity<Guid>
     /// <summary>Identifier of the user associated with this OTP code, if user-scoped.</summary>
     public Guid? CustomerAccountId { get; set; }
 
-    /// <summary>Identifier of the administrator associated with this OTP code, if admin-scoped.</summary>
-    public Guid? AdminId { get; set; }
+    /// <summary>Identifier of the operator associated with this OTP code, if user-scoped.</summary>
+    public Guid? UserId { get; set; }
 
-    /// <summary>Denormalized tenant identifier (mirrors associated Admin/CustomerAccount TenantId; null for platform-level/pre-tenant flows) for direct Row-Level Security enforcement.</summary>
+    /// <summary>Denormalized tenant identifier (mirrors associated User/CustomerAccount TenantId; null for platform-level/pre-tenant flows) for direct Row-Level Security enforcement.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>Generated one-time passcode value or hash.</summary>
@@ -54,6 +54,6 @@ public class OtpCode : AuditableEntity<Guid>
     /// <summary>Navigation property to the associated end user, if any.</summary>
     public virtual CustomerAccount? CustomerAccount { get; set; }
 
-    /// <summary>Navigation property to the associated administrator, if any.</summary>
-    public virtual Admin? Admin { get; set; }
+    /// <summary>Navigation property to the associated operator, if any.</summary>
+    public virtual global::Identity.Domain.Entities.User? User { get; set; }
 }

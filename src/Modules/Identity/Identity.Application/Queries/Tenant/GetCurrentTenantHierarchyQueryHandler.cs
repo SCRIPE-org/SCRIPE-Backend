@@ -12,8 +12,8 @@ namespace Identity.Application.Queries.Tenant;
 /// <summary>
 /// Handler for GetCurrentTenantHierarchyQuery
 /// Returns the current user's tenant AND all children tenants
-/// For Admin Transfer dialog - enables transferring to own tenant or any descendant
-/// System admins get a "System" pseudo-tenant with null ID
+/// For User Transfer dialog - enables transferring to own tenant or any descendant
+/// System users get a "System" pseudo-tenant with null ID
 /// </summary>
 public sealed class GetCurrentTenantHierarchyQueryHandler
     : IRequestHandler<GetCurrentTenantHierarchyQuery, Result<List<TenantTreeNode>>>
@@ -59,8 +59,8 @@ public sealed class GetCurrentTenantHierarchyQueryHandler
     )
     {
         if (
-            !_currentUser.HasPermission("admins.transfer")
-            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue)
+            !_currentUser.HasPermission("users.transfer")
+            || (!_currentUser.IsSystemProtectedUser && !_currentUser.ClaimTenantId.HasValue)
         )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
@@ -68,19 +68,19 @@ public sealed class GetCurrentTenantHierarchyQueryHandler
 
         var result = new List<TenantTreeNode>();
         var myTenantId = _currentUser.TenantId;
-        var isSuperAdmin = _currentUser.IsSystemProtectedAdmin;
-        // For System Protected Admin (no tenant), add "System" pseudo-tenant
-        if (myTenantId == null && isSuperAdmin)
+        var isSuperUser = _currentUser.IsSystemProtectedUser;
+        // For System Protected User (no tenant), add "System" pseudo-tenant
+        if (myTenantId == null && isSuperUser)
         {
             result.Add(
                 new TenantTreeNode
                 {
-                    Id = null, // null = System (Super Admin scope)
+                    Id = null, // null = System (Super User scope)
                     Name = "System",
                     Code = "SYSTEM",
                     Level = 0,
                     IsActive = true,
-                    Description = "System-level administration (Super Admin)",
+                    Description = "System-level management (Super User)",
                     ParentId = null,
                     Children = [],
                 }
@@ -89,7 +89,7 @@ public sealed class GetCurrentTenantHierarchyQueryHandler
 
         // Get accessible tenant IDs based on user's scope
         var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.transfer",
+            "users.transfer",
             ct
         );
 
@@ -113,11 +113,11 @@ public sealed class GetCurrentTenantHierarchyQueryHandler
             myTenant = accessibleTenants.FirstOrDefault(t => t.Id == myTenantId);
         }
 
-        // Get ALL descendants of current user's tenant (or root tenants for system admin)
+        // Get ALL descendants of current user's tenant (or root tenants for system user)
         var descendants = accessibleTenants
             .Where(t =>
                 myTenantId == null
-                    ? t.ParentTenantId == null // System admin: get root tenants
+                    ? t.ParentTenantId == null // System user: get root tenants
                     : t.ParentTenantId == myTenantId
                         || IsDescendantOf(t, myTenantId.Value, accessibleTenants)
             )

@@ -352,12 +352,12 @@ public sealed class DataExchangeNormalizationAndWorkerTests
     }
 
     [Fact]
-    public void DataTransferMenuProvider_RegistersAllThreeDataExchangeAdminRoutes()
+    public void DataTransferMenuProvider_RegistersAllThreeDataExchangeUserRoutes()
     {
         var provider = new DataTransferMenuProvider();
 
         provider.ModuleName.Should().Be("DataTransfer");
-        provider.Workspace.Key.Should().Be("admin");
+        provider.Workspace.Key.Should().Be("user");
 
         var rootGroup = provider.GetMenuItems().Should().ContainSingle().Subject;
         rootGroup.Slug.Should().Be("data-transfer-group");
@@ -432,7 +432,7 @@ public sealed class DataExchangeNormalizationAndWorkerTests
                 OriginalFileName = "ahly-cancelled-batch.csv",
                 Status = DataTransferJobStatus.Cancelled,
                 TotalRows = 500,
-                ErrorSummary = "Cancelled by admin during Ahly migration",
+                ErrorSummary = "Cancelled by user during Ahly migration",
                 RowVersion = Guid.NewGuid().ToByteArray(),
             },
             new DataTransferJob
@@ -926,13 +926,13 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         var entityTypeRegistry = Substitute.For<IEntityTypeRegistry>();
         entityTypeRegistry.IsRegistered(Arg.Any<string>()).Returns(false);
 
-        var adminInfoResolver = Substitute.For<IAdminInfoResolver>();
-        adminInfoResolver
-            .IsActiveAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        var userInfoResolver = Substitute.For<IUserInfoResolver>();
+        userInfoResolver
+            .IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var adminPermissionCache = Substitute.For<IAdminPermissionCache>();
-        adminPermissionCache
+        var userPermissionCache = Substitute.For<IUserPermissionCache>();
+        userPermissionCache
             .GetPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(
                 new HashSet<string>(
@@ -948,9 +948,9 @@ public sealed class DataExchangeNormalizationAndWorkerTests
                     StringComparer.OrdinalIgnoreCase
                 )
             );
-        adminPermissionCache
-            .GetIsSystemProtectedAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(currentUser.IsSystemProtectedAdmin);
+        userPermissionCache
+            .GetIsSystemProtectedUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(currentUser.IsSystemProtectedUser);
 
         var tenantInfoResolver = Substitute.For<ITenantInfoResolver>();
         tenantInfoResolver
@@ -985,8 +985,8 @@ public sealed class DataExchangeNormalizationAndWorkerTests
             Substitute.For<IEntityLookupRegistry>(),
             Substitute.For<IAuditService>(),
             NullLogger<DataExchangeOrchestrator>.Instance,
-            adminInfoResolver: adminInfoResolver,
-            adminPermissionCache: adminPermissionCache,
+            userInfoResolver: userInfoResolver,
+            userPermissionCache: userPermissionCache,
             tenantInfoResolver: tenantInfoResolver,
             accountRevocationCache: accountRevocationCache
         );
@@ -1150,18 +1150,18 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         };
 
         public Guid? Id { get; } = Guid.NewGuid();
-        public string? Username => "tenant-admin";
+        public string? Username => "tenant-user";
         public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => true;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public Guid? TenantId => tenantId;
         public Guid? ClaimTenantId => tenantId;
         public string? TenantHierarchyPath => null;
         public bool IncludeChildTenants => false;
         public Guid? ContextTenantId => null;
         public Guid? EffectiveTenantId => tenantId;
-        public IEnumerable<string> Roles => ["Admin"];
+        public IEnumerable<string> Roles => ["User"];
         public IEnumerable<string> Permissions => AllPerms;
         public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
             new Dictionary<string, List<string>>();
@@ -1178,7 +1178,7 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
 
         public bool HasRole(string role) =>
-            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+            role.Equals("User", StringComparison.OrdinalIgnoreCase);
 
         public string? GetClaim(string claimType) => null;
     }
@@ -1188,9 +1188,9 @@ public sealed class DataExchangeNormalizationAndWorkerTests
         public Guid? Id => null;
         public string? Username => null;
         public bool IsAuthenticated => false;
-        public bool IsAdmin => false;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => false;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public Guid? TenantId => null;
         public Guid? ClaimTenantId => null;
         public string? TenantHierarchyPath => null;

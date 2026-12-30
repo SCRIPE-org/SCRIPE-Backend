@@ -6,7 +6,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -22,12 +22,12 @@ namespace Identity.Application.Commands.Auth;
 /// </remarks>
 internal sealed class PasswordlessSessionIssuer
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IAdminSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserSecurityService _userSecurityService;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly IMapper _mapper;
     private readonly ITwoFactorPendingTicketService _twoFactorTickets;
     private readonly ILocalizer _l;
@@ -36,12 +36,12 @@ internal sealed class PasswordlessSessionIssuer
 
     /// <summary>Creates a new issuer bound to the calling handler's dependencies.</summary>
     public PasswordlessSessionIssuer(
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,
-        IAdminSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
+        IUserSecurityService userSecurityService,
+        IUserPermissionCache permissionCache,
         IMapper mapper,
         ITwoFactorPendingTicketService twoFactorTickets,
         ILocalizer localizer,
@@ -49,11 +49,11 @@ internal sealed class PasswordlessSessionIssuer
         ISessionIssuerService? sessionIssuerService = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
         _unitOfWork = unitOfWork;
-        _adminSecurityService = adminSecurityService;
+        _userSecurityService = userSecurityService;
         _permissionCache = permissionCache;
         _mapper = mapper;
         _twoFactorTickets = twoFactorTickets;
@@ -71,24 +71,24 @@ internal sealed class PasswordlessSessionIssuer
     /// True only for flows where a second factor was already satisfied by an authenticated session (QR approval —
     /// see <c>ApproveQrSessionCommandHandler</c>); skips the 2FA gate.
     /// </param>
-    /// <param name="preloadedAdminWithRoles">The admin with its role graph when the caller already loaded it (avoids a second query).</param>
+    /// <param name="preloadedUserWithRoles">The user with its role graph when the caller already loaded it (avoids a second query).</param>
     public async Task<Result<TokenResponse>> IssueAsync(
-        AdminEntity admin,
+        DomainUser user,
         string twoFactorSource,
         bool staySignedIn,
         string? deviceInfo,
         string? ipAddress,
         CancellationToken ct,
         bool secondFactorSatisfied = false,
-        AdminEntity? preloadedAdminWithRoles = null
+        DomainUser? preloadedUserWithRoles = null
     )
     {
         if (_sessionIssuerService is not null)
         {
-            var issued = await _sessionIssuerService.IssueAdminSessionAsync(
-                new AdminSessionIssueRequest(
-                    Admin: admin,
-                    PreloadedAdminWithRoles: preloadedAdminWithRoles,
+            var issued = await _sessionIssuerService.IssueUserSessionAsync(
+                new UserSessionIssueRequest(
+                    User: user,
+                    PreloadedUserWithRoles: preloadedUserWithRoles,
                     StaySignedIn: staySignedIn,
                     DeviceInfo: deviceInfo,
                     IpAddress: ipAddress,
@@ -109,11 +109,11 @@ internal sealed class PasswordlessSessionIssuer
         // SF-2: a passwordless primary factor never replaces the SCRIPE second factor.
         if (
             !secondFactorSatisfied
-            && HybridMfaPolicy.RequiresSecondFactor(admin, trustIdpMfa: false, mfaSatisfied: false)
+            && HybridMfaPolicy.RequiresSecondFactor(user, trustIdpMfa: false, mfaSatisfied: false)
         )
         {
             var ticket = await _twoFactorTickets.IssueAsync(
-                admin.Id,
+                user.Id,
                 twoFactorSource,
                 staySignedIn,
                 ct
@@ -121,28 +121,28 @@ internal sealed class PasswordlessSessionIssuer
             return TokenResponse.TwoFactorChallenge(ticket, staySignedIn);
         }
 
-        var adminWithRoles = preloadedAdminWithRoles
-            ?? await _adminRepository.GetWithRolesAsync(admin.Id, ct);
-        if (adminWithRoles is null)
-            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var userWithRoles =
+            preloadedUserWithRoles ?? await _userRepository.GetWithRolesAsync(user.Id, ct);
+        if (userWithRoles is null)
+            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
+        var tokenData = _userSecurityService.ExtractTokenData(userWithRoles);
 
         _permissionCache.PrimeCache(
-            admin.Id,
+            user.Id,
             tokenData.Roles,
             tokenData.Permissions,
             tokenData.RestrictedFields,
             tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
+            tokenData.IsSystemProtectedUser
         );
 
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
+        var accessToken = _jwtService.GenerateUserToken(
+            user.Id,
+            user.Username,
             tokenData.TenantId,
             tokenData.HierarchyPath,
-            admin.MustChangePassword
+            user.MustChangePassword
         );
 
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
@@ -153,8 +153,8 @@ internal sealed class PasswordlessSessionIssuer
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                AdminId = admin.Id,
-                TenantId = admin.TenantId,
+                UserId = user.Id,
+                TenantId = user.TenantId,
                 Token = refreshTokenValue,
                 CreatedAt = now,
                 ExpiresAt = refreshExpiry,
@@ -168,15 +168,15 @@ internal sealed class PasswordlessSessionIssuer
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Set-based update: the synthetic role graph loaded above must never reach the change tracker.
-        await _adminRepository.UpdateLastLoginAtAsync(admin.Id, now, ct);
+        await _userRepository.UpdateLastLoginAtAsync(user.Id, now, ct);
 
         string? subscriptionStatus = null;
         string? gracePhase = null;
         string? editionName = null;
-        if (admin.TenantId.HasValue && _subscriptionStatusProvider is not null)
+        if (user.TenantId.HasValue && _subscriptionStatusProvider is not null)
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value,
+                user.TenantId.Value,
                 ct
             );
             if (subInfo is not null)
@@ -187,16 +187,14 @@ internal sealed class PasswordlessSessionIssuer
             }
         }
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
-            adminWithRoles
-        );
+        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(userWithRoles);
 
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
             ExpiresAt: JwtExpiryHelper.ComputeAccessExpiresAtUtc(_jwtService, now),
             StaySignedIn: staySignedIn,
-            MustChangePassword: admin.MustChangePassword,
+            MustChangePassword: user.MustChangePassword,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,
             EditionName: editionName,

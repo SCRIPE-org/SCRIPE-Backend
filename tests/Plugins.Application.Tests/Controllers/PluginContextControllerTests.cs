@@ -70,14 +70,14 @@ public sealed class PluginContextControllerTests
     }
 
     [Fact]
-    public void Actions_ShouldAllCarryUserOnlyAttribute()
+    public void Actions_ShouldAllCarryPluginTokenOnlyAttribute()
     {
         var controllerType = typeof(PluginContextController);
         foreach (var methodName in new[] { "GetTenantContext", "GetUserContext", "GetFeatures" })
         {
             var method = controllerType.GetMethod(methodName);
             method.Should().NotBeNull();
-            method!.GetCustomAttribute<UserOnlyAttribute>().Should().NotBeNull();
+            method!.GetCustomAttribute<PluginTokenOnlyAttribute>().Should().NotBeNull();
         }
     }
 

@@ -8,7 +8,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class ActivateAccountCommandHandler
 {
     private async Task ApplyProfileImageAsync(
-        Domain.Entities.Admin admin,
+        Domain.Entities.User user,
         string? requestedProfileImageUrl,
         CancellationToken ct
     )
@@ -17,7 +17,7 @@ public sealed partial class ActivateAccountCommandHandler
         {
             if (requestedProfileImageUrl != null)
             {
-                admin.ProfileImageUrl = null;
+                user.ProfileImageUrl = null;
             }
             return;
         }
@@ -27,7 +27,7 @@ public sealed partial class ActivateAccountCommandHandler
         {
             if (_imageService == null)
             {
-                admin.ProfileImageUrl = null;
+                user.ProfileImageUrl = null;
                 return;
             }
 
@@ -40,26 +40,26 @@ public sealed partial class ActivateAccountCommandHandler
 
                 var imageUrl = await _imageService.ProcessAndSaveAsync(
                     stream,
-                    $"{admin.Username}.png",
-                    admin.Username,
+                    $"{user.Username}.png",
+                    user.Username,
                     "profile-image",
                     256,
                     2 * 1024 * 1024,
                     ct
                 );
-                admin.ProfileImageUrl = imageUrl;
+                user.ProfileImageUrl = imageUrl;
 
                 if (_mediaFileRegistrar != null)
                 {
                     await _mediaFileRegistrar.RegisterAsync(
                         new MediaFileRegistration(
-                            Name: admin.Username,
+                            Name: user.Username,
                             FileName: Path.GetFileName(imageUrl.Split('?')[0]),
                             ContentType: "image/webp",
                             Size: bytes.Length,
                             StoragePath: imageUrl,
                             PublicUrl: imageUrl,
-                            TenantId: admin.TenantId
+                            TenantId: user.TenantId
                         ),
                         ct
                     );
@@ -67,13 +67,13 @@ public sealed partial class ActivateAccountCommandHandler
             }
             catch
             {
-                admin.ProfileImageUrl = null;
+                user.ProfileImageUrl = null;
             }
 
             return;
         }
 
-        admin.ProfileImageUrl =
+        user.ProfileImageUrl =
             rawImage.Length <= 500
             && rawImage.StartsWith("/api/files/", StringComparison.Ordinal)
             && !rawImage.Contains("..", StringComparison.Ordinal)

@@ -26,7 +26,7 @@ namespace CustomFields.Domain.Entities;
 /// far longer than this table's window, is readable by anyone holding <c>audit.view</c>, and is
 /// reached by no anonymizer. One inheritance edge would therefore have copied the plaintext prior
 /// values of every tenant into a long-lived readable table, defeating the short window, the
-/// SuperAdmin-only access, the never-rendered rule and the absence of a read endpoint all at once.
+/// SuperUser-only access, the never-rendered rule and the absence of a read endpoint all at once.
 ///
 /// <c>Entity&lt;Guid&gt;</c> keeps <c>ISoftDeletable</c>, which the purge job needs, and drops
 /// <c>IAuditable</c>, which is the leak. The cost is that this table carries no CreatedAt/CreatedBy —

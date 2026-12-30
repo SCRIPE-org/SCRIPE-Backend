@@ -3,7 +3,7 @@ using Core.Domain.RowLevelSecurity;
 namespace Core.Infrastructure.RowLevelSecurity.Manifest;
 
 /// <summary>
-/// Declarative RLS policy classifications for the Core, Identity, OrganizationCore, and PartyKernel modules.
+/// Declarative RLS policy classifications for the Core, Identity, OrganizationCore, and Contacts modules.
 /// </summary>
 internal static class RlsCoreAndIdentityManifest
 {
@@ -32,17 +32,17 @@ internal static class RlsCoreAndIdentityManifest
         );
         builder.HybridSovereign(
             "Identity",
-            "Admin",
-            "AdminDelegation",
-            "AdminPreference",
-            "AdminRole",
-            "AdminSecurityProfile",
-            "AdminWorkspacePin",
+            "User",
+            "UserDelegation",
+            "UserPreference",
+            "UserRole",
+            "UserSecurityProfile",
+            "UserWorkspacePin",
             "PersonalAccessToken",
             "DeviceRegistration",
             "RefreshToken",
             "OtpCode",
-            "AdminPasskey",
+            "UserPasskey",
             "ScopeGrant"
         );
         builder.Hybrid(
@@ -80,26 +80,26 @@ internal static class RlsCoreAndIdentityManifest
             )
         );
 
-        builder.Child("Identity", "AdminUserGroup", "Admin", "AdminId");
-        builder.Child("Identity", "AdminWorkspaceEntryPreference", "Admin", "AdminId");
+        builder.Child("Identity", "UserGroupMembership", "User", "UserId");
+        builder.Child("Identity", "UserWorkspaceEntryPreference", "User", "UserId");
         builder.Child(
             "Identity",
             "ExternalLogin",
-            "Admin",
-            "AdminId",
+            "User",
+            "UserId",
             secondaryParent: new RlsParentHopSpec("CustomerAccount", "CustomerAccountId")
         );
         builder.Child(
             "Identity",
             "NotificationPreference",
-            "Admin",
+            "User",
             "UserId",
             secondaryParent: new RlsParentHopSpec("CustomerAccount", "UserId")
         );
         builder.Child(
             "Identity",
             "PasswordHistory",
-            "Admin",
+            "User",
             "PrincipalId",
             secondaryParent: new RlsParentHopSpec("CustomerAccount", "PrincipalId")
         );
@@ -111,10 +111,10 @@ internal static class RlsCoreAndIdentityManifest
         builder.Child(
             "Identity",
             "WebAuthnChallenge",
-            "Admin",
-            "AdminId",
+            "User",
+            "UserId",
             allowPlatformScope: false,
-            notes: "AdminId is nullable for discoverable passkeys; NULL AdminId rows are strictly denied unless PreAuthLookup/bypass is active."
+            notes: "UserId is nullable for discoverable passkeys; NULL UserId rows are strictly denied unless PreAuthLookup/bypass is active."
         );
 
         builder.PlatformOnly(
@@ -146,24 +146,24 @@ internal static class RlsCoreAndIdentityManifest
             "BranchSearchTerm"
         );
 
-        // PARTYKERNEL (12 domain entities + 3 shared = 15)
+        // CONTACTS (12 domain entities + 3 shared = 15; HybridStrict per P03 R2 map)
         builder.Strict(
-            "PartyKernel",
+            "Contacts",
             "ContactPointCreateReceipt",
-            "PartyOrganizationCreateReceipt",
-            "PartyPersonCreateReceipt",
-            "PartyTenantUsage"
+            "OrganizationProfileCreateReceipt",
+            "PersonProfileCreateReceipt",
+            "ContactTenantUsage"
         );
         builder.Hybrid(
-            "PartyKernel",
+            "Contacts",
             "ContactPoint",
-            "MergeCandidate",
-            "Party",
-            "PartyOrganization",
-            "PartyPerson",
-            "PartyRelationship",
-            "PartyRole",
-            "PartyLookupSearchTerm"
+            "ContactMergeCandidate",
+            "Contact",
+            "OrganizationProfile",
+            "PersonProfile",
+            "ContactRelationship",
+            "ContactRole",
+            "ContactLookupSearchTerm"
         );
     }
 }

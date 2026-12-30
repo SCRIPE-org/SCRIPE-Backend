@@ -22,7 +22,7 @@ using NSubstitute;
 namespace Identity.Application.Tests.Auth;
 
 /// <summary>
-/// Multi-tenant SQLite persistence tests verifying end-user email/phone verification and password
+/// Multi-tenant SQLite persistence tests verifying customer account email/phone verification and password
 /// recovery isolate Tenant A vs Tenant B accounts, enforce principal/tenant health, and mutate
 /// tracked entities cleanly without navigation concurrency conflicts.
 /// </summary>
@@ -187,13 +187,13 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
                 new IdentityUnitOfWork(db),
                 verifyOpts
             );
-            var userRepo = new CustomerAccountRepository(db);
+            var customerAccountRepo = new CustomerAccountRepository(db);
             var uow = new IdentityUnitOfWork(db);
 
             await new SendEmailVerificationCommandHandler(
                 otp,
                 emailSender,
-                userRepo,
+                customerAccountRepo,
                 localizer,
                 policySvc,
                 currentUser: tenantBCurrentUser
@@ -202,7 +202,7 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
             sentEmailCodes.Count.Should().Be(1);
             var verifyEmailRes = await new VerifyEmailCommandHandler(
                 otp,
-                userRepo,
+                customerAccountRepo,
                 uow,
                 localizer,
                 currentUser: tenantBCurrentUser
@@ -212,7 +212,7 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
             await new SendPhoneVerificationCommandHandler(
                 otp,
                 smsSender,
-                userRepo,
+                customerAccountRepo,
                 localizer,
                 policySvc,
                 currentUser: tenantBCurrentUser
@@ -222,7 +222,7 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
             var smsCode = Regex.Match(sentSms[0], @"\b(\d{6})\b").Groups[1].Value;
             var verifyPhoneRes = await new VerifyPhoneCommandHandler(
                 otp,
-                userRepo,
+                customerAccountRepo,
                 uow,
                 localizer,
                 currentUser: tenantBCurrentUser
@@ -232,20 +232,20 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
 
         await using (var verifyDb = CreateDb(conn, seedUser))
         {
-            var userA = await verifyDb
+            var customerAccountA = await verifyDb
                 .CustomerAccounts.IgnoreQueryFilters()
                 .SingleAsync(u => u.Id == userAId);
-            var userB = await verifyDb
+            var customerAccountB = await verifyDb
                 .CustomerAccounts.IgnoreQueryFilters()
                 .SingleAsync(u => u.Id == userBId);
-            userA.PasswordHash.Should().Be("hash-a");
-            userB.IsEmailVerified.Should().BeTrue();
-            userB.IsPhoneVerified.Should().BeTrue();
+            customerAccountA.PasswordHash.Should().Be("hash-a");
+            customerAccountB.IsEmailVerified.Should().BeTrue();
+            customerAccountB.IsPhoneVerified.Should().BeTrue();
         }
     }
 
     [Fact]
-    public async Task MultiTenantPasswordReset_ShouldMutateOnlyActiveTenantUser_AndFailClosedOnSuspendedOrInvalidScope()
+    public async Task MultiTenantPasswordReset_ShouldMutateOnlyActiveTenantCustomerAccount_AndFailClosedOnSuspendedOrInvalidScope()
     {
         using var conn = new SqliteConnection("DataSource=:memory:");
         await conn.OpenAsync();
@@ -369,15 +369,15 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
                 new IdentityUnitOfWork(db),
                 verifyOpts
             );
-            var userRepo = new CustomerAccountRepository(db);
+            var customerAccountRepo = new CustomerAccountRepository(db);
             var uow = new IdentityUnitOfWork(db);
             var mutationSvc = new PasswordMutationService(
                 hasher,
                 validator,
                 policySvc,
                 Substitute.For<IPasswordHistoryRepository>(),
-                Substitute.For<IAdminRepository>(),
-                userRepo,
+                Substitute.For<IUserRepository>(),
+                customerAccountRepo,
                 Substitute.For<IRefreshTokenRepository>(),
                 uow,
                 Substitute.For<IAccountRevocationCache>(),
@@ -392,7 +392,7 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
             await new RequestPasswordResetCommandHandler(
                 otp,
                 emailSender,
-                userRepo,
+                customerAccountRepo,
                 policySvc,
                 NullLogger<RequestPasswordResetCommandHandler>.Instance,
                 tenantBCurrentUser,
@@ -403,7 +403,7 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
 
             var badScopeRes = await new ResetPasswordWithOtpCommandHandler(
                 otp,
-                userRepo,
+                customerAccountRepo,
                 mutationSvc,
                 uow,
                 localizer,
@@ -424,7 +424,7 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
             suspendedUser.TenantId.Returns(tenantSuspended);
             var suspendedRes = await new ResetPasswordWithOtpCommandHandler(
                 otp,
-                userRepo,
+                customerAccountRepo,
                 mutationSvc,
                 uow,
                 localizer,
@@ -438,7 +438,7 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
 
             var okRes = await new ResetPasswordWithOtpCommandHandler(
                 otp,
-                userRepo,
+                customerAccountRepo,
                 mutationSvc,
                 uow,
                 localizer,
@@ -453,18 +453,18 @@ public sealed class CustomerAccountMultiTenantVerificationAndRecoveryTests
 
         await using (var checkDb = CreateDb(conn, anonUser))
         {
-            var userA = await checkDb
+            var customerAccountA = await checkDb
                 .CustomerAccounts.IgnoreQueryFilters()
                 .SingleAsync(u => u.Id == userAId);
-            var userB = await checkDb
+            var customerAccountB = await checkDb
                 .CustomerAccounts.IgnoreQueryFilters()
                 .SingleAsync(u => u.Id == userBId);
-            var userC = await checkDb
+            var customerAccountC = await checkDb
                 .CustomerAccounts.IgnoreQueryFilters()
                 .SingleAsync(u => u.Id == userSuspendedId);
-            userA.PasswordHash.Should().Be("hash-tenant-a");
-            userB.PasswordHash.Should().Be("updated-hash-tenant-b");
-            userC.PasswordHash.Should().Be("hash-tenant-c");
+            customerAccountA.PasswordHash.Should().Be("hash-tenant-a");
+            customerAccountB.PasswordHash.Should().Be("updated-hash-tenant-b");
+            customerAccountC.PasswordHash.Should().Be("hash-tenant-c");
         }
     }
 }

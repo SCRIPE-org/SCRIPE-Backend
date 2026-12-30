@@ -36,7 +36,7 @@ public sealed partial class CalculatePriceQuoteCommandHandler
     private readonly ICatalogPricingUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
-    private readonly IPartyReader _parties;
+    private readonly IContactReader _contacts;
     private readonly ISchedulableResourceReader? _resources;
     private readonly CatalogPricingOperationalScopeGuard _scope;
     private readonly IDateTimeProvider _clock;
@@ -62,7 +62,7 @@ public sealed partial class CalculatePriceQuoteCommandHandler
         ICatalogPricingUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader contacts,
         CatalogPricingOperationalScopeGuard scope,
         IDateTimeProvider clock,
         ILocalizer localizer,
@@ -87,7 +87,7 @@ public sealed partial class CalculatePriceQuoteCommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _ids = ids;
-        _parties = parties;
+        _contacts = contacts;
         _scope = scope;
         _clock = clock;
         _l = localizer;
@@ -114,7 +114,7 @@ public sealed partial class CalculatePriceQuoteCommandHandler
         ICatalogPricingUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader contacts,
         ISchedulableResourceReader resources,
         CatalogPricingOperationalScopeGuard scope,
         IDateTimeProvider clock,
@@ -134,7 +134,7 @@ public sealed partial class CalculatePriceQuoteCommandHandler
             unitOfWork,
             currentUser,
             ids,
-            parties,
+            contacts,
             scope,
             clock,
             localizer,
@@ -192,9 +192,9 @@ public sealed partial class CalculatePriceQuoteCommandHandler
 
         var resolvedTarget = targetCheck.Value;
 
-        var party = await _parties.GetByIdAsync(tenantId.Value, parsed.PartyId, ct);
-        if (!party.IsSuccess)
-            return Error.NotFound(ErrorCodes.NotFound, _l["pricing.partyNotFound"]);
+        var contact = await _contacts.GetByIdAsync(tenantId.Value, parsed.ContactId, ct);
+        if (!contact.IsSuccess)
+            return Error.NotFound(ErrorCodes.NotFound, _l["pricing.contactNotFound"]);
 
         var evalResult = await EvaluateQuoteAsync(tenantId.Value, offering, request, parsed, ct);
         if (!evalResult.IsSuccess)
@@ -210,7 +210,7 @@ public sealed partial class CalculatePriceQuoteCommandHandler
             CalculationIdempotencyKey = idempotencyKey,
             OfferingId = offering.Id,
             SchedulableResourceId = parsed.ResourceId,
-            PartyId = party.Value.PartyId,
+            ContactId = contact.Value.ContactId,
             Quantity = request.Quantity,
             RequestedStartUtc = request.RequestedStartUtc,
             RequestedEndUtc = request.RequestedEndUtc,

@@ -23,7 +23,7 @@ namespace API.Controllers;
 [BelongsToModule("Finance")]
 [API.Filters.Resource("finance.receivables")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class CustomerInvoicesController : ControllerBase
 {
@@ -41,7 +41,7 @@ public sealed class CustomerInvoicesController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? reservationId = null,
-        [FromQuery] string? payerPartyId = null,
+        [FromQuery] string? payerContactId = null,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
         [FromQuery] string? branchId = null,
@@ -56,7 +56,7 @@ public sealed class CustomerInvoicesController : ControllerBase
                 page,
                 pageSize,
                 reservationId,
-                payerPartyId,
+                payerContactId,
                 sortBy,
                 sortDirection,
                 branchId,
@@ -91,8 +91,8 @@ public sealed class CustomerInvoicesController : ControllerBase
     {
         var result = await _mediator.Send(
             new IssueCustomerInvoiceCommand(
-                request.CustomerPartyId,
-                request.PayerPartyId,
+                request.CustomerContactId,
+                request.PayerContactId,
                 request.ReservationId,
                 request.PriceSnapshotId,
                 request.SchedulableResourceId,

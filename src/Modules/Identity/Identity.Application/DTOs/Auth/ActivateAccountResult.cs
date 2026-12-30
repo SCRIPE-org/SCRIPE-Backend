@@ -5,7 +5,7 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed record ActivateAccountResult(
     bool Success,
-    string? AdminUsername = null,
+    string? OperationalUsername = null,
     string? TenantName = null,
     string? ErrorMessage = null
 );

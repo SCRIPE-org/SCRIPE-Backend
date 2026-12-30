@@ -24,7 +24,7 @@ namespace API.Controllers;
 /// Manages tenant Connect Express account onboarding, commission rates, and dashboard access.
 ///
 /// SECURITY COMPLIANCE:
-/// - OWASP A01: Broken Access Control â†’ [AdminOnly] + [PermissionRequired] on every endpoint
+/// - OWASP A01: Broken Access Control â†’ [OperationalUserOnly] + [PermissionRequired] on every endpoint
 /// - OWASP A03: Injection â†’ encrypted tenant IDs, FluentValidation on all commands
 /// - OWASP A04: Insecure Design â†’ pagination guards, rate limiting
 /// - OWASP A07: Security Misconfiguration â†’ CSRF via middleware, CORS restricted
@@ -39,7 +39,7 @@ namespace API.Controllers;
 [BelongsToModule("Entitlements")]
 [API.Filters.Resource("stripe_connect")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class StripeConnectController : ControllerBase
 {
@@ -64,7 +64,7 @@ public class StripeConnectController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    /// <summary>Get all Connect accounts (platform admin view).</summary>
+    /// <summary>Get all Connect accounts (platform user view).</summary>
     [HttpGet("accounts")]
     [PermissionRequired("stripe_connect.view")]
     [ProducesResponseType(typeof(PagedResult<ConnectAccountListResponse>), StatusCodes.Status200OK)]
@@ -89,7 +89,7 @@ public class StripeConnectController : ControllerBase
 
     /// <summary>
     /// Returns tenants eligible for Stripe Connect onboarding (excludes System/root tenant).
-    /// Used to populate the tenant picker in the platform admin UI.
+    /// Used to populate the tenant picker in the platform user UI.
     /// MUST be declared before the {tenantId} catch-all to avoid routing conflicts.
     /// </summary>
     [HttpGet("accounts/eligible-tenants")]

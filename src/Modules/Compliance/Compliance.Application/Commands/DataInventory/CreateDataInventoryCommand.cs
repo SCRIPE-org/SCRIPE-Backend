@@ -19,8 +19,11 @@ public sealed record CreateDataInventoryCommand(
     bool IsErasable,
     bool IsExportable,
     string LegalBasis
-) : ICommand<Guid>, IRequireFeature, IIdempotentCommand
+) : ICommand<Guid>, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Compliance.Enabled";
+
+    /// <inheritdoc />
+    public string RestrictableResource => "compliance_data_inventory";
 }

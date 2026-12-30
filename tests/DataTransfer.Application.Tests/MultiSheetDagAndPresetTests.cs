@@ -49,15 +49,15 @@ public sealed class MultiSheetDagAndPresetTests
             new StubDagProvider("crm.lead", "CRM", [], "crm.leads"),
             new StubDagProvider("crm.account", "CRM", [], "crm.accounts"),
             new StubDagProvider(
-                "party.contact-point",
-                "PartyKernel",
-                ["party.person", "party.organization"],
-                "party.contact_points"
+                "contacts.contact-point",
+                "Contacts",
+                ["contacts.person", "contacts.organization"],
+                "contacts.contact_points"
             ),
-            new StubDagProvider("party.person", "PartyKernel", [], "party.persons"),
-            new StubDagProvider("party.organization", "PartyKernel", [], "party.organizations"),
+            new StubDagProvider("contacts.person", "Contacts", [], "contact.persons"),
+            new StubDagProvider("contacts.organization", "Contacts", [], "contact.organizations"),
             new StubDagProvider("identity.customer-account", "Identity", [], "customer-accounts"),
-            new StubDagProvider("identity.admin", "Identity", [], "admins"),
+            new StubDagProvider("identity.user", "Identity", [], "users"),
             new StubDagProvider("standalone.badge", "Badges", [], "badges"),
         };
 
@@ -74,11 +74,11 @@ public sealed class MultiSheetDagAndPresetTests
         byKey["crm.lead"]
             .RelatedMultiSheetEntityKeys.Should()
             .Equal("crm.account", "crm.contact", "crm.lead", "crm.opportunity", "crm.activity");
-        byKey["party.contact-point"]
+        byKey["contacts.contact-point"]
             .RelatedMultiSheetEntityKeys.Should()
-            .Equal("party.organization", "party.person", "party.contact-point");
+            .Equal("contacts.organization", "contacts.person", "contacts.contact-point");
         byKey["identity.customer-account"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
-        byKey["identity.admin"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
+        byKey["identity.user"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
         byKey["standalone.badge"].RelatedMultiSheetEntityKeys.Should().BeEmpty();
 
         var crmDesc = await orchestrator.GetEntityDescriptorAsync("crm.activity");
@@ -87,11 +87,11 @@ public sealed class MultiSheetDagAndPresetTests
             .Value.RelatedMultiSheetEntityKeys.Should()
             .Equal("crm.account", "crm.contact", "crm.lead", "crm.opportunity", "crm.activity");
 
-        var partyDesc = await orchestrator.GetEntityDescriptorAsync("party.contact_point");
-        partyDesc.IsSuccess.Should().BeTrue();
-        partyDesc
+        var contactDesc = await orchestrator.GetEntityDescriptorAsync("contacts.contact_point");
+        contactDesc.IsSuccess.Should().BeTrue();
+        contactDesc
             .Value.RelatedMultiSheetEntityKeys.Should()
-            .Equal("party.organization", "party.person", "party.contact-point");
+            .Equal("contacts.organization", "contacts.person", "contacts.contact-point");
 
         var badgeDesc = await orchestrator.GetEntityDescriptorAsync("standalone.badge");
         badgeDesc.IsSuccess.Should().BeTrue();
@@ -669,16 +669,16 @@ public sealed class MultiSheetDagAndPresetTests
         public Guid? Id => Guid.Parse("22222222-2222-2222-2222-222222222222");
         public string? Username => "dag-test";
         public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => true;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public Guid? TenantId => tenantId;
         public Guid? ClaimTenantId => tenantId;
         public string? TenantHierarchyPath => null;
         public bool IncludeChildTenants => false;
         public Guid? ContextTenantId => tenantId;
         public Guid? EffectiveTenantId => tenantId;
-        public IEnumerable<string> Roles => ["Admin"];
+        public IEnumerable<string> Roles => ["User"];
         public IEnumerable<string> Permissions => _perms ?? [];
         public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
             new Dictionary<string, List<string>>();

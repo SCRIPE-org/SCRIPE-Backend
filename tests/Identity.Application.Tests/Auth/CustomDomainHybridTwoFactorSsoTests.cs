@@ -14,7 +14,6 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.Admin;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
@@ -23,7 +22,7 @@ namespace Identity.Application.Tests.Auth;
 /// <summary>
 /// End-to-end application-layer tests for Custom-Domain + Hybrid-2FA SSO (#227/#228):
 /// - Workspace selection resolves central MFA before minting any cross-origin handoff ticket.
-/// - Admin &amp; User post-MFA verification mints a single-use SHA-256 <see cref="ExternalAuthHandoffTicket"/>
+/// - User &amp; CustomerAccount post-MFA verification mints a single-use SHA-256 <see cref="ExternalAuthHandoffTicket"/>
 ///   and suppresses raw token leakage on the central auth origin.
 /// - Tenant-domain ownership, untrusted return origins, open redirects, cross-tenant workspace subdomains,
 ///   and non-pending-ticket handoff requests fail closed without consuming the pending MFA ticket.
@@ -149,12 +148,12 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         return (tenant, domain);
     }
 
-    private static AdminEntity Create2FaAdmin(Tenant tenant, string secret = "JBSWY3DPEHPK3PXP") =>
+    private static User Create2FaUser(Tenant tenant, string secret = "JBSWY3DPEHPK3PXP") =>
         new()
         {
             Id = Guid.NewGuid(),
-            Username = $"admin-{tenant.Code}",
-            Email = $"admin@{tenant.Code}.example.com",
+            Username = $"operationalUser-{tenant.Code}",
+            Email = $"operationalUser@{tenant.Code}.example.com",
             PasswordHash = "unused-for-sso",
             TenantId = tenant.Id,
             Tenant = tenant,
@@ -170,7 +169,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
     {
         var cache = CreateAtomicCache();
         var (clubA, domainA) = CreateActiveTenantWithDomain("cluba", "portal.cluba.com");
-        var admin = Create2FaAdmin(clubA);
+        var operationalUser = Create2FaUser(clubA);
         var providerId = Guid.NewGuid();
         var rawToken = ExternalAuthTokenHash.NewToken();
         var tokenHash = ExternalAuthTokenHash.Hash(rawToken);
@@ -183,8 +182,8 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
                 ProviderId = providerId.ToString("D"),
                 ProviderName = "Google",
                 ProviderKey = "sub-123",
-                Email = admin.Email,
-                AdminIds = [admin.Id],
+                Email = operationalUser.Email,
+                UserIds = [operationalUser.Id],
                 Protocol = "oidc",
                 TrustIdpMfa = false,
                 MfaSatisfied = false,
@@ -196,15 +195,15 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             TimeSpan.FromMinutes(5)
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .GetByIdsWithTenantAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns([admin]);
+            .Returns([operationalUser]);
 
         var extLoginRepo = Substitute.For<IExternalLoginRepository>();
         extLoginRepo
-            .GetByAdminAndIdentityProviderAsync(
-                admin.Id,
+            .GetByUserAndIdentityProviderAsync(
+                operationalUser.Id,
                 providerId,
                 "Google",
                 Arg.Any<CancellationToken>()
@@ -213,18 +212,18 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = admin.Id,
+                    UserId = operationalUser.Id,
                     IdentityProviderId = providerId,
                     ProviderName = "Google",
                     ProviderKey = "sub-123",
-                    Email = admin.Email,
+                    Email = operationalUser.Email,
                 }
             );
 
-        var extSession = Substitute.For<IExternalAdminSessionService>();
+        var extSession = Substitute.For<IExternalUserSessionService>();
         extSession
             .CompleteLoginAsync(
-                admin.Id,
+                operationalUser.Id,
                 "oidc",
                 false,
                 false,
@@ -234,7 +233,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             )
             .Returns(
                 Result.Success(
-                    new ExternalAdminLoginOutcome(
+                    new ExternalUserLoginOutcome(
                         Requires2FA: true,
                         TwoFactorPendingToken: "pending-mfa-token",
                         AccessToken: string.Empty,
@@ -262,7 +261,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         var handler = new CompleteOidcWorkspaceSelectionCommandHandler(
             cache,
             CreateIdEncryption(),
-            adminRepo,
+            userRepo,
             extLoginRepo,
             extSession,
             CreateLocalizer(),
@@ -287,7 +286,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Requires2FA.Should().BeTrue();
         result.Value.TwoFactorPendingToken.Should().Be("pending-mfa-token");
-        result.Value.Type.Should().Be("admin");
+        result.Value.Type.Should().Be("user");
         result.Value.ReturnOrigin.Should().Be("https://portal.cluba.com");
         result.Value.ReturnPath.Should().Be("/billing?tab=invoices");
         result.Value.HandoffCode.Should().BeNull();
@@ -303,8 +302,8 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         var cache = CreateAtomicCache();
         var (_, domainA) = CreateActiveTenantWithDomain("cluba", "portal.cluba.com");
         var (clubB, _) = CreateActiveTenantWithDomain("clubb", "portal.clubb.com");
-        var adminB = Create2FaAdmin(clubB);
-        adminB.IsTwoFactorEnabled = false;
+        var userB = Create2FaUser(clubB);
+        userB.IsTwoFactorEnabled = false;
         var providerId = Guid.NewGuid();
         var rawToken = ExternalAuthTokenHash.NewToken();
 
@@ -316,8 +315,8 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
                 ProviderId = providerId.ToString("D"),
                 ProviderName = "Google",
                 ProviderKey = "sub-123",
-                Email = adminB.Email,
-                AdminIds = [adminB.Id],
+                Email = userB.Email,
+                UserIds = [userB.Id],
                 Protocol = "oidc",
                 StaySignedIn = true,
                 ReturnOrigin = "https://portal.cluba.com",
@@ -326,14 +325,14 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             TimeSpan.FromMinutes(5)
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .GetByIdsWithTenantAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns([adminB]);
+            .Returns([userB]);
         var extLoginRepo = Substitute.For<IExternalLoginRepository>();
         extLoginRepo
-            .GetByAdminAndIdentityProviderAsync(
-                adminB.Id,
+            .GetByUserAndIdentityProviderAsync(
+                userB.Id,
                 providerId,
                 "Google",
                 Arg.Any<CancellationToken>()
@@ -342,17 +341,17 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminB.Id,
+                    UserId = userB.Id,
                     IdentityProviderId = providerId,
                     ProviderName = "Google",
                     ProviderKey = "sub-123",
-                    Email = adminB.Email,
+                    Email = userB.Email,
                 }
             );
-        var extSession = Substitute.For<IExternalAdminSessionService>();
+        var extSession = Substitute.For<IExternalUserSessionService>();
         extSession
             .CompleteLoginAsync(
-                adminB.Id,
+                userB.Id,
                 "oidc",
                 false,
                 false,
@@ -362,7 +361,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             )
             .Returns(
                 Result.Success(
-                    new ExternalAdminLoginOutcome(
+                    new ExternalUserLoginOutcome(
                         Requires2FA: false,
                         TwoFactorPendingToken: null,
                         AccessToken: "jwt-b",
@@ -390,7 +389,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         var handler = new CompleteOidcWorkspaceSelectionCommandHandler(
             cache,
             CreateIdEncryption(),
-            adminRepo,
+            userRepo,
             extLoginRepo,
             extSession,
             CreateLocalizer(),
@@ -439,8 +438,12 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         var pendingTickets = new TwoFactorPendingTicketService(cache);
 
         var (clubA, domainA) = CreateActiveTenantWithDomain("cluba", "portal.cluba.com");
-        var admin = Create2FaAdmin(clubA);
-        var pendingToken = await pendingTickets.IssueAsync(admin.Id, "oidc", staySignedIn: true);
+        var operationalUser = Create2FaUser(clubA);
+        var pendingToken = await pendingTickets.IssueAsync(
+            operationalUser.Id,
+            "oidc",
+            staySignedIn: true
+        );
         var bindingNonce = ExternalAuthTokenHash.NewToken();
         await pendingTickets.BindReturnContextAsync(
             pendingToken,
@@ -449,14 +452,16 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             ExternalAuthTokenHash.HashBase64Url(bindingNonce)
         );
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
-            .GetByIdTrackedWithTenantAsync(admin.Id, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        adminRepo.GetByIdIgnoreFiltersAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdTrackedWithTenantAsync(operationalUser.Id, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
+        userRepo
+            .GetByIdIgnoreFiltersAsync(operationalUser.Id, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
 
         var tfa = Substitute.For<ITfaService>();
-        tfa.VerifyCodeWithStep(admin.TwoFactorSecret!, "123456", out Arg.Any<long>())
+        tfa.VerifyCodeWithStep(operationalUser.TwoFactorSecret!, "123456", out Arg.Any<long>())
             .Returns(ci =>
             {
                 ci[2] = 1000L;
@@ -465,10 +470,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
 
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         sessionIssuer
-            .IssueAdminSessionAsync(
-                Arg.Any<AdminSessionIssueRequest>(),
-                Arg.Any<CancellationToken>()
-            )
+            .IssueUserSessionAsync(Arg.Any<UserSessionIssueRequest>(), Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
                     new SessionIssueResult(
@@ -481,7 +483,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
                             EditionName: "Enterprise"
                         ),
                         IssuedRefreshToken: null,
-                        AdminTokenData: null,
+                        UserTokenData: null,
                         UsedPendingTicketChallenge: false
                     )
                 )
@@ -497,14 +499,14 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             .Returns(domainA);
 
         var verifyHandler = new Verify2FACommandHandler(
-            adminRepo,
+            userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IPasswordHasher>(),
             Substitute.For<IJwtService>(),
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserSecurityService>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IAuditService>(),
             MsOptions.Create(new SecurityOptions()),
             CreateLocalizer(),
@@ -567,7 +569,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             CancellationToken.None
         );
         redeemed.IsSuccess.Should().BeTrue();
-        redeemed.Value.Type.Should().Be("admin");
+        redeemed.Value.Type.Should().Be("user");
         redeemed.Value.Requires2FA.Should().BeFalse();
         redeemed.Value.AccessToken.Should().Be("access-token-cluba");
         redeemed.Value.RefreshToken.Should().Be("refresh-token-cluba");
@@ -600,16 +602,14 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
 
         var (clubA, _) = CreateActiveTenantWithDomain("cluba", "portal.cluba.com");
         var (_, domainB) = CreateActiveTenantWithDomain("clubb", "portal.clubb.com");
-        var adminA = Create2FaAdmin(clubA);
-        var pendingToken = await pendingTickets.IssueAsync(adminA.Id, "saml", staySignedIn: false);
+        var userA = Create2FaUser(clubA);
+        var pendingToken = await pendingTickets.IssueAsync(userA.Id, "saml", staySignedIn: false);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
-            .GetByIdTrackedWithTenantAsync(adminA.Id, Arg.Any<CancellationToken>())
-            .Returns(adminA);
-        adminRepo
-            .GetByIdIgnoreFiltersAsync(adminA.Id, Arg.Any<CancellationToken>())
-            .Returns(adminA);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdTrackedWithTenantAsync(userA.Id, Arg.Any<CancellationToken>())
+            .Returns(userA);
+        userRepo.GetByIdIgnoreFiltersAsync(userA.Id, Arg.Any<CancellationToken>()).Returns(userA);
 
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         var redirectValidator = Substitute.For<IExternalRedirectUriValidator>();
@@ -626,14 +626,14 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             .Returns(domainB);
 
         var verifyHandler = new Verify2FACommandHandler(
-            adminRepo,
+            userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IPasswordHasher>(),
             Substitute.For<IJwtService>(),
             Substitute.For<ITfaService>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserSecurityService>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IAuditService>(),
             MsOptions.Create(new SecurityOptions()),
             CreateLocalizer(),
@@ -650,7 +650,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             )
         );
 
-        // Case 1: Cross-tenant verified domain (Tenant A admin targeting Tenant B's custom domain)
+        // Case 1: Cross-tenant verified domain (Tenant A user targeting Tenant B's custom domain)
         var crossTenantResult = await verifyHandler.Handle(
             new Verify2FACommand(
                 Identifier: string.Empty,
@@ -680,7 +680,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         evilResult.IsFailure.Should().BeTrue();
         evilResult.Error.Code.Should().Be("INVALID_RETURN_ORIGIN");
 
-        // Case 3: Cross-tenant workspace subdomain (`clubb.admin.scripe.org` for `cluba` admin)
+        // Case 3: Cross-tenant workspace subdomain (`clubb.admin.scripe.org` for `cluba` user)
         redirectValidator
             .IsAllowedAsync("https://clubb.admin.scripe.org", Arg.Any<CancellationToken>())
             .Returns(true);
@@ -702,8 +702,8 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         (await pendingTickets.PeekAsync(pendingToken)).Should().NotBeNull();
         await sessionIssuer
             .DidNotReceive()
-            .IssueAdminSessionAsync(
-                Arg.Any<AdminSessionIssueRequest>(),
+            .IssueUserSessionAsync(
+                Arg.Any<UserSessionIssueRequest>(),
                 Arg.Any<CancellationToken>()
             );
     }
@@ -712,22 +712,28 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
     public async Task Verify2FA_PasswordFlowWithReturnOrigin_RejectsCrossOriginHandoffRequest()
     {
         var (clubA, domainA) = CreateActiveTenantWithDomain("cluba", "portal.cluba.com");
-        var admin = Create2FaAdmin(clubA);
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
-            .GetByIdentifierForLoginAsync(admin.Username, null, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        adminRepo.GetByIdIgnoreFiltersAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        var operationalUser = Create2FaUser(clubA);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdentifierForLoginAsync(
+                operationalUser.Username,
+                null,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(operationalUser);
+        userRepo
+            .GetByIdIgnoreFiltersAsync(operationalUser.Id, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
 
         var verifyHandler = new Verify2FACommandHandler(
-            adminRepo,
+            userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IPasswordHasher>(),
             Substitute.For<IJwtService>(),
             Substitute.For<ITfaService>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserSecurityService>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IAuditService>(),
             MsOptions.Create(new SecurityOptions()),
             CreateLocalizer(),
@@ -745,7 +751,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
 
         var result = await verifyHandler.Handle(
             new Verify2FACommand(
-                Identifier: admin.Username,
+                Identifier: operationalUser.Username,
                 Password: "Password123!",
                 TwoFactorCode: "123456",
                 ReturnOrigin: "https://portal.cluba.com",
@@ -759,7 +765,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
     }
 
     [Fact]
-    public async Task VerifyUser2FA_PendingSsoWithVerifiedCustomDomain_MintsUserHandoffAndSanitizesOpenRedirect()
+    public async Task VerifyCustomerAccount2FA_PendingSsoWithVerifiedCustomDomain_MintsCustomerAccountHandoffAndSanitizesOpenRedirect()
     {
         var cache = CreateAtomicCache();
         var clock = Substitute.For<IDateTimeProvider>();
@@ -768,7 +774,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         var pendingTickets = new TwoFactorPendingTicketService(cache);
 
         var (clubA, domainA) = CreateActiveTenantWithDomain("cluba", "portal.cluba.com");
-        var user = new CustomerAccountEntity
+        var customerAccount = new CustomerAccountEntity
         {
             Id = Guid.NewGuid(),
             Username = "member-cluba",
@@ -783,7 +789,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             TwoFactorSecret = "JBSWY3DPEHPK3PXP",
         };
         var pendingToken = await pendingTickets.IssueForCustomerAccountAsync(
-            user.Id,
+            customerAccount.Id,
             "oidc",
             staySignedIn: false
         );
@@ -795,12 +801,16 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             ExternalAuthTokenHash.HashBase64Url(bindingNonce)
         );
 
-        var userRepo = Substitute.For<ICustomerAccountRepository>();
-        userRepo.GetByIdTrackedWithTenantAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
-        userRepo.GetByIdIgnoreFiltersAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
+        customerAccountRepo
+            .GetByIdTrackedWithTenantAsync(customerAccount.Id, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
+        customerAccountRepo
+            .GetByIdIgnoreFiltersAsync(customerAccount.Id, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
 
         var tfa = Substitute.For<ITfaService>();
-        tfa.VerifyCodeWithStep(user.TwoFactorSecret!, "654321", out Arg.Any<long>())
+        tfa.VerifyCodeWithStep(customerAccount.TwoFactorSecret!, "654321", out Arg.Any<long>())
             .Returns(ci =>
             {
                 ci[2] = 2000L;
@@ -823,7 +833,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
                             StaySignedIn: false
                         ),
                         IssuedRefreshToken: null,
-                        AdminTokenData: null,
+                        UserTokenData: null,
                         UsedPendingTicketChallenge: false
                     )
                 )
@@ -838,8 +848,8 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             .GetActiveVerifiedByDomainAsync("portal.cluba.com", Arg.Any<CancellationToken>())
             .Returns(domainA);
 
-        var verifyUserHandler = new VerifyCustomerAccount2FACommandHandler(
-            userRepo,
+        var verifyCustomerAccountHandler = new VerifyCustomerAccount2FACommandHandler(
+            customerAccountRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IPasswordHasher>(),
             Substitute.For<IJwtService>(),
@@ -858,7 +868,7 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             )
         );
 
-        var result = await verifyUserHandler.Handle(
+        var result = await verifyCustomerAccountHandler.Handle(
             new VerifyCustomerAccount2FACommand(
                 Username: string.Empty,
                 Password: null,

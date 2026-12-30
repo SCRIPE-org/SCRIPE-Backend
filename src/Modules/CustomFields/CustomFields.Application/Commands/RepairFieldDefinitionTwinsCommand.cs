@@ -6,7 +6,7 @@ using Core.Application.Idempotency;
 namespace CustomFields.Application.Commands;
 
 /// <summary>
-/// Wave 1 Step 1.5 Part A (D27(d)). One-shot, idempotent, SuperAdmin-only
+/// Wave 1 Step 1.5 Part A (D27(d)). One-shot, idempotent, SuperUser-only
 /// repair-sync that re-mirrors every existing FieldDefinition/FieldVersion/
 /// FieldOption twin against its live CustomField source's CURRENT state
 /// (Label/Placeholder/SortOrder/IsRequired/IsActive/Options), fixing twins

@@ -78,7 +78,7 @@ public sealed class GetStaffAssignmentsQueryHandler
             return EmptyPage(request.Page, request.PageSize);
         }
 
-        if (!_currentUser.TenantId.HasValue && !_currentUser.IsSuperAdmin)
+        if (!_currentUser.TenantId.HasValue && !_currentUser.IsSuperUser)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Tenant context is required.");
         }
@@ -212,14 +212,7 @@ public sealed class GetStaffAssignmentsQueryHandler
         }
 
         var decrypted = _idEncryption?.TryDecrypt(rawOrEncrypted);
-        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
-        {
-            return decrypted.Value;
-        }
-
-        return Guid.TryParse(rawOrEncrypted.Trim(), out var parsed) && parsed != Guid.Empty
-            ? parsed
-            : null;
+        return decrypted.HasValue && decrypted.Value != Guid.Empty ? decrypted.Value : null;
     }
 
     private static PagedResult<StaffAssignmentListResponse> EmptyPage(int page, int pageSize) =>

@@ -65,7 +65,7 @@ public class FeatureOverrideRepository
     )
     {
         // Bypass BaseDbContext tenant query filter for explicit tenantId-parameterized cross-tenant
-        // platform admin / Hangfire callers, while preserving !IsDeleted unless includeDeleted is true.
+        // platform user / Hangfire callers, while preserving !IsDeleted unless includeDeleted is true.
         IQueryable<TenantFeatureOverride> query = DbSet.IgnoreQueryFilters().AsNoTracking();
         if (!includeDeleted)
             query = query.Where(e => !e.IsDeleted);

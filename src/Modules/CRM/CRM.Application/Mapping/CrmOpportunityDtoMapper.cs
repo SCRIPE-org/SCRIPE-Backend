@@ -8,7 +8,7 @@ namespace CRM.Application.Mapping;
 
 /// <summary>
 /// Centralized mapper for Opportunity and StageHistory entities to DTOs
-/// via AstraFlow 2.4.7 compile-time <see cref="ToDtoProjection"/> and <see cref="ToStageHistoryProjection"/>.
+/// via AstraFlow compile-time <see cref="ToDtoProjection"/> and <see cref="ToStageHistoryProjection"/>.
 /// </summary>
 public static partial class CrmOpportunityDtoMapper
 {
@@ -117,7 +117,7 @@ public static partial class CrmOpportunityDtoMapper
             Title = baseModel.Title,
             LeadId = baseModel.LeadId,
             AccountId = baseModel.AccountId,
-            PartyId = baseModel.PartyId,
+            CanonicalContactId = baseModel.CanonicalContactId,
             PipelineId = baseModel.PipelineId,
             StageId = baseModel.StageId,
             StageKey = baseModel.StageKey,
@@ -154,7 +154,7 @@ public static partial class CrmOpportunityDtoMapper
             IsReplay = isReplay,
             PrimaryContactRole = baseModel.PrimaryContactRole,
             SolutionFitConfirmed = baseModel.SolutionFitConfirmed,
-            PartyDisplayName = displayNames?.PartyDisplayName,
+            CanonicalContactDisplayName = displayNames?.CanonicalContactDisplayName,
             AccountDisplayName = displayNames?.AccountDisplayName,
             PrimaryContactName = displayNames?.PrimaryContactName,
             OwnerDisplayName = displayNames?.OwnerDisplayName,
@@ -168,7 +168,7 @@ public static partial class CrmOpportunityDtoMapper
             Title: dto.Title,
             LeadId: dto.LeadId,
             AccountId: dto.AccountId,
-            PartyId: dto.PartyId,
+            CanonicalContactId: dto.CanonicalContactId,
             PipelineId: dto.PipelineId,
             StageId: dto.StageId,
             StageKey: dto.StageKey,
@@ -201,7 +201,7 @@ public static partial class CrmOpportunityDtoMapper
             IsReplay: dto.IsReplay,
             PrimaryContactRole: dto.PrimaryContactRole,
             SolutionFitConfirmed: dto.SolutionFitConfirmed,
-            PartyDisplayName: dto.PartyDisplayName,
+            CanonicalContactDisplayName: dto.CanonicalContactDisplayName,
             AccountDisplayName: dto.AccountDisplayName,
             PrimaryContactName: dto.PrimaryContactName,
             OwnerDisplayName: dto.OwnerDisplayName,

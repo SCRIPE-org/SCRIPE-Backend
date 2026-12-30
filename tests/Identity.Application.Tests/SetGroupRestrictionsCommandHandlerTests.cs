@@ -28,7 +28,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
 
     public SetGroupRestrictionsCommandHandlerTests()
     {
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _currentUser.HasPermissionForTenant(Arg.Any<string>(), Arg.Any<Guid?>()).Returns(true);
     }
 
@@ -189,7 +189,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
             .GetRequiredFieldKeysAsync("employees", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         _requiredFields
-            .GetRequiredFieldKeysAsync("admins", Arg.Any<CancellationToken>())
+            .GetRequiredFieldKeysAsync("users", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "notes" });
 
         var result = await CreateHandler()
@@ -198,7 +198,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
                     "group-token",
                     [
                         new GroupRestrictionInput("employees", ["salary"]),
-                        new GroupRestrictionInput("admins", ["notes"]),
+                        new GroupRestrictionInput("users", ["notes"]),
                     ]
                 ),
                 CancellationToken.None
@@ -294,15 +294,15 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         var memberId = Guid.NewGuid();
         _idEncryption.TryDecrypt("group-token").Returns(groupId);
 
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.Id.Returns(memberId);
 
         var group = SomeGroup(groupId);
-        group.AdminUserGroups.Add(
-            new AdminUserGroup
+        group.UserGroupMemberships.Add(
+            new UserGroupMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = memberId,
+                UserId = memberId,
                 UserGroupId = groupId,
                 IsDeleted = false,
             }
@@ -316,7 +316,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         denied.IsFailure.Should().BeTrue();
         denied.Error.Type.Should().Be(ErrorType.Forbidden);
 
-        group.AdminUserGroups.First().IsDeleted = true;
+        group.UserGroupMemberships.First().IsDeleted = true;
         var allowed = await CreateHandler()
             .Handle(new SetGroupRestrictionsCommand("group-token", []), CancellationToken.None);
 
@@ -337,7 +337,7 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
             ?.SetValue(group, new byte[] { 1, 2, 3, 4 });
         _repo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
 
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.HasPermissionForTenant("user_groups.update", foreignTenantId).Returns(false);
 
         var cmd = new SetGroupRestrictionsCommand("group-token", []) { RowVersion = [9, 9, 9, 9] };

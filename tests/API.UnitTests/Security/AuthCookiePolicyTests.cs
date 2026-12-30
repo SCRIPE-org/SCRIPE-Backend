@@ -97,7 +97,7 @@ public sealed class AuthCookiePolicyTests
 
         var loginContext = CreateHttpContext(
             HttpMethods.Post,
-            "/api/v1/auth/admin/login",
+            "/api/v1/auth/user/login",
             env,
             originHeader,
             refererHeader
@@ -106,7 +106,7 @@ public sealed class AuthCookiePolicyTests
 
         var logoutContext = CreateHttpContext(
             HttpMethods.Post,
-            "/api/v1/auth/admin/logout",
+            "/api/v1/auth/user/logout",
             env,
             originHeader,
             refererHeader
@@ -165,7 +165,7 @@ public sealed class AuthCookiePolicyTests
                         Status: "approved",
                         AccessToken: "jwt-qr",
                         ExpiresAt: DateTime.UtcNow.AddMinutes(15),
-                        ApproverName: "Admin",
+                        ApproverName: "User",
                         UserProfile: null,
                         DefaultRedirectPath: "/dashboard",
                         RefreshToken: "qr-rt-1",
@@ -312,12 +312,16 @@ public sealed class AuthCookiePolicyTests
         );
         var deleteCookies = lockdownContext.Response.Headers.SetCookie.ToArray();
         var deleteRefresh = FindCookieHeader(deleteCookies, branding.Value.RefreshTokenCookie);
-        var deleteAdminRefresh = FindCookieHeader(deleteCookies, "scr.admin.refresh");
+        var deleteUserRefresh = FindCookieHeader(deleteCookies, "scr.user.refresh");
+        var retiredRefresh = FindCookieHeader(deleteCookies, "scr.admin.refresh");
+        var retiredAccess = FindCookieHeader(deleteCookies, "scr.admin.access");
         var deleteSudo = FindCookieHeader(deleteCookies, SudoCookieName);
 
         AssertCookieSecurityAttributes(setSudo, expectCrossSiteSecure);
         AssertCookieSecurityAttributes(deleteRefresh, expectCrossSiteSecure);
-        AssertCookieSecurityAttributes(deleteAdminRefresh, expectCrossSiteSecure);
+        AssertCookieSecurityAttributes(deleteUserRefresh, expectCrossSiteSecure);
+        AssertCookieSecurityAttributes(retiredRefresh, expectCrossSiteSecure);
+        AssertCookieSecurityAttributes(retiredAccess, expectCrossSiteSecure);
         AssertCookieSecurityAttributes(deleteSudo, expectCrossSiteSecure);
     }
 

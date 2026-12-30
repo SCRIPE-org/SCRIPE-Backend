@@ -6,7 +6,7 @@ using Identity.Application.DTOs.Account;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using UserEntity = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Account;
 
@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.Account;
 public sealed partial class CreateAccountGovernanceActionCommandHandler
 {
     private async Task<Result<AccountDelegationItemDto>> HandleDelegationAsync(
-        AdminEntity caller,
+        UserEntity caller,
         string grantorName,
         string delegationType,
         CreateAccountGovernanceActionRequest p,
@@ -26,7 +26,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
     )
     {
         if (
-            !capability.IsPlatformAdmin
+            !capability.IsPlatformUser
             && caller.TenantId is Guid callerTenantId
             && callerTenantId != Guid.Empty
             && _featureChecker is not null
@@ -43,8 +43,8 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
             );
         }
 
-        var rawTarget = !string.IsNullOrWhiteSpace(p.TargetAdminId)
-            ? p.TargetAdminId.Trim()
+        var rawTarget = !string.IsNullOrWhiteSpace(p.TargetUserId)
+            ? p.TargetUserId.Trim()
             : p.TargetDelegateEmailOrId?.Trim();
 
         if (string.IsNullOrWhiteSpace(rawTarget))
@@ -57,40 +57,47 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
 
         Guid? targetGuid = null;
         if (_idEncryption.TryDecrypt(rawTarget) is Guid decryptedId && decryptedId != Guid.Empty)
+        {
             targetGuid = decryptedId;
-        else if (Guid.TryParse(rawTarget, out var parsedId) && parsedId != Guid.Empty)
-            targetGuid = parsedId;
+        }
+        else if (!string.IsNullOrWhiteSpace(p.TargetUserId))
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                "Invalid target operator identifier."
+            );
+        }
 
         if (targetGuid == caller.Id)
         {
             return Error.Validation(
                 "Identity.SelfDelegationForbidden",
-                "Administrators cannot delegate authority to themselves."
+                "Operators cannot delegate authority to themselves."
             );
         }
 
-        var targetAdmin = await _sovereignRepository.ResolveDelegationTargetAsync(
+        var targetUser = await _sovereignRepository.ResolveDelegationTargetAsync(
             caller.TenantId,
-            capability.IsPlatformAdmin,
+            capability.IsPlatformUser,
             caller.Id,
             targetGuid,
             p.TargetDelegateEmailOrId,
             ct
         );
 
-        if (targetAdmin is null)
+        if (targetUser is null)
         {
             return Error.NotFound(
                 "Identity.ColleagueNotFound",
-                "Target administrator colleague was not found within your active tenancy boundary."
+                "Target operator colleague was not found within your active tenancy boundary."
             );
         }
 
-        if (targetAdmin.Id == caller.Id)
+        if (targetUser.Id == caller.Id)
         {
             return Error.Validation(
                 "Identity.SelfDelegationForbidden",
-                "Administrators cannot delegate authority to themselves."
+                "Operators cannot delegate authority to themselves."
             );
         }
 
@@ -127,16 +134,16 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
             );
         }
 
-        var delegateName = FormatDisplayName(targetAdmin);
+        var delegateName = FormatDisplayName(targetUser);
         var justification = string.IsNullOrWhiteSpace(p.Justification)
             ? $"Scheduled {delegationType} Authority Delegation"
             : p.Justification.Trim();
 
-        var delegation = new AdminDelegation
+        var delegation = new UserDelegation
         {
             Id = Guid.NewGuid(),
-            PrincipalAdminId = caller.Id,
-            DelegateAdminId = targetAdmin.Id,
+            PrincipalUserId = caller.Id,
+            DelegateUserId = targetUser.Id,
             DelegateDisplayName = delegateName,
             TenantId = caller.TenantId,
             DelegationType = delegationType,
@@ -148,15 +155,15 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
 
         await _sovereignRepository.AddDelegationAsync(delegation, ct);
         await _unitOfWork.SaveChangesAsync(ct);
-        _permissionCache?.InvalidateAdmin(targetAdmin.Id);
+        _permissionCache?.InvalidateUser(targetUser.Id);
 
         await _auditService.LogSecurityEventAsync(
             "Account.DelegationCreated",
             JsonSerializer.Serialize(
                 new
                 {
-                    PrincipalAdminId = caller.Id,
-                    DelegateAdminId = targetAdmin.Id,
+                    PrincipalUserId = caller.Id,
+                    DelegateUserId = targetUser.Id,
                     DelegationId = delegation.Id,
                     delegation.DelegationType,
                     TenantId = caller.TenantId,
@@ -177,7 +184,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
                     $"{grantorName} delegated {perms.Count} permission scope(s) to {delegateName} until {ends:u}.",
                     NotificationType.Info,
                     NotificationTarget.User,
-                    userId: targetAdmin.Id,
+                    userId: targetUser.Id,
                     tenantId: caller.TenantId,
                     category: NotificationCategory.Security,
                     actionUrl: "/account/governance",
@@ -188,8 +195,8 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
             {
                 _logger?.LogWarning(
                     ex,
-                    "Post-commit delegation notification failed for target admin {TargetAdminId}.",
-                    targetAdmin.Id
+                    "Post-commit delegation notification failed for target user {TargetUserId}.",
+                    targetUser.Id
                 );
             }
         }
@@ -198,7 +205,7 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
             _idEncryption.Encrypt(delegation.Id),
             _idEncryption.Encrypt(caller.Id),
             grantorName,
-            _idEncryption.Encrypt(targetAdmin.Id),
+            _idEncryption.Encrypt(targetUser.Id),
             delegateName,
             perms,
             starts,
@@ -209,10 +216,10 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
     }
 
     private async Task<HashSet<string>> BuildBreakGlassScopeCeilingAsync(
-        AdminEntity caller,
+        UserEntity caller,
         AccountScopePolicyHelper.CallerCapabilityContext capability,
-        List<AdminDelegation> custodyGrants,
-        bool isTenantSuperAdmin,
+        List<UserDelegation> custodyGrants,
+        bool isTenantSuperUser,
         CancellationToken ct
     )
     {
@@ -232,10 +239,10 @@ public sealed partial class CreateAccountGovernanceActionCommandHandler
             }
         }
 
-        // TenantSuperAdmins (and admins holding break-glass permission with repository catalog) may request
-        // tenant-licensed non-PlatformOnly catalog permissions; non-super admins are restricted to custody + own effective perms.
+        // TenantSuperUsers (and users holding break-glass permission with repository catalog) may request
+        // tenant-licensed non-PlatformOnly catalog permissions; non-super users are restricted to custody + own effective perms.
         if (
-            isTenantSuperAdmin
+            isTenantSuperUser
             && _permissionRepository is not null
             && caller.TenantId is Guid tid
             && tid != Guid.Empty

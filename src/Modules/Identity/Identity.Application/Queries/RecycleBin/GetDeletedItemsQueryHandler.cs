@@ -13,7 +13,7 @@ namespace Identity.Application.Queries.RecycleBin;
 
 /// <summary>
 /// Handler for GetDeletedItemsQuery
-/// Returns all soft-deleted Tenants, Admins, CustomerAccounts, and Roles
+/// Returns all soft-deleted Tenants, Users, CustomerAccounts, and Roles
 /// </summary>
 public sealed class GetDeletedItemsQueryHandler
     : IRequestHandler<GetDeletedItemsQuery, Result<DeletedItemsResponse>>
@@ -33,7 +33,7 @@ public sealed class GetDeletedItemsQueryHandler
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="configuration">Application configuration provider for retention policy settings.</param>
     /// <param name="dataScopeService">Optional data-scope service for multi-tenant recycle-bin scoping.</param>
-    /// <param name="rlsElevation">Optional RLS elevation scope for verified platform super-admin global recycle-bin queries.</param>
+    /// <param name="rlsElevation">Optional RLS elevation scope for verified platform super-user global recycle-bin queries.</param>
     public GetDeletedItemsQueryHandler(
         IRecycleBinRepository recycleBinRepository,
         IIdEncryptionService idEncryption,
@@ -66,12 +66,12 @@ public sealed class GetDeletedItemsQueryHandler
     )
     {
         // Every Get*Async call below is IgnoreQueryFilters-based and otherwise returns every
-        // tenant's deleted rows. tenantId scopes Admins/CustomerAccounts/Roles/UserGroups to the caller's
-        // own tenant; a platform admin (TenantId == null) keeps seeing everything. Deleted
-        // Tenants themselves have no tenant to scope by and are platform-admin only.
+        // tenant's deleted rows. tenantId scopes Users/CustomerAccounts/Roles/UserGroups to the caller's
+        // own tenant; a platform user (TenantId == null) keeps seeing everything. Deleted
+        // Tenants themselves have no tenant to scope by and are platform-user only.
         // See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-9.
         var callerTenantId = _currentUser.TenantId;
-        var isProtected = AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser);
+        var isProtected = AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser);
         IReadOnlyList<Guid?> queryTenantIds = [callerTenantId];
 
         if (!callerTenantId.HasValue && !isProtected)
@@ -98,7 +98,7 @@ public sealed class GetDeletedItemsQueryHandler
         }
 
         // Fetch all deleted items sequentially (DbContext is not thread-safe).
-        // Elevate ONLY for verified platform super-admins operating without a tenant filter.
+        // Elevate ONLY for verified platform super-users operating without a tenant filter.
         using var rlsScope =
             !callerTenantId.HasValue && isProtected
                 ? _rlsElevation?.Begin(
@@ -110,8 +110,8 @@ public sealed class GetDeletedItemsQueryHandler
             callerTenantId.HasValue || !isProtected
                 ? []
                 : await _recycleBinRepository.GetDeletedTenantsAsync(ct);
-        var deletedAdmins = (
-            await _recycleBinRepository.GetDeletedAdminsAsync(queryTenantIds[0], ct)
+        var deletedUsers = (
+            await _recycleBinRepository.GetDeletedUsersAsync(queryTenantIds[0], ct)
         ).ToList();
         var deletedCustomerAccounts = (
             await _recycleBinRepository.GetDeletedCustomerAccountsAsync(queryTenantIds[0], ct)
@@ -128,8 +128,8 @@ public sealed class GetDeletedItemsQueryHandler
             for (var i = 1; i < queryTenantIds.Count; i++)
             {
                 var scopedTenantId = queryTenantIds[i];
-                deletedAdmins.AddRange(
-                    await _recycleBinRepository.GetDeletedAdminsAsync(scopedTenantId, ct)
+                deletedUsers.AddRange(
+                    await _recycleBinRepository.GetDeletedUsersAsync(scopedTenantId, ct)
                 );
                 deletedCustomerAccounts.AddRange(
                     await _recycleBinRepository.GetDeletedCustomerAccountsAsync(scopedTenantId, ct)
@@ -142,7 +142,7 @@ public sealed class GetDeletedItemsQueryHandler
                 );
             }
 
-            deletedAdmins = deletedAdmins.DistinctBy(x => x.Id).ToList();
+            deletedUsers = deletedUsers.DistinctBy(x => x.Id).ToList();
             deletedCustomerAccounts = deletedCustomerAccounts.DistinctBy(x => x.Id).ToList();
             deletedRoles = deletedRoles.DistinctBy(x => x.Id).ToList();
             deletedUserGroups = deletedUserGroups.DistinctBy(x => x.Id).ToList();
@@ -158,15 +158,15 @@ public sealed class GetDeletedItemsQueryHandler
                 Email: null,
                 TenantName: t.ParentTenant?.Name,
                 DeletedAt: t.DeletedAt,
-                DeletedByName: null, // Could be resolved via admin lookup, but keeping it simple
+                DeletedByName: null, // Could be resolved via user lookup, but keeping it simple
                 DaysUntilPermanent: CalculateDaysRemaining(t.DeletedAt, now)
             ))
             .ToList();
 
-        var admins = deletedAdmins
+        var users = deletedUsers
             .Select(a => new DeletedItemDto(
                 Id: _idEncryption.Encrypt(a.Id),
-                EntityType: "Admin",
+                EntityType: "User",
                 Name: $"{a.FirstName} {a.LastName}".Trim(),
                 Email: string.IsNullOrWhiteSpace(a.Email) ? a.Username : a.Email,
                 TenantName: a.Tenant?.Name,
@@ -176,7 +176,7 @@ public sealed class GetDeletedItemsQueryHandler
             ))
             .ToList();
 
-        var users = deletedCustomerAccounts
+        var customerAccounts = deletedCustomerAccounts
             .Select(u => new DeletedItemDto(
                 Id: _idEncryption.Encrypt(u.Id),
                 EntityType: "CustomerAccount",
@@ -217,11 +217,11 @@ public sealed class GetDeletedItemsQueryHandler
 
         return new DeletedItemsResponse(
             Tenants: tenants,
-            Admins: admins,
-            CustomerAccounts: users,
+            Users: users,
+            CustomerAccounts: customerAccounts,
             Roles: roles,
             UserGroups: userGroups,
-            TotalCount: tenants.Count + admins.Count + users.Count + roles.Count + userGroups.Count
+            TotalCount: tenants.Count + users.Count + customerAccounts.Count + roles.Count + userGroups.Count
         );
     }
 

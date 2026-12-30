@@ -81,7 +81,7 @@ public class DataTransferDevDataSeeder : IModuleDevDataSeeder
                 MappingJson = JsonSerializer.Serialize(leadMappings, JsonOptions),
                 IsDefault = true,
                 CreatedAt = seededAtUtc,
-                CreatedBy = DevSeedConstants.AhlySuperAdminId,
+                CreatedBy = DevSeedConstants.AhlySuperUserId,
             },
             new SavedMappingPreset
             {
@@ -93,7 +93,7 @@ public class DataTransferDevDataSeeder : IModuleDevDataSeeder
                 MappingJson = JsonSerializer.Serialize(contactMappings, JsonOptions),
                 IsDefault = true,
                 CreatedAt = seededAtUtc.AddMinutes(5),
-                CreatedBy = DevSeedConstants.AhlySuperAdminId,
+                CreatedBy = DevSeedConstants.AhlySuperUserId,
             },
             new SavedMappingPreset
             {
@@ -109,7 +109,7 @@ public class DataTransferDevDataSeeder : IModuleDevDataSeeder
                 MappingJson = JsonSerializer.Serialize(leadMappings, JsonOptions),
                 IsDefault = true,
                 CreatedAt = seededAtUtc.AddMinutes(10),
-                CreatedBy = DevSeedConstants.ArabContractorsSuperAdminId,
+                CreatedBy = DevSeedConstants.ArabContractorsSuperUserId,
             },
         };
 
@@ -158,7 +158,7 @@ public class DataTransferDevDataSeeder : IModuleDevDataSeeder
                 MappingJson = JsonSerializer.Serialize(leadMappings, JsonOptions),
                 TimeZoneId = "Africa/Cairo",
                 CreatedAt = startedAtUtc,
-                CreatedBy = DevSeedConstants.AhlySuperAdminId,
+                CreatedBy = DevSeedConstants.AhlySuperUserId,
                 StartedAtUtc = startedAtUtc,
                 CompletedAtUtc = completedAtUtc,
                 ExpiresAtUtc = completedAtUtc.AddHours(24),

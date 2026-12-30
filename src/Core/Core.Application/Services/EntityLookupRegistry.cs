@@ -174,7 +174,7 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
             // Logged as a warning because this is the interesting case: the row EXISTS and the owning
             // module's own filters let it through, and it is the caller's permission SCOPE that
             // excludes it. On the three providers shipped today that means a platform-owned person row
-            // being asked for by a tenant admin -- either a real reference to a record that tenant
+            // being asked for by a tenant user -- either a real reference to a record that tenant
             // should never have been able to pick, or a provider that failed to report its tenant.
             _logger.LogWarning(
                 "Entity lookup resolve for {EntityTypeKey} dropped a row outside the caller's scope "
@@ -374,14 +374,14 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         }
 
         // 2. Permitted? This is the whole point of routing a picker through here: the caller is held
-        //    to the TARGET's permission, not to the calling module's. Someone who may administer
+        //    to the TARGET's permission, not to the calling module's. Someone who may manage
         //    custom fields does not thereby get to enumerate staff -- nor to read one staff member's
         //    name through a reference they happen to hold.
         var permission = ScopePermissionFor(entityType);
         if (!_currentUser.HasPermission(permission))
         {
             // Logged, because a picker being denied is far more likely a mis-provisioned role than
-            // an attack, and the admin's report will be "the dropdown is empty".
+            // an attack, and the user's report will be "the dropdown is empty".
             _logger.LogInformation(
                 "Entity lookup denied for {EntityTypeKey}: caller lacks {Permission}.",
                 entityType.Key,
@@ -398,7 +398,7 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
 
         // 3. Backed by a live provider? In split-deployment mode the owning module may not be
         //    composed into this host at all. That is a dependency failure, not "no results" --
-        //    reporting an empty page here would tell the admin their staff list is empty.
+        //    reporting an empty page here would tell the user their staff list is empty.
         //
         //    Checked BEFORE the scope, and the order is a cost decision, not a security one: resolving
         //    a scope can hit the ScopeGrant table and the tenant hierarchy, and there is no reason to
@@ -430,7 +430,7 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         // 4. In scope? Holding {resource}.view is not the same as holding it over every row of that
         //    resource, and this is the gate the seam shipped without. Every list handler in Identity
         //    resolves its scope through IDataScopeService before it queries; the picker did not, so an
-        //    admin narrowed to own_tenant saw their narrowed list on the screen and the ambient set --
+        //    user narrowed to own_tenant saw their narrowed list on the screen and the ambient set --
         //    which includes platform-owned rows -- through the dropdown.
         var (scope, scopeFailure) = await ResolveScopeAsync(entityType, permission, ct);
         if (scopeFailure is not null)
@@ -451,11 +451,11 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
     ///   <item><b><see cref="DataScope.Own"/> — REFUSED.</b> "Own" means <c>CreatedBy ==
     ///         CurrentUserId</c>. Nothing on this seam can express that: no lookup provider's
     ///         repository accepts a creator predicate, <see cref="EntityLookupRow"/> carries no
-    ///         creator, and for the record types a picker points AT — a person, an admin, a team — "the
+    ///         creator, and for the record types a picker points AT — a person, a user, a team — "the
     ///         ones I created" is not even a coherent product question. The tempting fallback is to
     ///         treat it as <see cref="DataScope.OwnTenant"/>, which would hand the caller the entire
     ///         tenant: strictly WIDER than the scope they were granted, and precisely the widening this
-    ///         fix exists to remove. So it fails closed. An admin who genuinely needs to pick records
+    ///         fix exists to remove. So it fails closed. A user who genuinely needs to pick records
     ///         needs a tenant-level scope on that permission, and refusing says so plainly instead of
     ///         quietly over-serving.</item>
     ///   <item><b><see cref="DataScope.OwnTenant"/></b> — the one tenant
@@ -475,11 +475,11 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
     ///         exactly as before for tenant-owned rows.</item>
     ///   <item><b><see cref="DataScope.AllTenants"/></b> — splits on who holds it.
     ///         <see cref="IDataScopeService.GetAccessibleTenantIdsAsync"/> returns null only for a
-    ///         principal with no home tenant, i.e. a platform admin: unrestricted, and platform rows
+    ///         principal with no home tenant, i.e. a platform user: unrestricted, and platform rows
     ///         VISIBLE, which is the half of the ruling that says platform records belong to platform
-    ///         admins. A tenant admin carrying an <c>all_tenants</c> override is capped by that same
+    ///         users. A tenant user carrying an <c>all_tenants</c> override is capped by that same
     ///         method to their own hierarchy and gets a tenant list, so platform rows stay hidden from
-    ///         them — a tenant admin can never see upward, whatever their override says.</item>
+    ///         them — a tenant user can never see upward, whatever their override says.</item>
     ///   <item><b>Anything that resolves to NO accessible tenant — REFUSED.</b> Reachable today via a
     ///         permission-scope override or an ad-hoc grant that names a scope this deployment cannot
     ///         satisfy. The alternative is an empty picker, and an empty picker is a false statement
@@ -532,7 +532,7 @@ public sealed class EntityLookupRegistry : IEntityLookupRegistry
         var accessibleTenantIds = await _dataScope.GetAccessibleTenantIdsAsync(permission, ct);
 
         // null means "no tenant restriction", which GetAccessibleTenantIdsAsync produces only for
-        // all_tenants held by a principal with no home tenant. That is the platform admin, and the only
+        // all_tenants held by a principal with no home tenant. That is the platform user, and the only
         // principal who may see platform-owned rows.
         if (accessibleTenantIds is null)
         {

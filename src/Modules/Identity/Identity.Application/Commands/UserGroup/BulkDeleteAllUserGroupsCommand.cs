@@ -11,12 +11,12 @@ namespace Identity.Application.Commands.UserGroup;
 /// </summary>
 public sealed record BulkDeleteAllUserGroupsCommand(
     BulkUserGroupsFilterRequest Filter,
-    bool CascadeAdmins = false
+    bool CascadeUsers = false
 ) : ICommand<int>, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated by bulk user group deletion.</summary>
-    public string[] CachePrefixesToInvalidate => ["UserGroup:", "Admin:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate => ["UserGroup:", "User:", "AuthorizedNavigation:"];
 }

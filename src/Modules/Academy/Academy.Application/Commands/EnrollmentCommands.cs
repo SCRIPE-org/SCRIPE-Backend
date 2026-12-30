@@ -24,7 +24,7 @@ public sealed record CreateGovernedEnrollmentCommand(
     Guid? CatalogPriceId = null,
     decimal? PriceAmount = null,
     string PriceCurrency = "SAR",
-    Guid? PayerPartyId = null,
+    Guid? PayerContactId = null,
     Guid? TrialId = null,
     string? Notes = null,
     string? AgeOverrideJustification = null,
@@ -125,7 +125,7 @@ public sealed class CreateGovernedEnrollmentCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<EnrollmentDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
@@ -144,7 +144,7 @@ public sealed class CreateGovernedEnrollmentCommandHandler
             return Result.Failure<EnrollmentDto>(Error.NotFound("Offering not found."));
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(
@@ -278,13 +278,13 @@ public sealed class CreateGovernedEnrollmentCommandHandler
                 return Result.Failure<EnrollmentDto>(
                     Error.Validation(
                         "TrialNotAccepted",
-                        "A trial must be formally Accepted by administration before governed enrollment."
+                        "A trial must be formally Accepted by management before governed enrollment."
                     )
                 );
             }
         }
 
-        var payerPartyId = request.PayerPartyId ?? athlete.GuardianPartyId ?? athlete.PartyId;
+        var payerContactId = request.PayerContactId ?? athlete.GuardianContactId ?? athlete.ContactId;
         var capabilities = await EnrollmentCommercialHelper.ResolveCapabilitiesAsync(
             tenantId,
             _capabilityResolver,
@@ -303,7 +303,7 @@ public sealed class CreateGovernedEnrollmentCommandHandler
                 tenantId,
                 request.CatalogPriceId,
                 offering.Id,
-                payerPartyId,
+                payerContactId,
                 request.PriceCurrency,
                 request.PriceAmount,
                 ct
@@ -331,7 +331,25 @@ public sealed class CreateGovernedEnrollmentCommandHandler
                 );
             }
 
-            priceAmount = request.PriceAmount ?? 0m;
+            if (!request.PriceAmount.HasValue)
+            {
+                if (request.SettlementMode != CommercialSettlementMode.FreeNonCommercial)
+                {
+                    return Result.Failure<EnrollmentDto>(
+                        Error.Validation(
+                            ErrorCodes.Required,
+                            "An explicit PriceAmount is required when CatalogPricing is unavailable, unless SettlementMode is FreeNonCommercial."
+                        )
+                    );
+                }
+
+                priceAmount = 0m;
+            }
+            else
+            {
+                priceAmount = request.PriceAmount.Value;
+            }
+
             if (priceAmount < 0m)
             {
                 return Result.Failure<EnrollmentDto>(
@@ -340,9 +358,22 @@ public sealed class CreateGovernedEnrollmentCommandHandler
             }
 
             quoteId = null;
-            priceCurrency = string.IsNullOrWhiteSpace(request.PriceCurrency)
-                ? "SAR"
-                : request.PriceCurrency.Trim().ToUpperInvariant();
+            var trimmedCurrency = request.PriceCurrency?.Trim().ToUpperInvariant();
+            if (
+                string.IsNullOrWhiteSpace(trimmedCurrency)
+                || trimmedCurrency.Length != 3
+                || !trimmedCurrency.All(char.IsLetter)
+            )
+            {
+                return Result.Failure<EnrollmentDto>(
+                    Error.Validation(
+                        ErrorCodes.InvalidFormat,
+                        "A valid three-letter ISO 4217 PriceCurrency is required for governed enrollment."
+                    )
+                );
+            }
+
+            priceCurrency = trimmedCurrency;
         }
 
         var modeResult = await EnrollmentCommercialHelper.ResolveSettlementModeAsync(
@@ -423,7 +454,7 @@ public sealed class CreateGovernedEnrollmentCommandHandler
             TenantId = tenantId,
             AthleteId = request.AthleteId,
             OfferingId = request.OfferingId,
-            PayerPartyId = payerPartyId,
+            PayerContactId = payerContactId,
             TrialId = request.TrialId,
             EnrollmentDate = today,
             Status = EnrollmentStatus.PendingFinance,
@@ -437,8 +468,8 @@ public sealed class CreateGovernedEnrollmentCommandHandler
 
         enrollment.EstablishCommercialCommitment(
             settlementMode,
-            athlete.PartyId,
-            payerPartyId,
+            athlete.ContactId,
+            payerContactId,
             offering.BranchId,
             siteId: null,
             departmentId: null,
@@ -476,7 +507,7 @@ public sealed class CreateGovernedEnrollmentCommandHandler
 public sealed record HandoffEnrollmentToFinanceCommand(
     Guid EnrollmentId,
     string? Notes = null,
-    Guid? PayerPartyId = null
+    Guid? PayerContactId = null
 ) : ICommand<EnrollmentDto>, IRequireFeature, IIdempotentCommand
 {
     public string RequiredFeatureName => "Academy.Enabled";
@@ -551,7 +582,7 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<EnrollmentDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
@@ -570,7 +601,7 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler
             return Result.Failure<EnrollmentDto>(Error.NotFound("Offering not found."));
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(
@@ -621,13 +652,13 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler
             );
         }
 
-        var payerPartyId = request.PayerPartyId
-            ?? enrollment.PayerPartyId
-            ?? athlete.GuardianPartyId
-            ?? athlete.PartyId;
-        if (request.PayerPartyId.HasValue)
+        var payerContactId = request.PayerContactId
+            ?? enrollment.PayerContactId
+            ?? athlete.GuardianContactId
+            ?? athlete.ContactId;
+        if (request.PayerContactId.HasValue)
         {
-            enrollment.PayerPartyId = request.PayerPartyId;
+            enrollment.PayerContactId = request.PayerContactId;
         }
 
         var idempotencyKey = EnrollmentCommercialHelper.FormatSourceReference(enrollment.Id);
@@ -635,8 +666,8 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler
         var invoiceResult = await _financeContract.CreateEnrollmentInvoiceAsync(
             tenantId,
             enrollment.Id,
-            athlete.PartyId,
-            payerPartyId,
+            athlete.ContactId,
+            payerContactId,
             enrollment.PriceAmount,
             enrollment.PriceCurrency,
             $"Academy Enrollment - {offering.NameEn}",
@@ -732,7 +763,7 @@ public sealed class ActivateEnrollmentCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<EnrollmentDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
@@ -751,7 +782,7 @@ public sealed class ActivateEnrollmentCommandHandler
             return Result.Failure<EnrollmentDto>(Error.NotFound("Offering not found."));
         }
 
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(
@@ -960,7 +991,7 @@ public sealed class WithdrawEnrollmentCommandHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
             return Result.Failure<EnrollmentDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
@@ -981,7 +1012,7 @@ public sealed class WithdrawEnrollmentCommandHandler
         if (offering == null || offering.TenantId != tenantId || offering.IsDeleted)
             return Result.Failure<EnrollmentDto>(Error.NotFound("Offering not found."));
 
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(

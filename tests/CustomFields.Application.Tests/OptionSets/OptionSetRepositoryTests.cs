@@ -178,7 +178,7 @@ public class OptionSetRepositoryTests
     [Fact]
     public async Task CountBoundFieldVersions_SeesAnotherTenantsBinding_ToAPlatformSet()
     {
-        // The delete gate's whole point. A Super Admin's ambient tenant is null, so a tenant-filtered
+        // The delete gate's whole point. A Super User's ambient tenant is null, so a tenant-filtered
         // count would return zero here and the delete would proceed -- leaving that tenant's field
         // pointing at a version that no longer resolves.
         await using var context = CustomFieldsTestDbContextFactory.Create(tenantId: null);

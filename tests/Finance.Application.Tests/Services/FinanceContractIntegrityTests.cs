@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Finance.Application.Abstractions;
 using Finance.Domain.Entities;
 using Finance.Domain.Interfaces;
@@ -29,8 +30,8 @@ public class FinanceContractIntegrityTests
     {
         var tenantId = Guid.NewGuid();
         var enrollmentId = Guid.NewGuid();
-        var customerPartyId = Guid.NewGuid();
-        var payerPartyId = Guid.NewGuid();
+        var customerContactId = Guid.NewGuid();
+        var payerContactId = Guid.NewGuid();
         var idempotencyKey = $"ACADEMY-ENROLL-{enrollmentId:N}";
 
         _invoices
@@ -44,8 +45,8 @@ public class FinanceContractIntegrityTests
         var result = await _sut.CreateEnrollmentInvoiceAsync(
             tenantId,
             enrollmentId,
-            customerPartyId,
-            payerPartyId,
+            customerContactId,
+            payerContactId,
             1200m,
             "SAR",
             "Junior Term 1",
@@ -63,8 +64,8 @@ public class FinanceContractIntegrityTests
             .AddAsync(
                 Arg.Is<CustomerInvoice>(i =>
                     i.TenantId == tenantId
-                    && i.CustomerPartyId == customerPartyId
-                    && i.PayerPartyId == payerPartyId
+                    && i.CustomerContactId == customerContactId
+                    && i.PayerContactId == payerContactId
                     && i.SourceReference == idempotencyKey
                     && i.TotalAmount == 1200m
                 ),
@@ -86,8 +87,8 @@ public class FinanceContractIntegrityTests
     {
         var tenantId = Guid.NewGuid();
         var enrollmentId = Guid.NewGuid();
-        var customerPartyId = Guid.NewGuid();
-        var payerPartyId = Guid.NewGuid();
+        var customerContactId = Guid.NewGuid();
+        var payerContactId = Guid.NewGuid();
         var idempotencyKey = $"ACADEMY-ENROLL-{enrollmentId:N}";
         var existingInvoiceId = Guid.NewGuid();
 
@@ -99,8 +100,8 @@ public class FinanceContractIntegrityTests
             Status = InvoiceStatus.Issued,
             TotalAmount = 1200m,
             CurrencyCode = "SAR",
-            CustomerPartyId = customerPartyId,
-            PayerPartyId = payerPartyId,
+            CustomerContactId = customerContactId,
+            PayerContactId = payerContactId,
             SourceReference = idempotencyKey,
             CreatedAt = DateTime.UtcNow.AddMinutes(-5),
         };
@@ -112,8 +113,8 @@ public class FinanceContractIntegrityTests
         var result = await _sut.CreateEnrollmentInvoiceAsync(
             tenantId,
             enrollmentId,
-            customerPartyId,
-            payerPartyId,
+            customerContactId,
+            payerContactId,
             1200m,
             "SAR",
             "Junior Term 1",
@@ -146,8 +147,8 @@ public class FinanceContractIntegrityTests
             Status = InvoiceStatus.Issued,
             TotalAmount = 900m,
             CurrencyCode = "SAR",
-            CustomerPartyId = Guid.NewGuid(),
-            PayerPartyId = Guid.NewGuid(),
+            CustomerContactId = Guid.NewGuid(),
+            PayerContactId = Guid.NewGuid(),
             SourceReference = reference,
         };
 
@@ -176,8 +177,8 @@ public class FinanceContractIntegrityTests
             Status = InvoiceStatus.Issued,
             TotalAmount = 1500m,
             CurrencyCode = "SAR",
-            CustomerPartyId = Guid.NewGuid(),
-            PayerPartyId = Guid.NewGuid(),
+            CustomerContactId = Guid.NewGuid(),
+            PayerContactId = Guid.NewGuid(),
         };
 
         _invoices
@@ -264,5 +265,32 @@ public class FinanceContractIntegrityTests
         result.Value.PaidAmount.Should().Be(400m);
         result.Value.OutstandingAmount.Should().Be(500m);
         result.Value.IsOverdue.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("SA")]
+    [InlineData("123")]
+    public async Task CreateEnrollmentInvoice_WhenCurrencyMissingOrInvalid_FailsValidationWithoutFabricatingSar(
+        string invalidCurrency
+    )
+    {
+        var result = await _sut.CreateEnrollmentInvoiceAsync(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            500m,
+            invalidCurrency,
+            "Junior Term 1",
+            "ACADEMY-ENROLL-INVALID-CURR"
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+        await _invoices
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
     }
 }

@@ -25,8 +25,8 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
     private readonly IIdEncryptionService _idEncryption;
     private readonly ITenantQuotaService _quotaService;
     private readonly ILocalizer _l;
-    private readonly IAdminRepository? _adminRepository;
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserRepository? _userRepository;
+    private readonly IUserPermissionCache? _permissionCache;
     private readonly IRoleRepository? _roleRepository;
 
     /// <summary>
@@ -39,8 +39,8 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
         IIdEncryptionService idEncryption,
         ITenantQuotaService quotaService,
         ILocalizer localizer,
-        IAdminRepository? adminRepository = null,
-        IAdminPermissionCache? permissionCache = null,
+        IUserRepository? userRepository = null,
+        IUserPermissionCache? permissionCache = null,
         IRoleRepository? roleRepository = null
     )
     {
@@ -50,7 +50,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
         _idEncryption = idEncryption;
         _quotaService = quotaService;
         _l = localizer;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _permissionCache = permissionCache;
         _roleRepository = roleRepository;
     }
@@ -86,11 +86,11 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
         }
 
         if (
-            request.CascadeAdmins
-            && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            request.CascadeUsers
+            && !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
             && !AccountScopePolicyHelper.HasPermissionForTenant(
                 _currentUser,
-                "admins.delete",
+                "users.delete",
                 group.TenantId
             )
         )
@@ -104,37 +104,37 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
             return AccountScopePolicyHelper.Forbidden(_l);
         }
 
-        var affectedAdminIds = details?.AdminUserGroups.Select(m => m.AdminId).Distinct().ToList()
-            ?? [];
+        var affectedUserIds =
+            details?.UserGroupMemberships.Select(m => m.UserId).Distinct().ToList() ?? [];
 
         if (
-            request.CascadeAdmins
-            && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            request.CascadeUsers
+            && !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
             && details != null
-            && affectedAdminIds.Count > 0
+            && affectedUserIds.Count > 0
         )
         {
             var callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
                 _currentUser,
-                _adminRepository,
+                _userRepository,
                 _roleRepository,
                 ct,
                 failClosedWhenCallerMissing: true
             );
 
-            var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
-                details.AdminUserGroups,
+            var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeUsersAsync(
+                details.UserGroupMemberships,
                 callerMinPriority,
-                _adminRepository,
+                _userRepository,
                 _l,
-                checkedAdminIds: null,
+                checkedUserIds: null,
                 ct
             );
             if (cascadeCheck.IsFailure)
                 return cascadeCheck.Error;
         }
 
-        var count = await _repo.BulkDeleteAsync(new[] { id }, request.CascadeAdmins, ct);
+        var count = await _repo.BulkDeleteAsync(new[] { id }, request.CascadeUsers, ct);
 
         if (count == 0)
             return Error.NotFound(
@@ -144,10 +144,10 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
 
         if (_permissionCache != null)
         {
-            if (affectedAdminIds.Count > 0)
+            if (affectedUserIds.Count > 0)
             {
-                foreach (var affectedId in affectedAdminIds)
-                    _permissionCache.InvalidateAdmin(affectedId);
+                foreach (var affectedId in affectedUserIds)
+                    _permissionCache.InvalidateUser(affectedId);
             }
             else
             {

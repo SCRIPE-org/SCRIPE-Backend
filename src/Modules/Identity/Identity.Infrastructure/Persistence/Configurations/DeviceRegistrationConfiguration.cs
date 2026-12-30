@@ -27,14 +27,14 @@ public class DeviceRegistrationConfiguration : IEntityTypeConfiguration<DeviceRe
         // IdentityDbContext.ApplyProviderSpecificIndexFilters (filtered unique index on SQL Server
         // & PostgreSQL; Oracle relies on IX_dev_regs_tenant_device plus application uniqueness checks).
         builder.HasIndex(d => d.TenantId).HasDatabaseName("IX_dev_regs_tenant_id");
-        builder.HasIndex(d => d.AdminId);
+        builder.HasIndex(d => d.UserId);
         builder.HasIndex(d => d.CustomerAccountId);
         builder.HasIndex(d => d.IsDeleted);
 
         builder
-            .HasOne(d => d.Admin)
+            .HasOne(d => d.User)
             .WithMany()
-            .HasForeignKey(d => d.AdminId)
+            .HasForeignKey(d => d.UserId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Cascade);
 
@@ -45,7 +45,7 @@ public class DeviceRegistrationConfiguration : IEntityTypeConfiguration<DeviceRe
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // AdminId/UserId exclusivity (exactly one set) is enforced in the command handler,
+        // UserId/UserId exclusivity (exactly one set) is enforced in the command handler,
         // not via a DB check constraint — no other entity in this codebase uses provider-specific
         // check constraints, and Identity runs across SqlServer/Oracle/PostgreSql.
     }

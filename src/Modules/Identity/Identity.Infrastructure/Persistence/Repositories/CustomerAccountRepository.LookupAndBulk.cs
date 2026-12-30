@@ -11,7 +11,7 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 public partial class CustomerAccountRepository
 {
     /// <summary>
-    /// Retrieves a paginated user lookup list scoped to the specified hierarchy of accessible tenants.
+    /// Retrieves a paginated customer account lookup list scoped to the specified hierarchy of accessible tenants.
     /// </summary>
     public async Task<(IReadOnlyList<CustomerAccount> Items, int TotalCount)> GetLookupPagedAsync(
         int page,
@@ -30,7 +30,9 @@ public partial class CustomerAccountRepository
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
         var query = AsNoTrackingIgnoreFilters()
-            .Where(user => !user.IsDeleted && accessibleTenantIds.Contains(user.TenantId));
+            .Where(customerAccount =>
+                !customerAccount.IsDeleted && accessibleTenantIds.Contains(customerAccount.TenantId)
+            );
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -45,8 +47,8 @@ public partial class CustomerAccountRepository
         }
 
         var items = await query
-            .OrderByDescending(user => user.CreatedAt)
-            .ThenBy(user => user.Id)
+            .OrderByDescending(customerAccount => customerAccount.CreatedAt)
+            .ThenBy(customerAccount => customerAccount.Id)
             .Skip((int)offset)
             .Take(pageSize)
             .ToListAsync(ct);
@@ -55,10 +57,10 @@ public partial class CustomerAccountRepository
     }
 
     /// <summary>
-    /// Retrieves a single user for cross-module lookup within the accessible tenant scope.
+    /// Retrieves a single customer account for cross-module lookup within the accessible tenant scope.
     /// </summary>
     public async Task<CustomerAccount?> GetLookupByIdAsync(
-        Guid userId,
+        Guid customerAccountId,
         IReadOnlyList<Guid>? accessibleTenantIds,
         CancellationToken ct = default
     )
@@ -69,12 +71,14 @@ public partial class CustomerAccountRepository
         }
 
         return await AsNoTrackingIgnoreFilters()
-            .Where(user => !user.IsDeleted && accessibleTenantIds.Contains(user.TenantId))
-            .FirstOrDefaultAsync(user => user.Id == userId, ct);
+            .Where(customerAccount =>
+                !customerAccount.IsDeleted && accessibleTenantIds.Contains(customerAccount.TenantId)
+            )
+            .FirstOrDefaultAsync(customerAccount => customerAccount.Id == customerAccountId, ct);
     }
 
     /// <summary>
-    /// Resolves users matching any of the supplied email or username natural keys within accessible tenants.
+    /// Resolves customer accounts matching any of the supplied email or username natural keys within accessible tenants.
     /// </summary>
     public async Task<IReadOnlyList<CustomerAccount>> GetLookupByNaturalKeysAsync(
         IReadOnlyList<string> naturalKeys,
@@ -99,19 +103,21 @@ public partial class CustomerAccountRepository
         }
 
         return await AsNoTrackingIgnoreFilters()
-            .Where(user =>
-                !user.IsDeleted
-                && accessibleTenantIds.Contains(user.TenantId)
+            .Where(customerAccount =>
+                !customerAccount.IsDeleted
+                && accessibleTenantIds.Contains(customerAccount.TenantId)
                 && (
-                    (user.Email != null && lowered.Contains(user.Email.ToLower()))
-                    || lowered.Contains(user.Username.ToLower())
+                    (
+                        customerAccount.Email != null
+                        && lowered.Contains(customerAccount.Email.ToLower())
+                    ) || lowered.Contains(customerAccount.Username.ToLower())
                 )
             )
             .ToListAsync(ct);
     }
 
     /// <summary>
-    /// Bulk-updates the active status of users selected by explicit IDs or filtered criteria.
+    /// Bulk-updates the active status of customer accounts selected by explicit IDs or filtered criteria.
     /// </summary>
     public async Task<int> BulkUpdateStatusAsync(
         IEnumerable<Guid>? ids,
@@ -123,27 +129,32 @@ public partial class CustomerAccountRepository
     )
     {
         var query = BuildBulkTargetQuery(ids, allowedTenantIds, search, currentStatus);
-        var targetUserIds = !isActive ? await query.Select(u => u.Id).ToListAsync(ct) : [];
+        var targetCustomerAccountIds = !isActive
+            ? await query.Select(u => u.Id).ToListAsync(ct)
+            : [];
         var count = await query.ExecuteUpdateAsync(
             setters => setters.SetProperty(u => u.IsActive, isActive),
             ct
         );
 
-        if (count > 0 && !isActive && targetUserIds.Count > 0)
+        if (count > 0 && !isActive && targetCustomerAccountIds.Count > 0)
         {
             var context = (IdentityDbContext)Context;
             var now = DateTime.UtcNow;
             await context
                 .RefreshTokens.Where(rt =>
                     rt.CustomerAccountId.HasValue
-                    && targetUserIds.Contains(rt.CustomerAccountId.Value)
+                    && targetCustomerAccountIds.Contains(rt.CustomerAccountId.Value)
                     && rt.RevokedAt == null
                 )
                 .ExecuteUpdateAsync(
                     setters =>
                         setters
                             .SetProperty(rt => rt.RevokedAt, now)
-                            .SetProperty(rt => rt.RevokedReason, "User bulk deactivated"),
+                            .SetProperty(
+                                rt => rt.RevokedReason,
+                                "Customer account bulk deactivated"
+                            ),
                     ct
                 );
         }
@@ -152,7 +163,7 @@ public partial class CustomerAccountRepository
     }
 
     /// <summary>
-    /// Bulk soft-deletes users selected by explicit IDs or filtered criteria.
+    /// Bulk soft-deletes customer accounts selected by explicit IDs or filtered criteria.
     /// </summary>
     public async Task<int> BulkDeleteAsync(
         IEnumerable<Guid>? ids,
@@ -163,8 +174,8 @@ public partial class CustomerAccountRepository
     )
     {
         var query = BuildBulkTargetQuery(ids, allowedTenantIds, search, isActive);
-        var targetUserIds = await query.Select(u => u.Id).ToListAsync(ct);
-        if (targetUserIds.Count == 0)
+        var targetCustomerAccountIds = await query.Select(u => u.Id).ToListAsync(ct);
+        if (targetCustomerAccountIds.Count == 0)
             return 0;
 
         var now = DateTime.UtcNow;
@@ -183,14 +194,14 @@ public partial class CustomerAccountRepository
             await context
                 .RefreshTokens.Where(rt =>
                     rt.CustomerAccountId.HasValue
-                    && targetUserIds.Contains(rt.CustomerAccountId.Value)
+                    && targetCustomerAccountIds.Contains(rt.CustomerAccountId.Value)
                     && rt.RevokedAt == null
                 )
                 .ExecuteUpdateAsync(
                     setters =>
                         setters
                             .SetProperty(rt => rt.RevokedAt, now)
-                            .SetProperty(rt => rt.RevokedReason, "User bulk deleted"),
+                            .SetProperty(rt => rt.RevokedReason, "Customer account bulk deleted"),
                     ct
                 );
         }
@@ -199,7 +210,7 @@ public partial class CustomerAccountRepository
     }
 
     /// <summary>
-    /// Bulk soft-deletes all active users belonging to any of the specified tenant identifiers.
+    /// Bulk soft-deletes all active customer accounts belonging to any of the specified tenant identifiers.
     /// </summary>
     public async Task<int> BulkSoftDeleteByTenantIdsAsync(
         IEnumerable<Guid> tenantIds,

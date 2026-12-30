@@ -18,37 +18,37 @@ public sealed class SovereignAccountPlanAndPurityTests
     private readonly SovereignAccountTestContext _ctx = new();
 
     /// <summary>
-    /// Verifies Account Plan adapts cleanly for platform sovereign administrators without persisting state.
+    /// Verifies Account Plan adapts cleanly for platform sovereign operators without persisting state.
     /// </summary>
     [Fact]
-    public async Task GetAccountPlan_ShouldAdaptBetweenPlatformSovereignAndTenantAdmin()
+    public async Task GetAccountPlan_ShouldAdaptBetweenPlatformSovereignAndTenantUser()
     {
-        var adminId = Guid.NewGuid();
-        _ctx.CurrentUser.Id.Returns(adminId);
+        var userId = Guid.NewGuid();
+        _ctx.CurrentUser.Id.Returns(userId);
 
-        var platformAdmin = new Admin
+        var platformUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = null,
-            IsSuperAdmin = true,
+            IsSuperUser = true,
             Username = "superadmin",
             Email = "root@scripe.org",
             PasswordHash = "hash",
         };
 
-        _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(platformAdmin);
-        _ctx.SovereignRepo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+        _ctx.UserRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(platformUser);
+        _ctx.SovereignRepo.GetSecurityProfileReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
-                new AdminSecurityProfile
+                new UserSecurityProfile
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = userId,
                     SupportVerificationPin = "991-204",
                 }
             );
         _ctx.SovereignRepo.GetResourceUsageCountsAsync(
-                adminId,
+                userId,
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
@@ -56,7 +56,7 @@ public sealed class SovereignAccountPlanAndPurityTests
 
         var handler = new GetAccountPlanQueryHandler(
             _ctx.CurrentUser,
-            _ctx.AdminRepo,
+            _ctx.UserRepo,
             _ctx.SovereignRepo,
             _ctx.Mapper,
             _ctx.Localizer
@@ -69,7 +69,7 @@ public sealed class SovereignAccountPlanAndPurityTests
         Assert.Equal("Platform Sovereign Control Plane", result.Value.EditionDisplayName);
         Assert.Null(result.Value.SupportVerificationPin);
         Assert.Contains(result.Value.Quotas, q =>
-            q.QuotaCode == "Identity.Admins.MaxPerTenant" && q.IsUnlimited
+            q.QuotaCode == "Identity.Users.MaxPerTenant" && q.IsUnlimited
         );
         await _ctx.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -80,21 +80,21 @@ public sealed class SovereignAccountPlanAndPurityTests
     [Fact]
     public async Task AccountReadQueries_ShouldPerformZeroWrites_AndReturnSafeDefaultsWhenRowsAbsent()
     {
-        var adminId = Guid.NewGuid();
-        _ctx.CurrentUser.Id.Returns(adminId);
-        var admin = new Admin
+        var userId = Guid.NewGuid();
+        _ctx.CurrentUser.Id.Returns(userId);
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "ops",
             Email = "ops@scripe.org",
             PasswordHash = "h",
         };
-        _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns((AdminPreference?)null);
-        _ctx.SovereignRepo.GetSecurityProfileReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns((AdminSecurityProfile?)null);
+        _ctx.UserRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _ctx.UserRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>())
+            .Returns((UserPreference?)null);
+        _ctx.SovereignRepo.GetSecurityProfileReadOnlyAsync(userId, Arg.Any<CancellationToken>())
+            .Returns((UserSecurityProfile?)null);
 
         var prefHandler = new GetAccountPreferencesQueryHandler(
             _ctx.CurrentUser,
@@ -103,7 +103,7 @@ public sealed class SovereignAccountPlanAndPurityTests
         );
         var secHandler = new GetAccountSecurityQueryHandler(
             _ctx.CurrentUser,
-            _ctx.AdminRepo,
+            _ctx.UserRepo,
             _ctx.PasskeyRepo,
             _ctx.SovereignRepo,
             new SovereignAccountSecurityEvaluator(_ctx.SovereignRepo),

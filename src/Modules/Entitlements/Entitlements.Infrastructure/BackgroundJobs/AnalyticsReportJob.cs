@@ -17,7 +17,7 @@ namespace Entitlements.Infrastructure.BackgroundJobs;
 
 /// <summary>
 /// Daily background job (6 AM UTC) — generates and emails analytics reports
-/// to admins based on their report preferences (cadence: Daily, Weekly, Monthly).
+/// to users based on their report preferences (cadence: Daily, Weekly, Monthly).
 /// Rate limited to 50 emails/minute.
 ///
 /// Provider-agnostic: implements IAutoRegisteredJob so it works with Native, Hangfire, and Quartz.
@@ -192,9 +192,9 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
 
                 sentCount++;
                 _logger.LogInformation(
-                    "[AnalyticsReportJob] Sent {Cadence} report (AdminId: {AdminId})",
+                    "[AnalyticsReportJob] Sent {Cadence} report (UserId: {UserId})",
                     cadenceLabel,
-                    pref.AdminId
+                    pref.UserId
                 );
 
                 // Rate limit: 50/min → 1.2s between emails
@@ -211,8 +211,8 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
                 failedCount++;
                 _logger.LogError(
                     ex,
-                    "[AnalyticsReportJob] Failed to send report to AdminId {AdminId}",
-                    pref.AdminId
+                    "[AnalyticsReportJob] Failed to send report to UserId {UserId}",
+                    pref.UserId
                 );
             }
         }

@@ -65,7 +65,7 @@ public sealed class GetCurrentTenantUserGroupsQueryHandler
         }
 
         // Strict filtering: only return groups for this tenant, or system groups when the
-        // shared target-permission check authorizes the protected platform admin.
+        // shared target-permission check authorizes the protected platform user.
         var result = await _repo.GetPagedAsync(
             request.Page,
             request.PageSize,
@@ -88,7 +88,7 @@ public sealed class GetCurrentTenantUserGroupsQueryHandler
                 g.TenantId.HasValue ? _idEncryption.Encrypt(g.TenantId.Value) : null,
                 g.Tenant?.Name,
                 g.IsActive,
-                g.AdminUserGroups?.Count ?? 0,
+                g.UserGroupMemberships?.Count ?? 0,
                 g.UserGroupRoles?.Count ?? 0,
                 g.CreatedAt
             ))

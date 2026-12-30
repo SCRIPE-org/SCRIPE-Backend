@@ -15,11 +15,11 @@ namespace Identity.Application.Commands.Tenant;
 /// <summary>
 /// Handler for <see cref="CreateTenantCommand"/>.
 /// Implements a multi-step Saga pattern:
-///   1. Identity: Create Tenant + TenantSettings + 2 Roles + Admin user (no permissions yet)
+///   1. Identity: Create Tenant + TenantSettings + 2 Roles + Operational user (no permissions yet)
 ///   2. Entitlements: Assign edition via AssignEditionCommand
 ///     → creates TenantSubscription → publishes SubscriptionChangedEvent
 ///     → Identity.SubscriptionChangedEventHandler syncs permissions from edition features
-///     → SyncSuperAdminRolePermissionsAsync populates the super admin role
+///     → SyncSuperUserRolePermissionsAsync populates the super user role
 /// Permissions come EXCLUSIVELY from the edition's features — no manual AvailablePermissionIds.
 /// </summary>
 public sealed partial class CreateTenantCommandHandler
@@ -27,7 +27,7 @@ public sealed partial class CreateTenantCommandHandler
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -55,7 +55,7 @@ public sealed partial class CreateTenantCommandHandler
     public CreateTenantCommandHandler(
         ITenantRepository tenantRepository,
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IIdEncryptionService idEncryption,
         IPasswordHasher passwordHasher,
         IIdentityUnitOfWork unitOfWork,
@@ -80,7 +80,7 @@ public sealed partial class CreateTenantCommandHandler
     {
         _tenantRepository = tenantRepository;
         _roleRepository = roleRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _idEncryption = idEncryption;
         _passwordHasher = passwordHasher;
         _unitOfWork = unitOfWork;
@@ -104,7 +104,7 @@ public sealed partial class CreateTenantCommandHandler
     }
 
     /// <summary>
-    /// Handles tenant provisioning, parent hierarchy validation, initial roles/admin creation,
+    /// Handles tenant provisioning, parent hierarchy validation, initial roles/user creation,
     /// edition assignment, cryptographic key setup, and setup-email dispatch.
     /// </summary>
     public async Task<Result<CreateTenantResult>> Handle(
@@ -173,13 +173,13 @@ public sealed partial class CreateTenantCommandHandler
         var rawToken = GenerateSecureToken();
         var tokenHash = HashToken(rawToken);
         var tokenExpiry = DateTime.UtcNow.AddHours(24);
-        var adminUsername = ResolveAdminUsername(request, normalizedSubdomain);
+        var operationalUsername = ResolveOperationalUsername(request, normalizedSubdomain);
 
         var persistResult = await PersistTenantGraphAsync(
             request,
             tenant,
             resolvedParentId,
-            adminUsername,
+            operationalUsername,
             tokenHash,
             tokenExpiry,
             ct
@@ -196,7 +196,7 @@ public sealed partial class CreateTenantCommandHandler
             tenant,
             resolvedParentId,
             persistResult.Value,
-            adminUsername,
+            operationalUsername,
             rawToken,
             ct
         );
@@ -220,7 +220,7 @@ public sealed partial class CreateTenantCommandHandler
         }
         else if (_currentUser.ClaimTenantId.HasValue)
         {
-            // Tenant admin creating without parent defaults to their HOME tenant,
+            // Tenant user creating without parent defaults to their HOME tenant,
             // not the drilled-down context tenant.
             resolvedParentId = _currentUser.ClaimTenantId.Value;
         }

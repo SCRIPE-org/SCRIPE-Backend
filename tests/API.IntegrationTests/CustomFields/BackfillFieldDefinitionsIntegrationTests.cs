@@ -38,7 +38,7 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
                 {
                     Id = globalFieldId,
                     TenantId = null, // global row -- D2's NULL-tenant case
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "shirt_size",
                     LabelEn = "Shirt Size",
                     LabelAr = "مقاس القميص",
@@ -50,7 +50,7 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
                 {
                     Id = tenantFieldId,
                     TenantId = tenantA,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "notes",
                     LabelEn = "Notes",
                     ValueType = CustomFieldValueType.Text,
@@ -107,7 +107,7 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
                 {
                     Id = fieldId,
                     TenantId = null,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "shirt_size",
                     LabelEn = "Shirt Size",
                     ValueType = CustomFieldValueType.Text,
@@ -159,7 +159,7 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
                 {
                     Id = fieldId,
                     TenantId = null,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "retired_field",
                     LabelEn = "Retired Field",
                     ValueType = CustomFieldValueType.Text,
@@ -191,10 +191,10 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
         // ICurrentUser whose HasPermission and CanAccessTenant answered true to everything --
         // which defeated the harness in the one place the harness matters most, an ops command
         // that rewrites stored data for every tenant at once. Neither blanket answer was ever
-        // needed: the handler's only authorization question is IsSuperAdmin, and the DbContext's
+        // needed: the handler's only authorization question is IsSuperUser, and the DbContext's
         // tenant filter reads only TenantId. The permissiveness bought nothing and would have
         // masked any future permission check added to this command.
-        var currentUser = FakeCurrentUser.SuperAdmin();
+        var currentUser = FakeCurrentUser.SuperUser();
 
         var handler = new BackfillFieldDefinitionsCommandHandler(
             new CustomFieldRepository(context),
@@ -271,10 +271,10 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
                 ConnectionString = Factory.ConnectionString,
             },
             // BaseDbContext's global tenant filter reads exactly one thing off the caller --
-            // TenantId (CurrentTenantId) -- so a Super Admin scoped to this tenant reproduces the
+            // TenantId (CurrentTenantId) -- so a Super User scoped to this tenant reproduces the
             // previous local double's behaviour here precisely, minus the blanket permission
             // answers it also carried.
-            FakeCurrentUser.SuperAdmin().ForTenant(tenantId)
+            FakeCurrentUser.SuperUser().ForTenant(tenantId)
         );
     }
 

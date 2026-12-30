@@ -27,7 +27,7 @@ namespace CustomFields.Application.Commands;
 /// authorization pipeline.
 ///
 /// The counts quoted in the refusal come from the same <see cref="IFieldUsageProbe"/> the usage
-/// endpoint reports, so the number an admin was shown before confirming is the number the server
+/// endpoint reports, so the number a user was shown before confirming is the number the server
 /// refused on.
 /// </summary>
 public sealed class DeleteCustomFieldCommandHandler
@@ -99,7 +99,7 @@ public sealed class DeleteCustomFieldCommandHandler
         }
 
         // Ownership guard: the global tenant filter admits system-level (TenantId=null)
-        // rows to every tenant, so a tenant-scoped admin can resolve a shared/global
+        // rows to every tenant, so a tenant-scoped user can resolve a shared/global
         // definition by id. A tenant principal must only mutate its OWN tenant's rows —
         // never a shared global or another tenant's field. Treat as NotFound to avoid
         // leaking existence.
@@ -110,14 +110,14 @@ public sealed class DeleteCustomFieldCommandHandler
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customField"));
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customField"));
         }
 
         if (!request.Force)
         {
-            // Cross-tenant for a platform-owned definition, and only reachable by a Super Admin: the
+            // Cross-tenant for a platform-owned definition, and only reachable by a Super User: the
             // ownership guard directly above refuses any tenant principal on a field it does not own,
             // so a platform field can only get here with TenantId == null on the caller. That matters
             // because a platform field's VALUES belong to tenants -- a caller-scoped count would
@@ -127,8 +127,8 @@ public sealed class DeleteCustomFieldCommandHandler
                 entity.TenantId is null
                 && !_currentUser.TenantId.HasValue
                 && (
-                    _currentUser.IsSystemProtectedAdmin
-                    || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                    _currentUser.IsSystemProtectedUser
+                    || (_currentUser.IsSuperUser && _currentUser.ClaimTenantId is null)
                 )
                     ? _rlsElevation?.Begin(
                         RlsElevationReason.PlatformCrossTenant,

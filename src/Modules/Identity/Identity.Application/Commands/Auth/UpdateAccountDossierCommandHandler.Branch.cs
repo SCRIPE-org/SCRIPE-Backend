@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class UpdateAccountDossierCommandHandler
 {
     private async Task<Error?> ApplyBranchSelectionAsync(
-        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.User user,
         UpdateAccountDossierCommand request,
         List<string> changes,
         CancellationToken ct
@@ -23,20 +23,20 @@ public sealed partial class UpdateAccountDossierCommandHandler
         {
             if (
                 (request.ActiveBranchId is not null || request.ActiveBranchName is not null)
-                && admin.ActiveBranchName is not null
+                && user.ActiveBranchName is not null
             )
             {
-                changes.Add($"ActiveBranchName: '{admin.ActiveBranchName}' → ''");
-                admin.ActiveBranchName = null;
+                changes.Add($"ActiveBranchName: '{user.ActiveBranchName}' → ''");
+                user.ActiveBranchName = null;
             }
             return null;
         }
 
-        if (!admin.TenantId.HasValue || admin.TenantId.Value == Guid.Empty)
+        if (!user.TenantId.HasValue || user.TenantId.Value == Guid.Empty)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Platform Sovereign administrators cannot bind to a commercial tenant branch."
+                "Platform Sovereign operators cannot bind to a commercial tenant branch."
             );
         }
 
@@ -44,7 +44,7 @@ public sealed partial class UpdateAccountDossierCommandHandler
             _currentUser is { IsMembershipContext: true, EffectiveTenantId: { } effTenantId }
             && effTenantId != Guid.Empty
                 ? effTenantId
-                : admin.TenantId.Value;
+                : user.TenantId.Value;
 
         if (_branchReader is null || _scopeAccessResolver is null)
         {
@@ -138,16 +138,16 @@ public sealed partial class UpdateAccountDossierCommandHandler
 
         if (
             !string.Equals(
-                admin.ActiveBranchName,
+                user.ActiveBranchName,
                 verifiedBranch.BranchName,
                 StringComparison.Ordinal
             )
         )
         {
             changes.Add(
-                $"ActiveBranchName: '{admin.ActiveBranchName}' → '{verifiedBranch.BranchName}'"
+                $"ActiveBranchName: '{user.ActiveBranchName}' → '{verifiedBranch.BranchName}'"
             );
-            admin.ActiveBranchName = verifiedBranch.BranchName;
+            user.ActiveBranchName = verifiedBranch.BranchName;
         }
 
         return null;

@@ -13,7 +13,7 @@ namespace OrganizationCore.Application.Tests.Commands;
 
 /// <summary>
 /// Verifies <see cref="UpsertTeamMemberCommandHandler"/> and <see cref="RevokeTeamMemberCommandHandler"/>
-/// bump <see cref="IOperationalScopeCacheStampService"/> for affected administrators on persisted writes
+/// bump <see cref="IOperationalScopeCacheStampService"/> for affected operators on persisted writes
 /// and skip cache-stamp bumps on authorization refusal.
 /// </summary>
 public sealed class TeamMembershipScopeStampTests
@@ -26,26 +26,26 @@ public sealed class TeamMembershipScopeStampTests
         var deptId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
-        var targetAdminId = Guid.NewGuid();
+        var targetUserId = Guid.NewGuid();
 
         var teamRepo = Substitute.For<ITeamRepository>();
         var membershipRepo = Substitute.For<ITeamMembershipRepository>();
         var uow = Substitute.For<IOrganizationCoreUnitOfWork>();
         var ids = Substitute.For<IIdEncryptionService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var adminReader = Substitute.For<IAdminReader>();
+        var userReader = Substitute.For<IUserReader>();
         var deptRepo = Substitute.For<IDepartmentRepository>();
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
         var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
 
         ids.TryDecrypt("enc-team").Returns(teamId);
-        ids.TryDecrypt("enc-admin").Returns(targetAdminId);
+        ids.TryDecrypt("enc-user").Returns(targetUserId);
         ids.Encrypt(Arg.Any<Guid>()).Returns("enc-membership");
 
         currentUser.Id.Returns(callerId);
         currentUser.TenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermissionForTenant("teams.update", tenantId).Returns(true);
 
         var team = new Team
@@ -75,11 +75,11 @@ public sealed class TeamMembershipScopeStampTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
-        adminReader
-            .GetByIdAsync(tenantId, targetAdminId, Arg.Any<CancellationToken>())
+        userReader
+            .GetByIdAsync(tenantId, targetUserId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
-                    new AdminSummary(targetAdminId, tenantId, "ops-admin", "ops@test.local")
+                    new UserSummary(targetUserId, tenantId, "ops-user", "ops@test.local")
                 )
             );
 
@@ -89,43 +89,43 @@ public sealed class TeamMembershipScopeStampTests
             uow,
             ids,
             currentUser,
-            adminReader,
+            userReader,
             deptRepo,
             scopeResolver,
             scopeStamp
         );
 
         var createResult = await upsertHandler.Handle(
-            new UpsertTeamMemberCommand("enc-team", "enc-admin"),
+            new UpsertTeamMemberCommand("enc-team", "enc-user"),
             CancellationToken.None
         );
 
         createResult.IsSuccess.Should().BeTrue();
         await scopeStamp
             .Received(1)
-            .BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>());
+            .BumpAsync(targetUserId, tenantId, Arg.Any<CancellationToken>());
 
         var existing = new TeamMembership
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             TeamId = teamId,
-            AdminId = targetAdminId,
+            UserId = targetUserId,
             IsActive = true,
         };
         membershipRepo
-            .GetByTeamAndAdminAsync(teamId, targetAdminId, Arg.Any<CancellationToken>())
+            .GetByTeamAndUserAsync(teamId, targetUserId, Arg.Any<CancellationToken>())
             .Returns(existing);
 
         var updateResult = await upsertHandler.Handle(
-            new UpsertTeamMemberCommand("enc-team", "enc-admin", IsLead: true),
+            new UpsertTeamMemberCommand("enc-team", "enc-user", IsLead: true),
             CancellationToken.None
         );
 
         updateResult.IsSuccess.Should().BeTrue();
         await scopeStamp
             .Received(2)
-            .BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>());
+            .BumpAsync(targetUserId, tenantId, Arg.Any<CancellationToken>());
 
         var revokeHandler = new RevokeTeamMemberCommandHandler(
             teamRepo,
@@ -139,23 +139,23 @@ public sealed class TeamMembershipScopeStampTests
         );
 
         var revokeResult = await revokeHandler.Handle(
-            new RevokeTeamMemberCommand("enc-team", "enc-admin"),
+            new RevokeTeamMemberCommand("enc-team", "enc-user"),
             CancellationToken.None
         );
 
         revokeResult.IsSuccess.Should().BeTrue();
         await scopeStamp
             .Received(3)
-            .BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>());
+            .BumpAsync(targetUserId, tenantId, Arg.Any<CancellationToken>());
 
         Received.InOrder(() =>
         {
             uow.SaveChangesAsync(Arg.Any<CancellationToken>());
-            scopeStamp.BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>());
+            scopeStamp.BumpAsync(targetUserId, tenantId, Arg.Any<CancellationToken>());
             uow.SaveChangesAsync(Arg.Any<CancellationToken>());
-            scopeStamp.BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>());
+            scopeStamp.BumpAsync(targetUserId, tenantId, Arg.Any<CancellationToken>());
             uow.SaveChangesAsync(Arg.Any<CancellationToken>());
-            scopeStamp.BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>());
+            scopeStamp.BumpAsync(targetUserId, tenantId, Arg.Any<CancellationToken>());
         });
     }
 
@@ -167,25 +167,25 @@ public sealed class TeamMembershipScopeStampTests
         var deptId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
-        var targetAdminId = Guid.NewGuid();
+        var targetUserId = Guid.NewGuid();
 
         var teamRepo = Substitute.For<ITeamRepository>();
         var membershipRepo = Substitute.For<ITeamMembershipRepository>();
         var uow = Substitute.For<IOrganizationCoreUnitOfWork>();
         var ids = Substitute.For<IIdEncryptionService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var adminReader = Substitute.For<IAdminReader>();
+        var userReader = Substitute.For<IUserReader>();
         var deptRepo = Substitute.For<IDepartmentRepository>();
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
         var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
 
         ids.TryDecrypt("enc-team").Returns(teamId);
-        ids.TryDecrypt("enc-admin").Returns(targetAdminId);
+        ids.TryDecrypt("enc-user").Returns(targetUserId);
 
         currentUser.Id.Returns(callerId);
         currentUser.TenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermissionForTenant("teams.update", tenantId).Returns(true);
 
         teamRepo
@@ -218,22 +218,22 @@ public sealed class TeamMembershipScopeStampTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
-        adminReader
-            .GetByIdAsync(tenantId, targetAdminId, Arg.Any<CancellationToken>())
+        userReader
+            .GetByIdAsync(tenantId, targetUserId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
-                    new AdminSummary(targetAdminId, tenantId, "ops-admin", "ops@test.local")
+                    new UserSummary(targetUserId, tenantId, "ops-user", "ops@test.local")
                 )
             );
         membershipRepo
-            .GetByTeamAndAdminAsync(teamId, targetAdminId, Arg.Any<CancellationToken>())
+            .GetByTeamAndUserAsync(teamId, targetUserId, Arg.Any<CancellationToken>())
             .Returns(
                 new TeamMembership
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     TeamId = teamId,
-                    AdminId = targetAdminId,
+                    UserId = targetUserId,
                     IsActive = true,
                 }
             );
@@ -249,7 +249,7 @@ public sealed class TeamMembershipScopeStampTests
             uow,
             ids,
             currentUser,
-            adminReader,
+            userReader,
             deptRepo,
             scopeResolver,
             scopeStamp
@@ -267,13 +267,13 @@ public sealed class TeamMembershipScopeStampTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             upsertHandler.Handle(
-                new UpsertTeamMemberCommand("enc-team", "enc-admin"),
+                new UpsertTeamMemberCommand("enc-team", "enc-user"),
                 CancellationToken.None
             )
         );
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             revokeHandler.Handle(
-                new RevokeTeamMemberCommand("enc-team", "enc-admin"),
+                new RevokeTeamMemberCommand("enc-team", "enc-user"),
                 CancellationToken.None
             )
         );
@@ -290,25 +290,25 @@ public sealed class TeamMembershipScopeStampTests
         var teamId = Guid.NewGuid();
         var deptId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
-        var targetAdminId = Guid.NewGuid();
+        var targetUserId = Guid.NewGuid();
 
         var teamRepo = Substitute.For<ITeamRepository>();
         var membershipRepo = Substitute.For<ITeamMembershipRepository>();
         var uow = Substitute.For<IOrganizationCoreUnitOfWork>();
         var ids = Substitute.For<IIdEncryptionService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var adminReader = Substitute.For<IAdminReader>();
+        var userReader = Substitute.For<IUserReader>();
         var deptRepo = Substitute.For<IDepartmentRepository>();
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
         var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
 
         ids.TryDecrypt("enc-team").Returns(teamId);
-        ids.TryDecrypt("enc-admin").Returns(targetAdminId);
+        ids.TryDecrypt("enc-user").Returns(targetUserId);
 
         currentUser.Id.Returns(Guid.NewGuid());
         currentUser.TenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
 
         teamRepo
             .GetByIdAsync(teamId, Arg.Any<CancellationToken>())
@@ -339,7 +339,7 @@ public sealed class TeamMembershipScopeStampTests
             uow,
             ids,
             currentUser,
-            adminReader,
+            userReader,
             deptRepo,
             scopeResolver,
             scopeStamp
@@ -359,7 +359,7 @@ public sealed class TeamMembershipScopeStampTests
         currentUser.HasPermissionForTenant("teams.update", tenantId).Returns(false);
         (
             await upsertHandler.Handle(
-                new UpsertTeamMemberCommand("enc-team", "enc-admin"),
+                new UpsertTeamMemberCommand("enc-team", "enc-user"),
                 CancellationToken.None
             )
         )
@@ -367,7 +367,7 @@ public sealed class TeamMembershipScopeStampTests
             .BeTrue();
         (
             await revokeHandler.Handle(
-                new RevokeTeamMemberCommand("enc-team", "enc-admin"),
+                new RevokeTeamMemberCommand("enc-team", "enc-user"),
                 CancellationToken.None
             )
         )
@@ -385,11 +385,11 @@ public sealed class TeamMembershipScopeStampTests
             )
             .Returns(false);
         var branchDeniedUpsert = await upsertHandler.Handle(
-            new UpsertTeamMemberCommand("enc-team", "enc-admin"),
+            new UpsertTeamMemberCommand("enc-team", "enc-user"),
             CancellationToken.None
         );
         var branchDeniedRevoke = await revokeHandler.Handle(
-            new RevokeTeamMemberCommand("enc-team", "enc-admin"),
+            new RevokeTeamMemberCommand("enc-team", "enc-user"),
             CancellationToken.None
         );
         branchDeniedUpsert.IsFailure.Should().BeTrue();
@@ -411,27 +411,27 @@ public sealed class TeamMembershipScopeStampTests
         var deptId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
-        var targetAdminId = Guid.NewGuid();
+        var targetUserId = Guid.NewGuid();
 
         var teamRepo = Substitute.For<ITeamRepository>();
         var membershipRepo = Substitute.For<ITeamMembershipRepository>();
         var uow = Substitute.For<IOrganizationCoreUnitOfWork>();
         var ids = Substitute.For<IIdEncryptionService>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var adminReader = Substitute.For<IAdminReader>();
+        var userReader = Substitute.For<IUserReader>();
         var deptRepo = Substitute.For<IDepartmentRepository>();
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
         var scopeStamp = Substitute.For<IOperationalScopeCacheStampService>();
         var navStamp = Substitute.For<INavigationCacheStampService>();
 
         ids.TryDecrypt("enc-team").Returns(teamId);
-        ids.TryDecrypt("enc-admin").Returns(targetAdminId);
+        ids.TryDecrypt("enc-user").Returns(targetUserId);
         ids.Encrypt(Arg.Any<Guid>()).Returns("enc-membership");
 
         currentUser.Id.Returns(callerId);
         currentUser.TenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermissionForTenant("teams.update", tenantId).Returns(true);
 
         teamRepo
@@ -464,11 +464,11 @@ public sealed class TeamMembershipScopeStampTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
-        adminReader
-            .GetByIdAsync(tenantId, targetAdminId, Arg.Any<CancellationToken>())
+        userReader
+            .GetByIdAsync(tenantId, targetUserId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
-                    new AdminSummary(targetAdminId, tenantId, "ops-admin", "ops@test.local")
+                    new UserSummary(targetUserId, tenantId, "ops-user", "ops@test.local")
                 )
             );
 
@@ -478,7 +478,7 @@ public sealed class TeamMembershipScopeStampTests
             .Do(ci => created = ci.Arg<TeamMembership>());
 
         scopeStamp
-            .BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>())
+            .BumpAsync(targetUserId, tenantId, Arg.Any<CancellationToken>())
             .Returns(
                 _ => Task.FromException(new InvalidOperationException("Redis down")),
                 _ => Task.FromException(new InvalidOperationException("Redis down")),
@@ -491,13 +491,13 @@ public sealed class TeamMembershipScopeStampTests
             uow,
             ids,
             currentUser,
-            adminReader,
+            userReader,
             deptRepo,
             scopeResolver,
             scopeStamp
         );
         var createRes = await upsertHandler.Handle(
-            new UpsertTeamMemberCommand("enc-team", "enc-admin"),
+            new UpsertTeamMemberCommand("enc-team", "enc-user"),
             CancellationToken.None
         );
 
@@ -508,14 +508,12 @@ public sealed class TeamMembershipScopeStampTests
         var grantedEvt = created!
             .DomainEvents.OfType<TeamMembershipScopeChangedEvent>()
             .Should()
-            .ContainSingle(e =>
-                !e.IsRevoked && e.AdminId == targetAdminId && e.TenantId == tenantId
-            )
+            .ContainSingle(e => !e.IsRevoked && e.UserId == targetUserId && e.TenantId == tenantId)
             .Subject;
 
         created.ClearDomainEvents();
         membershipRepo
-            .GetByTeamAndAdminAsync(teamId, targetAdminId, Arg.Any<CancellationToken>())
+            .GetByTeamAndUserAsync(teamId, targetUserId, Arg.Any<CancellationToken>())
             .Returns(created);
 
         var revokeHandler = new RevokeTeamMemberCommandHandler(
@@ -529,7 +527,7 @@ public sealed class TeamMembershipScopeStampTests
             scopeStamp
         );
         var revokeRes = await revokeHandler.Handle(
-            new RevokeTeamMemberCommand("enc-team", "enc-admin"),
+            new RevokeTeamMemberCommand("enc-team", "enc-user"),
             CancellationToken.None
         );
 
@@ -538,7 +536,7 @@ public sealed class TeamMembershipScopeStampTests
         var revokedEvt = created
             .DomainEvents.OfType<TeamMembershipScopeChangedEvent>()
             .Should()
-            .ContainSingle(e => e.IsRevoked && e.AdminId == targetAdminId && e.TenantId == tenantId)
+            .ContainSingle(e => e.IsRevoked && e.UserId == targetUserId && e.TenantId == tenantId)
             .Subject;
 
         // Outbox processor replay reconciles stamp once Redis recovers without re-executing command handlers
@@ -552,7 +550,44 @@ public sealed class TeamMembershipScopeStampTests
 
         await scopeStamp
             .Received(3)
-            .BumpAsync(targetAdminId, tenantId, Arg.Any<CancellationToken>());
-        await navStamp.Received(1).BumpUserAsync(targetAdminId, Arg.Any<CancellationToken>());
+            .BumpAsync(targetUserId, tenantId, Arg.Any<CancellationToken>());
+        await navStamp.Received(1).BumpUserAsync(targetUserId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void TeamMembershipScopeChangedEvent_ShouldRoundTripUserId_ThroughCamelCaseOutboxJson()
+    {
+        var membershipId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var teamId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var evt = new TeamMembershipScopeChangedEvent(
+            MembershipId: membershipId,
+            TenantId: tenantId,
+            TeamId: teamId,
+            UserId: userId,
+            IsRevoked: true
+        );
+
+        var options = new System.Text.Json.JsonSerializerOptions
+        {
+            PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+            PropertyNameCaseInsensitive = true,
+        };
+        var json = System.Text.Json.JsonSerializer.Serialize(evt, options);
+        json.Should().Contain("\"userId\"");
+        json.Should().NotContain("\"adminId\"");
+
+        var roundTripped =
+            System.Text.Json.JsonSerializer.Deserialize<TeamMembershipScopeChangedEvent>(
+                json,
+                options
+            );
+        roundTripped.Should().NotBeNull();
+        roundTripped!.UserId.Should().Be(userId);
+        roundTripped.TenantId.Should().Be(tenantId);
+        roundTripped.TeamId.Should().Be(teamId);
+        roundTripped.MembershipId.Should().Be(membershipId);
+        roundTripped.IsRevoked.Should().BeTrue();
     }
 }

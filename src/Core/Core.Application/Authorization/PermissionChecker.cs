@@ -12,7 +12,7 @@ public class PermissionChecker : IPermissionChecker
     private readonly ITenantHierarchyService? _tenantHierarchyService;
     private readonly HashSet<string> _permissions;
     private readonly Guid? _tenantId;
-    private readonly bool _isSystemProtectedAdmin;
+    private readonly bool _isSystemProtectedUser;
     private readonly bool _bypassPermissionChecks;
 
     public PermissionChecker(
@@ -26,9 +26,9 @@ public class PermissionChecker : IPermissionChecker
             ? new HashSet<string>(currentUser.Permissions, StringComparer.OrdinalIgnoreCase)
             : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         _tenantId = currentUser.TenantId;
-        _isSystemProtectedAdmin = currentUser.IsSystemProtectedAdmin;
+        _isSystemProtectedUser = currentUser.IsSystemProtectedUser;
         _bypassPermissionChecks =
-            currentUser.IsSystemProtectedAdmin
+            currentUser.IsSystemProtectedUser
             && !currentUser.IsPersonalAccessToken
             && !currentUser.IsMembershipContext;
     }
@@ -46,12 +46,12 @@ public class PermissionChecker : IPermissionChecker
 
     public bool CanAccessTenant(Guid tenantId)
     {
-        // System protected admin can access any tenant
-        if (_isSystemProtectedAdmin)
+        // System protected user can access any tenant
+        if (_isSystemProtectedUser)
             return true;
 
-        // Platform-level admins (no tenant) who are System Protected Admin can access any tenant.
-        // Regular platform admins should only access via explicit ContextTenantId (drill-down).
+        // Platform-level users (no tenant) who are System Protected User can access any tenant.
+        // Regular platform users should only access via explicit ContextTenantId (drill-down).
         if (!_tenantId.HasValue)
             return false;
 
@@ -70,12 +70,12 @@ public class PermissionChecker : IPermissionChecker
     /// </summary>
     public async Task<bool> CanAccessTenantAsync(Guid tenantId, CancellationToken ct = default)
     {
-        // System protected admin can access any tenant
-        if (_isSystemProtectedAdmin)
+        // System protected user can access any tenant
+        if (_isSystemProtectedUser)
             return true;
 
-        // Platform-level admins (no tenant) who are System Protected Admin can access any tenant.
-        // Regular platform admins should only access via explicit ContextTenantId (drill-down).
+        // Platform-level users (no tenant) who are System Protected User can access any tenant.
+        // Regular platform users should only access via explicit ContextTenantId (drill-down).
         if (!_tenantId.HasValue)
             return false;
 

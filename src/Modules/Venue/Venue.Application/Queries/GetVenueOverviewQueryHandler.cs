@@ -27,7 +27,7 @@ public sealed partial class GetVenueOverviewQueryHandler
     private readonly IDateTimeProvider _clock;
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _facilityScope;
-    private readonly IPartyReader? _partyReader;
+    private readonly IContactReader? _contactReader;
 
     private static readonly string[] TrackedStatuses =
     [
@@ -50,7 +50,7 @@ public sealed partial class GetVenueOverviewQueryHandler
         IDateTimeProvider clock,
         ILocalizer localizer,
         FacilityOperationalScopeGuard facilityScope,
-        IPartyReader? partyReader = null
+        IContactReader? contactReader = null
     )
     {
         _facilities = facilities;
@@ -62,7 +62,7 @@ public sealed partial class GetVenueOverviewQueryHandler
         _clock = clock;
         _l = localizer;
         _facilityScope = facilityScope;
-        _partyReader = partyReader;
+        _contactReader = contactReader;
     }
 
     /// <summary>Executes the venue executive overview aggregation query.</summary>
@@ -171,14 +171,14 @@ public sealed partial class GetVenueOverviewQueryHandler
         var kpis = DeriveKpis(allocations, asOfUtc);
         var hourlyLoadList = DeriveHourlyLoad(allocations, zone);
         var atAGlanceList = DeriveAtAGlance(allocations);
-        var partyNameCache = new Dictionary<Guid, string?>();
+        var contactNameCache = new Dictionary<Guid, string?>();
         var upNextList = await BuildUpNextAsync(
             allocations,
             resourceMap,
             zone,
             asOfUtc,
             tenantId,
-            partyNameCache,
+            contactNameCache,
             ct
         );
         var resourceActivityList = await BuildResourceActivityAsync(
@@ -187,7 +187,7 @@ public sealed partial class GetVenueOverviewQueryHandler
             encryptedFacilityId,
             asOfUtc,
             tenantId,
-            partyNameCache,
+            contactNameCache,
             ct
         );
 

@@ -49,14 +49,14 @@ public sealed class GetSubscriptionDashboardQueryHandler
 
         if (
             !resolvedTenantId.HasValue
-            && !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("dashboard.view_system")
         )
         {
             return Result.Failure<SubscriptionDashboardResponse>(
                 Error.Forbidden(
                     "Dashboard.GlobalAccessDenied",
-                    "Global subscription dashboard access requires platform administrator privileges."
+                    "Global subscription dashboard access requires platform operator privileges."
                 )
             );
         }

@@ -2,9 +2,9 @@
 
 [![License: Proprietary](https://img.shields.io/badge/License-Proprietary-111827.svg)](./LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4.svg)](https://dotnet.microsoft.com/)
-[![AstraFlow](https://img.shields.io/badge/AstraFlow-2.4.7-0ea5e9.svg)](#architecture)
+[![AstraFlow](https://img.shields.io/badge/AstraFlow-central%20versions-0ea5e9.svg)](./Directory.Packages.props)
 
-> **.NET 10 Modular Monolith** — DDD · AstraFlow 2.4.7 CQRS · 21 Sovereign Modules · 5-Layer PBAC · Multi-Database (SQL Server, PostgreSQL, Oracle) with Row-Level Security (RLS)
+> **.NET 10 Modular Monolith** — DDD · AstraFlow CQRS · 21 Sovereign Modules · 5-Layer PBAC · Multi-Database (SQL Server, PostgreSQL, Oracle) with Row-Level Security (RLS)
 
 ---
 
@@ -46,7 +46,7 @@ src/
 
 ### Key Architectural Invariants
 
-- **AstraFlow 2.4.7 CQRS + `Result<T>`:** Commands (`ICommand<T>`) and Queries (`IQuery<Result<T>>`) return `Result<T>` — zero `MediatR`, `AutoMapper`, or exception-driven control flow.
+- **AstraFlow CQRS + `Result<T>`:** Commands (`ICommand<T>`) and Queries (`IQuery<Result<T>>`) return `Result<T>` — zero `MediatR`, `AutoMapper`, or exception-driven control flow.
 - **5-Layer Security Posture:** `[BelongsToModule]`, `[Resource]`, `[PermissionRequired]`, EF Core tenant filters + Multi-DB RLS, `[AuditRedacted]` + FLS, `EncryptedGuidModelBinder` / `IIdEncryptionService`, and `CsvFormulaGuard`.
 - **3-TX Idempotency & Outbox/Inbox:** Mutating commands implement `IIdempotentCommand` (`IdempotencyContext.ResolveAmbientKey`) and `IRequireFeature`, paired with transactional Outbox/Inbox messaging.
 - **Multi-DB Parity:** Identical schema and migration parity across **SQL Server**, **PostgreSQL**, and **Oracle**.
@@ -57,7 +57,7 @@ src/
 
 | Domain Group | Modules |
 |---|---|
-| **Platform Core & Access** | `Identity`, `OrganizationCore`, `PartyKernel`, `Entitlements`, `Compliance` |
+| **Platform Core & Access** | `Identity`, `OrganizationCore`, `Contacts`, `Entitlements`, `Compliance` |
 | **Commercial & Operations** | `CRM`, `CatalogPricing`, `Finance`, `Hrms`, `WorkManagement` |
 | **Extensibility & Content** | `CustomFields`, `Plugins`, `Marketplace`, `Integrations`, `Communication`, `Media` |
 | **Data, Insights & Vertical** | `Analytics`, `DataTransfer`, `SportsCore`, `Venue`, `Academy` |

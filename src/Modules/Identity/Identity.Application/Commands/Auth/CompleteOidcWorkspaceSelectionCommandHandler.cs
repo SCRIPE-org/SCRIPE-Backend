@@ -16,17 +16,17 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Completes an SSO login for the workspace the user picked. The single-use ticket created by
 /// <see cref="ProcessOidcCallbackCommandHandler"/> or <see cref="AuthenticateExternalSamlUserCommandHandler"/>
-/// binds the exact admin set, provider, subject and MFA facts; the selected tenant can only be one of
-/// those admins, and the shared <see cref="IExternalAdminSessionService"/> applies lockout / suspension / hybrid MFA.
+/// binds the exact user set, provider, subject and MFA facts; the selected tenant can only be one of
+/// those users, and the shared <see cref="IExternalUserSessionService"/> applies lockout / suspension / hybrid MFA.
 /// </summary>
 public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
     : IRequestHandler<CompleteOidcWorkspaceSelectionCommand, Result<OidcAuthResult>>
 {
     private readonly ICacheService _cache;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IExternalLoginRepository _externalLoginRepository;
-    private readonly IExternalAdminSessionService _adminSessionService;
+    private readonly IExternalUserSessionService _userSessionService;
     private readonly ILocalizer _l;
     private readonly ITenantDomainRepository? _tenantDomainRepository;
     private readonly IIdentityUnitOfWork? _unitOfWork;
@@ -44,9 +44,9 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
     public CompleteOidcWorkspaceSelectionCommandHandler(
         ICacheService cache,
         IIdEncryptionService idEncryption,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IExternalLoginRepository externalLoginRepository,
-        IExternalAdminSessionService adminSessionService,
+        IExternalUserSessionService userSessionService,
         ILocalizer localizer,
         ITenantDomainRepository? tenantDomainRepository = null,
         IIdentityUnitOfWork? unitOfWork = null,
@@ -61,9 +61,9 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
     {
         _cache = cache;
         _idEncryption = idEncryption;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _externalLoginRepository = externalLoginRepository;
-        _adminSessionService = adminSessionService;
+        _userSessionService = userSessionService;
         _l = localizer;
         _tenantDomainRepository = tenantDomainRepository;
         _unitOfWork = unitOfWork;
@@ -77,7 +77,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
     }
 
     /// <summary>
-    /// Completes external SSO authentication for the selected administrator workspace.
+    /// Completes external SSO authentication for the selected operator workspace.
     /// </summary>
     public async Task<Result<OidcAuthResult>> Handle(
         CompleteOidcWorkspaceSelectionCommand request,
@@ -98,7 +98,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
         if (
             loginData is null
             || loginData.IdentityProviderId == Guid.Empty
-            || loginData.AdminIds.Count == 0
+            || loginData.UserIds.Count == 0
         )
         {
             return Result.Failure<OidcAuthResult>(
@@ -121,7 +121,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             }
         }
 
-        var offered = await _adminRepository.GetByIdsWithTenantAsync(loginData.AdminIds, ct);
+        var offered = await _userRepository.GetByIdsWithTenantAsync(loginData.UserIds, ct);
         var chosen = offered.FirstOrDefault(a =>
             a.IsActive
             && a.IsAccountActivated
@@ -170,7 +170,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             );
         }
 
-        var link = await _externalLoginRepository.GetByAdminAndIdentityProviderAsync(
+        var link = await _externalLoginRepository.GetByUserAndIdentityProviderAsync(
             chosen.Id,
             loginData.IdentityProviderId,
             loginData.ProviderName,
@@ -234,7 +234,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
                     ProviderName = loginData.ProviderName,
                     ProviderKey = loginData.ProviderKey,
                     Email = loginData.Email,
-                    AdminId = chosen.Id,
+                    UserId = chosen.Id,
                     LinkedAt = DateTime.UtcNow,
                     LastUsedAt = DateTime.UtcNow,
                 },
@@ -249,7 +249,7 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             ? "saml"
             : "oidc";
 
-        var outcome = await _adminSessionService.CompleteLoginAsync(
+        var outcome = await _userSessionService.CompleteLoginAsync(
             chosen.Id,
             source: source,
             trustIdpMfa: loginData.TrustIdpMfa,

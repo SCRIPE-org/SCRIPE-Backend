@@ -50,12 +50,12 @@ public sealed class CreateOptionSetCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_NeverSetsIsSystemManaged_EvenForASuperAdmin()
+    public async Task Handle_NeverSetsIsSystemManaged_EvenForASuperUser()
     {
         // The flag means "uneditable through this API by anyone", so a request able to set it could
         // mint a set nobody can subsequently fix, with no API path back. It is seed-data only, which
         // is why the command has no parameter for it at all.
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
         _enc.Encrypt(Arg.Any<Guid>()).Returns("enc");
 
@@ -68,10 +68,10 @@ public sealed class CreateOptionSetCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_RefusesGlobal_WhenTheCallerIsNotASuperAdmin()
+    public async Task Handle_RefusesGlobal_WhenTheCallerIsNotASuperUser()
     {
         _currentUser.TenantId.Returns(Guid.NewGuid());
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         var result = await _handler.Handle(Command(isGlobal: true), CancellationToken.None);
 
@@ -81,10 +81,10 @@ public sealed class CreateOptionSetCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_CreatesAPlatformOwnedSet_WhenASuperAdminAsksForGlobal()
+    public async Task Handle_CreatesAPlatformOwnedSet_WhenASuperUserAsksForGlobal()
     {
         _currentUser.TenantId.Returns(Guid.NewGuid());
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _enc.Encrypt(Arg.Any<Guid>()).Returns("enc");
 
         OptionSet? captured = null;
@@ -121,7 +121,7 @@ public sealed class CreateOptionSetCommandHandlerTests
         // SqlServer and Oracle and NULL-distinct on PostgreSql. If this handler let the write through,
         // nothing else would stop it -- two rows would end up claiming the same portable identity and
         // a schema export would contain both.
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
         _sets.StableKeyExistsAsync("countries", null, Arg.Any<CancellationToken>()).Returns(true);
 

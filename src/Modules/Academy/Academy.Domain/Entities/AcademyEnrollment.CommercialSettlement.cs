@@ -14,8 +14,8 @@ public sealed partial class AcademyEnrollment
     /// </summary>
     public void EstablishCommercialCommitment(
         CommercialSettlementMode settlementMode,
-        Guid customerPartyId,
-        Guid payerPartyId,
+        Guid customerContactId,
+        Guid payerContactId,
         Guid? branchId,
         Guid? siteId,
         Guid? departmentId,
@@ -77,9 +77,18 @@ public sealed partial class AcademyEnrollment
             ExternalSettlementConfirmedByActorId = null;
         }
 
-        var normalizedCurrency = string.IsNullOrWhiteSpace(currencyCode)
-            ? "SAR"
-            : currencyCode.Trim().ToUpperInvariant();
+        var normalizedCurrency = currencyCode?.Trim().ToUpperInvariant();
+        if (
+            string.IsNullOrWhiteSpace(normalizedCurrency)
+            || normalizedCurrency.Length != 3
+            || !normalizedCurrency.All(char.IsLetter)
+        )
+        {
+            throw new ArgumentException(
+                "A valid three-letter ISO 4217 currency code is required for enrollment commercial commitment.",
+                nameof(currencyCode)
+            );
+        }
 
         AddDomainEvent(
             new EnrollmentBillingRequestedEvent(
@@ -87,8 +96,8 @@ public sealed partial class AcademyEnrollment
                 EnrollmentId: Id,
                 OfferingId: OfferingId,
                 AthleteId: AthleteId,
-                CustomerPartyId: customerPartyId,
-                PayerPartyId: payerPartyId,
+                CustomerContactId: customerContactId,
+                PayerContactId: payerContactId,
                 BranchId: branchId,
                 SiteId: siteId,
                 DepartmentId: departmentId,

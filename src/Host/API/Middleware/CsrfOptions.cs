@@ -39,7 +39,7 @@ public class CsrfOptions
     /// Only endpoints with their own cryptographic CSRF / signature mechanism or external
     /// cross-site IdP/SP browser form POSTs belong here; SPA endpoints such as
     /// <c>/api/v1/auth/oidc/callback</c>, <c>/api/v1/auth/oidc/complete-workspace-selection</c>,
-    /// and <c>/api/v1/auth/admin/external-logins/initiate-link</c> MUST remain CSRF-protected.
+    /// and <c>/api/v1/auth/user/external-logins/initiate-link</c> MUST remain CSRF-protected.
     /// </summary>
     public string[] ExcludedPathPrefixes { get; set; } =
     [
@@ -50,6 +50,8 @@ public class CsrfOptions
         "/.well-known/", // OpenID discovery (GET-only, excluded for safety)
         "/connect/", // OpenIddict — /connect/authorize uses consent_ticket; /connect/token is OAuth2 client/PKCE
         "/api/v1/webhooks/incoming/", // Incoming webhooks — use HMAC signature auth
+        "/api/paymob-webhooks", // Paymob webhook — HMAC-SHA512 signature auth (no browser CSRF token)
+        "/api/paypal-webhooks", // PayPal webhook — PayPal signature verification (no browser CSRF token)
     ];
 
     /// <summary>

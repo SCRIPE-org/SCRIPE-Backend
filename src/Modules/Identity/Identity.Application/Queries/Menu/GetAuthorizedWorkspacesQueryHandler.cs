@@ -19,17 +19,17 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IAdminWorkspacePinRepository _pinRepository;
+    private readonly IUserWorkspacePinRepository _pinRepository;
     private readonly IRoleMenuItemRepository? _roleMenuItemRepository;
-    private readonly IAdminRepository? _adminRepository;
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserRepository? _userRepository;
+    private readonly IUserPermissionCache? _permissionCache;
     private readonly IMenuAccessEvaluator? _evaluator;
     private readonly ITenantMembershipRepository? _membershipRepository;
     private readonly IRoleRepository? _roleRepository;
     private readonly ITenantHierarchyService? _tenantHierarchyService;
     private readonly IRoleWorkspaceEntryPolicyRepository? _roleWorkspaceEntryPolicyRepository;
-    private readonly IAdminWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
-    private readonly AdminLandingResolutionService? _landingResolutionService;
+    private readonly IUserWorkspaceEntryPreferenceRepository? _userWorkspaceEntryPreferenceRepository;
+    private readonly UserLandingResolutionService? _landingResolutionService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAuthorizedWorkspacesQueryHandler"/>.
@@ -40,17 +40,17 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
         IIdEncryptionService idEncryption,
-        IAdminWorkspacePinRepository pinRepository,
+        IUserWorkspacePinRepository pinRepository,
         IRoleMenuItemRepository? roleMenuItemRepository = null,
-        IAdminRepository? adminRepository = null,
-        IAdminPermissionCache? permissionCache = null,
+        IUserRepository? userRepository = null,
+        IUserPermissionCache? permissionCache = null,
         IMenuAccessEvaluator? evaluator = null,
         ITenantMembershipRepository? membershipRepository = null,
         IRoleRepository? roleRepository = null,
         ITenantHierarchyService? tenantHierarchyService = null,
         IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
-        IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null,
-        AdminLandingResolutionService? landingResolutionService = null
+        IUserWorkspaceEntryPreferenceRepository? userWorkspaceEntryPreferenceRepository = null,
+        UserLandingResolutionService? landingResolutionService = null
     )
     {
         _workspaceRepository = workspaceRepository;
@@ -60,38 +60,38 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
         _idEncryption = idEncryption;
         _pinRepository = pinRepository;
         _roleMenuItemRepository = roleMenuItemRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _permissionCache = permissionCache;
         _evaluator = evaluator;
         _membershipRepository = membershipRepository;
         _roleRepository = roleRepository;
         _tenantHierarchyService = tenantHierarchyService;
         _roleWorkspaceEntryPolicyRepository = roleWorkspaceEntryPolicyRepository;
-        _adminWorkspaceEntryPreferenceRepository = adminWorkspaceEntryPreferenceRepository;
+        _userWorkspaceEntryPreferenceRepository = userWorkspaceEntryPreferenceRepository;
         _landingResolutionService = landingResolutionService;
     }
 
     /// <summary>
-    /// Returns authorized workspaces for the current admin and context.
+    /// Returns authorized workspaces for the current user and context.
     /// </summary>
     public async Task<Result<IReadOnlyList<WorkspaceStub>>> Handle(
         GetAuthorizedWorkspacesQuery request,
         CancellationToken ct
     )
     {
-        var adminTenantId = _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId;
+        var userTenantId = _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId;
         var evaluation = await MenuAccessEvaluationLoader.LoadAndEvaluateAsync(
-            adminId: _currentUser.Id,
-            effectiveTenantId: adminTenantId,
+            userId: _currentUser.Id,
+            effectiveTenantId: userTenantId,
             claimTenantId: _currentUser.ClaimTenantId,
-            isSuperAdmin: _currentUser.IsSuperAdmin,
-            isSystemProtectedAdmin: _currentUser.IsSystemProtectedAdmin,
+            isSuperUser: _currentUser.IsSuperUser,
+            isSystemProtectedUser: _currentUser.IsSystemProtectedUser,
             permissions: _currentUser.Permissions,
             menuItemRepository: _menuItemRepository,
             workspaceRepository: _workspaceRepository,
             featureChecker: _featureChecker,
             roleMenuItemRepository: _roleMenuItemRepository,
-            adminRepository: _adminRepository,
+            userRepository: _userRepository,
             permissionCache: _permissionCache,
             evaluator: _evaluator,
             ct: ct,
@@ -101,31 +101,30 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
             includeScopedRoles: true,
             tenantHierarchyService: _tenantHierarchyService,
             roleWorkspaceEntryPolicyRepository: _roleWorkspaceEntryPolicyRepository,
-            adminWorkspaceEntryPreferenceRepository: _adminWorkspaceEntryPreferenceRepository
+            userWorkspaceEntryPreferenceRepository: _userWorkspaceEntryPreferenceRepository
         );
 
         // Read only explicit persisted active pins without injecting a synthetic default pin.
         var pinDict = await DefaultPinnedWorkspaceSelector.ResolvePinsAsync(
             _currentUser.Id,
-            adminTenantId,
+            userTenantId,
             _pinRepository,
             ct
         );
 
-        var resolver = _landingResolutionService
-            ?? new AdminLandingResolutionService(
-                NullLogger<AdminLandingResolutionService>.Instance
-            );
-        var isSuperAdminImmune = AdminLandingResolutionService.ComputeIsSuperAdminImmune(
+        var resolver =
+            _landingResolutionService
+            ?? new UserLandingResolutionService(NullLogger<UserLandingResolutionService>.Instance);
+        var isSuperUserImmune = UserLandingResolutionService.ComputeIsSuperUserImmune(
             evaluation,
-            adminTenantId,
+            userTenantId,
             _currentUser.ClaimTenantId,
-            _currentUser.IsSuperAdmin,
-            _currentUser.IsSystemProtectedAdmin,
+            _currentUser.IsSuperUser,
+            _currentUser.IsSystemProtectedUser,
             _currentUser.IsMembershipContext
         );
 
-        var hasTenantContext = adminTenantId.HasValue;
+        var hasTenantContext = userTenantId.HasValue;
         var stubs = evaluation
             .Workspaces.Where(w => w.IsIncludedInRail)
             .Select(w =>
@@ -136,10 +135,10 @@ public sealed class GetAuthorizedWorkspacesQueryHandler
                     w,
                     evaluation,
                     hasTenantContext,
-                    isSuperAdminImmune,
+                    isSuperUserImmune,
                     includeCandidateTrace: false,
-                    adminId: _currentUser.Id,
-                    effectiveTenantId: adminTenantId,
+                    userId: _currentUser.Id,
+                    effectiveTenantId: userTenantId,
                     isImpersonating: _currentUser.IsImpersonating,
                     recordTelemetry: true
                 );

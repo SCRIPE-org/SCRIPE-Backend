@@ -30,8 +30,8 @@ public sealed class HrmsDataIntegrityAndLifecycleRegressionTests
         user.IsAuthenticated.Returns(true);
         user.TenantId.Returns(TenantId);
         user.EffectiveTenantId.Returns(TenantId);
-        user.IsSuperAdmin.Returns(isSuperAdmin);
-        user.IsSystemProtectedAdmin.Returns(isSuperAdmin);
+        user.IsSuperUser.Returns(isSuperAdmin);
+        user.IsSystemProtectedUser.Returns(isSuperAdmin);
         user.IsPersonalAccessToken.Returns(false);
         user.CanAccessTenant(TenantId).Returns(true);
         user.HasPermission(Arg.Any<string>())

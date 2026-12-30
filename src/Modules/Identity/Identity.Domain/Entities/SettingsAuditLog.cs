@@ -7,7 +7,7 @@ namespace Identity.Domain.Entities;
 /// Append-only audit log for tenant settings changes.
 /// Tracks who changed what, when, with full before/after snapshots.
 /// Used for version history, rollback, and compliance auditing.
-/// Cannot be modified or deleted by any admin.
+/// Cannot be modified or deleted by any user.
 /// </summary>
 public class SettingsAuditLog : AuditableEntity<Guid>
 {
@@ -17,9 +17,9 @@ public class SettingsAuditLog : AuditableEntity<Guid>
     public Guid? TenantId { get; set; }
 
     /// <summary>
-    /// The admin who made the change.
+    /// The user who made the change.
     /// </summary>
-    public Guid ChangedByAdminId { get; set; }
+    public Guid ChangedByUserId { get; set; }
 
     /// <summary>
     /// Type of change: "publish", "rollback", "safe-mode-on", "safe-mode-off", "draft-discard".
@@ -54,6 +54,6 @@ public class SettingsAuditLog : AuditableEntity<Guid>
     /// <summary>Navigation property to the affected tenant, or null for platform settings.</summary>
     public virtual Tenant? Tenant { get; set; }
 
-    /// <summary>Navigation property to the administrator who made the change.</summary>
-    public virtual Admin? ChangedByAdmin { get; set; }
+    /// <summary>Navigation property to the operator who made the change.</summary>
+    public virtual global::Identity.Domain.Entities.User? ChangedByUser { get; set; }
 }

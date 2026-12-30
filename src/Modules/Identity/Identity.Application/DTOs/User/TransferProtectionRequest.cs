@@ -1,0 +1,6 @@
+namespace Identity.Application.DTOs.User;
+
+/// <summary>
+/// Request to transfer IsProtected flag from the current user to another
+/// </summary>
+public sealed record TransferProtectionRequest(string TargetUserId);

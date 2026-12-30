@@ -56,7 +56,7 @@ public interface IEntityReadAuthorizer
     ///
     /// <para>
     /// Never surface this to a caller — the whole point of the flat false above is that the reasons
-    /// are indistinguishable from outside. It exists because the difference between "this admin
+    /// are indistinguishable from outside. It exists because the difference between "this user
     /// lacks a permission" and "this deployment has no checker for that entity type" is the
     /// difference between a provisioning fix and a composition bug, and an operator staring at a
     /// 404 cannot tell them apart otherwise.

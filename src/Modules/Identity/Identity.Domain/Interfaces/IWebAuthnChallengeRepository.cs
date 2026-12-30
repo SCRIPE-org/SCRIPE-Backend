@@ -9,10 +9,10 @@ namespace Identity.Domain.Interfaces;
 public interface IWebAuthnChallengeRepository : IRepository<WebAuthnChallenge, Guid>
 {
     /// <summary>
-    /// Get a valid (not expired, not used) challenge for an admin and ceremony type.
+    /// Get a valid (not expired, not used) challenge for a user and ceremony type.
     /// </summary>
     Task<WebAuthnChallenge?> GetValidChallengeAsync(
-        Guid? adminId,
+        Guid? userId,
         string ceremonyType,
         CancellationToken ct = default
     );
@@ -43,7 +43,7 @@ public interface IWebAuthnChallengeRepository : IRepository<WebAuthnChallenge, G
     Task<WebAuthnChallenge?> ConsumeAtomicallyAsync(
         string challengeBase64,
         string ceremonyType,
-        Guid? adminId,
+        Guid? userId,
         string? origin,
         string? challengeToken = null,
         CancellationToken ct = default

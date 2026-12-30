@@ -23,7 +23,7 @@ public sealed partial class BiometricSudoVerifyHandler
     : IRequestHandler<BiometricSudoVerifyCommand, Result<SudoVerifyResult>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly IWebAuthnChallengeRepository _challengeRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IWebAuthnService _webAuthnService;
@@ -39,7 +39,7 @@ public sealed partial class BiometricSudoVerifyHandler
     /// </summary>
     public BiometricSudoVerifyHandler(
         ICurrentUser currentUser,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserPasskeyRepository passkeyRepository,
         IWebAuthnChallengeRepository challengeRepository,
         IIdentityUnitOfWork unitOfWork,
         IWebAuthnService webAuthnService,
@@ -72,19 +72,19 @@ public sealed partial class BiometricSudoVerifyHandler
         CancellationToken ct
     )
     {
-        var adminId = _currentUser.Id;
-        if (!adminId.HasValue)
+        var userId = _currentUser.Id;
+        if (!userId.HasValue)
             return Error.Unauthorized(
                 ErrorCodes.Unauthorized,
                 L("auth.notAuthenticated", "Authentication required")
             );
 
-        if (!_currentUser.IsAdmin)
+        if (!_currentUser.IsOperationalUser)
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
                 L(
-                    "sudo.biometricAdminAuthRequired",
-                    "Administrator authentication is required for biometric Sudo verification."
+                    "sudo.biometricUserAuthRequired",
+                    "Operator authentication is required for biometric Sudo verification."
                 )
             );
 
@@ -93,11 +93,11 @@ public sealed partial class BiometricSudoVerifyHandler
                 ErrorCodes.ImpersonationWriteForbidden,
                 L(
                     "sudo.biometricImpersonationForbidden",
-                    "Biometric Sudo verification is forbidden while impersonating another administrator."
+                    "Biometric Sudo verification is forbidden while impersonating another operator."
                 )
             );
 
-        var lockoutResult = await _sudoService.EnsureNotLockedOutAsync(adminId.Value, ct);
+        var lockoutResult = await _sudoService.EnsureNotLockedOutAsync(userId.Value, ct);
         if (lockoutResult.IsFailure)
             return lockoutResult.Error;
 
@@ -106,7 +106,7 @@ public sealed partial class BiometricSudoVerifyHandler
             _challengeRepository,
             request.ClientDataJsonBase64,
             "sudo",
-            expectedAdminId: adminId.Value,
+            expectedUserId: userId.Value,
             challengeToken: request.ChallengeToken,
             _distributedCache,
             _cache,
@@ -150,10 +150,10 @@ public sealed partial class BiometricSudoVerifyHandler
             );
 
         var passkey = await FindOwnedPasskeyAsync(request.CredentialIdBase64, ct);
-        if (passkey is null || passkey.IsDeleted || passkey.AdminId != adminId.Value)
+        if (passkey is null || passkey.IsDeleted || passkey.UserId != userId.Value)
         {
             var failureResult = await _sudoService.RecordFailedAttemptAsync(
-                adminId.Value,
+                userId.Value,
                 "passkey",
                 ct
             );
@@ -195,7 +195,7 @@ public sealed partial class BiometricSudoVerifyHandler
                             || (
                                 passkey.UserHandle is { Length: > 0 }
                                     ? passkey.UserHandle.SequenceEqual(handle)
-                                    : handle.Length == 16 && new Guid(handle) == adminId.Value
+                                    : handle.Length == 16 && new Guid(handle) == userId.Value
                             )
                     ),
                 expectedOrigin: consumedChallenge.Origin,
@@ -208,12 +208,12 @@ public sealed partial class BiometricSudoVerifyHandler
         {
             _logger.LogWarning(
                 ex,
-                "Biometric sudo verification failed for admin {AdminId}",
-                adminId.Value
+                "Biometric sudo verification failed for user {UserId}",
+                userId.Value
             );
 
             var failureResult = await _sudoService.RecordFailedAttemptAsync(
-                adminId.Value,
+                userId.Value,
                 "passkey",
                 ct
             );
@@ -225,19 +225,19 @@ public sealed partial class BiometricSudoVerifyHandler
         passkey.LastUsedAt = DateTime.UtcNow;
         await _unitOfWork.SaveChangesAsync(ct);
 
-        await _sudoService.ResetFailedAttemptsAsync(adminId.Value, ct);
+        await _sudoService.ResetFailedAttemptsAsync(userId.Value, ct);
 
         SudoVerifyResponseDto ticket;
         try
         {
-            ticket = await _sudoService.IssueElevationTicketAsync(adminId.Value, "passkey", ct);
+            ticket = await _sudoService.IssueElevationTicketAsync(userId.Value, "passkey", ct);
         }
         catch (InvalidOperationException ex)
         {
             _logger.LogWarning(
                 ex,
-                "Biometric sudo elevation ticket issuance failed due to missing session context for admin {AdminId}",
-                adminId.Value
+                "Biometric sudo elevation ticket issuance failed due to missing session context for user {UserId}",
+                userId.Value
             );
             return Error.Unauthorized(
                 "Identity.SessionContextMissing",
@@ -253,7 +253,7 @@ public sealed partial class BiometricSudoVerifyHandler
             JsonSerializer.Serialize(
                 new
                 {
-                    AdminId = adminId.Value,
+                    UserId = userId.Value,
                     PasskeyId = passkey.Id,
                     DeviceName = passkey.DeviceName,
                     ExpiresAt = ticket.ExpiresAtUtc,
@@ -264,8 +264,8 @@ public sealed partial class BiometricSudoVerifyHandler
         );
 
         _logger.LogInformation(
-            "Biometric sudo mode verified for admin {AdminId} using passkey {PasskeyId}",
-            adminId.Value,
+            "Biometric sudo mode verified for user {UserId} using passkey {PasskeyId}",
+            userId.Value,
             passkey.Id
         );
 

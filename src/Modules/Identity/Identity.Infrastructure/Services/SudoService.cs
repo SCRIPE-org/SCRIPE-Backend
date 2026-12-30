@@ -19,7 +19,7 @@ namespace Identity.Infrastructure.Services;
 /// <summary>
 /// Cryptographic, session-bound, non-downgrading Sudo step-up elevation service.
 /// Issues HMAC-SHA256 signed tickets stored in distributed cache and strictly bound to
-/// (AdminId, SessionIdHash, MethodUsed) with mandatory anti-downgrade factor evaluation
+/// (UserId, SessionIdHash, MethodUsed) with mandatory anti-downgrade factor evaluation
 /// and distributed brute-force lockout protection.
 /// </summary>
 public sealed partial class SudoService : ISudoService
@@ -43,8 +43,8 @@ public sealed partial class SudoService : ISudoService
     private const string SudoCookieName = "scripe_sudo_token";
 
     private readonly IDistributedCache _distributedCache;
-    private readonly IAdminRepository _adminRepository;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserRepository _userRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly IWebAuthnChallengeRepository _challengeRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IPasswordHasher _passwordHasher;
@@ -61,15 +61,15 @@ public sealed partial class SudoService : ISudoService
     private readonly ILocalizer? _l;
     private readonly IAccountRevocationCache? _accountRevocationCache;
     private readonly TimeSpan _challengeTtl;
-    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> FailureLockByAdmin = new();
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> FailureLockByUser = new();
 
     /// <summary>
     /// Initializes a new instance of <see cref="SudoService"/> class.
     /// </summary>
     public SudoService(
         IDistributedCache distributedCache,
-        IAdminRepository adminRepository,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserRepository userRepository,
+        IUserPasskeyRepository passkeyRepository,
         IWebAuthnChallengeRepository challengeRepository,
         ITenantRepository tenantRepository,
         IPasswordHasher passwordHasher,
@@ -90,7 +90,7 @@ public sealed partial class SudoService : ISudoService
     )
     {
         _distributedCache = distributedCache;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _passkeyRepository = passkeyRepository;
         _challengeRepository = challengeRepository;
         _tenantRepository = tenantRepository;
@@ -131,10 +131,10 @@ public sealed partial class SudoService : ISudoService
     }
 
     /// <inheritdoc />
-    public async Task<SudoStatusDto> GetStatusAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<SudoStatusDto> GetStatusAsync(Guid userId, CancellationToken ct = default)
     {
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (IsAdminUnavailableForSudo(admin))
+        var user = await _userRepository.GetWithRolesAsync(userId, ct);
+        if (IsOperationalUserUnavailableForSudo(user))
         {
             return new SudoStatusDto(
                 IsActive: false,
@@ -147,7 +147,7 @@ public sealed partial class SudoService : ISudoService
             );
         }
 
-        var policyEval = await EvaluateFactorPolicyAsync(admin!, ct);
+        var policyEval = await EvaluateFactorPolicyAsync(user!, ct);
         var rawSessionId = ResolveCurrentSessionId();
         var sessionHash = string.IsNullOrEmpty(rawSessionId)
             ? null
@@ -165,14 +165,14 @@ public sealed partial class SudoService : ISudoService
             );
         }
 
-        var activeRecord = await GetActiveSessionRecordAsync(adminId, sessionHash, ct);
+        var activeRecord = await GetActiveSessionRecordAsync(userId, sessionHash, ct);
         if (
             activeRecord is null
-            || activeRecord.AdminId != adminId
+            || activeRecord.UserId != userId
             || !string.Equals(activeRecord.SessionHash, sessionHash, StringComparison.Ordinal)
             || activeRecord.ExpiresAtUtc <= DateTime.UtcNow
             || await IsSessionOrAccountRevokedAsync(
-                adminId,
+                userId,
                 rawSessionId!,
                 activeRecord.IssuedAtUtc,
                 ct
@@ -208,14 +208,14 @@ public sealed partial class SudoService : ISudoService
 
     /// <inheritdoc />
     public async Task<Result<SudoLockResponseDto>> LockAsync(
-        Guid adminId,
+        Guid userId,
         CancellationToken ct = default
     )
     {
         var sessionHash = ResolveCurrentSessionHash();
         if (!string.IsNullOrEmpty(sessionHash))
         {
-            var sessionKey = BuildSessionKey(adminId, sessionHash);
+            var sessionKey = BuildSessionKey(userId, sessionHash);
             var existingJti = await _distributedCache.GetStringAsync(sessionKey, ct);
             await _distributedCache.RemoveAsync(sessionKey, ct);
 
@@ -227,7 +227,7 @@ public sealed partial class SudoService : ISudoService
 
         await _auditService.LogSecurityEventAsync(
             "SudoLocked",
-            $"AdminId={adminId}; SessionBound=true",
+            $"UserId={userId}; SessionBound=true",
             ct
         );
 
@@ -236,30 +236,30 @@ public sealed partial class SudoService : ISudoService
 
     /// <inheritdoc />
     public async Task<Result> CanRemovePasskeyAsync(
-        Guid adminId,
+        Guid userId,
         Guid passkeyIdToRemove,
         CancellationToken ct = default
     )
     {
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (admin is null || admin.IsDeleted)
+        var user = await _userRepository.GetWithRolesAsync(userId, ct);
+        if (user is null || user.IsDeleted)
         {
             return Error.NotFound(
                 ErrorCodes.NotFound,
-                IdentityLocalizationFallback.NotFound(_l, "admin", "Administrator not found.")
+                IdentityLocalizationFallback.NotFound(_l, "user", "Operator not found.")
             );
         }
 
-        var passkeys = await _passkeyRepository.GetByAdminIdAsync(adminId, ct);
+        var passkeys = await _passkeyRepository.GetByUserIdAsync(userId, ct);
         var remainingPasskeys = passkeys.Count(p => !p.IsDeleted && p.Id != passkeyIdToRemove);
         if (remainingPasskeys > 0)
         {
             return Result.Success();
         }
 
-        var tenantRequires2Fa = await GetTenantRequires2FaAsync(admin.TenantId, ct);
-        var hasTotp = admin.IsTwoFactorEnabled && !string.IsNullOrWhiteSpace(admin.TwoFactorSecret);
-        var hasPassword = !string.IsNullOrWhiteSpace(admin.PasswordHash);
+        var tenantRequires2Fa = await GetTenantRequires2FaAsync(user.TenantId, ct);
+        var hasTotp = user.IsTwoFactorEnabled && !string.IsNullOrWhiteSpace(user.TwoFactorSecret);
+        var hasPassword = !string.IsNullOrWhiteSpace(user.PasswordHash);
 
         if ((tenantRequires2Fa || !hasPassword) && !hasTotp)
         {

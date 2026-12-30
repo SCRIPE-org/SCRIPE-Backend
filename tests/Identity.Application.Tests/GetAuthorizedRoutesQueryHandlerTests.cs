@@ -14,7 +14,7 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
         Substitute.For<IMenuItemRepository>();
     private readonly IRoleMenuItemRepository _roleMenuItemRepository =
         Substitute.For<IRoleMenuItemRepository>();
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IWorkspaceRepository _workspaceRepository =
         Substitute.For<IWorkspaceRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -35,7 +35,7 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
         _handler = new GetAuthorizedRoutesQueryHandler(
             _menuItemRepository,
             _roleMenuItemRepository,
-            _adminRepository,
+            _userRepository,
             _workspaceRepository,
             _currentUser,
             _featureChecker
@@ -43,13 +43,13 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ExcludesModuleWorkspaceRoute_WhenSuperAdminHasNoTenantContext()
+    public async Task Handle_ExcludesModuleWorkspaceRoute_WhenSuperUserHasNoTenantContext()
     {
         // Regression test: the Module-workspace exclusion used to read
-        // "if (!adminTenantId.HasValue && !isSuperAdmin)", so a SuperAdmin with no tenant
+        // "if (!userTenantId.HasValue && !isSuperUser)", so a SuperUser with no tenant
         // context still got every Module workspace's routes in the direct-navigate
         // allowlist, even though they can't reach that module without drilling into a
-        // tenant. The exclusion now applies to every no-tenant caller, SuperAdmin included.
+        // tenant. The exclusion now applies to every no-tenant caller, SuperUser included.
         const string route = "/hrms/staff";
         var workspace = new Workspace
         {
@@ -77,7 +77,7 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
         _menuItemRepository
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { menuItem });
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
@@ -87,21 +87,21 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ExcludesRoute_WhenSuperAdminHasNoTenantContext_AndItemRequiresTenantContext()
+    public async Task Handle_ExcludesRoute_WhenSuperUserHasNoTenantContext_AndItemRequiresTenantContext()
     {
         // Regression test: RequiresTenantContext/RequiresPlatformContext are now checked
-        // before the isSuperAdmin bypass in IsVisible, so a SuperAdmin with no tenant
+        // before the isSuperUser bypass in IsVisible, so a SuperUser with no tenant
         // context must still lose a route whose MenuItem.RequiresTenantContext=true.
-        // Uses an Admin-type workspace (not Module) so the workspace-type filter can't
+        // Uses an User-type workspace (not Module) so the workspace-type filter can't
         // account for the exclusion -- only the IsVisible ordering can.
         const string route = "/catalog/items";
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Admin",
-            NameAr = "Admin",
-            Type = WorkspaceType.Admin,
+            Key = "user",
+            NameEn = "User",
+            NameAr = "User",
+            Type = WorkspaceType.User,
             ContextScope = WorkspaceContextScope.Both,
             SortOrder = 0,
         };
@@ -122,7 +122,7 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
         _menuItemRepository
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { menuItem });
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
@@ -140,10 +140,10 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Admin",
-            NameAr = "Admin",
-            Type = WorkspaceType.Admin,
+            Key = "user",
+            NameEn = "User",
+            NameAr = "User",
+            Type = WorkspaceType.User,
             ContextScope = WorkspaceContextScope.Both,
             SortOrder = 0,
         };
@@ -165,7 +165,7 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
         _menuItemRepository
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { menuItem });
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _currentUser.Permissions.Returns(new[] { "tenants.view_self" });
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.ContextTenantId.Returns((Guid?)null);
@@ -185,10 +185,10 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Admin",
-            NameAr = "Admin",
-            Type = WorkspaceType.Admin,
+            Key = "user",
+            NameEn = "User",
+            NameAr = "User",
+            Type = WorkspaceType.User,
             ContextScope = WorkspaceContextScope.Both,
             SortOrder = 0,
         };
@@ -210,7 +210,7 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
         _menuItemRepository
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { menuItem });
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _currentUser.Permissions.Returns(new[] { "tenants.view" });
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.ContextTenantId.Returns((Guid?)null);
@@ -231,10 +231,10 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Admin",
-            NameAr = "Admin",
-            Type = WorkspaceType.Admin,
+            Key = "user",
+            NameEn = "User",
+            NameAr = "User",
+            Type = WorkspaceType.User,
             ContextScope = WorkspaceContextScope.Both,
             SortOrder = 0,
         };
@@ -255,7 +255,7 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
         _menuItemRepository
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { menuItem });
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _currentUser.Permissions.Returns(new[] { "tenants.view_self" });
 
         var result = await _handler.Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);
@@ -272,10 +272,10 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
         var workspace = new Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Admin",
-            NameAr = "Admin",
-            Type = WorkspaceType.Admin,
+            Key = "user",
+            NameEn = "User",
+            NameAr = "User",
+            Type = WorkspaceType.User,
             ContextScope = WorkspaceContextScope.Both,
             SortOrder = 0,
         };
@@ -296,7 +296,7 @@ public sealed class GetAuthorizedRoutesQueryHandlerTests
         _menuItemRepository
             .GetAllActiveAsync(Arg.Any<CancellationToken>())
             .Returns(new List<MenuItem> { menuItem });
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         _currentUser.Permissions.Returns(new[] { "analytics.view" }); // Lacks reports.view
 
         var result = await _handler.Handle(new GetAuthorizedRoutesQuery(), CancellationToken.None);

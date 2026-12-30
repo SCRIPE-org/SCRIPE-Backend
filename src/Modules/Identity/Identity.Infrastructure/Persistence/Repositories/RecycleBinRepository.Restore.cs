@@ -28,14 +28,14 @@ public partial class RecycleBinRepository
     }
 
     /// <inheritdoc />
-    public async Task<Admin?> RestoreAdminAsync(
+    public async Task<global::Identity.Domain.Entities.User?> RestoreUserAsync(
         Guid id,
         Guid? tenantId = null,
         CancellationToken ct = default
     )
     {
         var entity = await _context
-            .Admins.IgnoreQueryFilters()
+            .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 a =>
                     a.Id == id
@@ -114,7 +114,7 @@ public partial class RecycleBinRepository
     /// <inheritdoc />
     public async Task<UserGroup?> RestoreUserGroupAsync(
         Guid id,
-        bool restoreAdmins = false,
+        bool restoreUsers = false,
         Guid? tenantId = null,
         CancellationToken ct = default
     )
@@ -144,7 +144,7 @@ public partial class RecycleBinRepository
                 var maxTime = groupDeletedAt.AddSeconds(5);
 
                 await _context
-                    .AdminUserGroups.Where(aug =>
+                    .UserGroupMemberships.Where(aug =>
                         aug.UserGroupId == id
                         && aug.IsDeleted
                         && aug.DeletedAt >= minTime
@@ -160,20 +160,20 @@ public partial class RecycleBinRepository
                     );
             }
 
-            if (restoreAdmins)
+            if (restoreUsers)
             {
-                var adminIdsInGroup = await _context
-                    .AdminUserGroups.Where(aug => aug.UserGroupId == id)
-                    .Select(aug => aug.AdminId)
+                var userIdsInGroup = await _context
+                    .UserGroupMemberships.Where(aug => aug.UserGroupId == id)
+                    .Select(aug => aug.UserId)
                     .ToListAsync(ct);
 
-                if (adminIdsInGroup.Count > 0)
+                if (userIdsInGroup.Count > 0)
                 {
                     await _context
-                        .Admins.IgnoreQueryFilters()
+                        .Users.IgnoreQueryFilters()
                         .Where(a =>
                             a.IsDeleted
-                            && adminIdsInGroup.Contains(a.Id)
+                            && userIdsInGroup.Contains(a.Id)
                             && (!tenantId.HasValue || a.TenantId == tenantId.Value)
                         )
                         .ExecuteUpdateAsync(

@@ -78,7 +78,7 @@ public sealed class GetTenantChildrenQueryHandler
         // The endpoint grants tenants.view_subTenants. Enforce that same permission's
         // tenant scope here; tenants.view may have a different override and must not
         // broaden or silently narrow this request. CanAccessTenant also prevents a
-        // tenantless, non-protected admin from treating a null scope as global access.
+        // tenantless, non-protected user from treating a null scope as global access.
         if (
             !_currentUser.HasPermission("tenants.view_subTenants")
             || !_currentUser.CanAccessTenant(parentId)

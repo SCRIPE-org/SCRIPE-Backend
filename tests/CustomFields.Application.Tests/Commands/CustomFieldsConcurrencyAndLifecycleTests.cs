@@ -32,7 +32,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
     private static SqlServerCustomFieldsDbContext CreateSqliteContext(
         SqliteConnection connection,
         Guid? tenantId,
-        bool isSuperAdmin = false
+        bool isSuperUser = false
     )
     {
         var options = new DbContextOptionsBuilder<SqlServerCustomFieldsDbContext>()
@@ -42,7 +42,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId ?? Guid.Empty);
-        currentUser.IsSuperAdmin.Returns(isSuperAdmin);
+        currentUser.IsSuperUser.Returns(isSuperUser);
         currentUser.Id.Returns(Guid.NewGuid());
 
         return new SqlServerCustomFieldsDbContext(options, new DatabaseOptions(), currentUser);
@@ -60,7 +60,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         {
             Id = fieldId,
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "tier",
             LabelEn = "Updated Tier",
             ValueType = CustomFieldValueType.Select,
@@ -71,7 +71,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         {
             Id = fieldId,
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             StableKey = "tier",
             LabelEn = "Old Tier",
             Status = FieldDefinitionStatus.Published,
@@ -103,7 +103,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         var fieldOptions = Substitute.For<IFieldOptionRepository>();
         var uow = Substitute.For<ICustomFieldsUnitOfWork>();
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSuperAdmin.Returns(true);
+        currentUser.IsSuperUser.Returns(true);
 
         customFields.GetAllLiveIgnoringTenantAsync(Arg.Any<CancellationToken>()).Returns([source]);
         fieldDefinitions
@@ -179,7 +179,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = defId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "badge",
                     LabelEn = "Badge",
                     Status = FieldDefinitionStatus.Published,
@@ -255,7 +255,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "vip",
                     LabelEn = "VIP",
                     ValueType = CustomFieldValueType.Text,
@@ -266,7 +266,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "vip",
                     LabelEn = "VIP",
                     Status = FieldDefinitionStatus.Published,
@@ -289,8 +289,8 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
 
         // Simulate interleaved pre-save reads: Draft creation reads twin while Rule creation
         // commits first and bumps FieldDefinition.ConcurrencyStamp.
-        await using var draftDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true);
-        await using var ruleDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true);
+        await using var draftDb = CreateSqliteContext(connection, tenantId, isSuperUser: true);
+        await using var ruleDb = CreateSqliteContext(connection, tenantId, isSuperUser: true);
 
         var draftTwinRepo = new FieldDefinitionRepository(draftDb);
         var ruleTwinRepo = new FieldDefinitionRepository(ruleDb);
@@ -359,7 +359,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         {
             Id = fieldId,
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "tier",
             LabelEn = "Tier",
             ValueType = CustomFieldValueType.Text,
@@ -369,7 +369,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         {
             Id = twinId,
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             StableKey = "tier",
             LabelEn = "Tier",
             Status = FieldDefinitionStatus.Published,
@@ -423,7 +423,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         var currentUser = Substitute.For<ICurrentUser>();
         var clock = Substitute.For<IDateTimeProvider>();
 
-        currentUser.IsSuperAdmin.Returns(true);
+        currentUser.IsSuperUser.Returns(true);
         currentUser.TenantId.Returns((Guid?)null);
         currentUser.ClaimTenantId.Returns((Guid?)null);
         enc.TryDecrypt("enc").Returns(fieldId);
@@ -502,7 +502,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "dob",
                     LabelEn = "DOB",
                     ValueType = CustomFieldValueType.Date,
@@ -513,7 +513,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "dob",
                     LabelEn = "DOB",
                     Status = FieldDefinitionStatus.Published,
@@ -536,7 +536,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                     Id = legacyUnchangedId,
                     TenantId = tenantId,
                     CustomFieldId = fieldId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     ValueDate = originalDate,
                 },
@@ -545,7 +545,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                     Id = legacyConcurrentId,
                     TenantId = tenantId,
                     CustomFieldId = fieldId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     ValueDate = concurrentNewDate,
                 }
@@ -555,7 +555,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = typedUnchangedId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     FieldDefinitionId = fieldId,
                     FieldVersionId = versionId,
@@ -566,7 +566,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = typedConcurrentId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     FieldDefinitionId = fieldId,
                     FieldVersionId = versionId,
@@ -580,7 +580,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         // Batch read had seen originalDate on all 4 rows; meanwhile concurrent rows moved to
         // concurrentNewDate before StampDateOnlyConditionallyAsync executes.
         await using (
-            var worker = CreateSqliteContext(connection, tenantId: null, isSuperAdmin: true)
+            var worker = CreateSqliteContext(connection, tenantId: null, isSuperUser: true)
         )
         {
             var cfvRepo = new CustomFieldValueRepository(worker);
@@ -670,7 +670,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         }
 
         await using (
-            var worker = CreateSqliteContext(connection, tenantId: null, isSuperAdmin: true)
+            var worker = CreateSqliteContext(connection, tenantId: null, isSuperUser: true)
         )
         {
             var repo = new FieldValueSnapshotRepository(worker);
@@ -709,7 +709,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "score",
                     LabelEn = "Score",
                     ValueType = CustomFieldValueType.Text,
@@ -720,7 +720,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "score",
                     LabelEn = "Score",
                     Status = FieldDefinitionStatus.Published,
@@ -744,8 +744,8 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
 
         // Rollback pre-scan reads twin & version stamp S1; concurrent forward conversion rotates
         // twin/version stamps to S2 first; Rollback save with S1 must fail concurrency check.
-        await using var rollbackDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true);
-        await using var forwardDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true);
+        await using var rollbackDb = CreateSqliteContext(connection, tenantId, isSuperUser: true);
+        await using var forwardDb = CreateSqliteContext(connection, tenantId, isSuperUser: true);
 
         var rbVerRepo = new FieldVersionRepository(rollbackDb);
         var fwVerRepo = new FieldVersionRepository(forwardDb);
@@ -793,7 +793,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "rating",
                     LabelEn = "Rating",
                     ValueType = CustomFieldValueType.Number,
@@ -804,7 +804,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "rating",
                     LabelEn = "Rating",
                     Status = FieldDefinitionStatus.Published,
@@ -828,7 +828,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = valueId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     FieldDefinitionId = fieldId,
                     FieldVersionId = versionId,
@@ -851,10 +851,10 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
             await seed.SaveChangesAsync();
         }
 
-        await using (var runDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true))
+        await using (var runDb = CreateSqliteContext(connection, tenantId, isSuperUser: true))
         {
             var currentUser = Substitute.For<ICurrentUser>();
-            currentUser.IsSuperAdmin.Returns(true);
+            currentUser.IsSuperUser.Returns(true);
             currentUser.TenantId.Returns(tenantId);
             var enc = Substitute.For<IIdEncryptionService>();
             enc.TryDecrypt("enc-rating").Returns(fieldId);
@@ -1009,7 +1009,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "badge",
                     LabelEn = "Badge",
                     ValueType = CustomFieldValueType.Number,
@@ -1020,7 +1020,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "badge",
                     LabelEn = "Badge",
                     Status = FieldDefinitionStatus.Draft,
@@ -1044,7 +1044,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = valueId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     FieldDefinitionId = fieldId,
                     FieldVersionId = draftVersionId,
@@ -1055,7 +1055,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         }
 
         Guid initialRunId;
-        await using (var initialDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true))
+        await using (var initialDb = CreateSqliteContext(connection, tenantId, isSuperUser: true))
         {
             var initialHandler = BuildChangeHandler(initialDb, tenantId, fieldId, t0);
             var initialChange = await initialHandler.Handle(
@@ -1066,11 +1066,11 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
             initialRunId = initialChange.Value.JobRunId;
         }
 
-        await using (var rollbackDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true))
-        await using (var forwardDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true))
+        await using (var rollbackDb = CreateSqliteContext(connection, tenantId, isSuperUser: true))
+        await using (var forwardDb = CreateSqliteContext(connection, tenantId, isSuperUser: true))
         {
             var currentUser = Substitute.For<ICurrentUser>();
-            currentUser.IsSuperAdmin.Returns(true);
+            currentUser.IsSuperUser.Returns(true);
             currentUser.TenantId.Returns(tenantId);
             var clock = Substitute.For<IDateTimeProvider>();
             clock.UtcNow.Returns(t0.AddSeconds(1));
@@ -1161,7 +1161,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
     )
     {
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.IsSuperAdmin.Returns(true);
+        currentUser.IsSuperUser.Returns(true);
         currentUser.TenantId.Returns(tenantId);
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-badge").Returns(fieldId);
@@ -1205,7 +1205,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "badge",
                     LabelEn = "Badge",
                     ValueType = CustomFieldValueType.Number,
@@ -1216,7 +1216,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "badge",
                     LabelEn = "Badge",
                     Status = FieldDefinitionStatus.Published,
@@ -1240,7 +1240,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = valueId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     FieldDefinitionId = fieldId,
                     FieldVersionId = versionId,
@@ -1264,10 +1264,10 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         }
 
         Guid newRunId;
-        await using (var runDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true))
+        await using (var runDb = CreateSqliteContext(connection, tenantId, isSuperUser: true))
         {
             var currentUser = Substitute.For<ICurrentUser>();
-            currentUser.IsSuperAdmin.Returns(true);
+            currentUser.IsSuperUser.Returns(true);
             currentUser.TenantId.Returns(tenantId);
             var enc = Substitute.For<IIdEncryptionService>();
             enc.TryDecrypt("enc-badge").Returns(fieldId);
@@ -1340,7 +1340,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = platformTwinId,
                     TenantId = null,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "badge",
                     LabelEn = "Platform Badge",
                     Status = FieldDefinitionStatus.Published,
@@ -1352,7 +1352,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = tenantFieldId,
                     TenantId = tenantId,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "badge",
                     LabelEn = "Tenant Badge",
                     ValueType = CustomFieldValueType.Number,
@@ -1361,7 +1361,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
             await seed.SaveChangesAsync();
         }
 
-        await using (var tenantDb = CreateSqliteContext(connection, tenantId, isSuperAdmin: true))
+        await using (var tenantDb = CreateSqliteContext(connection, tenantId, isSuperUser: true))
         {
             var handler = BuildChangeHandler(tenantDb, tenantId, tenantFieldId, t0);
             var res = await handler.Handle(
@@ -1402,7 +1402,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantA,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     Key = "badge",
                     LabelEn = "Badge",
                     ValueType = CustomFieldValueType.Number,
@@ -1413,7 +1413,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = fieldId,
                     TenantId = tenantA,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     StableKey = "badge",
                     LabelEn = "Badge",
                     Status = FieldDefinitionStatus.Published,
@@ -1437,7 +1437,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 {
                     Id = valueId,
                     TenantId = tenantA,
-                    EntityTypeKey = "party.person",
+                    EntityTypeKey = "contacts.person",
                     OwnerEntityId = Guid.NewGuid(),
                     FieldDefinitionId = fieldId,
                     FieldVersionId = versionId,
@@ -1448,7 +1448,7 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
         }
 
         Guid runA;
-        await using (var dbA = CreateSqliteContext(connection, tenantA, isSuperAdmin: true))
+        await using (var dbA = CreateSqliteContext(connection, tenantA, isSuperUser: true))
         {
             var change = await BuildChangeHandler(dbA, tenantA, fieldId, t0)
                 .Handle(
@@ -1459,11 +1459,11 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
             runA = change.Value.JobRunId;
         }
 
-        // Cross-tenant admin (Tenant B) must be refused without touching Tenant A data.
-        await using (var dbB = CreateSqliteContext(connection, tenantB, isSuperAdmin: true))
+        // Cross-tenant user (Tenant B) must be refused without touching Tenant A data.
+        await using (var dbB = CreateSqliteContext(connection, tenantB, isSuperUser: true))
         {
             var userB = Substitute.For<ICurrentUser>();
-            userB.IsSuperAdmin.Returns(true);
+            userB.IsSuperUser.Returns(true);
             userB.TenantId.Returns(tenantB);
             var rbB = BuildRollbackHandler(dbB, userB, t0);
             var deniedB = await rbB.Handle(
@@ -1474,14 +1474,14 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
             deniedB.Error.Code.Should().Be(ErrorCodes.NotFound);
         }
 
-        // Platform admin (TenantId == null) must NOT silently bypass Tenant A ownership either.
+        // Platform user (TenantId == null) must NOT silently bypass Tenant A ownership either.
         await using (
-            var dbPlat = CreateSqliteContext(connection, tenantId: null, isSuperAdmin: true)
+            var dbPlat = CreateSqliteContext(connection, tenantId: null, isSuperUser: true)
         )
         {
             var userPlat = Substitute.For<ICurrentUser>();
-            userPlat.IsSuperAdmin.Returns(true);
-            userPlat.IsSystemProtectedAdmin.Returns(true);
+            userPlat.IsSuperUser.Returns(true);
+            userPlat.IsSystemProtectedUser.Returns(true);
             userPlat.TenantId.Returns((Guid?)null);
             userPlat.ClaimTenantId.Returns((Guid?)null);
             var rbPlat = BuildRollbackHandler(dbPlat, userPlat, t0);
@@ -1505,10 +1505,10 @@ public sealed class CustomFieldsConcurrencyAndLifecycleTests
                 .Be(42m);
         }
 
-        await using (var dbAOwner = CreateSqliteContext(connection, tenantA, isSuperAdmin: true))
+        await using (var dbAOwner = CreateSqliteContext(connection, tenantA, isSuperUser: true))
         {
             var userA = Substitute.For<ICurrentUser>();
-            userA.IsSuperAdmin.Returns(true);
+            userA.IsSuperUser.Returns(true);
             userA.TenantId.Returns(tenantA);
             var ok = await BuildRollbackHandler(dbAOwner, userA, t0)
                 .Handle(new RollbackFieldTypeChangeCommand(runA), CancellationToken.None);

@@ -52,7 +52,7 @@ public sealed partial class OtpService : IOtpService
     /// <inheritdoc />
     public async Task<string> GenerateOtpAsync(
         Guid? customerAccountId,
-        Guid? adminId,
+        Guid? userId,
         string email,
         string? phoneNumber,
         OtpPurpose purpose,
@@ -61,7 +61,7 @@ public sealed partial class OtpService : IOtpService
         (
             await GenerateOtpWithMetadataAsync(
                 customerAccountId,
-                adminId,
+                userId,
                 email,
                 phoneNumber,
                 purpose,
@@ -72,7 +72,7 @@ public sealed partial class OtpService : IOtpService
     /// <inheritdoc />
     public async Task<OtpIssueResult> GenerateOtpWithMetadataAsync(
         Guid? customerAccountId,
-        Guid? adminId,
+        Guid? userId,
         string email,
         string? phoneNumber,
         OtpPurpose purpose,
@@ -92,7 +92,7 @@ public sealed partial class OtpService : IOtpService
         {
             Id = Guid.NewGuid(),
             CustomerAccountId = customerAccountId,
-            AdminId = adminId,
+            UserId = userId,
             Email = email,
             Code = string.Empty,
             Purpose = (int)purpose,

@@ -31,7 +31,7 @@ public class PluginWebhookController(
 {
     /// <summary>Subscribe a Tier 2 plugin to a platform event. Tenant resolved from JWT.</summary>
     [HttpPost("subscribe")]
-    [UserOnly]
+    [PluginTokenOnly]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -73,7 +73,7 @@ public class PluginWebhookController(
 
     /// <summary>Unsubscribe a Tier 2 plugin from a platform event. Tenant resolved from JWT.</summary>
     [HttpDelete("{subscriptionId}")]
-    [UserOnly]
+    [PluginTokenOnly]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

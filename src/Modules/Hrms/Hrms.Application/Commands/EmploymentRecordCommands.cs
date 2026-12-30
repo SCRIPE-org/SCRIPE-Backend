@@ -46,7 +46,7 @@ public sealed record UpdateEmploymentRecordCommand(
     /// <see cref="EndDate"/> is nullable and assigned
     /// unconditionally by <c>UpdateEmploymentRecordCommandHandler</c> (no <c>!= null</c>
     /// guard), so a restricted caller can still send <c>null</c> to silently clear it.
-    /// Accepted product-wide trade-off, same as <c>UpdateAdminCommandHandler</c>'s own
+    /// Accepted product-wide trade-off, same as <c>UpdateUserCommandHandler</c>'s own
     /// patch-safe fields.
     /// </summary>
     public string RestrictableResource => "employment-records";

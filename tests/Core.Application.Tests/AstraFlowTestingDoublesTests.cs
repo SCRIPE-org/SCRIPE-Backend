@@ -202,7 +202,7 @@ public sealed class AstraFlowTestingDoublesTests
             .GetByIdAsync(reservation.ResourceId, Arg.Any<CancellationToken>())
             .Returns(resource);
 
-        var partyReader = Substitute.For<IPartyReader>();
+        var contactReader = Substitute.For<IContactReader>();
         var emailSender = Substitute.For<IEmailSender>();
 
         var currentUser = Substitute.For<ICurrentUser>();
@@ -229,7 +229,7 @@ public sealed class AstraFlowTestingDoublesTests
             reservationRepo,
             resourceRepo,
             scopeGuard,
-            partyReader,
+            contactReader,
             emailSender,
             currentUser,
             idEncryption,
@@ -264,7 +264,7 @@ public sealed class AstraFlowTestingDoublesTests
             .GetByIdAsync(reservationId, Arg.Any<CancellationToken>())
             .Returns((Reservation?)null);
 
-        var partyReader = Substitute.For<IPartyReader>();
+        var contactReader = Substitute.For<IContactReader>();
         var emailSender = Substitute.For<IEmailSender>();
 
         var currentUser = Substitute.For<ICurrentUser>();
@@ -290,7 +290,7 @@ public sealed class AstraFlowTestingDoublesTests
             reservationRepo,
             resourceRepo,
             scopeGuard,
-            partyReader,
+            contactReader,
             emailSender,
             currentUser,
             idEncryption,
@@ -370,7 +370,7 @@ public sealed class AstraFlowTestingDoublesTests
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var dataScope = Substitute.For<IDataScopeService>();
         var audit = Substitute.For<IAuditService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var localizer = Substitute.For<ILocalizer>();
 
         var handler = new UpdateTenantPermissionsCommandHandler(

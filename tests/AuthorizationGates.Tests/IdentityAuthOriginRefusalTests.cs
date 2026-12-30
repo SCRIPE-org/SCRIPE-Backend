@@ -13,8 +13,8 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Hosting;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.Admin;
 using CustomerAccountEntity = Identity.Domain.Entities.CustomerAccount;
+using DomainUser = Identity.Domain.Entities.User;
 using MsOptions = Microsoft.Extensions.Options.Options;
 using TenantEntity = Identity.Domain.Entities.Tenant;
 
@@ -29,8 +29,8 @@ public sealed class IdentityAuthOriginRefusalTests
 {
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid TenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
-    private static readonly Guid UserAId = Guid.Parse("33333333-3333-3333-3333-333333333333");
-    private static readonly Guid AdminAId = Guid.Parse("44444444-4444-4444-4444-444444444444");
+    private static readonly Guid CustomerAccountAId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+    private static readonly Guid UserAId = Guid.Parse("44444444-4444-4444-4444-444444444444");
 
     private readonly PassthroughLocalizer _l = new();
 
@@ -56,7 +56,7 @@ public sealed class IdentityAuthOriginRefusalTests
     }
 
     [Fact]
-    public async Task UserLogin_RefusesConsumerLoginFromAdminPortalOrLookalikeOrigin_WhilePermittingOwnTenant()
+    public async Task UserLogin_RefusesConsumerLoginFromUserPortalOrLookalikeOrigin_WhilePermittingOwnTenant()
     {
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify("Pass#1234", "user-hash").Returns(true);
@@ -66,7 +66,7 @@ public sealed class IdentityAuthOriginRefusalTests
 
         var user = new CustomerAccountEntity
         {
-            Id = UserAId,
+            Id = CustomerAccountAId,
             TenantId = TenantA,
             Username = "member.ahly",
             Email = "member@ahly.test",
@@ -111,7 +111,7 @@ public sealed class IdentityAuthOriginRefusalTests
             authOriginPolicyEvaluator: CreateProductionEvaluator()
         );
 
-        var adminPortalRefusal = await handler.Handle(
+        var userPortalRefusal = await handler.Handle(
             new CustomerAccountLoginCommand(
                 "member.ahly",
                 "Pass#1234",
@@ -121,8 +121,8 @@ public sealed class IdentityAuthOriginRefusalTests
             ),
             CancellationToken.None
         );
-        adminPortalRefusal.IsFailure.Should().BeTrue();
-        adminPortalRefusal.Error.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
+        userPortalRefusal.IsFailure.Should().BeTrue();
+        userPortalRefusal.Error.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
 
         var lookalikeRefusal = await handler.Handle(
             new CustomerAccountLoginCommand(
@@ -164,13 +164,13 @@ public sealed class IdentityAuthOriginRefusalTests
     }
 
     [Fact]
-    public async Task RefreshToken_RefusesAdminTokenOnUserPortalEndpoint_AndEnforcesOriginPolicy()
+    public async Task RefreshToken_RefusesUserTokenOnUserPortalEndpoint_AndEnforcesOriginPolicy()
     {
-        var admin = new AdminEntity
+        var operationalUser = new DomainUser
         {
-            Id = AdminAId,
+            Id = UserAId,
             TenantId = TenantA,
-            Username = "ahly.admin",
+            Username = "ahly.user",
             Email = "admin@ahly.test",
             IsActive = true,
             IsAccountActivated = true,
@@ -185,14 +185,14 @@ public sealed class IdentityAuthOriginRefusalTests
 
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         refreshRepo
-            .GetByTokenAsync("rt-admin", Arg.Any<CancellationToken>())
+            .GetByTokenAsync("rt-user", Arg.Any<CancellationToken>())
             .Returns(
                 new RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = AdminAId,
+                    UserId = UserAId,
                     TenantId = TenantA,
-                    Token = "rt-admin",
+                    Token = "rt-user",
                     CreatedAt = DateTime.UtcNow.AddMinutes(-5),
                     ExpiresAt = DateTime.UtcNow.AddHours(1),
                 }
@@ -203,17 +203,17 @@ public sealed class IdentityAuthOriginRefusalTests
             .IsTokenRevokedAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(false);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetWithRolesAsync(AdminAId, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(UserAId, Arg.Any<CancellationToken>()).Returns(operationalUser);
 
         var handler = new RefreshTokenCommandHandler(
             refreshRepo,
-            adminRepo,
+            userRepo,
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IJwtService>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserSecurityService>(),
+            Substitute.For<IUserPermissionCache>(),
             revCache,
             Substitute.For<ISubscriptionStatusProvider>(),
             _l,
@@ -223,7 +223,7 @@ public sealed class IdentityAuthOriginRefusalTests
 
         var crossPortal = await handler.Handle(
             new RefreshTokenCommand(
-                "rt-admin",
+                "rt-user",
                 "Web",
                 "127.0.0.1",
                 RequestOrigin: "https://auth.scripe.org",
@@ -236,11 +236,11 @@ public sealed class IdentityAuthOriginRefusalTests
 
         var nonDefaultPort = await handler.Handle(
             new RefreshTokenCommand(
-                "rt-admin",
+                "rt-user",
                 "Web",
                 "127.0.0.1",
                 RequestOrigin: "https://auth.scripe.org:8443",
-                ExpectedPrincipalType: "admin"
+                ExpectedPrincipalType: "user"
             ),
             CancellationToken.None
         );

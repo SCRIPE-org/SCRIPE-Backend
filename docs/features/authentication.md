@@ -1,12 +1,12 @@
-﻿# Authentication & Session Management
+﻿# Operational User Authentication & Session Management
 
-> Admin login, HS256 JWT tokens, HttpOnly refresh cookie rotation, ordered security walls, and fail-closed revocation.
+> Operational User login, HS256 JWT tokens, HttpOnly refresh cookie rotation, ordered security walls, and fail-closed revocation.
 
 ---
 
 ## Overview
 
-The authentication pipeline validates admin credentials via `$s2$` SHA-256 Base64 pre-hashed BCrypt (work factor 12), issues lean HMAC-SHA256 JWT access tokens paired with dynamically named `BrandingSettings` `HttpOnly` refresh cookies (`{CookiePrefix}_refresh_token`), enforces `HybridMfaPolicy` and ordered post-login walls (`MustChangePassword` -> `RequireMfaEnrollment`), and enforces instant fail-closed revocation (`scripe_iat_ms` +5ms cutoff & Redis JTI denylist). All authentication events are audit-logged.
+The authentication pipeline validates operational User credentials via `$s2$` SHA-256 Base64 pre-hashed BCrypt (work factor 12), issues lean HMAC-SHA256 JWT access tokens paired with dynamically named `BrandingSettings` `HttpOnly` refresh cookies (`{CookiePrefix}_refresh_token`), enforces `HybridMfaPolicy` and ordered post-login walls (`MustChangePassword` -> `RequireMfaEnrollment`), and enforces instant fail-closed revocation (`scripe_iat_ms` +5ms cutoff & Redis JTI denylist). All authentication events are audit-logged.
 
 ---
 
@@ -17,12 +17,12 @@ sequenceDiagram
     participant Client as React 19 + TanStack Router (useAppStore)
     participant CookieMW as CookieAuthMiddleware
     participant JwtEvents as OnTokenValidated / Pipeline
-    participant Controller as AdminAuthController
+    participant Controller as UserAuthController
     participant Issuer as ISessionIssuerService
     participant Crypto as PasswordHasher / OtpService
     participant Revocation as IAccountRevocationCache
 
-    Client->>Controller: POST /api/v1/auth/admin/login
+    Client->>Controller: POST /api/v1/auth/user/login
     Controller->>Crypto: Verify $s2$ + Check LoginLockoutThreshold (5 / 15m)
     alt HybridMfaPolicy Requires Second Factor
         Issuer-->>Client: { requires2FA: true, twoFactorPendingToken (5m) }
@@ -39,26 +39,26 @@ sequenceDiagram
 
 ---
 
-## API Endpoints (`/api/v1/auth/admin`)
+## API Endpoints (`/api/v1/auth/user`)
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
-| `POST` | `/api/v1/auth/admin/login` | ❌ | Admin login (`tenantId` decrypted fail-closed `422`, or workspace discovery) |
-| `POST` | `/api/v1/auth/admin/discover-workspaces` | ❌ | Discover candidate workspaces by email (`.IgnoreQueryFilters()` with active/deleted guards) |
-| `POST` | `/api/v1/auth/admin/refresh` | ❌ | Rotate HttpOnly `{CookiePrefix}_refresh_token` / body token (capped by `AbsoluteExpiresAt`) |
-| `POST` | `/api/v1/auth/admin/logout` | ❌ | `[AllowAnonymous]` Revoke refresh token & evict session cookies (`204 No Content`) |
-| `GET` | `/api/v1/auth/admin/principal` | ✅ | Get current authenticated admin profile & live RBAC/ABAC state |
-| `GET` | `/api/v1/auth/admin/password-policy` | ❌ | `[AllowAnonymous]` Retrieve tenant-aware password complexity requirements |
-| `POST` | `/api/v1/auth/admin/request-password-reset` | ❌ | Uniform `202 Accepted` OTP or magic-link challenge (`password-reset` limiter: `5/15m`) |
-| `POST` | `/api/v1/auth/admin/verify-reset-otp` | ❌ | Validate OTP/magic link & issue single-use `ResetGrantToken` (does not consume OTP) |
-| `POST` | `/api/v1/auth/admin/reset-password` | ❌ | Mutate `$s2$` hash via `ResetGrantToken`, revoke all sessions, return `204 No Content` (no auto-login) |
-| `POST` | `/api/v1/auth/admin/force-change-password` | ✅ | Clear mandatory password rotation (`mcp=true`) and reissue rotated `TokenResponse` |
-| `POST` | `/api/v1/auth/admin/impersonate/{id}` | ✅ + Sudo | Start SuperAdmin impersonation (`8h` hard non-extendable cap) |
-| `POST` | `/api/v1/auth/admin/stop-impersonation` | ❌ / Cookie | Validate original & target revocation before restoring `TokenResponse` |
-| `GET` | `/api/v1/auth/admin/sessions` | ✅ | List active sessions (`DeviceInfo`, `IpAddress`, `ExpiresAt`, `AbsoluteExpiresAt`) |
-| `DELETE` | `/api/v1/auth/admin/sessions/{tokenId}` | ✅ | Revoke specific session by encrypted ID |
-| `POST` | `/api/v1/auth/admin/sessions/revoke-all` | ✅ | Revoke all other active sessions (`scripe_iat_ms` cutoff + refresh family revoke) |
-| `GET` | `/api/v1/auth/admin/security-log` | ✅ | Personal security activity log |
+| `POST` | `/api/v1/auth/user/login` | ❌ | Operational User login (`tenantId` decrypted fail-closed `422`, or workspace discovery) |
+| `POST` | `/api/v1/auth/user/discover-workspaces` | ❌ | Discover candidate workspaces by email (`.IgnoreQueryFilters()` with active/deleted guards) |
+| `POST` | `/api/v1/auth/user/refresh` | ❌ | Rotate HttpOnly `{CookiePrefix}_refresh_token` / body token (capped by `AbsoluteExpiresAt`) |
+| `POST` | `/api/v1/auth/user/logout` | ❌ | `[AllowAnonymous]` Revoke refresh token & evict session cookies (`204 No Content`) |
+| `GET` | `/api/v1/auth/user/principal` | ✅ | Get current authenticated User profile & live RBAC/ABAC state |
+| `GET` | `/api/v1/auth/user/password-policy` | ❌ | `[AllowAnonymous]` Retrieve tenant-aware password complexity requirements |
+| `POST` | `/api/v1/auth/user/request-password-reset` | ❌ | Uniform `202 Accepted` OTP or magic-link challenge (`password-reset` limiter: `5/15m`) |
+| `POST` | `/api/v1/auth/user/verify-reset-otp` | ❌ | Validate OTP/magic link & issue single-use `ResetGrantToken` (does not consume OTP) |
+| `POST` | `/api/v1/auth/user/reset-password` | ❌ | Mutate `$s2$` hash via `ResetGrantToken`, revoke all sessions, return `204 No Content` (no auto-login) |
+| `POST` | `/api/v1/auth/user/force-change-password` | ✅ | Clear mandatory password rotation (`mcp=true`) and reissue rotated `TokenResponse` |
+| `POST` | `/api/v1/auth/user/impersonate/{id}` | `users.impersonate` + Sudo | Start User impersonation (`8h` hard non-extendable cap) |
+| `POST` | `/api/v1/auth/user/stop-impersonation` | ❌ / Cookie | Validate original & target revocation before restoring `TokenResponse` |
+| `GET` | `/api/v1/auth/user/sessions` | ✅ | List active sessions (`DeviceInfo`, `IpAddress`, `ExpiresAt`, `AbsoluteExpiresAt`) |
+| `DELETE` | `/api/v1/auth/user/sessions/{tokenId}` | ✅ | Revoke specific session by encrypted ID |
+| `POST` | `/api/v1/auth/user/sessions/revoke-all` | ✅ | Revoke other sessions while preserving the matching current refresh token, if present |
+| `GET` | `/api/v1/auth/user/security-log` | ✅ | Personal security activity log |
 
 ---
 
@@ -66,7 +66,7 @@ sequenceDiagram
 
 ### Login & Pre-Auth Tenant Scoping
 
-1. **Controller** receives `AdminLoginRequest` (`identifier`, `password`, optional encrypted `tenantId`, `staySignedIn`, `deviceInfo`, `isPlatformAdmin`).
+1. **Controller** receives `UserLoginRequest` (`identifier`, `password`, optional encrypted `tenantId`, `staySignedIn`, `deviceInfo`, `isPlatformUser`).
 2. **Pre-auth decryption**: Non-empty `tenantId` is decrypted via `IIdEncryptionService`; malformed IDs fail closed with `422 InvalidId` (zero `Guid.TryParse` fallback).
 3. **Anonymous lookup guards**: Pre-auth `.IgnoreQueryFilters()` queries explicitly filter `!IsDeleted`, `IsActive`, tenant status, and lockout predicates.
 4. **Password & Lockout check**:
@@ -79,25 +79,25 @@ sequenceDiagram
 
 ### JWT Token Claims (`JwtService.cs`)
 
-JWTs are intentionally **lean** (HS256 signed, roles/permissions are resolved live from `IAdminPermissionCache` on every request):
+JWTs are intentionally **lean** (HS256 signed, roles/permissions are resolved live from `IUserPermissionCache` on every request):
 
 ```json
 {
   "jti": "c9f1a4d2b8e74f0192b3a4c5d6e7f809",
-  "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier": "{adminId}",
+  "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier": "{userId}",
   "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name": "{username}",
-  "admin": "true",
+  "principal_type": "user",
+  "operational_user": "true",
   "tenantId": "{tenantId}",
   "hierarchy_path": "{path}",
-  "mcp": "false",
-  "mfa_enroll": "false",
-  "imp": "{impersonatorAdminId}",
+  "imp": "{impersonatorUserId}",
   "iat": 1795435200,
   "scripe_iat_ms": 1795435200412,
   "exp": 1795437000
 }
 ```
 
+- A User token requires exactly one `principal_type="user"` and one `operational_user="true"` claim. `imp` is present only during impersonation. The issuer adds `mcp` and `mfa_enroll` only when the corresponding action is required.
 - **Default Lifetime**: `30 minutes` (`JwtOptions.ExpiryMinutes = 30`), reconciled per tenant via `SessionPolicyDto`.
 - **Revocation Validation (`OnTokenValidated`)**: Checks `IAccountRevocationCache` for both principal and impersonator (`imp`) using `scripe_iat_ms` against `revokedAt + 5ms`, plus Redis `jti` denylist and `.IgnoreQueryFilters()` live active checks.
 
@@ -115,9 +115,9 @@ JWTs are intentionally **lean** (HS256 signed, roles/permissions are resolved li
 
 ## Frontend Integration (`SCRIPE-Frontend`)
 
-- **Memory-Only Access Tokens**: `useAppStore` (`src/core/store/useAppStore.ts`) stores `accessToken`, `mustChangePassword`, and `requireMfaEnrollment` in memory only (no `localStorage` tokens; no persisted `defaultRedirectPath`).
-- **Shared 401 Mutex (`src/core/services/api-factory.ts`)**: All module `ApiService` clients share `activeRefreshHandler`, `activeLogoutHandler`, and `withCredentials: true` for seamless `HttpOnly` refresh rotation.
-- **Proxy & RouteGuard**: `src/proxy.ts` inspects `scr_auth_state` edge cookie and safe redirect targets; `RouteGuard.tsx` orders `PendingPayment -> mcp -> mfa_enroll` (`MFA_ENROLL_ALLOWED_ROUTES`) and gates SignalR connections until remediation completes.
+- The Vite client keeps access tokens in memory. The persisted session hint includes the account family and required actions. Refresh validates the HttpOnly cookie before protected access.
+- The Node session host routes operational User refreshes to `/api/v1/auth/user/refresh` and CustomerAccount refreshes to `/api/v1/auth/customer-account/refresh`. Keep the family unchanged across password changes and MFA enrollment.
+- The route guard handles mandatory password change before mandatory MFA enrollment.
 
 ---
 
@@ -136,5 +136,5 @@ JWTs are intentionally **lean** (HS256 signed, roles/permissions are resolved li
 
 ## Related Features
 
-- [User Authentication](user-authentication.md) — End-user auth parity & `Require2FA` guards
+- [CustomerAccount authentication](user-authentication.md) covers customer login and enrollment.
 - [Profile Management](profile-management.md) — Account Console (`/api/v1/account/*`) & in-place password rotation

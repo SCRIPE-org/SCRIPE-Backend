@@ -16,7 +16,7 @@ namespace CustomFields.Application.Abstractions;
 ///
 ///  1. Custom-field values are served from /api/v1/custom-fields/values/..., so the
 ///     middleware resolves the resource to "custom-fields" and never to the OWNER entity
-///     type's resource ("admins", "party-people", ...). A restriction configured against
+///     type's resource ("users", "person-profiles", ...). A restriction configured against
 ///     the host permission cannot reach the value, and the custom-fields route is a
 ///     read-around for any host restriction naming the same field.
 ///  2. The form-shaped read returns a LIST of EntityCustomFieldValueResponse, where the
@@ -45,10 +45,10 @@ public interface ICustomFieldRestrictionResolver
     /// resource. Empty means no restriction applies.
     ///
     /// <paramref name="permissionResource"/> is the OWNER entity type's resource, taken
-    /// from IEntityTypeRegistry (e.g. "party-people") -- the same value the caller's own
+    /// from IEntityTypeRegistry (e.g. "person-profiles") -- the same value the caller's own
     /// permission check uses. Never the literal "custom-fields".
     ///
-    /// Matching is case-insensitive: restricted field names are hand-typed by an admin in
+    /// Matching is case-insensitive: restricted field names are hand-typed by a user in
     /// a free-text tag input, and the shipped middleware compares them with
     /// OrdinalIgnoreCase. Diverging here would mean a field that the table hides and the
     /// form shows, decided by capitalisation.

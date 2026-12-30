@@ -7,7 +7,7 @@ namespace Identity.Infrastructure.Compliance;
 
 /// <summary>
 /// Exports Identity module PII data for DSR export requests.
-/// Covers: Admin and User profile data, login history, external logins, OTP records.
+/// Covers: User and CustomerAccount profile data, login history, external logins, OTP records.
 /// </summary>
 public class IdentityUserDataProvider(
     IdentityDbContext context,
@@ -29,10 +29,10 @@ public class IdentityUserDataProvider(
     {
         var data = new Dictionary<string, object?>();
 
-        if (subjectType == SubjectType.Admin)
+        if (subjectType == SubjectType.User)
         {
-            var admin = await context
-                .Admins.AsNoTracking()
+            var operationalUser = await context
+                .Users.AsNoTracking()
                 .IgnoreQueryFilters()
                 .Where(a =>
                     a.Id == subjectId && (!tenantId.HasValue || a.TenantId == tenantId.Value)
@@ -48,18 +48,18 @@ public class IdentityUserDataProvider(
                 })
                 .FirstOrDefaultAsync(ct);
 
-            if (admin is not null)
+            if (operationalUser is not null)
             {
-                data["profile"] = admin;
+                data["profile"] = operationalUser;
 
                 var refreshTokens = await context
                     .RefreshTokens.AsNoTracking()
                     .IgnoreQueryFilters()
                     .Where(t =>
-                        t.AdminId == subjectId
+                        t.UserId == subjectId
                         && (
                             !tenantId.HasValue
-                            || (t.Admin != null && t.Admin.TenantId == tenantId.Value)
+                            || (t.User != null && t.User.TenantId == tenantId.Value)
                         )
                     )
                     .Select(t => new
@@ -78,10 +78,10 @@ public class IdentityUserDataProvider(
                     .ExternalLogins.AsNoTracking()
                     .IgnoreQueryFilters()
                     .Where(e =>
-                        e.AdminId == subjectId
+                        e.UserId == subjectId
                         && (
                             !tenantId.HasValue
-                            || (e.Admin != null && e.Admin.TenantId == tenantId.Value)
+                            || (e.User != null && e.User.TenantId == tenantId.Value)
                         )
                     )
                     .Select(e => new
@@ -98,7 +98,7 @@ public class IdentityUserDataProvider(
         }
         else
         {
-            var user = await context
+            var customerAccount = await context
                 .CustomerAccounts.AsNoTracking()
                 .IgnoreQueryFilters()
                 .Where(u =>
@@ -115,8 +115,8 @@ public class IdentityUserDataProvider(
                 })
                 .FirstOrDefaultAsync(ct);
 
-            if (user is not null)
-                data["profile"] = user;
+            if (customerAccount is not null)
+                data["profile"] = customerAccount;
         }
 
         return new UserDataExportSection(ModuleName, data);

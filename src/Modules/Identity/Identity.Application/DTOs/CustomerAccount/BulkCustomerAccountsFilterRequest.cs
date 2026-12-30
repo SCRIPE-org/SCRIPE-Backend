@@ -1,7 +1,7 @@
 namespace Identity.Application.DTOs.CustomerAccount;
 
 /// <summary>
-/// Defines utility methods and parameters for the Bulk Users Filter Request component within the identity, billing, or system layers.
+/// Filters customer accounts for bulk operations.
 /// </summary>
 public sealed record BulkCustomerAccountsFilterRequest(
     string? Search = null,

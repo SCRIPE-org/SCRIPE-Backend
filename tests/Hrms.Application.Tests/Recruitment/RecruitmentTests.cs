@@ -31,7 +31,7 @@ public sealed class RecruitmentTests
     private readonly IJobGradeRepository _jobGradeRepo = Substitute.For<IJobGradeRepository>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
-    private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
+    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly ICustomerAccountReader _customerAccountReader =
         Substitute.For<ICustomerAccountReader>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
@@ -46,7 +46,7 @@ public sealed class RecruitmentTests
     {
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.Id.Returns(_userId);
-        _currentUser.Username.Returns("hr.admin");
+        _currentUser.Username.Returns("hr.user");
         _currentUser.HasPermission("branches.scope-override").Returns(true);
         _scopeResolver
             .HasTenantWideScopeAsync(
@@ -95,7 +95,7 @@ public sealed class RecruitmentTests
         new StaffMemberCreationService(
             _staffRepo,
             _enc,
-            _adminReader,
+            _userReader,
             _customerAccountReader,
             _branchReader,
             _departmentReader,
@@ -934,7 +934,7 @@ public sealed class RecruitmentTests
         createdHire.EffectiveDate.Should().Be(futureHireDate);
 
         // Must never query or provision Identity users/roles during conversion
-        await _adminReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
+        await _userReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _customerAccountReader
             .DidNotReceiveWithAnyArgs()
             .GetByIdAsync(default, default, default);

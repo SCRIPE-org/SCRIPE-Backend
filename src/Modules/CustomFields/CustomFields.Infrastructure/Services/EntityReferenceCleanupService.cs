@@ -56,59 +56,92 @@ public sealed class EntityReferenceCleanupService(
         // identifies exactly one row across every tenant; a tenant predicate could only ever fail to
         // clear a reference that genuinely points at the deleted row. See EntityDeletedEvent's
         // TenantId parameter.
-        var customFieldValues = await context
-            .CustomFieldValues.IgnoreQueryFilters()
-            .Where(v =>
-                v.ValueTargetEntityTypeKey == entityTypeKey && v.ValueTargetEntityId == entityId
-            )
-            .ToListAsync(ct);
+        // Relational providers run an atomic conditional ExecuteUpdateAsync so a concurrent write
+        // replacing target A with live target B between read and save can never be overwritten with
+        // null (EntityFieldValue.ConcurrencyStamp is set once on insert and CustomFieldValue has no
+        // target-pair token). Non-relational providers (EF InMemory unit tests) do not support
+        // ExecuteUpdateAsync and keep the tracked update path.
+        int customFieldValuesCleared;
+        int entityFieldValuesCleared;
 
-        var entityFieldValues = await context
-            .EntityFieldValues.IgnoreQueryFilters()
-            .Where(v =>
-                v.ValueTargetEntityTypeKey == entityTypeKey && v.ValueTargetEntityId == entityId
-            )
-            .ToListAsync(ct);
-
-        if (customFieldValues.Count == 0 && entityFieldValues.Count == 0)
+        if (context.Database.IsRelational())
         {
-            // Nothing referenced this row. The overwhelmingly common case — most deletes in the
-            // system are of rows nobody pointed at — so it returns without a log line and without a
-            // SaveChanges.
+            if (context.Database.CurrentTransaction is not null)
+            {
+                (customFieldValuesCleared, entityFieldValuesCleared) =
+                    await ExecuteRelationalClearAsync(entityTypeKey, entityId, ct);
+            }
+            else
+            {
+                var strategy = context.Database.CreateExecutionStrategy();
+                (customFieldValuesCleared, entityFieldValuesCleared) = await strategy.ExecuteAsync(
+                    async () =>
+                    {
+                        await using var transaction = await context.Database.BeginTransactionAsync(
+                            ct
+                        );
+                        var cleared = await ExecuteRelationalClearAsync(
+                            entityTypeKey,
+                            entityId,
+                            ct
+                        );
+                        await transaction.CommitAsync(ct);
+                        return cleared;
+                    }
+                );
+            }
+        }
+        else
+        {
+            var customFieldValues = await context
+                .CustomFieldValues.IgnoreQueryFilters()
+                .Where(v =>
+                    v.ValueTargetEntityTypeKey == entityTypeKey && v.ValueTargetEntityId == entityId
+                )
+                .ToListAsync(ct);
+
+            var entityFieldValues = await context
+                .EntityFieldValues.IgnoreQueryFilters()
+                .Where(v =>
+                    v.ValueTargetEntityTypeKey == entityTypeKey && v.ValueTargetEntityId == entityId
+                )
+                .ToListAsync(ct);
+
+            if (customFieldValues.Count == 0 && entityFieldValues.Count == 0)
+            {
+                return new EntityReferenceCleanupResult(0, 0);
+            }
+
+            foreach (var value in customFieldValues)
+            {
+                // Both columns, in the same pass, unconditionally. Never one without the other — a
+                // half-cleared pair is the one state Project cannot render and no caller can repair.
+                value.ValueTargetEntityTypeKey = null;
+                value.ValueTargetEntityId = null;
+            }
+
+            foreach (var value in entityFieldValues)
+            {
+                value.ValueTargetEntityTypeKey = null;
+                value.ValueTargetEntityId = null;
+            }
+
+            // No Remove/RemoveRange anywhere in this method, by design (§5.3): the value row keeps
+            // its FieldVersionId, its audit trail and its place in the owner's value set.
+            await context.SaveChangesAsync(ct);
+
+            customFieldValuesCleared = customFieldValues.Count;
+            entityFieldValuesCleared = entityFieldValues.Count;
+        }
+
+        if (customFieldValuesCleared == 0 && entityFieldValuesCleared == 0)
+        {
             return new EntityReferenceCleanupResult(0, 0);
         }
 
-        // Tracked updates rather than ExecuteUpdateAsync, which is the opposite call to the one
-        // FieldValueSnapshotPurgeJob makes, for a reason that is worth stating. That job must issue a
-        // real DELETE, because a tracked Delete would be converted to a soft delete and defeat its
-        // entire purpose; it accepts in exchange that the in-memory provider cannot execute it and
-        // its delete is therefore untestable without a real database. Here the write is an UPDATE
-        // with no such conversion problem, and the row counts are bounded by how many custom-field
-        // values point at one target — small in every realistic shape of this data. Taking the
-        // tracked path buys a clearing operation that the in-memory tests can actually exercise end
-        // to end, which for a method whose one job is "null exactly these two columns and nothing
-        // else" is worth more than the round trips saved.
-        foreach (var value in customFieldValues)
-        {
-            // Both columns, in the same pass, unconditionally. Never one without the other — a
-            // half-cleared pair is the one state Project cannot render and no caller can repair.
-            value.ValueTargetEntityTypeKey = null;
-            value.ValueTargetEntityId = null;
-        }
-
-        foreach (var value in entityFieldValues)
-        {
-            value.ValueTargetEntityTypeKey = null;
-            value.ValueTargetEntityId = null;
-        }
-
-        // No Remove/RemoveRange anywhere in this method, by design (§5.3): the value row keeps its
-        // FieldVersionId, its audit trail and its place in the owner's value set. Only the pointer goes.
-        await context.SaveChangesAsync(ct);
-
         var result = new EntityReferenceCleanupResult(
-            customFieldValues.Count,
-            entityFieldValues.Count
+            customFieldValuesCleared,
+            entityFieldValuesCleared
         );
 
         logger.LogInformation(
@@ -122,5 +155,39 @@ public sealed class EntityReferenceCleanupService(
         );
 
         return result;
+    }
+
+    private async Task<(
+        int CustomFieldValuesCleared,
+        int EntityFieldValuesCleared
+    )> ExecuteRelationalClearAsync(string entityTypeKey, Guid entityId, CancellationToken ct)
+    {
+        var customFieldValuesCleared = await context
+            .CustomFieldValues.IgnoreQueryFilters()
+            .Where(v =>
+                v.ValueTargetEntityTypeKey == entityTypeKey && v.ValueTargetEntityId == entityId
+            )
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(v => v.ValueTargetEntityTypeKey, (string?)null)
+                        .SetProperty(v => v.ValueTargetEntityId, (Guid?)null),
+                ct
+            );
+
+        var entityFieldValuesCleared = await context
+            .EntityFieldValues.IgnoreQueryFilters()
+            .Where(v =>
+                v.ValueTargetEntityTypeKey == entityTypeKey && v.ValueTargetEntityId == entityId
+            )
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(v => v.ValueTargetEntityTypeKey, (string?)null)
+                        .SetProperty(v => v.ValueTargetEntityId, (Guid?)null),
+                ct
+            );
+
+        return (customFieldValuesCleared, entityFieldValuesCleared);
     }
 }

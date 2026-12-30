@@ -69,7 +69,7 @@ public sealed class GetOptionSetByIdQueryHandler
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.SetEntity));
         }

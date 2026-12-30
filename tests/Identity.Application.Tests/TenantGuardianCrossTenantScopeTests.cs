@@ -13,9 +13,9 @@ using Xunit;
 namespace Identity.Application.Tests;
 
 /// <summary>
-/// Regression tests verifying <see cref="TenantGuardianService"/> resolves tenant roles and administrators
-/// across global tenant query filters when invoked by Platform Root Super Administrators (<c>CurrentTenantId == null</c>)
-/// while preserving soft-delete exclusions and all protected-role / last-super-admin invariants.
+/// Regression tests verifying <see cref="TenantGuardianService"/> resolves tenant roles and operators
+/// across global tenant query filters when invoked by Platform Root Super Users (<c>CurrentTenantId == null</c>)
+/// while preserving soft-delete exclusions and all protected-role / last-super-user invariants.
 /// </summary>
 public sealed class TenantGuardianCrossTenantScopeTests
 {
@@ -30,7 +30,7 @@ public sealed class TenantGuardianCrossTenantScopeTests
 
         var platformUser = Substitute.For<ICurrentUser>();
         platformUser.IsAuthenticated.Returns(true);
-        platformUser.IsSuperAdmin.Returns(true);
+        platformUser.IsSuperUser.Returns(true);
         platformUser.TenantId.Returns((Guid?)null);
 
         var db = new SqlServerIdentityDbContext(options, new DatabaseOptions(), platformUser);
@@ -43,7 +43,7 @@ public sealed class TenantGuardianCrossTenantScopeTests
     }
 
     [Fact]
-    public async Task PlatformSuperAdmin_ValidatesMutableTenantRolesAcrossTenantQueryFilter_AndRejectsSoftDeletedRoles()
+    public async Task PlatformSuperUser_ValidatesMutableTenantRolesAcrossTenantQueryFilter_AndRejectsSoftDeletedRoles()
     {
         var (db, guardian) = CreatePlatformRootGuardian();
         await using var _ = db;
@@ -62,7 +62,7 @@ public sealed class TenantGuardianCrossTenantScopeTests
                 NameAr = "محلل مالي",
                 IsDeletable = true,
                 IsPermissionLocked = false,
-                IsTenantSuperAdmin = false,
+                IsTenantSuperUser = false,
                 IsDefaultRole = false,
             },
             new Role
@@ -95,7 +95,7 @@ public sealed class TenantGuardianCrossTenantScopeTests
     }
 
     [Fact]
-    public async Task PlatformSuperAdmin_EnforcesLockedNonDeletableSuperAdminAndDefaultRoleGuardsForTenantRoles()
+    public async Task PlatformSuperUser_EnforcesLockedNonDeletableSuperUserAndDefaultRoleGuardsForTenantRoles()
     {
         var (db, guardian) = CreatePlatformRootGuardian();
         await using var _ = db;
@@ -103,7 +103,7 @@ public sealed class TenantGuardianCrossTenantScopeTests
         var tenantId = Guid.NewGuid();
         var lockedRoleId = Guid.NewGuid();
         var nonDeletableRoleId = Guid.NewGuid();
-        var superAdminRoleId = Guid.NewGuid();
+        var superUserRoleId = Guid.NewGuid();
         var defaultRoleId = Guid.NewGuid();
 
         db.Roles.AddRange(
@@ -128,13 +128,13 @@ public sealed class TenantGuardianCrossTenantScopeTests
             },
             new Role
             {
-                Id = superAdminRoleId,
+                Id = superUserRoleId,
                 TenantId = tenantId,
-                Code = "TENANT_SUPER_ADMIN",
-                NameEn = "Super Admin",
-                NameAr = "Super Admin",
+                Code = "TENANT_SUPER_USER",
+                NameEn = "Super User",
+                NameAr = "Super User",
                 IsDeletable = true,
-                IsTenantSuperAdmin = true,
+                IsTenantSuperUser = true,
             },
             new Role
             {
@@ -158,9 +158,9 @@ public sealed class TenantGuardianCrossTenantScopeTests
         nonDeletableResult.IsFailure.Should().BeTrue();
         nonDeletableResult.Error.Code.Should().Be("GUARDIAN_PROTECTED_ROLE");
 
-        var superAdminResult = await guardian.ValidateRoleDeletion(superAdminRoleId);
-        superAdminResult.IsFailure.Should().BeTrue();
-        superAdminResult.Error.Code.Should().Be("GUARDIAN_SUPERADMIN_ROLE");
+        var superUserResult = await guardian.ValidateRoleDeletion(superUserRoleId);
+        superUserResult.IsFailure.Should().BeTrue();
+        superUserResult.Error.Code.Should().Be("GUARDIAN_SUPERUSER_ROLE");
 
         var defaultRoleResult = await guardian.ValidateRoleDeletion(defaultRoleId);
         defaultRoleResult.IsFailure.Should().BeTrue();
@@ -168,16 +168,16 @@ public sealed class TenantGuardianCrossTenantScopeTests
     }
 
     [Fact]
-    public async Task PlatformSuperAdmin_ValidatesTenantAdmins_AndBlocksProtectedAndLastSuperAdminMutations()
+    public async Task PlatformSuperUser_ValidatesTenantUsers_AndBlocksProtectedAndLastSuperUserMutations()
     {
         var (db, guardian) = CreatePlatformRootGuardian();
         await using var _ = db;
 
         var tenantId = Guid.NewGuid();
         var otherTenantId = Guid.NewGuid();
-        var regularAdminId = Guid.NewGuid();
-        var protectedAdminId = Guid.NewGuid();
-        var lastSuperAdminId = Guid.NewGuid();
+        var regularUserId = Guid.NewGuid();
+        var protectedUserId = Guid.NewGuid();
+        var lastSuperUserId = Guid.NewGuid();
         var activeSuperRoleId = Guid.NewGuid();
         var deletedSuperRoleId = Guid.NewGuid();
 
@@ -186,99 +186,99 @@ public sealed class TenantGuardianCrossTenantScopeTests
             Id = activeSuperRoleId,
             TenantId = tenantId,
             Code = "SA_ACTIVE",
-            NameEn = "Super Admin",
-            NameAr = "Super Admin",
-            IsTenantSuperAdmin = true,
+            NameEn = "Super User",
+            NameAr = "Super User",
+            IsTenantSuperUser = true,
         };
         var deletedSuperRole = new Role
         {
             Id = deletedSuperRoleId,
             TenantId = tenantId,
             Code = "SA_DELETED",
-            NameEn = "Deleted Super Admin",
-            NameAr = "Deleted Super Admin",
-            IsTenantSuperAdmin = true,
+            NameEn = "Deleted Super User",
+            NameAr = "Deleted Super User",
+            IsTenantSuperUser = true,
             IsDeleted = true,
         };
 
-        var lastSuperAdmin = new Admin
+        var lastSuperUser = new global::Identity.Domain.Entities.User
         {
-            Id = lastSuperAdminId,
+            Id = lastSuperUserId,
             TenantId = tenantId,
             Username = "tenant_owner",
             Email = "owner@tenant.test",
             PasswordHash = "hash",
-            IsLastSuperAdminInTenant = true,
+            IsLastSuperUserInTenant = true,
         };
-        lastSuperAdmin.AdminRoles.Add(
-            new AdminRole
+        lastSuperUser.UserRoles.Add(
+            new UserRole
             {
-                AdminId = lastSuperAdminId,
+                UserId = lastSuperUserId,
                 RoleId = activeSuperRoleId,
                 Role = activeSuperRole,
             }
         );
-        lastSuperAdmin.AdminRoles.Add(
-            new AdminRole
+        lastSuperUser.UserRoles.Add(
+            new UserRole
             {
-                AdminId = lastSuperAdminId,
+                UserId = lastSuperUserId,
                 RoleId = deletedSuperRoleId,
                 Role = deletedSuperRole,
             }
         );
 
         db.Roles.AddRange(activeSuperRole, deletedSuperRole);
-        db.Admins.AddRange(
-            new Admin
+        db.Users.AddRange(
+            new global::Identity.Domain.Entities.User
             {
-                Id = regularAdminId,
+                Id = regularUserId,
                 TenantId = tenantId,
                 Username = "regular_admin",
                 Email = "regular@tenant.test",
                 PasswordHash = "hash",
             },
-            new Admin
+            new global::Identity.Domain.Entities.User
             {
-                Id = protectedAdminId,
+                Id = protectedUserId,
                 TenantId = tenantId,
                 Username = "protected_admin",
                 Email = "protected@tenant.test",
                 PasswordHash = "hash",
                 IsProtected = true,
             },
-            lastSuperAdmin
+            lastSuperUser
         );
         await db.SaveChangesAsync();
 
-        (await guardian.ValidateAdminDeletion(regularAdminId)).IsSuccess.Should().BeTrue();
-        (await guardian.ValidateAdminTransfer(regularAdminId, otherTenantId))
+        (await guardian.ValidateUserDeletion(regularUserId)).IsSuccess.Should().BeTrue();
+        (await guardian.ValidateUserTransfer(regularUserId, otherTenantId))
             .IsSuccess.Should()
             .BeTrue();
-        (await guardian.ValidateAdminDeactivation(regularAdminId)).IsSuccess.Should().BeTrue();
+        (await guardian.ValidateUserDeactivation(regularUserId)).IsSuccess.Should().BeTrue();
 
-        (await guardian.ValidateAdminDeletion(protectedAdminId))
+        (await guardian.ValidateUserDeletion(protectedUserId))
             .Error.Code.Should()
-            .Be("GUARDIAN_PROTECTED_ADMIN");
-        (await guardian.ValidateAdminTransfer(protectedAdminId, otherTenantId))
+            .Be("GUARDIAN_PROTECTED_USER");
+        (await guardian.ValidateUserTransfer(protectedUserId, otherTenantId))
             .Error.Code.Should()
-            .Be("GUARDIAN_PROTECTED_ADMIN");
+            .Be("GUARDIAN_PROTECTED_USER");
 
-        (await guardian.ValidateAdminDeletion(lastSuperAdminId))
+        (await guardian.ValidateUserDeletion(lastSuperUserId))
             .Error.Code.Should()
-            .Be("GUARDIAN_LAST_SUPERADMIN");
-        (await guardian.ValidateAdminTransfer(lastSuperAdminId, otherTenantId))
+            .Be("GUARDIAN_LAST_SUPERUSER");
+        (await guardian.ValidateUserTransfer(lastSuperUserId, otherTenantId))
             .Error.Code.Should()
-            .Be("GUARDIAN_LAST_SUPERADMIN");
-        (await guardian.ValidateAdminDeactivation(lastSuperAdminId))
+            .Be("GUARDIAN_LAST_SUPERUSER");
+        (await guardian.ValidateUserDeactivation(lastSuperUserId))
             .Error.Code.Should()
-            .Be("GUARDIAN_LAST_SUPERADMIN");
+            .Be("GUARDIAN_LAST_SUPERUSER");
 
-        // Soft-deleted second super-admin role must NOT satisfy HasOtherSuperAdminRole
-        var roleRemoval = await guardian.ValidateAdminRoleRemoval(
-            lastSuperAdminId,
+        // Soft-deleted second super-user role must NOT satisfy HasOtherSuperUserRole
+        var roleRemoval = await guardian.ValidateUserRoleRemoval(
+            lastSuperUserId,
             activeSuperRoleId
         );
         roleRemoval.IsFailure.Should().BeTrue();
-        roleRemoval.Error.Code.Should().Be("GUARDIAN_LAST_SUPERADMIN");
+        roleRemoval.Error.Code.Should().Be("GUARDIAN_LAST_SUPERUSER");
     }
 }

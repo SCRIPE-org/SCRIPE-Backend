@@ -19,7 +19,7 @@ internal static class PasskeyChallengeStore
     internal static async Task<string> StoreAsync(
         IWebAuthnChallengeRepository challengeRepository,
         IIdentityUnitOfWork unitOfWork,
-        Guid? adminId,
+        Guid? userId,
         byte[] challengeBytes,
         string ceremonyType,
         string? origin,
@@ -48,7 +48,7 @@ internal static class PasskeyChallengeStore
             Id = challengeId,
             Challenge = b64Url,
             ChallengeToken = challengeToken,
-            AdminId = adminId,
+            UserId = userId,
             CeremonyType = ceremonyType,
             ExpiresAt = expiresAt,
             IsUsed = false,
@@ -60,7 +60,7 @@ internal static class PasskeyChallengeStore
         await unitOfWork.SaveChangesAsync(ct);
 
         var cacheRecord = new CachedWebAuthnChallenge(
-            AdminId: adminId,
+            UserId: userId,
             ChallengeBytes: challengeBytes,
             CeremonyType: ceremonyType,
             ExpiresAt: expiresAt,
@@ -105,7 +105,7 @@ internal static class PasskeyChallengeStore
         IWebAuthnChallengeRepository challengeRepository,
         string clientDataJsonBase64,
         string ceremonyType,
-        Guid? expectedAdminId,
+        Guid? expectedUserId,
         string? challengeToken,
         IDistributedCache? distributedCache,
         IMemoryCache? memoryCache,
@@ -140,7 +140,7 @@ internal static class PasskeyChallengeStore
             consumed = await challengeRepository.ConsumeAtomicallyAsync(
                 variant,
                 ceremonyType,
-                expectedAdminId,
+                expectedUserId,
                 clientOrigin,
                 normalizedChallengeToken,
                 ct

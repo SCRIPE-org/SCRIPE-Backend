@@ -19,6 +19,7 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
     private const int MinPageSize = 1;
     private const int MaxPageSize = 50;
 
+    private readonly IUserReader _userReader;
     private readonly IStaffReader _staffReader;
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IStaffAssignmentRepository? _assignmentRepository;
@@ -30,11 +31,13 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
     public HrmsPersonnelDirectoryReader(
         IStaffReader staffReader,
         IStaffMemberRepository staffRepository,
+        IUserReader userReader,
         IStaffAssignmentRepository? assignmentRepository = null,
         IIdEncryptionService? idEncryption = null
     )
     {
         _staffReader = staffReader;
+        _userReader = userReader;
         _staffRepository = staffRepository;
         _assignmentRepository = assignmentRepository;
         _idEncryption = idEncryption;
@@ -85,6 +88,11 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
             );
         }
 
+        var eligible = await GetEligibleUsersAsync(
+            tenantId,
+            staff.IsActive && staff.IdentityUserId is Guid uid ? [(staff.Id, uid)] : [],
+            ct
+        );
         return new PersonnelSummary(
             staff.Id,
             tenantId,
@@ -96,8 +104,8 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
             staff.Email,
             staff.IsActive,
             PersonnelSource.Hrms,
-            staff.IdentityUserId,
-            PartyId: null,
+            staff.IdentityUserId is Guid id && eligible.Contains((staff.Id, id)) ? id : null,
+            ContactId: null,
             PrimaryBranchId: staff.HomeBranchId
         );
     }
@@ -141,6 +149,12 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
             return ReadOnlyDictionary<Guid, PersonnelSummary>.Empty;
         }
 
+        var eligible = await GetEligibleUsersAsync(
+            tenantId,
+            rows.Where(row => row.IsActive && row.IdentityUserId.HasValue)
+                .Select(row => (row.Id, row.IdentityUserId!.Value)),
+            ct
+        );
         var result = new Dictionary<Guid, PersonnelSummary>(rows.Count);
         foreach (var row in rows)
         {
@@ -155,8 +169,10 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
                 row.Email,
                 row.IsActive,
                 PersonnelSource.Hrms,
-                row.IdentityUserId,
-                PartyId: null,
+                row.IsActive && row.IdentityUserId is Guid id && eligible.Contains((row.Id, id))
+                    ? id
+                    : null,
+                ContactId: null,
                 PrimaryBranchId: row.HomeBranchId
             );
         }
@@ -249,6 +265,12 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
             })
             .ToListAsync(ct);
 
+        var eligible = await GetEligibleUsersAsync(
+            tenantId,
+            rows.Where(row => row.IsActive && row.IdentityUserId.HasValue)
+                .Select(row => (row.Id, row.IdentityUserId!.Value)),
+            ct
+        );
         return rows.Select(row => new PersonnelSummary(
                 row.Id,
                 tenantId,
@@ -260,10 +282,41 @@ public sealed class HrmsPersonnelDirectoryReader : IPersonnelDirectorySource
                 row.Email,
                 row.IsActive,
                 PersonnelSource.Hrms,
-                row.IdentityUserId,
-                PartyId: null,
+                row.IsActive && row.IdentityUserId is Guid id && eligible.Contains((row.Id, id))
+                    ? id
+                    : null,
+                ContactId: null,
                 PrimaryBranchId: row.HomeBranchId
             ))
             .ToList();
     }
+
+    public Task<IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>> GetActiveBranchIdsByPersonnelAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> personnelIds,
+        CancellationToken ct = default
+    ) =>
+        HrmsPersonnelLookupHelper.LoadActiveBranchIdsAsync(
+            _staffRepository,
+            _assignmentRepository,
+            _idEncryption,
+            tenantId,
+            personnelIds,
+            ct
+        );
+
+    private Task<IReadOnlySet<(Guid StaffId, Guid UserId)>> GetEligibleUsersAsync(
+        Guid tenantId,
+        IEnumerable<(Guid StaffId, Guid UserId)> links,
+        CancellationToken ct
+    ) =>
+        StaffReader.RetainUniqueOperationalUsersAsync(
+            _userReader,
+            tenantId,
+            _staffRepository
+                .AsNoTracking()
+                .Where(staff => staff.TenantId == tenantId && !staff.IsDeleted && staff.IsActive),
+            links.ToHashSet(),
+            ct
+        );
 }

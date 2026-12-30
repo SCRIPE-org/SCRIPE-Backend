@@ -3,8 +3,11 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
+using Core.Application.Behaviors;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Application.RowLevelSecurity;
+using Core.Application.Services;
 using Core.Domain.RowLevelSecurity;
 
 namespace Compliance.Application.Commands.Dsr;
@@ -22,7 +25,7 @@ public sealed class CancelDsrCommandHandler(
 {
     public async Task<Result> Handle(CancelDsrCommand request, CancellationToken ct)
     {
-        // Elevate ONLY for verified platform administrators; tenant-scoped callers execute
+        // Elevate ONLY for verified platform operators; tenant-scoped callers execute
         // under standard fail-closed RLS in addition to ComplianceTenantScopeHelper.CanAccessDsr.
         using var rlsScope = ComplianceTenantScopeHelper.IsPlatformCaller(currentUser)
             ? rlsElevation?.Begin(RlsElevationReason.ComplianceDsr, "CancelDsr.PlatformCaller")
@@ -42,6 +45,16 @@ public sealed class CancelDsrCommandHandler(
                 Error.Validation("DSR cannot be cancelled in its current status")
             );
 
+        // A supplied reason becomes a history note. The system note needs no caller text.
+        var fields = RestrictedFieldsResolver.Resolve(currentUser, request.RestrictableResource);
+        if (FieldRestrictionWriteValidator.HasRestrictedWriteViolation(request, fields))
+            return Result.Failure(
+                Error.Forbidden(
+                    ErrorCodes.FieldRestricted,
+                    "Write access denied for restricted fields on compliance_dsr."
+                )
+            );
+
         var history = new DsrStatusHistory
         {
             Id = Guid.NewGuid(),
@@ -49,7 +62,7 @@ public sealed class CancelDsrCommandHandler(
             TenantId = dsr.TenantId,
             FromStatus = dsr.Status,
             ToStatus = DsrStatus.Cancelled,
-            ChangedByAdminId = request.CancelledByAdminId,
+            ChangedByUserId = request.CancelledByUserId,
             Notes = request.Reason ?? "Cancelled",
             OccurredAt = DateTime.UtcNow,
         };

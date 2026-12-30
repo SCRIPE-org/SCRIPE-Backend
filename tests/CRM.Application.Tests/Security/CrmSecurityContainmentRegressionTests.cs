@@ -48,7 +48,7 @@ public sealed class CrmSecurityContainmentRegressionTests
             dbUser.ContextTenantId.Returns(tenantId);
             dbUser.EffectiveTenantId.Returns(tenantId);
             dbUser.IsAuthenticated.Returns(true);
-            dbUser.IsSuperAdmin.Returns(true);
+            dbUser.IsSuperUser.Returns(true);
         }
 
         var options = new DbContextOptionsBuilder<PostgreSqlCRMDbContext>()
@@ -65,7 +65,7 @@ public sealed class CrmSecurityContainmentRegressionTests
     private static ICurrentUser BuildUser(
         Guid tenantId,
         Guid userId,
-        bool isSystemProtectedAdmin = false,
+        bool isSystemProtectedUser = false,
         Guid? claimTenantId = null,
         IReadOnlyList<string>? roles = null,
         params string[] permissions
@@ -78,7 +78,7 @@ public sealed class CrmSecurityContainmentRegressionTests
         user.ContextTenantId.Returns(tenantId);
         user.EffectiveTenantId.Returns(tenantId);
         user.ClaimTenantId.Returns(claimTenantId);
-        user.IsSystemProtectedAdmin.Returns(isSystemProtectedAdmin);
+        user.IsSystemProtectedUser.Returns(isSystemProtectedUser);
         user.Roles.Returns(roles ?? Array.Empty<string>());
         user.HasPermission(Arg.Any<string>())
             .Returns(ci =>
@@ -207,7 +207,7 @@ public sealed class CrmSecurityContainmentRegressionTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             Title = "Enterprise Deal",
             PipelineId = pipelineId,
             StageId = stage1.Id,
@@ -499,7 +499,7 @@ public sealed class CrmSecurityContainmentRegressionTests
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             Title = "Fulfillment Probe",
             StageKey = "default.negotiation",
             Status = OpportunityStatus.Open,
@@ -521,7 +521,7 @@ public sealed class CrmSecurityContainmentRegressionTests
         var unprivilegedNullClaimUser = BuildUser(
             _tenantId,
             _callerUserId,
-            isSystemProtectedAdmin: false,
+            isSystemProtectedUser: false,
             claimTenantId: null,
             roles: null,
             "crm.opportunities.close"
@@ -582,16 +582,16 @@ public sealed class CrmSecurityContainmentRegressionTests
                 }
             );
 
-        var settingsAdmin = BuildUser(
+        var settingsUser = BuildUser(
             _tenantId,
             _callerUserId,
-            isSystemProtectedAdmin: false,
+            isSystemProtectedUser: false,
             claimTenantId: _tenantId,
             roles: null,
             "crm.overview.read",
             "crm.settings.manage"
         );
-        var handler = new UpdateCrmTenantSettingsCommandHandler(repo, settingsAdmin);
+        var handler = new UpdateCrmTenantSettingsCommandHandler(repo, settingsUser);
 
         var omittedRolesUpdate = await handler.Handle(
             new UpdateCrmTenantSettingsCommand(
@@ -600,7 +600,7 @@ public sealed class CrmSecurityContainmentRegressionTests
                 AutoConvertAmountsToBase: false,
                 ShowDualCurrencyBadges: false,
                 StageGateStrictness: "strict",
-                RequireVerifiedPartyOnProposal: true,
+                RequireVerifiedContactOnProposal: true,
                 RequireCloseNotesOnWin: true,
                 DefaultLeadSource: "Direct",
                 SlaLeadResponseHours: 8,
@@ -629,7 +629,7 @@ public sealed class CrmSecurityContainmentRegressionTests
                 AutoConvertAmountsToBase: false,
                 ShowDualCurrencyBadges: false,
                 StageGateStrictness: "strict",
-                RequireVerifiedPartyOnProposal: true,
+                RequireVerifiedContactOnProposal: true,
                 RequireCloseNotesOnWin: true,
                 DefaultLeadSource: "Direct",
                 SlaLeadResponseHours: 8,
@@ -652,7 +652,7 @@ public sealed class CrmSecurityContainmentRegressionTests
                 AutoConvertAmountsToBase: false,
                 ShowDualCurrencyBadges: false,
                 StageGateStrictness: "strict",
-                RequireVerifiedPartyOnProposal: true,
+                RequireVerifiedContactOnProposal: true,
                 RequireCloseNotesOnWin: true,
                 DefaultLeadSource: "Direct",
                 SlaLeadResponseHours: 8,
@@ -674,10 +674,10 @@ public sealed class CrmSecurityContainmentRegressionTests
         var caller = BuildUser(_tenantId, _callerUserId, false, _tenantId, null, "crm.leads.read");
         await using var db = CreateCrmDb(_tenantId, caller);
 
-        var ownAccPartyId = Guid.NewGuid();
-        var otherAccPartyId = Guid.NewGuid();
-        var ownConPartyId = Guid.NewGuid();
-        var otherConPartyId = Guid.NewGuid();
+        var ownAccContactId = Guid.NewGuid();
+        var otherAccContactId = Guid.NewGuid();
+        var ownConContactId = Guid.NewGuid();
+        var otherConContactId = Guid.NewGuid();
 
         var ownLead = new CrmLead
         {
@@ -723,35 +723,35 @@ public sealed class CrmSecurityContainmentRegressionTests
             StageLabelEnSnapshot = "Proposal",
             OwnerUserId = _colleagueUserId,
         };
-        var ownAcc = new CrmAccountPartyRef
+        var ownAcc = new CrmAccountContactRef
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            PartyId = ownAccPartyId,
+            CanonicalContactId = ownAccContactId,
             CommercialTierCode = "Enterprise",
             OwnerUserId = _callerUserId,
         };
-        var colleagueAcc = new CrmAccountPartyRef
+        var colleagueAcc = new CrmAccountContactRef
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            PartyId = otherAccPartyId,
+            CanonicalContactId = otherAccContactId,
             CommercialTierCode = "Platinum",
             OwnerUserId = _colleagueUserId,
         };
-        var ownContact = new CrmContactPartyRef
+        var ownContact = new CrmPersonContactRef
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            PersonPartyId = ownConPartyId,
+            PersonContactId = ownConContactId,
             JobTitleSnapshot = "Commercial VP",
             OwnerUserId = _callerUserId,
         };
-        var colleagueContact = new CrmContactPartyRef
+        var colleagueContact = new CrmPersonContactRef
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            PersonPartyId = otherConPartyId,
+            PersonContactId = otherConContactId,
             JobTitleSnapshot = "Hidden CFO",
             OwnerUserId = _colleagueUserId,
         };
@@ -780,89 +780,89 @@ public sealed class CrmSecurityContainmentRegressionTests
 
         db.Leads.AddRange(ownLead, colleagueLead, foreignLead);
         db.Opportunities.AddRange(ownOpp, colleagueOpp);
-        db.AccountPartyRefs.AddRange(ownAcc, colleagueAcc);
-        db.ContactPartyRefs.AddRange(ownContact, colleagueContact);
+        db.AccountContactRefs.AddRange(ownAcc, colleagueAcc);
+        db.PersonContactRefs.AddRange(ownContact, colleagueContact);
         db.SalesActivities.AddRange(ownAct, colleagueAct);
         await db.SaveChangesAsync();
 
-        var partyRead = Substitute.For<ICrmPartyReadService>();
-        partyRead
-            .GetPartySummaryAsync(ownAccPartyId, Arg.Any<CancellationToken>())
+        var contactRead = Substitute.For<ICrmContactDirectoryReadService>();
+        contactRead
+            .GetContactSummaryAsync(ownAccContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
-                    ownAccPartyId,
+                new CrmContactMaskedSummaryDto(
+                    ownAccContactId,
                     "Visible Org",
                     null,
                     "Organization",
                     true
                 )
             );
-        partyRead
-            .GetPartySummaryAsync(otherAccPartyId, Arg.Any<CancellationToken>())
+        contactRead
+            .GetContactSummaryAsync(otherAccContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
-                    otherAccPartyId,
+                new CrmContactMaskedSummaryDto(
+                    otherAccContactId,
                     "Hidden Org",
                     null,
                     "Organization",
                     true
                 )
             );
-        partyRead
-            .GetPartySummaryAsync(ownConPartyId, Arg.Any<CancellationToken>())
+        contactRead
+            .GetContactSummaryAsync(ownConContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(ownConPartyId, "Visible Person", null, "Person", true)
+                new CrmContactMaskedSummaryDto(ownConContactId, "Visible Person", null, "Person", true)
             );
-        partyRead
-            .GetPartySummariesBatchAsync(
+        contactRead
+            .GetContactSummariesBatchAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+                new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
-                    [ownAccPartyId] = new(ownAccPartyId, "Visible Org", null, "Organization", true),
-                    [otherAccPartyId] = new(
-                        otherAccPartyId,
+                    [ownAccContactId] = new(ownAccContactId, "Visible Org", null, "Organization", true),
+                    [otherAccContactId] = new(
+                        otherAccContactId,
                         "Hidden Org",
                         null,
                         "Organization",
                         true
                     ),
-                    [ownConPartyId] = new(ownConPartyId, "Visible Person", null, "Person", true),
-                    [otherConPartyId] = new(otherConPartyId, "Hidden Person", null, "Person", true),
+                    [ownConContactId] = new(ownConContactId, "Visible Person", null, "Person", true),
+                    [otherConContactId] = new(otherConContactId, "Hidden Person", null, "Person", true),
                 }
             );
-        partyRead
-            .ResolvePartyIdsBatchAsync(
+        contactRead
+            .ResolveContactIdsBatchAsync(
                 "Organization",
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new CrmPartyBatchMatchResult(
+                new CrmContactBatchMatchResult(
                     new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
                     {
-                        ["Visible Org"] = ownAccPartyId,
-                        ["Hidden Org"] = otherAccPartyId,
+                        ["Visible Org"] = ownAccContactId,
+                        ["Hidden Org"] = otherAccContactId,
                     },
                     new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
                 )
             );
-        partyRead
-            .ResolvePartyIdsBatchAsync(
+        contactRead
+            .ResolveContactIdsBatchAsync(
                 "Person",
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new CrmPartyBatchMatchResult(
+                new CrmContactBatchMatchResult(
                     new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
                     {
-                        ["Visible Person"] = ownConPartyId,
-                        ["Hidden Person"] = otherConPartyId,
+                        ["Visible Person"] = ownConContactId,
+                        ["Hidden Person"] = otherConContactId,
                     },
                     new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
                 )
@@ -889,7 +889,7 @@ public sealed class CrmSecurityContainmentRegressionTests
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Kind" });
 
         var visibility = new CrmRecordVisibilityPolicy(db);
-        var provider = new CrmEntityLookupProvider(db, partyRead, fls, caller, visibility);
+        var provider = new CrmEntityLookupProvider(db, contactRead, fls, caller, visibility);
         var scope = EntityLookupScope.ForTenants([_tenantId]);
 
         (
@@ -1110,18 +1110,18 @@ public sealed class CrmSecurityContainmentRegressionTests
             Status = LeadStatus.New,
             OwnerUserId = _callerUserId,
         };
-        var colleagueAccount = new CrmAccountPartyRef
+        var colleagueAccount = new CrmAccountContactRef
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             OwnerUserId = _colleagueUserId,
         };
-        var ownAccount = new CrmAccountPartyRef
+        var ownAccount = new CrmAccountContactRef
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
             OwnerUserId = _callerUserId,
         };
         var colleagueOpp = new CrmOpportunity
@@ -1152,7 +1152,7 @@ public sealed class CrmSecurityContainmentRegressionTests
         };
 
         db.Leads.AddRange(colleagueLead, convertedOwnLead, ownLead);
-        db.AccountPartyRefs.AddRange(colleagueAccount, ownAccount);
+        db.AccountContactRefs.AddRange(colleagueAccount, ownAccount);
         db.Opportunities.AddRange(colleagueOpp, ownOpp);
         await db.SaveChangesAsync();
 
@@ -1245,7 +1245,7 @@ public sealed class CrmSecurityContainmentRegressionTests
         var oppProvider = new CrmOpportunityDataExchangeProvider(
             db,
             pipeRepo,
-            Substitute.For<ICrmPartyReadService>(),
+            Substitute.For<ICrmContactDirectoryReadService>(),
             null,
             caller,
             visibility,
@@ -1352,7 +1352,7 @@ public sealed class CrmSecurityContainmentRegressionTests
         // Activity bulk import enforces parent record visibility and Write FLS
         var actProvider = new CrmActivityDataExchangeProvider(
             db,
-            Substitute.For<ICrmPartyReadService>(),
+            Substitute.For<ICrmContactDirectoryReadService>(),
             null,
             caller,
             visibility,
@@ -1439,22 +1439,22 @@ public sealed class CrmSecurityContainmentRegressionTests
         );
         await using var db = CreateCrmDb(_tenantId, caller);
 
-        var partyId = Guid.NewGuid();
-        var account = new CrmAccountPartyRef
+        var canonicalContactId = Guid.NewGuid();
+        var account = new CrmAccountContactRef
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             CommercialTierCode = "VIP",
             PreferredCurrencyCode = "EUR",
             CommercialNotes = "Confidential executive discount terms",
             OwnerUserId = _callerUserId,
         };
-        db.AccountPartyRefs.Add(account);
+        db.AccountContactRefs.Add(account);
         await db.SaveChangesAsync();
 
-        var accountRepo = new CrmAccountPartyRefRepository(db);
-        var contactRepo = Substitute.For<ICrmContactPartyRefRepository>();
+        var accountRepo = new CrmAccountContactRefRepository(db);
+        var contactRepo = Substitute.For<ICrmPersonContactRefRepository>();
         var oppRepo = Substitute.For<ICrmOpportunityRepository>();
         var visibility = new CrmRecordVisibilityPolicy(db);
         var enc = CreateEncryptor();
@@ -1463,10 +1463,10 @@ public sealed class CrmSecurityContainmentRegressionTests
             .GetPagedAsync(
                 1,
                 100,
-                Arg.Any<Expression<Func<CrmContactPartyRef, bool>>>(),
+                Arg.Any<Expression<Func<CrmPersonContactRef, bool>>>(),
                 ct: Arg.Any<CancellationToken>()
             )
-            .Returns((Array.Empty<CrmContactPartyRef>(), 0));
+            .Returns((Array.Empty<CrmPersonContactRef>(), 0));
         oppRepo
             .GetPagedAsync(
                 1,
@@ -1476,27 +1476,27 @@ public sealed class CrmSecurityContainmentRegressionTests
             )
             .Returns((Array.Empty<CrmOpportunity>(), 0));
 
-        var partyRead = Substitute.For<ICrmPartyReadService>();
-        partyRead
-            .GetPartySummaryAsync(partyId, Arg.Any<CancellationToken>())
+        var contactRead = Substitute.For<ICrmContactDirectoryReadService>();
+        contactRead
+            .GetContactSummaryAsync(canonicalContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
-                    partyId,
+                new CrmContactMaskedSummaryDto(
+                    canonicalContactId,
                     "Top Secret Org",
                     "شركة سرية",
                     "Organization",
                     true
                 )
             );
-        partyRead
-            .GetPartySummariesBatchAsync(
+        contactRead
+            .GetContactSummariesBatchAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+                new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
-                    [partyId] = new(partyId, "Top Secret Org", "شركة سرية", "Organization", true),
+                    [canonicalContactId] = new(canonicalContactId, "Top Secret Org", "شركة سرية", "Organization", true),
                 }
             );
 
@@ -1526,7 +1526,7 @@ public sealed class CrmSecurityContainmentRegressionTests
             visibility,
             caller,
             enc,
-            partyRead,
+            contactRead,
             fls
         );
 
@@ -1538,22 +1538,22 @@ public sealed class CrmSecurityContainmentRegressionTests
         listResult.IsSuccess.Should().BeTrue();
         listResult.Value.Items.Should().HaveCount(1);
         var listed = listResult.Value.Items[0];
-        listed.PartyLegalNameEn.Should().NotContain("Top Secret");
-        listed.PartyLegalNameAr.Should().BeNull();
+        listed.ContactLegalNameEn.Should().NotContain("Top Secret");
+        listed.ContactLegalNameAr.Should().BeNull();
         listed.CommercialTierCode.Should().BeNull();
         listed.PreferredCurrencyCode.Should().BeNull();
         listed.CommercialNotes.Should().BeNull();
 
-        // 2. Search on restricted notes/tier/name/email returns empty & never sends restricted search flags to PartyKernel
+        // 2. Search on restricted notes/tier/name/email returns empty & never sends restricted search flags to Contacts
         var searchOracle = await listHandler.Handle(
             new GetAccountsQuery(1, 20, Search: "Confidential"),
             CancellationToken.None
         );
         searchOracle.IsSuccess.Should().BeTrue();
         searchOracle.Value.Items.Should().BeEmpty();
-        await partyRead
+        await contactRead
             .DidNotReceive()
-            .SearchPartyIdsAsync(
+            .SearchContactIdsAsync(
                 Arg.Any<string>(),
                 Arg.Any<string>(),
                 Arg.Is(true),
@@ -1579,7 +1579,7 @@ public sealed class CrmSecurityContainmentRegressionTests
             visibility,
             caller,
             enc,
-            partyRead,
+            contactRead,
             fls
         );
         var detailResult = await detailHandler.Handle(
@@ -1587,15 +1587,15 @@ public sealed class CrmSecurityContainmentRegressionTests
             CancellationToken.None
         );
         detailResult.IsSuccess.Should().BeTrue();
-        detailResult.Value.PartyLegalNameEn.Should().NotContain("Top Secret");
-        detailResult.Value.PartyLegalNameAr.Should().BeNull();
+        detailResult.Value.ContactLegalNameEn.Should().NotContain("Top Secret");
+        detailResult.Value.ContactLegalNameAr.Should().BeNull();
         detailResult.Value.CommercialTierCode.Should().BeNull();
         detailResult.Value.PreferredCurrencyCode.Should().BeNull();
         detailResult.Value.CommercialNotes.Should().BeNull();
     }
 
     [Fact]
-    public async Task AccountsListQuery_SuppressesRestrictedNotesSearchOracleWhenSortedByPartyName_AndAppliesOrdinalIgnoreCaseMasking()
+    public async Task AccountsListQuery_SuppressesRestrictedNotesSearchOracleWhenSortedByContactName_AndAppliesOrdinalIgnoreCaseMasking()
     {
         var caller = BuildUser(
             _tenantId,
@@ -1607,23 +1607,23 @@ public sealed class CrmSecurityContainmentRegressionTests
         );
         await using var db = CreateCrmDb(_tenantId, caller);
 
-        var partyId = Guid.NewGuid();
-        var account = new CrmAccountPartyRef
+        var canonicalContactId = Guid.NewGuid();
+        var account = new CrmAccountContactRef
         {
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             CommercialTierCode = "VIP",
             PreferredCurrencyCode = "EUR",
             CommercialNotes = "Confidential merger negotiation discount",
             IsActive = true,
             OwnerUserId = _callerUserId,
         };
-        db.AccountPartyRefs.Add(account);
+        db.AccountContactRefs.Add(account);
         await db.SaveChangesAsync();
 
-        var accountRepo = new CrmAccountPartyRefRepository(db);
-        var contactRepo = Substitute.For<ICrmContactPartyRefRepository>();
+        var accountRepo = new CrmAccountContactRefRepository(db);
+        var contactRepo = Substitute.For<ICrmPersonContactRefRepository>();
         var oppRepo = Substitute.For<ICrmOpportunityRepository>();
         var visibility = new CrmRecordVisibilityPolicy(db);
         var enc = CreateEncryptor();
@@ -1632,10 +1632,10 @@ public sealed class CrmSecurityContainmentRegressionTests
             .GetPagedAsync(
                 1,
                 100,
-                Arg.Any<Expression<Func<CrmContactPartyRef, bool>>>(),
+                Arg.Any<Expression<Func<CrmPersonContactRef, bool>>>(),
                 ct: Arg.Any<CancellationToken>()
             )
-            .Returns((Array.Empty<CrmContactPartyRef>(), 0));
+            .Returns((Array.Empty<CrmPersonContactRef>(), 0));
         oppRepo
             .GetPagedAsync(
                 1,
@@ -1645,20 +1645,20 @@ public sealed class CrmSecurityContainmentRegressionTests
             )
             .Returns((Array.Empty<CrmOpportunity>(), 0));
 
-        var partyRead = Substitute.For<ICrmPartyReadService>();
-        partyRead
-            .GetPartySummariesBatchAsync(
+        var contactRead = Substitute.For<ICrmContactDirectoryReadService>();
+        contactRead
+            .GetContactSummariesBatchAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new Dictionary<Guid, CrmPartyMaskedSummaryDto>
+                new Dictionary<Guid, CrmContactMaskedSummaryDto>
                 {
-                    [partyId] = new(partyId, "Ahly Sports Co", "الأهلي", "Organization", true),
+                    [canonicalContactId] = new(canonicalContactId, "Ahly Sports Co", "الأهلي", "Organization", true),
                 }
             );
-        partyRead
-            .SearchPartyIdsAsync(
+        contactRead
+            .SearchContactIdsAsync(
                 "Organization",
                 Arg.Any<string>(),
                 Arg.Any<bool>(),
@@ -1685,13 +1685,13 @@ public sealed class CrmSecurityContainmentRegressionTests
             visibility,
             caller,
             enc,
-            partyRead,
+            contactRead,
             fls
         );
 
-        // Sorting by partyLegalNameEn must NOT bypass restricted commercialNotes search exclusion
+        // Sorting by contactLegalNameEn must NOT bypass restricted commercialNotes search exclusion
         var oracleSearch = await listHandler.Handle(
-            new GetAccountsQuery(1, 20, Search: "merger", SortBy: "partyLegalNameEn"),
+            new GetAccountsQuery(1, 20, Search: "merger", SortBy: "contactLegalNameEn"),
             CancellationToken.None
         );
         oracleSearch.IsSuccess.Should().BeTrue();
@@ -1699,7 +1699,7 @@ public sealed class CrmSecurityContainmentRegressionTests
 
         // Normal sorted listing returns the record with CommercialNotes masked despite PascalCase FLS key
         var sortedList = await listHandler.Handle(
-            new GetAccountsQuery(1, 20, SortBy: "partyLegalNameEn"),
+            new GetAccountsQuery(1, 20, SortBy: "contactLegalNameEn"),
             CancellationToken.None
         );
         sortedList.IsSuccess.Should().BeTrue();
@@ -1732,7 +1732,7 @@ public sealed class CrmSecurityContainmentRegressionTests
         var scope = EntityLookupScope.ForTenants([_tenantId]);
         var nullSecLookup = new CrmEntityLookupProvider(
             db,
-            Substitute.For<ICrmPartyReadService>(),
+            Substitute.For<ICrmContactDirectoryReadService>(),
             fls
         );
         var searchResult = await nullSecLookup.SearchAsync(
@@ -1807,7 +1807,7 @@ public sealed class CrmSecurityContainmentRegressionTests
         var nullOppProvider = new CrmOpportunityDataExchangeProvider(
             db,
             Substitute.For<ICrmPipelineRepository>(),
-            Substitute.For<ICrmPartyReadService>()
+            Substitute.For<ICrmContactDirectoryReadService>()
         );
         var oppResult = await nullOppProvider.ExecuteChunkAsync(
             [
@@ -1854,16 +1854,16 @@ public sealed class CrmSecurityContainmentRegressionTests
                 }
             );
 
-        var settingsAdmin = BuildUser(
+        var settingsUser = BuildUser(
             _tenantId,
             _callerUserId,
-            isSystemProtectedAdmin: false,
+            isSystemProtectedUser: false,
             claimTenantId: _tenantId,
             roles: null,
             "crm.overview.read",
             "crm.settings.manage"
         );
-        var handler = new UpdateCrmTenantSettingsCommandHandler(repo, settingsAdmin);
+        var handler = new UpdateCrmTenantSettingsCommandHandler(repo, settingsUser);
 
         var omittedRolesUpdate = await handler.Handle(
             new UpdateCrmTenantSettingsCommand(
@@ -1872,7 +1872,7 @@ public sealed class CrmSecurityContainmentRegressionTests
                 AutoConvertAmountsToBase: false,
                 ShowDualCurrencyBadges: false,
                 StageGateStrictness: "strict",
-                RequireVerifiedPartyOnProposal: true,
+                RequireVerifiedContactOnProposal: true,
                 RequireCloseNotesOnWin: true,
                 DefaultLeadSource: "Direct",
                 SlaLeadResponseHours: 8,
@@ -1897,7 +1897,7 @@ public sealed class CrmSecurityContainmentRegressionTests
                 AutoConvertAmountsToBase: false,
                 ShowDualCurrencyBadges: false,
                 StageGateStrictness: "strict",
-                RequireVerifiedPartyOnProposal: true,
+                RequireVerifiedContactOnProposal: true,
                 RequireCloseNotesOnWin: true,
                 DefaultLeadSource: "Direct",
                 SlaLeadResponseHours: 8,
@@ -1918,7 +1918,7 @@ public sealed class CrmSecurityContainmentRegressionTests
                 AutoConvertAmountsToBase: false,
                 ShowDualCurrencyBadges: false,
                 StageGateStrictness: "strict",
-                RequireVerifiedPartyOnProposal: true,
+                RequireVerifiedContactOnProposal: true,
                 RequireCloseNotesOnWin: true,
                 DefaultLeadSource: "Direct",
                 SlaLeadResponseHours: 8,
@@ -1937,7 +1937,7 @@ public sealed class CrmSecurityContainmentRegressionTests
                 AutoConvertAmountsToBase: false,
                 ShowDualCurrencyBadges: false,
                 StageGateStrictness: "strict",
-                RequireVerifiedPartyOnProposal: true,
+                RequireVerifiedContactOnProposal: true,
                 RequireCloseNotesOnWin: true,
                 DefaultLeadSource: "Direct",
                 SlaLeadResponseHours: 8,

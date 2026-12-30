@@ -28,16 +28,16 @@ public class PlatformCommissionConfiguration : IEntityTypeConfiguration<Platform
         builder.Property(c => c.Status).HasConversion<string>().HasMaxLength(30);
 
         builder.HasIndex(c => c.TenantId);
-        builder.HasIndex(c => c.UserSubscriptionId);
+        builder.HasIndex(c => c.CustomerAccountSubscriptionId);
         builder.HasIndex(c => c.StripePaymentIntentId).IsUnique();
         builder.HasIndex(c => c.Status);
         builder.HasIndex(c => c.IsDeleted);
         builder.HasIndex(c => new { c.TenantId, c.CreatedAt }); // Commission dashboard queries
 
         builder
-            .HasOne(c => c.UserSubscription)
+            .HasOne(c => c.CustomerAccountSubscription)
             .WithMany()
-            .HasForeignKey(c => c.UserSubscriptionId)
+            .HasForeignKey(c => c.CustomerAccountSubscriptionId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 

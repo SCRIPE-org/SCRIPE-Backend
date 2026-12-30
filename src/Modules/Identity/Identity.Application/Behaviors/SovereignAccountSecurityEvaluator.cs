@@ -22,15 +22,15 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
     }
 
     /// <summary>
-    /// Evaluates whether the client IP address satisfies the administrator's CIDR allowlist policy.
+    /// Evaluates whether the client IP address satisfies the operator's CIDR allowlist policy.
     /// </summary>
     public async Task<(bool Allowed, string? MatchedPolicyReason)> EvaluateIpAllowlistAsync(
-        Guid adminId,
+        Guid userId,
         string? clientIpAddress,
         CancellationToken ct = default
     )
     {
-        var profile = await _repository.GetSecurityProfileReadOnlyAsync(adminId, ct);
+        var profile = await _repository.GetSecurityProfileReadOnlyAsync(userId, ct);
         if (profile is null)
             return (true, null);
 

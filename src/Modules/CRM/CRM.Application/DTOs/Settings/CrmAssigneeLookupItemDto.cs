@@ -1,7 +1,7 @@
 namespace CRM.Application.DTOs.Settings;
 
 /// <summary>
-/// Encrypted tenant-scoped user/admin or organizational team lookup item for CRM assignment and follow-up pickers.
+/// Encrypted tenant CRM assignee. Kind groups operational users and customer accounts as <c>user</c> and teams as <c>team</c>.
 /// </summary>
 public sealed record CrmAssigneeLookupItemDto(
     string Id,

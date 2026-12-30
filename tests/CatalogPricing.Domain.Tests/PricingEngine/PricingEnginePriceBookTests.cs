@@ -11,12 +11,12 @@ namespace CatalogPricing.Domain.Tests.PricingEngine;
 public sealed class PricingEnginePriceBookTests
 {
     private readonly Guid _offeringId = Guid.NewGuid();
-    private readonly Guid _partyId = Guid.NewGuid();
+    private readonly Guid _contactId = Guid.NewGuid();
 
     [Fact]
     public void Evaluate_PriceBook_WinsWhenNoAgreementOrRuleApplies()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var bookId = Guid.NewGuid();
         var books = new[] { PriceBook(_offeringId, 60m, id: bookId) };
 
@@ -37,7 +37,7 @@ public sealed class PricingEnginePriceBookTests
     [Fact]
     public void Evaluate_MultiplePriceBooks_HighestPriorityWins()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var specificId = Guid.NewGuid();
         var books = new[]
         {
@@ -60,7 +60,7 @@ public sealed class PricingEnginePriceBookTests
     [Fact]
     public void Evaluate_PriceBook_ForDifferentOffering_IsIgnored_ResultsInUnpriceable()
     {
-        var request = Request(_offeringId, _partyId);
+        var request = Request(_offeringId, _contactId);
         var books = new[] { PriceBook(Guid.NewGuid(), 60m) };
 
         var result = PricingEvaluator.Evaluate(
@@ -77,7 +77,7 @@ public sealed class PricingEnginePriceBookTests
     [Fact]
     public void Evaluate_PriceBook_InDifferentCurrency_IsIgnored()
     {
-        var request = Request(_offeringId, _partyId, currency: "USD");
+        var request = Request(_offeringId, _contactId, currency: "USD");
         var books = new[] { PriceBook(_offeringId, 60m, currency: "EUR") };
 
         var result = PricingEvaluator.Evaluate(
@@ -94,7 +94,7 @@ public sealed class PricingEnginePriceBookTests
     [Fact]
     public void Evaluate_PriceBook_NotEffective_IsIgnored()
     {
-        var request = Request(_offeringId, _partyId, asOfUtc: AsOf);
+        var request = Request(_offeringId, _contactId, asOfUtc: AsOf);
         var books = new[] { PriceBook(_offeringId, 60m, effectiveFromUtc: AsOf.AddDays(1)) };
 
         var result = PricingEvaluator.Evaluate(
@@ -111,7 +111,7 @@ public sealed class PricingEnginePriceBookTests
     [Fact]
     public void Evaluate_PriceBook_MultipliesUnitPriceByQuantity()
     {
-        var request = Request(_offeringId, _partyId, quantity: 4);
+        var request = Request(_offeringId, _contactId, quantity: 4);
         var books = new[] { PriceBook(_offeringId, 12.5m) };
 
         var result = PricingEvaluator.Evaluate(

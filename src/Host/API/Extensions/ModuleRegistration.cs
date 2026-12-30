@@ -20,7 +20,7 @@ using Marketplace.Infrastructure;
 using Media.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using OrganizationCore.Infrastructure;
-using PartyKernel.Infrastructure;
+using Contacts.Infrastructure;
 using Plugins.Infrastructure;
 using SportsCore.Infrastructure;
 using Venue.Infrastructure;
@@ -78,8 +78,8 @@ public static class ModuleRegistration
             isMonolith || moduleName.Equals("CustomFields", StringComparison.OrdinalIgnoreCase);
         var venueActive =
             isMonolith || moduleName.Equals("Venue", StringComparison.OrdinalIgnoreCase);
-        var partyKernelActive =
-            isMonolith || moduleName.Equals("PartyKernel", StringComparison.OrdinalIgnoreCase);
+        var contactsActive =
+            isMonolith || moduleName.Equals("Contacts", StringComparison.OrdinalIgnoreCase);
         var organizationCoreActive =
             isMonolith || moduleName.Equals("OrganizationCore", StringComparison.OrdinalIgnoreCase);
         var mediaActive =
@@ -127,12 +127,12 @@ public static class ModuleRegistration
             );
         }
 
-        if (venueActive && !partyKernelActive)
+        if (venueActive && !contactsActive)
         {
             throw new InvalidOperationException(
-                "FATAL: Venue module is active but PartyKernel is not. "
-                    + "CreateBookingDraftCommandHandler requires PartyKernel's IPartyReader to validate the booking's party id "
-                    + $"fail-closed. Add \"PartyKernel\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
+                "FATAL: Venue module is active but Contacts is not. "
+                    + "CreateBookingDraftCommandHandler requires Contacts' IContactReader to validate the booking's contact id "
+                    + $"fail-closed. Add \"Contacts\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
             );
         }
 
@@ -145,12 +145,12 @@ public static class ModuleRegistration
             );
         }
 
-        if (crmActive && !partyKernelActive)
+        if (crmActive && !contactsActive)
         {
             throw new InvalidOperationException(
-                "FATAL: CRM module is active but PartyKernel is not. "
-                    + "CRM requires PartyKernel services for party reference and synchronization fail-closed. "
-                    + $"Add \"PartyKernel\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
+                "FATAL: CRM module is active but Contacts is not. "
+                    + "CRM requires Contacts services for contact reference and synchronization fail-closed. "
+                    + $"Add \"Contacts\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
             );
         }
 
@@ -163,12 +163,12 @@ public static class ModuleRegistration
             );
         }
 
-        if (academyActive && !partyKernelActive)
+        if (academyActive && !contactsActive)
         {
             throw new InvalidOperationException(
-                "FATAL: Academy module is active but PartyKernel is not. "
-                    + "Academy athlete/guardian registration requires PartyKernel's IPartyKernelContract fail-closed. "
-                    + $"Add \"PartyKernel\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
+                "FATAL: Academy module is active but Contacts is not. "
+                    + "Academy athlete/guardian registration requires Contacts' IContactsContract fail-closed. "
+                    + $"Add \"Contacts\" to Architecture:ServerRoles:{rawModuleName}:Services, or run monolith."
             );
         }
 
@@ -244,10 +244,10 @@ public static class ModuleRegistration
             builder.Services.AddOrganizationCoreModule(builder.Configuration);
         }
 
-        if (isMonolith || moduleName.Equals("PartyKernel", StringComparison.OrdinalIgnoreCase))
+        if (isMonolith || moduleName.Equals("Contacts", StringComparison.OrdinalIgnoreCase))
         {
-            mediatorAssemblies.Add(typeof(PartyKernel.Application.DependencyInjection));
-            builder.Services.AddPartyKernelModule(builder.Configuration);
+            mediatorAssemblies.Add(typeof(Contacts.Application.DependencyInjection));
+            builder.Services.AddContactsModule(builder.Configuration);
         }
 
         if (isMonolith || moduleName.Equals("Hrms", StringComparison.OrdinalIgnoreCase))

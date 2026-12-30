@@ -4,7 +4,7 @@ using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
@@ -32,10 +32,10 @@ public sealed partial class GrantScopedAccessCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
-    private readonly IAdminRepository? _adminRepository;
+    private readonly IUserRepository? _userRepository;
     private readonly IDataScopeService? _dataScopeService;
     private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
     private readonly ILogger<GrantScopedAccessCommandHandler>? _logger;
@@ -49,10 +49,10 @@ public sealed partial class GrantScopedAccessCommandHandler
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         IPublisher publisher,
         ILocalizer l,
-        IAdminRepository? adminRepository = null,
+        IUserRepository? userRepository = null,
         IDataScopeService? dataScopeService = null,
         IOperationalScopeCacheStampService? scopeCacheStamp = null,
         ILogger<GrantScopedAccessCommandHandler>? logger = null
@@ -66,7 +66,7 @@ public sealed partial class GrantScopedAccessCommandHandler
         _permissionCache = permissionCache;
         _publisher = publisher;
         _l = l;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _dataScopeService = dataScopeService;
         _scopeCacheStamp = scopeCacheStamp;
         _logger = logger;
@@ -90,18 +90,18 @@ public sealed partial class GrantScopedAccessCommandHandler
             );
         }
 
-        var adminIdDecrypted = _idEncryption.TryDecrypt(request.AdminId);
-        if (adminIdDecrypted is null || adminIdDecrypted == Guid.Empty)
+        var userIdDecrypted = _idEncryption.TryDecrypt(request.UserId);
+        if (userIdDecrypted is null || userIdDecrypted == Guid.Empty)
         {
             return Error.Validation(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+                _l["entity.invalidId", new { entity = _l.Entity("user") }]
             );
         }
-        var adminId = adminIdDecrypted.Value;
-        var isProtected = AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser);
+        var userId = userIdDecrypted.Value;
+        var isProtected = AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser);
 
-        if (!isProtected && adminId == _currentUser.Id.Value)
+        if (!isProtected && userId == _currentUser.Id.Value)
         {
             return AccountScopePolicyHelper.Forbidden(
                 _l,
@@ -111,15 +111,15 @@ public sealed partial class GrantScopedAccessCommandHandler
         }
 
         Guid? targetTenantId = _currentUser.TenantId;
-        if (_adminRepository != null)
+        if (_userRepository != null)
         {
-            var targetAdmin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-            if (targetAdmin is null || targetAdmin.IsDeleted || !targetAdmin.IsActive)
+            var targetUser = await _userRepository.GetWithRolesAsync(userId, ct);
+            if (targetUser is null || targetUser.IsDeleted || !targetUser.IsActive)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
             }
 
-            targetTenantId = targetAdmin.TenantId;
+            targetTenantId = targetUser.TenantId;
 
             if (!isProtected)
             {
@@ -129,17 +129,17 @@ public sealed partial class GrantScopedAccessCommandHandler
                         "identity_context.scopes_manage",
                         ct
                     );
-                    if (!AdminMutationScopeGuard.CanMutateAccount(targetAdmin, accessibleTenantIds))
+                    if (!UserMutationScopeGuard.CanMutateAccount(targetUser, accessibleTenantIds))
                     {
-                        return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+                        return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
                     }
                 }
                 else if (
                     !_currentUser.TenantId.HasValue
-                    || targetAdmin.TenantId != _currentUser.TenantId
+                    || targetUser.TenantId != _currentUser.TenantId
                 )
                 {
-                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
                 }
             }
         }
@@ -226,7 +226,7 @@ public sealed partial class GrantScopedAccessCommandHandler
 
         var grant = new ScopeGrant
         {
-            AdminId = adminId,
+            UserId = userId,
             TenantId = targetTenantId,
             PermissionId = permission.Id,
             Scope = request.Scope,
@@ -235,7 +235,7 @@ public sealed partial class GrantScopedAccessCommandHandler
             Reason = request.Reason,
             GrantedAt = DateTime.UtcNow,
             ExpiresAt = request.ExpiresAt,
-            GrantedByAdminId = _currentUser.Id.Value,
+            GrantedByUserId = _currentUser.Id.Value,
         };
 
         grant.MarkGranted();

@@ -66,14 +66,14 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
 
     /// <inheritdoc />
     public async Task RevokeAllForCustomerAccountAsync(
-        Guid userId,
+        Guid customerAccountId,
         string? reason = null,
         CancellationToken ct = default
     )
     {
         var tokens = await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new RefreshTokenNonRevokedByCustomerAccountSpec(userId))
+            .Where(new RefreshTokenNonRevokedByCustomerAccountSpec(customerAccountId))
             .ToListAsync(ct);
 
         foreach (var token in tokens)
@@ -83,8 +83,8 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     }
 
     /// <inheritdoc />
-    public async Task RevokeAllForAdminAsync(
-        Guid adminId,
+    public async Task RevokeAllForUserAsync(
+        Guid userId,
         string? reason = null,
         CancellationToken ct = default
     )
@@ -92,13 +92,13 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         var tokens = await AsQueryable()
             .IgnoreQueryFilters()
             .Where(rt =>
-                (rt.AdminId == adminId || rt.ImpersonatorAdminId == adminId) && rt.RevokedAt == null
+                (rt.UserId == userId || rt.ImpersonatorUserId == userId) && rt.RevokedAt == null
             )
             .ToListAsync(ct);
 
         foreach (var token in tokens)
         {
-            token.Revoke(reason ?? "Admin logout");
+            token.Revoke(reason ?? "User logout");
         }
     }
 
@@ -119,60 +119,60 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     }
 
     /// <inheritdoc />
-    public async Task<List<RefreshToken>> GetActiveByAdminIdAsync(
-        Guid adminId,
+    public async Task<List<RefreshToken>> GetActiveByUserIdAsync(
+        Guid userId,
         CancellationToken ct = default
     )
     {
         return await AsNoTracking()
             .IgnoreQueryFilters()
-            .Where(new RefreshTokenActiveByAdminSpec(adminId))
+            .Where(new RefreshTokenActiveByUserSpec(userId))
             .OrderByDescending(rt => rt.CreatedAt)
             .ToListAsync(ct);
     }
 
     /// <inheritdoc />
-    public async Task<List<RefreshToken>> GetActiveTrackedByAdminIdAsync(
-        Guid adminId,
+    public async Task<List<RefreshToken>> GetActiveTrackedByUserIdAsync(
+        Guid userId,
         CancellationToken ct = default
     )
     {
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new RefreshTokenActiveByAdminSpec(adminId))
+            .Where(new RefreshTokenActiveByUserSpec(userId))
             .OrderBy(rt => rt.CreatedAt)
             .ToListAsync(ct);
     }
 
     /// <inheritdoc />
     public async Task<List<RefreshToken>> GetActiveByCustomerAccountIdAsync(
-        Guid userId,
+        Guid customerAccountId,
         CancellationToken ct = default
     )
     {
         return await AsNoTracking()
             .IgnoreQueryFilters()
-            .Where(new RefreshTokenActiveByCustomerAccountSpec(userId))
+            .Where(new RefreshTokenActiveByCustomerAccountSpec(customerAccountId))
             .OrderByDescending(rt => rt.CreatedAt)
             .ToListAsync(ct);
     }
 
     /// <inheritdoc />
     public async Task<List<RefreshToken>> GetActiveTrackedByCustomerAccountIdAsync(
-        Guid userId,
+        Guid customerAccountId,
         CancellationToken ct = default
     )
     {
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new RefreshTokenActiveByCustomerAccountSpec(userId))
+            .Where(new RefreshTokenActiveByCustomerAccountSpec(customerAccountId))
             .OrderBy(rt => rt.CreatedAt)
             .ToListAsync(ct);
     }
 
     /// <inheritdoc />
     public async Task RevokeAllExceptAsync(
-        Guid adminId,
+        Guid userId,
         string exceptToken,
         string reason,
         CancellationToken ct = default
@@ -181,7 +181,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         var hashedToken = HashToken(exceptToken);
         var tokens = await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new RefreshTokenNonRevokedByAdminSpec(adminId))
+            .Where(new RefreshTokenNonRevokedByUserSpec(userId))
             .Where(rt => rt.Token != hashedToken)
             .ToListAsync(ct);
 
@@ -193,7 +193,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
 
     /// <inheritdoc />
     public async Task RevokeAllExceptForCustomerAccountAsync(
-        Guid userId,
+        Guid customerAccountId,
         string exceptToken,
         string reason,
         CancellationToken ct = default
@@ -202,7 +202,7 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
         var hashedToken = HashToken(exceptToken);
         var tokens = await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new RefreshTokenNonRevokedByCustomerAccountSpec(userId))
+            .Where(new RefreshTokenNonRevokedByCustomerAccountSpec(customerAccountId))
             .Where(rt => rt.Token != hashedToken)
             .ToListAsync(ct);
 

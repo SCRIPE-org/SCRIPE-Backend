@@ -25,8 +25,8 @@ using Xunit;
 namespace CRM.Application.Tests;
 
 /// <summary>
-/// Unit tests for SCRIPE-735 (Accounts 360) and SCRIPE-736 (Contacts Context with PartyKernel integration):
-/// Covers creation, update, concurrency checks, visibility scoping, validation, and PartyKernel enrichment.
+/// Unit tests for SCRIPE-735 (Accounts 360) and SCRIPE-736 (Contacts Context with Contacts integration):
+/// Covers creation, update, concurrency checks, visibility scoping, validation, and Contacts enrichment.
 /// </summary>
 public class CrmAccountsAndContactsTests
 {
@@ -35,12 +35,12 @@ public class CrmAccountsAndContactsTests
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICRMUnitOfWork _unitOfWork;
-    private readonly ICrmPartyReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _contactReadService;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
 
-    private readonly ICrmAccountPartyRefRepository _accountRepository;
-    private readonly ICrmContactPartyRefRepository _contactRepository;
+    private readonly ICrmAccountContactRefRepository _accountRepository;
+    private readonly ICrmPersonContactRefRepository _contactRepository;
     private readonly ICrmOpportunityRepository _opportunityRepository;
 
     public CrmAccountsAndContactsTests()
@@ -72,7 +72,7 @@ public class CrmAccountsAndContactsTests
             .Returns(callInfo => callInfo.Arg<Guid>().ToString("N"));
 
         _unitOfWork = Substitute.For<ICRMUnitOfWork>();
-        _partyReadService = Substitute.For<ICrmPartyReadService>();
+        _contactReadService = Substitute.For<ICrmContactDirectoryReadService>();
         _visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
         _restrictedFieldsResolver = Substitute.For<IRestrictedFieldsResolver>();
         _restrictedFieldsResolver
@@ -91,7 +91,7 @@ public class CrmAccountsAndContactsTests
 
         _visibilityPolicy
             .IsVisible(
-                Arg.Any<CrmAccountPartyRef>(),
+                Arg.Any<CrmAccountContactRef>(),
                 Arg.Any<Guid>(),
                 Arg.Any<Guid>(),
                 Arg.Any<IReadOnlyList<Guid>>(),
@@ -101,7 +101,7 @@ public class CrmAccountsAndContactsTests
 
         _visibilityPolicy
             .IsVisible(
-                Arg.Any<CrmContactPartyRef>(),
+                Arg.Any<CrmPersonContactRef>(),
                 Arg.Any<Guid>(),
                 Arg.Any<Guid>(),
                 Arg.Any<IReadOnlyList<Guid>>(),
@@ -109,8 +109,8 @@ public class CrmAccountsAndContactsTests
             )
             .Returns(true);
 
-        _accountRepository = Substitute.For<ICrmAccountPartyRefRepository>();
-        _contactRepository = Substitute.For<ICrmContactPartyRefRepository>();
+        _accountRepository = Substitute.For<ICrmAccountContactRefRepository>();
+        _contactRepository = Substitute.For<ICrmPersonContactRefRepository>();
         _opportunityRepository = Substitute.For<ICrmOpportunityRepository>();
     }
 
@@ -121,20 +121,20 @@ public class CrmAccountsAndContactsTests
     [Fact]
     public async Task CreateAccount_ValidRequest_CreatesAccountSuccessfully()
     {
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var handler = new CreateAccountCommandHandler(
             _accountRepository,
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            _partyReadService
+            _contactReadService
         );
 
-        _partyReadService
-            .GetPartySummaryAsync(partyId, Arg.Any<CancellationToken>())
+        _contactReadService
+            .GetContactSummaryAsync(canonicalContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
-                    partyId,
+                new CrmContactMaskedSummaryDto(
+                    canonicalContactId,
                     "Acme Corp",
                     "شركة أكمي",
                     "ORGANIZATION",
@@ -143,7 +143,7 @@ public class CrmAccountsAndContactsTests
             );
 
         var command = new CreateAccountCommand(
-            PartyId: partyId.ToString(),
+            CanonicalContactId: canonicalContactId.ToString(),
             CommercialTierCode: "Strategic",
             PreferredCurrencyCode: "EGP",
             CommercialNotes: "High-value key account"
@@ -155,11 +155,11 @@ public class CrmAccountsAndContactsTests
         result.Value.Should().NotBeNull();
         result.Value.CommercialTierCode.Should().Be("Strategic");
         result.Value.PreferredCurrencyCode.Should().Be("EGP");
-        result.Value.PartyLegalNameEn.Should().Be("Acme Corp");
+        result.Value.ContactLegalNameEn.Should().Be("Acme Corp");
 
         await _accountRepository
             .Received(1)
-            .AddAsync(Arg.Any<CrmAccountPartyRef>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<CrmAccountContactRef>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -172,10 +172,10 @@ public class CrmAccountsAndContactsTests
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            _partyReadService
+            _contactReadService
         );
 
-        var command = new CreateAccountCommand(PartyId: Guid.NewGuid().ToString());
+        var command = new CreateAccountCommand(CanonicalContactId: Guid.NewGuid().ToString());
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
@@ -183,17 +183,17 @@ public class CrmAccountsAndContactsTests
     }
 
     [Fact]
-    public async Task CreateAccount_DuplicateParty_ReturnsConflict()
+    public async Task CreateAccount_DuplicateContact_ReturnsConflict()
     {
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         _accountRepository
-            .GetByPartyIdAsync(partyId, Arg.Any<CancellationToken>())
+            .GetByContactIdAsync(canonicalContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmAccountPartyRef
+                new CrmAccountContactRef
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,
-                    PartyId = partyId,
+                    CanonicalContactId = canonicalContactId,
                     IsDeleted = false,
                 }
             );
@@ -203,10 +203,10 @@ public class CrmAccountsAndContactsTests
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            _partyReadService
+            _contactReadService
         );
 
-        var command = new CreateAccountCommand(PartyId: partyId.ToString());
+        var command = new CreateAccountCommand(CanonicalContactId: canonicalContactId.ToString());
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
@@ -217,12 +217,12 @@ public class CrmAccountsAndContactsTests
     public async Task UpdateAccount_ValidRequest_UpdatesAndAdvancesRowVersion()
     {
         var accountId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
-        var existing = new CrmAccountPartyRef
+        var canonicalContactId = Guid.NewGuid();
+        var existing = new CrmAccountContactRef
         {
             Id = accountId,
             TenantId = _tenantId,
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             CommercialTierCode = "Standard",
             PreferredCurrencyCode = "SAR",
             RowVersion = new byte[] { 1, 2, 3 },
@@ -238,7 +238,7 @@ public class CrmAccountsAndContactsTests
             _visibilityPolicy,
             _currentUser,
             _idEncryption,
-            _partyReadService
+            _contactReadService
         );
 
         var command = new UpdateAccountCommand(
@@ -265,7 +265,7 @@ public class CrmAccountsAndContactsTests
     public async Task UpdateAccount_ConcurrencyConflict_ReturnsConflict()
     {
         var accountId = Guid.NewGuid();
-        var existing = new CrmAccountPartyRef
+        var existing = new CrmAccountContactRef
         {
             Id = accountId,
             TenantId = _tenantId,
@@ -282,7 +282,7 @@ public class CrmAccountsAndContactsTests
             _visibilityPolicy,
             _currentUser,
             _idEncryption,
-            _partyReadService
+            _contactReadService
         );
 
         // Client presents stale token { 9, 9, 9 }
@@ -302,22 +302,22 @@ public class CrmAccountsAndContactsTests
     public async Task GetAccountById_Returns360OverviewWithLinkedEntities()
     {
         var accountId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
-        var account = new CrmAccountPartyRef
+        var canonicalContactId = Guid.NewGuid();
+        var account = new CrmAccountContactRef
         {
             Id = accountId,
             TenantId = _tenantId,
-            PartyId = partyId,
+            CanonicalContactId = canonicalContactId,
             CommercialTierCode = "KeyPartner",
             PreferredCurrencyCode = "AED",
         };
 
         _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(account);
-        _partyReadService
-            .GetPartySummaryAsync(partyId, Arg.Any<CancellationToken>())
+        _contactReadService
+            .GetContactSummaryAsync(canonicalContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
-                    partyId,
+                new CrmContactMaskedSummaryDto(
+                    canonicalContactId,
                     "Emirates Group",
                     "مجموعة الإمارات",
                     "ORGANIZATION",
@@ -327,15 +327,15 @@ public class CrmAccountsAndContactsTests
 
         // Mock 1 linked contact
         var contactId = Guid.NewGuid();
-        var personPartyId = Guid.NewGuid();
-        var contacts = new List<CrmContactPartyRef>
+        var personContactId = Guid.NewGuid();
+        var contacts = new List<CrmPersonContactRef>
         {
             new()
             {
                 Id = contactId,
                 TenantId = _tenantId,
                 PrimaryAccountId = accountId,
-                PersonPartyId = personPartyId,
+                PersonContactId = personContactId,
                 JobTitleSnapshot = "Commercial VP",
             },
         };
@@ -343,7 +343,7 @@ public class CrmAccountsAndContactsTests
             .GetPagedAsync(
                 1,
                 100,
-                Arg.Any<Expression<Func<CrmContactPartyRef, bool>>>(),
+                Arg.Any<Expression<Func<CrmPersonContactRef, bool>>>(),
                 ct: Arg.Any<CancellationToken>()
             )
             .Returns((contacts, 1));
@@ -381,7 +381,7 @@ public class CrmAccountsAndContactsTests
             _visibilityPolicy,
             _currentUser,
             _idEncryption,
-            _partyReadService,
+            _contactReadService,
             _restrictedFieldsResolver
         );
 
@@ -390,7 +390,7 @@ public class CrmAccountsAndContactsTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeNull();
-        result.Value.PartyLegalNameEn.Should().Be("Emirates Group");
+        result.Value.ContactLegalNameEn.Should().Be("Emirates Group");
         result.Value.Contacts.Should().HaveCount(1);
         result.Value.Contacts[0].JobTitle.Should().Be("Commercial VP");
         result.Value.Opportunities.Should().HaveCount(1);
@@ -399,13 +399,13 @@ public class CrmAccountsAndContactsTests
     }
 
     [Fact]
-    public void CreateAccountValidator_EmptyPartyId_HasValidationError()
+    public void CreateAccountValidator_EmptyContactId_HasValidationError()
     {
         var validator = new CreateAccountCommandValidator();
-        var command = new CreateAccountCommand(PartyId: "");
+        var command = new CreateAccountCommand(CanonicalContactId: "");
 
         var result = validator.TestValidate(command);
-        result.ShouldHaveValidationErrorFor(x => x.PartyId);
+        result.ShouldHaveValidationErrorFor(x => x.CanonicalContactId);
     }
 
     // ═════════════════════════════════════════════════════════════════════════
@@ -415,13 +415,13 @@ public class CrmAccountsAndContactsTests
     [Fact]
     public async Task CreateContact_ValidRequest_CreatesContactSuccessfully()
     {
-        var personPartyId = Guid.NewGuid();
+        var personContactId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
 
         _accountRepository
             .GetByIdAsync(accountId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmAccountPartyRef
+                new CrmAccountContactRef
                 {
                     Id = accountId,
                     TenantId = _tenantId,
@@ -429,11 +429,11 @@ public class CrmAccountsAndContactsTests
                 }
             );
 
-        _partyReadService
-            .GetPartySummaryAsync(personPartyId, Arg.Any<CancellationToken>())
+        _contactReadService
+            .GetContactSummaryAsync(personContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
-                    personPartyId,
+                new CrmContactMaskedSummaryDto(
+                    personContactId,
                     "Hany Ramzy",
                     "هاني رمزي",
                     "PERSON",
@@ -447,11 +447,11 @@ public class CrmAccountsAndContactsTests
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            _partyReadService
+            _contactReadService
         );
 
         var command = new CreateContactCommand(
-            PersonPartyId: personPartyId.ToString(),
+            PersonContactId: personContactId.ToString(),
             PrimaryAccountId: accountId.ToString(),
             JobTitleSnapshot: "Procurement Director",
             DepartmentName: "Sponsorship Operations",
@@ -468,19 +468,19 @@ public class CrmAccountsAndContactsTests
 
         await _contactRepository
             .Received(1)
-            .AddAsync(Arg.Any<CrmContactPartyRef>(), Arg.Any<CancellationToken>());
+            .AddAsync(Arg.Any<CrmPersonContactRef>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task CreateContact_InvalidPrimaryAccount_ReturnsNotFound()
     {
-        var personPartyId = Guid.NewGuid();
+        var personContactId = Guid.NewGuid();
         var invalidAccountId = Guid.NewGuid();
 
         _accountRepository
             .GetByIdAsync(invalidAccountId, Arg.Any<CancellationToken>())
-            .Returns((CrmAccountPartyRef?)null);
+            .Returns((CrmAccountContactRef?)null);
 
         var handler = new CreateContactCommandHandler(
             _contactRepository,
@@ -488,11 +488,11 @@ public class CrmAccountsAndContactsTests
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            _partyReadService
+            _contactReadService
         );
 
         var command = new CreateContactCommand(
-            PersonPartyId: personPartyId.ToString(),
+            PersonContactId: personContactId.ToString(),
             PrimaryAccountId: invalidAccountId.ToString()
         );
 
@@ -503,17 +503,17 @@ public class CrmAccountsAndContactsTests
     }
 
     [Fact]
-    public async Task CreateContact_DuplicatePersonParty_ReturnsConflict()
+    public async Task CreateContact_DuplicatePersonContact_ReturnsConflict()
     {
-        var personPartyId = Guid.NewGuid();
+        var personContactId = Guid.NewGuid();
         _contactRepository
-            .GetByPersonPartyIdAsync(personPartyId, Arg.Any<CancellationToken>())
+            .GetByPersonContactIdAsync(personContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmContactPartyRef
+                new CrmPersonContactRef
                 {
                     Id = Guid.NewGuid(),
                     TenantId = _tenantId,
-                    PersonPartyId = personPartyId,
+                    PersonContactId = personContactId,
                     IsDeleted = false,
                 }
             );
@@ -524,10 +524,10 @@ public class CrmAccountsAndContactsTests
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            _partyReadService
+            _contactReadService
         );
 
-        var command = new CreateContactCommand(PersonPartyId: personPartyId.ToString());
+        var command = new CreateContactCommand(PersonContactId: personContactId.ToString());
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
@@ -538,12 +538,12 @@ public class CrmAccountsAndContactsTests
     public async Task UpdateContact_ValidRequest_UpdatesContactAndAdvancesRowVersion()
     {
         var contactId = Guid.NewGuid();
-        var personPartyId = Guid.NewGuid();
-        var existing = new CrmContactPartyRef
+        var personContactId = Guid.NewGuid();
+        var existing = new CrmPersonContactRef
         {
             Id = contactId,
             TenantId = _tenantId,
-            PersonPartyId = personPartyId,
+            PersonContactId = personContactId,
             JobTitleSnapshot = "Specialist",
             RowVersion = new byte[] { 4, 5, 6 },
         };
@@ -559,7 +559,7 @@ public class CrmAccountsAndContactsTests
             _visibilityPolicy,
             _currentUser,
             _idEncryption,
-            _partyReadService
+            _contactReadService
         );
 
         var command = new UpdateContactCommand(
@@ -584,24 +584,24 @@ public class CrmAccountsAndContactsTests
     public async Task GetContactById_ReturnsContactContextWithPrimaryAccountAndOpportunities()
     {
         var contactId = Guid.NewGuid();
-        var personPartyId = Guid.NewGuid();
+        var personContactId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
 
-        var contact = new CrmContactPartyRef
+        var contact = new CrmPersonContactRef
         {
             Id = contactId,
             TenantId = _tenantId,
-            PersonPartyId = personPartyId,
+            PersonContactId = personContactId,
             PrimaryAccountId = accountId,
             JobTitleSnapshot = "Managing Director",
         };
 
         _contactRepository.GetByIdAsync(contactId, Arg.Any<CancellationToken>()).Returns(contact);
-        _partyReadService
-            .GetPartySummaryAsync(personPartyId, Arg.Any<CancellationToken>())
+        _contactReadService
+            .GetContactSummaryAsync(personContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
-                    personPartyId,
+                new CrmContactMaskedSummaryDto(
+                    personContactId,
                     "Ziad Bahaa",
                     "زياد بهاء",
                     "PERSON",
@@ -609,18 +609,18 @@ public class CrmAccountsAndContactsTests
                 )
             );
 
-        var account = new CrmAccountPartyRef
+        var account = new CrmAccountContactRef
         {
             Id = accountId,
             TenantId = _tenantId,
-            PartyId = Guid.NewGuid(),
+            CanonicalContactId = Guid.NewGuid(),
         };
         _accountRepository.GetByIdAsync(accountId, Arg.Any<CancellationToken>()).Returns(account);
-        _partyReadService
-            .GetPartySummaryAsync(account.PartyId, Arg.Any<CancellationToken>())
+        _contactReadService
+            .GetContactSummaryAsync(account.CanonicalContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
-                    account.PartyId,
+                new CrmContactMaskedSummaryDto(
+                    account.CanonicalContactId,
                     "Global Telecom Corp",
                     "شركة الاتصالات الدولية",
                     "ORGANIZATION",
@@ -659,7 +659,7 @@ public class CrmAccountsAndContactsTests
             _visibilityPolicy,
             _currentUser,
             _idEncryption,
-            _partyReadService,
+            _contactReadService,
             _restrictedFieldsResolver
         );
 
@@ -675,20 +675,20 @@ public class CrmAccountsAndContactsTests
     }
 
     [Fact]
-    public void CreateContactValidator_EmptyPersonPartyId_HasValidationError()
+    public void CreateContactValidator_EmptyPersonContactId_HasValidationError()
     {
         var validator = new CreateContactCommandValidator();
-        var command = new CreateContactCommand(PersonPartyId: "");
+        var command = new CreateContactCommand(PersonContactId: "");
 
         var result = validator.TestValidate(command);
-        result.ShouldHaveValidationErrorFor(x => x.PersonPartyId);
+        result.ShouldHaveValidationErrorFor(x => x.PersonContactId);
     }
 
     [Fact]
     public async Task UpdateContact_ConcurrencyConflict_ReturnsConflict()
     {
         var contactId = Guid.NewGuid();
-        var existing = new CrmContactPartyRef
+        var existing = new CrmPersonContactRef
         {
             Id = contactId,
             TenantId = _tenantId,
@@ -706,7 +706,7 @@ public class CrmAccountsAndContactsTests
             _visibilityPolicy,
             _currentUser,
             _idEncryption,
-            _partyReadService
+            _contactReadService
         );
 
         // Client presents stale token { 9, 9, 9 }
@@ -725,7 +725,7 @@ public class CrmAccountsAndContactsTests
     [Fact]
     public void AccountCommands_ShouldImplement_ICommand_And_IRequireFeature()
     {
-        var createCommand = new CreateAccountCommand("party-1");
+        var createCommand = new CreateAccountCommand("contact-1");
         createCommand.Should().BeAssignableTo<ICommand<CrmAccountDto>>();
         createCommand.Should().BeAssignableTo<IRequireFeature>();
         createCommand.RequiredFeatureName.Should().Be("CRM.Enabled");
@@ -739,7 +739,7 @@ public class CrmAccountsAndContactsTests
     [Fact]
     public void ContactCommands_ShouldImplement_ICommand_And_IRequireFeature()
     {
-        var createCommand = new CreateContactCommand("party-2");
+        var createCommand = new CreateContactCommand("contact-2");
         createCommand.Should().BeAssignableTo<ICommand<CrmContactDto>>();
         createCommand.Should().BeAssignableTo<IRequireFeature>();
         createCommand.RequiredFeatureName.Should().Be("CRM.Enabled");
@@ -786,14 +786,14 @@ public class CrmAccountsAndContactsTests
     [Fact]
     public async Task CreateAccount_WithIdempotencyReplay_ReturnsCachedDtoWithIsReplayTrue()
     {
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
         CrmIdempotencyReceipt? storedReceipt = null;
-        CrmAccountPartyRef? storedAccount = null;
+        CrmAccountContactRef? storedAccount = null;
 
         _accountRepository
-            .When(r => r.AddAsync(Arg.Any<CrmAccountPartyRef>(), Arg.Any<CancellationToken>()))
-            .Do(ci => storedAccount = ci.Arg<CrmAccountPartyRef>());
+            .When(r => r.AddAsync(Arg.Any<CrmAccountContactRef>(), Arg.Any<CancellationToken>()))
+            .Do(ci => storedAccount = ci.Arg<CrmAccountContactRef>());
         _accountRepository
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => storedAccount);
@@ -810,11 +810,11 @@ public class CrmAccountsAndContactsTests
             )
             .Returns(_ => storedReceipt);
 
-        _partyReadService
-            .GetPartySummaryAsync(partyId, Arg.Any<CancellationToken>())
+        _contactReadService
+            .GetContactSummaryAsync(canonicalContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
-                    partyId,
+                new CrmContactMaskedSummaryDto(
+                    canonicalContactId,
                     "Acme Corp",
                     "شركة أكمي",
                     "ORGANIZATION",
@@ -827,12 +827,12 @@ public class CrmAccountsAndContactsTests
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            _partyReadService,
+            _contactReadService,
             idempotencyStore
         );
 
         var command = new CreateAccountCommand(
-            PartyId: partyId.ToString(),
+            CanonicalContactId: canonicalContactId.ToString(),
             CommercialTierCode: "Strategic",
             PreferredCurrencyCode: "EGP",
             CommercialNotes: "Idempotent test",
@@ -857,14 +857,14 @@ public class CrmAccountsAndContactsTests
     [Fact]
     public async Task CreateContact_WithIdempotencyReplay_ReturnsCachedDtoWithIsReplayTrue()
     {
-        var personPartyId = Guid.NewGuid();
+        var personContactId = Guid.NewGuid();
         var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
         CrmIdempotencyReceipt? storedReceipt = null;
-        CrmContactPartyRef? storedContact = null;
+        CrmPersonContactRef? storedContact = null;
 
         _contactRepository
-            .When(r => r.AddAsync(Arg.Any<CrmContactPartyRef>(), Arg.Any<CancellationToken>()))
-            .Do(ci => storedContact = ci.Arg<CrmContactPartyRef>());
+            .When(r => r.AddAsync(Arg.Any<CrmPersonContactRef>(), Arg.Any<CancellationToken>()))
+            .Do(ci => storedContact = ci.Arg<CrmPersonContactRef>());
         _contactRepository
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => storedContact);
@@ -881,11 +881,11 @@ public class CrmAccountsAndContactsTests
             )
             .Returns(_ => storedReceipt);
 
-        _partyReadService
-            .GetPartySummaryAsync(personPartyId, Arg.Any<CancellationToken>())
+        _contactReadService
+            .GetContactSummaryAsync(personContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
-                    personPartyId,
+                new CrmContactMaskedSummaryDto(
+                    personContactId,
                     "Hany Ramzy",
                     "هاني رمزي",
                     "PERSON",
@@ -899,12 +899,12 @@ public class CrmAccountsAndContactsTests
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            _partyReadService,
+            _contactReadService,
             idempotencyStore
         );
 
         var command = new CreateContactCommand(
-            PersonPartyId: personPartyId.ToString(),
+            PersonContactId: personContactId.ToString(),
             JobTitleSnapshot: "VP Sales",
             IdempotencyKey: "idem-contact-create-001"
         );
@@ -925,31 +925,31 @@ public class CrmAccountsAndContactsTests
     }
 
     [Fact]
-    public async Task CreateAccount_WithInlineOrganizationName_EnsuresOrganizationPartyAndContactPoints()
+    public async Task CreateAccount_WithInlineOrganizationName_EnsuresOrganizationContactAndContactPoints()
     {
-        var ensuredPartyId = Guid.NewGuid();
-        var partyWriteFacade = Substitute.For<ICrmPartyWriteFacade>();
-        partyWriteFacade
-            .EnsureOrganizationPartyAsync(
+        var ensuredContactId = Guid.NewGuid();
+        var contactWriteFacade = Substitute.For<ICrmContactDirectoryWriteFacade>();
+        contactWriteFacade
+            .EnsureOrganizationContactAsync(
                 "Zamalek Sporting Club",
                 "نادي الزمالك",
                 Arg.Any<CancellationToken>()
             )
-            .Returns(ensuredPartyId);
+            .Returns(ensuredContactId);
 
         var handler = new CreateAccountCommandHandler(
             _accountRepository,
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            _partyReadService,
+            _contactReadService,
             idempotencyStore: null,
             visibilityPolicy: null,
-            partyWriteFacade: partyWriteFacade
+            contactWriteFacade: contactWriteFacade
         );
 
         var command = new CreateAccountCommand(
-            PartyId: null,
+            CanonicalContactId: null,
             CommercialTierCode: "Enterprise",
             PreferredCurrencyCode: "EGP",
             CommercialNotes: "Inline org creation",
@@ -962,27 +962,27 @@ public class CrmAccountsAndContactsTests
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.PartyLegalNameEn.Should().Be("Zamalek Sporting Club");
-        await partyWriteFacade
+        result.Value.ContactLegalNameEn.Should().Be("Zamalek Sporting Club");
+        await contactWriteFacade
             .Received(1)
-            .EnsureOrganizationPartyAsync(
+            .EnsureOrganizationContactAsync(
                 "Zamalek Sporting Club",
                 "نادي الزمالك",
                 Arg.Any<CancellationToken>()
             );
-        await partyWriteFacade
+        await contactWriteFacade
             .Received(1)
             .EnsureContactPointAsync(
-                ensuredPartyId,
+                ensuredContactId,
                 "Email",
                 "partnerships@zamalek.sc",
                 true,
                 Arg.Any<CancellationToken>()
             );
-        await partyWriteFacade
+        await contactWriteFacade
             .Received(1)
             .EnsureContactPointAsync(
-                ensuredPartyId,
+                ensuredContactId,
                 "Phone",
                 "+201000000001",
                 true,
@@ -991,28 +991,28 @@ public class CrmAccountsAndContactsTests
     }
 
     [Fact]
-    public async Task CreateContact_WithInlinePersonNameAndPrimaryAccount_EnsuresPersonPartyAndRelationship()
+    public async Task CreateContact_WithInlinePersonNameAndPrimaryAccount_EnsuresPersonContactAndRelationship()
     {
         var ensuredPersonId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
-        var accountPartyId = Guid.NewGuid();
+        var accountContactId = Guid.NewGuid();
 
         _accountRepository
             .GetByIdAsync(accountId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmAccountPartyRef
+                new CrmAccountContactRef
                 {
                     Id = accountId,
                     TenantId = _tenantId,
-                    PartyId = accountPartyId,
-                    PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                    CanonicalContactId = accountContactId,
+                    ContactTypeSnapshot = ContactTypeSnapshot.Organization,
                     OwnerUserId = _userId,
                 }
             );
 
-        var partyWriteFacade = Substitute.For<ICrmPartyWriteFacade>();
-        partyWriteFacade
-            .EnsurePersonPartyAsync("Tarek Selim", "طارق سليم", Arg.Any<CancellationToken>())
+        var contactWriteFacade = Substitute.For<ICrmContactDirectoryWriteFacade>();
+        contactWriteFacade
+            .EnsurePersonContactAsync("Tarek Selim", "طارق سليم", Arg.Any<CancellationToken>())
             .Returns(ensuredPersonId);
 
         var handler = new CreateContactCommandHandler(
@@ -1021,14 +1021,14 @@ public class CrmAccountsAndContactsTests
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            _partyReadService,
+            _contactReadService,
             idempotencyStore: null,
             visibilityPolicy: null,
-            partyWriteFacade: partyWriteFacade
+            contactWriteFacade: contactWriteFacade
         );
 
         var command = new CreateContactCommand(
-            PersonPartyId: null,
+            PersonContactId: null,
             PrimaryAccountId: accountId.ToString(),
             JobTitleSnapshot: "Sporting Director",
             DepartmentName: "Football",
@@ -1042,13 +1042,13 @@ public class CrmAccountsAndContactsTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.PersonLegalNameEn.Should().Be("Tarek Selim");
-        await partyWriteFacade
+        await contactWriteFacade
             .Received(1)
-            .EnsurePersonPartyAsync("Tarek Selim", "طارق سليم", Arg.Any<CancellationToken>());
-        await partyWriteFacade
+            .EnsurePersonContactAsync("Tarek Selim", "طارق سليم", Arg.Any<CancellationToken>());
+        await contactWriteFacade
             .Received(1)
             .EnsureRelationshipAsync(
-                accountPartyId,
+                accountContactId,
                 ensuredPersonId,
                 "PrimaryContact",
                 Arg.Any<CancellationToken>()
@@ -1056,36 +1056,36 @@ public class CrmAccountsAndContactsTests
     }
 
     [Fact]
-    public async Task LookupCandidateParties_FiltersByPartyKindAndEncryptsPartyIds()
+    public async Task LookupCandidateContacts_FiltersByCanonicalContactKindAndEncryptsContactIds()
     {
-        var orgPartyId = Guid.NewGuid();
-        var personPartyId = Guid.NewGuid();
+        var orgContactId = Guid.NewGuid();
+        var personContactId = Guid.NewGuid();
 
-        _partyReadService
-            .FindCandidatePartiesAsync(
+        _contactReadService
+            .FindCandidateContactsAsync(
                 "Ahly",
-                CrmPartyReadPurpose.AccountDirectoryAndDetail,
+                CrmContactDirectoryReadPurpose.AccountDirectoryAndDetail,
                 "Organization",
                 true,
                 true,
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new List<CrmPartyMaskedSummaryDto>
+                new List<CrmContactMaskedSummaryDto>
                 {
-                    new(orgPartyId, "Al-Ahly Sporting Club", "النادي الأهلي", "Organization", true),
-                    new(personPartyId, "Ahly Delegate", null, "Person", true),
+                    new(orgContactId, "Al-Ahly Sporting Club", "النادي الأهلي", "Organization", true),
+                    new(personContactId, "Ahly Delegate", null, "Person", true),
                 }
             );
 
-        var handler = new CRM.Application.Queries.Accounts.LookupCandidatePartiesQueryHandler(
-            _partyReadService,
+        var handler = new CRM.Application.Queries.Accounts.LookupCandidateContactsQueryHandler(
+            _contactReadService,
             _currentUser,
             _idEncryption
         );
 
         var result = await handler.Handle(
-            new CRM.Application.Queries.Accounts.LookupCandidatePartiesQuery(
+            new CRM.Application.Queries.Accounts.LookupCandidateContactsQuery(
                 "Ahly",
                 "Organization"
             ),
@@ -1094,24 +1094,24 @@ public class CrmAccountsAndContactsTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(1);
-        result.Value[0].PartyId.Should().Be(_idEncryption.Encrypt(orgPartyId));
+        result.Value[0].CanonicalContactId.Should().Be(_idEncryption.Encrypt(orgContactId));
         result.Value[0].LegalNameEn.Should().Be("Al-Ahly Sporting Club");
-        result.Value[0].PartyKind.Should().Be("Organization");
+        result.Value[0].CanonicalContactKind.Should().Be("Organization");
     }
 
     [Fact]
     public async Task CreateAccount_WhenConcurrentDbUpdateExceptionRace_RecoversWinningReceiptAndUpdatesReplayOnce()
     {
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var winningAccountId = Guid.NewGuid();
         var winningReceiptId = Guid.NewGuid();
         var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
 
-        _partyReadService
-            .GetPartySummaryAsync(partyId, Arg.Any<CancellationToken>())
+        _contactReadService
+            .GetContactSummaryAsync(canonicalContactId, Arg.Any<CancellationToken>())
             .Returns(
-                new CrmPartyMaskedSummaryDto(
-                    partyId,
+                new CrmContactMaskedSummaryDto(
+                    canonicalContactId,
                     "Al-Ahly Sporting Club",
                     "النادي الأهلي",
                     "ORGANIZATION",
@@ -1119,12 +1119,12 @@ public class CrmAccountsAndContactsTests
                 )
             );
 
-        var winningAccount = new CrmAccountPartyRef
+        var winningAccount = new CrmAccountContactRef
         {
             Id = winningAccountId,
             TenantId = _tenantId,
-            PartyId = partyId,
-            PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+            CanonicalContactId = canonicalContactId,
+            ContactTypeSnapshot = ContactTypeSnapshot.Organization,
             CommercialTierCode = "Enterprise",
             PreferredCurrencyCode = "USD",
             OwnerUserId = _userId,
@@ -1192,13 +1192,13 @@ public class CrmAccountsAndContactsTests
             _unitOfWork,
             _currentUser,
             _idEncryption,
-            _partyReadService,
+            _contactReadService,
             idempotencyStore,
             _visibilityPolicy
         );
 
         var command = new CreateAccountCommand(
-            PartyId: partyId.ToString(),
+            CanonicalContactId: canonicalContactId.ToString(),
             CommercialTierCode: "Enterprise",
             PreferredCurrencyCode: "USD",
             IdempotencyKey: "idem-account-race-001"

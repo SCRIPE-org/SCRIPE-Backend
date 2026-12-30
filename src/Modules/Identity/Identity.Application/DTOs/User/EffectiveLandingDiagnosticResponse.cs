@@ -1,0 +1,19 @@
+using Identity.Application.DTOs.Menu;
+
+namespace Identity.Application.DTOs.User;
+
+/// <summary>
+/// SRE explainability response for <c>GET /api/v1/users/{id}/effective-landing</c> (contains zero secrets).
+/// </summary>
+public sealed record EffectiveLandingDiagnosticResponse(
+    string UserId,
+    string? EffectiveTenantId,
+    string ActiveContextKey,
+    bool IsPlatformSuperUser,
+    bool IsTenantSuperUser,
+    bool IsMembershipContext,
+    string? ActivePreferenceTarget,
+    LandingResolutionDto Landing,
+    IReadOnlyList<LandingResolutionCandidateTraceDto> RoleCandidates,
+    IReadOnlyList<WorkspaceEntryDiagnosticDto>? WorkspaceEntries = null
+);

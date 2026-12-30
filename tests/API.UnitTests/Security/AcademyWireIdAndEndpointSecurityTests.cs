@@ -121,7 +121,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
     // ───────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void All16Controllers_EnforceModuleResourceAdminOnlyAuthorization_VersionedRoutes_AndEncryptedBinders()
+    public void All16Controllers_EnforceModuleResourceOperationalUserOnlyAuthorization_VersionedRoutes_AndEncryptedBinders()
     {
         var permissionCatalog = BuildRealPermissionCatalog();
         ManagedControllerTypes.Should().HaveCount(16);
@@ -158,9 +158,9 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                 );
             }
 
-            if (controller.GetCustomAttribute<AdminOnlyAttribute>(inherit: true) is null)
+            if (controller.GetCustomAttribute<OperationalUserOnlyAttribute>(inherit: true) is null)
             {
-                violations.Add($"{controller.Name}: missing [AdminOnly]");
+                violations.Add($"{controller.Name}: missing [OperationalUserOnly]");
             }
 
             if (!controller.GetCustomAttributes(inherit: true).Any(a => a is AuthorizeAttribute))
@@ -399,7 +399,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
             "EmergencyContactPhone",
             "MedicalNotes",
             "DateOfBirth",
-            "PartyId",
+            "ContactId",
             "AthleteProfileId",
         };
         var leakedCardProps = typeof(AthleteCardDto)
@@ -694,8 +694,8 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
             },
             {
                 "GET",
-                "AcademyFinanceController.GetFeesReceivables(payerPartyId)",
-                id => "/api/v1/academy/finance/fees-receivables?payerPartyId={ID}"
+                "AcademyFinanceController.GetFeesReceivables(payerContactId)",
+                id => "/api/v1/academy/finance/fees-receivables?payerContactId={ID}"
             },
             {
                 "GET",
@@ -836,7 +836,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
     [InlineData("GET", "/api/v1/sports/%20/disciplines")]
     [InlineData("POST", "/api/v1/academy/setup/sports/%20/enable")]
     [InlineData("POST", "/api/v1/academy/setup/sports/%20/disable")]
-    public async Task SportsControllers_WhitespaceRouteId_FailsClosedWith422EntityInvalidId(
+    public async Task SportsControllers_WhitespaceRouteId_FailsClosedWith400InvalidEncryptedGuid(
         string method,
         string path
     )
@@ -847,8 +847,8 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
         var resp = await host.Client.SendAsync(req);
         var body = await resp.Content.ReadAsStringAsync();
 
-        resp.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-        body.Should().Contain(ErrorCodes.InvalidId);
+        resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        body.Should().Contain("Invalid encrypted Guid ID.");
         host.DispatchedRequests.Should().BeEmpty();
     }
 
@@ -955,15 +955,15 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                 {
                     athleteId = validId,
                     offeringId = validId,
-                    payerPartyId = plaintextId,
+                    payerContactId = plaintextId,
                 },
-                "CreateEnrollment.PayerPartyId(plaintext)"
+                "CreateEnrollment.PayerContactId(plaintext)"
             ),
             (
                 HttpMethod.Post,
                 $"/api/v1/academy/enrollments/{validId}/finance-handoff",
-                new { payerPartyId = tamperedId, notes = "handoff" },
-                "HandoffToFinance.PayerPartyId(tampered)"
+                new { payerContactId = tamperedId, notes = "handoff" },
+                "HandoffToFinance.PayerContactId(tampered)"
             ),
             (
                 HttpMethod.Post,
@@ -1011,7 +1011,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                 "/api/v1/academy/athletes/sibling",
                 new
                 {
-                    guardianPartyId = tamperedId,
+                    guardianContactId = tamperedId,
                     firstNameEn = "Sara",
                     lastNameEn = "Hassan",
                     firstNameAr = "سارة",
@@ -1024,7 +1024,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                     guardianConsentSigned = true,
                     medicalClearanceSigned = true,
                 },
-                "LinkSiblingAthlete.GuardianPartyId(tampered)"
+                "LinkSiblingAthlete.GuardianContactId(tampered)"
             ),
             (
                 HttpMethod.Post,
@@ -1152,7 +1152,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
         var enrollmentId = Guid.NewGuid();
         var programId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
-        var payerPartyId = Guid.NewGuid();
+        var payerContactId = Guid.NewGuid();
         var seasonId = Guid.NewGuid();
         var groupId = Guid.NewGuid();
 
@@ -1177,7 +1177,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                         TechnicalScore: 88,
                         TechnicalNotes: "Strong ball control",
                         EvaluatedAt: DateTimeOffset.UtcNow,
-                        AdminDecisionNotes: null,
+                        UserDecisionNotes: null,
                         DecidedBy: null,
                         DecidedAt: null,
                         OverallScore: 88.5m,
@@ -1223,7 +1223,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                                 DueAtUtc: DateTime.UtcNow.AddDays(10),
                                 IsOverdue: false,
                                 DaysOverdue: 0,
-                                PayerPartyId: payerPartyId,
+                                PayerContactId: payerContactId,
                                 Notes: "First installment",
                                 Allocations:
                                 [
@@ -1345,9 +1345,9 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                         [
                             new AthleteDto(
                                 Id: athleteId,
-                                PartyId: payerPartyId,
+                                ContactId: payerContactId,
                                 AthleteProfileId: groupId,
-                                GuardianPartyId: null,
+                                GuardianContactId: null,
                                 PrimaryBranchId: branchId,
                                 MembershipNumber: $"PS:{q.PageSize}",
                                 PhoneNumber: "+201000000099",
@@ -1425,7 +1425,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                     offeringId,
                     programId,
                     branchId,
-                    payerPartyId,
+                    payerContactId,
                     paymentId,
                 }
             )
@@ -1550,21 +1550,21 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
             );
         }
 
-        // Authenticated non-admin -> 403
+        // Authenticated customer account -> 403
         using (
-            var nonAdminReq = host.CreateAuthorizedRequest(
+            var nonUserReq = host.CreateAuthorizedRequest(
                 HttpMethod.Get,
                 "/api/v1/sports",
-                isAdmin: false
+                isOperationalUser: false
             )
         )
         {
-            (await host.Client.SendAsync(nonAdminReq))
+            (await host.Client.SendAsync(nonUserReq))
                 .StatusCode.Should()
                 .Be(HttpStatusCode.Forbidden);
         }
 
-        // Admin missing sports-core.sports.view -> 403
+        // User missing sports-core.sports.view -> 403
         host.Permissions.Remove("sports-core.sports.view");
         using (var noPermReq = host.CreateAuthorizedRequest(HttpMethod.Get, "/api/v1/sports"))
         {
@@ -1573,7 +1573,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                 .Be(HttpStatusCode.Forbidden);
         }
 
-        // Admin WITH sports-core.sports.view, Academy.Enabled = FALSE, SportsCore.Enabled = TRUE -> 200 OK
+        // User WITH sports-core.sports.view, Academy.Enabled = FALSE, SportsCore.Enabled = TRUE -> 200 OK
         host.Permissions.Add("sports-core.sports.view");
         host.EnabledFeatures.Remove("Academy.Enabled");
         host.EnabledFeatures.Add("SportsCore.Enabled");
@@ -1637,28 +1637,28 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
     [Theory]
     [InlineData("Production")]
     [InlineData("UAT")]
-    public async Task AcademyUatController_Returns404OutsideDevelopmentAndTesting_EvenForSystemProtectedAdmin(
+    public async Task AcademyUatController_Returns404OutsideDevelopmentAndTesting_EvenForSystemProtectedUser(
         string environmentName
     )
     {
         await using var host = await AcademySecurityTestHost.StartAsync(
             environmentName: environmentName
         );
-        host.IsSystemProtectedAdmin = true;
+        host.IsSystemProtectedUser = true;
         host.Permissions.Add("system.security.manage");
 
         foreach (
             var path in new[]
             {
-                "/api/v1/academy/admin/uat/status",
-                "/api/v1/academy/admin/uat/diagnostics",
+                "/api/v1/academy/users/uat/status",
+                "/api/v1/academy/users/uat/diagnostics",
             }
         )
         {
             using var req = host.CreateAuthorizedRequest(
                 HttpMethod.Get,
                 path,
-                isAdmin: true,
+                isOperationalUser: true,
                 includeTenantClaim: false
             );
             var resp = await host.Client.SendAsync(req);
@@ -1678,17 +1678,17 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
         await using var host = await AcademySecurityTestHost.StartAsync(environmentName: "Testing");
 
         // Unauthenticated -> 401
-        (await host.Client.GetAsync("/api/v1/academy/admin/uat/status"))
+        (await host.Client.GetAsync("/api/v1/academy/users/uat/status"))
             .StatusCode.Should()
             .Be(HttpStatusCode.Unauthorized);
 
-        // Admin missing system.security.manage -> 403
+        // User missing system.security.manage -> 403
         host.Permissions.Remove("system.security.manage");
         using (
             var noPermReq = host.CreateAuthorizedRequest(
                 HttpMethod.Get,
-                "/api/v1/academy/admin/uat/diagnostics",
-                isAdmin: true,
+                "/api/v1/academy/users/uat/diagnostics",
+                isOperationalUser: true,
                 includeTenantClaim: false
             )
         )
@@ -1698,35 +1698,35 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                 .Be(HttpStatusCode.Forbidden);
         }
 
-        // Tenant-scoped admin (tenantId claim present) is rejected with 403 even if permission cached
+        // Tenant-scoped user (tenantId claim present) is rejected with 403 even if permission cached
         host.Permissions.Add("system.security.manage");
         using (
-            var tenantAdminReq = host.CreateAuthorizedRequest(
+            var tenantUserReq = host.CreateAuthorizedRequest(
                 HttpMethod.Get,
-                "/api/v1/academy/admin/uat/status",
-                isAdmin: true,
+                "/api/v1/academy/users/uat/status",
+                isOperationalUser: true,
                 includeTenantClaim: true
             )
         )
         {
-            (await host.Client.SendAsync(tenantAdminReq))
+            (await host.Client.SendAsync(tenantUserReq))
                 .StatusCode.Should()
                 .Be(HttpStatusCode.Forbidden);
         }
 
-        // Platform admin WITH system.security.manage in Testing -> 200 OK, redacted payload
+        // Platform user WITH system.security.manage in Testing -> 200 OK, redacted payload
         foreach (
             var path in new[]
             {
-                "/api/v1/academy/admin/uat/status",
-                "/api/v1/academy/admin/uat/diagnostics",
+                "/api/v1/academy/users/uat/status",
+                "/api/v1/academy/users/uat/diagnostics",
             }
         )
         {
             using var okReq = host.CreateAuthorizedRequest(
                 HttpMethod.Get,
                 path,
-                isAdmin: true,
+                isOperationalUser: true,
                 includeTenantClaim: false
             );
             var resp = await host.Client.SendAsync(okReq);
@@ -1739,7 +1739,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
             json.Contains(host.TenantId.ToString(), StringComparison.OrdinalIgnoreCase)
                 .Should()
                 .BeFalse();
-            json.Contains(host.AdminId.ToString(), StringComparison.OrdinalIgnoreCase)
+            json.Contains(host.UserId.ToString(), StringComparison.OrdinalIgnoreCase)
                 .Should()
                 .BeFalse();
             json.Contains("cachedPermissions", StringComparison.OrdinalIgnoreCase)
@@ -1995,7 +1995,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                             DueAtUtc: DateTime.UtcNow.AddDays(5),
                             IsOverdue: false,
                             DaysOverdue: 0,
-                            PayerPartyId: null,
+                            PayerContactId: null,
                             Notes: "@SUM(1,1)",
                             Allocations: [],
                             ProgramNameAr: "برنامج"
@@ -2025,7 +2025,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                             DueAtUtc: null,
                             IsOverdue: false,
                             DaysOverdue: 0,
-                            PayerPartyId: null,
+                            PayerContactId: null,
                             Notes: null,
                             Allocations: [],
                             ProgramNameAr: "برنامج"
@@ -2046,7 +2046,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
 
                 var currentUserStub = Substitute.For<Core.Application.Abstractions.ICurrentUser>();
                 currentUserStub.Username.Returns("academy-finance-test");
-                currentUserStub.IsSystemProtectedAdmin.Returns(true);
+                currentUserStub.IsSystemProtectedUser.Returns(true);
 
                 var flsResolver =
                     Substitute.For<Core.Application.Abstractions.IRestrictedFieldsResolver>();
@@ -2280,7 +2280,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
         var sessionId = Guid.NewGuid();
         var groupId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
-        var adminUserId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
 
         var dbOptions = new DbContextOptionsBuilder<PostgreSqlAcademyDbContext>()
             .UseInMemoryDatabase($"academy-notify-sec-{Guid.NewGuid():N}")
@@ -2316,16 +2316,16 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
 
         var notificationService = Substitute.For<INotificationService>();
         var staffReader = Substitute.For<IPersonnelDirectoryReader>();
-        var adminReader = Substitute.For<IAdminReader>();
-        adminReader
-            .GetAdminsWithPermissionAsync(
+        var userReader = Substitute.For<IUserReader>();
+        userReader
+            .GetUsersWithPermissionAsync(
                 tenantId,
                 "academy-sessions.view",
                 branchId,
                 Arg.Any<CancellationToken>()
             )
             .Returns([
-                new AdminSummary(adminUserId, tenantId, "opsadmin", "ops@academy.test", "en"),
+                new UserSummary(userId, tenantId, "opsuser", "ops@academy.test", "en"),
             ]);
 
         var tenantResolver = Substitute.For<ITenantInfoResolver>();
@@ -2346,7 +2346,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
             db,
             notificationService,
             staffReader,
-            adminReader,
+            userReader,
             NullLogger<SessionLifecycleNotificationService>.Instance,
             idEncryption,
             tenantResolver
@@ -2362,7 +2362,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                 Arg.Any<string>(),
                 NotificationType.Info,
                 NotificationTarget.User,
-                adminUserId,
+                userId,
                 tenantId,
                 NotificationCategory.Activity,
                 $"/academy/sessions/{expectedEncryptedSession}",
@@ -2549,8 +2549,8 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
 
         public HttpClient Client { get; }
         public Guid TenantId { get; } = Guid.NewGuid();
-        public Guid AdminId { get; } = Guid.NewGuid();
-        public bool IsSystemProtectedAdmin { get; set; }
+        public Guid UserId { get; } = Guid.NewGuid();
+        public bool IsSystemProtectedUser { get; set; }
         public HashSet<string> Permissions { get; }
         public HashSet<string> EnabledFeatures { get; } = ["Academy.Enabled", "SportsCore.Enabled"];
         public Dictionary<string, HashSet<string>> RestrictedFieldsByResource { get; } =
@@ -2581,16 +2581,16 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
         public HttpRequestMessage CreateAuthorizedRequest(
             HttpMethod method,
             string path,
-            bool isAdmin = true,
+            bool isOperationalUser = true,
             bool includeTenantClaim = true
         )
         {
             var req = new HttpRequestMessage(method, path);
-            var mode = (isAdmin, includeTenantClaim) switch
+            var mode = (isOperationalUser, includeTenantClaim) switch
             {
-                (true, true) => "admin",
-                (true, false) => "platform-admin",
-                _ => "user",
+                (true, true) => "user",
+                (true, false) => "platform-user",
+                _ => "customer_account",
             };
             req.Headers.TryAddWithoutValidation(TestHeaderAuthHandler.HeaderName, mode);
             return req;
@@ -2600,10 +2600,10 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
             HttpMethod method,
             string path,
             object payload,
-            bool isAdmin = true
+            bool isOperationalUser = true
         )
         {
-            var req = CreateAuthorizedRequest(method, path, isAdmin);
+            var req = CreateAuthorizedRequest(method, path, isOperationalUser);
             req.Content = JsonContent.Create(payload);
             return req;
         }
@@ -2689,7 +2689,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                     .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
                     .Returns(ci =>
                     {
-                        if (hostRef!.IsSystemProtectedAdmin)
+                        if (hostRef!.IsSystemProtectedUser)
                         {
                             return Task.FromResult(
                                 new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -2711,15 +2711,15 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                 var http = sp.GetRequiredService<IHttpContextAccessor>().HttpContext;
                 var user = http?.User;
                 var isAuth = user?.Identity?.IsAuthenticated == true;
-                var isAdmin = isAuth && user?.FindFirst("admin")?.Value == "true";
+                var isOperationalUser = isAuth && user?.FindFirst("operational_user")?.Value == "true";
 
                 var currentUser = Substitute.For<ICurrentUser>();
                 currentUser.IsAuthenticated.Returns(isAuth);
-                currentUser.IsAdmin.Returns(isAdmin);
-                currentUser.Id.Returns(_ => hostRef!.AdminId);
+                currentUser.IsOperationalUser.Returns(isOperationalUser);
+                currentUser.Id.Returns(_ => hostRef!.UserId);
                 currentUser.TenantId.Returns(_ => hostRef!.TenantId);
                 currentUser.EffectiveTenantId.Returns(_ => hostRef!.TenantId);
-                currentUser.IsSystemProtectedAdmin.Returns(_ => hostRef!.IsSystemProtectedAdmin);
+                currentUser.IsSystemProtectedUser.Returns(_ => hostRef!.IsSystemProtectedUser);
                 currentUser.RestrictedFields.Returns(ci =>
                     (IReadOnlyDictionary<string, List<string>>)
                         hostRef!.RestrictedFieldsByResource.ToDictionary(
@@ -2731,7 +2731,7 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                 currentUser
                     .HasPermission(Arg.Any<string>())
                     .Returns(ci =>
-                        hostRef!.IsSystemProtectedAdmin
+                        hostRef!.IsSystemProtectedUser
                         || hostRef!.Permissions.Contains(ci.Arg<string>())
                     );
                 return currentUser;
@@ -2754,12 +2754,12 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
                 return pc;
             });
 
-            builder.Services.AddScoped<IAdminPermissionCache>(_ =>
+            builder.Services.AddScoped<IUserPermissionCache>(_ =>
             {
-                var cache = Substitute.For<IAdminPermissionCache>();
+                var cache = Substitute.For<IUserPermissionCache>();
                 cache
-                    .GetIsSystemProtectedAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-                    .Returns(_ => Task.FromResult(hostRef!.IsSystemProtectedAdmin));
+                    .GetIsSystemProtectedUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                    .Returns(_ => Task.FromResult(hostRef!.IsSystemProtectedUser));
                 cache
                     .GetPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                     .Returns(_ =>
@@ -2916,16 +2916,17 @@ public sealed class AcademyWireIdAndEndpointSecurityTests
             }
 
             var modeText = mode.ToString();
-            var isAdmin = modeText is "admin" or "platform-admin";
+            var isOperationalUser = modeText is "user" or "platform-user";
             var includeTenant = !string.Equals(
                 modeText,
-                "platform-admin",
+                "platform-user",
                 StringComparison.Ordinal
             );
             var claims = new List<Claim>
             {
-                new(ClaimTypes.NameIdentifier, ActiveHost.AdminId.ToString()),
-                new("admin", isAdmin ? "true" : "false"),
+                new(ClaimTypes.NameIdentifier, ActiveHost.UserId.ToString()),
+                new("principal_type", isOperationalUser ? "user" : "customer_account"),
+                new("operational_user", isOperationalUser ? "true" : "false"),
             };
             if (includeTenant)
             {

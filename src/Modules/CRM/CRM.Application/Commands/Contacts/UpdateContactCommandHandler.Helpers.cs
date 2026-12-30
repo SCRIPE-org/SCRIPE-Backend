@@ -13,19 +13,19 @@ namespace CRM.Application.Commands.Contacts;
 public sealed partial class UpdateContactCommandHandler
 {
     private async Task<CrmContactDto> BuildContactDtoAsync(
-        CrmContactPartyRef contact,
+        CrmPersonContactRef contact,
         CancellationToken ct
     )
     {
-        CrmPartyMaskedSummaryDto? personSummary = null;
-        CrmPartyMaskedSummaryDto? accountSummary = null;
+        CrmContactMaskedSummaryDto? personSummary = null;
+        CrmContactMaskedSummaryDto? accountSummary = null;
         string? email = null;
         string? phone = null;
         try
         {
-            personSummary = await _partyReadService.GetPartySummaryAsync(contact.PersonPartyId, ct);
-            var contactPoints = await _partyReadService.GetPartyContactPointsAsync(
-                contact.PersonPartyId,
+            personSummary = await _contactReadService.GetContactSummaryAsync(contact.PersonContactId, ct);
+            var contactPoints = await _contactReadService.GetContactPointsAsync(
+                contact.PersonContactId,
                 ct
             );
             email = contactPoints
@@ -40,7 +40,7 @@ public sealed partial class UpdateContactCommandHandler
                 var acc = await _accountRepository.GetByIdAsync(contact.PrimaryAccountId.Value, ct);
                 if (acc != null)
                 {
-                    accountSummary = await _partyReadService.GetPartySummaryAsync(acc.PartyId, ct);
+                    accountSummary = await _contactReadService.GetContactSummaryAsync(acc.CanonicalContactId, ct);
                 }
             }
         }

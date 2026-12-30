@@ -19,7 +19,7 @@ namespace Identity.Application.DTOs.Auth;
 /// <param name="TenantCode">Short tenant code identifier.</param>
 /// <param name="TenantName">Display name of the tenant.</param>
 /// <param name="RedirectUrl">Redirect URL after signup — defaults to "/" (root/hub page)</param>
-/// <param name="UserProfile">The user profile of the newly created admin</param>
+/// <param name="UserProfile">The user profile of the newly created user</param>
 /// <param name="CheckoutUrl">Stripe-hosted Checkout URL. Frontend redirects here for payment/trial.</param>
 /// <param name="SignupRef">Opaque polling token (base64url signed ref). Frontend stores in sessionStorage and polls GET /signup/status?ref=X.</param>
 public sealed record SelfServiceSignupResult(
@@ -32,7 +32,7 @@ public sealed record SelfServiceSignupResult(
     string? TenantCode,
     string? TenantName,
     string? RedirectUrl,
-    Identity.Application.DTOs.Admin.AdminResponse? UserProfile,
+    Identity.Application.DTOs.User.UserResponse? UserProfile,
     // â”€â”€ checkout mode fields â”€â”€
     string? CheckoutUrl,
     string? SignupRef,

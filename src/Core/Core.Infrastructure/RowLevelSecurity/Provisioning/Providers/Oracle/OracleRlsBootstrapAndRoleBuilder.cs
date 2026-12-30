@@ -87,7 +87,8 @@ internal static class OracleRlsBootstrapAndRoleBuilder
         string appRoleName,
         string migratorRoleName,
         string? appRolePassword,
-        string? migratorRolePassword
+        string? migratorRolePassword,
+        bool grantsOnly = false
     )
     {
         var appUser = appRoleName.ToUpperInvariant();
@@ -110,14 +111,39 @@ internal static class OracleRlsBootstrapAndRoleBuilder
             )
         );
 
-        var sql = $"""
-            DECLARE
-                v_cnt NUMBER;
-            BEGIN
+        var ensureAppUserSql = grantsOnly
+            ? $"""
+                SELECT COUNT(*) INTO v_cnt FROM ALL_USERS WHERE USERNAME = '{appUser}';
+                IF v_cnt = 0 THEN
+                    RAISE_APPLICATION_ERROR(-20901, 'Runtime user "{appUser}" does not exist. Re-run without --grants-only using a privileged connection.');
+                END IF;
+                """
+            : $"""
                 SELECT COUNT(*) INTO v_cnt FROM ALL_USERS WHERE USERNAME = '{appUser}';
                 IF v_cnt = 0 THEN
                     EXECUTE IMMEDIATE 'CREATE USER "{appUser}" IDENTIFIED BY "{effectiveAppPwd}"';
                 END IF;
+                """;
+
+        var ensureMigratorUserSql = grantsOnly
+            ? $"""
+                SELECT COUNT(*) INTO v_cnt FROM ALL_USERS WHERE USERNAME = '{migratorUser}';
+                IF v_cnt = 0 THEN
+                    RAISE_APPLICATION_ERROR(-20901, 'Migrator user "{migratorUser}" does not exist. Re-run without --grants-only using a privileged connection.');
+                END IF;
+                """
+            : $"""
+                SELECT COUNT(*) INTO v_cnt FROM ALL_USERS WHERE USERNAME = '{migratorUser}';
+                IF v_cnt = 0 THEN
+                    EXECUTE IMMEDIATE 'CREATE USER "{migratorUser}" IDENTIFIED BY "{effectiveMigratorPwd}"';
+                END IF;
+                """;
+
+        var sql = $"""
+            DECLARE
+                v_cnt NUMBER;
+            BEGIN
+                {ensureAppUserSql}
                 EXECUTE IMMEDIATE 'GRANT CREATE SESSION TO "{appUser}"';
                 EXECUTE IMMEDIATE 'GRANT EXECUTE ON SCRIPE_RLS_PKG TO "{appUser}"';
                 BEGIN
@@ -150,10 +176,7 @@ internal static class OracleRlsBootstrapAndRoleBuilder
                     EXECUTE IMMEDIATE 'GRANT SELECT ON "' || r_seq.SEQUENCE_OWNER || '"."' || r_seq.SEQUENCE_NAME || '" TO "{appUser}"';
                 END LOOP;
 
-                SELECT COUNT(*) INTO v_cnt FROM ALL_USERS WHERE USERNAME = '{migratorUser}';
-                IF v_cnt = 0 THEN
-                    EXECUTE IMMEDIATE 'CREATE USER "{migratorUser}" IDENTIFIED BY "{effectiveMigratorPwd}"';
-                END IF;
+                {ensureMigratorUserSql}
                 EXECUTE IMMEDIATE 'GRANT CREATE SESSION, CREATE TABLE, CREATE VIEW, CREATE PROCEDURE, CREATE ANY CONTEXT, CREATE PUBLIC SYNONYM TO "{migratorUser}"';
                 EXECUTE IMMEDIATE 'GRANT EXECUTE ON DBMS_RLS TO "{migratorUser}"';
             END;
@@ -164,7 +187,9 @@ internal static class OracleRlsBootstrapAndRoleBuilder
             new RlsDdlStatement(
                 Category: "DevRole",
                 TargetObject: $"{migratorUser}, {appUser}",
-                Description: $"Create least-privilege Oracle user '{appUser}' (DML grants + SCRIPE_RLS_PKG synonym, without EXEMPT ACCESS POLICY) and '{migratorUser}'",
+                Description: grantsOnly
+                    ? $"Verify existing Oracle users '{appUser}' and '{migratorUser}' and apply least-privilege DML/package grants"
+                    : $"Create least-privilege Oracle user '{appUser}' (DML grants + SCRIPE_RLS_PKG synonym, without EXEMPT ACCESS POLICY) and '{migratorUser}'",
                 Sql: sql
             ),
         ];

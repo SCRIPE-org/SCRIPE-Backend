@@ -21,7 +21,7 @@ public sealed class UpdateAccountSecurityCommandHandler
     : IRequestHandler<UpdateAccountSecurityCommand, Result<AccountSecurityDto>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -32,7 +32,7 @@ public sealed class UpdateAccountSecurityCommandHandler
     private readonly IAccountRevocationCache? _revocationCache;
     private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
     private readonly ISudoService? _sudoService;
-    private readonly IAdminCidrAllowlistEvaluator? _cidrEvaluator;
+    private readonly IUserCidrAllowlistEvaluator? _cidrEvaluator;
     private readonly ILogger<UpdateAccountSecurityCommandHandler>? _logger;
 
     /// <summary>
@@ -40,7 +40,7 @@ public sealed class UpdateAccountSecurityCommandHandler
     /// </summary>
     public UpdateAccountSecurityCommandHandler(
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         ISovereignAccountRepository sovereignRepository,
         IIdentityUnitOfWork unitOfWork,
@@ -52,11 +52,11 @@ public sealed class UpdateAccountSecurityCommandHandler
         IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
         ISudoService? sudoService = null,
         ILogger<UpdateAccountSecurityCommandHandler>? logger = null,
-        IAdminCidrAllowlistEvaluator? cidrEvaluator = null
+        IUserCidrAllowlistEvaluator? cidrEvaluator = null
     )
     {
         _currentUser = currentUser;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _sovereignRepository = sovereignRepository;
         _unitOfWork = unitOfWork;
@@ -79,17 +79,17 @@ public sealed class UpdateAccountSecurityCommandHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        var admin = await _adminRepository.GetByIdAsync(adminId, ct);
-        if (admin is null)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var user = await _userRepository.GetByIdAsync(userId, ct);
+        if (user is null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
         var p = request.Payload;
         var secProfile = await _sovereignRepository.GetOrCreateSecurityProfileAsync(
-            adminId,
-            admin.TenantId,
+            userId,
+            user.TenantId,
             ct
         );
 
@@ -109,7 +109,7 @@ public sealed class UpdateAccountSecurityCommandHandler
         {
             await _auditService.LogSecurityEventAsync(
                 "Account.SudoDirectElevationBlocked",
-                JsonSerializer.Serialize(new { AdminId = adminId }),
+                JsonSerializer.Serialize(new { UserId = userId }),
                 ct
             );
             return Error.Forbidden(
@@ -123,7 +123,7 @@ public sealed class UpdateAccountSecurityCommandHandler
             var phrase = p.LockdownConfirmationPhrase?.Trim() ?? string.Empty;
             var matchesUsername = string.Equals(
                 phrase,
-                admin.Username,
+                user.Username,
                 StringComparison.OrdinalIgnoreCase
             );
             var matchesLockdown = string.Equals(
@@ -140,9 +140,9 @@ public sealed class UpdateAccountSecurityCommandHandler
                 );
             }
 
-            await _refreshTokenRepository.RevokeAllForAdminAsync(
-                adminId,
-                "Emergency Account Lockdown triggered by administrator",
+            await _refreshTokenRepository.RevokeAllForUserAsync(
+                userId,
+                "Emergency Account Lockdown triggered by operator",
                 ct
             );
 
@@ -151,8 +151,8 @@ public sealed class UpdateAccountSecurityCommandHandler
                 JsonSerializer.Serialize(
                     new
                     {
-                        AdminId = adminId,
-                        admin.Username,
+                        UserId = userId,
+                        user.Username,
                         ConfirmedBy = phrase,
                     }
                 ),
@@ -179,7 +179,7 @@ public sealed class UpdateAccountSecurityCommandHandler
             secProfile.AllowedCidrsJson = JsonSerializer.Serialize(p.AllowedCidrs);
             await _auditService.LogSecurityEventAsync(
                 "Account.AllowedCidrsUpdated",
-                JsonSerializer.Serialize(new { AdminId = adminId, Cidrs = p.AllowedCidrs }),
+                JsonSerializer.Serialize(new { UserId = userId, Cidrs = p.AllowedCidrs }),
                 ct
             );
         }
@@ -195,17 +195,17 @@ public sealed class UpdateAccountSecurityCommandHandler
             return conflict;
 
         if (p.AllowedCidrs is not null)
-            _cidrEvaluator?.Invalidate(adminId);
+            _cidrEvaluator?.Invalidate(userId);
 
         if (p.TriggerEmergencyLockdown)
         {
             // Immediately invalidate all issued access tokens across all devices, drop live
             // audit stream subscriptions, and lock any active Sudo elevation on this session.
-            _auditHubSubscriptions?.RequestAdminRevocation(adminId);
+            _auditHubSubscriptions?.RequestUserRevocation(userId);
             if (_revocationCache is not null)
-                await _revocationCache.MarkRevokedAsync(adminId, ct);
+                await _revocationCache.MarkRevokedAsync(userId, ct);
             if (_sudoService is not null)
-                await _sudoService.LockAsync(adminId, ct);
+                await _sudoService.LockAsync(userId, ct);
 
             if (_notificationService is not null)
             {
@@ -213,11 +213,11 @@ public sealed class UpdateAccountSecurityCommandHandler
                 {
                     await _notificationService.SendAsync(
                         "Emergency Account Lockdown Executed",
-                        "All active sessions and refresh tokens for your administrative account were immediately revoked.",
+                        "All active sessions and refresh tokens for your operational account were immediately revoked.",
                         NotificationType.Error,
                         NotificationTarget.User,
-                        userId: adminId,
-                        tenantId: admin.TenantId,
+                        userId: userId,
+                        tenantId: user.TenantId,
                         category: NotificationCategory.Security,
                         actionUrl: "/account/security",
                         ct: ct
@@ -227,8 +227,8 @@ public sealed class UpdateAccountSecurityCommandHandler
                 {
                     _logger?.LogWarning(
                         ex,
-                        "Post-commit emergency lockdown notification failed for admin {AdminId}.",
-                        adminId
+                        "Post-commit emergency lockdown notification failed for user {UserId}.",
+                        userId
                     );
                 }
             }

@@ -1,6 +1,9 @@
+using System.Reflection;
 using Core.Application.Idempotency;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -46,7 +49,7 @@ public sealed partial class IdempotencyMigrationPresenceTests
         LoadModuleAssembly("Marketplace.Application");
         LoadModuleAssembly("Media.Application");
         LoadModuleAssembly("OrganizationCore.Application");
-        LoadModuleAssembly("PartyKernel.Application");
+        LoadModuleAssembly("Contacts.Application");
         LoadModuleAssembly("Plugins.Application");
         LoadModuleAssembly("Venue.Application");
         LoadModuleAssembly("WorkManagement.Application");
@@ -137,30 +140,67 @@ public sealed partial class IdempotencyMigrationPresenceTests
         Assert.Equal(24, purgeIndexName.Length);
     }
 
-    /// <summary>
-    /// Verifies that every generated idempotency receipt migration configures the
-    /// <c>Operation</c> column with a maximum length of 128 characters.
-    /// </summary>
-    [Fact]
-    public void OperationColumnLength_IsCappedAt128Characters_AcrossAllMigrations()
+    public static IEnumerable<object[]> ReceiptMigrationProviders()
     {
-        var backendRoot = FindBackendRootDirectory();
-        var migrationFiles = Directory
-            .GetFiles(backendRoot, "*IdempotencyReceipts.cs", SearchOption.AllDirectories)
-            .Where(f => !f.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        Assert.NotEmpty(migrationFiles);
-
-        foreach (var file in migrationFiles)
+        foreach (var assembly in InfrastructureAssemblies)
         {
-            var content = File.ReadAllText(file);
-            Assert.True(
-                content.Contains("maxLength: 128")
-                    || content.Contains("VARCHAR2(128)")
-                    || content.Contains("varying(128)"),
-                $"Migration file {Path.GetFileName(file)} must configure Operation column with 128 character max length."
-            );
+            yield return
+            [
+                assembly,
+                "PostgreSql",
+                "Npgsql.EntityFrameworkCore.PostgreSQL",
+                "character varying(128)",
+            ];
+            yield return
+            [
+                assembly,
+                "SqlServer",
+                "Microsoft.EntityFrameworkCore.SqlServer",
+                "nvarchar(128)",
+            ];
+            yield return [assembly, "Oracle", "Oracle.EntityFrameworkCore", "VARCHAR2(128)"];
         }
+    }
+
+    // Provider naming conventions vary, including Oracle's per-letter underscores.
+    private static bool MatchesIdentifier(string name, string expected) =>
+        name.Replace("_", "").Equals(expected, StringComparison.OrdinalIgnoreCase);
+
+    [Theory]
+    [MemberData(nameof(ReceiptMigrationProviders))]
+    public void OperationColumnLength_IsCappedAt128Characters_AcrossAllMigrations(
+        string assembly,
+        string provider,
+        string activeProvider,
+        string columnType
+    )
+    {
+        var migrations = Assembly
+            .Load(assembly)
+            .GetExportedTypes()
+            .Where(t =>
+                t.IsSubclassOf(typeof(Migration))
+                && !t.IsAbstract
+                && t.Namespace == $"{assembly}.Migrations.{provider}"
+            );
+
+        // Run only the in-memory operation builder. A matching length elsewhere in
+        // the same Init migration must never satisfy the receipt column contract.
+        var operations = migrations.SelectMany(type =>
+        {
+            var migration = (Migration)Activator.CreateInstance(type)!;
+            migration.ActiveProvider = activeProvider;
+            return migration.UpOperations;
+        });
+        var receipts = Assert.Single(operations.OfType<CreateTableOperation>(), table =>
+            MatchesIdentifier(table.Name, "IdempotencyReceipts")
+        );
+        var operation = Assert.Single(receipts.Columns, column =>
+            MatchesIdentifier(column.Name, "Operation")
+        );
+        Assert.Equal(typeof(string), operation.ClrType);
+        Assert.False(operation.IsNullable);
+        Assert.Equal(128, operation.MaxLength);
+        Assert.Equal(columnType, operation.ColumnType);
     }
 }

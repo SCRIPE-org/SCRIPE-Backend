@@ -15,7 +15,6 @@ using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Caching.Memory;
 using NSubstitute;
-using AdminEntity = Identity.Domain.Entities.Admin;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace Identity.Application.Tests.Auth;
@@ -26,10 +25,10 @@ namespace Identity.Application.Tests.Auth;
 ///   before touching account repositories (zero account enumeration oracle) and fail FluentValidation.
 /// - Workspace selection suppresses <c>AccessToken</c>/<c>RefreshToken</c> when a cross-origin handoff issues
 ///   and binds <c>ReturnOrigin</c>/<c>ReturnPath</c> onto federated <see cref="TwoFactorPendingTicket"/>s.
-/// - <see cref="PostMfaHandoffHelper"/> blocks Platform Admins / missing tenant codes on <c>.admin.</c> subdomains,
+/// - <see cref="PostMfaHandoffHelper"/> blocks Platform Users / missing tenant codes on <c>.admin.</c> subdomains,
 ///   non-federated pending-ticket sources, and origin pivots away from the bound ticket origin.
 /// - <see cref="RedeemExternalAuthHandoffCommandHandler"/> enforces tenant health, caller <c>Origin</c> matching,
-///   and defers <c>ExternalLogins</c> persistence until authenticated redemption verifies <c>ExpectedLinkAdminId</c>.
+///   and defers <c>ExternalLogins</c> persistence until authenticated redemption verifies <c>ExpectedLinkUserId</c>.
 /// </summary>
 public sealed class ExternalAuthHandoffThreatHardeningTests
 {
@@ -132,37 +131,37 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
     }
 
     [Fact]
-    public async Task Verify2FA_AdminAndUser_NonPendingOriginOrPath_FailsBeforeAccountLookupAndValidation()
+    public async Task Verify2FA_UserAndUser_NonPendingOriginOrPath_FailsBeforeAccountLookupAndValidation()
     {
-        var adminValidator = new Verify2FACommandValidator();
+        var userValidator = new Verify2FACommandValidator();
         (
-            await adminValidator.ValidateAsync(
+            await userValidator.ValidateAsync(
                 new Verify2FACommand("a", "pw", "123456", ReturnOrigin: "https://portal.a.com")
             )
         )
             .IsValid.Should()
             .BeFalse();
 
-        var userValidator = new VerifyCustomerAccount2FACommandValidator();
+        var customerAccountValidator = new VerifyCustomerAccount2FACommandValidator();
         (
-            await userValidator.ValidateAsync(
+            await customerAccountValidator.ValidateAsync(
                 new VerifyCustomerAccount2FACommand("u", "pw", "123456", ReturnPath: "/home")
             )
         )
             .IsValid.Should()
             .BeFalse();
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        var userRepo = Substitute.For<ICustomerAccountRepository>();
-        var adminHandler = new Verify2FACommandHandler(
-            adminRepo,
+        var userRepo = Substitute.For<IUserRepository>();
+        var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
+        var userHandler = new Verify2FACommandHandler(
+            userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IPasswordHasher>(),
             Substitute.For<IJwtService>(),
             Substitute.For<ITfaService>(),
             Substitute.For<IIdentityUnitOfWork>(),
-            Substitute.For<IAdminSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserSecurityService>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IAuditService>(),
             MsOptions.Create(new SecurityOptions()),
             CreateLocalizer(),
@@ -171,7 +170,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             Substitute.For<ISubscriptionStatusProvider>(),
             Substitute.For<ITwoFactorPendingTicketService>()
         );
-        var adminRes = await adminHandler.Handle(
+        var userRes = await userHandler.Handle(
             new Verify2FACommand(
                 "missing@x.com",
                 "pw",
@@ -180,14 +179,14 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             ),
             CancellationToken.None
         );
-        adminRes.IsFailure.Should().BeTrue();
-        adminRes.Error.Code.Should().Be("HANDOFF_REQUIRES_PENDING_TICKET");
-        await adminRepo
+        userRes.IsFailure.Should().BeTrue();
+        userRes.Error.Code.Should().Be("HANDOFF_REQUIRES_PENDING_TICKET");
+        await userRepo
             .DidNotReceiveWithAnyArgs()
             .GetByIdentifierForLoginAsync(default!, default, default);
 
-        var userHandler = new VerifyCustomerAccount2FACommandHandler(
-            userRepo,
+        var customerAccountHandler = new VerifyCustomerAccount2FACommandHandler(
+            customerAccountRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IPasswordHasher>(),
             Substitute.For<IJwtService>(),
@@ -198,17 +197,17 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             Substitute.For<ITwoFactorPendingTicketService>(),
             CreateLocalizer()
         );
-        var userRes = await userHandler.Handle(
+        var customerAccountRes = await customerAccountHandler.Handle(
             new VerifyCustomerAccount2FACommand("missing@x.com", "pw", "123456", ReturnPath: "/x"),
             CancellationToken.None
         );
-        userRes.IsFailure.Should().BeTrue();
-        userRes.Error.Code.Should().Be("HANDOFF_REQUIRES_PENDING_TICKET");
-        await userRepo.DidNotReceiveWithAnyArgs().GetByUsernameOrEmailAsync(default!, default);
+        customerAccountRes.IsFailure.Should().BeTrue();
+        customerAccountRes.Error.Code.Should().Be("HANDOFF_REQUIRES_PENDING_TICKET");
+        await customerAccountRepo.DidNotReceiveWithAnyArgs().GetByUsernameOrEmailAsync(default!, default);
     }
 
     [Fact]
-    public async Task PostMfaHelper_BlocksPlatformAdminSubdomain_NonFederatedSource_AndOriginPivot()
+    public async Task PostMfaHelper_BlocksPlatformUserSubdomain_NonFederatedSource_AndOriginPivot()
     {
         var fedOpts = new CentralFederationOptions
         {
@@ -219,7 +218,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         var redirectVal = Substitute.For<IExternalRedirectUriValidator>();
         redirectVal.IsAllowedAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
 
-        // Platform admin (null TenantId) and unknown tenant code fail closed on `{code}.admin.{root}`
+        // Platform user (null TenantId) and unknown tenant code fail closed on `{code}.admin.{root}`
         var platErr = await PostMfaHandoffHelper.ValidateTenantOriginOwnershipAsync(
             new Uri("https://ahly.admin.scripe.org"),
             null,
@@ -237,7 +236,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         );
         missingCodeErr!.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
 
-        // Non-federated sources (magic-link / user:login) cannot mint cross-origin handoff
+        // Non-federated sources (magic-link / customer_account:login) cannot mint cross-origin handoff
         var magicRes = await PostMfaHandoffHelper.ValidateForPrincipalAsync(
             "https://ahly.admin.scripe.org",
             "/",
@@ -286,10 +285,10 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         var handoffStore = CreateHandoffStore(cache);
         var idEnc = CreateIdEncryption();
         var tenantId = Guid.NewGuid();
-        var admin = new AdminEntity
+        var user = new User
         {
             Id = Guid.NewGuid(),
-            Username = "admin.a",
+            Username = "user.a",
             TenantId = tenantId,
             IsActive = true,
             IsAccountActivated = true,
@@ -303,17 +302,17 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         };
         var idpId = Guid.NewGuid();
 
-        var admins = Substitute.For<IAdminRepository>();
-        admins
+        var users = Substitute.For<IUserRepository>();
+        users
             .GetByIdsWithTenantAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns([admin]);
+            .Returns([user]);
         var logins = Substitute.For<IExternalLoginRepository>();
         logins
-            .GetByAdminAndIdentityProviderAsync(
-                admin.Id,
+            .GetByUserAndIdentityProviderAsync(
+                user.Id,
                 idpId,
                 "Google",
                 Arg.Any<CancellationToken>()
@@ -322,16 +321,16 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                 new ExternalLogin
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = admin.Id,
+                    UserId = user.Id,
                     IdentityProviderId = idpId,
                     ProviderName = "Google",
                     ProviderKey = "sub-1",
                 }
             );
-        var adminSessions = Substitute.For<IExternalAdminSessionService>();
-        adminSessions
+        var userSessions = Substitute.For<IExternalUserSessionService>();
+        userSessions
             .CompleteLoginAsync(
-                admin.Id,
+                user.Id,
                 "oidc",
                 false,
                 false,
@@ -340,7 +339,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new ExternalAdminLoginOutcome(
+                new ExternalUserLoginOutcome(
                     false,
                     null,
                     "secret-jwt",
@@ -364,9 +363,9 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         var handler = new CompleteOidcWorkspaceSelectionCommandHandler(
             cache,
             idEnc,
-            admins,
+            users,
             logins,
-            adminSessions,
+            userSessions,
             CreateLocalizer(),
             handoffStore: handoffStore,
             federationOptions: opts,
@@ -378,7 +377,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             $"auth:ext-ws-select:{ExternalAuthTokenHash.Hash("tok-1")}",
             new SsoTempLoginData
             {
-                AdminIds = [admin.Id],
+                UserIds = [user.Id],
                 IdentityProviderId = idpId,
                 ProviderId = idEnc.Encrypt(idpId),
                 ProviderName = "Google",
@@ -401,9 +400,9 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         res.Value.RefreshToken.Should().BeEmpty();
 
         // When chosen workspace requires Hybrid-2FA, handler binds destination origin onto the TwoFactorPendingTicket
-        adminSessions
+        userSessions
             .CompleteLoginAsync(
-                admin.Id,
+                user.Id,
                 "oidc",
                 false,
                 false,
@@ -412,7 +411,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new ExternalAdminLoginOutcome(
+                new ExternalUserLoginOutcome(
                     true,
                     "mfa-tok-bind",
                     "",
@@ -425,11 +424,11 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                     null
                 )
             );
-        await pendingTickets.IssueAsync(admin.Id, "oidc", false);
-        var boundToken = await pendingTickets.IssueAsync(admin.Id, "oidc", false);
-        adminSessions
+        await pendingTickets.IssueAsync(user.Id, "oidc", false);
+        var boundToken = await pendingTickets.IssueAsync(user.Id, "oidc", false);
+        userSessions
             .CompleteLoginAsync(
-                admin.Id,
+                user.Id,
                 "oidc",
                 false,
                 false,
@@ -438,7 +437,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                new ExternalAdminLoginOutcome(
+                new ExternalUserLoginOutcome(
                     true,
                     boundToken,
                     "",
@@ -455,7 +454,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             $"auth:ext-ws-select:{ExternalAuthTokenHash.Hash("tok-2fa")}",
             new SsoTempLoginData
             {
-                AdminIds = [admin.Id],
+                UserIds = [user.Id],
                 IdentityProviderId = idpId,
                 ProviderId = idEnc.Encrypt(idpId),
                 ProviderName = "Google",
@@ -507,14 +506,14 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                     ProviderName = "google",
                     Subject = "sub-99",
                     Email = "a@x.com",
-                    EnabledForAdmins = true,
+                    EnabledForOperationalUsers = true,
                     Purpose = ExternalAuthPurposes.Link,
-                    LinkAdminId = ownerId,
+                    LinkUserId = ownerId,
                     LinkTenantId = tenantId,
                     ReturnOrigin = "https://portal.x.com",
                 }
             );
-        var ownerAdmin = new AdminEntity
+        var ownerUser = new User
         {
             Id = ownerId,
             TenantId = tenantId,
@@ -528,22 +527,22 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
                 IsActive = true,
             },
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .GetByIdIgnoreFiltersAsync(ownerId, Arg.Any<CancellationToken>())
-            .Returns(ownerAdmin);
-        adminRepo.GetWithRolesAsync(ownerId, Arg.Any<CancellationToken>()).Returns(ownerAdmin);
+            .Returns(ownerUser);
+        userRepo.GetWithRolesAsync(ownerId, Arg.Any<CancellationToken>()).Returns(ownerUser);
         var loginRepo = Substitute.For<IExternalLoginRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
 
         var oidcHandler = new ProcessOidcCallbackCommandHandler(
             oidcClient,
             loginRepo,
-            adminRepo,
+            userRepo,
             Substitute.For<ICustomerAccountRepository>(),
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<IJwtService>(),
-            Substitute.For<IExternalAdminSessionService>(),
+            Substitute.For<IExternalUserSessionService>(),
             uow,
             idEnc,
             cache,
@@ -567,7 +566,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         oidcRes.Value.DeferExternalLinkCommit.Should().BeTrue();
         await loginRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
 
-        // 2. Wrong admin fails closed with zero DB commit; owner admin commits ExternalLogin; wrong caller Origin & suspended tenant fail
+        // 2. Wrong user fails closed with zero DB commit; owner user commits ExternalLogin; wrong caller Origin & suspended tenant fail
         var pendingLink = new ExternalAuthPendingLinkData(
             ownerId,
             idpId,
@@ -581,7 +580,8 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             State = "st-link",
             Protocol = "oidc",
             Purpose = ExternalAuthPurposes.Link,
-            ExpectedLinkAdminId = ownerId,
+            PrincipalType = "user",
+            ExpectedLinkUserId = ownerId,
             TargetTenantId = tenantId,
             Linked = true,
             PendingExternalLink = pendingLink,
@@ -596,7 +596,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             idEnc,
             opts,
             loc,
-            adminRepo,
+            userRepo,
             externalLoginRepository: loginRepo,
             unitOfWork: uow
         );
@@ -611,16 +611,16 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         await loginRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
 
         var ownerHandle = await store.CreateAsync(linkTicket);
-        var ownerUser = Substitute.For<ICurrentUser>();
-        ownerUser.IsAuthenticated.Returns(true);
-        ownerUser.Id.Returns(ownerId);
+        var ownerCustomerAccount = Substitute.For<ICurrentUser>();
+        ownerCustomerAccount.IsAuthenticated.Returns(true);
+        ownerCustomerAccount.Id.Returns(ownerId);
         var ownerRedeem = new RedeemExternalAuthHandoffCommandHandler(
             store,
-            ownerUser,
+            ownerCustomerAccount,
             idEnc,
             opts,
             loc,
-            adminRepo,
+            userRepo,
             externalLoginRepository: loginRepo,
             unitOfWork: uow
         );
@@ -635,7 +635,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         await loginRepo
             .Received(1)
             .AddAsync(
-                Arg.Is<ExternalLogin>(l => l.AdminId == ownerId && l.ProviderKey == "sub-99"),
+                Arg.Is<ExternalLogin>(l => l.UserId == ownerId && l.ProviderKey == "sub-99"),
                 Arg.Any<CancellationToken>()
             );
 
@@ -655,6 +655,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
             State = "st-login",
             Protocol = "oidc",
             Purpose = ExternalAuthPurposes.Login,
+            PrincipalType = "user",
             ReturnOrigin = "https://portal.x.com",
             TargetTenantId = tenantId,
             AccessToken = "jwt",
@@ -677,7 +678,7 @@ public sealed class ExternalAuthHandoffThreatHardeningTests
         var hSusp = await store.CreateAsync(loginTicket);
         var suspRedeem = new RedeemExternalAuthHandoffCommandHandler(
             store,
-            ownerUser,
+            ownerCustomerAccount,
             idEnc,
             opts,
             loc,

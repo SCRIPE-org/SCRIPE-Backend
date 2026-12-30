@@ -81,7 +81,7 @@ namespace API.IntegrationTests.CustomFields;
 /// <c>RealHandlerSender</c> idiom ValidatorKindIntegrationTests.cs established (reused again by
 /// NewValueTypesIntegrationTests.cs and EmailUrlPhonePercentRatingIntegrationTests.cs) for every
 /// 422-through-the-real-pipeline proof: <see cref="CustomFieldValuesController"/> is
-/// <c>[Authorize][AdminOnly]</c>-gated and <c>TestWebApplicationFactory</c> does not offer an
+/// <c>[Authorize][OperationalUserOnly]</c>-gated and <c>TestWebApplicationFactory</c> does not offer an
 /// authenticated-HttpClient bypass for it, so invoking the controller action directly through a
 /// hand-written <see cref="ISender"/> that forwards into the real, Postgres-backed handler is
 /// what exercises the real production HTTP-status-mapping code without touching shared test
@@ -98,7 +98,7 @@ namespace API.IntegrationTests.CustomFields;
 [Collection("DatabaseCollection")]
 public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationTest
 {
-    private const string EntityTypeKey = "party.person";
+    private const string EntityTypeKey = "contacts.person";
 
     public CurrencyDurationTimeColorIntegrationTests(TestWebApplicationFactory factory)
         : base(factory) { }
@@ -912,7 +912,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     }
 
     /// <summary>
-    /// The caller these tests run as. Grants exactly <c>party-people.update</c>, the one
+    /// The caller these tests run as. Grants exactly <c>person-profiles.update</c>, the one
     /// permission SaveEntityCustomFieldValuesCommandHandler checks for this file's entity
     /// type. CreateCustomFieldCommandHandler needs nothing here because every command is
     /// built with IsGlobal false.
@@ -922,7 +922,7 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
             .Authenticated()
             .WithUsername("currency-duration-time-color-integration-test")
             .ForTenant(tenantId)
-            .WithPermissions("party-people.update");
+            .WithPermissions("person-profiles.update");
 
     private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
     {
@@ -997,12 +997,12 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
     /// directory's other files' own fixture.</summary>
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem PartyPerson = new(
+        private static readonly EntityTypeItem ContactPerson = new(
             EntityTypeKey,
-            "PartyKernel",
-            "Party Person",
+            "Contacts",
+            "Contact Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
 
         public void Register(
@@ -1017,11 +1017,11 @@ public sealed class CurrencyDurationTimeColorIntegrationTests : BaseIntegrationT
             // No-op: this fake's one entry is fixed at construction; nothing under test calls Register.
         }
 
-        public bool IsRegistered(string key) => key == PartyPerson.Key;
+        public bool IsRegistered(string key) => key == ContactPerson.Key;
 
-        public EntityTypeItem? Get(string key) => key == PartyPerson.Key ? PartyPerson : null;
+        public EntityTypeItem? Get(string key) => key == ContactPerson.Key ? ContactPerson : null;
 
-        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { PartyPerson };
+        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { ContactPerson };
     }
 
     private sealed class FakeFieldRestrictionQuery : IFieldRestrictionQuery

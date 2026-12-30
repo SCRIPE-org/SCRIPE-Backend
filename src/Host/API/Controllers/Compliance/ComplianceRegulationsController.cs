@@ -16,7 +16,7 @@ namespace API.Controllers;
 
 /// <summary>
 /// Compliance regulation profiles endpoints.
-/// Only accessible to admins — regulations are platform/tenant-level governance data.
+/// Only accessible to users — regulations are platform/tenant-level governance data.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -24,7 +24,7 @@ namespace API.Controllers;
 [BelongsToModule("Compliance")]
 [API.Filters.Resource("compliance_regulations")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class ComplianceRegulationsController(ISender mediator, IIdEncryptionService idEnc)
     : ControllerBase

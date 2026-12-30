@@ -189,7 +189,7 @@ public sealed class CreateEmploymentRecordCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnUnauthorized_WhenNoTenantContext()
     {
-        // Arrange -- a platform Super Admin with no tenant context (no drill-down/impersonation
+        // Arrange -- a platform Super User with no tenant context (no drill-down/impersonation
         // into a tenant) must be rejected outright, not silently create a NULL-TenantId row: the
         // global tenant query filter (BaseDbContext.ApplyTenantFilterForEntity) treats
         // TenantId == null as visible to every tenant, so a null-tenant EmploymentRecord would

@@ -63,7 +63,7 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
         var tokenId = tokenIdDecrypted.Value;
 
         var token = await _tokenRepository.GetByIdAsync(tokenId, ct);
-        if (token == null || token.AdminId != request.AdminId)
+        if (token == null || token.UserId != request.UserId)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("session"));
         }
@@ -99,7 +99,7 @@ public sealed class RevokeSessionCommandHandler : IRequestHandler<RevokeSessionC
             System.Text.Json.JsonSerializer.Serialize(
                 new
                 {
-                    AdminId = request.AdminId,
+                    UserId = request.UserId,
                     TokenId = tokenId,
                     DeviceInfo = token.DeviceInfo,
                 }

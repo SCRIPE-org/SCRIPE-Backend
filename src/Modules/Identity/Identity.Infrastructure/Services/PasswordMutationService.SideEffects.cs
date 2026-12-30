@@ -28,9 +28,9 @@ public sealed partial class PasswordMutationService
         CancellationToken ct = default
     )
     {
-        if (principalType == PasswordPrincipalType.Admin)
+        if (principalType == PasswordPrincipalType.User)
         {
-            _auditHubSubscriptions.RequestAdminRevocation(principalId);
+            _auditHubSubscriptions.RequestUserRevocation(principalId);
             if (_sudoService is not null)
                 await _sudoService.LockAsync(principalId, ct);
         }
@@ -130,7 +130,7 @@ public sealed partial class PasswordMutationService
         {
             PasswordMutationKind.PasswordResetOtp => AuditEventTypes.PasswordReset,
             PasswordMutationKind.PasswordResetMagicLink => AuditEventTypes.PasswordReset,
-            PasswordMutationKind.AdminReset => AuditEventTypes.PasswordReset,
+            PasswordMutationKind.UserReset => AuditEventTypes.PasswordReset,
             PasswordMutationKind.AccountActivation => AuditEventTypes.AccountActivated,
             _ => AuditEventTypes.PasswordChanged,
         };
@@ -180,7 +180,7 @@ public sealed partial class PasswordMutationService
                 "Password reset via OTP — all sessions revoked (OWASP V3.3.3)",
             PasswordMutationKind.PasswordResetMagicLink =>
                 "Password reset via recovery link — all sessions revoked (OWASP V3.3.3)",
-            PasswordMutationKind.AdminReset => "Admin password reset — all sessions revoked",
+            PasswordMutationKind.UserReset => "User password reset — all sessions revoked",
             PasswordMutationKind.ForceChange => "Mandatory password change completed",
             _ => "Password changed — prior sessions revoked",
         };

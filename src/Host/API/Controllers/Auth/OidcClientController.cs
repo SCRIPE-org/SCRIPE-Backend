@@ -18,7 +18,7 @@ namespace API.Controllers;
 /// <summary>
 /// OIDC Client endpoints for SSO login.
 /// Public endpoints — no authentication required.
-/// Used by both Admin and User login pages to initiate and handle SSO login.
+/// Used by both operational User and CustomerAccount login pages to initiate and handle SSO login.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -61,34 +61,9 @@ public sealed partial class OidcClientController : ControllerBase
     }
 
     /// <summary>
-    /// Get available login providers for the admin login page.
-    /// Returns providers enabled for admins in the current tenant scope.
+    /// Get available login providers for the operational user login page.
+    /// Returns providers enabled for operational users in the current tenant scope.
     /// No secrets or internal configuration are exposed.
-    /// </summary>
-    [HttpGet("providers/admin")]
-    [AllowAnonymous]
-    [EnableRateLimiting("public-discovery")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAdminProviders(
-        [FromQuery]
-        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
-            Guid? tenantId = null,
-        [FromQuery] string mode = "inherit",
-        CancellationToken ct = default
-    )
-    {
-        var result = await _mediator.Send(
-            new GetEnabledIdentityProvidersQuery(tenantId, IsAdminFlow: true, mode),
-            ct
-        );
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-        return Ok(result.Value);
-    }
-
-    /// <summary>
-    /// Get available login providers for the user login page.
-    /// Returns providers enabled for users in the current tenant scope.
     /// </summary>
     [HttpGet("providers/user")]
     [AllowAnonymous]
@@ -103,7 +78,32 @@ public sealed partial class OidcClientController : ControllerBase
     )
     {
         var result = await _mediator.Send(
-            new GetEnabledIdentityProvidersQuery(tenantId, IsAdminFlow: false, mode),
+            new GetEnabledIdentityProvidersQuery(tenantId, IsOperationalUserFlow: true, mode),
+            ct
+        );
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
+        return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Get available login providers for the customer account login page.
+    /// Returns providers enabled for customer accounts in the current tenant scope.
+    /// </summary>
+    [HttpGet("providers/customer-account")]
+    [AllowAnonymous]
+    [EnableRateLimiting("public-discovery")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCustomerAccountProviders(
+        [FromQuery]
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? tenantId = null,
+        [FromQuery] string mode = "inherit",
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(
+            new GetEnabledIdentityProvidersQuery(tenantId, IsOperationalUserFlow: false, mode),
             ct
         );
         if (!result.IsSuccess)
@@ -179,8 +179,8 @@ public sealed partial class OidcClientController : ControllerBase
 
     /// <summary>
     /// Handle SSO callback — consumes the server-side state ticket, exchanges the auth code for user information,
-    /// finds or links the admin/user, and generates a JWT session (or a pending second-factor ticket).
-    /// Link-purpose tickets (Sudo-gated) attach the identity to the admin recorded in the ticket and issue no tokens.
+    /// finds or links the user or customer account, and generates a JWT session (or a pending second-factor ticket).
+    /// Link-purpose tickets (Sudo-gated) attach the identity to the user recorded in the ticket and issue no tokens.
     /// </summary>
     [HttpPost("callback")]
     [AllowAnonymous]
@@ -192,14 +192,14 @@ public sealed partial class OidcClientController : ControllerBase
         CancellationToken ct
     )
     {
-        var callbackUrl = request.RedirectUri
-            ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
+        var callbackUrl =
+            request.RedirectUri ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback";
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         Guid? authenticatedCallerId = null;
         if (User?.Identity?.IsAuthenticated == true)
         {
-            var rawCallerId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                ?? User.FindFirst("sub")?.Value;
+            var rawCallerId =
+                User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
             if (Guid.TryParse(rawCallerId, out var parsedCallerId))
                 authenticatedCallerId = parsedCallerId;
         }

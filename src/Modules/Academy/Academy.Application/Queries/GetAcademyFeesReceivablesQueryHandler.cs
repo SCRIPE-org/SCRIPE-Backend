@@ -92,7 +92,7 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
         {
             return Result.Failure<AcademyFeesReceivablesResponse>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
@@ -106,7 +106,7 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
         if (
             request.BranchId.HasValue
             && request.BranchId.Value != Guid.Empty
-            && !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.IsSystemProtectedUser
         )
         {
             if (
@@ -130,7 +130,7 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
             ct
         );
         List<ProgramOffering> accessibleOfferings;
-        if (_currentUser.IsSystemProtectedAdmin)
+        if (_currentUser.IsSystemProtectedUser)
         {
             accessibleOfferings = allOfferings.ToList();
         }
@@ -221,7 +221,7 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
         );
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && _assignmentScopeGuard != null
             && _assignmentScopeGuard.IsAssignmentRestricted(
                 "academy-enrollments.view",
@@ -236,10 +236,10 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
             enrollments = enrollments.Where(e => assignedAthleteIds.Contains(e.AthleteId)).ToList();
         }
 
-        if (request.PayerPartyId.HasValue && request.PayerPartyId.Value != Guid.Empty)
+        if (request.PayerContactId.HasValue && request.PayerContactId.Value != Guid.Empty)
         {
             enrollments = enrollments
-                .Where(e => e.PayerPartyId == request.PayerPartyId.Value)
+                .Where(e => e.PayerContactId == request.PayerContactId.Value)
                 .ToList();
         }
 
@@ -490,7 +490,7 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
                 dueAt,
                 isOverdue,
                 daysOverdue,
-                enrollment.PayerPartyId,
+                enrollment.PayerContactId,
                 enrollment.Notes,
                 allocations,
                 ProgramNameAr: program?.NameAr,
@@ -520,12 +520,13 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
             filteredItems = filteredItems.Where(i => i.IsOverdue).ToList();
         }
 
-        // 8. Compute summaries grouped strictly by currency (never sum across different currencies)
+        // 8. Compute summaries grouped strictly by currency (never sum across different currencies
+        // and never coerce missing legacy currency codes into a fabricated ISO currency).
         var summaries = filteredItems
             .GroupBy(i =>
                 string.IsNullOrWhiteSpace(i.PriceCurrency)
-                    ? "SAR"
-                    : i.PriceCurrency.ToUpperInvariant()
+                    ? "UNSPECIFIED"
+                    : i.PriceCurrency.Trim().ToUpperInvariant()
             )
             .Select(g => new AcademyFeesSummaryByCurrencyDto(
                 CurrencyCode: g.Key,

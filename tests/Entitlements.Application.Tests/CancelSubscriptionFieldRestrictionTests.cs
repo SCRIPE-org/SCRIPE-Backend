@@ -139,7 +139,7 @@ public sealed class CancelSubscriptionFieldRestrictionTests
 
         var command = new CancelSubscriptionCommand(
             EncodedTenantId,
-            "Admin override",
+            "User override",
             UseFallback: false,
             RefundType: RefundType.ProRata,
             CustomRefundAmount: 42.50m
@@ -161,7 +161,7 @@ public sealed class CancelSubscriptionFieldRestrictionTests
 
         var command = new CancelSubscriptionCommand(
             EncodedTenantId,
-            "Admin override",
+            "User override",
             UseFallback: false,
             RefundType: RefundType.ProRata,
             CustomRefundAmount: 42.50m
@@ -184,7 +184,7 @@ public sealed class CancelSubscriptionFieldRestrictionTests
 
         var command = new CancelSubscriptionCommand(
             EncodedTenantId,
-            "Admin override",
+            "User override",
             UseFallback: false,
             RefundType: RefundType.ProRata,
             CustomRefundAmount: 42.50m
@@ -198,7 +198,7 @@ public sealed class CancelSubscriptionFieldRestrictionTests
     }
 
     // (d) CustomRefundAmount restricted, ORDINARY cancellation (RefundType.None, no custom
-    // amount) -> passthrough succeeds. Proves a restricted admin can still cancel normally --
+    // amount) -> passthrough succeeds. Proves a restricted user can still cancel normally --
     // they are blocked only from ALSO attaching a custom refund override in the same call.
     [Fact]
     public async Task Handle_CustomRefundAmountRestricted_OrdinaryCancellationWithNoRefund_PassesThrough()

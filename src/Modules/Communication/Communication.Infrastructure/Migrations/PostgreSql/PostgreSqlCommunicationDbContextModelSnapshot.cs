@@ -18,7 +18,7 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("communication")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -656,9 +656,9 @@ namespace Communication.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("sent_at");
 
-                    b.Property<Guid>("SentByAdminId")
+                    b.Property<Guid>("SentByUserId")
                         .HasColumnType("uuid")
-                        .HasColumnName("sent_by_admin_id");
+                        .HasColumnName("sent_by_user_id");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer")

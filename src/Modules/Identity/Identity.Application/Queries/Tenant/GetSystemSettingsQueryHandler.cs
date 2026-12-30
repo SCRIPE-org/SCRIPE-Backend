@@ -53,15 +53,15 @@ public sealed class GetSystemSettingsQueryHandler
             || _currentUser.ContextTenantId.HasValue
             || _currentUser.EffectiveTenantId.HasValue
             || (
-                !_currentUser.IsSystemProtectedAdmin
+                !_currentUser.IsSystemProtectedUser
                 && !_currentUser.HasPermission("system_settings.view")
             )
         )
         {
             return Result.Failure<SystemSettingsResponse>(
                 Error.Forbidden(
-                    "SystemSettings.PlatformAdminRequired",
-                    "Global system settings are restricted to platform administrators without a tenant context."
+                    "SystemSettings.PlatformUserRequired",
+                    "Global system settings are restricted to platform operators without a tenant context."
                 )
             );
         }

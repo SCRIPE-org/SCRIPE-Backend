@@ -6,7 +6,7 @@ namespace Core.Application.Constants;
 /// </summary>
 public static class HubGroupNames
 {
-    /// <summary>Super-admin group — receives all events across tenants.</summary>
+    /// <summary>Super-user group — receives all events across tenants.</summary>
     public const string Global = "global";
 
     /// <summary>Prefix for tenant-scoped groups (format: "tenant:{tenantId}").</summary>

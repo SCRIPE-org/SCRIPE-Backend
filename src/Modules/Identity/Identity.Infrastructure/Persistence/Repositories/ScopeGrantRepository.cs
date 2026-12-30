@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// EF Core repository for <see cref="ScopeGrant"/> — ad-hoc per-admin scope overrides.
+/// EF Core repository for <see cref="ScopeGrant"/> — ad-hoc per-user scope overrides.
 /// </summary>
 public class ScopeGrantRepository : Repository<ScopeGrant, Guid>, IScopeGrantRepository
 {
@@ -20,7 +20,7 @@ public class ScopeGrantRepository : Repository<ScopeGrant, Guid>, IScopeGrantRep
 
     /// <inheritdoc />
     public async Task<ScopeGrant?> GetActiveGrantAsync(
-        Guid adminId,
+        Guid userId,
         Guid permissionId,
         CancellationToken ct = default
     )
@@ -33,7 +33,7 @@ public class ScopeGrantRepository : Repository<ScopeGrant, Guid>, IScopeGrantRep
             .IgnoreQueryFilters()
             .Where(g =>
                 !g.IsDeleted
-                && g.AdminId == adminId
+                && g.UserId == userId
                 && g.PermissionId == permissionId
                 && !g.IsRevoked
                 && (g.ExpiresAt == null || g.ExpiresAt > DateTime.UtcNow)
@@ -43,20 +43,20 @@ public class ScopeGrantRepository : Repository<ScopeGrant, Guid>, IScopeGrantRep
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ScopeGrant>> GetActiveForAdminAsync(
-        Guid adminId,
+    public async Task<IReadOnlyList<ScopeGrant>> GetActiveForUserAsync(
+        Guid userId,
         CancellationToken ct = default
     )
     {
         using var _ = RlsElevationScope.BeginAmbient(
             RlsElevationReason.PreAuthLookup,
-            "ScopeGrantRepository.GetActiveForAdminAsync"
+            "ScopeGrantRepository.GetActiveForUserAsync"
         );
         return await AsNoTracking()
             .IgnoreQueryFilters()
             .Where(g =>
                 !g.IsDeleted
-                && g.AdminId == adminId
+                && g.UserId == userId
                 && !g.IsRevoked
                 && (g.ExpiresAt == null || g.ExpiresAt > DateTime.UtcNow)
             )

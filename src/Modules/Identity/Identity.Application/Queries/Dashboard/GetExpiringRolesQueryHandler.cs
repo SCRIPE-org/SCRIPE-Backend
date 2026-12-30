@@ -6,23 +6,23 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Dashboard;
 
 /// <summary>
-/// Handles dashboard requests for admin role assignments that expire soon.
+/// Handles dashboard requests for user role assignments that expire soon.
 /// </summary>
 public sealed class GetExpiringRolesQueryHandler
     : IRequestHandler<GetExpiringRolesQuery, Result<IReadOnlyList<ExpiringRoleAlert>>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IDataScopeService _dataScopeService;
 
     /// <summary>
     /// Creates a handler that reads tenant-scoped role expiration alerts.
     /// </summary>
     public GetExpiringRolesQueryHandler(
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IDataScopeService dataScopeService
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _dataScopeService = dataScopeService;
     }
 
@@ -36,7 +36,7 @@ public sealed class GetExpiringRolesQueryHandler
     {
         var withinDays = Math.Clamp(request.WithinDays, 0, 365);
         var tenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("dashboard.view", ct);
-        var expiringRoles = await _adminRepository.GetExpiringRoleAssignmentsAsync(
+        var expiringRoles = await _userRepository.GetExpiringRoleAssignmentsAsync(
             tenantIds,
             withinDays,
             ct
@@ -45,7 +45,7 @@ public sealed class GetExpiringRolesQueryHandler
 
         var alerts = expiringRoles
             .Select(role => new ExpiringRoleAlert(
-                role.AdminUsername,
+                role.OperationalUsername,
                 role.RoleName,
                 role.ExpiresAt,
                 Math.Max(0, (int)Math.Ceiling((role.ExpiresAt - now).TotalDays)),

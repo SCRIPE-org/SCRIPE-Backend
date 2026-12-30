@@ -4,7 +4,7 @@ using Core.Application.Common;
 namespace Identity.Application.Queries.Dashboard;
 
 /// <summary>
-/// Get admin roles expiring within N days.
+/// Get user roles expiring within N days.
 /// </summary>
 public sealed record GetExpiringRolesQuery(int WithinDays = 7)
     : IQuery<Result<IReadOnlyList<ExpiringRoleAlert>>>,

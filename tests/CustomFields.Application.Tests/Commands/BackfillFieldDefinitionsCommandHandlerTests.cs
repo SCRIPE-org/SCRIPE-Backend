@@ -79,7 +79,7 @@ public sealed class BackfillFieldDefinitionsCommandHandlerTests
             _bundleBuilder
         );
 
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _fieldDefinitions
             .GetAllIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Guid>());
@@ -108,7 +108,7 @@ public sealed class BackfillFieldDefinitionsCommandHandlerTests
         {
             Id = id,
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Shirt Size",
             LabelAr = "مقاس القميص",
@@ -121,9 +121,9 @@ public sealed class BackfillFieldDefinitionsCommandHandlerTests
         };
 
     [Fact]
-    public async Task Handle_ShouldReturnForbidden_WhenNotSuperAdmin()
+    public async Task Handle_ShouldReturnForbidden_WhenNotSuperUser()
     {
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         var result = await _handler.Handle(
             new BackfillFieldDefinitionsCommand(),
@@ -138,10 +138,10 @@ public sealed class BackfillFieldDefinitionsCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnForbidden_WhenTenantScopedSuperAdmin()
+    public async Task Handle_ShouldReturnForbidden_WhenTenantScopedSuperUser()
     {
-        _currentUser.IsSuperAdmin.Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.ClaimTenantId.Returns(Guid.NewGuid());
 
         var result = await _handler.Handle(

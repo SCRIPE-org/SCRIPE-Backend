@@ -22,7 +22,7 @@ public sealed class CreateWorkItemCommandHandlerTests
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
     private readonly IEntityExistenceRegistry _entityExistence =
         Substitute.For<IEntityExistenceRegistry>();
-    private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
+    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly ICustomerAccountReader _customerAccountReader =
         Substitute.For<ICustomerAccountReader>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -45,7 +45,7 @@ public sealed class CreateWorkItemCommandHandlerTests
             _unitOfWork,
             _entityTypes,
             _entityExistence,
-            _adminReader,
+            _userReader,
             _customerAccountReader,
             _currentUser,
             _l,
@@ -114,10 +114,10 @@ public sealed class CreateWorkItemCommandHandlerTests
     public async Task Handle_ShouldValidateOwnerEntityTypeKey_AgainstRegistry()
     {
         _currentUser.TenantId.Returns(Guid.NewGuid());
-        _entityTypes.IsRegistered("party.person").Returns(false);
+        _entityTypes.IsRegistered("contacts.person").Returns(false);
 
         var result = await _handler.Handle(
-            ValidCommand(ownerKey: "party.person"),
+            ValidCommand(ownerKey: "contacts.person"),
             CancellationToken.None
         );
 
@@ -129,10 +129,10 @@ public sealed class CreateWorkItemCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldAllowRegisteredOwnerEntityTypeKey_WhenTheIdExists()
     {
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _entityExistence
             .ExistsAsync(
-                "party.person",
+                "contacts.person",
                 Arg.Any<Guid>(),
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
@@ -142,7 +142,7 @@ public sealed class CreateWorkItemCommandHandlerTests
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
         var result = await _handler.Handle(
-            ValidCommand(ownerKey: "party.person"),
+            ValidCommand(ownerKey: "contacts.person"),
             CancellationToken.None
         );
 
@@ -153,10 +153,10 @@ public sealed class CreateWorkItemCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenOwnerEntityTypeKeyIsRegistered_ButIdDoesNotExist()
     {
-        _entityTypes.IsRegistered("party.person").Returns(true);
+        _entityTypes.IsRegistered("contacts.person").Returns(true);
         _entityExistence
             .ExistsAsync(
-                "party.person",
+                "contacts.person",
                 Arg.Any<Guid>(),
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
@@ -166,7 +166,7 @@ public sealed class CreateWorkItemCommandHandlerTests
         _l["workManagement.ownerEntityNotFound", Arg.Any<object>()].Returns("not found");
 
         var result = await _handler.Handle(
-            ValidCommand(ownerKey: "party.person"),
+            ValidCommand(ownerKey: "contacts.person"),
             CancellationToken.None
         );
 
@@ -178,42 +178,42 @@ public sealed class CreateWorkItemCommandHandlerTests
     // F-29: AssignedToId existence/tenant-ownership validation.
 
     [Fact]
-    public async Task Handle_ShouldAssignAssignedToId_WhenAdminExistsInCallersTenant()
+    public async Task Handle_ShouldAssignAssignedToId_WhenUserExistsInCallersTenant()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
-        _adminReader
-            .GetByIdAsync(tenantId, adminId, Arg.Any<CancellationToken>())
-            .Returns(new AdminSummary(adminId, tenantId, "admin1", "admin1@example.com"));
+        _userReader
+            .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
+            .Returns(new UserSummary(userId, tenantId, "user1", "admin1@example.com"));
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
         var result = await _handler.Handle(
-            ValidCommand(assignedToId: adminId),
+            ValidCommand(assignedToId: userId),
             CancellationToken.None
         );
 
         result.IsSuccess.Should().BeTrue();
         captured.Should().NotBeNull();
-        captured!.AssignedToId.Should().Be(adminId);
+        captured!.AssignedToId.Should().Be(userId);
         await _customerAccountReader
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_ShouldAssignAssignedToId_WhenNotAdminButUserExistsInCallersTenant()
+    public async Task Handle_ShouldAssignAssignedToId_WhenNotUserButUserExistsInCallersTenant()
     {
         var tenantId = Guid.NewGuid();
         var userId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
-        _adminReader
+        _userReader
             .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
-            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _customerAccountReader
             .GetByIdAsync(tenantId, userId, Arg.Any<CancellationToken>())
             .Returns(new CustomerAccountSummary(userId, tenantId, "user1", "user1@example.com"));
@@ -237,9 +237,9 @@ public sealed class CreateWorkItemCommandHandlerTests
         var tenantId = Guid.NewGuid();
         var foreignId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        _adminReader
+        _userReader
             .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
-            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced admin was not found."));
+            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
         _customerAccountReader
             .GetByIdAsync(tenantId, foreignId, Arg.Any<CancellationToken>())
             .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found."));
@@ -275,7 +275,7 @@ public sealed class CreateWorkItemCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _adminReader
+        await _userReader
             .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _customerAccountReader

@@ -34,13 +34,13 @@ public sealed class GetTenantDomainsQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnDomains_WhenCallerIsAPlatformAdmin()
+    public async Task Handle_ShouldReturnDomains_WhenCallerIsAPlatformUser()
     {
         // Null TenantId is "no tenant claim", not "trusted" -- the handler's null-tenant branch
-        // now refuses unless the caller clears IsSystemProtectedAdmin, so a genuine platform
+        // now refuses unless the caller clears IsSystemProtectedUser, so a genuine platform
         // caller has to be modelled with the flag set, not just an absent tenant.
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _domainRepo
             .GetByTenantIdAsync(_tenantId, Arg.Any<CancellationToken>())
             .Returns(new List<Identity.Domain.Entities.TenantDomain>());
@@ -72,7 +72,7 @@ public sealed class GetTenantDomainsQueryHandlerTests
 
     /// <summary>
     /// Regression test: GetByTenantIdAsync bypasses the ambient tenant filter
-    /// (AsNoTrackingIgnoreFilters), so without this handler-level check any admin holding the
+    /// (AsNoTrackingIgnoreFilters), so without this handler-level check any user holding the
     /// ordinary tenants.view permission could read ANY OTHER tenant's domain list — including
     /// VerificationToken, the DNS-ownership-proof secret — by changing the route id.
     /// </summary>

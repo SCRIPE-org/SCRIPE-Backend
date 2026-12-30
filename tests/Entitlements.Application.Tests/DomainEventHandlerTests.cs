@@ -29,7 +29,7 @@ public sealed class DomainEventHandlerTests
     private static InvoicePaidEventHandler BuildInvoicePaidHandler()
     {
         var invoiceRepo = Substitute.For<IInvoiceRepository>();
-        var contactResolver = Substitute.For<ITenantAdminEmailResolver>();
+        var contactResolver = Substitute.For<ITenantUserEmailResolver>();
         var tenantInfoResolver = Substitute.For<ITenantInfoResolver>();
         var subscriptionRepo = Substitute.For<ISubscriptionRepository>();
         var editionRepo = Substitute.For<IEditionRepository>();
@@ -106,7 +106,7 @@ public sealed class DomainEventHandlerTests
     {
         // Arrange
         var invoiceRepo = Substitute.For<IInvoiceRepository>();
-        var contactResolver = Substitute.For<ITenantAdminEmailResolver>();
+        var contactResolver = Substitute.For<ITenantUserEmailResolver>();
         var tenantInfoResolver = Substitute.For<ITenantInfoResolver>();
         var subscriptionRepo = Substitute.For<ISubscriptionRepository>();
         var editionRepo = Substitute.For<IEditionRepository>();

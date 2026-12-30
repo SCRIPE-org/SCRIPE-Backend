@@ -11,7 +11,7 @@ namespace Entitlements.Application.Queries.Onboarding.Questions.GetOnboardingQue
 /// Handler for retrieving the full details of a single OnboardingQuestion, including its answer options.
 /// </summary>
 public sealed class GetOnboardingQuestionByIdQueryHandler
-    : IRequestHandler<GetOnboardingQuestionByIdQuery, Result<AdminOnboardingQuestionResponse>>
+    : IRequestHandler<GetOnboardingQuestionByIdQuery, Result<UserOnboardingQuestionResponse>>
 {
     private readonly IOnboardingQuestionRepository _questionRepo;
     private readonly IIdEncryptionService _idEncryption;
@@ -28,7 +28,7 @@ public sealed class GetOnboardingQuestionByIdQueryHandler
         _l = localizer;
     }
 
-    public async Task<Result<AdminOnboardingQuestionResponse>> Handle(
+    public async Task<Result<UserOnboardingQuestionResponse>> Handle(
         GetOnboardingQuestionByIdQuery request,
         CancellationToken ct
     )
@@ -56,7 +56,7 @@ public sealed class GetOnboardingQuestionByIdQueryHandler
         var options = entity
             .Options.Where(o => !o.IsDeleted)
             .OrderBy(o => o.SortOrder)
-            .Select(o => new AdminAnswerOptionResponse(
+            .Select(o => new UserAnswerOptionResponse(
                 Id: _idEncryption.Encrypt(o.Id),
                 Value: o.Value,
                 LabelEn: o.LabelEn,
@@ -70,7 +70,7 @@ public sealed class GetOnboardingQuestionByIdQueryHandler
             ))
             .ToList();
 
-        var response = new AdminOnboardingQuestionResponse(
+        var response = new UserOnboardingQuestionResponse(
             Id: _idEncryption.Encrypt(entity.Id),
             Key: entity.Key,
             EditionCategoryId: entity.EditionCategoryId.HasValue

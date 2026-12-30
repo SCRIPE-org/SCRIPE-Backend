@@ -4,8 +4,8 @@ namespace Core.Application.Authorization;
 
 /// <summary>
 /// Attribute to require a specific permission for an endpoint.
-/// Permissions are dynamic - admins create them and assign to roles.
-/// Format: "resource.action" (e.g., "admins.create", "contracts.approve")
+/// Permissions are dynamic - users create them and assign to roles.
+/// Format: "resource.action" (e.g., "users.create", "contracts.approve")
 /// </summary>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = true)]
 public class PermissionRequiredAttribute : AuthorizeAttribute, IAuthorizationRequirement
@@ -24,24 +24,24 @@ public class PermissionRequiredAttribute : AuthorizeAttribute, IAuthorizationReq
 }
 
 /// <summary>
-/// Require admin authentication only (no specific permission)
+/// Require user authentication only (no specific permission)
 /// </summary>
-public class AdminOnlyAttribute : AuthorizeAttribute
+public class OperationalUserOnlyAttribute : AuthorizeAttribute
 {
-    public AdminOnlyAttribute()
+    public OperationalUserOnlyAttribute()
     {
-        Policy = "AdminOnly";
+        Policy = "OperationalUserOnly";
     }
 }
 
 /// <summary>
-/// Require platform admin authentication (admin claim with no tenant ID)
+/// Require platform user authentication (user claim with no tenant ID)
 /// </summary>
-public class PlatformAdminOnlyAttribute : AuthorizeAttribute
+public class PlatformUserOnlyAttribute : AuthorizeAttribute
 {
-    public PlatformAdminOnlyAttribute()
+    public PlatformUserOnlyAttribute()
     {
-        Policy = "PlatformAdminPolicy";
+        Policy = "PlatformUserPolicy";
     }
 }
 
@@ -55,18 +55,20 @@ public sealed class CustomerAccountOnlyAttribute : AuthorizeAttribute
 }
 
 /// <summary>
-/// Require user (client) authentication only
+/// Require a Tier-2 plugin-scoped installation token restricted to <c>/plugin-api</c> routes.
+/// Replaces the retired <c>[UserOnly]</c> policy so customer or operational human principals can
+/// never satisfy plugin-runtime endpoints.
 /// </summary>
-public class UserOnlyAttribute : AuthorizeAttribute
+public sealed class PluginTokenOnlyAttribute : AuthorizeAttribute
 {
-    public UserOnlyAttribute()
+    public PluginTokenOnlyAttribute()
     {
-        Policy = "UserOnly";
+        Policy = "PluginTokenOnly";
     }
 }
 
 /// <summary>
-/// Allow both admin and user authentication
+/// Allow both operational user and customer account authentication
 /// </summary>
 public class AuthenticatedAttribute : AuthorizeAttribute
 {

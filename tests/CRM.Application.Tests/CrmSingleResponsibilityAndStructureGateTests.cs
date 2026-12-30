@@ -332,8 +332,8 @@ public sealed partial class CrmSingleResponsibilityAndStructureGateTests
                 backendRoot,
                 "src",
                 "Modules",
-                "PartyKernel",
-                "PartyKernel.Infrastructure",
+                "Contacts",
+                "Contacts.Infrastructure",
                 "Services"
             ),
             Path.Combine(

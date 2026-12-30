@@ -135,23 +135,26 @@ public sealed class OnboardingEmailQueueAndVerificationTests
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
 
-        Admin? provisionedAdmin = null;
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
-            .AddAsync(Arg.Do<Admin>(a => provisionedAdmin = a), Arg.Any<CancellationToken>())
-            .Returns(ci => Task.FromResult(ci.Arg<Admin>()));
-        adminRepo
+        global::Identity.Domain.Entities.User? provisionedUser = null;
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .AddAsync(
+                Arg.Do<global::Identity.Domain.Entities.User>(a => provisionedUser = a),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => Task.FromResult(ci.Arg<global::Identity.Domain.Entities.User>()));
+        userRepo
             .GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(_ => provisionedAdmin);
+            .Returns(_ => provisionedUser);
 
-        var adminSecurityService = Substitute.For<IAdminSecurityService>();
-        adminSecurityService
-            .ExtractTokenData(Arg.Any<Admin>())
+        var userSecurityService = Substitute.For<IUserSecurityService>();
+        userSecurityService
+            .ExtractTokenData(Arg.Any<global::Identity.Domain.Entities.User>())
             .Returns(new TokenGenerationModel([], [], null, null, [], [], false));
 
         var jwtService = Substitute.For<IJwtService>();
         jwtService
-            .GenerateAdminToken(
+            .GenerateUserToken(
                 Arg.Any<Guid>(),
                 Arg.Any<string>(),
                 Arg.Any<Guid?>(),
@@ -164,7 +167,7 @@ public sealed class OnboardingEmailQueueAndVerificationTests
         var handler = new RegisterTenantSelfServiceCommandHandler(
             tenantRepo,
             Substitute.For<IRoleRepository>(),
-            adminRepo,
+            userRepo,
             Substitute.For<IRefreshTokenRepository>(),
             Substitute.For<ISignupSessionRepository>(),
             jwtService,
@@ -172,8 +175,8 @@ public sealed class OnboardingEmailQueueAndVerificationTests
             passwordValidator,
             Substitute.For<IPasswordMutationService>(),
             unitOfWork,
-            adminSecurityService,
-            Substitute.For<IAdminPermissionCache>(),
+            userSecurityService,
+            Substitute.For<IUserPermissionCache>(),
             idEncryption,
             Substitute.For<IEmailSender>(),
             auditService,
@@ -372,14 +375,14 @@ public sealed class OnboardingEmailQueueAndVerificationTests
             policyService
         ).Handle(new SendSignupOtpCommand("new@scripe.test"), CancellationToken.None);
 
-        var adminId = Guid.NewGuid();
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
+        var userId = Guid.NewGuid();
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
                     Username = "ahly_admin",
                     Email = "admin@ahly.test",
@@ -388,14 +391,14 @@ public sealed class OnboardingEmailQueueAndVerificationTests
             );
 
         await new SendAccountDossierVerificationCommandHandler(
-            adminRepo,
+            userRepo,
             otpService,
             sender,
             Substitute.For<ILocalizer>(),
             NullLogger<SendAccountDossierVerificationCommandHandler>.Instance,
             securityPolicyService: policyService
         ).Handle(
-            new SendAccountDossierVerificationCommand(adminId, null, "username"),
+            new SendAccountDossierVerificationCommand(userId, null, "username"),
             CancellationToken.None
         );
 

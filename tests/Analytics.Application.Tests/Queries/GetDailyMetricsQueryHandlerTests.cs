@@ -51,7 +51,7 @@ public sealed class GetDailyMetricsQueryHandlerTests
     {
         // Upper-bound guard (Analytics forensic audit §4/item 9): GetDailyMetrics
         // previously accepted any range once from <= to, letting an authenticated
-        // admin request a many-decade span in one call.
+        // user request a many-decade span in one call.
         var from = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         var to = from.AddDays(367);
 

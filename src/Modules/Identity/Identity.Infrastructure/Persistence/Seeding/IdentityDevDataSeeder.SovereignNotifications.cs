@@ -10,7 +10,7 @@ public partial class IdentityDevDataSeeder
 {
     private static async Task SeedSovereignNotificationsAsync(
         IdentityDbContext context,
-        Guid adminId,
+        Guid userId,
         Guid? tenantId,
         CancellationToken ct
     )
@@ -18,7 +18,7 @@ public partial class IdentityDevDataSeeder
         if (
             !await context
                 .NotificationPreferences.IgnoreQueryFilters()
-                .AnyAsync(p => p.UserId == adminId, ct)
+                .AnyAsync(p => p.UserId == userId, ct)
         )
         {
             var quietStart = new TimeSpan(23, 0, 0);
@@ -38,7 +38,7 @@ public partial class IdentityDevDataSeeder
                         new NotificationPreference
                         {
                             Id = Guid.NewGuid(),
-                            UserId = adminId,
+                            UserId = userId,
                             Category = cat,
                             Channel = NotificationChannel.InApp,
                             Enabled = true,
@@ -48,7 +48,7 @@ public partial class IdentityDevDataSeeder
                         new NotificationPreference
                         {
                             Id = Guid.NewGuid(),
-                            UserId = adminId,
+                            UserId = userId,
                             Category = cat,
                             Channel = NotificationChannel.Email,
                             Enabled =
@@ -59,7 +59,7 @@ public partial class IdentityDevDataSeeder
                         new NotificationPreference
                         {
                             Id = Guid.NewGuid(),
-                            UserId = adminId,
+                            UserId = userId,
                             Category = cat,
                             Channel = NotificationChannel.SMS,
                             Enabled = cat == NotificationCategory.Security,
@@ -69,7 +69,7 @@ public partial class IdentityDevDataSeeder
                         new NotificationPreference
                         {
                             Id = Guid.NewGuid(),
-                            UserId = adminId,
+                            UserId = userId,
                             Category = cat,
                             Channel = NotificationChannel.Push,
                             Enabled = cat != NotificationCategory.General,
@@ -85,7 +85,7 @@ public partial class IdentityDevDataSeeder
         if (
             !await context
                 .UserNotifications.IgnoreQueryFilters()
-                .AnyAsync(n => n.UserId == adminId, ct)
+                .AnyAsync(n => n.UserId == userId, ct)
         )
         {
             await context.UserNotifications.AddRangeAsync(
@@ -94,11 +94,11 @@ public partial class IdentityDevDataSeeder
                     new UserNotification
                     {
                         Id = Guid.NewGuid(),
-                        UserId = adminId,
+                        UserId = userId,
                         TenantId = tenantId,
                         Title = "Zero-Trust Security Profile Initialized",
                         Body =
-                            "Cryptographic Sudo protection, IP allowlist evaluation, and active session telemetry are configured for your administrator account.",
+                            "Cryptographic Sudo protection, IP allowlist evaluation, and active session telemetry are configured for your operator account.",
                         Type = NotificationType.Info,
                         Category = NotificationCategory.Security,
                         ActionUrl = "/account/security",
@@ -108,7 +108,7 @@ public partial class IdentityDevDataSeeder
                     new UserNotification
                     {
                         Id = Guid.NewGuid(),
-                        UserId = adminId,
+                        UserId = userId,
                         TenantId = tenantId,
                         Title = tenantId.HasValue
                             ? "Enterprise Edition Entitlements Active"

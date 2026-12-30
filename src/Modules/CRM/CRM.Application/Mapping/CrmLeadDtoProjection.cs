@@ -67,7 +67,7 @@ public class CrmLeadDtoProjection
     )]
     public DateTime? ConvertedAtUtc { get; set; }
 
-    public string? VerifiedPartyId { get; set; }
+    public string? VerifiedContactId { get; set; }
     public string OwnerUserId { get; set; } = string.Empty;
     public string? OwnerTeamId { get; set; }
 
@@ -83,8 +83,8 @@ public class CrmLeadDtoProjection
     public IReadOnlyList<string> MaskedFieldKeys { get; set; } = [];
 
     public bool IsReplay { get; set; }
-    public string? OrganizationPartyId { get; set; }
-    public string? PersonPartyId { get; set; }
+    public string? OrganizationContactId { get; set; }
+    public string? PersonContactId { get; set; }
     public string? AccountId { get; set; }
 
     [AstraValueConverter(
@@ -103,7 +103,7 @@ public class CrmLeadDtoProjection
     )]
     public DateTime? EnteredStageAtUtc { get; set; }
 
-    public string? PartyDisplayName { get; set; }
+    public string? CanonicalContactDisplayName { get; set; }
     public string? AccountDisplayName { get; set; }
     public string? PrimaryContactName { get; set; }
     public string? OwnerDisplayName { get; set; }

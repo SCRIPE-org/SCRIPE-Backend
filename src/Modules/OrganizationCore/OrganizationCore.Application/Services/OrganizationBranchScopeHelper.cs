@@ -10,9 +10,9 @@ public static class OrganizationBranchScopeHelper
 {
     public const string BranchOverridePermission = "branches.scope-override";
 
-    public static bool IsInteractiveSystemAdmin(ICurrentUser? currentUser) =>
+    public static bool IsInteractiveSystemUser(ICurrentUser? currentUser) =>
         currentUser is not null
-        && currentUser.IsSystemProtectedAdmin
+        && currentUser.IsSystemProtectedUser
         && !currentUser.IsPersonalAccessToken;
 
     public static Guid? ResolveEffectiveTenantId(
@@ -45,7 +45,7 @@ public static class OrganizationBranchScopeHelper
             return false;
         }
 
-        if (IsInteractiveSystemAdmin(currentUser))
+        if (IsInteractiveSystemUser(currentUser))
         {
             return true;
         }
@@ -61,7 +61,7 @@ public static class OrganizationBranchScopeHelper
     /// <summary>
     /// Returns true only when the caller holds tenant-wide operational branch scope
     /// (<see cref="IOperationalScopeAccessResolver.HasTenantWideScopeAsync"/> or an interactive
-    /// non-PAT system-protected admin). Fails closed when required context/dependencies are absent.
+    /// non-PAT system-protected user). Fails closed when required context/dependencies are absent.
     /// </summary>
     public static async Task<bool> HasTenantWideScopeAsync(
         IOperationalScopeAccessResolver? scopeResolver,
@@ -75,7 +75,7 @@ public static class OrganizationBranchScopeHelper
             return false;
         }
 
-        if (IsInteractiveSystemAdmin(currentUser))
+        if (IsInteractiveSystemUser(currentUser))
         {
             return true;
         }
@@ -110,7 +110,7 @@ public static class OrganizationBranchScopeHelper
             return false;
         }
 
-        if (IsInteractiveSystemAdmin(currentUser))
+        if (IsInteractiveSystemUser(currentUser))
         {
             return true;
         }

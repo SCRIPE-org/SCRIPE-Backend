@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Services;
@@ -13,7 +14,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class AuthenticateExternalSamlUserCommandHandler
 {
     /// <summary>
-    /// Sudo-gated account linking: attaches the asserted identity to the admin recorded in the verified server-side ticket.
+    /// Sudo-gated account linking: attaches the asserted identity to the user recorded in the verified server-side ticket.
     /// Issues no tokens.
     /// </summary>
     private async Task<Result<SamlAuthResult>> LinkAsync(
@@ -23,29 +24,29 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         CancellationToken ct
     )
     {
-        if (!provider.EnabledForAdmins)
+        if (!provider.EnabledForOperationalUsers)
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
             );
         }
 
-        if (!request.LinkAdminId.HasValue || request.LinkAdminId.Value == Guid.Empty)
+        if (!request.LinkUserId.HasValue || request.LinkUserId.Value == Guid.Empty)
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Validation(ErrorCodes.ValidationFailed, _l["sso.linkTargetUnavailable"])
             );
         }
 
-        var adminId = request.LinkAdminId.Value;
-        var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
+        var userId = request.LinkUserId.Value;
+        var operationalUser = await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct);
         if (
-            admin is null
-            || admin.IsDeleted
-            || !admin.IsActive
-            || !admin.IsAccountActivated
-            || admin.TenantId != request.LinkTenantId
-            || (provider.TenantId.HasValue && admin.TenantId != provider.TenantId)
+            operationalUser is null
+            || operationalUser.IsDeleted
+            || !operationalUser.IsActive
+            || !operationalUser.IsAccountActivated
+            || operationalUser.TenantId != request.LinkTenantId
+            || (provider.TenantId.HasValue && operationalUser.TenantId != provider.TenantId)
         )
         {
             return Result.Failure<SamlAuthResult>(
@@ -56,8 +57,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         if (
             !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
                 provider.TenantId,
-                admin.TenantId,
-                admin.Tenant,
+                operationalUser.TenantId,
+                operationalUser.Tenant,
                 _tenantRepository,
                 ct,
                 provider.Slug,
@@ -70,17 +71,18 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        var targetTenantCode = await ExternalProviderTenantPolicy.ResolveTenantCodeAsync(
-            admin.TenantId,
-            admin.Tenant,
-            _tenantRepository,
-            ct
-        ) ?? (admin.TenantId == request.TargetTenantId ? request.TargetTenantCode : null);
+        var targetTenantCode =
+            await ExternalProviderTenantPolicy.ResolveTenantCodeAsync(
+                operationalUser.TenantId,
+                operationalUser.Tenant,
+                _tenantRepository,
+                ct
+            ) ?? (operationalUser.TenantId == request.TargetTenantId ? request.TargetTenantCode : null);
 
         var linked = new SamlAuthResult(
             AccessToken: string.Empty,
             RefreshToken: string.Empty,
-            Type: "admin",
+            Type: AccountPrincipalTypes.User,
             SubscriptionStatus: null,
             GracePhase: null,
             EditionName: null,
@@ -91,9 +93,9 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             IdentityProviderId: _idEncryption?.Encrypt(provider.Id),
             ReturnOrigin: request.ReturnOrigin,
             ReturnPath: request.ReturnPath,
-            TargetTenantId: admin.TenantId,
+            TargetTenantId: operationalUser.TenantId,
             TargetTenantCode: targetTenantCode,
-            ExpectedLinkAdminId: admin.Id,
+            ExpectedLinkUserId: operationalUser.Id,
             DeferExternalLinkCommit: request.DeferLinkCommit,
             RawIdentityProviderId: provider.Id,
             DisplayName: string.IsNullOrWhiteSpace(request.Name) ? null : request.Name
@@ -105,7 +107,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             request.Subject,
             ct
         );
-        if (bySubject.Any(l => l.AdminId != adminId))
+        if (bySubject.Any(l => l.UserId != userId))
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Conflict("SSO_IDENTITY_LINKED_ELSEWHERE", _l["sso.identityLinkedElsewhere"])
@@ -113,20 +115,20 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         }
 
         var legacyBySubject = await FindLegacyLoginsAsync(provider, request.Subject, ct);
-        if (legacyBySubject.Any(l => l.AdminId != adminId))
+        if (legacyBySubject.Any(l => l.UserId != userId))
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Conflict("SSO_IDENTITY_LINKED_ELSEWHERE", _l["sso.identityLinkedElsewhere"])
             );
         }
 
-        // The admin must not already hold a DIFFERENT subject for this provider.
-        var existingForAdmin = await FindAdminLoginAsync(adminId, provider, ct);
-        if (existingForAdmin is not null)
+        // The user must not already hold a DIFFERENT subject for this provider.
+        var existingForUser = await FindUserLoginAsync(userId, provider, ct);
+        if (existingForUser is not null)
         {
             if (
                 string.Equals(
-                    existingForAdmin.ProviderKey,
+                    existingForUser.ProviderKey,
                     request.Subject,
                     StringComparison.Ordinal
                 )
@@ -141,7 +143,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         if (!request.DeferLinkCommit)
         {
             await _externalLoginRepository.AddAsync(
-                NewExternalLogin(provider, request, email, adminId: adminId, userId: null),
+                NewExternalLogin(provider, request, email, userId: userId, customerAccountId: null),
                 ct
             );
             await _unitOfWork.SaveChangesAsync(ct);
@@ -170,16 +172,19 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             if (provider.TenantId is null)
                 return row;
 
-            if (row.AdminId is { } adminId)
+            if (row.UserId is { } userId)
             {
-                var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
-                if (admin is not null && admin.TenantId == provider.TenantId)
+                var operationalUser = await _userRepository.GetByIdIgnoreFiltersAsync(userId, ct);
+                if (operationalUser is not null && operationalUser.TenantId == provider.TenantId)
                     return row;
             }
-            else if (row.CustomerAccountId is { } userId)
+            else if (row.CustomerAccountId is { } customerAccountId)
             {
-                var user = await _customerAccountRepository.GetByIdAsync(userId, ct);
-                if (user is not null && user.TenantId == provider.TenantId.Value)
+                var customerAccount = await _customerAccountRepository.GetByIdAsync(
+                    customerAccountId,
+                    ct
+                );
+                if (customerAccount is not null && customerAccount.TenantId == provider.TenantId.Value)
                     return row;
             }
         }
@@ -214,22 +219,22 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         return rows;
     }
 
-    private async Task<ExternalLogin?> FindAdminLoginAsync(
-        Guid adminId,
+    private async Task<ExternalLogin?> FindUserLoginAsync(
+        Guid userId,
         IdentityProviderEntity provider,
         CancellationToken ct
     )
     {
-        var login = await _externalLoginRepository.GetByAdminAndIdentityProviderAsync(
-            adminId,
+        var login = await _externalLoginRepository.GetByUserAndIdentityProviderAsync(
+            userId,
             provider.Id,
             provider.Slug,
             ct
         );
         if (login is null && !string.Equals(provider.Name, provider.Slug, StringComparison.Ordinal))
         {
-            login = await _externalLoginRepository.GetByAdminAndIdentityProviderAsync(
-                adminId,
+            login = await _externalLoginRepository.GetByUserAndIdentityProviderAsync(
+                userId,
                 provider.Id,
                 provider.Name,
                 ct
@@ -240,13 +245,13 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     }
 
     private async Task<ExternalLogin?> FindCustomerAccountLoginAsync(
-        Guid userId,
+        Guid customerAccountId,
         IdentityProviderEntity provider,
         CancellationToken ct
     )
     {
         var login = await _externalLoginRepository.GetByCustomerAccountAndIdentityProviderAsync(
-            userId,
+            customerAccountId,
             provider.Id,
             provider.Slug,
             ct
@@ -254,7 +259,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         if (login is null && !string.Equals(provider.Name, provider.Slug, StringComparison.Ordinal))
         {
             login = await _externalLoginRepository.GetByCustomerAccountAndIdentityProviderAsync(
-                userId,
+                customerAccountId,
                 provider.Id,
                 provider.Name,
                 ct

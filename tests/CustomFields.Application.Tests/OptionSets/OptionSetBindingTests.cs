@@ -175,7 +175,7 @@ public sealed class OptionSetBindingTests
         {
             Id = fv.FieldDefinitionId,
             TenantId = fv.TenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_color",
             LabelEn = "Shirt Color",
             ValueType = CustomFieldValueType.Select,
@@ -208,7 +208,7 @@ public sealed class OptionSetBindingTests
     {
         // A materialised row takes its Key straight from the source item -- prefixing to carve out a
         // namespace is not available (both Key columns cap at 100 characters, so a prefix would
-        // truncate long keys and manufacture the collisions it was meant to prevent). So the admin has
+        // truncate long keys and manufacture the collisions it was meant to prevent). So the user has
         // to rename their own option, and the refusal has to tell them which one.
         var fv = GivenFieldVersion();
         GivenSetVersion();

@@ -9,9 +9,9 @@ using Core.Application.Localization;
 using Core.Application.Services;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Account;
-using Identity.Application.Commands.Admin;
 using Identity.Application.Commands.Menu;
 using Identity.Application.Commands.Role;
+using Identity.Application.Commands.User;
 using Identity.Application.DTOs.Account;
 using Identity.Application.DTOs.Menu;
 using Identity.Application.DTOs.Role;
@@ -37,14 +37,14 @@ public sealed class NavigationCacheInvalidationTests
         var cache = Substitute.For<ICacheService>();
         var currentUser = Substitute.For<ICurrentUser>();
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
 
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.EffectiveTenantId.Returns(tenantId);
         currentUser.TenantId.Returns(tenantId);
-        currentUser.IsSuperAdmin.Returns(false);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsSuperUser.Returns(false);
+        currentUser.IsOperationalUser.Returns(true);
 
         var behavior = new CachingBehavior<
             GetAuthorizedNavigationQuery,
@@ -101,7 +101,7 @@ public sealed class NavigationCacheInvalidationTests
             "r-1",
             Array.Empty<PermissionAssignment>()
         );
-        IInvalidatesCache changePwd = new ChangeAdminPasswordCommand("a-1", "old", "NewPass1!");
+        IInvalidatesCache changePwd = new ChangeUserPasswordCommand("a-1", "old", "NewPass1!");
         IInvalidatesCache togglePin = new ToggleWorkspacePinCommand("crm");
         IInvalidatesCache updatePrefs = new UpdateAccountPreferencesCommand(
             new UpdateAccountPreferencesRequest()
@@ -121,14 +121,14 @@ public sealed class NavigationCacheInvalidationTests
     {
         var cache = new InMemoryRecordingCacheService();
         var currentUser = Substitute.For<ICurrentUser>();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
 
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.EffectiveTenantId.Returns(tenantId);
         currentUser.TenantId.Returns(tenantId);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.Permissions.Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
         var navBehavior = new CachingBehavior<
@@ -168,10 +168,10 @@ public sealed class NavigationCacheInvalidationTests
             CancellationToken.None
         );
 
-        // Impersonating another admin -> imp={impersonatorId}
+        // Impersonating another user -> imp={impersonatorId}
         var impersonatorId = Guid.NewGuid();
         currentUser.IsImpersonating.Returns(true);
-        currentUser.ImpersonatorAdminId.Returns(impersonatorId);
+        currentUser.ImpersonatorUserId.Returns(impersonatorId);
         await navBehavior.Handle(
             new GetAuthorizedNavigationQuery(),
             () => Task.FromResult(okNav),
@@ -180,7 +180,7 @@ public sealed class NavigationCacheInvalidationTests
 
         // MustChangePassword -> mcp=1
         currentUser.IsImpersonating.Returns(false);
-        currentUser.ImpersonatorAdminId.Returns((Guid?)null);
+        currentUser.ImpersonatorUserId.Returns((Guid?)null);
         currentUser.MustChangePassword.Returns(true);
         await navBehavior.Handle(
             new GetAuthorizedNavigationQuery(),
@@ -242,14 +242,14 @@ public sealed class NavigationCacheInvalidationTests
     {
         var cache = new InMemoryRecordingCacheService();
         var currentUser = Substitute.For<ICurrentUser>();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
 
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.EffectiveTenantId.Returns(tenantId);
         currentUser.TenantId.Returns(tenantId);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.Permissions.Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
         var handlerCalls = 0;
@@ -444,16 +444,16 @@ public sealed class NavigationCacheInvalidationTests
     {
         var cache = new InMemoryRecordingCacheService();
         var stampService = new NavigationCacheStampService(cache);
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var menuItemId = Guid.NewGuid();
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.EffectiveTenantId.Returns(tenantId);
         currentUser.TenantId.Returns(tenantId);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.HasPermission(Arg.Any<string>()).Returns(true);
 
         // ToggleWorkspacePin bumps per-user nav stamp on pin without wiping global caches
@@ -461,7 +461,7 @@ public sealed class NavigationCacheInvalidationTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var localizer = Substitute.For<ILocalizer>();
         var wsRepo = Substitute.For<IWorkspaceRepository>();
-        var pinRepo = Substitute.For<IAdminWorkspacePinRepository>();
+        var pinRepo = Substitute.For<IUserWorkspacePinRepository>();
         var features = Substitute.For<IFeatureChecker>();
         features
             .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -510,7 +510,7 @@ public sealed class NavigationCacheInvalidationTests
             CancellationToken.None
         );
         pinRes.IsSuccess.Should().BeTrue();
-        cache.LongBumps.Should().Contain(k => k == $"nav:v:u:{adminId:N}");
+        cache.LongBumps.Should().Contain(k => k == $"nav:v:u:{userId:N}");
         cache.RemovedPrefixes.Should().NotContain("AuthorizedNavigation:");
 
         // Role permission assignment invalidates nav via CachingBehavior -> nav:v:t:{tenantId} (or nav:v:g for platform), never RemoveByPrefix
@@ -580,8 +580,10 @@ public sealed class NavigationCacheInvalidationTests
         )
         {
             LongBumps.Add(key);
-            var updated = _longs.AddOrUpdate(key, value, (_, existing) =>
-                Math.Max(existing, value)
+            var updated = _longs.AddOrUpdate(
+                key,
+                value,
+                (_, existing) => Math.Max(existing, value)
             );
             return Task.FromResult(updated);
         }

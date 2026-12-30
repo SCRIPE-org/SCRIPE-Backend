@@ -90,9 +90,9 @@ public partial class VenueDevDataSeeder
                 cityIndoor.Id,
                 today.AddDays(3).AddHours(18),
                 today.AddDays(3).AddHours(20),
-                DevSeedConstants.CoachTarekPartyId,
-                DevSeedConstants.CoachTarekPartyId,
-                DevSeedConstants.CoachTarekPartyId,
+                DevSeedConstants.CoachTarekContactId,
+                DevSeedConstants.CoachTarekContactId,
+                DevSeedConstants.CoachTarekContactId,
                 "dev_hold_city_2004",
                 ct
             );
@@ -127,8 +127,8 @@ public partial class VenueDevDataSeeder
                 today.AddDays(1).AddHours(18),
                 today.AddDays(1).AddHours(19).AddMinutes(30),
                 new Guid("4c5d6e7f-8a93-4899-8001-a9b0c1d2e3f4"), // Paula Josemaría
-                DevSeedConstants.CoachKarimPartyId,
-                DevSeedConstants.CoachKarimPartyId,
+                DevSeedConstants.CoachKarimContactId,
+                DevSeedConstants.CoachKarimContactId,
                 ReservationStatus.Confirmed,
                 ct
             );
@@ -141,9 +141,9 @@ public partial class VenueDevDataSeeder
                 falconCenterCourt.Id,
                 today.AddDays(2).AddHours(20),
                 today.AddDays(2).AddHours(21).AddMinutes(30),
-                DevSeedConstants.AthleteOmarPartyId,
-                DevSeedConstants.ParentFaroukPartyId,
-                DevSeedConstants.ParentFaroukPartyId,
+                DevSeedConstants.AthleteOmarContactId,
+                DevSeedConstants.ParentFaroukContactId,
+                DevSeedConstants.ParentFaroukContactId,
                 "dev_hold_falcon_3003",
                 ct
             );
@@ -174,9 +174,9 @@ public partial class VenueDevDataSeeder
                 falconTennis.Id,
                 today.AddDays(3).AddHours(9),
                 today.AddDays(3).AddHours(10).AddMinutes(30),
-                DevSeedConstants.CoachKarimPartyId,
-                DevSeedConstants.CoachKarimPartyId,
-                DevSeedConstants.CoachKarimPartyId,
+                DevSeedConstants.CoachKarimContactId,
+                DevSeedConstants.CoachKarimContactId,
+                DevSeedConstants.CoachKarimContactId,
                 ReservationStatus.Requested,
                 ct
             );

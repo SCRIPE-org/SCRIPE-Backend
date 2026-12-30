@@ -21,12 +21,12 @@ public sealed partial class RefreshTokenCommandHandler
     : IRequestHandler<RefreshTokenCommand, Result<TokenResponse>>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ICustomerAccountRepository _customerAccountRepository;
     private readonly IJwtService _jwtService;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly IAdminSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserSecurityService _userSecurityService;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly IAccountRevocationCache _accountRevocationCache;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
@@ -44,12 +44,12 @@ public sealed partial class RefreshTokenCommandHandler
     /// </summary>
     public RefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         ICustomerAccountRepository customerAccountRepository,
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,
-        IAdminSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
+        IUserSecurityService userSecurityService,
+        IUserPermissionCache permissionCache,
         IAccountRevocationCache accountRevocationCache,
         ISubscriptionStatusProvider subscriptionStatusProvider,
         ILocalizer localizer,
@@ -64,11 +64,11 @@ public sealed partial class RefreshTokenCommandHandler
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _customerAccountRepository = customerAccountRepository;
         _jwtService = jwtService;
         _unitOfWork = unitOfWork;
-        _adminSecurityService = adminSecurityService;
+        _userSecurityService = userSecurityService;
         _permissionCache = permissionCache;
         _accountRevocationCache = accountRevocationCache;
         _subscriptionStatusProvider = subscriptionStatusProvider;
@@ -84,7 +84,7 @@ public sealed partial class RefreshTokenCommandHandler
     }
 
     /// <summary>
-    /// Validates and rotates a refresh token, issuing a fresh JWT access token for admins or users.
+    /// Validates and rotates a refresh token, issuing a fresh JWT access token for users or customer accounts.
     /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         RefreshTokenCommand request,
@@ -96,7 +96,7 @@ public sealed partial class RefreshTokenCommandHandler
         if (token == null)
             return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
 
-        var accountId = token.AdminId ?? token.CustomerAccountId;
+        var accountId = token.UserId ?? token.CustomerAccountId;
         if (
             accountId.HasValue
             && await _accountRevocationCache.IsTokenRevokedAsync(
@@ -110,9 +110,9 @@ public sealed partial class RefreshTokenCommandHandler
         }
 
         if (
-            token.ImpersonatorAdminId.HasValue
+            token.ImpersonatorUserId.HasValue
             && await _accountRevocationCache.IsTokenRevokedAsync(
-                token.ImpersonatorAdminId.Value,
+                token.ImpersonatorUserId.Value,
                 token.CreatedAt,
                 ct
             )
@@ -153,19 +153,19 @@ public sealed partial class RefreshTokenCommandHandler
         string? subscriptionStatus = null;
         string? gracePhase = null;
         string? editionName = null;
-        Identity.Application.DTOs.Admin.AdminResponse? userProfile = null;
+        Identity.Application.DTOs.User.UserResponse? userProfile = null;
 
-        var isImpersonatedSession = token.ImpersonatorAdminId.HasValue;
+        var isImpersonatedSession = token.ImpersonatorUserId.HasValue;
         var now = DateTime.UtcNow;
         var newRefreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = token.AdminId,
+            UserId = token.UserId,
             CustomerAccountId = token.CustomerAccountId,
             TenantId = token.TenantId,
             // Carry impersonation flag across token rotation without extending its 8h ceiling.
             // Without this, stop-impersonation would fail after the first refresh.
-            ImpersonatorAdminId = token.ImpersonatorAdminId,
+            ImpersonatorUserId = token.ImpersonatorUserId,
             Token = newRefreshTokenValue,
             CreatedAt = now,
             ExpiresAt = isImpersonatedSession
@@ -182,16 +182,16 @@ public sealed partial class RefreshTokenCommandHandler
             IpAddress = request.IpAddress,
         };
 
-        if (token.AdminId.HasValue)
+        if (token.UserId.HasValue)
         {
-            var adminSession = await BuildAdminRefreshSessionAsync(
-                token.AdminId.Value,
-                token.ImpersonatorAdminId,
+            var userSession = await BuildUserRefreshSessionAsync(
+                token.UserId.Value,
+                token.ImpersonatorUserId,
                 request.RequestOrigin,
                 ct
             );
-            if (adminSession.IsFailure)
-                return adminSession.Error;
+            if (userSession.IsFailure)
+                return userSession.Error;
 
             (
                 accessToken,
@@ -200,19 +200,19 @@ public sealed partial class RefreshTokenCommandHandler
                 gracePhase,
                 editionName,
                 userProfile
-            ) = adminSession.Value;
+            ) = userSession.Value;
         }
         else if (token.CustomerAccountId.HasValue)
         {
-            var userAccessToken = await BuildCustomerAccountRefreshSessionAsync(
+            var customerAccountAccessToken = await BuildCustomerAccountRefreshSessionAsync(
                 token.CustomerAccountId.Value,
                 request.RequestOrigin,
                 ct
             );
-            if (userAccessToken.IsFailure)
-                return userAccessToken.Error;
+            if (customerAccountAccessToken.IsFailure)
+                return customerAccountAccessToken.Error;
 
-            accessToken = userAccessToken.Value;
+            accessToken = customerAccountAccessToken.Value;
         }
         else
         {

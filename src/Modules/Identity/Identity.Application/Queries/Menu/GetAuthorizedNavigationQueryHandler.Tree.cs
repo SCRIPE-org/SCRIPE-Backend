@@ -11,7 +11,7 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         List<Identity.Domain.Entities.MenuItem> items,
         Guid? parentId,
         HashSet<string> permissions,
-        bool isSuperAdmin
+        bool isSuperUser
     )
     {
         return items
@@ -28,8 +28,8 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
                 m.Icon,
                 m.Order,
                 m.Resource,
-                ResolveActions(m.Resource, permissions, isSuperAdmin),
-                BuildTree(items, m.Id, permissions, isSuperAdmin)
+                ResolveActions(m.Resource, permissions, isSuperUser),
+                BuildTree(items, m.Id, permissions, isSuperUser)
             ))
             .ToList();
     }
@@ -37,13 +37,13 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
     private ActionsDto? ResolveActions(
         string? resource,
         HashSet<string> permissions,
-        bool isSuperAdmin
+        bool isSuperUser
     )
     {
         if (string.IsNullOrEmpty(resource))
             return null;
 
-        if (isSuperAdmin)
+        if (isSuperUser)
             return new ActionsDto(true, true, true, true);
 
         var baseResource = MenuPermissionEvaluator.GetBaseResource(resource);

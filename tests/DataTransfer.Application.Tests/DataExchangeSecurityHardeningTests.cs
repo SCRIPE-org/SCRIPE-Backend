@@ -119,9 +119,9 @@ public sealed class DataExchangeSecurityHardeningTests
         var jobId = enqueue.Value.JobId;
 
         // Revoke test.update in live server-side permission cache before background worker runs
-        var adminInfo = Substitute.For<IAdminInfoResolver>();
-        adminInfo.IsActiveAdminAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var userInfo = Substitute.For<IUserInfoResolver>();
+        userInfo.IsActiveUserAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
             .GetPermissionsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
@@ -147,8 +147,8 @@ public sealed class DataExchangeSecurityHardeningTests
             sharedBlobs,
             [provider],
             quotaCounter: quotaCounter,
-            adminInfoResolver: adminInfo,
-            adminPermissionCache: permCache
+            userInfoResolver: userInfo,
+            userPermissionCache: permCache
         );
 
         var processed = await workerOrch.ProcessSingleJobAsync(jobId);
@@ -162,6 +162,97 @@ public sealed class DataExchangeSecurityHardeningTests
         await quotaCounter
             .Received(1)
             .ReconcileReservationLeaseAsync(leaseId, 0, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(DataTransferJobKind.Import, true)]
+    [InlineData(DataTransferJobKind.Export, true)]
+    [InlineData(DataTransferJobKind.Import, false)]
+    [InlineData(DataTransferJobKind.Export, false)]
+    public async Task QueuedJob_WithoutOperationalActorProof_RefusesReplayAndReleasesOnlyTheOriginalLease(
+        DataTransferJobKind kind,
+        bool historical
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        var actorId = Guid.NewGuid();
+        var dbName = Guid.NewGuid().ToString("N");
+        var actor = new HardeningCurrentUser(
+            tenantId,
+            actorId,
+            ["users.import", "users.export", "users.create", "users.update", "users.view"]
+        );
+        var snapshot = JsonSerializer
+            .SerializeToNode(DataExchangeAmbientContext.Capture(actor), WebJson)!
+            .AsObject();
+        if (historical)
+        {
+            // Before the account split, identity.user and users.* described customer records.
+            // Preserve the original wire flags in this fixture only.
+            snapshot.Remove("isOperationalUser");
+            snapshot.Remove("isSuperUser");
+            snapshot.Remove("isSystemProtectedUser");
+            snapshot["isAdmin"] = true;
+            snapshot["isSuperAdmin"] = false;
+            snapshot["isSystemProtectedAdmin"] = false;
+        }
+        else
+        {
+            snapshot["isOperationalUser"] = false;
+        }
+
+        var actorJson = snapshot.ToJsonString();
+        var leaseId = Guid.NewGuid();
+        var import = kind == DataTransferJobKind.Import;
+        var job = new DataTransferJob
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EntityKey = "identity.user",
+            Kind = kind,
+            ActorSnapshotJson = actorJson,
+            QuotaLeaseId = import ? leaseId : null,
+            QuotaResourceType = import ? "user" : null,
+            ReservedQuotaSlots = import ? 1 : 0,
+            ExpiresAtUtc = DateTime.UtcNow.AddHours(1),
+        };
+        await using var db = CreateDataTransferDb(dbName, actor);
+        db.Jobs.Add(job);
+        await db.SaveChangesAsync();
+
+        // The same GUID may resolve to an active operator. Identity must be verified first.
+        var users = Substitute.For<IUserInfoResolver>();
+        users.IsActiveUserAsync(actorId, Arg.Any<CancellationToken>()).Returns(true);
+        var provider = Substitute.For<IEntityDataExchangeProvider>();
+        provider.EntityKey.Returns(job.EntityKey);
+        var quota = Substitute.For<IQuotaCounterService>();
+        var (worker, workerDb, _) = CreateOrchestrator(
+            dbName,
+            new UnauthenticatedWorkerUser(),
+            new RecordingBlobStorage(),
+            [provider],
+            quotaCounter: quota,
+            userInfoResolver: users
+        );
+        await using var workerContext = workerDb;
+        provider.ClearReceivedCalls();
+
+        (await worker.ProcessSingleJobAsync(job.Id)).Should().BeFalse();
+        (await worker.ProcessSingleJobAsync(job.Id)).Should().BeFalse();
+        users.ReceivedCalls().Should().BeEmpty();
+        provider.ReceivedCalls().Should().BeEmpty();
+        quota.ReceivedCalls().Should().HaveCount(import ? 1 : 0);
+        if (import)
+            await quota
+                .Received(1)
+                .ReconcileReservationLeaseAsync(leaseId, 0, Arg.Any<CancellationToken>());
+
+        var persisted = await db.Jobs.AsNoTracking().SingleAsync(x => x.Id == job.Id);
+        persisted.Status.Should().Be(DataTransferJobStatus.Failed);
+        persisted.CommittedRows.Should().Be(0);
+        persisted.ActorSnapshotJson.Should().Be(actorJson);
+        persisted.EntityKey.Should().Be(job.EntityKey);
+        persisted.ExportBlobKey.Should().BeNull();
     }
 
     [Fact]
@@ -219,8 +310,8 @@ public sealed class DataExchangeSecurityHardeningTests
         enqueue.IsSuccess.Should().BeTrue();
         var jobId = enqueue.Value.JobId;
 
-        // 1. Missing IAdminInfoResolver -> must fail closed (cannot skip active-admin check)
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        // 1. Missing IUserInfoResolver -> must fail closed (cannot skip active-user check)
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
             .GetPermissionsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
@@ -231,39 +322,39 @@ public sealed class DataExchangeSecurityHardeningTests
                     "test.view",
                 }
             );
-        var (missingAdminInfoOrch, _, _) = CreateOrchestrator(
+        var (missingUserInfoOrch, _, _) = CreateOrchestrator(
             dbName,
             new UnauthenticatedWorkerUser(),
             sharedBlobs,
             [provider],
-            adminInfoResolver: null,
-            adminPermissionCache: permCache,
+            userInfoResolver: null,
+            userPermissionCache: permCache,
             omitDefaultSecurityResolvers: true
         );
 
-        (await missingAdminInfoOrch.ProcessSingleJobAsync(jobId)).Should().BeFalse();
+        (await missingUserInfoOrch.ProcessSingleJobAsync(jobId)).Should().BeFalse();
         provider.ExecuteChunkCalls.Should().Be(0);
 
         dtDb.ChangeTracker.Clear();
         var jobAfter1 = await dtDb.Jobs.IgnoreQueryFilters().SingleAsync(j => j.Id == jobId);
         jobAfter1.Status.Should().Be(DataTransferJobStatus.Failed);
 
-        // 2. Missing IAdminPermissionCache -> must fail closed
+        // 2. Missing IUserPermissionCache -> must fail closed
         jobAfter1.Status = DataTransferJobStatus.Queued;
         jobAfter1.CompletedAtUtc = null;
         jobAfter1.ErrorSummary = null;
         jobAfter1.RowVersion = Guid.NewGuid().ToByteArray();
         await dtDb.SaveChangesAsync();
 
-        var adminInfo = Substitute.For<IAdminInfoResolver>();
-        adminInfo.IsActiveAdminAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
+        var userInfo = Substitute.For<IUserInfoResolver>();
+        userInfo.IsActiveUserAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
         var (missingPermCacheOrch, _, _) = CreateOrchestrator(
             dbName,
             new UnauthenticatedWorkerUser(),
             sharedBlobs,
             [provider],
-            adminInfoResolver: adminInfo,
-            adminPermissionCache: null,
+            userInfoResolver: userInfo,
+            userPermissionCache: null,
             omitDefaultSecurityResolvers: true
         );
 
@@ -298,8 +389,8 @@ public sealed class DataExchangeSecurityHardeningTests
             new UnauthenticatedWorkerUser(),
             sharedBlobs,
             [provider],
-            adminInfoResolver: adminInfo,
-            adminPermissionCache: permCache,
+            userInfoResolver: userInfo,
+            userPermissionCache: permCache,
             membershipContextResolver: null,
             omitDefaultSecurityResolvers: true
         );
@@ -667,9 +758,9 @@ public sealed class DataExchangeSecurityHardeningTests
             sideDb.SaveChanges();
         };
 
-        var adminInfo = Substitute.For<IAdminInfoResolver>();
-        adminInfo.IsActiveAdminAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var userInfo = Substitute.For<IUserInfoResolver>();
+        userInfo.IsActiveUserAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
             .GetPermissionsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
@@ -693,8 +784,8 @@ public sealed class DataExchangeSecurityHardeningTests
             new UnauthenticatedWorkerUser(),
             blobs,
             [new RecordingPlayerProvider()],
-            adminInfoResolver: adminInfo,
-            adminPermissionCache: permCache
+            userInfoResolver: userInfo,
+            userPermissionCache: permCache
         );
 
         await workerOrch.ProcessSingleJobAsync(jobId);
@@ -755,9 +846,9 @@ public sealed class DataExchangeSecurityHardeningTests
         enqueue.IsSuccess.Should().BeTrue();
         var jobId = enqueue.Value.JobId;
 
-        var adminInfo = Substitute.For<IAdminInfoResolver>();
-        adminInfo.IsActiveAdminAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var userInfo = Substitute.For<IUserInfoResolver>();
+        userInfo.IsActiveUserAsync(userId, Arg.Any<CancellationToken>()).Returns(true);
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
             .GetPermissionsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
@@ -791,8 +882,8 @@ public sealed class DataExchangeSecurityHardeningTests
             new UnauthenticatedWorkerUser(),
             blobs,
             [provider],
-            adminInfoResolver: adminInfo,
-            adminPermissionCache: permCache,
+            userInfoResolver: userInfo,
+            userPermissionCache: permCache,
             tenantInfoResolver: suspendedTenantResolver
         );
         (await suspOrch.ProcessSingleJobAsync(jobId)).Should().BeFalse();
@@ -824,8 +915,8 @@ public sealed class DataExchangeSecurityHardeningTests
             new UnauthenticatedWorkerUser(),
             blobs,
             [provider],
-            adminInfoResolver: adminInfo,
-            adminPermissionCache: permCache,
+            userInfoResolver: userInfo,
+            userPermissionCache: permCache,
             tenantInfoResolver: activeTenantResolver,
             accountRevocationCache: revokedAccountCache
         );
@@ -854,8 +945,8 @@ public sealed class DataExchangeSecurityHardeningTests
             new UnauthenticatedWorkerUser(),
             blobs,
             [provider],
-            adminInfoResolver: adminInfo,
-            adminPermissionCache: permCache,
+            userInfoResolver: userInfo,
+            userPermissionCache: permCache,
             tenantInfoResolver: activeTenantResolver,
             accountRevocationCache: nonRevokedAccountCache,
             patAuthenticator: revokedPatAuth
@@ -898,7 +989,7 @@ public sealed class DataExchangeSecurityHardeningTests
                     new GrantProvenance(
                         GrantSourceKind.RolePermission,
                         Guid.NewGuid(),
-                        "ADMIN",
+                        "USER",
                         tenantId
                     )
                 ),
@@ -937,7 +1028,7 @@ public sealed class DataExchangeSecurityHardeningTests
         var jobId = enqueue.Value.JobId;
 
         // Downgrade live record scope & BoundGrants in cache before worker runs
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
             .GetPermissionsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
@@ -982,7 +1073,7 @@ public sealed class DataExchangeSecurityHardeningTests
             new UnauthenticatedWorkerUser(),
             blobs,
             [provider],
-            adminPermissionCache: permCache
+            userPermissionCache: permCache
         );
         var processed = await workerOrch.ProcessSingleJobAsync(jobId);
         processed.Should().BeTrue();
@@ -1051,7 +1142,7 @@ public sealed class DataExchangeSecurityHardeningTests
         );
         enqueueImport.IsSuccess.Should().BeTrue();
 
-        var workerPermCache = Substitute.For<IAdminPermissionCache>();
+        var workerPermCache = Substitute.For<IUserPermissionCache>();
         workerPermCache
             .GetPermissionsAsync(user.Id!.Value, Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(user.Permissions, StringComparer.OrdinalIgnoreCase));
@@ -1061,7 +1152,7 @@ public sealed class DataExchangeSecurityHardeningTests
             new UnauthenticatedWorkerUser(),
             blobs,
             [provider],
-            adminPermissionCache: workerPermCache,
+            userPermissionCache: workerPermCache,
             rlsElevation: rlsElevation
         );
 
@@ -1238,8 +1329,8 @@ public sealed class DataExchangeSecurityHardeningTests
         RecordingBlobStorage blobs,
         IEnumerable<IEntityDataExchangeProvider> providers,
         IQuotaCounterService? quotaCounter = null,
-        IAdminInfoResolver? adminInfoResolver = null,
-        IAdminPermissionCache? adminPermissionCache = null,
+        IUserInfoResolver? userInfoResolver = null,
+        IUserPermissionCache? userPermissionCache = null,
         ITenantMembershipContextResolver? membershipContextResolver = null,
         bool omitDefaultSecurityResolvers = false,
         ITenantInfoResolver? tenantInfoResolver = null,
@@ -1301,17 +1392,17 @@ public sealed class DataExchangeSecurityHardeningTests
 
         if (!omitDefaultSecurityResolvers)
         {
-            if (adminInfoResolver is null)
+            if (userInfoResolver is null)
             {
-                adminInfoResolver = Substitute.For<IAdminInfoResolver>();
-                adminInfoResolver
-                    .IsActiveAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                userInfoResolver = Substitute.For<IUserInfoResolver>();
+                userInfoResolver
+                    .IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                     .Returns(true);
             }
-            if (adminPermissionCache is null)
+            if (userPermissionCache is null)
             {
-                adminPermissionCache = Substitute.For<IAdminPermissionCache>();
-                adminPermissionCache
+                userPermissionCache = Substitute.For<IUserPermissionCache>();
+                userPermissionCache
                     .GetPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                     .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
             }
@@ -1358,8 +1449,8 @@ public sealed class DataExchangeSecurityHardeningTests
             Substitute.For<IEntityLookupRegistry>(),
             audit,
             NullLogger<DataExchangeOrchestrator>.Instance,
-            adminInfoResolver: adminInfoResolver,
-            adminPermissionCache: adminPermissionCache,
+            userInfoResolver: userInfoResolver,
+            userPermissionCache: userPermissionCache,
             membershipContextResolver: membershipContextResolver,
             rlsElevation: rlsElevation,
             tenantInfoResolver: tenantInfoResolver,
@@ -1570,9 +1661,11 @@ public sealed class DataExchangeSecurityHardeningTests
             _tenantId = tenantId;
             _userId = userId;
             _permissions = permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            PermissionScopes = permissionScopes
+            PermissionScopes =
+                permissionScopes
                 ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            PermissionRecordScopes = permissionRecordScopes
+            PermissionRecordScopes =
+                permissionRecordScopes
                 ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             BoundGrants = boundGrants ?? Array.Empty<BoundGrant>();
             _isMembership = isMembershipContext;
@@ -1583,9 +1676,9 @@ public sealed class DataExchangeSecurityHardeningTests
         public Guid? Id => _userId;
         public string? Username => "hardening-actor";
         public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => true;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public bool IsPersonalAccessToken => _isPat;
         public Guid? TenantId => _tenantId;
         public Guid? ClaimTenantId => _tenantId;
@@ -1594,7 +1687,7 @@ public sealed class DataExchangeSecurityHardeningTests
         public Guid? ContextTenantId => _tenantId;
         public bool IsMembershipContext => _isMembership;
         public Guid? EffectiveTenantId => _tenantId;
-        public IEnumerable<string> Roles => ["Admin"];
+        public IEnumerable<string> Roles => ["User"];
         public IEnumerable<string> Permissions => _permissions;
         public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
             new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
@@ -1611,8 +1704,7 @@ public sealed class DataExchangeSecurityHardeningTests
 
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == _tenantId;
 
-        public bool HasRole(string role) =>
-            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+        public bool HasRole(string role) => role.Equals("User", StringComparison.OrdinalIgnoreCase);
 
         public string? GetClaim(string claimType) =>
             claimType switch
@@ -1628,9 +1720,9 @@ public sealed class DataExchangeSecurityHardeningTests
         public Guid? Id => null;
         public string? Username => null;
         public bool IsAuthenticated => false;
-        public bool IsAdmin => false;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => false;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public Guid? TenantId => null;
         public Guid? ClaimTenantId => null;
         public string? TenantHierarchyPath => null;

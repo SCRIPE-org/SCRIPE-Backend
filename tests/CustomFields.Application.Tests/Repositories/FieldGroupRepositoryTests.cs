@@ -20,7 +20,7 @@ public class FieldGroupRepositoryTests
         {
             Id = Guid.NewGuid(),
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             StableKey = "g1",
             LabelEn = "Compliance",
             SortOrder = 1,
@@ -29,7 +29,7 @@ public class FieldGroupRepositoryTests
         {
             Id = Guid.NewGuid(),
             TenantId = TenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             StableKey = "g2",
             LabelEn = "Zeta",
             SortOrder = 0,
@@ -38,7 +38,7 @@ public class FieldGroupRepositoryTests
         {
             Id = Guid.NewGuid(),
             TenantId = TenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             StableKey = "g3",
             LabelEn = "Alpha",
             SortOrder = 0,
@@ -47,7 +47,7 @@ public class FieldGroupRepositoryTests
         {
             Id = Guid.NewGuid(),
             TenantId = OtherTenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             StableKey = "g4",
             LabelEn = "Hidden",
             SortOrder = 0,
@@ -56,7 +56,7 @@ public class FieldGroupRepositoryTests
         {
             Id = Guid.NewGuid(),
             TenantId = TenantId,
-            EntityTypeKey = "party.organization",
+            EntityTypeKey = "contacts.organization",
             StableKey = "g5",
             LabelEn = "WrongType",
             SortOrder = 0,
@@ -68,7 +68,7 @@ public class FieldGroupRepositoryTests
         await repo.AddAsync(otherEntityTypeGroup);
         await context.SaveChangesAsync();
 
-        var result = await repo.GetByEntityTypeAsync("party.person");
+        var result = await repo.GetByEntityTypeAsync("contacts.person");
 
         // Own-tenant + global admitted, another tenant's private group and another
         // entity type excluded. SortOrder ascending first (ownGroupA/B share
@@ -91,7 +91,7 @@ public class FieldGroupRepositoryTests
         {
             Id = Guid.NewGuid(),
             TenantId = TenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             StableKey = "g6",
             LabelEn = "Group",
         };
@@ -101,7 +101,7 @@ public class FieldGroupRepositoryTests
         repo.Delete(group);
         await context.SaveChangesAsync();
 
-        var result = await repo.GetByEntityTypeAsync("party.person");
+        var result = await repo.GetByEntityTypeAsync("contacts.person");
 
         result.Should().BeEmpty();
     }

@@ -13,8 +13,8 @@ namespace Venue.Domain.Entities;
 /// <see cref="BookingRequest"/> and <see cref="BookingHold"/> are narrower satellite tables that
 /// reference this row by id; they do not compete with it for lifecycle ownership.
 ///
-/// Customer/booker/payer are cross-module Party ids (Semantic Separations §4.1) — validated via
-/// <c>IPartyReader</c> at write time, never FK'd (no cross-module EF navigation/FK, `AGENTS.md` §6.1).
+/// Customer/booker/payer are cross-module Contact ids (Semantic Separations §4.1) — validated via
+/// <c>IContactReader</c> at write time, never FK'd (no cross-module EF navigation/FK, `AGENTS.md` §6.1).
 /// <see cref="ResourceId"/> is a same-module ordinary FK to <see cref="SchedulableResource"/>.
 /// </summary>
 public partial class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
@@ -49,14 +49,14 @@ public partial class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
     /// <summary>Units of the resource's capacity this reservation consumes (e.g. 1 for an exclusive court, N for a shared-capacity class). Must be &gt;= 1.</summary>
     public int Quantity { get; set; } = 1;
 
-    /// <summary>Cross-module Party id (fail-closed validated via IPartyReader) — who the booking is for.</summary>
-    public Guid CustomerPartyId { get; set; }
+    /// <summary>Cross-module Contact id (fail-closed validated via IContactReader) — who the booking is for.</summary>
+    public Guid CustomerContactId { get; set; }
 
-    /// <summary>Cross-module Party id — who made the booking. Defaults to the customer when not distinct.</summary>
-    public Guid BookerPartyId { get; set; }
+    /// <summary>Cross-module Contact id — who made the booking. Defaults to the customer when not distinct.</summary>
+    public Guid BookerContactId { get; set; }
 
-    /// <summary>Cross-module Party id — who is financially responsible. Defaults to the customer when not distinct.</summary>
-    public Guid PayerPartyId { get; set; }
+    /// <summary>Cross-module Contact id — who is financially responsible. Defaults to the customer when not distinct.</summary>
+    public Guid PayerContactId { get; set; }
 
     /// <summary>
     /// Explicit, deliberately unwired slot for a future immutable CatalogPricing price snapshot
@@ -170,8 +170,8 @@ public partial class Reservation : AggregateRoot<Guid>, ITenantAwareEntity
                 priceSnapshotId,
                 ResourceId,
                 facilityResourceProfileId,
-                CustomerPartyId,
-                PayerPartyId,
+                CustomerContactId,
+                PayerContactId,
                 branchId,
                 siteId,
                 departmentId,

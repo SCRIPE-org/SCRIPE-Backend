@@ -64,7 +64,7 @@ public class FieldVersionPublishTests
     public FieldVersionPublishTests()
     {
         _db = NewDb();
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.Id.Returns(Guid.NewGuid());
         _currentUser.TenantId.Returns(TenantId);
         _enc.TryDecrypt(EncryptedFieldId).Returns(_fieldId);
@@ -153,7 +153,7 @@ public class FieldVersionPublishTests
             {
                 Id = _fieldId,
                 TenantId = fieldTenant,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 Key = "note",
                 LabelEn = "Note",
                 ValueType = CustomFieldValueType.Select,
@@ -168,7 +168,7 @@ public class FieldVersionPublishTests
             {
                 Id = _twinId,
                 TenantId = fieldTenant,
-                EntityTypeKey = "party.person",
+                EntityTypeKey = "contacts.person",
                 StableKey = "note",
                 LabelEn = "Note",
             }
@@ -329,10 +329,10 @@ public class FieldVersionPublishTests
     }
 
     [Fact]
-    public async Task A_non_super_admin_cannot_create_a_draft()
+    public async Task A_non_super_user_cannot_create_a_draft()
     {
         Seed(TenantId);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         (await Draft().Handle(DraftCmd(), default)).IsSuccess.Should().BeFalse();
     }
@@ -388,7 +388,7 @@ public class FieldVersionPublishTests
     [Fact]
     public async Task Publishing_carries_the_rules_through_to_the_live_version()
     {
-        // End to end: the rules an admin configured are still enforced after a publish.
+        // End to end: the rules a user configured are still enforced after a publish.
         var v1 = Seed(TenantId);
         SeedRule(v1.Id, TenantId);
         SeedRule(v1.Id, OtherTenantId);
@@ -491,11 +491,11 @@ public class FieldVersionPublishTests
     }
 
     [Fact]
-    public async Task A_non_super_admin_cannot_publish()
+    public async Task A_non_super_user_cannot_publish()
     {
         Seed(TenantId);
         await Draft().Handle(DraftCmd(), default);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         (await Publish().Handle(PublishCmd(), default)).IsSuccess.Should().BeFalse();
     }

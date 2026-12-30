@@ -96,7 +96,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
             var templateData = new Dictionary<string, string>
             {
                 { "TenantName", trimmedWorkspace },
-                { "AdminName", firstName },
+                { "UserName", firstName },
                 { "Subdomain", subdomain },
                 { "LoginUrl", loginUrl },
             };

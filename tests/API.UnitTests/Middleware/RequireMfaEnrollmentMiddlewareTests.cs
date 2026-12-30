@@ -4,6 +4,7 @@ using API.Middleware;
 using AstraFlow.Assertions;
 using Microsoft.AspNetCore.Http;
 using Xunit;
+using TestCommon.Authorization;
 
 namespace API.UnitTests.Middleware;
 
@@ -31,7 +32,25 @@ public sealed class RequireMfaEnrollmentMiddlewareTests
     [InlineData("GET", "/api/account/context")]
     [InlineData("HEAD", "/api/v1/account/context")]
     [InlineData("GET", "/api/v1/account/security")]
-    [InlineData("GET", "/api/v1/auth/admin/principal")]
+    [InlineData("GET", "/api/v1/auth/user/principal")]
+    [InlineData("GET", "/api/v1/customer-accounts/current")]
+    [InlineData("GET", "/api/customer-accounts/current")]
+    [InlineData("HEAD", "/api/v1/customer-accounts/current")]
+    [InlineData("GET", "/api/v1/auth/user/2fa/status")]
+    [InlineData("GET", "/api/v1/auth/user/password-policy")]
+    [InlineData("GET", "/api/v1/auth/customer-account/password-policy")]
+    [InlineData("GET", "/api/auth/customer-account/password-policy")]
+    [InlineData("POST", "/api/v1/auth/user/refresh")]
+    [InlineData("POST", "/api/v1/auth/user/logout")]
+    [InlineData("POST", "/api/v1/auth/user/revoke")]
+    [InlineData("POST", "/api/v1/auth/user/2fa/enable")]
+    [InlineData("POST", "/api/v1/auth/user/2fa/confirm")]
+    [InlineData("POST", "/api/v1/auth/customer-account/refresh")]
+    [InlineData("POST", "/api/auth/customer-account/refresh")]
+    [InlineData("POST", "/api/v1/auth/customer-account/logout")]
+    [InlineData("POST", "/api/auth/customer-account/logout")]
+    [InlineData("POST", "/api/v1/auth/customer-account/2fa/enable")]
+    [InlineData("POST", "/api/v1/auth/customer-account/2fa/confirm")]
     public async Task InvokeAsync_WithMfaEnrollmentRequired_AllowsReadOnlyBootstrapRoutes(
         string method,
         string path
@@ -54,7 +73,29 @@ public sealed class RequireMfaEnrollmentMiddlewareTests
     [Theory]
     [InlineData("POST", "/api/v1/account/context")]
     [InlineData("PUT", "/api/v1/account/security")]
-    [InlineData("GET", "/api/v1/admins")]
+    [InlineData("GET", "/api/v1/users")]
+    [InlineData("PUT", "/api/v1/customer-accounts/current")]
+    [InlineData("DELETE", "/api/v1/customer-accounts/current")]
+    [InlineData("POST", "/api/v1/auth/customer-account/password-policy")]
+    [InlineData("POST", "/api/v1/auth/customer-account/revoke")]
+    [InlineData("GET", "/api/v1/auth/customer-account/principal")]
+    [InlineData("GET", "/api/v1/auth/customer-account/2fa/status")]
+    [InlineData("POST", RetiredIdentityContract.AuthPath + "/refresh")]
+    [InlineData("POST", RetiredIdentityContract.AuthPath + "/logout")]
+    [InlineData("POST", RetiredIdentityContract.AuthPath + "/revoke")]
+    [InlineData("POST", RetiredIdentityContract.AuthPath + "/2fa/enable")]
+    [InlineData("POST", RetiredIdentityContract.AuthPath + "/2fa/confirm")]
+    [InlineData("GET", RetiredIdentityContract.AuthPath + "/principal")]
+    [InlineData("GET", RetiredIdentityContract.AuthPath + "/2fa/status")]
+    [InlineData("GET", RetiredIdentityContract.AuthPath + "/password-policy")]
+    [InlineData("POST", "/api/v1/auth/user-retired/refresh")]
+    [InlineData("POST", "/api/v1/auth/user-retired/logout")]
+    [InlineData("POST", "/api/v1/auth/user-retired/revoke")]
+    [InlineData("POST", "/api/v1/auth/user-retired/2fa/enable")]
+    [InlineData("POST", "/api/v1/auth/user-retired/2fa/confirm")]
+    [InlineData("GET", "/api/v1/auth/user-retired/principal")]
+    [InlineData("GET", "/api/v1/auth/user-retired/2fa/status")]
+    [InlineData("GET", "/api/v1/auth/user-retired/password-policy")]
     public async Task InvokeAsync_WithMfaEnrollmentRequired_BlocksMutationsAndNonBootstrapRoutes(
         string method,
         string path

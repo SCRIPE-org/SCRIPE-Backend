@@ -5,7 +5,7 @@ namespace CRM.Application.DTOs.Contacts;
 /// </summary>
 public sealed record CrmContactContextDto(
     string Id,
-    string PersonPartyId,
+    string PersonContactId,
     string? PrimaryAccountId,
     string? PrimaryAccountNameEn,
     string? PrimaryAccountNameAr,

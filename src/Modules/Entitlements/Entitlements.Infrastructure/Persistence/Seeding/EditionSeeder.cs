@@ -195,7 +195,7 @@ public static class EditionSeeder
             displayNameEn: "Enterprise Core",
             displayNameAr: "المؤسسات الأساسي",
             tagline: "Modular CRM, organization, workforce, compliance, and analytics without sports dependencies",
-            description: "Domain-neutral enterprise suite combining Identity, OrganizationCore, PartyKernel, CRM, HRMS, WorkManagement, CustomFields, Compliance, Analytics, and DataTransfer.",
+            description: "Domain-neutral enterprise suite combining Identity, OrganizationCore, Contacts, CRM, HRMS, WorkManagement, CustomFields, Compliance, Analytics, and DataTransfer.",
             tierLevel: 1,
             category: generalCategory,
             allowMonthly: false,
@@ -545,7 +545,7 @@ public static class EditionSeeder
             // (no lazy-loading proxies are configured), so `existing.Features` cannot be
             // trusted for this comparison. Only adds rows missing a FeatureId or refreshes
             // values on rows that already exist -- never removes a row, so a manually
-            // removed admin override is never silently resurrected or destroyed by a
+            // removed user override is never silently resurrected or destroyed by a
             // routine reseed.
             var tracked = await repo.GetWithFeaturesTrackedAsync(existing.Id) ?? existing;
             var existingFeaturesByFeatureId = tracked
@@ -690,9 +690,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "1";
         values["OrganizationCore.Departments.MaxPerTenant"] = "2";
         values["OrganizationCore.Teams.MaxPerTenant"] = "2";
-        values["PartyKernel.Access"] = "true";
-        values["PartyKernel.Enabled"] = "true";
-        values["PartyKernel.Parties.MaxPerTenant"] = "50";
+        values["Contacts.Access"] = "true";
+        values["Contacts.Enabled"] = "true";
+        values["Contacts.Contacts.MaxPerTenant"] = "50";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "false";
         values["CatalogPricing.Enabled"] = "true";
@@ -706,7 +706,7 @@ public static class EditionSeeder
         values["CRM.Pipelines.Custom"] = "false";
         values["CRM.ManagerGrants.Enabled"] = "false";
         values["CRM.DataImport"] = "false";
-        values["PartyKernel.DataImport"] = "false";
+        values["Contacts.DataImport"] = "false";
         values["Identity.BulkProvisioning"] = "false";
         values["DataTransfer.Access"] = "true";
         values["DataTransfer.Import"] = "false";
@@ -750,9 +750,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "3";
         values["OrganizationCore.Departments.MaxPerTenant"] = "10";
         values["OrganizationCore.Teams.MaxPerTenant"] = "10";
-        values["PartyKernel.Access"] = "true";
-        values["PartyKernel.Enabled"] = "true";
-        values["PartyKernel.Parties.MaxPerTenant"] = "500";
+        values["Contacts.Access"] = "true";
+        values["Contacts.Enabled"] = "true";
+        values["Contacts.Contacts.MaxPerTenant"] = "500";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "true";
         values["CatalogPricing.Enabled"] = "true";
@@ -766,7 +766,7 @@ public static class EditionSeeder
         values["CRM.Pipelines.Custom"] = "false";
         values["CRM.ManagerGrants.Enabled"] = "false";
         values["CRM.DataImport"] = "true";
-        values["PartyKernel.DataImport"] = "true";
+        values["Contacts.DataImport"] = "true";
         values["Identity.BulkProvisioning"] = "true";
         values["DataTransfer.Access"] = "true";
         values["DataTransfer.Import"] = "true";
@@ -819,9 +819,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "10";
         values["OrganizationCore.Departments.MaxPerTenant"] = "25";
         values["OrganizationCore.Teams.MaxPerTenant"] = "25";
-        values["PartyKernel.Access"] = "true";
-        values["PartyKernel.Enabled"] = "true";
-        values["PartyKernel.Parties.MaxPerTenant"] = "2500";
+        values["Contacts.Access"] = "true";
+        values["Contacts.Enabled"] = "true";
+        values["Contacts.Contacts.MaxPerTenant"] = "2500";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "true";
         values["CatalogPricing.Enabled"] = "true";
@@ -835,7 +835,7 @@ public static class EditionSeeder
         values["CRM.Pipelines.Custom"] = "true";
         values["CRM.ManagerGrants.Enabled"] = "true";
         values["CRM.DataImport"] = "true";
-        values["PartyKernel.DataImport"] = "true";
+        values["Contacts.DataImport"] = "true";
         values["Identity.BulkProvisioning"] = "true";
         values["DataTransfer.Access"] = "true";
         values["DataTransfer.Import"] = "true";
@@ -883,9 +883,9 @@ public static class EditionSeeder
         values["OrganizationCore.Branches.MaxPerTenant"] = "-1";
         values["OrganizationCore.Departments.MaxPerTenant"] = "-1";
         values["OrganizationCore.Teams.MaxPerTenant"] = "-1";
-        values["PartyKernel.Access"] = "true";
-        values["PartyKernel.Enabled"] = "true";
-        values["PartyKernel.Parties.MaxPerTenant"] = "-1";
+        values["Contacts.Access"] = "true";
+        values["Contacts.Enabled"] = "true";
+        values["Contacts.Contacts.MaxPerTenant"] = "-1";
         values["Finance.Enabled"] = "true";
         values["Finance.OnlineGateways.Enabled"] = "true";
         values["CatalogPricing.Enabled"] = "true";
@@ -899,7 +899,7 @@ public static class EditionSeeder
         values["CRM.Pipelines.Custom"] = "true";
         values["CRM.ManagerGrants.Enabled"] = "true";
         values["CRM.DataImport"] = "true";
-        values["PartyKernel.DataImport"] = "true";
+        values["Contacts.DataImport"] = "true";
         values["Identity.BulkProvisioning"] = "true";
         values["DataTransfer.Access"] = "true";
         values["DataTransfer.Import"] = "true";
@@ -925,7 +925,7 @@ public static class EditionSeeder
 
     /// <summary>
     /// Builds the domain-neutral <c>enterprise-core</c> feature matrix: enables horizontal
-    /// operations (CRM, OrganizationCore, PartyKernel, HRMS, WorkManagement, CustomFields,
+    /// operations (CRM, OrganizationCore, Contacts, HRMS, WorkManagement, CustomFields,
     /// Compliance, Analytics, DataTransfer) with Venue, Academy, SportsCore, CatalogPricing,
     /// and Finance disabled.
     /// </summary>
@@ -994,7 +994,7 @@ public static class EditionSeeder
         (
             new Dictionary<string, (string En, string Ar)>
             {
-                ["Identity.Admins.MaxPerTenant"] = ("Unlimited Admins", "مسؤولون بلا حدود"),
+                ["Identity.Users.MaxPerTenant"] = ("Unlimited Users", "مستخدمون بلا حدود"),
                 ["OrganizationCore.Branches.MaxPerTenant"] = (
                     "Unlimited Branches",
                     "فروع بلا حدود"
@@ -1003,7 +1003,7 @@ public static class EditionSeeder
             },
             new Dictionary<string, int>
             {
-                ["Identity.Admins.MaxPerTenant"] = 1,
+                ["Identity.Users.MaxPerTenant"] = 1,
                 ["OrganizationCore.Branches.MaxPerTenant"] = 2,
                 ["CRM.MaxLeads"] = 3,
             }
@@ -1020,7 +1020,7 @@ public static class EditionSeeder
     {
         var values = GetEnterpriseFeatureOverrides();
         values["Identity.Require2FA"] = "false";
-        values["Identity.TotalAdminPool"] = "-1";
+        values["Identity.TotalUserPool"] = "-1";
         values["Identity.TotalTenantPool"] = "-1";
         values["Tenancy.MaxRetailEditions"] = "-1";
         values["Venue.GuestExperience.Enabled"] = "true";
@@ -1100,11 +1100,11 @@ public static class EditionSeeder
     {
         var values = new Dictionary<string, string>
         {
-            // ── Identity: Admin Management ──
-            ["Identity.Admins.Enabled"] = "true",
-            ["Identity.Admins.MaxPerTenant"] = "2",
-            ["Identity.Admins.Transfer.Enabled"] = "false",
-            ["Identity.Admins.ResetPassword.Enabled"] = "true",
+            // ── Identity: User Management ──
+            ["Identity.Users.Enabled"] = "true",
+            ["Identity.Users.MaxPerTenant"] = "2",
+            ["Identity.Users.Transfer.Enabled"] = "false",
+            ["Identity.Users.ResetPassword.Enabled"] = "true",
             // ── Identity: User Management ──
             ["Identity.CustomerAccounts.Enabled"] = "true",
             ["Identity.CustomerAccounts.MaxPerTenant"] = "5",
@@ -1148,8 +1148,8 @@ public static class EditionSeeder
             // ── Identity: Dashboard ──
             ["Identity.Dashboard.Enabled"] = "true",
             ["Identity.Dashboard.ExportReports.Enabled"] = "false",
-            // ── Identity: Admin Override Gate (retained until AdminSettingsJson drop PR-2) ──
-            ["Identity.DashboardBuilder.AdminOverride.Enabled"] = "false",
+            // ── Identity: User Override Gate (retained until UserSettingsJson drop PR-2) ──
+            ["Identity.DashboardBuilder.UserOverride.Enabled"] = "false",
 
             // ── Tenancy (minimal — can only exist, no hierarchy) ──
             ["Tenancy.Enabled"] = "true",
@@ -1157,8 +1157,8 @@ public static class EditionSeeder
             ["Tenancy.MaxDepth"] = "0",
             ["Tenancy.RetailerEditions"] = "false",
             ["Tenancy.MaxRetailEditions"] = "0",
-            ["Identity.AdminPoolMode"] = "per_child",
-            ["Identity.TotalAdminPool"] = "0",
+            ["Identity.UserPoolMode"] = "per_child",
+            ["Identity.TotalUserPool"] = "0",
             ["Identity.TotalTenantPool"] = "0",
             ["Tenancy.Settings.Enabled"] = "false",
             ["Tenancy.Management.Enabled"] = "false",
@@ -1186,7 +1186,7 @@ public static class EditionSeeder
             ["OrganizationCore.Branches.MaxPerTenant"] = "0",
             ["OrganizationCore.Departments.MaxPerTenant"] = "0",
             ["OrganizationCore.Teams.MaxPerTenant"] = "0",
-            ["PartyKernel.Parties.MaxPerTenant"] = "0",
+            ["Contacts.Contacts.MaxPerTenant"] = "0",
             ["CustomFields.Fields.MaxPerTenant"] = "0",
             ["WorkManagement.Tasks.MaxPerTenant"] = "0",
             ["Analytics.Dashboards.MaxPerTenant"] = "0",
@@ -1239,8 +1239,8 @@ public static class EditionSeeder
             // ── Entitlements: Tier 2 (off) ──
             ["Entitlements.TenantPlans.Enabled"] = "false",
             ["Entitlements.TenantPlans.MaxPerTenant"] = "0",
-            ["Entitlements.UserSubscriptions.Enabled"] = "false",
-            ["Entitlements.UserSubscriptions.MaxPerTenant"] = "0",
+            ["Entitlements.CustomerAccountSubscriptions.Enabled"] = "false",
+            ["Entitlements.CustomerAccountSubscriptions.MaxPerTenant"] = "0",
 
             // ── Plugins (all off for free) ──
             ["Plugins.Enabled"] = "false",
@@ -1279,8 +1279,8 @@ public static class EditionSeeder
             ["Hrms.Enabled"] = "false",
             ["OrganizationCore.Access"] = "false",
             ["OrganizationCore.Enabled"] = "false",
-            ["PartyKernel.Access"] = "false",
-            ["PartyKernel.Enabled"] = "false",
+            ["Contacts.Access"] = "false",
+            ["Contacts.Enabled"] = "false",
             ["CustomFields.Access"] = "false",
             ["CustomFields.Enabled"] = "false",
             ["WorkManagement.Access"] = "false",
@@ -1305,7 +1305,7 @@ public static class EditionSeeder
             ["CRM.MaxOpportunities"] = "0",
 
             // ── Data Exchange Studio (Free tier) ──
-            ["PartyKernel.DataImport"] = "false",
+            ["Contacts.DataImport"] = "false",
             ["Identity.BulkProvisioning"] = "false",
             ["DataTransfer.Access"] = "false",
             ["DataTransfer.Import"] = "false",
@@ -1315,7 +1315,7 @@ public static class EditionSeeder
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
-            ["Identity.Admins.MaxPerTenant"] = ("Up to 2 Admins", "حتى 2 مسؤولين"),
+            ["Identity.Users.MaxPerTenant"] = ("Up to 2 Users", "حتى 2 مستخدمين"),
             ["Identity.CustomerAccounts.MaxPerTenant"] = (
                 "Up to 5 Customer Accounts",
                 "حتى 5 حسابات عملاء"
@@ -1326,7 +1326,7 @@ public static class EditionSeeder
         // Curated highlights for the Free plan card (what customers see first)
         var highlights = new Dictionary<string, int>
         {
-            ["Identity.Admins.MaxPerTenant"] = 1,
+            ["Identity.Users.MaxPerTenant"] = 1,
             ["Identity.CustomerAccounts.MaxPerTenant"] = 2,
             ["Identity.Roles.MaxPerTenant"] = 3,
         };
@@ -1344,11 +1344,11 @@ public static class EditionSeeder
     {
         var values = new Dictionary<string, string>
         {
-            // ── Identity: Admin Management ──
-            ["Identity.Admins.Enabled"] = "true",
-            ["Identity.Admins.MaxPerTenant"] = "25",
-            ["Identity.Admins.Transfer.Enabled"] = "false",
-            ["Identity.Admins.ResetPassword.Enabled"] = "true",
+            // ── Identity: User Management ──
+            ["Identity.Users.Enabled"] = "true",
+            ["Identity.Users.MaxPerTenant"] = "25",
+            ["Identity.Users.Transfer.Enabled"] = "false",
+            ["Identity.Users.ResetPassword.Enabled"] = "true",
             // ── Identity: User Management ──
             ["Identity.CustomerAccounts.Enabled"] = "true",
             ["Identity.CustomerAccounts.MaxPerTenant"] = "100",
@@ -1392,8 +1392,8 @@ public static class EditionSeeder
             // ── Identity: Dashboard ──
             ["Identity.Dashboard.Enabled"] = "true",
             ["Identity.Dashboard.ExportReports.Enabled"] = "true",
-            // ── Identity: Admin Override Gate (retained until AdminSettingsJson drop PR-2) ──
-            ["Identity.DashboardBuilder.AdminOverride.Enabled"] = "true",
+            // ── Identity: User Override Gate (retained until UserSettingsJson drop PR-2) ──
+            ["Identity.DashboardBuilder.UserOverride.Enabled"] = "true",
 
             // ── Tenancy ──
             ["Tenancy.Enabled"] = "true",
@@ -1401,8 +1401,8 @@ public static class EditionSeeder
             ["Tenancy.MaxDepth"] = "3",
             ["Tenancy.RetailerEditions"] = "false",
             ["Tenancy.MaxRetailEditions"] = "0",
-            ["Identity.AdminPoolMode"] = "per_child",
-            ["Identity.TotalAdminPool"] = "0",
+            ["Identity.UserPoolMode"] = "per_child",
+            ["Identity.TotalUserPool"] = "0",
             ["Identity.TotalTenantPool"] = "0",
             ["Tenancy.Settings.Enabled"] = "true",
             ["Tenancy.Management.Enabled"] = "true",
@@ -1430,7 +1430,7 @@ public static class EditionSeeder
             ["OrganizationCore.Branches.MaxPerTenant"] = "5",
             ["OrganizationCore.Departments.MaxPerTenant"] = "10",
             ["OrganizationCore.Teams.MaxPerTenant"] = "20",
-            ["PartyKernel.Parties.MaxPerTenant"] = "500",
+            ["Contacts.Contacts.MaxPerTenant"] = "500",
             ["CustomFields.Fields.MaxPerTenant"] = "10",
             ["WorkManagement.Tasks.MaxPerTenant"] = "200",
             ["Analytics.Dashboards.MaxPerTenant"] = "5",
@@ -1484,8 +1484,8 @@ public static class EditionSeeder
             // ── Entitlements: Tier 2 (enabled with limits) ──
             ["Entitlements.TenantPlans.Enabled"] = "true",
             ["Entitlements.TenantPlans.MaxPerTenant"] = "5",
-            ["Entitlements.UserSubscriptions.Enabled"] = "true",
-            ["Entitlements.UserSubscriptions.MaxPerTenant"] = "100",
+            ["Entitlements.CustomerAccountSubscriptions.Enabled"] = "true",
+            ["Entitlements.CustomerAccountSubscriptions.MaxPerTenant"] = "100",
 
             // ── Plugins (browse + install enabled; custom develop locked to Enterprise) ──
             ["Plugins.Enabled"] = "true",
@@ -1524,8 +1524,8 @@ public static class EditionSeeder
             ["Hrms.Enabled"] = "true",
             ["OrganizationCore.Access"] = "true",
             ["OrganizationCore.Enabled"] = "true",
-            ["PartyKernel.Access"] = "true",
-            ["PartyKernel.Enabled"] = "true",
+            ["Contacts.Access"] = "true",
+            ["Contacts.Enabled"] = "true",
             ["CustomFields.Access"] = "true",
             ["CustomFields.Enabled"] = "true",
             ["WorkManagement.Access"] = "true",
@@ -1550,7 +1550,7 @@ public static class EditionSeeder
             ["CRM.MaxOpportunities"] = "0",
 
             // ── Data Exchange Studio (Standard tier) ──
-            ["PartyKernel.DataImport"] = "true",
+            ["Contacts.DataImport"] = "true",
             ["Identity.BulkProvisioning"] = "true",
             ["DataTransfer.Access"] = "true",
             ["DataTransfer.Import"] = "true",
@@ -1560,7 +1560,7 @@ public static class EditionSeeder
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
-            ["Identity.Admins.MaxPerTenant"] = ("Up to 25 Admins", "حتى 25 مسؤولاً"),
+            ["Identity.Users.MaxPerTenant"] = ("Up to 25 Users", "حتى 25 مستخدماً"),
             ["Identity.CustomerAccounts.MaxPerTenant"] = (
                 "Up to 100 Customer Accounts",
                 "حتى 100 حساب عميل"
@@ -1571,7 +1571,7 @@ public static class EditionSeeder
         // Curated highlights for the Standard plan card
         var highlights = new Dictionary<string, int>
         {
-            ["Identity.Admins.MaxPerTenant"] = 1,
+            ["Identity.Users.MaxPerTenant"] = 1,
             ["Identity.CustomerAccounts.MaxPerTenant"] = 2,
             ["Identity.Roles.MaxPerTenant"] = 3,
         };
@@ -1590,7 +1590,7 @@ public static class EditionSeeder
         var values = GetEnterpriseFeatureOverrides();
         var labels = new Dictionary<string, (string En, string Ar)>
         {
-            ["Identity.Admins.MaxPerTenant"] = ("Unlimited Admins", "مسؤولون بلا حدود"),
+            ["Identity.Users.MaxPerTenant"] = ("Unlimited Users", "مستخدمون بلا حدود"),
             ["Identity.CustomerAccounts.MaxPerTenant"] = (
                 "Unlimited Customer Accounts",
                 "حسابات عملاء بلا حدود"
@@ -1601,7 +1601,7 @@ public static class EditionSeeder
         // Curated highlights for the Enterprise plan card
         var highlights = new Dictionary<string, int>
         {
-            ["Identity.Admins.MaxPerTenant"] = 1,
+            ["Identity.Users.MaxPerTenant"] = 1,
             ["Identity.CustomerAccounts.MaxPerTenant"] = 2,
             ["Identity.Roles.MaxPerTenant"] = 3,
         };
@@ -1614,11 +1614,11 @@ public static class EditionSeeder
     {
         return new Dictionary<string, string>
         {
-            // ── Identity: Admin Management ──
-            ["Identity.Admins.Enabled"] = "true",
-            ["Identity.Admins.MaxPerTenant"] = "-1",
-            ["Identity.Admins.Transfer.Enabled"] = "true",
-            ["Identity.Admins.ResetPassword.Enabled"] = "true",
+            // ── Identity: User Management ──
+            ["Identity.Users.Enabled"] = "true",
+            ["Identity.Users.MaxPerTenant"] = "-1",
+            ["Identity.Users.Transfer.Enabled"] = "true",
+            ["Identity.Users.ResetPassword.Enabled"] = "true",
             // ── Identity: User Management ──
             ["Identity.CustomerAccounts.Enabled"] = "true",
             ["Identity.CustomerAccounts.MaxPerTenant"] = "-1",
@@ -1662,8 +1662,8 @@ public static class EditionSeeder
             // ── Identity: Dashboard ──
             ["Identity.Dashboard.Enabled"] = "true",
             ["Identity.Dashboard.ExportReports.Enabled"] = "true",
-            // ── Identity: Admin Override Gate (retained until AdminSettingsJson drop PR-2) ──
-            ["Identity.DashboardBuilder.AdminOverride.Enabled"] = "true",
+            // ── Identity: User Override Gate (retained until UserSettingsJson drop PR-2) ──
+            ["Identity.DashboardBuilder.UserOverride.Enabled"] = "true",
 
             // ── Tenancy ──
             ["Tenancy.Enabled"] = "true",
@@ -1671,8 +1671,8 @@ public static class EditionSeeder
             ["Tenancy.MaxDepth"] = "10",
             ["Tenancy.RetailerEditions"] = "true",
             ["Tenancy.MaxRetailEditions"] = "10",
-            ["Identity.AdminPoolMode"] = "shared",
-            ["Identity.TotalAdminPool"] = "20000",
+            ["Identity.UserPoolMode"] = "shared",
+            ["Identity.TotalUserPool"] = "20000",
             ["Identity.TotalTenantPool"] = "1000",
             ["Tenancy.Settings.Enabled"] = "true",
             ["Tenancy.Management.Enabled"] = "true",
@@ -1716,8 +1716,8 @@ public static class EditionSeeder
             // ── Entitlements: Tier 2 (unlimited) ──
             ["Entitlements.TenantPlans.Enabled"] = "true",
             ["Entitlements.TenantPlans.MaxPerTenant"] = "-1",
-            ["Entitlements.UserSubscriptions.Enabled"] = "true",
-            ["Entitlements.UserSubscriptions.MaxPerTenant"] = "-1",
+            ["Entitlements.CustomerAccountSubscriptions.Enabled"] = "true",
+            ["Entitlements.CustomerAccountSubscriptions.MaxPerTenant"] = "-1",
 
             // ── Plugins (everything enabled, unlimited installs) ──
             ["Plugins.Enabled"] = "true",
@@ -1753,15 +1753,15 @@ public static class EditionSeeder
             ["CustomFields.Enabled"] = "true",
             ["OrganizationCore.Access"] = "true",
             ["OrganizationCore.Enabled"] = "true",
-            ["PartyKernel.Access"] = "true",
-            ["PartyKernel.Enabled"] = "true",
+            ["Contacts.Access"] = "true",
+            ["Contacts.Enabled"] = "true",
             ["Analytics.Access"] = "true",
             ["Analytics.Enabled"] = "true",
             ["Hrms.Staff.MaxPerTenant"] = "-1",
             ["OrganizationCore.Branches.MaxPerTenant"] = "-1",
             ["OrganizationCore.Departments.MaxPerTenant"] = "-1",
             ["OrganizationCore.Teams.MaxPerTenant"] = "-1",
-            ["PartyKernel.Parties.MaxPerTenant"] = "-1",
+            ["Contacts.Contacts.MaxPerTenant"] = "-1",
             ["CustomFields.Fields.MaxPerTenant"] = "-1",
             ["WorkManagement.Tasks.MaxPerTenant"] = "-1",
             ["Analytics.Dashboards.MaxPerTenant"] = "-1",
@@ -1826,7 +1826,7 @@ public static class EditionSeeder
             ["CRM.MaxOpportunities"] = "-1",
 
             // ── Data Exchange Studio (Enterprise tier) ──
-            ["PartyKernel.DataImport"] = "true",
+            ["Contacts.DataImport"] = "true",
             ["Identity.BulkProvisioning"] = "true",
             ["DataTransfer.Access"] = "true",
             ["DataTransfer.Import"] = "true",
@@ -1840,10 +1840,10 @@ public static class EditionSeeder
     {
         return new Dictionary<string, string>
         {
-            ["Identity.Admins.Enabled"] = "true",
-            ["Identity.Admins.MaxPerTenant"] = "2",
-            ["Identity.Admins.Transfer.Enabled"] = "false",
-            ["Identity.Admins.ResetPassword.Enabled"] = "true",
+            ["Identity.Users.Enabled"] = "true",
+            ["Identity.Users.MaxPerTenant"] = "2",
+            ["Identity.Users.Transfer.Enabled"] = "false",
+            ["Identity.Users.ResetPassword.Enabled"] = "true",
             ["Identity.CustomerAccounts.Enabled"] = "true",
             ["Identity.CustomerAccounts.MaxPerTenant"] = "5",
             ["Identity.CustomerAccounts.Unlock.Enabled"] = "false",
@@ -1878,14 +1878,14 @@ public static class EditionSeeder
             ["Identity.Notifications.MaxPerDay"] = "0",
             ["Identity.Dashboard.Enabled"] = "true",
             ["Identity.Dashboard.ExportReports.Enabled"] = "false",
-            ["Identity.DashboardBuilder.AdminOverride.Enabled"] = "false",
+            ["Identity.DashboardBuilder.UserOverride.Enabled"] = "false",
             ["Tenancy.Enabled"] = "true",
             ["Tenancy.MaxDirectChildren"] = "0",
             ["Tenancy.MaxDepth"] = "0",
             ["Tenancy.RetailerEditions"] = "false",
             ["Tenancy.MaxRetailEditions"] = "0",
-            ["Identity.AdminPoolMode"] = "per_child",
-            ["Identity.TotalAdminPool"] = "0",
+            ["Identity.UserPoolMode"] = "per_child",
+            ["Identity.TotalUserPool"] = "0",
             ["Identity.TotalTenantPool"] = "0",
             ["Tenancy.Settings.Enabled"] = "false",
             ["Tenancy.Management.Enabled"] = "false",
@@ -1922,8 +1922,8 @@ public static class EditionSeeder
             ["Entitlements.TenantGateways.Enabled"] = "false",
             ["Entitlements.TenantPlans.Enabled"] = "false",
             ["Entitlements.TenantPlans.MaxPerTenant"] = "0",
-            ["Entitlements.UserSubscriptions.Enabled"] = "false",
-            ["Entitlements.UserSubscriptions.MaxPerTenant"] = "0",
+            ["Entitlements.CustomerAccountSubscriptions.Enabled"] = "false",
+            ["Entitlements.CustomerAccountSubscriptions.MaxPerTenant"] = "0",
             ["Plugins.Enabled"] = "false",
             ["Plugins.MaxInstalled"] = "0",
             ["Plugins.Tier1Access"] = "false",
@@ -1947,8 +1947,8 @@ public static class EditionSeeder
             ["CustomFields.Enabled"] = "false",
             ["OrganizationCore.Access"] = "false",
             ["OrganizationCore.Enabled"] = "false",
-            ["PartyKernel.Access"] = "false",
-            ["PartyKernel.Enabled"] = "false",
+            ["Contacts.Access"] = "false",
+            ["Contacts.Enabled"] = "false",
             ["Analytics.Access"] = "false",
             ["Analytics.Enabled"] = "false",
             ["Integrations.ApiKeys.MaxPerTenant"] = "0",
@@ -1957,7 +1957,7 @@ public static class EditionSeeder
             ["OrganizationCore.Branches.MaxPerTenant"] = "0",
             ["OrganizationCore.Departments.MaxPerTenant"] = "0",
             ["OrganizationCore.Teams.MaxPerTenant"] = "0",
-            ["PartyKernel.Parties.MaxPerTenant"] = "0",
+            ["Contacts.Contacts.MaxPerTenant"] = "0",
             ["CustomFields.Fields.MaxPerTenant"] = "0",
             ["WorkManagement.Tasks.MaxPerTenant"] = "0",
             ["Analytics.Dashboards.MaxPerTenant"] = "0",
@@ -2016,7 +2016,7 @@ public static class EditionSeeder
             ["CRM.MaxOpportunities"] = "0",
 
             // ── Data Exchange Studio (Free tier) ──
-            ["PartyKernel.DataImport"] = "false",
+            ["Contacts.DataImport"] = "false",
             ["Identity.BulkProvisioning"] = "false",
             ["DataTransfer.Access"] = "false",
             ["DataTransfer.Import"] = "false",
@@ -2030,10 +2030,10 @@ public static class EditionSeeder
     {
         return new Dictionary<string, string>
         {
-            ["Identity.Admins.Enabled"] = "true",
-            ["Identity.Admins.MaxPerTenant"] = "25",
-            ["Identity.Admins.Transfer.Enabled"] = "false",
-            ["Identity.Admins.ResetPassword.Enabled"] = "true",
+            ["Identity.Users.Enabled"] = "true",
+            ["Identity.Users.MaxPerTenant"] = "25",
+            ["Identity.Users.Transfer.Enabled"] = "false",
+            ["Identity.Users.ResetPassword.Enabled"] = "true",
             ["Identity.CustomerAccounts.Enabled"] = "true",
             ["Identity.CustomerAccounts.MaxPerTenant"] = "100",
             ["Identity.CustomerAccounts.Unlock.Enabled"] = "true",
@@ -2068,14 +2068,14 @@ public static class EditionSeeder
             ["Identity.Notifications.MaxPerDay"] = "500",
             ["Identity.Dashboard.Enabled"] = "true",
             ["Identity.Dashboard.ExportReports.Enabled"] = "true",
-            ["Identity.DashboardBuilder.AdminOverride.Enabled"] = "true",
+            ["Identity.DashboardBuilder.UserOverride.Enabled"] = "true",
             ["Tenancy.Enabled"] = "true",
             ["Tenancy.MaxDirectChildren"] = "3",
             ["Tenancy.MaxDepth"] = "1",
             ["Tenancy.RetailerEditions"] = "false",
             ["Tenancy.MaxRetailEditions"] = "0",
-            ["Identity.AdminPoolMode"] = "shared",
-            ["Identity.TotalAdminPool"] = "25",
+            ["Identity.UserPoolMode"] = "shared",
+            ["Identity.TotalUserPool"] = "25",
             ["Identity.TotalTenantPool"] = "100",
             ["Tenancy.Settings.Enabled"] = "true",
             ["Tenancy.Management.Enabled"] = "true",
@@ -2112,8 +2112,8 @@ public static class EditionSeeder
             ["Entitlements.TenantGateways.Enabled"] = "false",
             ["Entitlements.TenantPlans.Enabled"] = "false",
             ["Entitlements.TenantPlans.MaxPerTenant"] = "0",
-            ["Entitlements.UserSubscriptions.Enabled"] = "false",
-            ["Entitlements.UserSubscriptions.MaxPerTenant"] = "0",
+            ["Entitlements.CustomerAccountSubscriptions.Enabled"] = "false",
+            ["Entitlements.CustomerAccountSubscriptions.MaxPerTenant"] = "0",
             ["Plugins.Enabled"] = "true",
             ["Plugins.MaxInstalled"] = "5",
             ["Plugins.Tier1Access"] = "true",
@@ -2137,8 +2137,8 @@ public static class EditionSeeder
             ["CustomFields.Enabled"] = "true",
             ["OrganizationCore.Access"] = "true",
             ["OrganizationCore.Enabled"] = "true",
-            ["PartyKernel.Access"] = "true",
-            ["PartyKernel.Enabled"] = "true",
+            ["Contacts.Access"] = "true",
+            ["Contacts.Enabled"] = "true",
             ["Analytics.Access"] = "true",
             ["Analytics.Enabled"] = "true",
             ["Integrations.ApiKeys.MaxPerTenant"] = "5",
@@ -2147,7 +2147,7 @@ public static class EditionSeeder
             ["OrganizationCore.Branches.MaxPerTenant"] = "3",
             ["OrganizationCore.Departments.MaxPerTenant"] = "10",
             ["OrganizationCore.Teams.MaxPerTenant"] = "10",
-            ["PartyKernel.Parties.MaxPerTenant"] = "100",
+            ["Contacts.Contacts.MaxPerTenant"] = "100",
             ["CustomFields.Fields.MaxPerTenant"] = "5",
             ["WorkManagement.Tasks.MaxPerTenant"] = "100",
             ["Analytics.Dashboards.MaxPerTenant"] = "5",
@@ -2206,7 +2206,7 @@ public static class EditionSeeder
             ["CRM.MaxOpportunities"] = "0",
 
             // ── Data Exchange Studio (Standard tier) ──
-            ["PartyKernel.DataImport"] = "true",
+            ["Contacts.DataImport"] = "true",
             ["Identity.BulkProvisioning"] = "true",
             ["DataTransfer.Access"] = "true",
             ["DataTransfer.Import"] = "true",
@@ -2219,7 +2219,7 @@ public static class EditionSeeder
     private static Dictionary<string, (string En, string Ar)> GetStandardDisplayLabels() =>
         new()
         {
-            ["Identity.Admins.MaxPerTenant"] = ("Up to 25 Admins", "حتى 25 مسؤولاً"),
+            ["Identity.Users.MaxPerTenant"] = ("Up to 25 Users", "حتى 25 مستخدماً"),
             ["Identity.CustomerAccounts.MaxPerTenant"] = (
                 "Up to 100 Customer Accounts",
                 "حتى 100 حساب عميل"
@@ -2231,7 +2231,7 @@ public static class EditionSeeder
     private static Dictionary<string, int> GetStandardHighlights() =>
         new()
         {
-            ["Identity.Admins.MaxPerTenant"] = 1,
+            ["Identity.Users.MaxPerTenant"] = 1,
             ["Identity.CustomerAccounts.MaxPerTenant"] = 2,
             ["Identity.Roles.MaxPerTenant"] = 3,
         };

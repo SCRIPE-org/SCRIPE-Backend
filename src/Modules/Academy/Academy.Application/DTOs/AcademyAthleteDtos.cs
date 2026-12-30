@@ -5,9 +5,9 @@ namespace Academy.Application.DTOs;
 
 public sealed record AthleteDto(
     Guid Id,
-    Guid PartyId,
+    Guid ContactId,
     Guid AthleteProfileId,
-    Guid? GuardianPartyId,
+    Guid? GuardianContactId,
     Guid? PrimaryBranchId,
     string MembershipNumber,
     [property: AstraSensitive] string? PhoneNumber,
@@ -75,7 +75,7 @@ public sealed record AcademySetupSportDto(
 );
 
 public sealed record GuardianSummaryDto(
-    Guid GuardianPartyId,
+    Guid GuardianContactId,
     string GuardianName,
     [property: AstraSensitive] string GuardianPhone,
     string GuardianRelationship,

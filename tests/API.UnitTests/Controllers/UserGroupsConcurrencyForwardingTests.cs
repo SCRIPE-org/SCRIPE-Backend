@@ -4,11 +4,11 @@ using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Identity.Application.Commands.Admin;
 using Identity.Application.Commands.Tenant;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.UserGroup;
-using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Tenant;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.UserGroup;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -18,7 +18,7 @@ namespace API.UnitTests.Controllers;
 
 /// <summary>
 /// Verifies Identity and Tenancy controllers forward optimistic concurrency <c>RowVersion</c>
-/// tokens onto commands and fail closed on malformed bulk admin IDs.
+/// tokens onto commands and fail closed on malformed bulk user IDs.
 /// </summary>
 public sealed class UserGroupsConcurrencyForwardingTests
 {
@@ -120,18 +120,18 @@ public sealed class UserGroupsConcurrencyForwardingTests
     }
 
     [Fact]
-    public async Task AdminsController_UpdateAdmin_ForwardsRowVersion_AndBulkDeleteFailsClosedOnBadId()
+    public async Task UsersController_UpdateUser_ForwardsRowVersion_AndBulkDeleteFailsClosedOnBadId()
     {
         var mediator = Substitute.For<ISender>();
-        UpdateAdminCommand? captured = null;
+        UpdateUserCommand? captured = null;
         mediator
-            .Send(Arg.Do<UpdateAdminCommand>(cmd => captured = cmd), Arg.Any<CancellationToken>())
+            .Send(Arg.Do<UpdateUserCommand>(cmd => captured = cmd), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("bad-id").Returns((Guid?)null);
 
-        var controller = new AdminsController(
+        var controller = new UsersController(
             mediator,
             Substitute.For<IStreamSender>(),
             enc,
@@ -139,9 +139,9 @@ public sealed class UserGroupsConcurrencyForwardingTests
         );
         byte[] rowVersion = [7, 6, 5, 4];
 
-        var updateResult = await controller.UpdateAdmin(
-            "enc-admin",
-            new UpdateAdminRequest("A", "B", null, null, null, true) { RowVersion = rowVersion }
+        var updateResult = await controller.UpdateUser(
+            "enc-user",
+            new UpdateUserRequest("A", "B", null, null, null, true) { RowVersion = rowVersion }
         );
         updateResult.Should().BeOfType<NoContentResult>();
         captured.Should().NotBeNull();
@@ -152,7 +152,7 @@ public sealed class UserGroupsConcurrencyForwardingTests
         ((ObjectResult)bulkResult).StatusCode.Should().Be(422);
         await mediator
             .DidNotReceive()
-            .Send(Arg.Any<BulkDeleteAdminsCommand>(), Arg.Any<CancellationToken>());
+            .Send(Arg.Any<BulkDeleteUsersCommand>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

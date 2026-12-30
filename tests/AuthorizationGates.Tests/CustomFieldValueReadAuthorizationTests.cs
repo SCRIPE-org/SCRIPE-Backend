@@ -82,7 +82,7 @@ public sealed class CustomFieldValueReadAuthorizationTests
         var result = await BuildHandler(caller)
             .Handle(
                 new GetEntityCustomFieldValuesQuery(
-                    TwoModuleEntityTypeRegistry.PartyPersonKey,
+                    TwoModuleEntityTypeRegistry.ContactPersonKey,
                     null
                 ),
                 CancellationToken.None
@@ -98,12 +98,12 @@ public sealed class CustomFieldValueReadAuthorizationTests
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(TenantA)
-            .WithPermissions($"{TwoModuleEntityTypeRegistry.PartyPersonResource}.view");
+            .WithPermissions($"{TwoModuleEntityTypeRegistry.ContactPersonResource}.view");
 
         var result = await BuildHandler(caller)
             .Handle(
                 new GetEntityCustomFieldValuesQuery(
-                    TwoModuleEntityTypeRegistry.PartyPersonKey,
+                    TwoModuleEntityTypeRegistry.ContactPersonKey,
                     null
                 ),
                 CancellationToken.None
@@ -120,12 +120,12 @@ public sealed class CustomFieldValueReadAuthorizationTests
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(TenantA)
-            .WithPermissions($"{TwoModuleEntityTypeRegistry.PartyPersonResource}.update");
+            .WithPermissions($"{TwoModuleEntityTypeRegistry.ContactPersonResource}.update");
 
         var result = await BuildHandler(caller)
             .Handle(
                 new GetEntityCustomFieldValuesQuery(
-                    TwoModuleEntityTypeRegistry.PartyPersonKey,
+                    TwoModuleEntityTypeRegistry.ContactPersonKey,
                     null
                 ),
                 CancellationToken.None
@@ -141,9 +141,9 @@ public sealed class CustomFieldValueReadAuthorizationTests
     public async Task Read_ShouldRefuse_WhenCallerHoldsADifferentModulesViewPermission()
     {
         // The caller is a legitimate, fully-provisioned reader of Communication's message
-        // templates. That must buy exactly nothing against PartyKernel's people. This is the case
+        // templates. That must buy exactly nothing against Contacts's people. This is the case
         // a fake answering true to every permission string could never fail on -- it would report
-        // the caller as holding "party-people.view" purely because it was asked.
+        // the caller as holding "person-profiles.view" purely because it was asked.
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(TenantA)
@@ -155,7 +155,7 @@ public sealed class CustomFieldValueReadAuthorizationTests
         var result = await BuildHandler(caller)
             .Handle(
                 new GetEntityCustomFieldValuesQuery(
-                    TwoModuleEntityTypeRegistry.PartyPersonKey,
+                    TwoModuleEntityTypeRegistry.ContactPersonKey,
                     null
                 ),
                 CancellationToken.None
@@ -187,7 +187,7 @@ public sealed class CustomFieldValueReadAuthorizationTests
         var refused = await BuildHandler(caller)
             .Handle(
                 new GetEntityCustomFieldValuesQuery(
-                    TwoModuleEntityTypeRegistry.PartyPersonKey,
+                    TwoModuleEntityTypeRegistry.ContactPersonKey,
                     null
                 ),
                 CancellationToken.None
@@ -204,19 +204,19 @@ public sealed class CustomFieldValueReadAuthorizationTests
     public async Task Read_ShouldRefuse_WhenTheRecordBelongsToAnotherTenant()
     {
         var ownerId = Guid.NewGuid();
-        _existence.WithRow(TwoModuleEntityTypeRegistry.PartyPersonKey, ownerId, TenantA);
+        _existence.WithRow(TwoModuleEntityTypeRegistry.ContactPersonKey, ownerId, TenantA);
 
         // Tenant B's caller holds the correct permission. The only thing wrong is whose record
         // it is, which is precisely the property under test.
         var intruder = FakeCurrentUser
             .Authenticated()
             .ForTenant(TenantB)
-            .WithPermissions($"{TwoModuleEntityTypeRegistry.PartyPersonResource}.view");
+            .WithPermissions($"{TwoModuleEntityTypeRegistry.ContactPersonResource}.view");
 
         var result = await BuildHandler(intruder)
             .Handle(
                 new GetEntityCustomFieldValuesQuery(
-                    TwoModuleEntityTypeRegistry.PartyPersonKey,
+                    TwoModuleEntityTypeRegistry.ContactPersonKey,
                     _enc.Encrypt(ownerId)
                 ),
                 CancellationToken.None
@@ -235,17 +235,17 @@ public sealed class CustomFieldValueReadAuthorizationTests
     public async Task Read_ShouldSucceed_WhenTheRecordBelongsToTheCallersOwnTenant()
     {
         var ownerId = Guid.NewGuid();
-        _existence.WithRow(TwoModuleEntityTypeRegistry.PartyPersonKey, ownerId, TenantA);
+        _existence.WithRow(TwoModuleEntityTypeRegistry.ContactPersonKey, ownerId, TenantA);
 
         var owner = FakeCurrentUser
             .Authenticated()
             .ForTenant(TenantA)
-            .WithPermissions($"{TwoModuleEntityTypeRegistry.PartyPersonResource}.view");
+            .WithPermissions($"{TwoModuleEntityTypeRegistry.ContactPersonResource}.view");
 
         var result = await BuildHandler(owner)
             .Handle(
                 new GetEntityCustomFieldValuesQuery(
-                    TwoModuleEntityTypeRegistry.PartyPersonKey,
+                    TwoModuleEntityTypeRegistry.ContactPersonKey,
                     _enc.Encrypt(ownerId)
                 ),
                 CancellationToken.None
@@ -258,7 +258,7 @@ public sealed class CustomFieldValueReadAuthorizationTests
     public async Task Read_ShouldRefuse_ForACrossTenantRecordBeforeTheDrillDownPermissionIsHeld()
     {
         var ownerId = Guid.NewGuid();
-        _existence.WithRow(TwoModuleEntityTypeRegistry.PartyPersonKey, ownerId, TenantA);
+        _existence.WithRow(TwoModuleEntityTypeRegistry.ContactPersonKey, ownerId, TenantA);
 
         // Asking to operate inside tenant A without holding tenants.drill_down. Production gates
         // the X-Tenant-Context override behind that permission, so the request is inert and the
@@ -267,7 +267,7 @@ public sealed class CustomFieldValueReadAuthorizationTests
             .Authenticated()
             .ForTenant(TenantB)
             .WithTenantContext(TenantA)
-            .WithPermissions($"{TwoModuleEntityTypeRegistry.PartyPersonResource}.view");
+            .WithPermissions($"{TwoModuleEntityTypeRegistry.ContactPersonResource}.view");
 
         intruder.ContextTenantId.Should().BeNull();
         // EffectiveTenantId is a default interface member, so it reads through ICurrentUser.
@@ -276,7 +276,7 @@ public sealed class CustomFieldValueReadAuthorizationTests
         var result = await BuildHandler(intruder)
             .Handle(
                 new GetEntityCustomFieldValuesQuery(
-                    TwoModuleEntityTypeRegistry.PartyPersonKey,
+                    TwoModuleEntityTypeRegistry.ContactPersonKey,
                     _enc.Encrypt(ownerId)
                 ),
                 CancellationToken.None

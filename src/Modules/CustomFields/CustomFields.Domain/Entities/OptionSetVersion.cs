@@ -17,7 +17,7 @@ namespace CustomFields.Domain.Entities;
 /// </para>
 ///
 /// <para>
-/// <b>Publishing v2 does not move fields bound to v1.</b> They stay pinned until an admin explicitly
+/// <b>Publishing v2 does not move fields bound to v1.</b> They stay pinned until a user explicitly
 /// rebinds them. Auto-following the newest version would reintroduce exactly the
 /// retroactive-meaning-change this design exists to prevent, so it is not offered.
 /// </para>

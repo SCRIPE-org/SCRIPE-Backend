@@ -19,7 +19,7 @@ namespace Identity.Application.Tests.Auth;
 
 /// <summary>
 /// Cross-flow regression tests covering anonymous/custom-domain relay logout JTI + Sudo eviction,
-/// switched-workspace admin lookup across 2FA/password/dossier commands, delegated 2FA reset,
+/// switched-workspace user lookup across 2FA/password/dossier commands, delegated 2FA reset,
 /// fail-closed revoked refresh tokens on forced password change, and full session-fleet Sudo lock.
 /// </summary>
 public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
@@ -27,13 +27,13 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
     [Fact]
     public async Task AnonymousRelayLogout_ShouldBlacklistBoundSessionJti_AndEvictSessionSudoTicket()
     {
-        var adminId = Guid.NewGuid();
-        var admin = CreateActiveAdmin(adminId);
+        var userId = Guid.NewGuid();
+        var user = CreateActiveUser(userId);
         var revCache = new CrossFlowRevocationTestHarness();
-        var sudo = revCache.CreateSudoWithSession(adminId, admin, "jti-bff-relay-1");
+        var sudo = revCache.CreateSudoWithSession(userId, user, "jti-bff-relay-1");
 
         var elevated = await sudo.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("password", Password: "Old!Pass1")
         );
         elevated.IsSuccess.Should().BeTrue();
@@ -48,7 +48,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
                 new RefreshToken
                 {
                     Id = tokenId,
-                    AdminId = adminId,
+                    UserId = userId,
                     Token = "hashed-relay-rt-1",
                 }
             );
@@ -72,7 +72,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         var logoutHandler = new RevokeRefreshTokenCommandHandler(
             refreshRepo,
             uow,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             revCache,
             currentUser: null,
             jwtService: null,
@@ -86,28 +86,30 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
 
         result.IsSuccess.Should().BeTrue();
         (await revCache.IsJtiRevokedAsync("jti-bff-relay-1")).Should().BeTrue();
-        (await sudo.ValidateCurrentSessionElevationAsync(adminId, elevated.Value.SudoToken))
+        (await sudo.ValidateCurrentSessionElevationAsync(userId, elevated.Value.SudoToken))
             .IsValid.Should()
             .BeFalse();
-        (await sudo.GetStatusAsync(adminId)).IsActive.Should().BeFalse();
+        (await sudo.GetStatusAsync(userId)).IsActive.Should().BeFalse();
     }
 
     [Fact]
-    public async Task SwitchedWorkspaceAdmin_ShouldNotHit404_Across2FaAndDossierHandlers()
+    public async Task SwitchedWorkspaceUser_ShouldNotHit404_Across2FaAndDossierHandlers()
     {
-        var adminId = Guid.NewGuid();
-        var admin = CreateActiveAdmin(adminId);
-        admin.TenantId = Guid.NewGuid(); // Home tenant differs from active switched tenant!
+        var userId = Guid.NewGuid();
+        var user = CreateActiveUser(userId);
+        user.TenantId = Guid.NewGuid(); // Home tenant differs from active switched tenant!
 
-        // Ambient query filter hides GetByIdAsync (returns null), while IgnoreFilters finds admin.
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns((Admin?)null);
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
+        // Ambient query filter hides GetByIdAsync (returns null), while IgnoreFilters finds user.
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdAsync(userId, Arg.Any<CancellationToken>())
+            .Returns((global::Identity.Domain.Entities.User?)null);
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.IsImpersonating.Returns(false);
 
         var l = Substitute.For<ILocalizer>();
@@ -134,19 +136,19 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
             });
 
         var enableHandler = new Enable2FACommandHandler(
-            adminRepo,
+            userRepo,
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IAuditService>(),
             l,
             currentUser: currentUser
         );
-        (await enableHandler.Handle(new Enable2FACommand(adminId), CancellationToken.None))
+        (await enableHandler.Handle(new Enable2FACommand(userId), CancellationToken.None))
             .IsSuccess.Should()
             .BeTrue();
 
         var confirmHandler = new Confirm2FACommandHandler(
-            adminRepo,
+            userRepo,
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IAuditService>(),
@@ -155,7 +157,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         );
         (
             await confirmHandler.Handle(
-                new Confirm2FACommand(adminId, "123456"),
+                new Confirm2FACommand(userId, "123456"),
                 CancellationToken.None
             )
         )
@@ -163,7 +165,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
             .BeTrue();
 
         var regenHandler = new RegenerateBackupCodesCommandHandler(
-            adminRepo,
+            userRepo,
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IAuditService>(),
@@ -172,7 +174,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         );
         (
             await regenHandler.Handle(
-                new RegenerateBackupCodesCommand(adminId, "654321"),
+                new RegenerateBackupCodesCommand(userId, "654321"),
                 CancellationToken.None
             )
         )
@@ -195,7 +197,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
             .Returns("654321");
 
         var dossierHandler = new SendAccountDossierVerificationCommandHandler(
-            adminRepo,
+            userRepo,
             otp,
             emailSender,
             l,
@@ -205,7 +207,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         (
             await dossierHandler.Handle(
                 new SendAccountDossierVerificationCommand(
-                    adminId,
+                    userId,
                     TargetEmail: "new@scripe.test",
                     Mode: "email"
                 ),
@@ -222,7 +224,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         var callerId = Guid.NewGuid();
         var targetId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var target = CreateActiveAdmin(targetId);
+        var target = CreateActiveUser(targetId);
         target.TenantId = tenantId;
         target.IsTwoFactorEnabled = true;
         target.TwoFactorSecret = "LOST-SECRET";
@@ -230,16 +232,16 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         var caller = Substitute.For<ICurrentUser>();
         caller.Id.Returns(callerId);
         caller.IsImpersonating.Returns(false);
-        caller.IsSuperAdmin.Returns(true);
-        caller.Permissions.Returns(["admins.update", "admins.manage", "dashboard.view"]);
-        caller.HasPermission("admins.manage").Returns(true);
-        caller.HasPermission("admins.update").Returns(true);
-        caller.HasPermissionForTenant("admins.manage", tenantId).Returns(true);
-        caller.HasPermissionForTenant("admins.update", tenantId).Returns(true);
+        caller.IsSuperUser.Returns(true);
+        caller.Permissions.Returns(["users.update", "users.manage", "dashboard.view"]);
+        caller.HasPermission("users.manage").Returns(true);
+        caller.HasPermission("users.update").Returns(true);
+        caller.HasPermissionForTenant("users.manage", tenantId).Returns(true);
+        caller.HasPermissionForTenant("users.update", tenantId).Returns(true);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetWithRolesAsync(targetId, Arg.Any<CancellationToken>()).Returns(target);
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(targetId, Arg.Any<CancellationToken>()).Returns(target);
+        userRepo
             .GetByIdTrackedIgnoreFiltersAsync(targetId, Arg.Any<CancellationToken>())
             .Returns(target);
 
@@ -247,9 +249,9 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         var l = Substitute.For<ILocalizer>();
         l[Arg.Any<string>()].Returns(c => (string)c[0]);
 
-        // PWD-07: self-service Disable2FA refuses targeting another admin.
+        // PWD-07: self-service Disable2FA refuses targeting another user.
         var selfDisableHandler = new Disable2FACommandHandler(
-            adminRepo,
+            userRepo,
             Substitute.For<IPasswordHasher>(),
             Substitute.For<ITfaService>(),
             Substitute.For<IIdentityUnitOfWork>(),
@@ -265,14 +267,14 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         selfResult.IsFailure.Should().BeTrue();
         selfResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        // PWD-07: delegated MFA recovery uses ResetAdminMfaCommandHandler with ceiling, scope, re-enrollment, and session revocation.
+        // PWD-07: delegated MFA recovery uses ResetUserMfaCommandHandler with ceiling, scope, re-enrollment, and session revocation.
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-target").Returns(targetId);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
-            .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
+            .GetAccessibleTenantIdsAsync("users.update", Arg.Any<CancellationToken>())
             .Returns([tenantId]);
-        var secSvc = Substitute.For<IAdminSecurityService>();
+        var secSvc = Substitute.For<IUserSecurityService>();
         secSvc
             .ExtractTokenData(target)
             .Returns(
@@ -286,12 +288,12 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
                     false
                 )
             );
-        caller.IsSystemProtectedAdmin.Returns(true);
+        caller.IsSystemProtectedUser.Returns(true);
         var emailSender = Substitute.For<IEmailSender>();
         emailSender.ForRole(Arg.Any<Core.Domain.Enums.EmailSenderRole>()).Returns(emailSender);
 
-        var resetMfaHandler = new Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler(
-            adminRepo,
+        var resetMfaHandler = new Identity.Application.Commands.User.ResetUserMfaCommandHandler(
+            userRepo,
             enc,
             dataScope,
             secSvc,
@@ -307,12 +309,12 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
                 .Extensions
                 .Logging
                 .Abstractions
-                .NullLogger<Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler>
+                .NullLogger<Identity.Application.Commands.User.ResetUserMfaCommandHandler>
                 .Instance,
             sudoService: sudo
         );
         var resetResult = await resetMfaHandler.Handle(
-            new Identity.Application.Commands.Admin.ResetAdminMfaCommand(
+            new Identity.Application.Commands.User.ResetUserMfaCommand(
                 "enc-target",
                 "Lost authenticator"
             ),
@@ -328,19 +330,19 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
     [Fact]
     public async Task ForceChangePassword_ShouldFailClosed_WhenSuppliedRefreshTokenIsRevoked()
     {
-        var adminId = Guid.NewGuid();
-        var admin = CreateActiveAdmin(adminId);
-        admin.MustChangePassword = true;
+        var userId = Guid.NewGuid();
+        var user = CreateActiveUser(userId);
+        user.MustChangePassword = true;
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.IsImpersonating.Returns(false);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         refreshRepo
@@ -349,7 +351,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
                 new RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = userId,
                     Token = "revoked-hash",
                     ExpiresAt = DateTime.UtcNow.AddHours(1),
                     RevokedAt = DateTime.UtcNow.AddMinutes(-2),
@@ -357,7 +359,7 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
             );
 
         var hasher = Substitute.For<IPasswordHasher>();
-        hasher.Verify("New!Strong2026", admin.PasswordHash!).Returns(false);
+        hasher.Verify("New!Strong2026", user.PasswordHash!).Returns(false);
         var pwValidator = Substitute.For<ITenantPasswordValidator>();
         pwValidator
             .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
@@ -367,12 +369,12 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
 
         var handler = new ForceChangePasswordCommandHandler(
             currentUser,
-            adminRepo,
+            userRepo,
             refreshRepo,
             hasher,
             pwValidator,
-            Substitute.For<IAdminSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserSecurityService>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IJwtService>(),
             Substitute.For<ISubscriptionStatusProvider>(),
             Substitute.For<IIdentityUnitOfWork>(),
@@ -394,16 +396,16 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
     [Fact]
     public async Task RevokeAllSessions_FullRevoke_ShouldLockCallerSudo()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var sudo = Substitute.For<ISudoService>();
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         refreshRepo
-            .GetActiveByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
+            .GetActiveByUserIdAsync(userId, Arg.Any<CancellationToken>())
             .Returns([
                 new RefreshToken
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = userId,
                     Token = "h-1",
                 },
             ]);
@@ -418,17 +420,17 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         );
 
         var result = await handler.Handle(
-            new RevokeAllSessionsCommand(adminId, null),
+            new RevokeAllSessionsCommand(userId, null),
             CancellationToken.None
         );
         result.IsSuccess.Should().BeTrue();
-        await sudo.Received(1).LockAsync(adminId, Arg.Any<CancellationToken>());
+        await sudo.Received(1).LockAsync(userId, Arg.Any<CancellationToken>());
     }
 
-    private static Admin CreateActiveAdmin(Guid adminId) =>
+    private static global::Identity.Domain.Entities.User CreateActiveUser(Guid userId) =>
         new()
         {
-            Id = adminId,
+            Id = userId,
             Username = "crossflow.mfa",
             Email = "crossflow@scripe.test",
             PasswordHash = "pw-hash",

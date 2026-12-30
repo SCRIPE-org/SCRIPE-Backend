@@ -6,7 +6,7 @@ using Core.Application.Idempotency;
 namespace CustomFields.Application.Commands;
 
 /// <summary>
-/// Wave 3.1 Task 6 (ruling R6, point 4). One-shot, re-runnable, SuperAdmin-only
+/// Wave 3.1 Task 6 (ruling R6, point 4). One-shot, re-runnable, SuperUser-only
 /// data move for the Date value type's transition from a UTC timestamp
 /// (<c>ValueDate</c>) to a true calendar date (<c>ValueDateOnly</c>).
 ///

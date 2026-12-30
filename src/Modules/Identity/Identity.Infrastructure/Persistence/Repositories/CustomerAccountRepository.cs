@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// EF Core repository for managing <see cref="User"/> accounts and authentication queries.
+/// EF Core repository for managing <see cref="CustomerAccount"/> accounts and authentication queries.
 /// </summary>
 public partial class CustomerAccountRepository
     : Repository<CustomerAccount, Guid>,
@@ -23,7 +23,7 @@ public partial class CustomerAccountRepository
         : base(context) { }
 
     /// <summary>
-    /// Retrieves a tracked user and tenant by username or email, bypassing ambient tenant filters for login flows.
+    /// Retrieves a tracked customer account and tenant by username or email, bypassing ambient tenant filters for login flows.
     /// </summary>
     public async Task<CustomerAccount?> GetByUsernameOrEmailAsync(
         string identifier,
@@ -48,7 +48,7 @@ public partial class CustomerAccountRepository
     }
 
     /// <summary>
-    /// Retrieves a user by email without tracking, optionally scoped to a specific tenant.
+    /// Retrieves a customer account by email without tracking, optionally scoped to a specific tenant.
     /// </summary>
     public async Task<CustomerAccount?> GetByEmailAsync(
         string email,
@@ -143,7 +143,7 @@ public partial class CustomerAccountRepository
     }
 
     /// <summary>
-    /// Retrieves a user by phone number without tracking, bypassing ambient tenant filters.
+    /// Retrieves a customer account by phone number without tracking, bypassing ambient tenant filters.
     /// </summary>
     public async Task<CustomerAccount?> GetByPhoneAsync(
         string phone,
@@ -157,7 +157,7 @@ public partial class CustomerAccountRepository
     }
 
     /// <summary>
-    /// Retrieves a user by phone number without tracking (alias for <see cref="GetByPhoneAsync"/>).
+    /// Retrieves a customer account by phone number without tracking (alias for <see cref="GetByPhoneAsync"/>).
     /// </summary>
     public Task<CustomerAccount?> GetByPhoneNumberAsync(
         string phoneNumber,
@@ -168,7 +168,7 @@ public partial class CustomerAccountRepository
     }
 
     /// <summary>
-    /// Checks whether a username is already registered across all tenants, optionally excluding a user ID.
+    /// Checks whether a username is already registered across all tenants, optionally excluding a customer account ID.
     /// </summary>
     public async Task<bool> UsernameExistsAsync(
         string username,
@@ -189,7 +189,7 @@ public partial class CustomerAccountRepository
     }
 
     /// <summary>
-    /// Checks whether an email address is already registered across all tenants, optionally excluding a user ID.
+    /// Checks whether an email address is already registered across all tenants, optionally excluding a customer account ID.
     /// </summary>
     public async Task<bool> EmailExistsAsync(
         string email,
@@ -212,7 +212,7 @@ public partial class CustomerAccountRepository
     }
 
     /// <summary>
-    /// Counts users matching the optional status and tenant-scope filters without loading entities.
+    /// Counts customer accounts matching the optional status and tenant-scope filters without loading entities.
     /// </summary>
     public async Task<int> CountAsync(
         bool? isActive = null,
@@ -236,27 +236,27 @@ public partial class CustomerAccountRepository
     }
 
     /// <inheritdoc />
-    public void MarkPasswordCredentialsUpdated(CustomerAccount user)
+    public void MarkPasswordCredentialsUpdated(CustomerAccount customerAccount)
     {
         var trackedLocal = Context
             .Set<CustomerAccount>()
-            .Local.FirstOrDefault(u => u.Id == user.Id);
-        if (trackedLocal is not null && !ReferenceEquals(trackedLocal, user))
+            .Local.FirstOrDefault(u => u.Id == customerAccount.Id);
+        if (trackedLocal is not null && !ReferenceEquals(trackedLocal, customerAccount))
         {
-            trackedLocal.PasswordHash = user.PasswordHash;
-            trackedLocal.PasswordLastChanged = user.PasswordLastChanged;
-            trackedLocal.MustChangePassword = user.MustChangePassword;
-            trackedLocal.FailedLoginAttempts = user.FailedLoginAttempts;
-            trackedLocal.LockoutEnd = user.LockoutEnd;
+            trackedLocal.PasswordHash = customerAccount.PasswordHash;
+            trackedLocal.PasswordLastChanged = customerAccount.PasswordLastChanged;
+            trackedLocal.MustChangePassword = customerAccount.MustChangePassword;
+            trackedLocal.FailedLoginAttempts = customerAccount.FailedLoginAttempts;
+            trackedLocal.LockoutEnd = customerAccount.LockoutEnd;
             return;
         }
 
-        var entry = Context.Entry(user);
+        var entry = Context.Entry(customerAccount);
         if (entry.State == EntityState.Detached)
         {
-            user.Tenant = null!;
-            Context.Attach(user);
-            entry = Context.Entry(user);
+            customerAccount.Tenant = null!;
+            Context.Attach(customerAccount);
+            entry = Context.Entry(customerAccount);
             entry.Property(u => u.PasswordHash).IsModified = true;
             entry.Property(u => u.PasswordLastChanged).IsModified = true;
             entry.Property(u => u.MustChangePassword).IsModified = true;

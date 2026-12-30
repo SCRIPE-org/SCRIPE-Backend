@@ -3,17 +3,17 @@ using Core.Application.Common;
 namespace Identity.Application.Abstractions;
 
 /// <summary>
-/// Enforces tenant-to-origin and platform-to-origin binding for administrator login and
+/// Enforces tenant-to-origin and platform-to-origin binding for operator login and
 /// session refresh operations so credentials and refresh tokens cannot be redeemed across
-/// tenant boundaries or used by platform administrators on tenant-branded origins.
+/// tenant boundaries or used by platform operators on tenant-branded origins.
 /// </summary>
 public interface IAuthOriginPolicyEvaluator
 {
     /// <summary>
-    /// Validates that an administrator login attempt arriving from <paramref name="requestOrigin"/>
+    /// Validates that an operator login attempt arriving from <paramref name="requestOrigin"/>
     /// is permitted for the target principal's tenant scope.
     /// </summary>
-    Task<Error?> ValidateAdminLoginOriginAsync(
+    Task<Error?> ValidateUserLoginOriginAsync(
         string? requestOrigin,
         Guid? principalTenantId,
         string? principalTenantCode,
@@ -21,7 +21,7 @@ public interface IAuthOriginPolicyEvaluator
     );
 
     /// <summary>
-    /// Validates that a consumer user login attempt arriving from <paramref name="requestOrigin"/>
+    /// Validates that a customer account login attempt arriving from <paramref name="requestOrigin"/>
     /// is permitted for the target principal's tenant scope.
     /// </summary>
     Task<Error?> ValidateCustomerAccountLoginOriginAsync(
@@ -39,7 +39,7 @@ public interface IAuthOriginPolicyEvaluator
         string? requestOrigin,
         Guid? principalTenantId,
         string? principalTenantCode,
-        bool isAdmin,
+        bool isOperationalUser,
         CancellationToken ct = default
     );
 }

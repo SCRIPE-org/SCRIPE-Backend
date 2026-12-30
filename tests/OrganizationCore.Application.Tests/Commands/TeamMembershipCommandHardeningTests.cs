@@ -13,7 +13,7 @@ namespace OrganizationCore.Application.Tests.Commands;
 /// <summary>
 /// Hardening regression tests for <see cref="UpsertTeamMemberCommandHandler"/> and
 /// <see cref="RevokeTeamMemberCommandHandler"/> covering wire-ID encryption enforcement,
-/// temporal bounds, branch operational scope, cross-tenant admin isolation, and self-lead escalation.
+/// temporal bounds, branch operational scope, cross-tenant user isolation, and self-lead escalation.
 /// </summary>
 public sealed class TeamMembershipCommandHardeningTests
 {
@@ -24,7 +24,7 @@ public sealed class TeamMembershipCommandHardeningTests
         Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
+    private readonly IUserReader _userReader = Substitute.For<IUserReader>();
     private readonly IDepartmentRepository _departmentRepository =
         Substitute.For<IDepartmentRepository>();
     private readonly IOperationalScopeAccessResolver _scopeResolver =
@@ -34,7 +34,7 @@ public sealed class TeamMembershipCommandHardeningTests
     public async Task UpsertTeamMember_ShouldRejectRawUnencryptedGuid_WhenTryDecryptReturnsNull()
     {
         var rawTeamId = Guid.NewGuid().ToString("D");
-        var rawAdminId = Guid.NewGuid().ToString("D");
+        var rawUserId = Guid.NewGuid().ToString("D");
         _idEncryption.TryDecrypt(Arg.Any<string>()).Returns((Guid?)null);
 
         var handler = new UpsertTeamMemberCommandHandler(
@@ -43,13 +43,13 @@ public sealed class TeamMembershipCommandHardeningTests
             _unitOfWork,
             _idEncryption,
             _currentUser,
-            _adminReader,
+            _userReader,
             _departmentRepository,
             _scopeResolver
         );
 
         var result = await handler.Handle(
-            new UpsertTeamMemberCommand(rawTeamId, rawAdminId),
+            new UpsertTeamMemberCommand(rawTeamId, rawUserId),
             CancellationToken.None
         );
 
@@ -59,17 +59,17 @@ public sealed class TeamMembershipCommandHardeningTests
     }
 
     [Fact]
-    public async Task UpsertTeamMember_ShouldReturnNotFound_WhenTargetAdminBelongsToForeignTenant()
+    public async Task UpsertTeamMember_ShouldReturnNotFound_WhenTargetUserBelongsToForeignTenant()
     {
         var tenantId = Guid.NewGuid();
         var teamId = Guid.NewGuid();
         var deptId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
-        var foreignAdminId = Guid.NewGuid();
+        var foreignUserId = Guid.NewGuid();
 
         _idEncryption.TryDecrypt("enc-team").Returns(teamId);
-        _idEncryption.TryDecrypt("enc-admin").Returns(foreignAdminId);
+        _idEncryption.TryDecrypt("enc-user").Returns(foreignUserId);
         _currentUser.Id.Returns(callerId);
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.EffectiveTenantId.Returns(tenantId);
@@ -106,9 +106,9 @@ public sealed class TeamMembershipCommandHardeningTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
-        _adminReader
-            .GetByIdAsync(tenantId, foreignAdminId, Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<AdminSummary>(Error.NotFound(ErrorCodes.NotFound, "Missing")));
+        _userReader
+            .GetByIdAsync(tenantId, foreignUserId, Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<UserSummary>(Error.NotFound(ErrorCodes.NotFound, "Missing")));
 
         var handler = new UpsertTeamMemberCommandHandler(
             _teamRepository,
@@ -116,13 +116,13 @@ public sealed class TeamMembershipCommandHardeningTests
             _unitOfWork,
             _idEncryption,
             _currentUser,
-            _adminReader,
+            _userReader,
             _departmentRepository,
             _scopeResolver
         );
 
         var result = await handler.Handle(
-            new UpsertTeamMemberCommand("enc-team", "enc-admin"),
+            new UpsertTeamMemberCommand("enc-team", "enc-user"),
             CancellationToken.None
         );
 
@@ -146,7 +146,7 @@ public sealed class TeamMembershipCommandHardeningTests
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.EffectiveTenantId.Returns(tenantId);
         _currentUser.CanAccessTenant(tenantId).Returns(true);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.HasPermissionForTenant("teams.update", tenantId).Returns(true);
         _currentUser.HasPermission("teams.manage").Returns(false);
 
@@ -180,11 +180,11 @@ public sealed class TeamMembershipCommandHardeningTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(true);
-        _adminReader
+        _userReader
             .GetByIdAsync(tenantId, callerId, Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
-                    new AdminSummary(callerId, tenantId, "rep@scripe.org", "rep@scripe.org")
+                    new UserSummary(callerId, tenantId, "rep@scripe.org", "rep@scripe.org")
                 )
             );
 
@@ -194,7 +194,7 @@ public sealed class TeamMembershipCommandHardeningTests
             _unitOfWork,
             _idEncryption,
             _currentUser,
-            _adminReader,
+            _userReader,
             _departmentRepository,
             _scopeResolver
         );
@@ -214,11 +214,11 @@ public sealed class TeamMembershipCommandHardeningTests
     {
         var tenantId = Guid.NewGuid();
         var teamId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
 
         _idEncryption.TryDecrypt("enc-team").Returns(teamId);
-        _idEncryption.TryDecrypt("enc-admin").Returns(adminId);
+        _idEncryption.TryDecrypt("enc-user").Returns(userId);
         _currentUser.Id.Returns(callerId);
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.EffectiveTenantId.Returns(tenantId);
@@ -250,7 +250,7 @@ public sealed class TeamMembershipCommandHardeningTests
         var result = await handler.Handle(
             new UpsertTeamMemberCommand(
                 "enc-team",
-                "enc-admin",
+                "enc-user",
                 ValidFromUtc: from,
                 ValidToUtc: to
             ),
@@ -268,10 +268,10 @@ public sealed class TeamMembershipCommandHardeningTests
         var teamId = Guid.NewGuid();
         var deptId = Guid.NewGuid();
         var branchId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
 
         _idEncryption.TryDecrypt("enc-team").Returns(teamId);
-        _idEncryption.TryDecrypt("enc-admin").Returns(adminId);
+        _idEncryption.TryDecrypt("enc-user").Returns(userId);
         _currentUser.HasPermissionForTenant("teams.update", tenantId).Returns(true);
 
         _teamRepository
@@ -316,7 +316,7 @@ public sealed class TeamMembershipCommandHardeningTests
         );
 
         var result = await handler.Handle(
-            new RevokeTeamMemberCommand("enc-team", "enc-admin"),
+            new RevokeTeamMemberCommand("enc-team", "enc-user"),
             CancellationToken.None
         );
 

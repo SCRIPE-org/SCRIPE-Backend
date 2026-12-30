@@ -17,10 +17,10 @@ public sealed record CandidateAgreementRate
     /// <summary>The offering this negotiated rate applies to.</summary>
     public Guid OfferingId { get; }
 
-    /// <summary>The party this negotiated rate was agreed with. A rate whose
-    /// <see cref="PartyId"/> does not match <see cref="PricingRequest.PartyId"/> is not eligible —
-    /// an agreement rate never applies to a party it was not negotiated with.</summary>
-    public Guid PartyId { get; }
+    /// <summary>The contact this negotiated rate was agreed with. A rate whose
+    /// <see cref="ContactId"/> does not match <see cref="PricingRequest.ContactId"/> is not eligible —
+    /// an agreement rate never applies to a contact it was not negotiated with.</summary>
+    public Guid ContactId { get; }
 
     /// <summary>The fully negotiated per-unit price. When this tier wins, it is used as-is — no
     /// discount is layered on top (see <see cref="PricingEvaluator"/>).</summary>
@@ -38,7 +38,7 @@ public sealed record CandidateAgreementRate
     public CandidateAgreementRate(
         Guid agreementRateId,
         Guid offeringId,
-        Guid partyId,
+        Guid contactId,
         decimal unitPrice,
         string currencyCode,
         DateTime effectiveFromUtc,
@@ -54,7 +54,7 @@ public sealed record CandidateAgreementRate
 
         AgreementRateId = agreementRateId;
         OfferingId = offeringId;
-        PartyId = partyId;
+        ContactId = contactId;
         UnitPrice = unitPrice;
         CurrencyCode = CurrencyPrecision.ValidateCurrencyCode(currencyCode, nameof(currencyCode));
         EffectiveFromUtc = effectiveFromUtc;

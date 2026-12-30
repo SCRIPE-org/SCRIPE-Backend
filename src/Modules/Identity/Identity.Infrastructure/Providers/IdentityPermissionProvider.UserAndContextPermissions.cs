@@ -114,7 +114,7 @@ public sealed partial class IdentityPermissionProvider
             new PermissionDefinition(
                 "profile",
                 "view",
-                "View own admin profile, activity history, and linked accounts.",
+                "View own user profile, activity history, and linked accounts.",
                 "عرض ملف المشرف الشخصي وسجل النشاط والحسابات المرتبطة.",
                 "View Profile",
                 "عرض الملف الشخصي",
@@ -124,7 +124,7 @@ public sealed partial class IdentityPermissionProvider
             new PermissionDefinition(
                 "profile",
                 "update",
-                "Update own admin profile details, password, and notification preferences.",
+                "Update own user profile details, password, and notification preferences.",
                 "تحديث تفاصيل ملف المشرف الشخصي وكلمة المرور وتفضيلات الإشعارات.",
                 "Update Profile",
                 "تعديل الملف الشخصي",
@@ -145,7 +145,7 @@ public sealed partial class IdentityPermissionProvider
             new PermissionDefinition(
                 "identity_context",
                 "scopes_view",
-                "View effective access scopes and active scope grants for admins.",
+                "View effective access scopes and active scope grants for users.",
                 "عرض نطاقات الوصول الفعلية ومنح النطاق النشطة للمشرفين.",
                 "View Scope Grants",
                 "عرض منح النطاق",
@@ -155,7 +155,7 @@ public sealed partial class IdentityPermissionProvider
             new PermissionDefinition(
                 "identity_context",
                 "scopes_manage",
-                "Issue or revoke ad-hoc scope grants for admins.",
+                "Issue or revoke ad-hoc scope grants for users.",
                 "إصدار أو إلغاء منح النطاق المخصصة للمشرفين.",
                 "Manage Scope Grants",
                 "إدارة منح النطاق",
@@ -165,7 +165,7 @@ public sealed partial class IdentityPermissionProvider
             new PermissionDefinition(
                 "identity_context",
                 "devices_manage",
-                "View and revoke registered devices for admins and users.",
+                "View and revoke registered devices for users and customer accounts.",
                 "عرض وإلغاء الأجهزة المسجلة للمشرفين والمستخدمين.",
                 "Manage Devices",
                 "إدارة الأجهزة",

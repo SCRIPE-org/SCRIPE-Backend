@@ -29,8 +29,8 @@ public sealed class EnterpriseSecurityAccessTests
         ILogger<CurrentUserService>
     >();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IAdminPermissionCache _permissionCache =
-        Substitute.For<IAdminPermissionCache>();
+    private readonly IUserPermissionCache _permissionCache =
+        Substitute.For<IUserPermissionCache>();
     private readonly ITenantHierarchyService _hierarchyService =
         Substitute.For<ITenantHierarchyService>();
 
@@ -53,13 +53,14 @@ public sealed class EnterpriseSecurityAccessTests
     {
         var context = new DefaultHttpContext();
         context.Request.Headers["X-Tenant-Scope"] = "Hierarchy";
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim("tenantId", _homeTenantId.ToString()),
             new Claim("hierarchy_path", $"/{_homeTenantId}/"),
-            new Claim("admin", "true"),
+            new Claim("principal_type", "user"),
+            new Claim("operational_user", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
@@ -82,13 +83,14 @@ public sealed class EnterpriseSecurityAccessTests
     {
         var context = new DefaultHttpContext();
         context.Request.Headers["X-Tenant-Scope"] = "Hierarchy";
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim("tenantId", _homeTenantId.ToString()),
             new Claim("hierarchy_path", $"/{_homeTenantId}/"),
-            new Claim("admin", "true"),
+            new Claim("principal_type", "user"),
+            new Claim("operational_user", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
@@ -111,12 +113,13 @@ public sealed class EnterpriseSecurityAccessTests
     {
         var context = new DefaultHttpContext();
         context.Request.Headers["X-Tenant-Context"] = "enc_foreign";
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim("tenantId", _homeTenantId.ToString()),
-            new Claim("admin", "true"),
+            new Claim("principal_type", "user"),
+            new Claim("operational_user", "true"),
         };
         context.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         _httpContextAccessor.HttpContext.Returns(context);
@@ -127,7 +130,7 @@ public sealed class EnterpriseSecurityAccessTests
             "tenants.drill_down",
         };
         _permissionCache
-            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>>()!)
+            .TryGetCachedPermissions(userId, out Arg.Any<HashSet<string>>()!)
             .Returns(x =>
             {
                 x[1] = cachedPerms;
@@ -146,22 +149,23 @@ public sealed class EnterpriseSecurityAccessTests
     }
 
     [Fact]
-    public async Task PermissionAuthorizationHandler_WhenUsernameIsSuperadmin_ButNotProtectedAdmin_DeniesAccess()
+    public async Task PermissionAuthorizationHandler_WhenUsernameIsSuperuser_ButNotProtectedUser_DeniesAccess()
     {
-        var adminId = Guid.NewGuid();
-        _permissionCache.GetIsSystemProtectedAdminAsync(adminId).Returns(false);
-        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string>());
+        var userId = Guid.NewGuid();
+        _permissionCache.GetIsSystemProtectedUserAsync(userId).Returns(false);
+        _permissionCache.GetPermissionsAsync(userId).Returns(new HashSet<string>());
         _permissionCache.GetPlatformOnlyPermissionCodesAsync().Returns(new HashSet<string>());
 
         var handler = new PermissionAuthorizationHandler(_permissionCache);
-        var requirement = new PermissionRequiredAttribute("system.admins.view");
+        var requirement = new PermissionRequiredAttribute("system.users.view");
         var user = new ClaimsPrincipal(
             new ClaimsIdentity(
                 new[]
                 {
-                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                     new Claim(ClaimTypes.Name, "superadmin"),
-                    new Claim("admin", "true"),
+                    new Claim("principal_type", "user"),
+                    new Claim("operational_user", "true"),
                 },
                 "Bearer"
             )
@@ -175,20 +179,21 @@ public sealed class EnterpriseSecurityAccessTests
     }
 
     [Fact]
-    public async Task PermissionAuthorizationHandler_WhenProtectedAdmin_AllowsAccess()
+    public async Task PermissionAuthorizationHandler_WhenProtectedUser_AllowsAccess()
     {
-        var adminId = Guid.NewGuid();
-        _permissionCache.GetIsSystemProtectedAdminAsync(adminId).Returns(true);
+        var userId = Guid.NewGuid();
+        _permissionCache.GetIsSystemProtectedUserAsync(userId).Returns(true);
 
         var handler = new PermissionAuthorizationHandler(_permissionCache);
-        var requirement = new PermissionRequiredAttribute("system.admins.view");
+        var requirement = new PermissionRequiredAttribute("system.users.view");
         var user = new ClaimsPrincipal(
             new ClaimsIdentity(
                 new[]
                 {
-                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                     new Claim(ClaimTypes.Name, "any_name"),
-                    new Claim("admin", "true"),
+                    new Claim("principal_type", "user"),
+                    new Claim("operational_user", "true"),
                 },
                 "Bearer"
             )
@@ -206,13 +211,13 @@ public sealed class EnterpriseSecurityAccessTests
     {
         // WP4 Acceptance: Dynamic permission cache invalidation immediately cuts off access
         // without requiring a new JWT token to be issued.
-        var adminId = Guid.NewGuid();
-        _permissionCache.GetIsSystemProtectedAdminAsync(adminId).Returns(false);
+        var userId = Guid.NewGuid();
+        _permissionCache.GetIsSystemProtectedUserAsync(userId).Returns(false);
         _permissionCache.GetPlatformOnlyPermissionCodesAsync().Returns(new HashSet<string>());
 
-        // Initial state: admin has "tenants.update"
+        // Initial state: user has "tenants.update"
         _permissionCache
-            .GetPermissionsAsync(adminId)
+            .GetPermissionsAsync(userId)
             .Returns(new HashSet<string> { "tenants.update" });
 
         var handler = new PermissionAuthorizationHandler(_permissionCache);
@@ -221,8 +226,9 @@ public sealed class EnterpriseSecurityAccessTests
             new ClaimsIdentity(
                 new[]
                 {
-                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
-                    new Claim("admin", "true"),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                    new Claim("principal_type", "user"),
+                    new Claim("operational_user", "true"),
                 },
                 "Bearer"
             )
@@ -232,8 +238,8 @@ public sealed class EnterpriseSecurityAccessTests
         await handler.HandleAsync(context1);
         context1.HasSucceeded.Should().BeTrue();
 
-        // Invalidate / Revoke permission in cache (e.g. role update or admin permission change)
-        _permissionCache.GetPermissionsAsync(adminId).Returns(new HashSet<string>());
+        // Invalidate / Revoke permission in cache (e.g. role update or user permission change)
+        _permissionCache.GetPermissionsAsync(userId).Returns(new HashSet<string>());
 
         var context2 = new AuthorizationHandlerContext(new[] { requirement }, user, null);
         await handler.HandleAsync(context2);
@@ -245,13 +251,13 @@ public sealed class EnterpriseSecurityAccessTests
     {
         // WP4 Acceptance: Platform-only permissions cannot be exercised in tenant context,
         // even if present in the caller's cached permissions.
-        var adminId = Guid.NewGuid();
-        _permissionCache.GetIsSystemProtectedAdminAsync(adminId).Returns(false);
+        var userId = Guid.NewGuid();
+        _permissionCache.GetIsSystemProtectedUserAsync(userId).Returns(false);
         _permissionCache
             .GetPlatformOnlyPermissionCodesAsync()
             .Returns(new HashSet<string> { "system.platform.manage" });
         _permissionCache
-            .GetPermissionsAsync(adminId)
+            .GetPermissionsAsync(userId)
             .Returns(new HashSet<string> { "system.platform.manage" });
 
         var handler = new PermissionAuthorizationHandler(_permissionCache);
@@ -262,9 +268,10 @@ public sealed class EnterpriseSecurityAccessTests
             new ClaimsIdentity(
                 new[]
                 {
-                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                     new Claim("tenantId", _homeTenantId.ToString()),
-                    new Claim("admin", "true"),
+                    new Claim("principal_type", "user"),
+                    new Claim("operational_user", "true"),
                 },
                 "Bearer"
             )
@@ -335,11 +342,11 @@ public sealed class EnterpriseSecurityAccessTests
     [Fact]
     public async Task OnTokenValidated_WhenImpersonatorSessionRevoked_FailsAuthenticationContext()
     {
-        var targetAdminId = Guid.NewGuid();
+        var targetUserId = Guid.NewGuid();
         var impersonatorId = Guid.NewGuid();
         var revocationCache = Substitute.For<IAccountRevocationCache>();
         revocationCache
-            .IsTokenRevokedAsync(targetAdminId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .IsTokenRevokedAsync(targetUserId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(false));
         revocationCache
             .IsTokenRevokedAsync(impersonatorId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
@@ -347,7 +354,7 @@ public sealed class EnterpriseSecurityAccessTests
 
         var result = await InvokeProductionTokenValidatedAsync(
             revocationCache,
-            targetAdminId,
+            targetUserId,
             DateTime.UtcNow,
             impersonatorId
         );
@@ -359,7 +366,7 @@ public sealed class EnterpriseSecurityAccessTests
     [Fact]
     public async Task OnTokenValidated_WhenImpersonatorAndTargetNotRevoked_Succeeds()
     {
-        var targetAdminId = Guid.NewGuid();
+        var targetUserId = Guid.NewGuid();
         var impersonatorId = Guid.NewGuid();
         var revocationCache = Substitute.For<IAccountRevocationCache>();
         revocationCache
@@ -368,7 +375,7 @@ public sealed class EnterpriseSecurityAccessTests
 
         var result = await InvokeProductionTokenValidatedAsync(
             revocationCache,
-            targetAdminId,
+            targetUserId,
             DateTime.UtcNow,
             impersonatorId
         );
@@ -437,7 +444,9 @@ public sealed class EnterpriseSecurityAccessTests
                         "scripe_iat_ms",
                         new DateTimeOffset(issuedAtUtc).ToUnixTimeMilliseconds().ToString()
                     ),
-                    new Claim("admin", "true"),
+                    new Claim("principal_type", "user"),
+                    new Claim("operational_user", "true"),
+                    new Claim(JwtRegisteredClaimNames.Jti, "jti-revoked-test"),
                 },
                 JwtBearerDefaults.AuthenticationScheme
             )
@@ -460,7 +469,7 @@ public sealed class EnterpriseSecurityAccessTests
         IAccountRevocationCache revocationCache,
         Guid accountId,
         DateTime issuedAtUtc,
-        Guid? impersonatorAdminId = null
+        Guid? impersonatorUserId = null
     )
     {
         var services = new ServiceCollection();
@@ -491,11 +500,13 @@ public sealed class EnterpriseSecurityAccessTests
                 "scripe_iat_ms",
                 new DateTimeOffset(issuedAtUtc).ToUnixTimeMilliseconds().ToString()
             ),
-            new("admin", "true"),
+            new("principal_type", "user"),
+            new("operational_user", "true"),
+            new(JwtRegisteredClaimNames.Jti, "jti-helper-test"),
         };
-        if (impersonatorAdminId.HasValue)
+        if (impersonatorUserId.HasValue)
         {
-            claims.Add(new Claim("imp", impersonatorAdminId.Value.ToString("D")));
+            claims.Add(new Claim("imp", impersonatorUserId.Value.ToString("D")));
         }
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         var scheme = new AuthenticationScheme(

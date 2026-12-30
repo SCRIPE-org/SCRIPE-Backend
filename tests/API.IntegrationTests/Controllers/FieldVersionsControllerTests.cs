@@ -25,7 +25,7 @@ namespace API.IntegrationTests.Controllers;
 ///
 /// <para>
 /// <b>No web host.</b> The controller is constructed directly with a substituted <c>ISender</c>, the
-/// same choice <c>CustomFieldsSuperAdminGateTests</c> made for the handler gates: what needs pinning is
+/// same choice <c>CustomFieldsSuperUserGateTests</c> made for the handler gates: what needs pinning is
 /// which command each route dispatches, what it puts on the wire, and how it renders a refusal — none
 /// of which needs routing or a database to observe.
 /// </para>
@@ -181,13 +181,13 @@ public sealed class FieldVersionsControllerTests
     // ── Handler refusals surface as themselves, not as 500s ──────────────────────
 
     [Fact]
-    public async Task CreateDraft_Surfaces403_WhenTheHandlerRefusesANonSuperAdmin()
+    public async Task CreateDraft_Surfaces403_WhenTheHandlerRefusesANonSuperUser()
     {
         _mediator
             .Send(Arg.Any<CreateFieldVersionDraftCommand>(), Arg.Any<CancellationToken>())
             .Returns(
                 Result.Failure<FieldVersionDraftResult>(
-                    Error.Forbidden(ErrorCodes.Forbidden, "Requires a Super Admin.")
+                    Error.Forbidden(ErrorCodes.Forbidden, "Requires a Super User.")
                 )
             );
 
@@ -197,13 +197,13 @@ public sealed class FieldVersionsControllerTests
     }
 
     [Fact]
-    public async Task Publish_Surfaces403_WhenTheHandlerRefusesANonSuperAdmin()
+    public async Task Publish_Surfaces403_WhenTheHandlerRefusesANonSuperUser()
     {
         _mediator
             .Send(Arg.Any<PublishFieldVersionCommand>(), Arg.Any<CancellationToken>())
             .Returns(
                 Result.Failure<PublishFieldVersionResult>(
-                    Error.Forbidden(ErrorCodes.Forbidden, "Requires a Super Admin.")
+                    Error.Forbidden(ErrorCodes.Forbidden, "Requires a Super User.")
                 )
             );
 
@@ -216,7 +216,7 @@ public sealed class FieldVersionsControllerTests
     public async Task CreateDraft_Surfaces409_WhenADraftAlreadyExists()
     {
         // One draft at a time is an invariant of the handler, not of the route: two concurrent drafts
-        // race for the same version number and an admin editing "the draft" needs there to be one.
+        // race for the same version number and a user editing "the draft" needs there to be one.
         _mediator
             .Send(Arg.Any<CreateFieldVersionDraftCommand>(), Arg.Any<CancellationToken>())
             .Returns(
@@ -303,7 +303,7 @@ public sealed class FieldVersionsControllerTests
     /// <c>custom-fields.update</c> rests entirely on it being PlatformOnly: that is what
     /// <c>PermissionAuthorizationHandler</c> re-checks to refuse any caller carrying a tenantId claim,
     /// and what <c>TenantPermissionManager</c> refuses to grant to a tenant-scoped role. Flipping the
-    /// flag off in the catalog would leave both routes gated by a string a tenant admin can hold.
+    /// flag off in the catalog would leave both routes gated by a string a tenant user can hold.
     /// </summary>
     [Fact]
     public void TheGatedPermission_IsDeclaredPlatformOnly_InTheModuleCatalog()
@@ -320,9 +320,9 @@ public sealed class FieldVersionsControllerTests
     [Fact]
     public async Task ACallerWithoutTheGatedPermission_IsRefused()
     {
-        var adminId = Guid.NewGuid();
-        var cache = BuildPermissionCache(adminId, holdsGatedPermission: false);
-        var context = BuildAuthorizationContext(GatedPermission, adminId, tenantId: null);
+        var userId = Guid.NewGuid();
+        var cache = BuildPermissionCache(userId, holdsGatedPermission: false);
+        var context = BuildAuthorizationContext(GatedPermission, userId, tenantId: null);
 
         await new PermissionAuthorizationHandler(cache).HandleAsync(context);
 
@@ -333,9 +333,9 @@ public sealed class FieldVersionsControllerTests
     public async Task ACallerHoldingTheGatedPermissionInsideATenant_IsStillRefused()
     {
         // A stale grant on a tenant-scoped role, which the grant-time filter alone does not undo.
-        var adminId = Guid.NewGuid();
-        var cache = BuildPermissionCache(adminId, holdsGatedPermission: true);
-        var context = BuildAuthorizationContext(GatedPermission, adminId, tenantId: Guid.NewGuid());
+        var userId = Guid.NewGuid();
+        var cache = BuildPermissionCache(userId, holdsGatedPermission: true);
+        var context = BuildAuthorizationContext(GatedPermission, userId, tenantId: Guid.NewGuid());
 
         await new PermissionAuthorizationHandler(cache).HandleAsync(context);
 
@@ -347,9 +347,9 @@ public sealed class FieldVersionsControllerTests
     {
         // Pairs with the two refusals above: without this, a handler that refused everything would
         // look identical to a working gate.
-        var adminId = Guid.NewGuid();
-        var cache = BuildPermissionCache(adminId, holdsGatedPermission: true);
-        var context = BuildAuthorizationContext(GatedPermission, adminId, tenantId: null);
+        var userId = Guid.NewGuid();
+        var cache = BuildPermissionCache(userId, holdsGatedPermission: true);
+        var context = BuildAuthorizationContext(GatedPermission, userId, tenantId: null);
 
         await new PermissionAuthorizationHandler(cache).HandleAsync(context);
 
@@ -372,7 +372,7 @@ public sealed class FieldVersionsControllerTests
 
         var authorization = type.GetCustomAttributes<AuthorizeAttribute>(inherit: false).ToList();
         authorization.Should().Contain(a => a.GetType() == typeof(AuthorizeAttribute));
-        authorization.OfType<AdminOnlyAttribute>().Should().ContainSingle();
+        authorization.OfType<OperationalUserOnlyAttribute>().Should().ContainSingle();
 
         ActionOf(Route.Draft)
             .GetCustomAttribute<HttpPostAttribute>()!
@@ -402,7 +402,7 @@ public sealed class FieldVersionsControllerTests
                     StatusCodes.Status200OK,
                     // The controller's own refusal.
                     StatusCodes.Status400BadRequest,
-                    // The handler's Super Admin gate.
+                    // The handler's Super User gate.
                     StatusCodes.Status403Forbidden,
                     // Unknown field, or (for publish) no draft.
                     StatusCodes.Status404NotFound,
@@ -464,15 +464,15 @@ public sealed class FieldVersionsControllerTests
             .Be(expectedCode);
     }
 
-    private static IAdminPermissionCache BuildPermissionCache(
-        Guid adminId,
+    private static IUserPermissionCache BuildPermissionCache(
+        Guid userId,
         bool holdsGatedPermission
     )
     {
-        var cache = Substitute.For<IAdminPermissionCache>();
+        var cache = Substitute.For<IUserPermissionCache>();
 
         cache
-            .GetPermissionsAsync(adminId)
+            .GetPermissionsAsync(userId)
             .Returns(
                 holdsGatedPermission
                     // Over-endowed short of the one thing that matters, so a refusal can only be the gate.
@@ -494,18 +494,19 @@ public sealed class FieldVersionsControllerTests
 
     private static AuthorizationHandlerContext BuildAuthorizationContext(
         string permission,
-        Guid adminId,
+        Guid userId,
         Guid? tenantId
     )
     {
         var claims = new List<Claim>
         {
-            new("admin", "true"),
-            new(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new("principal_type", "user"),
+            new("operational_user", "true"),
+            new(ClaimTypes.NameIdentifier, userId.ToString()),
         };
 
-        // A platform-scoped admin's token carries no tenantId claim at all -- see
-        // AdminSecurityService.ExtractTokenData -- which is exactly what the PlatformOnly re-check
+        // A platform-scoped user's token carries no tenantId claim at all -- see
+        // UserSecurityService.ExtractTokenData -- which is exactly what the PlatformOnly re-check
         // keys off.
         if (tenantId is not null)
         {

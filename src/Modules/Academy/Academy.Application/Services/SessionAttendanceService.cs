@@ -41,7 +41,7 @@ public sealed class SessionAttendanceService(
         var staffId =
             (scope.AssignmentOnly || scope.AssignmentGrantsBranch) ? await StaffIdAsync(ct) : null;
         IReadOnlyCollection<Guid>? allowedBranches = null;
-        if (!user.IsSystemProtectedAdmin)
+        if (!user.IsSystemProtectedUser)
         {
             var distinctBranches = await sessions.ListDistinctBranchIdsAsync(tenant, ct);
             allowedBranches =
@@ -267,7 +267,7 @@ public sealed class SessionAttendanceService(
             return Missing();
 
         var hasBranchAccess =
-            user.IsSystemProtectedAdmin
+            user.IsSystemProtectedUser
             || await scopeResolver.CanAccessBranchAsync(
                 tenant,
                 session.BranchId,

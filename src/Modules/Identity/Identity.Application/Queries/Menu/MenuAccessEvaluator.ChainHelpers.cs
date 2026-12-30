@@ -17,14 +17,14 @@ public sealed partial class MenuAccessEvaluator
         ref bool requiresPlatformViaPermission
     )
     {
-        var isTenantBound = context.ClaimTenantId.HasValue && !context.IsSystemProtectedAdmin;
-        var bypassesPbac = context.IsSuperAdmin || context.IsSystemProtectedAdmin;
+        var isTenantBound = context.ClaimTenantId.HasValue && !context.IsSystemProtectedUser;
+        var bypassesPbac = context.IsSuperUser || context.IsSystemProtectedUser;
 
         if (!string.IsNullOrWhiteSpace(owningWorkspace?.RequiredPermission))
         {
             var isPlatformPerm = RequiresPlatformOnlyPermission(
                 owningWorkspace.RequiredPermission,
-                context.AdminPermissions,
+                context.UserPermissions,
                 effectivePermissions,
                 context.PlatformOnlyPermissions
             );
@@ -59,7 +59,7 @@ public sealed partial class MenuAccessEvaluator
 
             var isPlatformPerm = RequiresPlatformOnlyPermission(
                 node.Resource,
-                context.AdminPermissions,
+                context.UserPermissions,
                 effectivePermissions,
                 context.PlatformOnlyPermissions
             );

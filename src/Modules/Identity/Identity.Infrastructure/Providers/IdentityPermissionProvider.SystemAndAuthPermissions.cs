@@ -13,7 +13,7 @@ public sealed partial class IdentityPermissionProvider
             new PermissionDefinition(
                 "system",
                 "impersonate",
-                "Gain emergency access to the system as a super administrator.",
+                "Gain emergency access to the system as a super user.",
                 "الحصول على وصول طارئ للنظام بصفتك مدير النظام الأعلى.",
                 "System Impersonation",
                 "انتحال صفة النظام",
@@ -86,19 +86,19 @@ public sealed partial class IdentityPermissionProvider
                 RequiredFeature: "Tenancy.Settings.Enabled",
                 DefaultRoles:
                 [
-                    "SYSTEM_SUPER_ADMIN",
+                    "SYSTEM_SUPER_USER",
                     "T_SCRIPE_SA",
                     "T_SCRIPE_IT_SEC",
                     "TENANT_OWNER",
-                    "TENANT_ADMIN",
-                    "TENANT_SUPER_ADMIN",
+                    "TENANT_USER",
+                    "TENANT_SUPER_USER",
                 ]
             ),
             // ═══ RECYCLE BIN (2 permissions) ═══
             new PermissionDefinition(
                 "recycle_bin",
                 "view",
-                "View soft-deleted items (tenants, admins, users, roles) in the recycle bin.",
+                "View soft-deleted items (tenants, users, customer accounts, roles) in the recycle bin.",
                 "عرض العناصر المحذوفة مؤقتاً (المستأجرين، المسؤولين، المستخدمين، الأدوار) في سلة المحذوفات.",
                 "View Recycle Bin",
                 "عرض سلة المحذوفات",

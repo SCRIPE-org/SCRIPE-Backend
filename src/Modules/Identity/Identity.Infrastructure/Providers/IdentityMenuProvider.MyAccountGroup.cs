@@ -57,14 +57,14 @@ public sealed partial class IdentityMenuProvider
                     RequiresTenantContext: true
                 ),
                 new(
-                    Slug: "user-subscriptions",
-                    NameEn: "User Subscriptions",
+                    Slug: "customer-account-subscriptions",
+                    NameEn: "Customer Account Subscriptions",
                     NameAr: "اشتراكات المستخدمين",
-                    Route: "/entitlements/user-subscriptions",
+                    Route: "/entitlements/customer-account-subscriptions",
                     Icon: "UserCheck",
                     SortOrder: 8,
-                    Resource: "user_subscriptions",
-                    FeatureFlag: "Entitlements.UserSubscriptions.Enabled",
+                    Resource: "customer_account_subscriptions",
+                    FeatureFlag: "Entitlements.CustomerAccountSubscriptions.Enabled",
                     RequiresTenantContext: true
                 ),
                 new(

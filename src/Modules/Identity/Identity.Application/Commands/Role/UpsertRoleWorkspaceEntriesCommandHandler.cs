@@ -21,7 +21,7 @@ public sealed class UpsertRoleWorkspaceEntriesCommandHandler
     : IRequestHandler<UpsertRoleWorkspaceEntriesCommand, Result<List<RoleWorkspaceEntryPolicyDto>>>
 {
     private readonly IRoleRepository _roleRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IRoleWorkspaceEntryPolicyRepository _rolePolicyRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IDataScopeService _dataScopeService;
@@ -37,7 +37,7 @@ public sealed class UpsertRoleWorkspaceEntriesCommandHandler
     /// </summary>
     public UpsertRoleWorkspaceEntriesCommandHandler(
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IRoleWorkspaceEntryPolicyRepository rolePolicyRepository,
         IIdentityUnitOfWork unitOfWork,
         IDataScopeService dataScopeService,
@@ -50,7 +50,7 @@ public sealed class UpsertRoleWorkspaceEntriesCommandHandler
     )
     {
         _roleRepository = roleRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _rolePolicyRepository = rolePolicyRepository;
         _unitOfWork = unitOfWork;
         _dataScopeService = dataScopeService;
@@ -93,7 +93,7 @@ public sealed class UpsertRoleWorkspaceEntriesCommandHandler
             await RoleWorkspaceEntryPolicyHelper.ExceedsCallerPriorityAsync(
                 role,
                 _currentUser,
-                _adminRepository,
+                _userRepository,
                 _roleRepository,
                 ct
             )

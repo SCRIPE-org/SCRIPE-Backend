@@ -39,7 +39,7 @@ public sealed class SetCustomerAccountActiveCommandHandler
     }
 
     /// <summary>
-    /// Activates or deactivates an end-user account.
+    /// Activates or deactivates a customer account.
     /// </summary>
     public async Task<Result> Handle(SetCustomerAccountActiveCommand request, CancellationToken ct)
     {
@@ -53,16 +53,16 @@ public sealed class SetCustomerAccountActiveCommandHandler
         }
         var id = idDecrypted.Value;
 
-        var user = await _customerAccountRepository.GetByIdAsync(id, ct);
-        if (user == null || user.IsDeleted)
+        var customerAccount = await _customerAccountRepository.GetByIdAsync(id, ct);
+        if (customerAccount == null || customerAccount.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
         }
 
         if (
             request.RowVersion is { Length: > 0 }
-            && user.RowVersion is { Length: > 0 }
-            && !user.RowVersion.SequenceEqual(request.RowVersion)
+            && customerAccount.RowVersion is { Length: > 0 }
+            && !customerAccount.RowVersion.SequenceEqual(request.RowVersion)
         )
         {
             var conflictMsg = _l["entity.concurrencyConflict"];
@@ -70,7 +70,7 @@ public sealed class SetCustomerAccountActiveCommandHandler
                 ErrorCodes.ConcurrencyConflict,
                 string.IsNullOrWhiteSpace(conflictMsg)
                 || conflictMsg == "entity.concurrencyConflict"
-                    ? "The user record was modified by another operation. Please refresh and retry."
+                    ? "The customer account record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
         }
@@ -82,14 +82,14 @@ public sealed class SetCustomerAccountActiveCommandHandler
         );
         if (accessibleTenantIds != null)
         {
-            if (!accessibleTenantIds.Contains(user.TenantId))
+            if (!accessibleTenantIds.Contains(customerAccount.TenantId))
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
             }
         }
 
-        user.IsActive = request.IsActive;
-        user.AdvanceRowVersion();
+        customerAccount.IsActive = request.IsActive;
+        customerAccount.AdvanceRowVersion();
         try
         {
             await _unitOfWork.SaveChangesAsync(ct);
@@ -101,7 +101,7 @@ public sealed class SetCustomerAccountActiveCommandHandler
                 ErrorCodes.ConcurrencyConflict,
                 string.IsNullOrWhiteSpace(conflictMsg)
                 || conflictMsg == "entity.concurrencyConflict"
-                    ? "The user record was modified by another operation. Please refresh and retry."
+                    ? "The customer account record was modified by another operation. Please refresh and retry."
                     : conflictMsg
             );
         }

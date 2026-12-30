@@ -33,7 +33,7 @@ public sealed partial class RecordExternalPaymentCommandHandler
             CurrencyCode = currency,
             Amount = request.Amount,
             AllocatedAmount = 0m,
-            PayerPartyId = payerId,
+            PayerContactId = payerId,
             ReservationId = refs.ReservationId,
             SchedulableResourceId = refs.SchedulableResourceId,
             FacilityResourceProfileId = refs.FacilityResourceProfileId,
@@ -92,10 +92,10 @@ public sealed partial class RecordExternalPaymentCommandHandler
         }
 
         _logger.LogInformation(
-            "Finance payment recorded. PaymentId={PaymentId} TenantId={TenantId} PayerPartyId={PayerPartyId} Currency={Currency} Amount={Amount}",
+            "Finance payment recorded. PaymentId={PaymentId} TenantId={TenantId} PayerContactId={PayerContactId} Currency={Currency} Amount={Amount}",
             payment.Id,
             tenantId,
-            payment.PayerPartyId,
+            payment.PayerContactId,
             payment.CurrencyCode,
             payment.Amount
         );

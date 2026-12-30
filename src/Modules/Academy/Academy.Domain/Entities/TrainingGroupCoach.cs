@@ -16,7 +16,7 @@ public sealed class TrainingGroupCoach : AuditableEntity<Guid>, ITenantAwareEnti
     public TrainingGroup? Group { get; set; }
 
     /// <summary>
-    /// Coach personnel identifier (HRMS staff member or PartyKernel person).
+    /// Coach personnel identifier (HRMS staff member or Contacts person).
     /// </summary>
     public Guid StaffMemberId { get; set; }
 

@@ -1,4 +1,4 @@
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.Queries.Menu;
 
 namespace Identity.Application.Services;
@@ -15,7 +15,7 @@ public interface IWorkspaceEntryDiagnosticsService
     IReadOnlyList<WorkspaceEntryDiagnosticDto> BuildDiagnostics(
         MenuAccessEvaluationResult evaluation,
         Guid? effectiveTenantId,
-        bool isSuperAdminImmune,
+        bool isSuperUserImmune,
         string? workspaceKeyFilter = null,
         IReadOnlyList<Guid>? accessibleTenantIds = null
     );

@@ -9,7 +9,7 @@ public static partial class BrandingJsonSanitizer
 {
     /// <summary>
     /// Validates and canonicalizes a JSON string-array allowlist payload
-    /// (e.g., <c>AllowedLayoutsJson</c>, <c>AllowedAdminSettingsJson</c>).
+    /// (e.g., <c>AllowedLayoutsJson</c>, <c>AllowedUserSettingsJson</c>).
     /// </summary>
     public static SanitizationResult ValidateAndSanitizeStringArrayJson(
         string? json,
@@ -77,11 +77,11 @@ public static partial class BrandingJsonSanitizer
     }
 
     /// <summary>
-    /// Validates and canonicalizes <c>AllowedAdminSettingsJson</c>, accepting both the canonical
+    /// Validates and canonicalizes <c>AllowedUserSettingsJson</c>, accepting both the canonical
     /// identifier string array (<c>["colors","fontFamily"]</c>) and the documented object form
     /// (<c>{"allowedPaths":["colors","fontFamily"]}</c>).
     /// </summary>
-    public static SanitizationResult ValidateAndSanitizeAllowedAdminSettingsJson(
+    public static SanitizationResult ValidateAndSanitizeAllowedUserSettingsJson(
         string? json,
         string fieldName,
         int maxLength = 5000

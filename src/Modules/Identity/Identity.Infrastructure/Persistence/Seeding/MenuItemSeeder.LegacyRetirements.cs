@@ -5,36 +5,36 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Legacy navigation item retirement helpers for PartyKernel and Venue workspaces.
+/// Legacy navigation item retirement helpers for Contacts and Venue workspaces.
 /// </summary>
 public static partial class MenuItemSeeder
 {
     /// <summary>
-    /// Safely retires the 6 raw join-table CRUD menu items in the "party-kernel" workspace
-    /// and ensures roles with access to "parties" also receive access to "contacts-overview".
+    /// Safely retires the 6 raw join-table CRUD menu items in the "contacts" workspace
+    /// and ensures roles with access to "contacts" also receive access to "contacts-overview".
     /// </summary>
     /// <param name="context">The Identity database context.</param>
     /// <param name="logger">The logger instance.</param>
     /// <param name="ct">A cancellation token.</param>
     /// <returns>A task representing the asynchronous retirement operation.</returns>
-    public static async Task RetireLegacyPartyKernelMenuItemsAsync(
+    public static async Task RetireLegacyContactsMenuItemsAsync(
         IdentityDbContext context,
         ILogger logger,
         CancellationToken ct
     )
     {
-        var partyWorkspace = await context
+        var contactWorkspace = await context
             .Workspaces.AsNoTracking()
-            .FirstOrDefaultAsync(w => w.Key.ToLower() == "party-kernel", ct);
+            .FirstOrDefaultAsync(w => w.Key.ToLower() == "contacts", ct);
 
-        if (partyWorkspace == null)
+        if (contactWorkspace == null)
             return;
 
         var overviewItem = await context
             .MenuItems.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 m =>
-                    m.WorkspaceId == partyWorkspace.Id
+                    m.WorkspaceId == contactWorkspace.Id
                     && m.Slug.ToLower() == "contacts-overview"
                     && !m.IsDeleted,
                 ct
@@ -44,18 +44,18 @@ public static partial class MenuItemSeeder
             .MenuItems.IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 m =>
-                    m.WorkspaceId == partyWorkspace.Id
-                    && m.Slug.ToLower() == "parties"
+                    m.WorkspaceId == contactWorkspace.Id
+                    && m.Slug.ToLower() == "contacts-directory"
                     && !m.IsDeleted,
                 ct
             );
 
         var retiredSlugs = new[]
         {
-            "party-people",
-            "party-organizations",
-            "party-roles",
-            "party-relationships",
+            "person-profiles",
+            "organization-profiles",
+            "contact-roles",
+            "contact-relationships",
             "contact-points",
             "merge-candidates",
         };
@@ -63,7 +63,7 @@ public static partial class MenuItemSeeder
         var legacyItems = await context
             .MenuItems.IgnoreQueryFilters()
             .Where(m =>
-                m.WorkspaceId == partyWorkspace.Id
+                m.WorkspaceId == contactWorkspace.Id
                 && m.IsSystem
                 && retiredSlugs.Contains(m.Slug.ToLower())
                 && !m.IsDeleted
@@ -122,7 +122,7 @@ public static partial class MenuItemSeeder
         {
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
-                "PartyKernel menu reconciliation complete: retired {Count} raw join-table items.",
+                "Contacts menu reconciliation complete: retired {Count} raw join-table items.",
                 legacyItems.Count
             );
         }
@@ -195,7 +195,7 @@ public static partial class MenuItemSeeder
         );
 
     /// <summary>
-    /// Safely retires retired personal-account subscription/plan menu items in the admin workspace
+    /// Safely retires retired personal-account subscription/plan menu items in the user workspace
     /// and clears any persisted role landing targets referencing their slugs.
     /// </summary>
     /// <param name="context">The Identity database context.</param>

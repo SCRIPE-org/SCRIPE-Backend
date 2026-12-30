@@ -19,7 +19,7 @@ public sealed class ToggleWorkspacePinCommandHandler
 {
     private readonly ICurrentUser _currentUser;
     private readonly IWorkspaceRepository _workspaceRepository;
-    private readonly IAdminWorkspacePinRepository _pinRepository;
+    private readonly IUserWorkspacePinRepository _pinRepository;
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
@@ -32,7 +32,7 @@ public sealed class ToggleWorkspacePinCommandHandler
     public ToggleWorkspacePinCommandHandler(
         ICurrentUser currentUser,
         IWorkspaceRepository workspaceRepository,
-        IAdminWorkspacePinRepository pinRepository,
+        IUserWorkspacePinRepository pinRepository,
         IMenuItemRepository menuItemRepository,
         IIdentityUnitOfWork unitOfWork,
         IFeatureChecker featureChecker,
@@ -51,15 +51,15 @@ public sealed class ToggleWorkspacePinCommandHandler
     }
 
     /// <summary>
-    /// Toggles whether a workspace is pinned for the currently authenticated administrator.
+    /// Toggles whether a workspace is pinned for the currently authenticated operator.
     /// </summary>
     public async Task<Result<TogglePinResponse>> Handle(
         ToggleWorkspacePinCommand request,
         CancellationToken ct
     )
     {
-        // Guard: must be authenticated as an admin
-        if (_currentUser.Id is not Guid adminId)
+        // Guard: must be authenticated as a user
+        if (_currentUser.Id is not Guid userId)
             return Error.Forbidden(
                 "auth.notAuthenticated",
                 "You must be authenticated to pin workspaces."
@@ -70,7 +70,7 @@ public sealed class ToggleWorkspacePinCommandHandler
                 ErrorCodes.ImpersonationWriteForbidden,
                 ResolveText(
                     "auth.impersonationWriteForbidden",
-                    "Pinned workspaces cannot be modified while impersonating another admin."
+                    "Pinned workspaces cannot be modified while impersonating another user."
                 )
             );
 
@@ -80,13 +80,13 @@ public sealed class ToggleWorkspacePinCommandHandler
             return Error.NotFound("workspace.notFound", "Workspace not found.");
 
         // 2. Access-control check: module workspaces require tenant context, and (if licensed
-        //    per-feature) require the tenant to have that feature licensed. Admins cannot pin
+        //    per-feature) require the tenant to have that feature licensed. Users cannot pin
         //    workspaces they don't have access to.
         if (workspace.Type == WorkspaceType.Module)
         {
             var tenantId = _currentUser.TenantId;
 
-            // Without tenant context (platform admin before drill-down), all module workspaces
+            // Without tenant context (platform user before drill-down), all module workspaces
             // are locked — unconditional on FeatureFlag, matching Gate 3 in the other Menu
             // handlers (GetAuthorizedNavigationQueryHandler).
             if (!tenantId.HasValue)
@@ -98,7 +98,7 @@ public sealed class ToggleWorkspacePinCommandHandler
             if (!string.IsNullOrEmpty(workspace.FeatureFlag))
             {
                 var isUnlocked =
-                    _currentUser.IsSystemProtectedAdmin
+                    _currentUser.IsSystemProtectedUser
                     || await _featureChecker.IsEnabledAsync(
                         tenantId.Value,
                         workspace.FeatureFlag,
@@ -114,32 +114,32 @@ public sealed class ToggleWorkspacePinCommandHandler
         }
 
         // 2b. Gate 4 + Gate 5 shared permissions (single allocation)
-        var adminPermissions = _currentUser.IsSuperAdmin
-            ? null // SuperAdmin bypasses both gates — no need to allocate
+        var userPermissions = _currentUser.IsSuperUser
+            ? null // SuperUser bypasses both gates — no need to allocate
             : _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // 2b. Gate 4: Explicit RequiredPermission check
-        //     Admin can't pin a workspace they don't have explicit permission for.
-        if (adminPermissions != null && !string.IsNullOrEmpty(workspace.RequiredPermission))
+        //     User can't pin a workspace they don't have explicit permission for.
+        if (userPermissions != null && !string.IsNullOrEmpty(workspace.RequiredPermission))
         {
-            if (!adminPermissions.Contains(workspace.RequiredPermission))
+            if (!userPermissions.Contains(workspace.RequiredPermission))
                 return Error.Forbidden(
                     "workspace.accessDenied",
                     "You do not have access to this workspace."
                 );
         }
 
-        // 2c. Gate 5: Auto-compute — admin must have ≥ 1 accessible menu item in the workspace.
-        //     Prevents pinning a workspace where the admin has permissions for the workspace
+        // 2c. Gate 5: Auto-compute — user must have ≥ 1 accessible menu item in the workspace.
+        //     Prevents pinning a workspace where the user has permissions for the workspace
         //     itself but zero visible menu items inside it (empty sidebar when clicked).
-        if (adminPermissions != null)
+        if (userPermissions != null)
         {
             var allMenuItems = await _menuItemRepository.GetAllActiveAsync(ct);
             var hasAccessibleItem = allMenuItems
                 .Where(m => m.WorkspaceId == workspace.Id)
                 .Any(m =>
                     string.IsNullOrEmpty(m.Resource)
-                    || adminPermissions.Contains($"{m.Resource}.view")
+                    || userPermissions.Contains($"{m.Resource}.view")
                 );
             if (!hasAccessibleItem)
                 return Error.Forbidden(
@@ -151,7 +151,7 @@ public sealed class ToggleWorkspacePinCommandHandler
         // 3. Check current pin state including soft-deleted rows (scoped to current tenant context)
         var tenantContext = _currentUser.TenantId;
         var existingPin = await _pinRepository.GetIncludingDeletedAsync(
-            adminId,
+            userId,
             tenantContext,
             workspace.Id,
             ct
@@ -163,7 +163,7 @@ public sealed class ToggleWorkspacePinCommandHandler
             _pinRepository.Remove(existingPin);
             await _unitOfWork.SaveChangesAsync(ct);
             if (_navCacheStampService is not null)
-                await _navCacheStampService.BumpUserAsync(adminId, ct);
+                await _navCacheStampService.BumpUserAsync(userId, ct);
             return new TogglePinResponse(IsPinned: false, PinSortOrder: null);
         }
 
@@ -171,32 +171,32 @@ public sealed class ToggleWorkspacePinCommandHandler
         {
             // Re-pin — reactivate soft-deleted row in place to satisfy unique index
             var reactivateSortOrder = await _pinRepository.GetNextSortOrderAsync(
-                adminId,
+                userId,
                 tenantContext,
                 ct
             );
             existingPin.Reactivate(reactivateSortOrder);
             await _unitOfWork.SaveChangesAsync(ct);
             if (_navCacheStampService is not null)
-                await _navCacheStampService.BumpUserAsync(adminId, ct);
+                await _navCacheStampService.BumpUserAsync(userId, ct);
             return new TogglePinResponse(IsPinned: true, PinSortOrder: reactivateSortOrder);
         }
 
         // Pin — get next sort order and create the pin (scoped to tenant context)
-        var nextSortOrder = await _pinRepository.GetNextSortOrderAsync(adminId, tenantContext, ct);
-        var newPin = AdminWorkspacePin.Create(adminId, tenantContext, workspace.Id, nextSortOrder);
+        var nextSortOrder = await _pinRepository.GetNextSortOrderAsync(userId, tenantContext, ct);
+        var newPin = UserWorkspacePin.Create(userId, tenantContext, workspace.Id, nextSortOrder);
 
         try
         {
             await _pinRepository.AddAsync(newPin, ct);
             await _unitOfWork.SaveChangesAsync(ct);
             if (_navCacheStampService is not null)
-                await _navCacheStampService.BumpUserAsync(adminId, ct);
+                await _navCacheStampService.BumpUserAsync(userId, ct);
         }
         catch (Exception ex) when (DefaultPinnedWorkspaceSelector.IsDuplicateKeyException(ex))
         {
             var existingAfterRace = await _pinRepository.GetAsync(
-                adminId,
+                userId,
                 tenantContext,
                 workspace.Id,
                 ct

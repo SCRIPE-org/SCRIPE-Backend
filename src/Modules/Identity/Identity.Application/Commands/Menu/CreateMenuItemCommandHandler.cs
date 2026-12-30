@@ -63,7 +63,7 @@ public sealed class CreateMenuItemCommandHandler
             WorkspaceId = request.WorkspaceId,
             RequiresTenantContext = request.RequiresTenantContext,
             IsActive = true,
-            IsSystem = false, // Admin-created items are not system items
+            IsSystem = false, // User-created items are not system items
             CreatedAt = DateTime.UtcNow,
         };
 

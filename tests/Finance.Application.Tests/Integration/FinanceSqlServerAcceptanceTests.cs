@@ -503,7 +503,7 @@ public sealed class FinanceSqlServerAcceptanceTests
                         Amount = 100m,
                         AllocatedAmount = 0m,
                         Method = PaymentMethod.Cash,
-                        PayerPartyId = payerId,
+                        PayerContactId = payerId,
                         RecordedAtUtc = DateTime.UtcNow,
                         RecordedByActorId = actorId,
                         IdempotencyKey = $"sqlserver-allocation-origin-{Guid.NewGuid():N}",
@@ -515,8 +515,8 @@ public sealed class FinanceSqlServerAcceptanceTests
                         Id = invoiceId,
                         TenantId = tenantId,
                         InvoiceNumber = $"INV-{Guid.NewGuid():N}",
-                        CustomerPartyId = customerId,
-                        PayerPartyId = payerId,
+                        CustomerContactId = customerId,
+                        PayerContactId = payerId,
                         CurrencyCode = "USD",
                         SubtotalAmount = 100m,
                         DiscountAmount = 0m,
@@ -628,7 +628,7 @@ public sealed class FinanceSqlServerAcceptanceTests
                         AllocatedAmount = 100m,
                         Status = PaymentStatus.Allocated,
                         Method = PaymentMethod.Cash,
-                        PayerPartyId = payerId,
+                        PayerContactId = payerId,
                         RecordedAtUtc = DateTime.UtcNow,
                         RecordedByActorId = Guid.NewGuid(),
                         IdempotencyKey = $"sqlserver-refund-origin-{Guid.NewGuid():N}",
@@ -640,8 +640,8 @@ public sealed class FinanceSqlServerAcceptanceTests
                         Id = invoiceId,
                         TenantId = tenantId,
                         InvoiceNumber = $"INV-{Guid.NewGuid():N}",
-                        CustomerPartyId = customerId,
-                        PayerPartyId = payerId,
+                        CustomerContactId = customerId,
+                        PayerContactId = payerId,
                         CurrencyCode = "USD",
                         SubtotalAmount = 100m,
                         DiscountAmount = 0m,
@@ -781,7 +781,7 @@ public sealed class FinanceSqlServerAcceptanceTests
                         AllocatedAmount = 100m,
                         Status = PaymentStatus.Allocated,
                         Method = PaymentMethod.Cash,
-                        PayerPartyId = payerId,
+                        PayerContactId = payerId,
                         RecordedAtUtc = DateTime.UtcNow,
                         RecordedByActorId = Guid.NewGuid(),
                         IdempotencyKey = $"sqlserver-refund-origin-{Guid.NewGuid():N}",
@@ -793,8 +793,8 @@ public sealed class FinanceSqlServerAcceptanceTests
                         Id = invoiceId,
                         TenantId = tenantId,
                         InvoiceNumber = $"INV-{Guid.NewGuid():N}",
-                        CustomerPartyId = customerId,
-                        PayerPartyId = payerId,
+                        CustomerContactId = customerId,
+                        PayerContactId = payerId,
                         CurrencyCode = "USD",
                         SubtotalAmount = 100m,
                         DiscountAmount = 0m,
@@ -1265,12 +1265,12 @@ public sealed class FinanceSqlServerAcceptanceTests
     )
     {
         var currentUser = currentUserOverride ?? CurrentUser(tenantId);
-        var parties = Substitute.For<IPartyReader>();
-        parties
+        var contacts = Substitute.For<IContactReader>();
+        contacts
             .GetByIdAsync(tenantId, payerId, Arg.Any<CancellationToken>())
             .Returns(
                 Task.FromResult(
-                    Result.Success(new PartySummary(payerId, tenantId, "Synthetic payer"))
+                    Result.Success(new ContactSummary(payerId, tenantId, "Synthetic payer"))
                 )
             );
         var localizer = Substitute.For<ILocalizer>();
@@ -1289,7 +1289,7 @@ public sealed class FinanceSqlServerAcceptanceTests
             new FinanceUnitOfWork(context),
             currentUser,
             new TestIdEncryptionService(),
-            parties,
+            contacts,
             new FinanceOperationalScopeGuard(
                 currentUser,
                 Substitute.For<IFacilityResourceProfileReader>(),

@@ -48,10 +48,10 @@ public sealed record ChangeFieldTypeCommand(
 /// <summary>One value that could not be converted, and why.</summary>
 /// <param name="EntityFieldValueId">The value row.</param>
 /// <param name="OwnerEntityId">
-/// The record holding it — the only identifier an admin can actually act on, since they cannot look
+/// The record holding it — the only identifier a user can actually act on, since they cannot look
 /// up a value row but they can open the person or the booking it belongs to.
 /// </param>
-/// <param name="Reason">Why this row cannot convert, in words an admin can act on.</param>
+/// <param name="Reason">Why this row cannot convert, in words a user can act on.</param>
 /// <summary>
 /// Represents the ConversionRefusal type.
 /// </summary>
@@ -62,7 +62,7 @@ public sealed record ConversionRefusal(Guid EntityFieldValueId, Guid OwnerEntity
 /// </summary>
 /// <param name="JobRunId">
 /// The rollback handle. Non-empty only when values were actually written — a refused dry run has
-/// nothing to roll back, and returning an id for it would invite an admin to "undo" a change that
+/// nothing to roll back, and returning an id for it would invite a user to "undo" a change that
 /// never happened.
 /// </param>
 /// <param name="Kind">How the conversion was classified before it ran.</param>
@@ -91,7 +91,7 @@ public sealed record ChangeFieldTypeResult(
 )
 {
     /// <summary>
-    /// A refusal list is a diagnostic, not a data export. An admin fixing a hundred records works from
+    /// A refusal list is a diagnostic, not a data export. A user fixing a hundred records works from
     /// the first handful and re-runs; serialising fifty thousand rows into an HTTP response to prove
     /// thoroughness would be a denial-of-service against the caller.
     /// </summary>

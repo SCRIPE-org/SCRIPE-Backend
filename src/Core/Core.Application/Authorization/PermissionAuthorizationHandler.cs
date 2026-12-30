@@ -16,14 +16,14 @@ namespace Core.Application.Authorization;
 /// </summary>
 public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionRequiredAttribute>
 {
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly IFeatureChecker? _featureChecker;
     private readonly IPermissionCatalogCache? _permissionCatalog;
     private readonly ICurrentUser? _currentUser;
     private readonly IHttpContextAccessor? _httpContextAccessor;
 
     public PermissionAuthorizationHandler(
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         IFeatureChecker? featureChecker = null,
         IPermissionCatalogCache? permissionCatalog = null,
         ICurrentUser? currentUser = null,
@@ -47,14 +47,13 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
             return;
         }
 
-        var isAdmin = context.User.FindFirst("admin")?.Value == "true";
-        if (!isAdmin)
+        if (!AccountPrincipalTypes.HasOperationalUserOrApiKeyClaim(context.User))
         {
             return;
         }
 
         // A prior "PendingPayment" bypass used to grant billing.manage/subscriptions.assign
-        // unconditionally to any admin whose OWN tenant was in that (routine, trivially-
+        // unconditionally to any user whose OWN tenant was in that (routine, trivially-
         // reachable — every new signup starts there) status, regardless of their actual role
         // permissions. Neither permission is wired to any default role's seed data, so this
         // bypass was the sole path granting them at all — and it granted them for every
@@ -66,8 +65,8 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
         // explicit, resource-scoped mechanism, not a blanket permission grant.
         // See SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-1.
 
-        var adminIdClaim = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (!Guid.TryParse(adminIdClaim, out var adminId))
+        var userIdClaim = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!Guid.TryParse(userIdClaim, out var userId))
         {
             return;
         }
@@ -113,7 +112,7 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
         var isProtected =
             !isPat
             && !isMembershipContext
-            && await _permissionCache.GetIsSystemProtectedAdminAsync(adminId);
+            && await _permissionCache.GetIsSystemProtectedUserAsync(userId);
 
         if (!isProtected)
         {
@@ -133,7 +132,7 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
             }
             else
             {
-                var permissions = await _permissionCache.GetPermissionsAsync(adminId);
+                var permissions = await _permissionCache.GetPermissionsAsync(userId);
                 if (permissions is null || !permissions.Contains(requirement.Permission))
                 {
                     return;
@@ -149,7 +148,8 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
         // Re-checking here closes that gap categorically instead of depending on every tenant
         // having already been resynced — and blocks standing TenantMembership callers as well.
         var claimTenantId = ResolveClaimTenantId(context.User);
-        var isPlatformOnly = _permissionCatalog?.IsPlatformOnly(requirement.Permission)
+        var isPlatformOnly =
+            _permissionCatalog?.IsPlatformOnly(requirement.Permission)
             ?? (await _permissionCache.GetPlatformOnlyPermissionCodesAsync())?.Contains(
                 requirement.Permission
             ) == true;
@@ -168,8 +168,8 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
             && _permissionCatalog is not null
         )
         {
-            var isPlatformAdminEndpoint =
-                httpContext?.GetEndpoint()?.Metadata.GetMetadata<PlatformAdminOnlyAttribute>()
+            var isPlatformUserEndpoint =
+                httpContext?.GetEndpoint()?.Metadata.GetMetadata<PlatformUserOnlyAttribute>()
                 is not null;
             var requiredFeatures = _permissionCatalog.GetRequiredFeatures(requirement.Permission);
             var isPlatformIdentityProviderForHost =
@@ -182,7 +182,7 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
                 );
 
             if (
-                !isPlatformAdminEndpoint
+                !isPlatformUserEndpoint
                 && !isPlatformIdentityProviderForHost
                 && !await _permissionCatalog.IsPermissionFeatureEnabledAsync(
                     requirement.Permission,

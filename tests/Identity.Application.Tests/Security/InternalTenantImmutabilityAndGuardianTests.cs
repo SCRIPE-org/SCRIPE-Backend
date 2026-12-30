@@ -59,7 +59,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         user.Id.Returns(Guid.NewGuid());
         user.TenantId.Returns((Guid?)null);
         user.EffectiveTenantId.Returns((Guid?)null);
-        user.IsSystemProtectedAdmin.Returns(true);
+        user.IsSystemProtectedUser.Returns(true);
         user.IsAuthenticated.Returns(true);
         user.HasPermission(Arg.Any<string>()).Returns(true);
         user.CanAccessTenant(Arg.Any<Guid>()).Returns(true);
@@ -106,7 +106,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
 
         var handler = new DeleteTenantCommandHandler(
             tenantRepo,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             Substitute.For<IRoleRepository>(),
             Substitute.For<ICustomerAccountRepository>(),
             _enc,
@@ -114,7 +114,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             dataScope,
             Substitute.For<IAuditService>(),
             PlatformRootUser(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IFeatureChecker>(),
             Substitute.For<ITenantQuotaService>(),
             Substitute.For<ITenantPermissionRepository>(),
@@ -157,7 +157,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             _enc,
             unitOfWork,
             dataScope,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             PlatformRootUser(),
             CreateLocalizer()
         );
@@ -217,7 +217,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             _enc,
             unitOfWork,
             dataScope,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             PlatformRootUser(),
             CreateLocalizer()
         );
@@ -276,7 +276,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             _enc,
             unitOfWork,
             dataScope,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             PlatformRootUser(),
             CreateLocalizer()
         );
@@ -336,7 +336,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             _enc,
             unitOfWork,
             dataScope,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             PlatformRootUser(),
             CreateLocalizer()
         );
@@ -371,18 +371,18 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         tenantRepo
             .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
             .Returns(internalTenant);
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var roleRepo = Substitute.For<IRoleRepository>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
 
         var handler = new RollbackTenantCreationCommandHandler(
             tenantRepo,
-            adminRepo,
+            userRepo,
             roleRepo,
             _enc,
             unitOfWork,
             Substitute.For<IAuditService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<ITenantQuotaService>(),
             Substitute.For<ITenantPermissionRepository>(),
             Substitute.For<ITenantDomainRepository>()
@@ -396,7 +396,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
         tenantRepo.DidNotReceiveWithAnyArgs().Delete(default!);
-        await adminRepo
+        await userRepo
             .DidNotReceiveWithAnyArgs()
             .BulkSoftDeleteByTenantIdsAsync(default!, default, default);
         await roleRepo
@@ -441,7 +441,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             dataScope,
             PlatformRootUser(),
             Substitute.For<IAuditService>(),
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IPublisher>(),
             CreateLocalizer()
         );
@@ -526,11 +526,11 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
             .Returns(internalTenant);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var uow = Substitute.For<IUnitOfWork>();
 
         var handler = new SubscriptionSuspendedEventHandler(
-            adminRepo,
+            userRepo,
             tenantRepo,
             uow,
             NullLogger<SubscriptionSuspendedEventHandler>.Instance
@@ -544,7 +544,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         );
 
         internalTenant.IsSuspended.Should().BeFalse();
-        await adminRepo
+        await userRepo
             .DidNotReceiveWithAnyArgs()
             .BulkUpdateStatusAsync(default!, default, default, default, default);
         tenantRepo.DidNotReceiveWithAnyArgs().Update(default!);
@@ -563,11 +563,11 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
             .Returns(internalTenant);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var uow = Substitute.For<IUnitOfWork>();
 
         var handler = new SubscriptionCanceledEventHandler(
-            adminRepo,
+            userRepo,
             tenantRepo,
             uow,
             NullLogger<SubscriptionCanceledEventHandler>.Instance
@@ -582,7 +582,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
 
         internalTenant.IsSuspended.Should().BeFalse();
         internalTenant.EditionName.Should().Be(InternalTenantConstants.ScripeInternalEditionName);
-        await adminRepo
+        await userRepo
             .DidNotReceiveWithAnyArgs()
             .BulkUpdateStatusAsync(default!, default, default, default, default);
         tenantRepo.DidNotReceiveWithAnyArgs().Update(default!);
@@ -601,11 +601,11 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             .GetByIdAsync(internalTenant.Id, Arg.Any<CancellationToken>())
             .Returns(internalTenant);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
 
         var handler = new SubscriptionExpiredEventHandler(
-            adminRepo,
+            userRepo,
             tenantRepo,
             uow,
             NullLogger<SubscriptionExpiredEventHandler>.Instance
@@ -626,7 +626,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
 
         internalTenant.IsSuspended.Should().BeFalse();
         internalTenant.EditionName.Should().Be(InternalTenantConstants.ScripeInternalEditionName);
-        await adminRepo
+        await userRepo
             .DidNotReceiveWithAnyArgs()
             .BulkUpdateStatusAsync(default!, default, default, default, default);
         tenantRepo.DidNotReceiveWithAnyArgs().Update(default!);
@@ -656,7 +656,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             tenantRepo,
             roleRepo,
             uow,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             NullLogger<SubscriptionChangedEventHandler>.Instance
         );
 
@@ -669,7 +669,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
                     EndDate: DateTime.UtcNow,
                     EffectiveFeatures: new Dictionary<string, string>(),
                     SubscriptionStatus: "Canceled",
-                    AssignedByAdminId: Guid.NewGuid()
+                    AssignedByUserId: Guid.NewGuid()
                 )
             ),
             CancellationToken.None
@@ -753,30 +753,30 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         };
         db.Tenants.AddRange(scripeTenant, customerTenant);
 
-        var scripeAdminId = Guid.NewGuid();
-        var customerAdminId = Guid.NewGuid();
-        db.Admins.AddRange(
-            new Admin
+        var scripeUserId = Guid.NewGuid();
+        var customerUserId = Guid.NewGuid();
+        db.Users.AddRange(
+            new global::Identity.Domain.Entities.User
             {
-                Id = scripeAdminId,
+                Id = scripeUserId,
                 TenantId = scripeTenant.Id,
                 Email = "seif@scripe.org",
-                Username = "scripeadmin",
+                Username = "scripe_admin",
                 PasswordHash = "hash",
                 IsProtected = true,
-                IsLastSuperAdminInTenant = true,
+                IsLastSuperUserInTenant = true,
                 IsDeleted = true,
                 DeletedAt = staleDeletedAt,
             },
-            new Admin
+            new global::Identity.Domain.Entities.User
             {
-                Id = customerAdminId,
+                Id = customerUserId,
                 TenantId = customerTenantId,
                 Email = "cust@expired.com",
-                Username = "custadmin",
+                Username = "custuser",
                 PasswordHash = "hash",
                 IsProtected = false,
-                IsLastSuperAdminInTenant = false,
+                IsLastSuperUserInTenant = false,
                 IsDeleted = true,
                 DeletedAt = staleDeletedAt,
             }
@@ -793,7 +793,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
                 NameAr = "SCRIPE SA",
                 Code = "T_SCRIPE_SA",
                 IsDeletable = false,
-                IsTenantSuperAdmin = true,
+                IsTenantSuperUser = true,
                 IsPermissionLocked = true,
                 IsDeleted = true,
                 DeletedAt = staleDeletedAt,
@@ -811,20 +811,20 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             }
         );
 
-        db.AdminRoles.AddRange(
-            new AdminRole
+        db.UserRoles.AddRange(
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = scripeAdminId,
+                UserId = scripeUserId,
                 RoleId = scripeRoleId,
                 TenantId = scripeTenant.Id,
                 IsDeleted = true,
                 DeletedAt = staleDeletedAt,
             },
-            new AdminRole
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = customerAdminId,
+                UserId = customerUserId,
                 RoleId = customerRoleId,
                 TenantId = customerTenantId,
                 IsDeleted = true,
@@ -838,7 +838,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
                 Id = Guid.NewGuid(),
                 TenantId = scripeTenant.Id,
                 PermissionId = permId,
-                AssignedBy = scripeAdminId,
+                AssignedBy = scripeUserId,
                 AssignedAt = staleDeletedAt,
                 IsDeleted = true,
                 DeletedAt = staleDeletedAt,
@@ -848,7 +848,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
                 Id = Guid.NewGuid(),
                 TenantId = customerTenantId,
                 PermissionId = permId,
-                AssignedBy = customerAdminId,
+                AssignedBy = customerUserId,
                 AssignedAt = staleDeletedAt,
                 IsDeleted = true,
                 DeletedAt = staleDeletedAt,
@@ -912,12 +912,12 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             }
         );
 
-        var scripeUserId = Guid.NewGuid();
-        var customerUserId = Guid.NewGuid();
+        var scripeCustomerAccountId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         db.CustomerAccounts.AddRange(
             new CustomerAccount
             {
-                Id = scripeUserId,
+                Id = scripeCustomerAccountId,
                 TenantId = scripeTenant.Id,
                 Username = "scripeuser",
                 PasswordHash = "hash",
@@ -926,7 +926,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             },
             new CustomerAccount
             {
-                Id = customerUserId,
+                Id = customerAccountId,
                 TenantId = customerTenantId,
                 Username = "custuser",
                 PasswordHash = "hash",
@@ -939,7 +939,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                AdminId = scripeAdminId,
+                UserId = scripeUserId,
                 Token = "tok-scripe",
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
                 IsDeleted = true,
@@ -948,7 +948,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             new RefreshToken
             {
                 Id = Guid.NewGuid(),
-                AdminId = customerAdminId,
+                UserId = customerUserId,
                 Token = "tok-cust",
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
                 IsDeleted = true,
@@ -960,7 +960,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             new OtpCode
             {
                 Id = Guid.NewGuid(),
-                AdminId = scripeAdminId,
+                UserId = scripeUserId,
                 Code = "111111",
                 Email = "seif@scripe.org",
                 ExpiresAt = DateTime.UtcNow.AddMinutes(5),
@@ -970,7 +970,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             new OtpCode
             {
                 Id = Guid.NewGuid(),
-                AdminId = customerAdminId,
+                UserId = customerUserId,
                 Code = "222222",
                 Email = "cust@expired.com",
                 ExpiresAt = DateTime.UtcNow.AddMinutes(5),
@@ -997,20 +997,20 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         (await db.Tenants.IgnoreQueryFilters().AnyAsync(t => t.Id == scripeTenant.Id))
             .Should()
             .BeTrue();
-        var persistedAdmin = await db
-            .Admins.IgnoreQueryFilters()
-            .SingleAsync(a => a.Id == scripeAdminId);
-        persistedAdmin.IsProtected.Should().BeTrue();
-        persistedAdmin.IsLastSuperAdminInTenant.Should().BeTrue();
+        var persistedUser = await db
+            .Users.IgnoreQueryFilters()
+            .SingleAsync(a => a.Id == scripeUserId);
+        persistedUser.IsProtected.Should().BeTrue();
+        persistedUser.IsLastSuperUserInTenant.Should().BeTrue();
 
         var persistedRole = await db
             .Roles.IgnoreQueryFilters()
             .SingleAsync(r => r.Id == scripeRoleId);
         persistedRole.IsDeletable.Should().BeFalse();
-        persistedRole.IsTenantSuperAdmin.Should().BeTrue();
+        persistedRole.IsTenantSuperUser.Should().BeTrue();
         persistedRole.IsPermissionLocked.Should().BeTrue();
 
-        (await db.AdminRoles.IgnoreQueryFilters().CountAsync(ar => ar.TenantId == scripeTenant.Id))
+        (await db.UserRoles.IgnoreQueryFilters().CountAsync(ar => ar.TenantId == scripeTenant.Id))
             .Should()
             .Be(1);
         (
@@ -1040,10 +1040,10 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         )
             .Should()
             .Be(1);
-        (await db.RefreshTokens.IgnoreQueryFilters().CountAsync(rt => rt.AdminId == scripeAdminId))
+        (await db.RefreshTokens.IgnoreQueryFilters().CountAsync(rt => rt.UserId == scripeUserId))
             .Should()
             .Be(1);
-        (await db.OtpCodes.IgnoreQueryFilters().CountAsync(o => o.AdminId == scripeAdminId))
+        (await db.OtpCodes.IgnoreQueryFilters().CountAsync(o => o.UserId == scripeUserId))
             .Should()
             .Be(1);
 
@@ -1051,7 +1051,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         (await db.Tenants.IgnoreQueryFilters().AnyAsync(t => t.Id == customerTenantId))
             .Should()
             .BeFalse();
-        (await db.Admins.IgnoreQueryFilters().AnyAsync(a => a.Id == customerAdminId))
+        (await db.Users.IgnoreQueryFilters().AnyAsync(a => a.Id == customerUserId))
             .Should()
             .BeFalse();
         (await db.Roles.IgnoreQueryFilters().AnyAsync(r => r.Id == customerRoleId))
@@ -1071,13 +1071,13 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         )
             .Should()
             .BeFalse();
-        (await db.CustomerAccounts.IgnoreQueryFilters().AnyAsync(u => u.Id == customerUserId))
+        (await db.CustomerAccounts.IgnoreQueryFilters().AnyAsync(u => u.Id == customerAccountId))
             .Should()
             .BeFalse();
-        (await db.RefreshTokens.IgnoreQueryFilters().AnyAsync(rt => rt.AdminId == customerAdminId))
+        (await db.RefreshTokens.IgnoreQueryFilters().AnyAsync(rt => rt.UserId == customerUserId))
             .Should()
             .BeFalse();
-        (await db.OtpCodes.IgnoreQueryFilters().AnyAsync(o => o.AdminId == customerAdminId))
+        (await db.OtpCodes.IgnoreQueryFilters().AnyAsync(o => o.UserId == customerUserId))
             .Should()
             .BeFalse();
     }
@@ -1166,6 +1166,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         );
         sqlServer.Should().Contain("[identity].TR_GUARDIAN_TENANT_DELETE");
         sqlServer.Should().Contain("[identity].TR_GUARDIAN_TENANT_UPDATE");
+        sqlServer.Should().Contain("ON [identity].Users");
         sqlServer.Should().Contain("ON [identity].Tenants");
         sqlServer.Should().Contain("Kind = N'Internal'");
 
@@ -1175,6 +1176,7 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         );
         postgres.Should().Contain("tr_guardian_tenant_delete ON \"identity\".tenants");
         postgres.Should().Contain("tr_guardian_tenant_update ON \"identity\".tenants");
+        postgres.Should().Contain("BEFORE DELETE ON \"identity\".users");
         postgres.Should().Contain("OLD.kind = 'Internal'");
         postgres.Should().Contain("NEW.is_deleted");
         postgres.Should().Contain("NEW.is_active");
@@ -1185,13 +1187,13 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
             "\n",
             GuardianTriggerSeeder.GetOracleTriggerStatements("IDENTITY")
         );
-        oracle.Should().Contain("\"IDENTITY\".\"TR_GUARDIAN_ADMIN_DELETE\"");
-        oracle.Should().Contain("\"IDENTITY\".\"ADMINS\"");
+        oracle.Should().Contain("\"IDENTITY\".\"TR_GUARDIAN_USER_DELETE\"");
+        oracle.Should().Contain("\"IDENTITY\".\"USERS\"");
         oracle.Should().Contain("\"IS_PROTECTED\"");
-        oracle.Should().Contain("\"IS_LAST_SUPER_ADMIN_IN_TENANT\"");
+        oracle.Should().Contain("\"IS_LAST_SUPER_USER_IN_TENANT\"");
         oracle.Should().Contain("\"IDENTITY\".\"ROLES\"");
         oracle.Should().Contain("\"IS_DELETABLE\"");
-        oracle.Should().Contain("\"IS_TENANT_SUPER_ADMIN\"");
+        oracle.Should().Contain("\"IS_TENANT_SUPER_USER\"");
         oracle.Should().Contain("\"IS_DEFAULT_ROLE\"");
         oracle.Should().Contain("\"IS_PERMISSION_LOCKED\"");
         oracle.Should().Contain("\"IDENTITY\".\"ROLE_PERMISSIONS\"");
@@ -1207,12 +1209,12 @@ public sealed class InternalTenantImmutabilityAndGuardianTests
         oracle.Should().Contain(":NEW.\"PARENT_TENANT_ID\"");
 
         // Pre-existing broken Oracle identifiers must never reappear
-        oracle.Should().NotContain("ON ADMINS");
+        oracle.Should().NotContain("ON USERS");
         oracle.Should().NotContain("ISPROTECTED");
-        oracle.Should().NotContain("ISLASTSUPERADMININTENANT");
+        oracle.Should().NotContain("ISLASTSUPERUSERINTENANT");
         oracle.Should().NotContain("ON ROLES");
         oracle.Should().NotContain("ISDELETABLE");
-        oracle.Should().NotContain("ISTENANTSUPERADMIN");
+        oracle.Should().NotContain("ISTENANTSUPERUSER");
         oracle.Should().NotContain("ISDEFAULTROLE");
         oracle.Should().NotContain("ON ROLEPERMISSIONS");
         oracle.Should().NotContain("ISPERMISSIONLOCKED");

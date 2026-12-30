@@ -35,7 +35,7 @@ public sealed class UatRemediationTests
     {
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.Id.Returns(_userId);
-        _currentUser.Username.Returns("ahlyadmin");
+        _currentUser.Username.Returns("ahlyuser");
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
         _scopeResolver
             .HasTenantWideScopeAsync(
@@ -440,7 +440,7 @@ public sealed class UatRemediationTests
         var svc = new StaffMemberCreationService(
             staffRepo,
             _enc,
-            Substitute.For<IAdminReader>(),
+            Substitute.For<IUserReader>(),
             Substitute.For<ICustomerAccountReader>(),
             Substitute.For<IBranchReader>(),
             Substitute.For<IDepartmentReader>(),

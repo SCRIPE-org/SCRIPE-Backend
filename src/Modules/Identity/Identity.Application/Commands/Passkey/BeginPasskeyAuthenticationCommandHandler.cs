@@ -19,8 +19,8 @@ namespace Identity.Application.Commands.Passkey;
 public sealed class BeginPasskeyAuthenticationHandler
     : IRequestHandler<BeginPasskeyAuthenticationCommand, Result<PasskeyAuthenticationOptions>>
 {
-    private readonly IAdminRepository _adminRepository;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserRepository _userRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly IWebAuthnChallengeRepository _challengeRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IWebAuthnService _webAuthnService;
@@ -33,8 +33,8 @@ public sealed class BeginPasskeyAuthenticationHandler
     /// <summary>
     /// Initializes a new instance of the <see cref="BeginPasskeyAuthenticationHandler"/> class.
     /// </summary>
-    /// <param name="adminRepository">Repository for admin lookups.</param>
-    /// <param name="passkeyRepository">Repository for admin passkey lookups.</param>
+    /// <param name="userRepository">Repository for user lookups.</param>
+    /// <param name="passkeyRepository">Repository for user passkey lookups.</param>
     /// <param name="challengeRepository">Repository for WebAuthn challenge persistence.</param>
     /// <param name="unitOfWork">Identity unit of work.</param>
     /// <param name="webAuthnService">FIDO2/WebAuthn ceremony service.</param>
@@ -44,8 +44,8 @@ public sealed class BeginPasskeyAuthenticationHandler
     /// <param name="idEncryption">Optional ID encryption service for passkey hints.</param>
     /// <param name="localizer">Optional localizer for user-facing error responses.</param>
     public BeginPasskeyAuthenticationHandler(
-        IAdminRepository adminRepository,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserRepository userRepository,
+        IUserPasskeyRepository passkeyRepository,
         IWebAuthnChallengeRepository challengeRepository,
         IIdentityUnitOfWork unitOfWork,
         IWebAuthnService webAuthnService,
@@ -56,7 +56,7 @@ public sealed class BeginPasskeyAuthenticationHandler
         ILocalizer? localizer = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _passkeyRepository = passkeyRepository;
         _challengeRepository = challengeRepository;
         _unitOfWork = unitOfWork;
@@ -71,7 +71,7 @@ public sealed class BeginPasskeyAuthenticationHandler
     /// <summary>
     /// Handles the begin passkey authentication operation.
     /// </summary>
-    /// <param name="request">Command carrying optional admin identifier and tenant hint.</param>
+    /// <param name="request">Command carrying optional user identifier and tenant hint.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Result containing serialized assertion options or a validation error if origin checks fail.</returns>
     public async Task<Result<PasskeyAuthenticationOptions>> Handle(
@@ -80,7 +80,7 @@ public sealed class BeginPasskeyAuthenticationHandler
     )
     {
         IReadOnlyList<(byte[] credentialId, string? transports)>? allowedCredentials = null;
-        Guid? adminId = null;
+        Guid? userId = null;
         Guid? resolvedTenantId = null;
 
         if (!string.IsNullOrWhiteSpace(request.Identifier))
@@ -122,29 +122,29 @@ public sealed class BeginPasskeyAuthenticationHandler
             if (tenantId.HasValue)
             {
                 resolvedTenantId = tenantId;
-                var admin = await _adminRepository.GetByIdentifierForLoginAsync(
+                var user = await _userRepository.GetByIdentifierForLoginAsync(
                     request.Identifier,
                     tenantId,
                     ct
                 );
 
                 if (
-                    admin is not null
-                    && !admin.IsDeleted
-                    && admin.IsActive
-                    && admin.IsAccountActivated
+                    user is not null
+                    && !user.IsDeleted
+                    && user.IsActive
+                    && user.IsAccountActivated
                     && (
-                        admin.Tenant == null
+                        user.Tenant == null
                         || (
-                            admin.Tenant.IsActive
-                            && !admin.Tenant.IsSuspended
-                            && !admin.Tenant.IsDeleted
+                            user.Tenant.IsActive
+                            && !user.Tenant.IsSuspended
+                            && !user.Tenant.IsDeleted
                         )
                     )
                 )
                 {
-                    adminId = admin.Id;
-                    var passkeys = await _passkeyRepository.GetByAdminIdAsync(admin.Id, ct);
+                    userId = user.Id;
+                    var passkeys = await _passkeyRepository.GetByUserIdAsync(user.Id, ct);
                     if (passkeys.Count > 0)
                     {
                         allowedCredentials = passkeys
@@ -161,7 +161,7 @@ public sealed class BeginPasskeyAuthenticationHandler
             }
             else
             {
-                var matches = await _adminRepository.FindByIdentifierAcrossTenantsAsync(
+                var matches = await _userRepository.FindByIdentifierAcrossTenantsAsync(
                     request.Identifier,
                     ct
                 );
@@ -179,7 +179,7 @@ public sealed class BeginPasskeyAuthenticationHandler
 
                 if (activeMatches.Count == 0)
                 {
-                    var fallback = await _adminRepository.GetByIdentifierForLoginAsync(
+                    var fallback = await _userRepository.GetByIdentifierForLoginAsync(
                         request.Identifier,
                         null,
                         ct
@@ -205,9 +205,9 @@ public sealed class BeginPasskeyAuthenticationHandler
 
                 if (activeMatches.Count == 1)
                 {
-                    adminId = activeMatches[0].Id;
+                    userId = activeMatches[0].Id;
                     resolvedTenantId = activeMatches[0].TenantId;
-                    var passkeys = await _passkeyRepository.GetByAdminIdAsync(adminId.Value, ct);
+                    var passkeys = await _passkeyRepository.GetByUserIdAsync(userId.Value, ct);
                     if (passkeys.Count > 0)
                     {
                         allowedCredentials = passkeys
@@ -226,7 +226,7 @@ public sealed class BeginPasskeyAuthenticationHandler
                     // Multi-workspace ambiguity: stay discoverable (allowedCredentials = null)
                     // rather than enumerating credential IDs across workspaces to unauthenticated callers.
                     _logger.LogDebug(
-                        "Multiple active workspace admins matched identifier without TenantId; issuing discoverable WebAuthn challenge."
+                        "Multiple active workspace users matched identifier without TenantId; issuing discoverable WebAuthn challenge."
                     );
                 }
             }
@@ -256,7 +256,7 @@ public sealed class BeginPasskeyAuthenticationHandler
         var challengeToken = await PasskeyChallengeStore.StoreAsync(
             _challengeRepository,
             _unitOfWork,
-            adminId,
+            userId,
             beginResult.Challenge,
             "authentication",
             beginResult.ResolvedOrigin,

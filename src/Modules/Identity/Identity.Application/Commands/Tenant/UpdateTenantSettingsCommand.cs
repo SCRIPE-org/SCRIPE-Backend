@@ -6,13 +6,13 @@ using Identity.Application.Behaviors;
 namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
-/// Update settings for a specific tenant (system admin drilldown).
+/// Update settings for a specific tenant (system user drilldown).
 /// Uses encrypted TenantId. All fields optional — only provided values are updated.
 /// </summary>
 public sealed record UpdateTenantSettingsCommand(
     string TenantId,
     // Quotas
-    int? MaxAdmins = null,
+    int? MaxUsers = null,
     int? MaxRoles = null,
     int? MaxSubTenants = null,
     // Security
@@ -39,8 +39,8 @@ public sealed record UpdateTenantSettingsCommand(
     string? LoginBrandingJson = null,
     string? DashboardThemeJson = null,
     string? AllowedLayoutsJson = null,
-    bool? AllowAdminThemeOverride = null,
-    string? AllowedAdminSettingsJson = null,
+    bool? AllowUserThemeOverride = null,
+    string? AllowedUserSettingsJson = null,
     string? DraftBrandingJson = null,
     string? LoginTextOverridesJson = null,
     string? CustomFeaturesJson = null,
@@ -53,7 +53,12 @@ public sealed record UpdateTenantSettingsCommand(
     int? PasswordHistoryCount = null,
     bool? CheckBreachedPasswords = null,
     Identity.Domain.Enums.TenantAuthenticationMode? AuthenticationMode = null,
-    bool? AllowOwnerBreakGlassLocalLogin = null
+    bool? AllowOwnerBreakGlassLocalLogin = null,
+    string? DefaultThemeMode = null,
+    string? DefaultLanguage = null,
+    bool? DefaultSidebarCollapsed = null,
+    bool? AllowUserPreferenceOverride = null,
+    string? AllowedUserPreferencePathsJson = null
 ) : ICommand, IInvalidatesCache, IIdempotentCommand, ISovereignSudoProtectedCommand
 {
     /// <inheritdoc />

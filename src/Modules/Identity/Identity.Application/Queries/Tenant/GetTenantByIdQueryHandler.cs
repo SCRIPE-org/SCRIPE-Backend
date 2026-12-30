@@ -91,7 +91,7 @@ public sealed class GetTenantByIdQueryHandler
 
         var tenant = await _tenantRepository.GetByIdAsync(
             id,
-            ["ParentTenant", "ChildTenants", "AdminRoles.Admin"],
+            ["ParentTenant", "ChildTenants", "UserRoles.User"],
             ct
         );
         if (tenant == null || tenant.IsDeleted)
@@ -116,14 +116,14 @@ public sealed class GetTenantByIdQueryHandler
             };
         }
 
-        // Enrich with primary admin email (first active admin)
-        var primaryAdminEmail = tenant
-            .AdminRoles.Where(ar => ar.Admin != null && !ar.Admin.IsDeleted)
-            .Select(ar => ar.Admin.Email)
+        // Enrich with primary user email (first active user)
+        var primaryUserEmail = tenant
+            .UserRoles.Where(ar => ar.User != null && !ar.User.IsDeleted)
+            .Select(ar => ar.User.Email)
             .FirstOrDefault();
-        if (!string.IsNullOrEmpty(primaryAdminEmail))
+        if (!string.IsNullOrEmpty(primaryUserEmail))
         {
-            response = response with { AdminEmail = primaryAdminEmail };
+            response = response with { UserEmail = primaryUserEmail };
         }
 
         return response;

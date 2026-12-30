@@ -8,7 +8,7 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public sealed partial class CrmTenantUserLookupReader
 {
-    private async Task AppendAdminCandidatesAsync(
+    private async Task AppendUserCandidatesAsync(
         Guid tenantId,
         string[] searchTokens,
         bool includeEmailInSearch,
@@ -18,19 +18,19 @@ public sealed partial class CrmTenantUserLookupReader
         CancellationToken ct
     )
     {
-        var adminQuery = _dbContext
-            .Admins.AsNoTracking()
+        var userQuery = _dbContext
+            .Users.AsNoTracking()
             .Where(a => a.TenantId != null && a.TenantId == tenantId && !a.IsDeleted && a.IsActive);
 
         foreach (var tok in searchTokens)
         {
             var token = tok;
-            adminQuery = adminQuery.Where(a =>
+            userQuery = userQuery.Where(a =>
                 (a.FirstName != null && a.FirstName.ToLower().Contains(token))
                 || (a.LastName != null && a.LastName.ToLower().Contains(token))
                 || a.Username.ToLower().Contains(token)
                 || (includeEmailInSearch && a.Email != null && a.Email.ToLower().Contains(token))
-                || a.AdminRoles.Any(ar =>
+                || a.UserRoles.Any(ar =>
                     !ar.IsDeleted
                     && (
                         ar.Role.NameEn.ToLower().Contains(token)
@@ -40,7 +40,7 @@ public sealed partial class CrmTenantUserLookupReader
             );
         }
 
-        var adminRows = await adminQuery
+        var userRows = await userQuery
             .OrderBy(a => a.FirstName)
             .ThenBy(a => a.LastName)
             .ThenBy(a => a.Username)
@@ -53,13 +53,13 @@ public sealed partial class CrmTenantUserLookupReader
                 a.Username,
                 a.Email,
                 PrimaryRole = a
-                    .AdminRoles.Where(ar => !ar.IsDeleted)
+                    .UserRoles.Where(ar => !ar.IsDeleted)
                     .Select(ar => ar.Role.NameEn)
                     .FirstOrDefault(),
             })
             .ToListAsync(ct);
 
-        foreach (var a in adminRows)
+        foreach (var a in userRows)
         {
             if (!seenIds.Add(a.Id))
                 continue;
@@ -89,14 +89,14 @@ public sealed partial class CrmTenantUserLookupReader
         CancellationToken ct
     )
     {
-        var userQuery = _dbContext
+        var customerAccountQuery = _dbContext
             .CustomerAccounts.AsNoTracking()
             .Where(u => u.TenantId == tenantId && !u.IsDeleted && u.IsActive);
 
         foreach (var tok in searchTokens)
         {
             var token = tok;
-            userQuery = userQuery.Where(u =>
+            customerAccountQuery = customerAccountQuery.Where(u =>
                 (u.FirstName != null && u.FirstName.ToLower().Contains(token))
                 || (u.LastName != null && u.LastName.ToLower().Contains(token))
                 || u.Username.ToLower().Contains(token)
@@ -104,7 +104,7 @@ public sealed partial class CrmTenantUserLookupReader
             );
         }
 
-        var userRows = await userQuery
+        var customerAccountRows = await customerAccountQuery
             .OrderBy(u => u.FirstName)
             .ThenBy(u => u.LastName)
             .ThenBy(u => u.Username)
@@ -119,7 +119,7 @@ public sealed partial class CrmTenantUserLookupReader
             })
             .ToListAsync(ct);
 
-        foreach (var u in userRows)
+        foreach (var u in customerAccountRows)
         {
             if (!seenIds.Add(u.Id))
                 continue;

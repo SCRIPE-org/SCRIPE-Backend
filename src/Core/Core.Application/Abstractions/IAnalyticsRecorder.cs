@@ -60,7 +60,7 @@ public sealed record RecordAnalyticsEvent
 /// (D-12, Wave 2B Slice 0) so every module can depend on it without a lateral
 /// module-to-module `ProjectReference` — the same pattern as <see cref="IFeatureChecker"/>.
 ///
-/// Unlike <see cref="ISiteReader"/>/<see cref="IPartyReader"/>/<see cref="IStaffReader"/>,
+/// Unlike <see cref="ISiteReader"/>/<see cref="IContactReader"/>/<see cref="IStaffReader"/>,
 /// a durable no-op fallback is acceptable here (D-25): a missed analytics event has no
 /// correctness or tenant-isolation consequence, unlike a missed identity/tenancy check.
 /// </summary>

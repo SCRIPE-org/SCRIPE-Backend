@@ -171,7 +171,7 @@ public sealed class ConfirmReservationCommandHandlerTests
             TenantId = tenantId ?? _tenantId,
             ResourceId = _resourceId,
             ReservationNumber = "RES-20260301-ABC123",
-            PayerPartyId = Guid.NewGuid(),
+            PayerContactId = Guid.NewGuid(),
             RequestedStartUtc = NowUtc.AddDays(1),
             RequestedEndUtc = NowUtc.AddDays(1).AddHours(1),
             Quantity = 1,
@@ -255,7 +255,14 @@ public sealed class ConfirmReservationCommandHandlerTests
                 Arg.Any<PriceSnapshotCaptureRequest>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new PriceSnapshotCaptureResult(snapshotId, WasIdempotentReplay: false));
+            .Returns(
+                new PriceSnapshotCaptureResult(
+                    snapshotId,
+                    WasIdempotentReplay: false,
+                    CurrencyCode: "EGP",
+                    GrandTotal: 450m
+                )
+            );
         _reservationRepository
             .TryBindPriceSnapshotAsync(_reservationId, snapshotId, Arg.Any<CancellationToken>())
             .Returns(1);
@@ -285,9 +292,13 @@ public sealed class ConfirmReservationCommandHandlerTests
         reservation
             .DomainEvents.Should()
             .Contain(e => e is ReservationCommercialSnapshotBoundEvent);
-        reservation
-            .DomainEvents.Should()
-            .Contain(e => e is ReservationCommercialCommitmentCreatedEvent);
+        var commitment = reservation
+            .DomainEvents.OfType<ReservationCommercialCommitmentCreatedEvent>()
+            .Should()
+            .ContainSingle()
+            .Subject;
+        commitment.CurrencyCode.Should().Be("EGP");
+        commitment.TotalAmount.Should().Be(450m);
     }
 
     [Fact]

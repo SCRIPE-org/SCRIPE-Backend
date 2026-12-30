@@ -9,10 +9,10 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Settings;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Auth;
 using Identity.Application.Commands.CustomerAccount;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.DTOs.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
@@ -28,20 +28,20 @@ namespace API.UnitTests.Security;
 
 /// <summary>
 /// Regression tests verifying controller + cookie/middleware parity for Pair B:
-/// <see cref="AdminsController.ChangePassword"/> rotated <see cref="TokenResponse"/> (<c>HIGH-07</c>),
-/// <see cref="CookieAuthMiddleware"/> interception across admin/user password-rotation routes,
+/// <see cref="UsersController.ChangePassword"/> rotated <see cref="TokenResponse"/> (<c>HIGH-07</c>),
+/// <see cref="CookieAuthMiddleware"/> interception across operational user and customer account password-rotation routes,
 /// <see cref="CustomerAccountAuthController"/> parity endpoints, and <c>Confirm2FA</c> <c>refreshRequired</c> signaling.
 /// </summary>
 public sealed class PasswordRotationAndCookieParityTests
 {
     [Fact]
-    public async Task AdminsController_ChangePassword_ShouldReturn200TokenResponse_WithCookieRefreshTokenFallback()
+    public async Task UsersController_ChangePassword_ShouldReturn200TokenResponse_WithCookieRefreshTokenFallback()
     {
         var sender = Substitute.For<ISender>();
-        ChangeAdminPasswordCommand? captured = null;
+        ChangeUserPasswordCommand? captured = null;
         sender
             .Send(
-                Arg.Do<ChangeAdminPasswordCommand>(c => captured = c),
+                Arg.Do<ChangeUserPasswordCommand>(c => captured = c),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
@@ -55,7 +55,7 @@ public sealed class PasswordRotationAndCookieParityTests
                 )
             );
 
-        var controller = new AdminsController(
+        var controller = new UsersController(
             sender,
             Substitute.For<IStreamSender>(),
             Substitute.For<IIdEncryptionService>(),
@@ -84,7 +84,7 @@ public sealed class PasswordRotationAndCookieParityTests
     }
 
     [Theory]
-    [InlineData("/api/v1/admins/enc-123/change-password")]
+    [InlineData("/api/v1/users/enc-123/change-password")]
     [InlineData("/api/v1/auth/customer-account/change-password")]
     [InlineData("/api/v1/auth/customer-account/force-change-password")]
     public async Task CookieAuthMiddleware_ShouldInjectCookieAndRotateHttpOnlyCookie_OnPasswordRotationRoutes(
@@ -143,7 +143,7 @@ public sealed class PasswordRotationAndCookieParityTests
     }
 
     [Fact]
-    public async Task CustomerAccountAuthController_And_AdminAuthController_ShouldExposeLogoutChangeAndConfirmRefreshParity()
+    public async Task CustomerAccountAuthController_And_UserAuthController_ShouldExposeLogoutChangeAndConfirmRefreshParity()
     {
         var logoutMethod = typeof(CustomerAccountAuthController).GetMethod(
             nameof(CustomerAccountAuthController.Logout)
@@ -181,7 +181,7 @@ public sealed class PasswordRotationAndCookieParityTests
         var claims = new ClaimsPrincipal(
             new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId.ToString())], "Test")
         );
-        var userCtrl = new CustomerAccountAuthController(mediator)
+        var customerAccountCtrl = new CustomerAccountAuthController(mediator)
         {
             ControllerContext = new ControllerContext
             {
@@ -189,36 +189,36 @@ public sealed class PasswordRotationAndCookieParityTests
             },
         };
 
-        var userConfirm = Assert.IsType<OkObjectResult>(
-            await userCtrl.Confirm2FA(new Confirm2FARequest("123456"))
+        var customerAccountConfirm = Assert.IsType<OkObjectResult>(
+            await customerAccountCtrl.Confirm2FA(new Confirm2FARequest("123456"))
         );
-        JsonSerializer.Serialize(userConfirm.Value).Should().Contain("\"refreshRequired\":true");
+        JsonSerializer.Serialize(customerAccountConfirm.Value).Should().Contain("\"refreshRequired\":true");
 
         var userForce = Assert.IsType<OkObjectResult>(
-            await userCtrl.ForceChangePassword(
+            await customerAccountCtrl.ForceChangePassword(
                 new ForceChangePasswordRequest("NewPass!9", "NewPass!9")
             )
         );
         Assert.IsType<TokenResponse>(userForce.Value).RequireMfaEnrollment.Should().BeTrue();
 
-        var adminCtrl = new AdminAuthController(mediator)
+        var userCtrl = new UserAuthController(mediator)
         {
             ControllerContext = new ControllerContext
             {
                 HttpContext = new DefaultHttpContext { User = claims },
             },
         };
-        var adminConfirm = Assert.IsType<OkObjectResult>(
-            await adminCtrl.Confirm2FA(new Confirm2FARequest("123456"))
+        var userConfirm = Assert.IsType<OkObjectResult>(
+            await userCtrl.Confirm2FA(new Confirm2FARequest("123456"))
         );
-        JsonSerializer.Serialize(adminConfirm.Value).Should().Contain("\"refreshRequired\":true");
+        JsonSerializer.Serialize(userConfirm.Value).Should().Contain("\"refreshRequired\":true");
     }
 
     [Theory]
     [InlineData("/api/v1/auth/customer-account/change-password")]
     [InlineData("/api/v1/auth/customer-account/force-change-password")]
-    [InlineData("/api/v1/admins/enc-1/change-password")]
-    public async Task MustChangePasswordMiddleware_ShouldPermitUserAndAdminPasswordRotationPaths(
+    [InlineData("/api/v1/users/enc-1/change-password")]
+    public async Task MustChangePasswordMiddleware_ShouldPermitUserAndUserPasswordRotationPaths(
         string path
     )
     {
@@ -240,18 +240,18 @@ public sealed class PasswordRotationAndCookieParityTests
     }
 
     [Fact]
-    public async Task CustomerAccountAuthController_And_AdminsController_ShouldUseConfiguredBrandingCookieNames()
+    public async Task CustomerAccountAuthController_And_UsersController_ShouldUseConfiguredBrandingCookieNames()
     {
         var sender = Substitute.For<ISender>();
         RevokeRefreshTokenCommand? revoked = null;
-        ChangeCustomerAccountPasswordCommand? userChange = null;
-        ChangeAdminPasswordCommand? adminChange = null;
+        ChangeCustomerAccountPasswordCommand? customerAccountChange = null;
+        ChangeUserPasswordCommand? userChange = null;
         sender
             .Send(Arg.Do<RevokeRefreshTokenCommand>(c => revoked = c), Arg.Any<CancellationToken>())
             .Returns(Result.Success(true));
         sender
             .Send(
-                Arg.Do<ChangeCustomerAccountPasswordCommand>(c => userChange = c),
+                Arg.Do<ChangeCustomerAccountPasswordCommand>(c => customerAccountChange = c),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
@@ -259,7 +259,7 @@ public sealed class PasswordRotationAndCookieParityTests
             );
         sender
             .Send(
-                Arg.Do<ChangeAdminPasswordCommand>(c => adminChange = c),
+                Arg.Do<ChangeUserPasswordCommand>(c => userChange = c),
                 Arg.Any<CancellationToken>()
             )
             .Returns(
@@ -269,7 +269,7 @@ public sealed class PasswordRotationAndCookieParityTests
         var branding = Microsoft.Extensions.Options.Options.Create(
             new BrandingSettings { CookiePrefix = "scripe" }
         );
-        var userCtrl = new CustomerAccountAuthController(sender, branding)
+        var customerAccountCtrl = new CustomerAccountAuthController(sender, branding)
         {
             ControllerContext = new ControllerContext
             {
@@ -280,19 +280,19 @@ public sealed class PasswordRotationAndCookieParityTests
             },
         };
 
-        var logoutResult = await userCtrl.Logout();
+        var logoutResult = await customerAccountCtrl.Logout();
         Assert.IsType<NoContentResult>(logoutResult);
         revoked!.RefreshToken.Should().Be("custom-user-rt");
-        var cleared = userCtrl.HttpContext.Response.Headers.SetCookie.ToString();
+        var cleared = customerAccountCtrl.HttpContext.Response.Headers.SetCookie.ToString();
         cleared.Should().Contain("scripe_refresh_token=;");
         cleared.Should().Contain("scripe.oidc.session=;");
 
-        await userCtrl.ChangePassword(
+        await customerAccountCtrl.ChangePassword(
             new CustomerAccountChangePasswordRequest("Old!1", "New!2", "New!2")
         );
-        userChange!.RefreshToken.Should().Be("custom-user-rt");
+        customerAccountChange!.RefreshToken.Should().Be("custom-user-rt");
 
-        var adminsCtrl = new AdminsController(
+        var usersCtrl = new UsersController(
             sender,
             Substitute.For<IStreamSender>(),
             Substitute.For<IIdEncryptionService>(),
@@ -304,13 +304,13 @@ public sealed class PasswordRotationAndCookieParityTests
             {
                 HttpContext = new DefaultHttpContext
                 {
-                    Request = { Headers = { Cookie = "scripe_refresh_token=custom-admin-rt" } },
+                    Request = { Headers = { Cookie = "scripe_refresh_token=custom-user-rt" } },
                 },
             },
         };
 
-        await adminsCtrl.ChangePassword("enc-id", new ChangePasswordRequest("Old!1", "New!2"));
-        adminChange!.RefreshToken.Should().Be("custom-admin-rt");
+        await usersCtrl.ChangePassword("enc-id", new ChangePasswordRequest("Old!1", "New!2"));
+        userChange!.RefreshToken.Should().Be("custom-user-rt");
     }
 
     [Fact]
@@ -331,11 +331,11 @@ public sealed class PasswordRotationAndCookieParityTests
         {
             Request = { Headers = { Cookie = "scripe_refresh_token=rt-app" } },
         };
-        var userCtrl = new CustomerAccountAuthController(sender, branding, fedOpts)
+        var customerAccountCtrl = new CustomerAccountAuthController(sender, branding, fedOpts)
         {
             ControllerContext = new ControllerContext { HttpContext = appLogoutCtx },
         };
-        await userCtrl.Logout(new LogoutRequest("rt-app", "app"));
+        await customerAccountCtrl.Logout(new LogoutRequest("rt-app", "app"));
         var appCookies = appLogoutCtx.Response.Headers.SetCookie.ToString();
         appCookies.Should().Contain("scripe_refresh_token=;");
         appCookies.Should().NotContain("scripe.oidc.session=;");
@@ -344,14 +344,14 @@ public sealed class PasswordRotationAndCookieParityTests
         {
             Request = { QueryString = new QueryString("?logoutScope=central") },
         };
-        userCtrl.ControllerContext = new ControllerContext { HttpContext = centralLogoutCtx };
-        await userCtrl.Logout(null);
+        customerAccountCtrl.ControllerContext = new ControllerContext { HttpContext = centralLogoutCtx };
+        await customerAccountCtrl.Logout(null);
         centralLogoutCtx
             .Response.Headers.SetCookie.ToString()
             .Should()
             .Contain("scripe.oidc.session=;");
 
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
         var policySvc =
             Substitute.For<global::Identity.Application.Abstractions.ISecurityPolicyService>();
@@ -367,13 +367,13 @@ public sealed class PasswordRotationAndCookieParityTests
                     new(10, 10, 3, 15, 5, 60)
                 )
             );
-        var adminRepo = Substitute.For<global::Identity.Domain.Interfaces.IAdminRepository>();
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
+        var userRepo = Substitute.For<global::Identity.Domain.Interfaces.IUserRepository>();
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
-                new global::Identity.Domain.Entities.Admin
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     IsActive = true,
                     IsAccountActivated = true,
                     IsTwoFactorEnabled = false,
@@ -382,7 +382,7 @@ public sealed class PasswordRotationAndCookieParityTests
 
         var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
         services.AddSingleton(policySvc);
-        services.AddSingleton(adminRepo);
+        services.AddSingleton(userRepo);
         using var sp = services.BuildServiceProvider();
 
         var mfaMw = new RequireMfaEnrollmentMiddleware(_ => Task.CompletedTask);
@@ -392,7 +392,7 @@ public sealed class PasswordRotationAndCookieParityTests
             Request = { Method = HttpMethods.Get, Path = "/api/v1/crm/leads" },
             User = new ClaimsPrincipal(
                 new ClaimsIdentity(
-                    [new Claim(ClaimTypes.NameIdentifier, adminId.ToString())],
+                    [new Claim(ClaimTypes.NameIdentifier, userId.ToString())],
                     "Test"
                 )
             ),

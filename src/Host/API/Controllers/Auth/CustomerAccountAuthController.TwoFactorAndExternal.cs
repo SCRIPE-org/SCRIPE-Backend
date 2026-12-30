@@ -34,8 +34,8 @@ public sealed partial class CustomerAccountAuthController
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Enable2FA()
     {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
+        var customerAccountId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(customerAccountId) || !Guid.TryParse(customerAccountId, out var id))
             return this.UnauthorizedError("Unauthorized", ErrorCodes.NotAuthenticated);
 
         var command = new EnableCustomerAccount2FACommand(id);
@@ -55,8 +55,8 @@ public sealed partial class CustomerAccountAuthController
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Confirm2FA([FromBody] Confirm2FARequest request)
     {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
+        var customerAccountId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(customerAccountId) || !Guid.TryParse(customerAccountId, out var id))
             return this.UnauthorizedError("Unauthorized", ErrorCodes.NotAuthenticated);
 
         var command = new ConfirmCustomerAccount2FACommand(id, request.Code);
@@ -89,7 +89,8 @@ public sealed partial class CustomerAccountAuthController
             request.TwoFactorPendingToken,
             request.StaySignedIn,
             request.ReturnOrigin,
-            request.ReturnPath
+            request.ReturnPath,
+            RequestOrigin: Request?.Headers.Origin.FirstOrDefault()
         );
 
         var result = await _mediator.Send(command);
@@ -114,8 +115,8 @@ public sealed partial class CustomerAccountAuthController
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Disable2FA([FromBody] Disable2FARequest request)
     {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
+        var customerAccountId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(customerAccountId) || !Guid.TryParse(customerAccountId, out var id))
             return this.UnauthorizedError("Unauthorized", ErrorCodes.NotAuthenticated);
 
         var command = new DisableCustomerAccount2FACommand(
@@ -144,8 +145,8 @@ public sealed partial class CustomerAccountAuthController
     [ProducesResponseType(typeof(IReadOnlyList<ExternalLoginItemDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetExternalLogins(CancellationToken ct = default)
     {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
+        var customerAccountId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(customerAccountId) || !Guid.TryParse(customerAccountId, out var id))
             return Unauthorized();
 
         var result = await _mediator.Send(new GetCustomerAccountExternalLoginsQuery(id), ct);
@@ -184,8 +185,8 @@ public sealed partial class CustomerAccountAuthController
         CancellationToken ct = default
     )
     {
-        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(userId) || !Guid.TryParse(userId, out var id))
+        var customerAccountId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(customerAccountId) || !Guid.TryParse(customerAccountId, out var id))
             return Unauthorized();
 
         var result = await _mediator.Send(

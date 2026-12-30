@@ -8,7 +8,7 @@ public sealed record LandingResolutionCandidateTraceDto(
     string RoleName,
     int Priority,
     bool IsTenantScoped,
-    bool IsTenantSuperAdmin,
+    bool IsTenantSuperUser,
     string? DefaultLandingTarget,
     bool IsLandingEnforced,
     string Outcome,

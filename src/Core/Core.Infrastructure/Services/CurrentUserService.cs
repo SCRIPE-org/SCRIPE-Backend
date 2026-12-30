@@ -11,13 +11,13 @@ namespace Core.Infrastructure.Services;
 
 /// <summary>
 /// Implementation of ICurrentUser using HttpContext.
-/// Identity claims (id, username, admin, tenantId, hierarchy_path) come from JWT.
+/// Identity claims (id, username, user, tenantId, hierarchy_path) come from JWT.
 /// Authorization data (roles, permissions, restricted fields, scopes) come from server-side cache.
 /// </summary>
 public class CurrentUserService : ICurrentUser
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ITenantHierarchyService? _tenantHierarchyService;
     private readonly IServiceProvider? _serviceProvider;
 
@@ -25,7 +25,7 @@ public class CurrentUserService : ICurrentUser
         IHttpContextAccessor httpContextAccessor,
         ILogger<CurrentUserService> logger,
         IIdEncryptionService idEncryptionService,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         IServiceProvider serviceProvider
     )
     {
@@ -38,7 +38,7 @@ public class CurrentUserService : ICurrentUser
         IHttpContextAccessor httpContextAccessor,
         ILogger<CurrentUserService> logger,
         IIdEncryptionService idEncryptionService,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         ITenantHierarchyService? tenantHierarchyService = null
     )
     {
@@ -132,7 +132,7 @@ public class CurrentUserService : ICurrentUser
         }
     }
 
-    public Guid? ImpersonatorAdminId
+    public Guid? ImpersonatorUserId
     {
         get
         {
@@ -143,14 +143,15 @@ public class CurrentUserService : ICurrentUser
         }
     }
 
-    public bool IsImpersonating => ImpersonatorAdminId.HasValue;
+    public bool IsImpersonating => ImpersonatorUserId.HasValue;
 
     public string? Username => Ambient?.Username ?? User?.FindFirst(ClaimTypes.Name)?.Value;
 
     public bool IsAuthenticated =>
         Ambient is not null || (User?.Identity?.IsAuthenticated ?? false);
 
-    public bool IsAdmin => Ambient?.IsAdmin ?? (User?.FindFirst("admin")?.Value == "true");
+    public bool IsOperationalUser =>
+        Ambient?.IsOperationalUser ?? AccountPrincipalTypes.HasOperationalUserOrApiKeyClaim(User);
 
     private Guid? _claimTenantId
     {
@@ -241,10 +242,11 @@ public class CurrentUserService : ICurrentUser
             StringComparison.Ordinal
         );
 
-    public bool IsSuperAdmin =>
-        !IsMembershipContext
+    public bool IsSuperUser =>
+        IsOperationalUser
+        && !IsMembershipContext
         && !IsApiKeyAuthenticated
-        && (HasRole("SUPER_ADMIN") || HasRole("SYSTEM_SUPER_ADMIN"));
+        && (HasRole("SUPER_USER") || HasRole("SYSTEM_SUPER_USER"));
 
     public bool IsMembershipContext =>
         Ambient?.IsMembershipContext
@@ -261,11 +263,11 @@ public class CurrentUserService : ICurrentUser
         );
 
     /// <summary>
-    /// The ONE system protected admin who bypasses everything.
-    /// Computed from: admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null.
+    /// The ONE system protected user who bypasses everything.
+    /// Computed from: user.IsProtected && user.IsSuperUser && user.TenantId == null.
     /// Loaded from server-side cache — NOT from JWT claims.
     /// </summary>
-    public bool IsSystemProtectedAdmin
+    public bool IsSystemProtectedUser
     {
         get
         {
@@ -273,9 +275,9 @@ public class CurrentUserService : ICurrentUser
                 return false;
 
             if (Ambient is { } ambient)
-                return ambient.IsSystemProtectedAdmin;
+                return ambient.IsSystemProtectedUser;
 
-            if (IsPersonalAccessToken || IsApiKeyAuthenticated)
+            if (!IsOperationalUser || IsPersonalAccessToken || IsApiKeyAuthenticated)
                 return false;
 
             if (!Id.HasValue)
@@ -283,7 +285,7 @@ public class CurrentUserService : ICurrentUser
             if (_cachedIsSystemProtected.HasValue)
                 return _cachedIsSystemProtected.Value;
 
-            if (_permissionCache.TryGetCachedIsSystemProtectedAdmin(Id.Value, out var isProtected))
+            if (_permissionCache.TryGetCachedIsSystemProtectedUser(Id.Value, out var isProtected))
             {
                 _cachedIsSystemProtected = isProtected;
                 return isProtected;
@@ -301,7 +303,7 @@ public class CurrentUserService : ICurrentUser
             {
                 var ambientPermissions = GetAmbientPermissions(ambient);
                 return
-                    ambient.IsSystemProtectedAdmin
+                    ambient.IsSystemProtectedUser
                     || ambient.IsMembershipContext
                     || (
                         ambient.ContextTenantId.HasValue
@@ -312,6 +314,9 @@ public class CurrentUserService : ICurrentUser
                     ? ambient.ContextTenantId
                     : null;
             }
+
+            if (!IsOperationalUser)
+                return null;
 
             var context = _httpContextAccessor.HttpContext;
             if (
@@ -355,7 +360,7 @@ public class CurrentUserService : ICurrentUser
                     )
                 )
                 {
-                    return IsSystemProtectedAdmin || HasHomePermissionInternal("tenants.drill_down")
+                    return IsSystemProtectedUser || HasHomePermissionInternal("tenants.drill_down")
                         ? tenantId
                         : null;
                 }
@@ -365,7 +370,7 @@ public class CurrentUserService : ICurrentUser
 
             // Fallback when unit tests populate ValidatedTenantId directly in HttpContext.Items.
             return
-                IsSystemProtectedAdmin
+                IsSystemProtectedUser
                 || HasHomePermissionInternal("tenants.drill_down")
                 || HasHomePermissionInternal("identity_context.switch")
                 ? tenantId
@@ -386,7 +391,7 @@ public class CurrentUserService : ICurrentUser
                 return _cachedRoles;
             }
 
-            if (!Id.HasValue)
+            if (!IsOperationalUser || !Id.HasValue)
                 return [];
 
             if (
@@ -420,7 +425,7 @@ public class CurrentUserService : ICurrentUser
             if (Ambient is { } ambient)
                 return GetAmbientPermissions(ambient);
 
-            if (!Id.HasValue)
+            if (!IsOperationalUser || !Id.HasValue)
                 return [];
 
             if (IsPersonalAccessToken)
@@ -469,14 +474,14 @@ public class CurrentUserService : ICurrentUser
     }
 
     public bool HasPermission(string permission) =>
-        IsSystemProtectedAdmin || HasPermissionInternal(permission);
+        IsSystemProtectedUser || HasPermissionInternal(permission);
 
     private bool HasPermissionInternal(string permission)
     {
         if (Ambient is { } ambient)
             return GetAmbientPermissions(ambient).Contains(permission);
 
-        if (!Id.HasValue)
+        if (!IsOperationalUser || !Id.HasValue)
             return false;
 
         if (IsPersonalAccessToken)
@@ -517,7 +522,7 @@ public class CurrentUserService : ICurrentUser
         if (Ambient is { } ambient)
             return GetAmbientPermissions(ambient).Contains(permission);
 
-        if (!Id.HasValue)
+        if (!IsOperationalUser || !Id.HasValue)
             return false;
         if (IsPersonalAccessToken)
         {
@@ -581,11 +586,11 @@ public class CurrentUserService : ICurrentUser
         if (!HasPermission(permission))
             return false;
 
-        // System protected admin has access to all tenants
-        if (IsSystemProtectedAdmin)
+        // System protected user has access to all tenants
+        if (IsSystemProtectedUser)
             return true;
 
-        // System-level resources (null tenant) - only system protected admin (handled above)
+        // System-level resources (null tenant) - only system protected user (handled above)
         if (!targetTenantId.HasValue)
             return false;
 
@@ -595,21 +600,21 @@ public class CurrentUserService : ICurrentUser
 
     public bool CanAccessTenant(Guid? targetTenantId)
     {
-        // Null target means system-level - only system protected admin
+        // Null target means system-level - only system protected user
         if (!targetTenantId.HasValue)
-            return IsSystemProtectedAdmin;
+            return IsSystemProtectedUser;
 
-        // The system protected admin can access every tenant. Keep this aligned
+        // The system protected user can access every tenant. Keep this aligned
         // with HasPermissionForTenant and DataScopeService, which already grant
         // this principal cross-tenant access.
-        if (IsSystemProtectedAdmin)
+        if (IsSystemProtectedUser)
             return true;
 
-        // If user has no tenant (and not system protected admin), deny access
-        if (!TenantId.HasValue && !IsSystemProtectedAdmin)
+        // If user has no tenant (and not system protected user), deny access
+        if (!TenantId.HasValue && !IsSystemProtectedUser)
             return false;
 
-        // If context tenant is set (system admin operating in a tenant), use that
+        // If context tenant is set (system user operating in a tenant), use that
         var effectiveTenant = ContextTenantId ?? TenantId;
 
         // Exact tenant match
@@ -676,6 +681,9 @@ public class CurrentUserService : ICurrentUser
                 return _cachedRestrictedFields;
             }
 
+            if (!IsOperationalUser)
+                return new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+
             if (
                 _httpContextAccessor.HttpContext?.Items.TryGetValue(
                     TenantContextRequestItemKeys.ValidatedContextMode,
@@ -711,7 +719,10 @@ public class CurrentUserService : ICurrentUser
             try
             {
                 _cachedRestrictedFields ??= _permissionCache
-                    .GetRestrictedFieldsAsync(Id.Value)
+                    .GetRestrictedFieldsAsync(
+                        Id.Value,
+                        _httpContextAccessor.HttpContext?.RequestAborted ?? default
+                    )
                     .GetAwaiter()
                     .GetResult();
                 return _cachedRestrictedFields;
@@ -743,6 +754,9 @@ public class CurrentUserService : ICurrentUser
                     : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 return _cachedPermissionScopes;
             }
+
+            if (!IsOperationalUser)
+                return new Dictionary<string, string>();
 
             if (
                 _httpContextAccessor.HttpContext?.Items.TryGetValue(
@@ -808,6 +822,10 @@ public class CurrentUserService : ICurrentUser
                     )
                     : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 resolved = _cachedPermissionRecordScopes;
+            }
+            else if (!IsOperationalUser)
+            {
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             }
             else if (IsMembershipContext)
             {
@@ -880,6 +898,10 @@ public class CurrentUserService : ICurrentUser
                     ? ambient.BoundGrants.ToArray()
                     : Array.Empty<BoundGrant>();
                 resolved = _cachedBoundGrants;
+            }
+            else if (!IsOperationalUser)
+            {
+                return Array.Empty<BoundGrant>();
             }
             else if (IsMembershipContext)
             {

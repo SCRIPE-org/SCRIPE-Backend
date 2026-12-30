@@ -29,14 +29,14 @@ internal static class CrmAccountFlsHelper
         var maskNameEn = ContainsAny(
             restrictedFields,
             "organizationNameEn",
-            "partyLegalNameEn",
+            "contactLegalNameEn",
             "legalNameEn",
             "nameEn"
         );
         var maskNameAr = ContainsAny(
             restrictedFields,
             "organizationNameAr",
-            "partyLegalNameAr",
+            "contactLegalNameAr",
             "legalNameAr",
             "nameAr"
         );
@@ -88,10 +88,10 @@ internal static class CrmAccountFlsHelper
 
         return dto with
         {
-            PartyLegalNameEn = flags.MaskNameEn
+            ContactLegalNameEn = flags.MaskNameEn
                 ? BuildMaskedAccountLabel(accountId)
-                : dto.PartyLegalNameEn,
-            PartyLegalNameAr = flags.MaskNameAr ? null : dto.PartyLegalNameAr,
+                : dto.ContactLegalNameEn,
+            ContactLegalNameAr = flags.MaskNameAr ? null : dto.ContactLegalNameAr,
             CommercialTierCode = flags.MaskTier ? null : dto.CommercialTierCode,
             PreferredCurrencyCode = flags.MaskCurrency ? null : dto.PreferredCurrencyCode,
             OwnerUserId = flags.MaskOwnerUser ? null : dto.OwnerUserId,
@@ -101,8 +101,8 @@ internal static class CrmAccountFlsHelper
     }
 
     internal static CrmAccount360Dto BuildAccount360Dto(
-        CrmAccountPartyRef account,
-        CrmPartyMaskedSummaryDto? partySummary,
+        CrmAccountContactRef account,
+        CrmContactMaskedSummaryDto? contactSummary,
         IIdEncryptionService idEncryption,
         IReadOnlySet<string>? restrictedFields,
         IReadOnlyList<CrmAccountContactItemDto> contacts,
@@ -112,14 +112,14 @@ internal static class CrmAccountFlsHelper
         var flags = ResolveFlags(restrictedFields);
         var legalNameEn = flags.MaskNameEn
             ? BuildMaskedAccountLabel(account.Id)
-            : partySummary?.LegalNameEn ?? BuildMaskedAccountLabel(account.Id);
+            : contactSummary?.LegalNameEn ?? BuildMaskedAccountLabel(account.Id);
 
         return new CrmAccount360Dto(
             Id: idEncryption.Encrypt(account.Id),
-            PartyId: idEncryption.Encrypt(account.PartyId),
-            PartyTypeSnapshot: account.PartyTypeSnapshot,
-            PartyLegalNameEn: legalNameEn,
-            PartyLegalNameAr: flags.MaskNameAr ? null : partySummary?.LegalNameAr,
+            CanonicalContactId: idEncryption.Encrypt(account.CanonicalContactId),
+            ContactTypeSnapshot: account.ContactTypeSnapshot,
+            ContactLegalNameEn: legalNameEn,
+            ContactLegalNameAr: flags.MaskNameAr ? null : contactSummary?.LegalNameAr,
             CommercialTierCode: flags.MaskTier ? null : account.CommercialTierCode,
             PreferredCurrencyCode: flags.MaskCurrency
                 ? null
@@ -158,9 +158,9 @@ internal static class CrmAccountFlsHelper
     {
         return sortBy?.Trim().ToLowerInvariant() switch
         {
-            "partylegalnameen" or "legalnameen" or "organizationnameen" when flags.MaskNameEn =>
+            "contactlegalnameen" or "legalnameen" or "organizationnameen" when flags.MaskNameEn =>
                 null,
-            "partylegalnamear" or "legalnamear" or "organizationnamear" when flags.MaskNameAr =>
+            "contactlegalnamear" or "legalnamear" or "organizationnamear" when flags.MaskNameAr =>
                 null,
             "commercialtiercode" or "tiercode" or "tier" when flags.MaskTier => null,
             "preferredcurrencycode" or "currencycode" or "currency" when flags.MaskCurrency => null,

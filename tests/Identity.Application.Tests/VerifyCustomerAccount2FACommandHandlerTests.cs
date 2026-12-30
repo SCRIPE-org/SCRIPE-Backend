@@ -15,11 +15,11 @@ namespace Identity.Application.Tests;
 /// <summary>
 /// Security regression tests for <see cref="VerifyCustomerAccount2FACommandHandler"/> and
 /// <see cref="VerifyCustomerAccount2FACommandValidator"/> covering SEC-05 (lockout/suspension/active gates and
-/// failed password/TOTP attempt counting) and SEC-01 passwordless user pending-ticket redemption.
+/// failed password/TOTP attempt counting) and SEC-01 passwordless customer account pending-ticket redemption.
 /// </summary>
 public sealed class VerifyCustomerAccount2FACommandHandlerTests
 {
-    private readonly ICustomerAccountRepository _userRepo =
+    private readonly ICustomerAccountRepository _customerAccountRepo =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IRefreshTokenRepository _refreshTokenRepo =
         Substitute.For<IRefreshTokenRepository>();
@@ -44,40 +44,40 @@ public sealed class VerifyCustomerAccount2FACommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldRejectLockedOutInactiveAndSuspendedUsers_BeforeCheckingCredentials()
+    public async Task Handle_ShouldRejectLockedOutInactiveAndSuspendedCustomerAccounts_BeforeCheckingCredentials()
     {
-        var user = Create2FaUser();
-        user.LockoutEnd = DateTime.UtcNow.AddMinutes(10);
-        _userRepo
-            .GetByUsernameOrEmailAsync(user.Username, Arg.Any<CancellationToken>())
-            .Returns(user);
+        var customerAccount = Create2FaCustomerAccount();
+        customerAccount.LockoutEnd = DateTime.UtcNow.AddMinutes(10);
+        _customerAccountRepo
+            .GetByUsernameOrEmailAsync(customerAccount.Username, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
 
         var lockedResult = await CreateSut()
             .Handle(
-                new VerifyCustomerAccount2FACommand(user.Username, "pw", "123456"),
+                new VerifyCustomerAccount2FACommand(customerAccount.Username, "pw", "123456"),
                 CancellationToken.None
             );
         lockedResult.IsSuccess.Should().BeFalse();
         lockedResult.Error.Code.Should().Be(ErrorCodes.AccountLocked);
         _passwordHasher.DidNotReceiveWithAnyArgs().Verify(default!, default!);
 
-        // Inactive user
-        user.LockoutEnd = null;
-        user.IsActive = false;
+        // Inactive customer account
+        customerAccount.LockoutEnd = null;
+        customerAccount.IsActive = false;
         var inactiveResult = await CreateSut()
             .Handle(
-                new VerifyCustomerAccount2FACommand(user.Username, "pw", "123456"),
+                new VerifyCustomerAccount2FACommand(customerAccount.Username, "pw", "123456"),
                 CancellationToken.None
             );
         inactiveResult.IsSuccess.Should().BeFalse();
         inactiveResult.Error.Code.Should().Be(ErrorCodes.AccountDeactivated);
 
         // Suspended tenant
-        user.IsActive = true;
-        user.Tenant.Suspend("Suspended");
+        customerAccount.IsActive = true;
+        customerAccount.Tenant.Suspend("Suspended");
         var suspendedResult = await CreateSut()
             .Handle(
-                new VerifyCustomerAccount2FACommand(user.Username, "pw", "123456"),
+                new VerifyCustomerAccount2FACommand(customerAccount.Username, "pw", "123456"),
                 CancellationToken.None
             );
         suspendedResult.IsSuccess.Should().BeFalse();
@@ -87,52 +87,52 @@ public sealed class VerifyCustomerAccount2FACommandHandlerTests
     [Fact]
     public async Task Handle_ShouldCountFailedPasswordAndTotpAttempts_AndApplyLockout()
     {
-        var user = Create2FaUser();
-        user.FailedLoginAttempts = 2; // MaxFailedAttempts = 3 in test options
-        _userRepo
-            .GetByUsernameOrEmailAsync(user.Username, Arg.Any<CancellationToken>())
-            .Returns(user);
-        _passwordHasher.Verify("wrong-pw", user.PasswordHash).Returns(false);
+        var customerAccount = Create2FaCustomerAccount();
+        customerAccount.FailedLoginAttempts = 2; // MaxFailedAttempts = 3 in test options
+        _customerAccountRepo
+            .GetByUsernameOrEmailAsync(customerAccount.Username, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
+        _passwordHasher.Verify("wrong-pw", customerAccount.PasswordHash).Returns(false);
 
         var badPwResult = await CreateSut(maxFailedAttempts: 3)
             .Handle(
-                new VerifyCustomerAccount2FACommand(user.Username, "wrong-pw", "123456"),
+                new VerifyCustomerAccount2FACommand(customerAccount.Username, "wrong-pw", "123456"),
                 CancellationToken.None
             );
 
         badPwResult.IsSuccess.Should().BeFalse();
         badPwResult.Error.Code.Should().Be(ErrorCodes.InvalidCredentials);
-        user.FailedLoginAttempts.Should().Be(3);
-        user.LockoutEnd.Should().NotBeNull();
-        user.LockoutEnd!.Value.Should().BeAfter(DateTime.UtcNow);
+        customerAccount.FailedLoginAttempts.Should().Be(3);
+        customerAccount.LockoutEnd.Should().NotBeNull();
+        customerAccount.LockoutEnd!.Value.Should().BeAfter(DateTime.UtcNow);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
 
         // Reset and verify bad TOTP also increments & locks out
-        user.FailedLoginAttempts = 2;
-        user.LockoutEnd = null;
-        _passwordHasher.Verify("good-pw", user.PasswordHash).Returns(true);
-        _tfaService.VerifyCode(user.TwoFactorSecret!, "000000").Returns(false);
+        customerAccount.FailedLoginAttempts = 2;
+        customerAccount.LockoutEnd = null;
+        _passwordHasher.Verify("good-pw", customerAccount.PasswordHash).Returns(true);
+        _tfaService.VerifyCode(customerAccount.TwoFactorSecret!, "000000").Returns(false);
 
         var badTotpResult = await CreateSut(maxFailedAttempts: 3)
             .Handle(
-                new VerifyCustomerAccount2FACommand(user.Username, "good-pw", "000000"),
+                new VerifyCustomerAccount2FACommand(customerAccount.Username, "good-pw", "000000"),
                 CancellationToken.None
             );
 
         badTotpResult.IsSuccess.Should().BeFalse();
         badTotpResult.Error.Code.Should().Be(ErrorCodes.TwoFactorInvalidCode);
-        user.FailedLoginAttempts.Should().Be(3);
-        user.LockoutEnd.Should().NotBeNull();
+        customerAccount.FailedLoginAttempts.Should().Be(3);
+        customerAccount.LockoutEnd.Should().NotBeNull();
     }
 
     [Fact]
-    public async Task Handle_PendingTicket_ShouldRejectAdminTicketAndRedeemUserTicketOnce()
+    public async Task Handle_PendingTicket_ShouldRejectUserTicketAndRedeemCustomerAccountTicketOnce()
     {
-        var user = Create2FaUser();
+        var customerAccount = Create2FaCustomerAccount();
 
-        // 1. Admin ticket MUST be rejected by user redemption path
+        // 1. The customer account flow must reject operational user tickets
         _pendingTickets
-            .PeekAsync("admin-ticket", Arg.Any<CancellationToken>())
+            .PeekAsync("operationalUser-ticket", Arg.Any<CancellationToken>())
             .Returns(
                 new TwoFactorPendingTicket(
                     Guid.NewGuid(),
@@ -149,7 +149,7 @@ public sealed class VerifyCustomerAccount2FACommandHandlerTests
                     "",
                     null,
                     "123456",
-                    TwoFactorPendingToken: "admin-ticket"
+                    TwoFactorPendingToken: "operationalUser-ticket"
                 ),
                 CancellationToken.None
             );
@@ -170,19 +170,19 @@ public sealed class VerifyCustomerAccount2FACommandHandlerTests
         mixed.IsSuccess.Should().BeFalse();
         mixed.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
 
-        // 3. Valid user ticket + wrong TOTP records failure on both user and ticket
+        // 3. Valid customer account ticket + wrong TOTP records failure on both account and ticket
         var ticket = new TwoFactorPendingTicket(
             Guid.Empty,
             "user:external:google",
             false,
             0,
-            CustomerAccountId: user.Id
+            CustomerAccountId: customerAccount.Id
         );
         _pendingTickets.PeekAsync("user-ticket", Arg.Any<CancellationToken>()).Returns(ticket);
-        _userRepo
-            .GetByIdTrackedWithTenantAsync(user.Id, Arg.Any<CancellationToken>())
-            .Returns(user);
-        _tfaService.VerifyCode(user.TwoFactorSecret!, "999999").Returns(false);
+        _customerAccountRepo
+            .GetByIdTrackedWithTenantAsync(customerAccount.Id, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
+        _tfaService.VerifyCode(customerAccount.TwoFactorSecret!, "999999").Returns(false);
 
         var wrongCode = await CreateSut()
             .Handle(
@@ -195,13 +195,13 @@ public sealed class VerifyCustomerAccount2FACommandHandlerTests
                 CancellationToken.None
             );
         wrongCode.IsSuccess.Should().BeFalse();
-        user.FailedLoginAttempts.Should().Be(1);
+        customerAccount.FailedLoginAttempts.Should().Be(1);
         await _pendingTickets
             .Received(1)
             .RecordFailureAsync("user-ticket", Arg.Any<CancellationToken>());
 
-        // 4. Valid user ticket + valid TOTP consumes ticket atomically and issues tokens
-        _tfaService.VerifyCode(user.TwoFactorSecret!, "654321").Returns(true);
+        // 4. Valid customer account ticket + valid TOTP consumes ticket atomically and issues tokens
+        _tfaService.VerifyCode(customerAccount.TwoFactorSecret!, "654321").Returns(true);
         _pendingTickets.ConsumeAsync("user-ticket", Arg.Any<CancellationToken>()).Returns(ticket);
 
         var ok = await CreateSut()
@@ -216,8 +216,8 @@ public sealed class VerifyCustomerAccount2FACommandHandlerTests
             );
         ok.IsSuccess.Should().BeTrue();
         ok.Value.AccessToken.Should().Be("user-2fa-jwt");
-        user.FailedLoginAttempts.Should().Be(0);
-        user.LastTwoFactorCodeUsed.Should().Be("hash:654321");
+        customerAccount.FailedLoginAttempts.Should().Be(0);
+        customerAccount.LastTwoFactorCodeUsed.Should().Be("hash:654321");
         await _pendingTickets.Received(1).ConsumeAsync("user-ticket", Arg.Any<CancellationToken>());
     }
 
@@ -256,7 +256,7 @@ public sealed class VerifyCustomerAccount2FACommandHandlerTests
 
     private VerifyCustomerAccount2FACommandHandler CreateSut(int maxFailedAttempts = 5) =>
         new(
-            _userRepo,
+            _customerAccountRepo,
             _refreshTokenRepo,
             _passwordHasher,
             _jwtService,
@@ -270,7 +270,7 @@ public sealed class VerifyCustomerAccount2FACommandHandlerTests
             _localizer
         );
 
-    private static CustomerAccount Create2FaUser()
+    private static CustomerAccount Create2FaCustomerAccount()
     {
         var tenantId = Guid.NewGuid();
         return new CustomerAccount

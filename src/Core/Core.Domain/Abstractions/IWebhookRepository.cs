@@ -34,7 +34,7 @@ public interface IWebhookRepository
 
     /// <summary>
     /// Get a paginated list of subscriptions with optional search, status filter, and tenant scope.
-    /// Pass scopeTenantId=null for Super Admin (see all), or a specific Guid for tenant visibility.
+    /// Pass scopeTenantId=null for Super User (see all), or a specific Guid for tenant visibility.
     /// </summary>
     Task<(IReadOnlyList<WebhookSubscription> Items, int Total)> GetPagedAsync(
         int page,

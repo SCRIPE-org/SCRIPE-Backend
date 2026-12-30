@@ -3,15 +3,15 @@ using Core.Application.Common;
 namespace Identity.Application.Abstractions;
 
 /// <summary>
-/// Enforces tenant quota limits for admins, roles, user groups, and sub-tenants.
+/// Enforces tenant quota limits for users, roles, user groups, and sub-tenants.
 /// Settings are inherited from parent tenant if not overridden.
 /// </summary>
 public interface ITenantQuotaService
 {
     /// <summary>
-    /// Checks if a new admin can be created within the tenant's quota.
+    /// Checks if a new user can be created within the tenant's quota.
     /// </summary>
-    Task<Result> CanCreateAdminAsync(Guid tenantId, CancellationToken ct = default);
+    Task<Result> CanCreateUserAsync(Guid tenantId, CancellationToken ct = default);
 
     /// <summary>
     /// Checks if a new user can be created within the tenant's quota (Identity.CustomerAccounts.MaxPerTenant).
@@ -54,7 +54,7 @@ public interface ITenantQuotaService
     /// Updates the QuotaCounter for the tenant (if counter infrastructure is available).
     /// </summary>
     /// <param name="tenantId">Tenant that owns the created resource.</param>
-    /// <param name="resourceType">Type of resource: "admin", "role", "subtenant", "usergroup".</param>
+    /// <param name="resourceType">Type of resource: "user", "role", "subtenant", "usergroup".</param>
     Task OnResourceCreatedAsync(Guid tenantId, string resourceType, CancellationToken ct = default);
 
     /// <summary>
@@ -62,6 +62,6 @@ public interface ITenantQuotaService
     /// Updates the QuotaCounter for the tenant (if counter infrastructure is available).
     /// </summary>
     /// <param name="tenantId">Tenant that owns the deleted resource.</param>
-    /// <param name="resourceType">Type of resource: "admin", "role", "subtenant", "usergroup".</param>
+    /// <param name="resourceType">Type of resource: "user", "role", "subtenant", "usergroup".</param>
     Task OnResourceDeletedAsync(Guid tenantId, string resourceType, CancellationToken ct = default);
 }

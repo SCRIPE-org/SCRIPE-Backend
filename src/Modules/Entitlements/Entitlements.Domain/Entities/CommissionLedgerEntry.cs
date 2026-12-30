@@ -21,8 +21,8 @@ public class CommissionLedgerEntry : AuditableEntity<Guid>
     /// <summary>The tenant whose user made the payment.</summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>The UserSubscription that generated this commission.</summary>
-    public Guid UserSubscriptionId { get; set; }
+    /// <summary>The CustomerAccountSubscription that generated this commission.</summary>
+    public Guid CustomerAccountSubscriptionId { get; set; }
 
     /// <summary>FK to the PaymentTransaction recorded for this user payment.</summary>
     public Guid? PaymentTransactionId { get; set; }
@@ -62,7 +62,7 @@ public class CommissionLedgerEntry : AuditableEntity<Guid>
     /// <summary>Current lifecycle status of this ledger entry.</summary>
     public CommissionLedgerStatus Status { get; set; } = CommissionLedgerStatus.Unbilled;
 
-    /// <summary>Admin notes — used when waiving or writing off a commission.</summary>
+    /// <summary>User notes — used when waiving or writing off a commission.</summary>
     [MaxLength(1000)]
     public new string? Notes { get; set; }
 

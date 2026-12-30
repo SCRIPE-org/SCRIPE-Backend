@@ -10,19 +10,19 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handles linking an external identity provider account to a User account.
+/// Links an external identity to a customer account.
 /// </summary>
 public sealed class LinkCustomerAccountExternalAccountCommandHandler(
     IExternalLoginRepository externalLoginRepo,
     IIdentityProviderRepository idpRepo,
     IIdentityUnitOfWork unitOfWork,
-    ICustomerAccountRepository? userRepo = null,
+    ICustomerAccountRepository? customerAccountRepository = null,
     ITenantRepository? tenantRepository = null,
     IRlsElevationScope? rlsElevation = null
 ) : IRequestHandler<LinkCustomerAccountExternalAccountCommand, Result<LinkedExternalLoginDto>>
 {
     /// <summary>
-    /// Handles linking an external login provider to the specified user account.
+    /// Handles linking an external login provider to the specified customer account.
     /// </summary>
     public async Task<Result<LinkedExternalLoginDto>> Handle(
         LinkCustomerAccountExternalAccountCommand request,
@@ -30,7 +30,7 @@ public sealed class LinkCustomerAccountExternalAccountCommandHandler(
     )
     {
         // IdentityProvider is HybridStrict; elevate only the read-only provider lookup so
-        // tenant users can link inherited platform-global providers (TenantId == null).
+        // tenant customer accounts can link inherited platform-global providers (TenantId == null).
         // Tenant ownership and ExternalProviderTenantPolicy checks immediately follow.
         Identity.Domain.Entities.IdentityProvider? idp;
         using (
@@ -46,28 +46,30 @@ public sealed class LinkCustomerAccountExternalAccountCommandHandler(
             return Error.Validation("Identity provider not found");
 
         if (!idp.EnabledForCustomerAccounts)
-            return Error.Validation("This identity provider is not enabled for user accounts");
+            return Error.Validation("This identity provider is not enabled for customer accounts");
 
-        if (userRepo is not null)
+        if (customerAccountRepository is not null)
         {
-            var user = await userRepo.GetByIdTrackedWithTenantAsync(request.CustomerAccountId, ct)
-                ?? await userRepo.GetByIdAsync(request.CustomerAccountId, ct);
+            var customerAccount = await customerAccountRepository.GetByIdTrackedWithTenantAsync(
+                request.CustomerAccountId,
+                ct
+            ) ?? await customerAccountRepository.GetByIdAsync(request.CustomerAccountId, ct);
             if (idp.TenantId.HasValue)
             {
-                if (user is null)
-                    return Error.NotFound("User not found");
+                if (customerAccount is null)
+                    return Error.NotFound("Customer account not found");
 
-                if (user.TenantId != idp.TenantId.Value)
+                if (customerAccount.TenantId != idp.TenantId.Value)
                     return Error.Forbidden(
                         "Cannot link an identity provider belonging to another tenant"
                     );
             }
             else if (
-                user is not null
+                customerAccount is not null
                 && !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
                     providerTenantId: null,
-                    user.TenantId,
-                    user.Tenant,
+                    customerAccount.TenantId,
+                    customerAccount.Tenant,
                     tenantRepository,
                     ct,
                     idp.Slug,

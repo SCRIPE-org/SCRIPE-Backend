@@ -34,7 +34,7 @@ public sealed class CustomFieldScopeMappingTests
             Id = Guid.NewGuid(),
             TenantId = hasTenant ? Guid.NewGuid() : null,
             IsGloballyAvailable = isGloballyAvailable,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "shirt_size",
             LabelEn = "Shirt size",
         };

@@ -9,7 +9,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -19,24 +19,24 @@ namespace Identity.Application.Commands.Auth;
 ///
 /// Security invariants:
 ///   - Token compared via SHA256 hash (SHA256 is preimage-resistant).
-///   - Single-use: the hash is cleared on ALL admin records by ONE atomic conditional UPDATE
-///     (<see cref="IAdminRepository.TryConsumeMagicLinkTokenAsync"/>); of N concurrent redemptions
+///   - Single-use: the hash is cleared on ALL user records by ONE atomic conditional UPDATE
+///     (<see cref="IUserRepository.TryConsumeMagicLinkTokenAsync"/>); of N concurrent redemptions
 ///     exactly one wins, the rest get the generic invalid-link error (anti-replay).
 ///   - Expired tokens rejected regardless of hash match.
 ///   - Token-state failures return the same generic error (enumeration-safe).
 ///   - All account-health checks are identical to password login — no weaker path:
 ///     active, activated, tenant not suspended, and <c>LockoutEnd</c> (locked ⇒ <c>AUTH_ACCOUNT_LOCKED</c>).
 ///     A locked account does NOT consume the link (the owner may retry once the lock expires).
-///   - 2FA: admins that must pass a second factor (<see cref="HybridMfaPolicy"/>) never receive
+///   - 2FA: users that must pass a second factor (<see cref="HybridMfaPolicy"/>) never receive
 ///     tokens here; they get <c>Requires2FA</c> + a single-use 5-minute <c>TwoFactorPendingToken</c>
 ///     (source <c>"magic-link"</c>) redeemed via <c>Verify2FACommand</c> without a password.
 ///   - A malformed (undecryptable) non-empty <c>TenantId</c> is rejected (422) — it is never widened
 ///     to platform-wide discovery.
 ///
 /// Multi-workspace flow:
-///   1. GetAllByMagicLinkTokenHashAsync returns ALL admin records with this hash.
-///   2. If 1 valid admin → issue JWT directly (existing single-workspace behaviour).
-///   3. If multiple valid admins → return RequiresWorkspaceSelection + workspace list.
+///   1. GetAllByMagicLinkTokenHashAsync returns ALL user records with this hash.
+///   2. If 1 valid user → issue JWT directly (existing single-workspace behaviour).
+///   3. If multiple valid users → return RequiresWorkspaceSelection + workspace list.
 ///      Frontend shows workspace picker; user selects one and calls
 ///      POST /auth/magic-link/verify again with the token + chosen (encrypted) tenantId.
 ///   4. The second call re-validates the token (still valid — not consumed by the picker step)
@@ -45,7 +45,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class VerifyMagicLinkLoginCommandHandler
     : IRequestHandler<VerifyMagicLinkLoginCommand, Result<TokenResponse>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
     private readonly IAuditService? _auditService;
@@ -55,12 +55,12 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
     /// Initializes a new instance of the <see cref="VerifyMagicLinkLoginCommandHandler"/> class.
     /// </summary>
     public VerifyMagicLinkLoginCommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,
-        IAdminSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
+        IUserSecurityService userSecurityService,
+        IUserPermissionCache permissionCache,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
         IMapper mapper,
@@ -70,16 +70,16 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
         IAuditService? auditService = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _idEncryption = idEncryption;
         _l = localizer;
         _auditService = auditService;
         _sessionIssuer = new PasswordlessSessionIssuer(
-            adminRepository,
+            userRepository,
             refreshTokenRepository,
             jwtService,
             unitOfWork,
-            adminSecurityService,
+            userSecurityService,
             permissionCache,
             mapper,
             twoFactorTickets,
@@ -90,7 +90,7 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
     }
 
     /// <summary>
-    /// Verifies a magic-link token and either signs the admin in or returns a multi-workspace selection.
+    /// Verifies a magic-link token and either signs the user in or returns a multi-workspace selection.
     /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         VerifyMagicLinkLoginCommand request,
@@ -110,7 +110,7 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
         // Empty/null = platform / discovery. A non-empty value that fails to decrypt is a client
         // error (never silently treated as "no tenant").
         Guid? tenantId = null;
-        var explicitPlatformScope = request.IsPlatformAdmin;
+        var explicitPlatformScope = request.IsPlatformUser;
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
             tenantId = _idEncryption.TryDecrypt(request.TenantId);
@@ -125,7 +125,7 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
         }
 
         // ── Tenant-scoped (or explicitly selected platform) login ────────────────
-        // When tenantId is specified or the user picked Platform Administration from the picker,
+        // When tenantId is specified or the user picked Platform Management from the picker,
         // validate only that specific workspace.
         if (tenantId.HasValue || explicitPlatformScope)
         {
@@ -133,10 +133,10 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
         }
 
         // ── Platform login: multi-workspace discovery ──────────────────────────────
-        // Retrieve ALL admin records sharing this token hash (non-expired).
-        var allAdmins = await _adminRepository.GetAllByMagicLinkTokenHashAsync(tokenHash, ct);
+        // Retrieve ALL user records sharing this token hash (non-expired).
+        var allUsers = await _userRepository.GetAllByMagicLinkTokenHashAsync(tokenHash, ct);
 
-        if (allAdmins.Count == 0)
+        if (allUsers.Count == 0)
         {
             return Error.Unauthorized(
                 ErrorCodes.InvalidToken,
@@ -145,7 +145,7 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
         }
 
         // Filter to healthy accounts (active + activated + tenant active and not suspended)
-        var validAdmins = allAdmins
+        var validUsers = allUsers
             .Where(a =>
                 a.IsActive
                 && a.IsAccountActivated
@@ -153,23 +153,23 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
             )
             .ToList();
 
-        if (validAdmins.Count == 0)
+        if (validUsers.Count == 0)
         {
             // Token found but no account is in a usable state
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
         // ── Single valid workspace → authenticate directly ─────────────────────────
-        if (validAdmins.Count == 1)
+        if (validUsers.Count == 1)
         {
-            return await AuthenticateAdminAsync(validAdmins[0], tokenHash, request, ct);
+            return await AuthenticateUserAsync(validUsers[0], tokenHash, request, ct);
         }
 
         // ── Multiple valid workspaces → return workspace picker ───────────────────
         // Token stays valid — frontend will call verify again with a chosen tenantId.
         // We do NOT consume the token here; it's consumed on the second call.
         var now = DateTime.UtcNow;
-        var workspaces = validAdmins
+        var workspaces = validUsers
             .Select(a =>
             {
                 var isLocked = a.LockoutEnd.HasValue && a.LockoutEnd > now;
@@ -177,9 +177,9 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
                     TenantId: a.TenantId.HasValue ? _idEncryption.Encrypt(a.TenantId.Value) : "",
                     TenantCode: a.Tenant?.Code ?? "",
                     TenantName: a.Tenant?.Name
-                        ?? (a.TenantId == null ? _l["auth.platformAdministration"] : "Unknown"),
+                        ?? (a.TenantId == null ? _l["auth.platformManagement"] : "Unknown"),
                     LogoUrl: a.Tenant?.Settings?.LogoUrl,
-                    IsPlatformAdmin: a.TenantId == null,
+                    IsPlatformUser: a.TenantId == null,
                     IsActivated: a.IsAccountActivated,
                     IsDisabled: isLocked,
                     DisabledReason: isLocked

@@ -33,7 +33,7 @@ public partial class UserGroupRepository : Repository<UserGroup, Guid>, IUserGro
         var query = AsNoTrackingIgnoreFilters()
             .Where(g => !g.IsDeleted)
             .AsSplitQuery()
-            .Include(g => g.AdminUserGroups)
+            .Include(g => g.UserGroupMemberships)
             .Include(g => g.UserGroupRoles)
             .AsQueryable();
 
@@ -88,8 +88,8 @@ public partial class UserGroupRepository : Repository<UserGroup, Guid>, IUserGro
         return await AsQueryable()
             .AsSplitQuery()
             .Include(g => g.Tenant)
-            .Include(g => g.AdminUserGroups)
-                .ThenInclude(aug => aug.Admin)
+            .Include(g => g.UserGroupMemberships)
+                .ThenInclude(aug => aug.User)
             .Include(g => g.UserGroupRoles)
                 .ThenInclude(ugr => ugr.Role)
                     .ThenInclude(r => r.RolePermissions)
@@ -126,7 +126,7 @@ public partial class UserGroupRepository : Repository<UserGroup, Guid>, IUserGro
     {
         return await AsNoTrackingIgnoreFilters()
             .AsSplitQuery()
-            .Include(g => g.AdminUserGroups)
+            .Include(g => g.UserGroupMemberships)
             .Include(g => g.UserGroupRoles)
             .Where(g => g.TenantId == tenantId)
             .OrderBy(g => g.NameEn)
@@ -134,11 +134,11 @@ public partial class UserGroupRepository : Repository<UserGroup, Guid>, IUserGro
     }
 
     /// <summary>
-    /// Retrieves all active user groups that contain the specified administrator, including group
+    /// Retrieves all active user groups that contain the specified operator, including group
     /// field-level restrictions for bulk self-evasion enforcement.
     /// </summary>
-    public async Task<IReadOnlyList<UserGroup>> GetGroupsForAdminAsync(
-        Guid adminId,
+    public async Task<IReadOnlyList<UserGroup>> GetGroupsForUserAsync(
+        Guid userId,
         CancellationToken ct = default
     )
     {
@@ -147,7 +147,7 @@ public partial class UserGroupRepository : Repository<UserGroup, Guid>, IUserGro
             .Include(g => g.UserGroupRestrictions)
             .Where(g =>
                 !g.IsDeleted
-                && g.AdminUserGroups.Any(aug => !aug.IsDeleted && aug.AdminId == adminId)
+                && g.UserGroupMemberships.Any(aug => !aug.IsDeleted && aug.UserId == userId)
             )
             .OrderBy(g => g.NameEn)
             .ToListAsync(ct);
@@ -182,17 +182,17 @@ public partial class UserGroupRepository : Repository<UserGroup, Guid>, IUserGro
     }
 
     /// <summary>
-    /// Retrieves the distinct administrator IDs assigned to a user group.
+    /// Retrieves the distinct operator IDs assigned to a user group.
     /// </summary>
-    public async Task<IReadOnlyList<Guid>> GetMemberAdminIdsAsync(
+    public async Task<IReadOnlyList<Guid>> GetMemberUserIdsAsync(
         Guid groupId,
         CancellationToken ct = default
     )
     {
         var context = (IdentityDbContext)Context;
         return await context
-            .AdminUserGroups.Where(aug => aug.UserGroupId == groupId)
-            .Select(aug => aug.AdminId)
+            .UserGroupMemberships.Where(aug => aug.UserGroupId == groupId)
+            .Select(aug => aug.UserId)
             .Distinct()
             .ToListAsync(ct);
     }

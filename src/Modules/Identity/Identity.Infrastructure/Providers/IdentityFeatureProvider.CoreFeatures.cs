@@ -3,54 +3,54 @@ using Core.Application.Abstractions.Seeding;
 namespace Identity.Infrastructure.Providers;
 
 /// <summary>
-/// Core Identity module, admin management, user lifecycle, and RBAC feature declarations.
+/// Core Identity module, user management, user lifecycle, and RBAC feature declarations.
 /// </summary>
 public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
 {
     private static IReadOnlyList<FeatureDefinition> GetCoreFeatures() =>
         [
             // ═══════════════════════════════════════════════════════════════
-            //  IDENTITY MODULE — Admin Management
+            //  IDENTITY MODULE — User Management
             // ═══════════════════════════════════════════════════════════════
             new(
-                "Identity.Admins.Enabled",
-                "Admin Management",
-                "إدارة المشرفين",
-                "Enable admin management sub-module",
-                null,
+                "Identity.Users.Enabled",
+                "User Management",
+                "إدارة المستخدمين",
+                "Enable management of operational users",
+                "تفعيل إدارة المستخدمين التشغيليين",
                 "Boolean",
                 "false",
                 "Modules",
                 100
             ),
             new(
-                "Identity.Admins.MaxPerTenant",
-                "Max Admins Per Tenant",
-                "الحد الأقصى للمشرفين",
-                "Maximum admins per tenant (-1 = unlimited, 0 = none)",
-                null,
+                "Identity.Users.MaxPerTenant",
+                "Max Users Per Tenant",
+                "الحد الأقصى للمستخدمين لكل مستأجر",
+                "Maximum operational users per tenant (-1 = unlimited, 0 = none)",
+                "الحد الأقصى للمستخدمين التشغيليين لكل مستأجر (-1 = بلا حد، 0 = لا مستخدمين)",
                 "Numeric",
                 "0",
                 "Quotas",
                 101
             ),
             new(
-                "Identity.Admins.Transfer.Enabled",
-                "Admin Transfer",
-                "نقل المشرفين",
-                "Allow transferring admins between tenants",
-                null,
+                "Identity.Users.Transfer.Enabled",
+                "User Transfer",
+                "نقل المستخدمين",
+                "Allow transferring operational users between tenants",
+                "السماح بنقل المستخدمين التشغيليين بين المستأجرين",
                 "Boolean",
                 "false",
                 "Security",
                 102
             ),
             new(
-                "Identity.Admins.ResetPassword.Enabled",
+                "Identity.Users.ResetPassword.Enabled",
                 "Password Reset",
                 "إعادة تعيين كلمة المرور",
-                "Allow super admins to reset admin passwords",
-                null,
+                "Allow super users to reset operational users' passwords",
+                "السماح لكبار المشرفين بإعادة تعيين كلمات مرور المستخدمين التشغيليين",
                 "Boolean",
                 "false",
                 "Security",
@@ -58,9 +58,9 @@ public sealed partial class IdentityFeatureProvider : IModuleFeatureProvider
             ),
             new(
                 "Identity.BulkProvisioning",
-                "Bulk Admin and Customer Account Provisioning",
+                "Bulk User and Customer Account Provisioning",
                 "الإنشاء الجماعي للمشرفين والمستخدمين",
-                "Allow controlled bulk spreadsheet import and onboarding of admins and customer accounts.",
+                "Allow controlled bulk spreadsheet import and onboarding of users and customer accounts.",
                 "السماح بالاستيراد الجماعي وتهيئة المشرفين وحسابات العملاء عبر الجداول.",
                 "Boolean",
                 "false",

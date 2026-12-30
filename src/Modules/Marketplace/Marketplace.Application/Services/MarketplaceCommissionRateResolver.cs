@@ -14,9 +14,9 @@ namespace Marketplace.Application.Services;
 ///      cut). Read via IFeatureChecker.GetLimitAsync, which returns -1 when the edition
 ///      doesn't set an override; -1 falls through to the next tier.
 ///   3. MarketplaceCommissionSettings.GlobalCommissionRate -- the platform default,
-///      admin-configurable without a deploy.
+///      user-configurable without a deploy.
 ///   4. 0.20m hardcoded fallback, only reachable if the settings singleton is somehow
-///      missing (self-heals on next admin update; see UpdateMarketplaceCommissionRateCommandHandler).
+///      missing (self-heals on next user update; see UpdateMarketplaceCommissionRateCommandHandler).
 /// </summary>
 public sealed class MarketplaceCommissionRateResolver
 {

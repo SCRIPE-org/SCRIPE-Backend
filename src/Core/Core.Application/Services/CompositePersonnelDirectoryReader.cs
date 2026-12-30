@@ -9,7 +9,7 @@ namespace Core.Application.Services;
 /// <summary>
 /// Selects the authoritative <see cref="IPersonnelDirectorySource"/> per tenant:
 /// uses <see cref="PersonnelSource.Hrms"/> when deployed and enabled (<c>Hrms.Enabled</c>),
-/// otherwise falls back to <see cref="PersonnelSource.PartyKernel"/>, failing closed when no
+/// otherwise falls back to <see cref="PersonnelSource.Contacts"/>, failing closed when no
 /// eligible source is available.
 /// </summary>
 public sealed class CompositePersonnelDirectoryReader : IPersonnelDirectoryReader
@@ -70,6 +70,22 @@ public sealed class CompositePersonnelDirectoryReader : IPersonnelDirectoryReade
         }
 
         return await source.GetByIdsAsync(tenantId, personnelIds, ct);
+    }
+
+    public async Task<
+        IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>
+    > GetActiveBranchIdsByPersonnelAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> personnelIds,
+        CancellationToken ct = default
+    )
+    {
+        if (tenantId == Guid.Empty || personnelIds.Count == 0)
+            return ReadOnlyDictionary<Guid, IReadOnlySet<Guid>>.Empty;
+        var source = await ResolveSourceAsync(tenantId, ct);
+        return source is null
+            ? ReadOnlyDictionary<Guid, IReadOnlySet<Guid>>.Empty
+            : await source.GetActiveBranchIdsByPersonnelAsync(tenantId, personnelIds, ct);
     }
 
     public async Task<Guid?> GetActivePersonnelIdForUserAsync(
@@ -156,19 +172,19 @@ public sealed class CompositePersonnelDirectoryReader : IPersonnelDirectoryReade
             }
         }
 
-        var partyKernel = _sources.FirstOrDefault(s => s.Source == PersonnelSource.PartyKernel);
-        if (partyKernel is not null)
+        var contactsSource = _sources.FirstOrDefault(s => s.Source == PersonnelSource.Contacts);
+        if (contactsSource is not null)
         {
             if (
-                string.IsNullOrWhiteSpace(partyKernel.RequiredFeatureFlag)
+                string.IsNullOrWhiteSpace(contactsSource.RequiredFeatureFlag)
                 || await _featureChecker.IsEnabledAsync(
                     tenantId,
-                    partyKernel.RequiredFeatureFlag,
+                    contactsSource.RequiredFeatureFlag,
                     ct
                 )
             )
             {
-                return partyKernel;
+                return contactsSource;
             }
         }
 

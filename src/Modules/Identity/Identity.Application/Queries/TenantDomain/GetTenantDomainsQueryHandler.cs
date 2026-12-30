@@ -67,19 +67,19 @@ public sealed class GetTenantDomainsQueryHandler
         var tenantId = tenantIdDecrypted.Value;
 
         // The repository call below bypasses the ambient tenant filter (AsNoTrackingIgnoreFilters),
-        // filtered only by the requested tenantId — without this explicit check, any admin holding
+        // filtered only by the requested tenantId — without this explicit check, any user holding
         // the ordinary tenants.view permission could read ANY OTHER tenant's domain list, including
         // VerificationToken (the DNS-ownership-proof secret), by changing the route id. Same class
         // as AddTenantDomainCommandHandler's guard (NEW-P0-11) — and the same null-TenantId gap: a
         // null claim isn't "trusted", it's an ordinary global role that never cleared
-        // IsSystemProtectedAdmin, so that caller must clear the same bar instead of skipping the
+        // IsSystemProtectedUser, so that caller must clear the same bar instead of skipping the
         // check entirely.
         if (_currentUser.TenantId.HasValue)
         {
             if (tenantId != _currentUser.TenantId)
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
-        else if (!_currentUser.IsSystemProtectedAdmin)
+        else if (!_currentUser.IsSystemProtectedUser)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }

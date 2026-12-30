@@ -53,19 +53,19 @@ public partial class RoleRepository : Repository<Role, Guid>, IRoleRepository
     }
 
     /// <summary>
-    /// Retrieves the super-administrator role for a tenant bypassing ambient tenant query filters.
+    /// Retrieves the tenant super user role bypassing ambient tenant query filters.
     /// </summary>
-    public async Task<Role?> GetTenantSuperAdminRoleAsync(
+    public async Task<Role?> GetTenantSuperUserRoleAsync(
         Guid? tenantId,
         CancellationToken ct = default
     )
     {
-        // Must bypass tenant isolation filter when called by a system admin creating a new tenant.
+        // Must bypass tenant isolation filter when called by a system user creating a new tenant.
         return await DbSet
             .IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(
-                r => r.TenantId == tenantId && r.IsTenantSuperAdmin && !r.IsDeleted,
+                r => r.TenantId == tenantId && r.IsTenantSuperUser && !r.IsDeleted,
                 ct
             );
     }

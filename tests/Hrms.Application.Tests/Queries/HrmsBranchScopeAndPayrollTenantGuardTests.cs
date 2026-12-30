@@ -53,9 +53,9 @@ public sealed class HrmsBranchScopeAndPayrollTenantGuardTests
 
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.IsAuthenticated.Returns(true);
-        _currentUser.IsAdmin.Returns(true);
-        _currentUser.IsSuperAdmin.Returns(false);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsOperationalUser.Returns(true);
+        _currentUser.IsSuperUser.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.HasPermission(Arg.Any<string>()).Returns(false);
 
         _scopeResolver
@@ -269,11 +269,11 @@ public sealed class HrmsBranchScopeAndPayrollTenantGuardTests
     }
 
     [Fact]
-    public async Task PayrollListQueries_WithoutTenantContextAndNotSuperAdmin_ShouldReturnForbidden()
+    public async Task PayrollListQueries_WithoutTenantContextAndNotSuperUser_ShouldReturnForbidden()
     {
         var noTenantUser = Substitute.For<ICurrentUser>();
         noTenantUser.TenantId.Returns((Guid?)null);
-        noTenantUser.IsSuperAdmin.Returns(false);
+        noTenantUser.IsSuperUser.Returns(false);
 
         var periodsHandler = new GetPayrollPeriodsQueryHandler(
             Substitute.For<IPayrollPeriodRepository>(),

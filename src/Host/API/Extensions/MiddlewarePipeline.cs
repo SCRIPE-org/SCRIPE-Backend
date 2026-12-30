@@ -143,7 +143,7 @@ public static class MiddlewarePipeline
         // serves a matching file and short-circuits the request before those later middlewares (and
         // before MVC/controllers) ever run. That meant every file under FileHost -- including
         // "private/sensitive" local-disk-only schemes (pdf, document) and, in the default/dev
-        // BlobStorage:Provider=Local configuration, profile/admin avatar images -- was reachable by a
+        // BlobStorage:Provider=Local configuration, profile/user avatar images -- was reachable by a
         // fully unauthenticated caller with no [Authorize]/[PermissionRequired]/tenant check at all.
         // Reordering the WHOLE pipeline to move Authentication ahead of CORS/Cloudflare-origin-
         // verification/rate-limiting would be a much larger, riskier change (those have their own
@@ -154,8 +154,8 @@ public static class MiddlewarePipeline
         //
         // Authentication alone is NOT authorization, though, and this branch has no ownership
         // check of any kind: it serves whatever file sits at the requested path. Filenames are
-        // not secrets either -- an avatar is stored as "{admin.Username}.webp"
-        // (ImageService/UpdateAdminAvatarCommandHandler) -- so every tenant-owned scheme served
+        // not secrets either -- an avatar is stored as "{user.Username}.webp"
+        // (ImageService/UpdateUserAvatarCommandHandler) -- so every tenant-owned scheme served
         // here was readable by any authenticated caller of any tenant who guessed the path.
         // Only asset classes that are public by design stay on this route. Avatars, documents,
         // pdfs, videos, generic uploads and email attachments are reachable exclusively through
@@ -315,7 +315,7 @@ public static class MiddlewarePipeline
         app.UseAuthorization();
 
         // Background Jobs Dashboard (/hangfire) & recurring job registration — MUST run AFTER
-        // UseAuthentication() and UseAuthorization() so HangfireDashboardAuthorizationFilter sees the authenticated SuperAdmin user.
+        // UseAuthentication() and UseAuthorization() so HangfireDashboardAuthorizationFilter sees the authenticated SuperOperational user.
         app.UseBackgroundJobsConfiguration(configuration);
         app.RegisterRecurringJobs(configuration);
 
@@ -325,29 +325,29 @@ public static class MiddlewarePipeline
         // Unified idempotency header extraction (Idempotency-Key / X-Idempotency-Key) and replay signaling
         app.UseIdempotencyContext();
 
+        // Request logging for audit trail (outer to ETagMiddleware so 304 responses log as 304)
+        app.UseRequestLogging();
+
+        // ETag middleware wraps FieldProjectionMiddleware so ETags hash the projected FLS body
+        // and never leak hashes of restricted fields.
+        app.UseMiddleware<ETagMiddleware>();
+
         // Filter sensitive fields from responses based on user role
         app.UseMiddleware<FieldProjectionMiddleware>();
 
-        // Request logging for audit trail (after auth so we have user info)
-        app.UseRequestLogging();
-
         app.MapHealthCheckEndpoints();
-
-        // ETag middleware (wraps controller execution)
-        app.UseMiddleware<ETagMiddleware>();
 
         app.MapControllers();
 
         // OpenTelemetry: Prometheus scrape endpoint (Grafana/Prometheus pulls metrics from here)
         // Only map when metrics are enabled — MeterProvider is not registered otherwise
-        var observabilityOptions = configuration
-            .GetSection(ObservabilityOptions.SectionName)
-            .Get<ObservabilityOptions>()
+        var observabilityOptions =
+            configuration.GetSection(ObservabilityOptions.SectionName).Get<ObservabilityOptions>()
             ?? new ObservabilityOptions();
         if (observabilityOptions.EnableMetrics)
         {
             app.MapPrometheusScrapingEndpoint("/metrics")
-                .RequireAuthorization("PlatformAdminPolicy");
+                .RequireAuthorization("PlatformUserPolicy");
         }
 
         // SignalR Hubs (after auth middleware so JWT tokens are validated)

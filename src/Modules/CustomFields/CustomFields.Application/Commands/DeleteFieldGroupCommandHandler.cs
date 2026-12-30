@@ -87,7 +87,7 @@ public sealed class DeleteFieldGroupCommandHandler
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("fieldGroup"));
         }
@@ -96,8 +96,8 @@ public sealed class DeleteFieldGroupCommandHandler
             entity.TenantId is null
             && !_currentUser.TenantId.HasValue
             && (
-                _currentUser.IsSystemProtectedAdmin
-                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                _currentUser.IsSystemProtectedUser
+                || (_currentUser.IsSuperUser && _currentUser.ClaimTenantId is null)
             )
                 ? _rlsElevation?.Begin(
                     RlsElevationReason.PlatformCrossTenant,

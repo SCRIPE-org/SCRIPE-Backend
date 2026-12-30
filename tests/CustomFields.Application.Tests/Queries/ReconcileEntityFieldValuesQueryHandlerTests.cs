@@ -67,10 +67,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
 
     public ReconcileEntityFieldValuesQueryHandlerTests()
     {
-        // The reconcile handler is now gated on IsSuperAdmin. Granted here so every test below keeps
+        // The reconcile handler is now gated on IsSuperUser. Granted here so every test below keeps
         // exercising the RECONCILIATION REPORT, which is what this file is for; the gate itself needs
         // its own tests alongside whatever change introduced it.
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
 
         _handler = new ReconcileEntityFieldValuesQueryHandler(
             _customFieldValues,
@@ -194,7 +194,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         Guid id,
         Guid definitionId,
         string? valueText = null,
-        string entityTypeKey = "party.person",
+        string entityTypeKey = "contacts.person",
         decimal? valueNumber = null,
         bool? valueBoolean = null,
         DateTime? valueDate = null,
@@ -229,7 +229,7 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         Guid versionId,
         string? valueText = null,
         Guid? valueOptionId = null,
-        string entityTypeKey = "party.person",
+        string entityTypeKey = "contacts.person",
         decimal? valueNumber = null,
         bool? valueBoolean = null,
         DateTime? valueDate = null,
@@ -307,16 +307,16 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         };
 
     [Fact]
-    public async Task Handle_ShouldReturnForbidden_WhenNotSuperAdmin()
+    public async Task Handle_ShouldReturnForbidden_WhenNotSuperUser()
     {
         // The gate this handler's own doc comment calls "defense in depth": the ops endpoint is
-        // already [PermissionRequired] + [AdminOnly] with a PlatformOnly permission, but that only
-        // proves "no tenantId claim", not "is the platform Super Admin" -- so the handler re-checks
-        // IsSuperAdmin itself before touching any repository. Every other test in this file grants
-        // IsSuperAdmin via the constructor's default setup; this is the one that denies it and
+        // already [PermissionRequired] + [OperationalUserOnly] with a PlatformOnly permission, but that only
+        // proves "no tenantId claim", not "is the platform Super User" -- so the handler re-checks
+        // IsSuperUser itself before touching any repository. Every other test in this file grants
+        // IsSuperUser via the constructor's default setup; this is the one that denies it and
         // proves the refusal actually fires, matching the sibling backfill/repair/sweep command
-        // handlers' own Handle_ShouldReturnForbidden_WhenNotSuperAdmin tests.
-        _currentUser.IsSuperAdmin.Returns(false);
+        // handlers' own Handle_ShouldReturnForbidden_WhenNotSuperUser tests.
+        _currentUser.IsSuperUser.Returns(false);
 
         var result = await _handler.Handle(
             new ReconcileEntityFieldValuesQuery(),
@@ -824,14 +824,14 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
             Guid.NewGuid(),
             otherDefinitionId,
             valueText: "v",
-            entityTypeKey: "party.person"
+            entityTypeKey: "contacts.person"
         );
         var otherTarget = TargetValue(
             otherSource.Id,
             otherDefinitionId,
             otherVersionId,
             valueText: "v",
-            entityTypeKey: "party.person"
+            entityTypeKey: "contacts.person"
         );
 
         SetupSourceValues(new[] { matchingSource, otherSource });
@@ -1271,10 +1271,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     [Fact]
     public async Task Verdict_IsClean_WhenAllConditionsMetOnAScopedNonEmptyReport()
     {
-        const string entityTypeKey = "party.person";
+        const string entityTypeKey = "contacts.person";
         _entityTypes
             .Get(entityTypeKey)
-            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+            .Returns(new EntityTypeItem(entityTypeKey, "Contact", "Person", "شخص", "person-profiles"));
 
         var tenantId = Guid.NewGuid();
         var definitionId = Guid.NewGuid();
@@ -1331,10 +1331,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     [Fact]
     public async Task Verdict_IsBlocked_AndNamesTheFailingCondition_WhenScalarMismatchesExist()
     {
-        const string entityTypeKey = "party.person";
+        const string entityTypeKey = "contacts.person";
         _entityTypes
             .Get(entityTypeKey)
-            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+            .Returns(new EntityTypeItem(entityTypeKey, "Contact", "Person", "شخص", "person-profiles"));
 
         var tenantId = Guid.NewGuid();
         var definitionId = Guid.NewGuid();
@@ -1444,10 +1444,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         // All four conditions hold vacuously (0 == 0, 0 mismatches of nothing),
         // which is exactly why this case must be forced to NotAssessable rather
         // than trusted as a real Clean result.
-        const string entityTypeKey = "party.person";
+        const string entityTypeKey = "contacts.person";
         _entityTypes
             .Get(entityTypeKey)
-            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+            .Returns(new EntityTypeItem(entityTypeKey, "Contact", "Person", "شخص", "person-profiles"));
 
         var tenantId = Guid.NewGuid();
 
@@ -1469,10 +1469,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     [Fact]
     public async Task BlockingReasons_ListsEveryFailingCondition_NotOnlyTheFirst()
     {
-        const string entityTypeKey = "party.person";
+        const string entityTypeKey = "contacts.person";
         _entityTypes
             .Get(entityTypeKey)
-            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+            .Returns(new EntityTypeItem(entityTypeKey, "Contact", "Person", "شخص", "person-profiles"));
 
         var tenantId = Guid.NewGuid();
         var goodDefinitionId = Guid.NewGuid();
@@ -1594,10 +1594,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         // cancels out and was invisible to every one of the four conditions,
         // reporting RowSetParity: true / Verdict: Clean on data where ZERO source
         // rows had a twin.
-        const string entityTypeKey = "party.person";
+        const string entityTypeKey = "contacts.person";
         _entityTypes
             .Get(entityTypeKey)
-            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+            .Returns(new EntityTypeItem(entityTypeKey, "Contact", "Person", "شخص", "person-profiles"));
 
         var tenantId = Guid.NewGuid();
         var definitionId = Guid.NewGuid();
@@ -1676,10 +1676,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         // nothing about THIS tenant -- so the plain zero-rows emptiness check never
         // fires either. A "perfect green" for a tenant that appears nowhere in the
         // data -- the same bug class already guarded for EntityTypeKey.
-        const string entityTypeKey = "party.person";
+        const string entityTypeKey = "contacts.person";
         _entityTypes
             .Get(entityTypeKey)
-            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+            .Returns(new EntityTypeItem(entityTypeKey, "Contact", "Person", "شخص", "person-profiles"));
 
         // Matches no row anywhere -- simulates a mistyped/nonexistent tenant id.
         var tenantIdMatchingNoRow = Guid.NewGuid();
@@ -1752,10 +1752,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
         // round-trip is the evidence those options' text actually survived the
         // move. A report with a real label mismatch and every OTHER condition
         // clean must not be Clean.
-        const string entityTypeKey = "party.person";
+        const string entityTypeKey = "contacts.person";
         _entityTypes
             .Get(entityTypeKey)
-            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+            .Returns(new EntityTypeItem(entityTypeKey, "Contact", "Person", "شخص", "person-profiles"));
 
         var tenantId = Guid.NewGuid();
         var definitionId = Guid.NewGuid();
@@ -2314,10 +2314,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     [Fact]
     public async Task Verdict_IsBlocked_WhenMultiSelectChildLabelMismatchExists_EvenThoughEveryOtherConditionPasses()
     {
-        const string entityTypeKey = "party.person";
+        const string entityTypeKey = "contacts.person";
         _entityTypes
             .Get(entityTypeKey)
-            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+            .Returns(new EntityTypeItem(entityTypeKey, "Contact", "Person", "شخص", "person-profiles"));
 
         var tenantId = Guid.NewGuid();
         var definitionId = Guid.NewGuid();
@@ -2388,10 +2388,10 @@ public sealed class ReconcileEntityFieldValuesQueryHandlerTests
     [Fact]
     public async Task Verdict_IsBlocked_WhenMultiSelectChildTenantMismatchExists_EvenThoughEveryOtherConditionPasses()
     {
-        const string entityTypeKey = "party.person";
+        const string entityTypeKey = "contacts.person";
         _entityTypes
             .Get(entityTypeKey)
-            .Returns(new EntityTypeItem(entityTypeKey, "Party", "Person", "شخص", "party-people"));
+            .Returns(new EntityTypeItem(entityTypeKey, "Contact", "Person", "شخص", "person-profiles"));
 
         var tenantId = Guid.NewGuid();
         var driftedTenantId = Guid.NewGuid();

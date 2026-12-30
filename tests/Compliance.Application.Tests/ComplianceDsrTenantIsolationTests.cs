@@ -22,7 +22,7 @@ namespace Compliance.Application.Tests;
 
 /// <summary>
 /// Verifies Compliance DSR tenant isolation, cross-tenant submission/execution refusal,
-/// protected-administrator erasure/restriction blocks, and Compliance provider scoping.
+/// protected-operator erasure/restriction blocks, and Compliance provider scoping.
 /// </summary>
 public sealed class ComplianceDsrTenantIsolationTests
 {
@@ -69,12 +69,16 @@ public sealed class ComplianceDsrTenantIsolationTests
         var tenantB = Guid.NewGuid();
         var victimUserId = Guid.NewGuid();
         _ownershipVerifier
-            .VerifySubjectAsync(victimUserId, CoreSubjectType.User, Arg.Any<CancellationToken>())
+            .VerifySubjectAsync(
+                victimUserId,
+                CoreSubjectType.CustomerAccount,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 new DsrSubjectOwnershipResult(
                     Exists: true,
                     HomeTenantId: tenantB,
-                    IsProtectedAdmin: false
+                    IsProtectedUser: false
                 )
             );
 
@@ -82,7 +86,7 @@ public sealed class ComplianceDsrTenantIsolationTests
             .Handle(
                 new SubmitDsrCommand(
                     tenantA,
-                    SubjectType.User,
+                    SubjectType.CustomerAccount,
                     victimUserId,
                     "victim@b.test",
                     DsrRequestType.Erasure,
@@ -100,21 +104,17 @@ public sealed class ComplianceDsrTenantIsolationTests
     }
 
     [Fact]
-    public async Task SubmitDsr_ShouldRejectPlatformAdminSubject_WhenRequestedByTenantCaller()
+    public async Task SubmitDsr_ShouldRejectPlatformUserSubject_WhenRequestedByTenantCaller()
     {
         var tenantA = Guid.NewGuid();
-        var platformAdminId = Guid.NewGuid();
+        var platformUserId = Guid.NewGuid();
         _ownershipVerifier
-            .VerifySubjectAsync(
-                platformAdminId,
-                CoreSubjectType.Admin,
-                Arg.Any<CancellationToken>()
-            )
+            .VerifySubjectAsync(platformUserId, CoreSubjectType.User, Arg.Any<CancellationToken>())
             .Returns(
                 new DsrSubjectOwnershipResult(
                     Exists: true,
                     HomeTenantId: null,
-                    IsProtectedAdmin: true
+                    IsProtectedUser: true
                 )
             );
 
@@ -122,8 +122,8 @@ public sealed class ComplianceDsrTenantIsolationTests
             .Handle(
                 new SubmitDsrCommand(
                     tenantA,
-                    SubjectType.Admin,
-                    platformAdminId,
+                    SubjectType.User,
+                    platformUserId,
                     "root@scripe.org",
                     DsrRequestType.Export,
                     "GDPR",
@@ -139,22 +139,22 @@ public sealed class ComplianceDsrTenantIsolationTests
     [Theory]
     [InlineData(DsrRequestType.Erasure)]
     [InlineData(DsrRequestType.Restriction)]
-    public async Task SubmitDsr_ShouldForbidProtectedAdminErasureOrRestriction_EvenForPlatformCaller(
+    public async Task SubmitDsr_ShouldForbidProtectedUserErasureOrRestriction_EvenForPlatformCaller(
         DsrRequestType requestType
     )
     {
-        var protectedAdminId = Guid.NewGuid();
+        var protectedUserId = Guid.NewGuid();
         _ownershipVerifier
             .VerifySubjectAsync(
-                protectedAdminId,
-                CoreSubjectType.Admin,
+                protectedUserId,
+                CoreSubjectType.User,
                 Arg.Any<CancellationToken>()
             )
             .Returns(
                 new DsrSubjectOwnershipResult(
                     Exists: true,
                     HomeTenantId: null,
-                    IsProtectedAdmin: true
+                    IsProtectedUser: true
                 )
             );
 
@@ -162,8 +162,8 @@ public sealed class ComplianceDsrTenantIsolationTests
             .Handle(
                 new SubmitDsrCommand(
                     null,
-                    SubjectType.Admin,
-                    protectedAdminId,
+                    SubjectType.User,
+                    protectedUserId,
                     "root@scripe.org",
                     requestType,
                     "GDPR",
@@ -187,8 +187,8 @@ public sealed class ComplianceDsrTenantIsolationTests
         currentUser.TenantId.Returns((Guid?)null);
         currentUser.EffectiveTenantId.Returns((Guid?)null);
         currentUser.ClaimTenantId.Returns((Guid?)null);
-        currentUser.IsSuperAdmin.Returns(false);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSuperUser.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
 
         _dsrRepo
             .GetWithHistoryForUpdateAsync(dsrId, Arg.Any<CancellationToken>())
@@ -226,7 +226,7 @@ public sealed class ComplianceDsrTenantIsolationTests
             Id = Guid.NewGuid(),
             TenantId = tenantA,
             SubjectId = victimId,
-            SubjectType = SubjectType.User,
+            SubjectType = SubjectType.CustomerAccount,
             SubjectEmail = "victim@b.test",
             RequestType = DsrRequestType.Export,
             Status = DsrStatus.Approved,
@@ -235,7 +235,11 @@ public sealed class ComplianceDsrTenantIsolationTests
 
         _dsrRepo.GetApprovedForExecutionAsync(50, Arg.Any<CancellationToken>()).Returns([dsr]);
         _ownershipVerifier
-            .VerifySubjectAsync(victimId, CoreSubjectType.User, Arg.Any<CancellationToken>())
+            .VerifySubjectAsync(
+                victimId,
+                CoreSubjectType.CustomerAccount,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new DsrSubjectOwnershipResult(true, tenantB, false));
 
         var provider = Substitute.For<IUserDataProvider>();
@@ -281,7 +285,7 @@ public sealed class ComplianceDsrTenantIsolationTests
                 Id = Guid.NewGuid(),
                 TenantId = tenantA,
                 SubjectId = sharedSubjectId,
-                SubjectType = SubjectType.User,
+                SubjectType = SubjectType.CustomerAccount,
                 SubjectEmail = "tenant-a@example.test",
                 RequestType = DsrRequestType.Export,
                 Status = DsrStatus.Pending,
@@ -292,7 +296,7 @@ public sealed class ComplianceDsrTenantIsolationTests
                 Id = Guid.NewGuid(),
                 TenantId = tenantB,
                 SubjectId = sharedSubjectId,
-                SubjectType = SubjectType.User,
+                SubjectType = SubjectType.CustomerAccount,
                 SubjectEmail = "secret-tenant-b@example.test",
                 RequestType = DsrRequestType.Export,
                 Status = DsrStatus.Pending,
@@ -307,7 +311,7 @@ public sealed class ComplianceDsrTenantIsolationTests
         );
         var section = await provider.ExportUserDataAsync(
             sharedSubjectId,
-            CoreSubjectType.User,
+            CoreSubjectType.CustomerAccount,
             tenantA,
             CancellationToken.None
         );

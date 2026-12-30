@@ -40,7 +40,7 @@ public sealed class VenueGuestAccessScopeRefusalTests
     private readonly IVenueProfileRepository _venueProfileRepository =
         Substitute.For<IVenueProfileRepository>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
-    private readonly IPartyReader _partyReader = Substitute.For<IPartyReader>();
+    private readonly IContactReader _contactReader = Substitute.For<IContactReader>();
     private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
@@ -161,7 +161,7 @@ public sealed class VenueGuestAccessScopeRefusalTests
             _reservationRepository,
             _resourceRepository,
             CreateRealDenyingGuard(),
-            _partyReader,
+            _contactReader,
             _emailSender,
             _currentUser,
             _idEncryption,

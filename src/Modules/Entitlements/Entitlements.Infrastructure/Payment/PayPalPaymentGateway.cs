@@ -189,7 +189,7 @@ public class PayPalPaymentGateway : IPaymentGateway
         try
         {
             var endpoint = $"/v1/billing/subscriptions/{gatewaySubscriptionId}/cancel";
-            await _client.PostAsync(endpoint, new { reason = "Cancelled by platform admin" }, ct);
+            await _client.PostAsync(endpoint, new { reason = "Cancelled by platform user" }, ct);
 
             _logger.LogInformation(
                 "PayPal subscription {SubscriptionId} cancelled",

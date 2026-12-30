@@ -78,7 +78,7 @@ public sealed class OrganizationCoreOperationalScopeRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetBranchByIdQueryHandler),
-        "Refuses cross-branch and tenantless non-protected-admin branch detail reads"
+        "Refuses cross-branch and tenantless non-protected-user branch detail reads"
     )]
     public async Task GetBranchById_ShouldRefuse_UnauthorizedBranchAndTenantlessCaller()
     {
@@ -126,7 +126,7 @@ public sealed class OrganizationCoreOperationalScopeRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetSiteByIdQueryHandler),
-        "Refuses cross-branch and tenantless non-protected-admin site detail reads"
+        "Refuses cross-branch and tenantless non-protected-user site detail reads"
     )]
     public async Task GetSiteById_ShouldRefuse_UnauthorizedBranchAndTenantlessCaller()
     {
@@ -175,7 +175,7 @@ public sealed class OrganizationCoreOperationalScopeRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(GetTeamByIdQueryHandler),
-        "Refuses cross-branch and tenantless non-protected-admin team detail reads"
+        "Refuses cross-branch and tenantless non-protected-user team detail reads"
     )]
     public async Task GetTeamById_ShouldRefuse_UnauthorizedBranchAndTenantlessCaller()
     {

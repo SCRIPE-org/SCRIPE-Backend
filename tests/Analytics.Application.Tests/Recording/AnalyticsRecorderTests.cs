@@ -256,9 +256,9 @@ public sealed class AnalyticsRecorderTests
 
     // -- Tenant-context regression tests (pre-Slice-A bounded P1 correction) --------
     //
-    // AnalyticsRecorder previously stamped `_currentUser.TenantId` (the admin's raw
+    // AnalyticsRecorder previously stamped `_currentUser.TenantId` (the user's raw
     // JWT tenant claim) instead of `_currentUser.EffectiveTenantId`, so a system
-    // admin acting under an `X-Tenant-Context` drill-down would mis-attribute the
+    // user acting under an `X-Tenant-Context` drill-down would mis-attribute the
     // analytics record to their own home tenant instead of the tenant they were
     // actually operating on. These tests use a hand-written ICurrentUser double
     // (not an NSubstitute mock) that leaves `EffectiveTenantId` un-overridden, so
@@ -277,9 +277,9 @@ public sealed class AnalyticsRecorderTests
         public Guid? Id { get; set; }
         public string? Username { get; set; }
         public bool IsAuthenticated { get; set; } = true;
-        public bool IsAdmin { get; set; }
-        public bool IsSuperAdmin { get; set; }
-        public bool IsSystemProtectedAdmin { get; set; }
+        public bool IsOperationalUser { get; set; }
+        public bool IsSuperUser { get; set; }
+        public bool IsSystemProtectedUser { get; set; }
         public Guid? TenantId { get; set; }
         public Guid? ClaimTenantId { get; set; }
         public string? TenantHierarchyPath { get; set; }
@@ -358,7 +358,7 @@ public sealed class AnalyticsRecorderTests
             .TenantId.Should()
             .Be(
                 contextTenantId,
-                "a system admin acting under X-Tenant-Context must have the analytics event "
+                "a system user acting under X-Tenant-Context must have the analytics event "
                     + "attributed to the tenant they are acting on, not their own home tenant"
             );
         captured.TenantId.Should().NotBe(homeTenantId);

@@ -9,7 +9,7 @@ namespace Identity.Infrastructure.Compliance;
 
 /// <summary>
 /// Identity-backed verifier for DSR subject existence, home-tenant ownership,
-/// and protected-administrator safeguards.
+/// and protected-operator safeguards.
 /// </summary>
 public sealed class IdentityDsrSubjectOwnershipVerifier(
     IdentityDbContext context,
@@ -28,7 +28,7 @@ public sealed class IdentityDsrSubjectOwnershipVerifier(
             return new DsrSubjectOwnershipResult(
                 Exists: false,
                 HomeTenantId: null,
-                IsProtectedAdmin: false
+                IsProtectedUser: false
             );
         }
 
@@ -41,29 +41,33 @@ public sealed class IdentityDsrSubjectOwnershipVerifier(
                 "IdentityDsrSubjectOwnershipVerifier.VerifySubject"
             );
 
-        if (subjectType == SubjectType.Admin)
+        if (subjectType == SubjectType.User)
         {
-            var admin = await context
-                .Admins.AsNoTracking()
+            var operationalUser = await context
+                .Users.AsNoTracking()
                 .IgnoreQueryFilters()
                 .Where(a => a.Id == subjectId && !a.IsDeleted)
                 .Select(a => new { a.TenantId, a.IsProtected })
                 .FirstOrDefaultAsync(ct);
 
-            return admin is null
+            return operationalUser is null
                 ? new DsrSubjectOwnershipResult(false, null, false)
-                : new DsrSubjectOwnershipResult(true, admin.TenantId, admin.IsProtected);
+                : new DsrSubjectOwnershipResult(
+                    true,
+                    operationalUser.TenantId,
+                    operationalUser.IsProtected
+                );
         }
 
-        var user = await context
+        var customerAccount = await context
             .CustomerAccounts.AsNoTracking()
             .IgnoreQueryFilters()
             .Where(u => u.Id == subjectId && !u.IsDeleted)
             .Select(u => new { u.TenantId })
             .FirstOrDefaultAsync(ct);
 
-        return user is null
+        return customerAccount is null
             ? new DsrSubjectOwnershipResult(false, null, false)
-            : new DsrSubjectOwnershipResult(true, user.TenantId, false);
+            : new DsrSubjectOwnershipResult(true, customerAccount.TenantId, false);
     }
 }

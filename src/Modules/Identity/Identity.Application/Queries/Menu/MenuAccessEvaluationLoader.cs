@@ -11,18 +11,18 @@ namespace Identity.Application.Queries.Menu;
 internal static partial class MenuAccessEvaluationLoader
 {
     public static async Task<MenuAccessEvaluationResult> LoadAndEvaluateAsync(
-        Guid? adminId,
+        Guid? userId,
         Guid? effectiveTenantId,
         Guid? claimTenantId,
-        bool isSuperAdmin,
-        bool isSystemProtectedAdmin,
+        bool isSuperUser,
+        bool isSystemProtectedUser,
         IEnumerable<string> permissions,
         IMenuItemRepository menuItemRepository,
         IWorkspaceRepository workspaceRepository,
         IFeatureChecker featureChecker,
         IRoleMenuItemRepository? roleMenuItemRepository,
-        IAdminRepository? adminRepository,
-        IAdminPermissionCache? permissionCache,
+        IUserRepository? userRepository,
+        IUserPermissionCache? permissionCache,
         IMenuAccessEvaluator? evaluator,
         CancellationToken ct,
         bool isMembershipContext = false,
@@ -31,30 +31,31 @@ internal static partial class MenuAccessEvaluationLoader
         bool includeScopedRoles = false,
         ITenantHierarchyService? tenantHierarchyService = null,
         IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
-        IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null
+        IUserWorkspaceEntryPreferenceRepository? userWorkspaceEntryPreferenceRepository = null
     )
     {
-        var adminPermissions = (permissions ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var userPermissions = (permissions ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var platformOnlyPermissions = (
-            permissionCache is not null
-                ? await permissionCache.GetPlatformOnlyPermissionCodesAsync(ct)
-                : null
-        ) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var platformOnlyPermissions =
+            (
+                permissionCache is not null
+                    ? await permissionCache.GetPlatformOnlyPermissionCodesAsync(ct)
+                    : null
+            ) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         var enabledWorkspaces = (await workspaceRepository.GetAllEnabledAsync(ct)) ?? [];
         var activeMenuItems = (await menuItemRepository.GetAllActiveAsync(ct)) ?? [];
 
-        var (loadedAdmin, scopedRoles, explicitlyHiddenByRole) =
+        var (loadedUser, scopedRoles, explicitlyHiddenByRole) =
             await LoadScopedRolesAndHiddenAsync(
-                adminId,
+                userId,
                 effectiveTenantId,
                 claimTenantId,
-                isSuperAdmin,
-                isSystemProtectedAdmin,
+                isSuperUser,
+                isSystemProtectedUser,
                 isMembershipContext,
                 includeScopedRoles,
-                adminRepository,
+                userRepository,
                 roleMenuItemRepository,
                 membershipRepository,
                 roleRepository,
@@ -63,14 +64,14 @@ internal static partial class MenuAccessEvaluationLoader
             );
 
         var context = new MenuAccessEvaluationContext(
-            AdminId: adminId,
+            UserId: userId,
             EffectiveTenantId: effectiveTenantId,
             ClaimTenantId: claimTenantId,
-            IsSuperAdmin: isSuperAdmin,
-            IsSystemProtectedAdmin: isSystemProtectedAdmin,
+            IsSuperUser: isSuperUser,
+            IsSystemProtectedUser: isSystemProtectedUser,
             EnabledWorkspaces: enabledWorkspaces,
             ActiveMenuItems: activeMenuItems,
-            AdminPermissions: adminPermissions,
+            UserPermissions: userPermissions,
             PlatformOnlyPermissions: platformOnlyPermissions,
             ExplicitlyHiddenByRole: explicitlyHiddenByRole,
             FeatureChecker: featureChecker
@@ -83,22 +84,22 @@ internal static partial class MenuAccessEvaluationLoader
             .Select(m => m.Slug)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var (rolePolicies, adminEntryPrefs) = await LoadWorkspaceEntryRulesAsync(
-            adminId,
+        var (rolePolicies, userEntryPrefs) = await LoadWorkspaceEntryRulesAsync(
+            userId,
             effectiveTenantId,
             scopedRoles,
             roleWorkspaceEntryPolicyRepository,
-            adminWorkspaceEntryPreferenceRepository,
+            userWorkspaceEntryPreferenceRepository,
             ct
         );
 
         return result with
         {
-            LoadedAdmin = loadedAdmin,
+            LoadedUser = loadedUser,
             ScopedRoles = scopedRoles,
             ActiveMenuSlugs = activeMenuSlugs,
             RoleWorkspaceEntryPolicies = rolePolicies,
-            AdminWorkspaceEntryPreferences = adminEntryPrefs,
+            UserWorkspaceEntryPreferences = userEntryPrefs,
         };
     }
 }

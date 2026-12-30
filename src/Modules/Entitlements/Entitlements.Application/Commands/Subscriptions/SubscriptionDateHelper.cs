@@ -142,7 +142,7 @@ public static class SubscriptionDateHelper
 
         if (customAmount.HasValue && customAmount.Value > 0)
         {
-            // Do not clamp to TotalAmount. Admins can grant arbitrary custom refunds
+            // Do not clamp to TotalAmount. Users can grant arbitrary custom refunds
             // (e.g. courtesy credits or compensating for other factors) even if
             // TotalAmount is $0.
             return Math.Round(customAmount.Value, 2);

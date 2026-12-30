@@ -21,8 +21,8 @@ public class WebAuthnChallengeConfiguration : IEntityTypeConfiguration<WebAuthnC
         builder.Property(c => c.ChallengeToken).HasMaxLength(128);
         builder.Property(c => c.OptionsJson).HasMaxLength(50000);
 
-        // Index for lookups by admin + ceremony type
-        builder.HasIndex(c => new { c.AdminId, c.CeremonyType });
+        // Index for lookups by user + ceremony type
+        builder.HasIndex(c => new { c.UserId, c.CeremonyType });
 
         // Index for atomic challenge token / challenge lookups
         builder.HasIndex(c => c.ChallengeToken);
@@ -32,9 +32,9 @@ public class WebAuthnChallengeConfiguration : IEntityTypeConfiguration<WebAuthnC
         builder.HasIndex(c => c.ExpiresAt);
 
         builder
-            .HasOne(c => c.Admin)
+            .HasOne(c => c.User)
             .WithMany()
-            .HasForeignKey(c => c.AdminId)
+            .HasForeignKey(c => c.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

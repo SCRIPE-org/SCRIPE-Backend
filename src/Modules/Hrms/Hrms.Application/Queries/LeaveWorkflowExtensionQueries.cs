@@ -65,7 +65,7 @@ public sealed class CalculateLeaveWorkingDaysQueryHandler
 
         if (
             (_currentUser.TenantId.HasValue && staff.TenantId != _currentUser.TenantId.Value)
-            || (!_currentUser.TenantId.HasValue && !_currentUser.IsSuperAdmin)
+            || (!_currentUser.TenantId.HasValue && !_currentUser.IsSuperUser)
         )
         {
             return Error.Forbidden(

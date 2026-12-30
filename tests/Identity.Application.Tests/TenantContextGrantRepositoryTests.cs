@@ -10,18 +10,18 @@ public sealed class TenantContextGrantRepositoryTests
     [Fact]
     public async Task HasActiveTenantContextGrantAsync_RequiresFutureExpiryEvenWhenOtherGrantFieldsMatch()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         await using var context = IdentityTestDbContextFactory.Create(tenantId: null);
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Email = "platform-admin@example.test",
-            Username = "platform-admin",
+            Username = "platform-user",
             PasswordHash = "test-hash",
             IsActive = true,
             IsProtected = true,
-            IsSuperAdmin = true,
+            IsSuperUser = true,
         };
         var tenant = new Tenant
         {
@@ -29,13 +29,13 @@ public sealed class TenantContextGrantRepositoryTests
             Name = "Grant target",
             Code = "GRANT-TARGET",
         };
-        context.Admins.Add(admin);
+        context.Users.Add(user);
         context.Tenants.Add(tenant);
         var grant = new OperationalScopeGrant
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
-            Admin = admin,
+            UserId = userId,
+            User = user,
             TenantId = tenantId,
             Tenant = tenant,
             TargetKind = OperationalScopeTargetKind.TenantContext,
@@ -48,28 +48,28 @@ public sealed class TenantContextGrantRepositoryTests
 
         var repository = new OperationalScopeGrantRepository(context);
 
-        Assert.False(await repository.HasActiveTenantContextGrantAsync(adminId, tenantId));
+        Assert.False(await repository.HasActiveTenantContextGrantAsync(userId, tenantId));
 
         grant.ExpiresAt = DateTime.UtcNow.AddMinutes(5);
         await context.SaveChangesAsync();
-        Assert.True(await repository.HasActiveTenantContextGrantAsync(adminId, tenantId));
+        Assert.True(await repository.HasActiveTenantContextGrantAsync(userId, tenantId));
 
         grant.ExpiresAt = DateTime.UtcNow.AddMinutes(-1);
         await context.SaveChangesAsync();
-        Assert.False(await repository.HasActiveTenantContextGrantAsync(adminId, tenantId));
+        Assert.False(await repository.HasActiveTenantContextGrantAsync(userId, tenantId));
 
         grant.ExpiresAt = DateTime.UtcNow.AddMinutes(5);
         grant.GrantedAt = DateTime.UtcNow.AddMinutes(5);
         await context.SaveChangesAsync();
-        Assert.False(await repository.HasActiveTenantContextGrantAsync(adminId, tenantId));
+        Assert.False(await repository.HasActiveTenantContextGrantAsync(userId, tenantId));
 
         grant.GrantedAt = DateTime.UtcNow.AddMinutes(-1);
         grant.IsRevoked = true;
         await context.SaveChangesAsync();
-        Assert.False(await repository.HasActiveTenantContextGrantAsync(adminId, tenantId));
+        Assert.False(await repository.HasActiveTenantContextGrantAsync(userId, tenantId));
 
         grant.IsRevoked = false;
         await context.SaveChangesAsync();
-        Assert.True(await repository.HasActiveTenantContextGrantAsync(adminId, tenantId));
+        Assert.True(await repository.HasActiveTenantContextGrantAsync(userId, tenantId));
     }
 }

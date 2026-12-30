@@ -7,7 +7,7 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// EF Core repository for <see cref="DeviceRegistration"/> — multi-device management and
-/// push-token storage for the Flutter Coach App and admin sessions.
+/// push-token storage for the Flutter Coach App and user sessions.
 /// </summary>
 public class DeviceRegistrationRepository
     : Repository<DeviceRegistration, Guid>,
@@ -36,22 +36,22 @@ public class DeviceRegistrationRepository
             );
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<DeviceRegistration>> GetActiveForAdminAsync(
-        Guid adminId,
+    public async Task<IReadOnlyList<DeviceRegistration>> GetActiveForUserAsync(
+        Guid userId,
         CancellationToken ct = default
     ) =>
         await AsNoTracking()
-            .Where(d => d.AdminId == adminId && !d.IsRevoked)
+            .Where(d => d.UserId == userId && !d.IsRevoked)
             .OrderByDescending(d => d.LastSeenAt)
             .ToListAsync(ct);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<DeviceRegistration>> GetActiveForCustomerAccountAsync(
-        Guid userId,
+        Guid customerAccountId,
         CancellationToken ct = default
     ) =>
         await AsNoTracking()
-            .Where(d => d.CustomerAccountId == userId && !d.IsRevoked)
+            .Where(d => d.CustomerAccountId == customerAccountId && !d.IsRevoked)
             .OrderByDescending(d => d.LastSeenAt)
             .ToListAsync(ct);
 }

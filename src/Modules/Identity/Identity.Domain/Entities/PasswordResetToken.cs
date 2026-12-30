@@ -49,11 +49,11 @@ public class PasswordResetToken : AuditableEntity<Guid>
     /// <summary>Identifier of the originating OTP or magic-link credential for reset grants.</summary>
     public Guid? SourceCredentialId { get; set; }
 
-    /// <summary>Specific target administrator identifier when initiated by an administrator.</summary>
-    public Guid? TargetAdminId { get; set; }
+    /// <summary>Specific target operator identifier when initiated by an operator.</summary>
+    public Guid? TargetUserId { get; set; }
 
-    /// <summary>Administrator identifier that requested this reset link when admin-initiated.</summary>
-    public Guid? InitiatedByAdminId { get; set; }
+    /// <summary>Operator identifier that requested this reset link when user-initiated.</summary>
+    public Guid? InitiatedByUserId { get; set; }
 
     /// <summary>UTC timestamp after which the credential can no longer be verified or consumed.</summary>
     public DateTime ExpiresAt { get; set; }

@@ -25,7 +25,7 @@ public interface ICommissionInvoiceRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Paginated admin view — cross-tenant, filterable by status.</summary>
+    /// <summary>Paginated user view — cross-tenant, filterable by status.</summary>
     Task<(IReadOnlyList<CommissionInvoice> Items, int TotalCount)> GetPagedAsync(
         Guid? tenantId,
         CommissionInvoiceStatus? status,
@@ -45,7 +45,7 @@ public interface ICommissionInvoiceRepository
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Get admin summary stats (unbilled total, pending count, overdue count, collected this month).</summary>
+    /// <summary>Get user summary stats (unbilled total, pending count, overdue count, collected this month).</summary>
     Task<CommissionDashboardSummary> GetDashboardSummaryAsync(
         CancellationToken cancellationToken = default
     );

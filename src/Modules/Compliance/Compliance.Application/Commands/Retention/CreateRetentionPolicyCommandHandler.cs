@@ -35,7 +35,7 @@ public sealed class CreateRetentionPolicyCommandHandler(
         // CreateCustomFieldCommandHandler. Previously this coalesced the no-tenant case to a fake
         // Guid.Empty "tenant" and checked the quota against THAT, so every no-tenant caller
         // platform-wide shared one fake quota bucket of size 1: the first-ever global create
-        // succeeded, every subsequent one from any admin failed.
+        // succeeded, every subsequent one from any user failed.
         if (request.TenantId is { } tenantId)
         {
             // Enforce Compliance.Regulations.MaxPerTenant quota check

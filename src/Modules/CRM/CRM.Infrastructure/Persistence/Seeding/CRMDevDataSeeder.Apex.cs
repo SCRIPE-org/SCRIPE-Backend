@@ -19,7 +19,7 @@ public partial class CRMDevDataSeeder
     )
     {
         var tenantId = DevSeedConstants.ApexTenantId;
-        var adminUserId = DevSeedConstants.ApexSuperAdminId;
+        var userId = DevSeedConstants.ApexSuperUserId;
         var utcNow = DateTime.UtcNow;
 
         var pipeline = await context
@@ -33,32 +33,32 @@ public partial class CRMDevDataSeeder
         var stagesByKey = pipeline.Stages.ToDictionary(s => s.StageKey);
         var negotiationStage = stagesByKey["default.negotiation"];
 
-        // 1. Commercial Account (PartyKernel Projections)
+        // 1. Commercial Account (Contacts Projections)
         var account1Id = DevSeedConstants.CreateDeterministicGuid(
             tenantId,
-            "CrmAccountPartyRef",
+            "CrmAccountContactRef",
             1
         );
         if (
             !await context
-                .AccountPartyRefs.IgnoreQueryFilters()
+                .AccountContactRefs.IgnoreQueryFilters()
                 .AnyAsync(a => a.Id == account1Id, ct)
         )
         {
-            var account1 = new CrmAccountPartyRef
+            var account1 = new CrmAccountContactRef
             {
                 Id = account1Id,
                 TenantId = tenantId,
-                PartyId = DevSeedConstants.PhysioSarahPartyId,
-                PartyTypeSnapshot = PartyTypeSnapshot.Person,
+                CanonicalContactId = DevSeedConstants.PhysioSarahContactId,
+                ContactTypeSnapshot = ContactTypeSnapshot.Person,
                 CommercialTierCode = "Standard",
                 PreferredCurrencyCode = "USD",
-                OwnerUserId = adminUserId,
+                OwnerUserId = userId,
                 CommercialNotes = "Aquatics recovery and rehabilitation services partnership.",
                 CreatedAt = utcNow.AddMonths(-2),
                 ModifiedAt = utcNow.AddMonths(-1),
             };
-            await context.AccountPartyRefs.AddAsync(account1, ct);
+            await context.AccountContactRefs.AddAsync(account1, ct);
         }
 
         // 2. Leads
@@ -82,7 +82,7 @@ public partial class CRMDevDataSeeder
                     Source = "Inbound Web",
                     Notes = "Sponsorship inquiry for the Olympic trials preparation swim camp.",
                     Status = LeadStatus.Working,
-                    OwnerUserId = adminUserId,
+                    OwnerUserId = userId,
                     CreatedAt = utcNow.AddDays(-6),
                     ModifiedAt = utcNow.AddDays(-1),
                 },
@@ -114,7 +114,7 @@ public partial class CRMDevDataSeeder
                 DisqualificationReasonCode = "SCHEDULE_CONFLICT",
                 DisqualifiedAtUtc = utcNow.AddDays(-7),
                 QualificationDecision = QualificationDecision.Disqualified,
-                OwnerUserId = adminUserId,
+                OwnerUserId = userId,
                 CreatedAt = utcNow.AddDays(-14),
                 ModifiedAt = utcNow.AddDays(-7),
             };
@@ -141,7 +141,7 @@ public partial class CRMDevDataSeeder
                 EstimatedAmount = 50000m,
                 CurrencyCode = "USD",
                 TargetCloseDate = utcNow.AddDays(20),
-                OwnerUserId = adminUserId,
+                OwnerUserId = userId,
                 CreatedAt = utcNow.AddDays(-12),
                 ModifiedAt = utcNow.AddDays(-2),
             };
@@ -163,8 +163,8 @@ public partial class CRMDevDataSeeder
                     BodyText =
                         "Finalized broadcast rights allocation and timing banner placements with sponsor representatives.",
                     ContainsPii = false,
-                    ActorUserId = adminUserId,
-                    ActorDisplaySnapshot = "Apex Admin",
+                    ActorUserId = userId,
+                    ActorDisplaySnapshot = "Apex User",
                     OccurredAtUtc = utcNow.AddDays(-2),
                     IsActive = true,
                 },

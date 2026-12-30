@@ -3,8 +3,8 @@ using Core.Application.Authorization;
 namespace Identity.Application.DTOs.Auth;
 
 /// <summary>
-/// Data model containing all extracted token generation data from admin roles.
-/// Used by IAdminSecurityService to centralize token data extraction.
+/// Data model containing all extracted token generation data from user roles.
+/// Used by IUserSecurityService to centralize token data extraction.
 /// </summary>
 public sealed record TokenGenerationModel(
     List<string> Roles,
@@ -13,7 +13,7 @@ public sealed record TokenGenerationModel(
     string? HierarchyPath,
     Dictionary<string, List<string>> RestrictedFields,
     Dictionary<string, string> PermissionScopes,
-    bool IsSystemProtectedAdmin,
+    bool IsSystemProtectedUser,
     Dictionary<string, string>? PermissionRecordScopes = null,
     IReadOnlyList<BoundGrant>? BoundGrants = null
 );

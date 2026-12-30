@@ -13,7 +13,7 @@ using Xunit;
 namespace CRM.Application.Tests.Mapping;
 
 /// <summary>
-/// Unit tests for AstraFlow 2.4.7 compile-time source-generated mapping
+/// Unit tests for AstraFlow compile-time source-generated mapping
 /// and AstraFlow.Security sensitive data classification for CRM Contacts.
 /// </summary>
 public class CrmContactMapsTests
@@ -33,7 +33,7 @@ public class CrmContactMapsTests
         var model = new CrmContactModel
         {
             Id = "enc-cnt-201",
-            PersonPartyId = "enc-party-201",
+            PersonContactId = "enc-contact-201",
             PrimaryAccountId = "enc-acc-101",
             PrimaryAccountNameEn = "Al-Ahly SC",
             PrimaryAccountNameAr = "النادي الأهلي",
@@ -55,7 +55,7 @@ public class CrmContactMapsTests
         // Assert
         response.Should().NotBeNull();
         response.Id.Should().Be("enc-cnt-201");
-        response.PersonPartyId.Should().Be("enc-party-201");
+        response.PersonContactId.Should().Be("enc-contact-201");
         response.PrimaryAccountId.Should().Be("enc-acc-101");
         response.PrimaryAccountNameEn.Should().Be("Al-Ahly SC");
         response.PrimaryAccountNameAr.Should().Be("النادي الأهلي");
@@ -123,12 +123,12 @@ public class CrmContactMapsTests
     {
         // Arrange
         var contactId = Guid.NewGuid();
-        var personPartyId = Guid.NewGuid();
+        var personContactId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
-        var entity = new CrmContactPartyRef
+        var entity = new CrmPersonContactRef
         {
             Id = contactId,
-            PersonPartyId = personPartyId,
+            PersonContactId = personContactId,
             PrimaryAccountId = accountId,
             JobTitleSnapshot = "Academy Ambassador",
             DepartmentName = "Youth Development",
@@ -136,15 +136,15 @@ public class CrmContactMapsTests
             RowVersion = new byte[] { 5, 6, 7, 8 },
         };
 
-        var personSummary = new CrmPartyMaskedSummaryDto(
-            personPartyId,
+        var personSummary = new CrmContactMaskedSummaryDto(
+            personContactId,
             "Ali Maaloul",
             "علي معلول",
             "Person",
             true
         );
 
-        var accountSummary = new CrmPartyMaskedSummaryDto(
+        var accountSummary = new CrmContactMaskedSummaryDto(
             accountId,
             "Al-Ahly SC",
             "النادي الأهلي",
@@ -164,7 +164,7 @@ public class CrmContactMapsTests
         // Assert
         model.Should().NotBeNull();
         model.Id.Should().Be($"enc-{contactId:N}");
-        model.PersonPartyId.Should().Be($"enc-{personPartyId:N}");
+        model.PersonContactId.Should().Be($"enc-{personContactId:N}");
         model.PrimaryAccountId.Should().Be($"enc-{accountId:N}");
         model.PrimaryAccountNameEn.Should().Be("Al-Ahly SC");
         model.PersonLegalNameEn.Should().Be("Ali Maaloul");
@@ -182,16 +182,16 @@ public class CrmContactMapsTests
     {
         // Arrange
         var contactId = Guid.NewGuid();
-        var personPartyId = Guid.NewGuid();
-        var entity = new CrmContactPartyRef
+        var personContactId = Guid.NewGuid();
+        var entity = new CrmPersonContactRef
         {
             Id = contactId,
-            PersonPartyId = personPartyId,
+            PersonContactId = personContactId,
             JobTitleSnapshot = "Liaison Officer",
         };
 
-        var personSummary = new CrmPartyMaskedSummaryDto(
-            personPartyId,
+        var personSummary = new CrmContactMaskedSummaryDto(
+            personContactId,
             "Percy Tau",
             null,
             "Person",
@@ -221,16 +221,16 @@ public class CrmContactMapsTests
     {
         // Arrange
         var contactId = Guid.NewGuid();
-        var personPartyId = Guid.NewGuid();
-        var entity = new CrmContactPartyRef
+        var personContactId = Guid.NewGuid();
+        var entity = new CrmPersonContactRef
         {
             Id = contactId,
-            PersonPartyId = personPartyId,
+            PersonContactId = personContactId,
             JobTitleSnapshot = "Commercial Representative",
         };
 
-        var personSummary = new CrmPartyMaskedSummaryDto(
-            personPartyId,
+        var personSummary = new CrmContactMaskedSummaryDto(
+            personContactId,
             "Emam Ashour",
             null,
             "Person",

@@ -7,7 +7,7 @@ using Core.Application.Localization;
 using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Account;
-using Identity.Application.DTOs.Admin;
+using Identity.Application.DTOs.User;
 using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
@@ -15,14 +15,14 @@ namespace Identity.Application.Queries.Account;
 
 /// <summary>
 /// Query handler for <see cref="GetAccountPlanQuery"/>.
-/// Adaptive for Platform Admins ("Platform Sovereign Tier — Unrestricted System Access")
-/// vs. Tenant Admins (real Edition, contract status, 3-state Capabilities matrix, and Live Quotas).
+/// Adaptive for Platform Users ("Platform Sovereign Tier — Unrestricted System Access")
+/// vs. Tenant Users (real Edition, contract status, 3-state Capabilities matrix, and Live Quotas).
 /// </summary>
 public sealed partial class GetAccountPlanQueryHandler
     : IRequestHandler<GetAccountPlanQuery, Result<AccountPlanDto>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
@@ -39,7 +39,7 @@ public sealed partial class GetAccountPlanQueryHandler
     /// </summary>
     public GetAccountPlanQueryHandler(
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         ISovereignAccountRepository sovereignRepository,
         IMapper mapper,
         ILocalizer localizer,
@@ -53,7 +53,7 @@ public sealed partial class GetAccountPlanQueryHandler
     )
     {
         _currentUser = currentUser;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _sovereignRepository = sovereignRepository;
         _mapper = mapper;
         _l = localizer;
@@ -67,24 +67,28 @@ public sealed partial class GetAccountPlanQueryHandler
     }
 
     /// <summary>
-    /// Returns the administrator's subscription plan, capability matrix, and quota gauges without mutating persistence.
+    /// Returns the operator's subscription plan, capability matrix, and quota gauges without mutating persistence.
     /// </summary>
     public async Task<Result<AccountPlanDto>> Handle(
         GetAccountPlanQuery request,
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (admin is null)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var user = await _userRepository.GetWithRolesAsync(userId, ct);
+        if (user is null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        var mapped = _mapper.Map<AdminResponse>(admin);
-        var effectivePermissions = mapped?.Permissions
-            ?? admin
-                .AdminRoles.Where(ar =>
+        var mapped = _mapper.Map<UserResponse>(user);
+        var isScoped = AccountPrincipalContextResolver.IsScopedSession(_currentUser);
+        var isSuperUser = user.IsSuperUser && !isScoped;
+        var effectivePermissions = isScoped
+            ? _currentUser.Permissions.Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
+            : mapped?.Permissions
+            ?? user
+                .UserRoles.Where(ar =>
                     ar.IsActive && !ar.IsDeleted && ar.Role is not null && !ar.Role.IsDeleted
                 )
                 .SelectMany(ar => ar.Role?.RolePermissions ?? [])
@@ -93,19 +97,19 @@ public sealed partial class GetAccountPlanQueryHandler
                 .Select(static code => code!)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
-        var secProfile = await _sovereignRepository.GetSecurityProfileReadOnlyAsync(adminId, ct);
+        var secProfile = await _sovereignRepository.GetSecurityProfileReadOnlyAsync(userId, ct);
 
         var usage = await _sovereignRepository.GetResourceUsageCountsAsync(
-            adminId,
-            admin.TenantId,
+            userId,
+            user.TenantId,
             ct
         ) ?? new TenantResourceUsageCounts(0, 0, 0, 0);
 
-        var isPlatformSovereign = admin.TenantId is null || admin.TenantId == Guid.Empty;
+        var isPlatformSovereign = user.TenantId is null || user.TenantId == Guid.Empty;
         AccountPrincipalContextDto? principalContext = null;
         if (_principalResolver is not null)
         {
-            principalContext = await _principalResolver.ResolveAsync(admin, ct);
+            principalContext = await _principalResolver.ResolveAsync(user, ct);
         }
         else if (_idEncryption is not null)
         {
@@ -115,22 +119,22 @@ public sealed partial class GetAccountPlanQueryHandler
                 _currentUser,
                 _branchReader,
                 _scopeAccessResolver
-            ).ResolveAsync(admin, ct);
+            ).ResolveAsync(user, ct);
         }
 
         string? subscriptionStatus = isPlatformSovereign ? "PlatformControlPlane" : "Active";
         string editionId = isPlatformSovereign
             ? "platform-sovereign"
-            : (admin.Tenant?.EditionName ?? "unassigned");
+            : (user.Tenant?.EditionName ?? "unassigned");
 
         if (
             !isPlatformSovereign
-            && admin.TenantId.HasValue
+            && user.TenantId.HasValue
             && _subscriptionStatusProvider is not null
         )
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value,
+                user.TenantId.Value,
                 ct
             );
             if (subInfo is not null)
@@ -150,7 +154,7 @@ public sealed partial class GetAccountPlanQueryHandler
             ? "Global Multi-Tenant Control Plane with standing root authority outside commercial tenant plans."
             : "Multi-Workspace B2B Enterprise Subscription governing enabled modules, seat allocations, and API quotas.";
 
-        var renewsAtUtc = admin.Tenant?.EditionEndDate ?? DateTime.UtcNow.Date;
+        var renewsAtUtc = user.Tenant?.EditionEndDate ?? DateTime.UtcNow.Date;
         var daysRemaining = isPlatformSovereign
             ? 0
             : Math.Max(0, (int)Math.Ceiling((renewsAtUtc - DateTime.UtcNow).TotalDays));
@@ -180,9 +184,9 @@ public sealed partial class GetAccountPlanQueryHandler
         var assignedSeatType = isPlatformSovereign
             ? "Platform Sovereign Root Seat"
             : (
-                admin.IsSuperAdmin
+                isSuperUser
                     ? "Enterprise Executive & Tenant Owner Seat"
-                    : "Operations Administrator Seat"
+                    : "Operations Operator Seat"
             );
 
         var slaTierLabel = isPlatformSovereign
@@ -190,16 +194,16 @@ public sealed partial class GetAccountPlanQueryHandler
             : "99.95% Enterprise Priority SLA (< 1h Response)";
 
         var capabilities = await BuildThreeStateCapabilitiesAsync(
-            isPlatformSovereign,
-            admin.IsSuperAdmin,
-            admin.TenantId,
+            isPlatformSovereign && !isScoped,
+            isSuperUser,
+            _currentUser.IsMembershipContext ? _currentUser.EffectiveTenantId : user.TenantId,
             effectivePermissions,
             ct
         );
 
         var quotas = await BuildQuotasAsync(
-            adminId,
-            admin.TenantId,
+            userId,
+            user.TenantId,
             isPlatformSovereign,
             usage,
             ct

@@ -21,7 +21,7 @@ public sealed record IdentityProviderResponse(
     string? SamlSsoUrl,
     string? SamlCertificate,
     string? ClaimMappingJson,
-    bool EnabledForAdmins,
+    bool EnabledForOperationalUsers,
     bool EnabledForCustomerAccounts,
     string? IconUrl,
     string? ButtonColor,

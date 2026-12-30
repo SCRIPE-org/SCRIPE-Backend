@@ -48,7 +48,7 @@ public interface IFieldVisibilityRuleRepository : IRepository<FieldVisibilityRul
 
     /// <summary>
     /// Every non-deleted rule on ONE version, tenant-scoped. Used by the configuration surface, where
-    /// the caller is administering a single field's rules.
+    /// the caller is managing a single field's rules.
     /// </summary>
     Task<IReadOnlyList<FieldVisibilityRule>> GetByVersionIdAsync(
         Guid fieldVersionId,

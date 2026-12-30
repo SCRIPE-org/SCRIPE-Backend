@@ -25,6 +25,11 @@ public static class SwaggerExtensions
 
         services.AddSwaggerGen(c =>
         {
+            // Prevent cross-module DTO short-name collisions (e.g., Contacts.Application.DTOs.ContactResponse
+            // vs CRM.Application.DTOs.Contacts.ContactResponse) from crashing /swagger/All/swagger.json.
+            var schemaIdCounts = BuildSchemaShortNameCounts();
+            c.CustomSchemaIds(type => ResolveUniqueSchemaId(type, schemaIdCounts));
+
             if (groupByModule)
             {
                 // Discover all module names from controllers with [BelongsToModule]
@@ -85,17 +90,17 @@ public static class SwaggerExtensions
                                 .ActionDescriptor.EndpointMetadata.OfType<BelongsToModuleAttribute>()
                                 .FirstOrDefault();
                             return attr?.ModuleName.Equals(
-                                docName,
-                                StringComparison.OrdinalIgnoreCase
-                            ) ?? false;
+                                    docName,
+                                    StringComparison.OrdinalIgnoreCase
+                                ) ?? false;
                         }
 
                         var moduleAttr =
                             controllerType.GetCustomAttribute<BelongsToModuleAttribute>();
                         return moduleAttr?.ModuleName.Equals(
-                            docName,
-                            StringComparison.OrdinalIgnoreCase
-                        ) ?? false;
+                                docName,
+                                StringComparison.OrdinalIgnoreCase
+                            ) ?? false;
                     }
                 );
             }
@@ -151,6 +156,90 @@ public static class SwaggerExtensions
         });
 
         return services;
+    }
+
+    private static Dictionary<string, int> BuildSchemaShortNameCounts()
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        var seenTypes = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            if (assembly.IsDynamic)
+                continue;
+
+            Type[] types;
+            try
+            {
+                types = assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException ex)
+            {
+                types = ex.Types.Where(t => t is not null).ToArray()!;
+            }
+
+            foreach (var type in types)
+            {
+                if (!type.IsPublic && !type.IsNestedPublic)
+                    continue;
+                if (type.IsGenericTypeDefinition)
+                    continue;
+
+                var identity = type.FullName;
+                if (string.IsNullOrEmpty(identity) || !seenTypes.Add(identity))
+                    continue;
+
+                var shortName = GetSimpleSchemaName(type);
+                counts[shortName] = counts.TryGetValue(shortName, out var existing)
+                    ? existing + 1
+                    : 1;
+            }
+        }
+
+        return counts;
+    }
+
+    private static string ResolveUniqueSchemaId(
+        Type type,
+        IReadOnlyDictionary<string, int> schemaIdCounts
+    )
+    {
+        if (type.IsGenericType)
+        {
+            var rawName = type.Name;
+            var tickIndex = rawName.IndexOf('`');
+            var baseName = tickIndex > 0 ? rawName[..tickIndex] : rawName;
+            var args = string.Join(
+                "And",
+                type.GetGenericArguments().Select(arg => ResolveUniqueSchemaId(arg, schemaIdCounts))
+            );
+            return $"{baseName}Of{args}";
+        }
+
+        var shortName = GetSimpleSchemaName(type);
+        if (schemaIdCounts.TryGetValue(shortName, out var count) && count <= 1)
+        {
+            return shortName;
+        }
+
+        var ns = type.Namespace;
+        if (string.IsNullOrWhiteSpace(ns))
+        {
+            return shortName;
+        }
+
+        return $"{ns.Replace('.', '_')}_{shortName}";
+    }
+
+    private static string GetSimpleSchemaName(Type type)
+    {
+        var name = type.Name;
+        var tickIndex = name.IndexOf('`');
+        if (tickIndex > 0)
+            name = name[..tickIndex];
+        return type.IsNested && type.DeclaringType is not null
+            ? $"{GetSimpleSchemaName(type.DeclaringType)}{name}"
+            : name;
     }
 
     /// <summary>

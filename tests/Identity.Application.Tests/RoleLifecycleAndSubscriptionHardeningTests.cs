@@ -47,12 +47,12 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
     public async Task DeleteRole_WithFallback_TransfersAndDeletesTransactionally_InvalidatesAndAudits()
     {
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var dataScope = Substitute.For<IDataScopeService>();
         var guardian = Substitute.For<ITenantGuardianService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var quota = Substitute.For<ITenantQuotaService>();
         var roleAudit = Substitute.For<IRoleAuditService>();
         var navStamp = Substitute.For<INavigationCacheStampService>();
@@ -82,7 +82,7 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         enc.TryDecrypt("enc-fallback").Returns(FallbackRoleId);
         roleRepo.GetByIdAsync(RoleA, Arg.Any<CancellationToken>()).Returns(targetRole);
         roleRepo.GetByIdAsync(FallbackRoleId, Arg.Any<CancellationToken>()).Returns(fallbackRole);
-        roleRepo.CountAdminsWithRoleAsync(RoleA, Arg.Any<CancellationToken>()).Returns(2);
+        roleRepo.CountUsersWithRoleAsync(RoleA, Arg.Any<CancellationToken>()).Returns(2);
         guardian
             .ValidateRoleDeletion(RoleA, Arg.Any<CancellationToken>())
             .Returns(Result.Success());
@@ -96,16 +96,16 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
             .Returns(ci => ci.Arg<Func<CancellationToken, Task<Result>>>()(CancellationToken.None));
 
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .ForTenant(TenantA)
-            .WithPermissions("roles.delete", "admins.assign_roles");
+            .WithPermissions("roles.delete", "users.assign_roles");
 
         var command = new DeleteRoleCommand("enc-role", "enc-fallback");
-        command.CachePrefixesToInvalidate.Should().Contain(["Admin:", "UserGroup:"]);
+        command.CachePrefixesToInvalidate.Should().Contain(["User:", "UserGroup:"]);
 
         var handler = new DeleteRoleCommandHandler(
             roleRepo,
-            adminRepo,
+            userRepo,
             enc,
             uow,
             dataScope,
@@ -126,9 +126,9 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
                 Arg.Any<Func<CancellationToken, Task<Result>>>(),
                 Arg.Any<CancellationToken>()
             );
-        await adminRepo
+        await userRepo
             .Received(1)
-            .TransferAdminsFromRoleToRoleAsync(RoleA, FallbackRoleId, Arg.Any<CancellationToken>());
+            .TransferUsersFromRoleToRoleAsync(RoleA, FallbackRoleId, Arg.Any<CancellationToken>());
         roleRepo.Received(1).Delete(targetRole);
         await uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         permCache.Received(1).InvalidateByRole(RoleA);
@@ -157,7 +157,7 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
             )
             .Returns(true);
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .ForTenant(TenantA)
             .WithPermissions("roles.delete");
 
@@ -278,7 +278,7 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         );
 
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .ForTenant(TenantA)
             .WithPermissions("roles.create", "crm.view");
 
@@ -309,14 +309,14 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
     }
 
     [Fact]
-    public async Task UpdateRole_InvalidatesRolePermissionCache_AndExposesAdminPrefix()
+    public async Task UpdateRole_InvalidatesRolePermissionCache_AndExposesUserPrefix()
     {
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var dataScope = Substitute.For<IDataScopeService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
 
         var role = new RoleEntity
         {
@@ -335,16 +335,16 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
             .Returns([TenantA]);
 
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .ForTenant(TenantA)
             .WithPermissions("roles.update");
 
         var command = new UpdateRoleCommand("enc-role", "Mgr 2", "مدير 2", null, null, 25);
-        command.CachePrefixesToInvalidate.Should().Contain("Admin:");
+        command.CachePrefixesToInvalidate.Should().Contain("User:");
 
         var handler = new UpdateRoleCommandHandler(
             roleRepo,
-            adminRepo,
+            userRepo,
             enc,
             uow,
             dataScope,
@@ -374,13 +374,13 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
             .Returns([TenantA]);
 
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .ForTenant(TenantA)
             .WithPermissions("roles.create");
 
         var handler = new CreateRoleCommandHandler(
             roleRepo,
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             tenantRepo,
             enc,
             Substitute.For<IIdentityUnitOfWork>(),
@@ -405,12 +405,12 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
     [Fact]
     public async Task SubscriptionHandlers_InvalidateRolePermissionTenantCachesNavStampsAndStaticCatalog()
     {
-        var superAdminRole = new RoleEntity
+        var superUserRole = new RoleEntity
         {
             Id = RoleA,
             TenantId = TenantA,
-            Code = "TA_SUPER_ADMIN",
-            NameEn = "Super Admin",
+            Code = "TA_SUPER_USER",
+            NameEn = "Super User",
             NameAr = "مدير عام",
         };
         var permId = Guid.NewGuid();
@@ -441,11 +441,11 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
 
         var roleRepo = Substitute.For<IRoleRepository>();
         roleRepo
-            .GetTenantSuperAdminRoleAsync(TenantA, Arg.Any<CancellationToken>())
-            .Returns(superAdminRole);
+            .GetTenantSuperUserRoleAsync(TenantA, Arg.Any<CancellationToken>())
+            .Returns(superUserRole);
         roleRepo
             .GetByIdIgnoringFiltersAsync(RoleA, Arg.Any<CancellationToken>())
-            .Returns(superAdminRole);
+            .Returns(superUserRole);
 
         var tenantPermRepo = Substitute.For<ITenantPermissionRepository>();
         tenantPermRepo
@@ -461,11 +461,11 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         var cache = Substitute.For<ICacheService>();
         var navStamp = Substitute.For<INavigationCacheStampService>();
         var staticCatalog = Substitute.For<IStaticNavigationCatalogInvalidator>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
+        var permCache = Substitute.For<IUserPermissionCache>();
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .GetPagedAsync(1, 100)
-            .ReturnsForAnyArgs(((IReadOnlyList<Admin>)Array.Empty<Admin>(), 0));
+            .ReturnsForAnyArgs(((IReadOnlyList<global::Identity.Domain.Entities.User>)Array.Empty<global::Identity.Domain.Entities.User>(), 0));
 
         var changedHandler = new SubscriptionChangedEventHandler(
             Substitute.For<ITenantPermissionManager>(),
@@ -498,7 +498,7 @@ public sealed class RoleLifecycleAndSubscriptionHardeningTests
         syncedPerms!.Single().RestrictedFieldsJson.Should().BeNull();
 
         await new SubscriptionSuspendedEventHandler(
-            adminRepo,
+            userRepo,
             tenantRepo,
             Substitute.For<IUnitOfWork>(),
             NullLogger<SubscriptionSuspendedEventHandler>.Instance,

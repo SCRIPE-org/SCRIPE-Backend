@@ -103,10 +103,10 @@ public sealed partial class RequireMfaEnrollmentMiddleware
                 )
                 && tidObj is Guid switchedTenantId
                 && context.User.FindFirst("imp") is null
-                && TryResolvePrincipalId(context.User, out var adminId)
+                && TryResolvePrincipalId(context.User, out var userId)
                 && await IsMembershipSwitchBlockedByTargetMfaAsync(
                     context,
-                    adminId,
+                    userId,
                     switchedTenantId,
                     context.RequestServices
                 )
@@ -135,13 +135,13 @@ public sealed partial class RequireMfaEnrollmentMiddleware
 
     internal static async Task<bool> IsMembershipSwitchBlockedByTargetMfaAsync(
         HttpContext context,
-        Guid adminId,
+        Guid userId,
         Guid targetTenantId,
         IServiceProvider? services
     )
     {
         if (
-            adminId == Guid.Empty
+            userId == Guid.Empty
             || targetTenantId == Guid.Empty
             || IsRequestAllowedDuringMfaWall(context)
         )
@@ -152,8 +152,8 @@ public sealed partial class RequireMfaEnrollmentMiddleware
             return false;
 
         var policyService = services?.GetService<ISecurityPolicyService>();
-        var adminRepo = services?.GetService<IAdminRepository>();
-        if (policyService is null || adminRepo is null)
+        var userRepo = services?.GetService<IUserRepository>();
+        if (policyService is null || userRepo is null)
             return false;
 
         var policy = await policyService.GetEffectivePolicyAsync(
@@ -170,19 +170,17 @@ public sealed partial class RequireMfaEnrollmentMiddleware
                 "RequireMfaEnrollmentMiddleware.CheckMembershipTargetMfa"
             );
 
-        var admin = await adminRepo.GetByIdTrackedIgnoreFiltersAsync(
-            adminId,
-            context.RequestAborted
-        )
-            ?? await adminRepo.GetWithRolesAsync(adminId, context.RequestAborted)
-            ?? await adminRepo.GetByIdAsync(adminId, context.RequestAborted);
-        if (admin is not null && admin.IsTwoFactorEnabled)
+        var user =
+            await userRepo.GetByIdTrackedIgnoreFiltersAsync(userId, context.RequestAborted)
+            ?? await userRepo.GetWithRolesAsync(userId, context.RequestAborted)
+            ?? await userRepo.GetByIdAsync(userId, context.RequestAborted);
+        if (user is not null && user.IsTwoFactorEnabled)
             return false;
 
-        var passkeyRepo = services?.GetService<IAdminPasskeyRepository>();
+        var passkeyRepo = services?.GetService<IUserPasskeyRepository>();
         var passkeys = passkeyRepo is null
             ? null
-            : await passkeyRepo.GetByAdminIdAsync(adminId, context.RequestAborted);
+            : await passkeyRepo.GetByUserIdAsync(userId, context.RequestAborted);
         if (passkeys is not null && passkeys.Any(p => !p.IsDeleted))
         {
             return false;
@@ -212,14 +210,14 @@ public sealed partial class RequireMfaEnrollmentMiddleware
     }
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?auth/(?:admin|user)/(?:refresh|logout|revoke)$",
+        @"^/api/(?:v\d+/)?auth/(?:user/(?:refresh|logout|revoke)|customer-account/(?:refresh|logout))$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex AuthSessionManagementRegex();
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?auth/(?:admin|user)/2fa/(?:enable|confirm)$",
+        @"^/api/(?:v\d+/)?auth/(?:user|customer-account)/2fa/(?:enable|confirm)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
@@ -240,7 +238,7 @@ public sealed partial class RequireMfaEnrollmentMiddleware
     private static partial Regex SudoStepUpRegex();
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?auth/(?:admin|user)/principal$",
+        @"^/api/(?:v\d+/)?(?:auth/user/principal|customer-accounts/current)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
@@ -268,14 +266,14 @@ public sealed partial class RequireMfaEnrollmentMiddleware
     private static partial Regex PasskeysListRegex();
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?auth/(?:admin|user)/2fa/status$",
+        @"^/api/(?:v\d+/)?auth/user/2fa/status$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
     private static partial Regex TwoFactorStatusRegex();
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?auth/(?:admin|user)/password-policy$",
+        @"^/api/(?:v\d+/)?auth/(?:user|customer-account)/password-policy$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]

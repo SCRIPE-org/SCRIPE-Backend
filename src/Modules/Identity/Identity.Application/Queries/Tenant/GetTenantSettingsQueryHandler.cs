@@ -125,7 +125,7 @@ public sealed class GetTenantSettingsQueryHandler
         {
             VenueOperatorScopeMode = settings?.VenueOperatorScopeMode
                 ?? Identity.Domain.Enums.VenueOperatorScopeMode.TenantWide,
-            MaxAdmins = settings?.MaxAdmins ?? -1,
+            MaxUsers = settings?.MaxUsers ?? -1,
             MaxRoles = settings?.MaxRoles ?? -1,
             MaxSubTenants = settings?.MaxSubTenants ?? -1,
             PasswordMinLength = effectivePolicy.Password.MinLength,
@@ -156,9 +156,35 @@ public sealed class GetTenantSettingsQueryHandler
             // Customization system
             LoginBrandingJson = settings?.LoginBrandingJson,
             DashboardThemeJson = settings?.DashboardThemeJson,
+            DefaultThemeMode = TenantDisplayDefaultsHelper.ResolveThemeMode(
+                settings?.DefaultThemeMode,
+                settings?.DashboardThemeJson
+            ),
+            DefaultLanguage = TenantDisplayDefaultsHelper.ResolveLanguage(
+                settings?.DefaultLanguage,
+                settings?.DashboardThemeJson
+            ),
+            DefaultSidebarCollapsed = TenantDisplayDefaultsHelper.ResolveSidebarCollapsed(
+                settings?.DefaultSidebarCollapsed,
+                settings?.DashboardThemeJson
+            ),
             AllowedLayoutsJson = settings?.AllowedLayoutsJson,
-            AllowAdminThemeOverride = settings?.AllowAdminThemeOverride ?? false,
-            AllowedAdminSettingsJson = settings?.AllowedAdminSettingsJson,
+            AllowUserThemeOverride = settings?.AllowUserPreferenceOverride
+                ?? settings?.AllowUserThemeOverride
+                ?? false,
+            AllowUserPreferenceOverride = settings?.AllowUserPreferenceOverride
+                ?? settings?.AllowUserThemeOverride
+                ?? false,
+            AllowedUserSettingsJson =
+                TenantDisplayDefaultsHelper.ResolveAllowedUserPreferencePathsJson(
+                    settings?.AllowedUserPreferencePathsJson,
+                    settings?.AllowedUserSettingsJson
+                ),
+            AllowedUserPreferencePathsJson =
+                TenantDisplayDefaultsHelper.ResolveAllowedUserPreferencePathsJson(
+                    settings?.AllowedUserPreferencePathsJson,
+                    settings?.AllowedUserSettingsJson
+                ),
             DraftBrandingJson = settings?.DraftBrandingJson,
             LoginTextOverridesJson = settings?.LoginTextOverridesJson,
             CustomFeaturesJson = settings?.CustomFeaturesJson,

@@ -130,7 +130,7 @@ public static partial class CrmWorkflowPrincipalResolver
             && teamMembershipReader is not null
         )
         {
-            teamLeadUserId = await teamMembershipReader.GetTeamLeadAdminIdAsync(
+            teamLeadUserId = await teamMembershipReader.GetTeamLeadUserIdAsync(
                 tenantId,
                 ownerTeamId.Value,
                 ct

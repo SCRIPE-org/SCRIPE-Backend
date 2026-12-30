@@ -86,7 +86,7 @@ public sealed class AuthMiddlewareHardeningTests
             {
                 "/api/v1/auth/oidc/callback",
                 "/api/v1/auth/oidc/complete-workspace-selection",
-                "/api/v1/auth/admin/external-logins/initiate-link",
+                "/api/v1/auth/user/external-logins/initiate-link",
                 "/api/v1/auth/saml/callback",
             }
         )
@@ -119,7 +119,7 @@ public sealed class AuthMiddlewareHardeningTests
     [InlineData("/api/v1/auth/oidc/callback", true)]
     [InlineData("/api/v1/auth/oidc/complete-workspace-selection", false)]
     [InlineData("/api/v1/auth/saml/callback", true)]
-    [InlineData("/api/v1/auth/admin/2fa/verify", true)]
+    [InlineData("/api/v1/auth/user/2fa/verify", true)]
     public async Task CookieAuthMiddleware_MovesRefreshTokenToCookie_HonorsStaySignedIn_AndStripsSecrets(
         string path,
         bool staySignedIn

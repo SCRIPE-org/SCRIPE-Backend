@@ -6,6 +6,7 @@ using AstraFlow.Mediator;
 using CatalogPricing.Application.Authorization;
 using CatalogPricing.Application.Commands;
 using CatalogPricing.Application.DTOs;
+using Contacts.Application.Commands;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
@@ -40,7 +41,7 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
         var dynamicName = new DynamicModuleName(moduleName, emptyConfig);
 
         dynamicName.Equals(moduleName, StringComparison.OrdinalIgnoreCase).Should().BeTrue();
-        dynamicName.Equals("PartyKernel", StringComparison.OrdinalIgnoreCase).Should().BeTrue();
+        dynamicName.Equals("Contacts", StringComparison.OrdinalIgnoreCase).Should().BeTrue();
         dynamicName
             .Equals("OrganizationCore", StringComparison.OrdinalIgnoreCase)
             .Should()
@@ -62,7 +63,7 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
     [Theory]
     [InlineData("Academy", "SportsCore")]
     [InlineData("Finance", "OrganizationCore")]
-    [InlineData("CatalogPricing", "PartyKernel")]
+    [InlineData("CatalogPricing", "Contacts")]
     public void UnconfiguredCompositeRole_LoadsFoundationAndReportsServerRole(
         string role,
         string foundation
@@ -78,7 +79,7 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
     }
 
     [Theory]
-    [InlineData("CRM", "PartyKernel")]
+    [InlineData("CRM", "Contacts")]
     [InlineData("Hrms", "OrganizationCore")]
     public void UnconfiguredRole_MissingRequiredFoundation_StillRejectsStartup(
         string role,
@@ -93,6 +94,23 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
     }
 
     [Fact]
+    public void RegisterModules_ContactsAlone_ResolvesContactUpdateWithoutIdentityReaders()
+    {
+        using var host = BuildSplitHostProvider("Contacts", ["Contacts"]);
+        using var scope = host.CreateScope();
+        var provider = scope.ServiceProvider;
+
+        provider.GetService<IUserReader>().Should().BeNull();
+        provider.GetService<ICustomerAccountReader>().Should().BeNull();
+        provider.GetRequiredService<IContactReader>().Should().NotBeNull();
+        provider.GetRequiredService<IContactsContract>().Should().NotBeNull();
+        provider
+            .GetRequiredService<IRequestHandler<UpdateContactCommand, Result>>()
+            .Should()
+            .NotBeNull();
+    }
+
+    [Fact]
     public void RegisterModules_CatalogPricingWithoutVenueOrFinance_ResolvesDiCleanly()
     {
         using var sp = BuildSplitHostProvider(
@@ -103,7 +121,7 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "CatalogPricing",
             ]
@@ -144,7 +162,7 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "Finance",
             ]
@@ -198,7 +216,7 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "CatalogPricing",
                 "Finance",
@@ -238,7 +256,7 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
     {
         var builder = CreateConfiguredBuilder(
             "Academy",
-            ["PartyKernel", "OrganizationCore", "SportsCore", "Academy"]
+            ["Contacts", "OrganizationCore", "SportsCore", "Academy"]
         );
 
         var act = () => builder.RegisterModules();
@@ -277,22 +295,22 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
             {
                 "Venue",
                 ["Venue", "OrganizationCore"],
-                "Venue module is active but PartyKernel is not"
+                "Venue module is active but Contacts is not"
             },
             {
                 "Venue",
-                ["Venue", "PartyKernel"],
+                ["Venue", "Contacts"],
                 "Venue module is active but OrganizationCore is not"
             },
-            { "CRM", ["CRM"], "CRM module is active but PartyKernel is not" },
+            { "CRM", ["CRM"], "CRM module is active but Contacts is not" },
             {
                 "Academy",
                 ["Academy", "SportsCore", "OrganizationCore"],
-                "Academy module is active but PartyKernel is not"
+                "Academy module is active but Contacts is not"
             },
             {
                 "Academy",
-                ["Academy", "SportsCore", "PartyKernel"],
+                ["Academy", "SportsCore", "Contacts"],
                 "Academy module is active but OrganizationCore is not"
             },
             { "Hrms", ["Hrms"], "Hrms module is active but OrganizationCore is not" },
@@ -321,6 +339,9 @@ public sealed class ModuleRegistrationSplitHostTests : IDisposable
                 "Host=localhost;Port=5432;Database=SCRIPE_TEST;Username=postgres;Password=postgres;",
             ["Jwt:Secret"] = "test-jwt-secret-key-at-least-32-chars-long!",
             ["IdEncryption:Key"] = "test-id-encryption-key-at-least-32-chars!",
+            ["Security:InternalApiKey"] = Convert.ToHexString(
+                System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)
+            ),
             ["Email:Provider"] = "Dev",
             ["Email:Mode"] = "Dev",
             ["BackgroundJobs:Enabled"] = "false",

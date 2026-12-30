@@ -11,7 +11,7 @@ namespace CustomFields.Domain.Entities;
 /// priority"). This wave (design spec §8, Step 1.1 Expand) creates this
 /// table only -- the real rule DSL (what ExpressionJson contains per
 /// RuleType, how multiple rules on one FieldVersion combine, what Priority
-/// breaks ties on) is Wave 5 admin-surface design work not yet specified.
+/// breaks ties on) is Wave 5 user-surface design work not yet specified.
 /// Nothing reads or writes this table in this wave; every field is
 /// unconditionally visible until a later wave's visibility-rule evaluator
 /// exists.

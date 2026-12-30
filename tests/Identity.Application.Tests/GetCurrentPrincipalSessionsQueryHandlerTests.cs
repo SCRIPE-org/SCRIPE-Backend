@@ -1,7 +1,7 @@
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
-using Identity.Application.Queries.Admin;
+using Identity.Application.Queries.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using NSubstitute;
@@ -15,7 +15,7 @@ public sealed class GetCurrentPrincipalSessionsQueryHandlerTests
         Substitute.For<IRefreshTokenRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly GetCurrentPrincipalSessionsQueryHandler _handler;
-    private readonly Guid _adminId = Guid.NewGuid();
+    private readonly Guid _userId = Guid.NewGuid();
 
     public GetCurrentPrincipalSessionsQueryHandlerTests()
     {
@@ -40,33 +40,33 @@ public sealed class GetCurrentPrincipalSessionsQueryHandlerTests
             new()
             {
                 Id = session1Id,
-                AdminId = _adminId,
+                UserId = _userId,
                 Token = currentHash,
                 DeviceInfo = "Chrome on Windows",
                 IpAddress = "192.168.1.10",
                 CreatedAt = DateTime.UtcNow.AddHours(-1),
                 ExpiresAt = DateTime.UtcNow.AddDays(7),
-                ImpersonatorAdminId = null,
+                ImpersonatorUserId = null,
             },
             new()
             {
                 Id = session2Id,
-                AdminId = _adminId,
+                UserId = _userId,
                 Token = "some-other-hashed-token-value-64-chars-long-abcdef012345678901234567",
                 DeviceInfo = "Safari on iOS",
                 IpAddress = "10.0.0.1",
                 CreatedAt = DateTime.UtcNow.AddHours(-24),
                 ExpiresAt = DateTime.UtcNow.AddDays(6),
-                ImpersonatorAdminId = null,
+                ImpersonatorUserId = null,
             },
         };
 
         _tokenRepository
-            .GetActiveByAdminIdAsync(_adminId, Arg.Any<CancellationToken>())
+            .GetActiveByUserIdAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(tokens);
 
         var result = await _handler.Handle(
-            new GetCurrentPrincipalSessionsQuery(_adminId, rawCurrentToken),
+            new GetCurrentPrincipalSessionsQuery(_userId, rawCurrentToken),
             CancellationToken.None
         );
 
@@ -93,7 +93,7 @@ public sealed class GetCurrentPrincipalSessionsQueryHandlerTests
             new()
             {
                 Id = sessionId,
-                AdminId = _adminId,
+                UserId = _userId,
                 Token = hashedToken,
                 DeviceInfo = "Firefox on Linux",
                 IpAddress = "127.0.0.1",
@@ -103,11 +103,11 @@ public sealed class GetCurrentPrincipalSessionsQueryHandlerTests
         };
 
         _tokenRepository
-            .GetActiveByAdminIdAsync(_adminId, Arg.Any<CancellationToken>())
+            .GetActiveByUserIdAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(tokens);
 
         var result = await _handler.Handle(
-            new GetCurrentPrincipalSessionsQuery(_adminId, hashedToken),
+            new GetCurrentPrincipalSessionsQuery(_userId, hashedToken),
             CancellationToken.None
         );
 
@@ -126,25 +126,25 @@ public sealed class GetCurrentPrincipalSessionsQueryHandlerTests
             new()
             {
                 Id = sessionId,
-                AdminId = _adminId,
+                UserId = _userId,
                 Token = "hash",
                 CreatedAt = DateTime.UtcNow,
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
-                ImpersonatorAdminId = impersonatorId,
+                ImpersonatorUserId = impersonatorId,
             },
         };
 
         _tokenRepository
-            .GetActiveByAdminIdAsync(_adminId, Arg.Any<CancellationToken>())
+            .GetActiveByUserIdAsync(_userId, Arg.Any<CancellationToken>())
             .Returns(tokens);
 
         var result = await _handler.Handle(
-            new GetCurrentPrincipalSessionsQuery(_adminId, null),
+            new GetCurrentPrincipalSessionsQuery(_userId, null),
             CancellationToken.None
         );
 
         result.IsSuccess.Should().BeTrue();
         result.Value[0].IsImpersonated.Should().BeTrue();
-        result.Value[0].ImpersonatorAdminId.Should().Be($"enc_{impersonatorId}");
+        result.Value[0].ImpersonatorUserId.Should().Be($"enc_{impersonatorId}");
     }
 }

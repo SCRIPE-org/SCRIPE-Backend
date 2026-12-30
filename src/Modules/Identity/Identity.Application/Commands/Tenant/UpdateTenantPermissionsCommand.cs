@@ -8,7 +8,7 @@ namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
 /// Update a tenant's available permissions.
-/// Validates that requested permissions are subset of parent's permissions (or all for system admin).
+/// Validates that requested permissions are subset of parent's permissions (or all for system user).
 /// </summary>
 /// <param name="TenantId">Encrypted tenant ID.</param>
 /// <param name="PermissionIds">List of encrypted permission IDs to assign.</param>

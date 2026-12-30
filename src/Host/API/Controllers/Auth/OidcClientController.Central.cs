@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Application.Common;
 using global::Identity.Application.Abstractions;
 using global::Identity.Application.Commands.Auth;
@@ -162,10 +163,10 @@ public sealed partial class OidcClientController
         var pendingExternalLink =
             isLink
             && authResult.DeferExternalLinkCommit
-            && authResult.ExpectedLinkAdminId.HasValue
+            && authResult.ExpectedLinkUserId.HasValue
             && authResult.RawIdentityProviderId.HasValue
                 ? new ExternalAuthPendingLinkData(
-                    authResult.ExpectedLinkAdminId.Value,
+                    authResult.ExpectedLinkUserId.Value,
                     authResult.RawIdentityProviderId.Value,
                     authResult.ProviderName ?? string.Empty,
                     authResult.ProviderKey ?? string.Empty,
@@ -173,6 +174,9 @@ public sealed partial class OidcClientController
                     authResult.Name
                 )
                 : null;
+
+        if (!AccountPrincipalTypes.IsValidFamily(authResult.Type))
+            return Redirect(BuildErrorRedirectUrl(verifiedOrigin, "invalid_principal_type", state));
 
         var handoff = await _handoffStore.CreateAsync(
             new ExternalAuthHandoffTicket
@@ -186,7 +190,7 @@ public sealed partial class OidcClientController
                 TargetTenantCode = authResult.TargetTenantCode,
                 StaySignedIn = authResult.StaySignedIn,
                 PrincipalType = authResult.Type,
-                ExpectedLinkAdminId = isLink ? authResult.ExpectedLinkAdminId : null,
+                ExpectedLinkUserId = isLink ? authResult.ExpectedLinkUserId : null,
                 Linked = isLink,
                 PendingExternalLink = pendingExternalLink,
                 ProviderName = authResult.ProviderName,

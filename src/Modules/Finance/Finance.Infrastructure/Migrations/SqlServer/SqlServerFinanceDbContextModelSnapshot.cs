@@ -197,9 +197,9 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .HasColumnName("CurrencyCode")
                         .IsFixedLength();
 
-                    b.Property<Guid>("CustomerPartyId")
+                    b.Property<Guid>("CustomerContactId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("CustomerPartyId");
+                        .HasColumnName("CustomerContactId");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
@@ -262,9 +262,9 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("decimal(18,4)")
                         .HasColumnName("PaidAmount");
 
-                    b.Property<Guid>("PayerPartyId")
+                    b.Property<Guid>("PayerContactId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PayerPartyId");
+                        .HasColumnName("PayerContactId");
 
                     b.Property<Guid?>("PriceSnapshotId")
                         .HasColumnType("uniqueidentifier")
@@ -343,7 +343,7 @@ namespace Finance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "BranchId");
 
-                    b.HasIndex("TenantId", "CustomerPartyId");
+                    b.HasIndex("TenantId", "CustomerContactId");
 
                     b.HasIndex("TenantId", "DepartmentId");
 
@@ -351,7 +351,7 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.HasIndex("TenantId", "PayerPartyId");
+                    b.HasIndex("TenantId", "PayerContactId");
 
                     b.HasIndex("TenantId", "PriceSnapshotId");
 
@@ -1215,9 +1215,9 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
-                    b.Property<Guid>("PayerPartyId")
+                    b.Property<Guid>("PayerContactId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("PayerPartyId");
+                        .HasColumnName("PayerContactId");
 
                     b.Property<string>("PaymentNumber")
                         .IsRequired()
@@ -1292,7 +1292,7 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                         .IsUnique()
                         .HasFilter("[TenantId] IS NOT NULL");
 
-                    b.HasIndex("TenantId", "PayerPartyId");
+                    b.HasIndex("TenantId", "PayerContactId");
 
                     b.HasIndex("TenantId", "PaymentNumber")
                         .IsUnique()

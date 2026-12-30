@@ -17,7 +17,7 @@ namespace Entitlements.Application.Tests.Quota;
 /// </summary>
 public sealed class QuotaProvisioningAndFailClosedTests
 {
-    private const string ResourceType = "admin";
+    private const string ResourceType = "user";
 
     // ─────────────────────── provisioning does not erase usage ───────────────────────
 

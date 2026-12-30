@@ -80,7 +80,7 @@ public sealed class GetTenantsQueryHandler
         }
 
         IReadOnlyList<Guid>? accessibleTenantIds;
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.ClaimTenantId.HasValue)
+        if (!_currentUser.IsSystemProtectedUser && !_currentUser.ClaimTenantId.HasValue)
         {
             if (!_currentUser.Id.HasValue || _currentUser.Id.Value == Guid.Empty)
             {
@@ -125,7 +125,7 @@ public sealed class GetTenantsQueryHandler
 
                 if (_tenantMemberships is not null)
                 {
-                    var memberships = await _tenantMemberships.GetActiveForAdminAsync(
+                    var memberships = await _tenantMemberships.GetActiveForUserAsync(
                         _currentUser.Id.Value,
                         ct
                     );

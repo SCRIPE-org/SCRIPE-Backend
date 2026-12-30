@@ -753,7 +753,7 @@ public sealed class ProcessTrialWillEndCommandHandler
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IDunningNotificationRepository _dunningRepo;
     private readonly ITenantInfoResolver _tenantInfoResolver;
-    private readonly ITenantAdminEmailResolver _contactResolver;
+    private readonly ITenantUserEmailResolver _contactResolver;
     private readonly ITenantUrlResolver _urlResolver;
     private readonly IEmailSender _emailSender;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
@@ -763,7 +763,7 @@ public sealed class ProcessTrialWillEndCommandHandler
         ISubscriptionRepository subscriptionRepo,
         IDunningNotificationRepository dunningRepo,
         ITenantInfoResolver tenantInfoResolver,
-        ITenantAdminEmailResolver contactResolver,
+        ITenantUserEmailResolver contactResolver,
         ITenantUrlResolver urlResolver,
         IEmailSender emailSender,
         IEntitlementsUnitOfWork unitOfWork,
@@ -1039,7 +1039,7 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
     : IRequestHandler<ProcessPaymentIntentSucceededCommand, Result>
 {
     private readonly IPaymentTransactionRepository _transactionRepo;
-    private readonly IUserSubscriptionRepository _userSubRepo;
+    private readonly ICustomerAccountSubscriptionRepository _userSubRepo;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IPublisher _publisher;
     private readonly IIdEncryptionService _enc;
@@ -1047,7 +1047,7 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
 
     public ProcessPaymentIntentSucceededCommandHandler(
         IPaymentTransactionRepository transactionRepo,
-        IUserSubscriptionRepository userSubRepo,
+        ICustomerAccountSubscriptionRepository userSubRepo,
         IEntitlementsUnitOfWork unitOfWork,
         IPublisher publisher,
         IIdEncryptionService enc,
@@ -1152,9 +1152,12 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
             if (userSubId != Guid.Empty)
             {
                 var userSub = await _userSubRepo.GetByIdAsync(userSubId, ct);
-                if (userSub != null && userSub.Status == UserSubscriptionStatus.PendingPayment)
+                if (
+                    userSub != null
+                    && userSub.Status == CustomerAccountSubscriptionStatus.PendingPayment
+                )
                 {
-                    userSub.Status = UserSubscriptionStatus.Active;
+                    userSub.Status = CustomerAccountSubscriptionStatus.Active;
                     userSub.PaymentMethod = "stripe_connect";
                     userSub.ExternalPaymentId = !string.IsNullOrEmpty(paymentIntentId)
                         ? paymentIntentId
@@ -1176,18 +1179,18 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
                     _userSubRepo.Update(userSub);
 
                     _logger.LogInformation(
-                        "UserSubscription {Id} activated for User {UserId} — PI: {PaymentIntentId}, Cycle: {BillingCycle}",
+                        "CustomerAccountSubscription {Id} activated for customer account {CustomerAccountId} — PI: {PaymentIntentId}, Cycle: {BillingCycle}",
                         userSub.Id,
-                        userSub.UserId,
+                        userSub.CustomerAccountId,
                         paymentIntentId,
                         billingCycle
                     );
 
                     await _publisher.Publish(
-                        new DomainEventNotification<UserSubscriptionActivatedByPaymentEvent>(
-                            new UserSubscriptionActivatedByPaymentEvent(
-                                UserSubscriptionId: userSub.Id,
-                                UserId: userSub.UserId,
+                        new DomainEventNotification<CustomerAccountSubscriptionActivatedByPaymentEvent>(
+                            new CustomerAccountSubscriptionActivatedByPaymentEvent(
+                                CustomerAccountSubscriptionId: userSub.Id,
+                                CustomerAccountId: userSub.CustomerAccountId,
                                 TenantId: userSub.TenantId,
                                 TenantPlanId: userSub.TenantPlanId,
                                 PaymentIntentId: paymentIntentId,
@@ -1202,7 +1205,7 @@ public sealed class ProcessPaymentIntentSucceededCommandHandler
                 else
                 {
                     _logger.LogWarning(
-                        "UserSubscription {Id} not found or not in PendingPayment status — skipping activation",
+                        "CustomerAccountSubscription {Id} not found or not in PendingPayment status — skipping activation",
                         userSubId
                     );
                 }

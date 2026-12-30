@@ -7,7 +7,7 @@ using CRM.Domain.Entities;
 namespace CRM.Application.Mapping;
 
 /// <summary>
-/// Compile-time source-generated mapping definitions for CRM Contact models using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated mapping definitions for CRM Contact models using AstraFlow Roslyn generator.
 /// Emits zero-reflection direct scalar property assignments with zero runtime allocation overhead.
 /// </summary>
 public static partial class CrmContactMaps
@@ -27,14 +27,14 @@ public static partial class CrmContactMaps
     public static partial ContactListResponse ToListResponse(this CrmContactModel model);
 
     /// <summary>
-    /// Extension method to convert domain entity <see cref="CrmContactPartyRef"/> into <see cref="CrmContactModel"/>
+    /// Extension method to convert domain entity <see cref="CrmPersonContactRef"/> into <see cref="CrmContactModel"/>
     /// for zero-allocation compile-time generated mapping.
     /// </summary>
     public static CrmContactModel ToModel(
-        this CrmContactPartyRef contact,
+        this CrmPersonContactRef contact,
         IIdEncryptionService idEncryption,
-        CrmPartyMaskedSummaryDto? personSummary = null,
-        CrmPartyMaskedSummaryDto? accountSummary = null,
+        CrmContactMaskedSummaryDto? personSummary = null,
+        CrmContactMaskedSummaryDto? accountSummary = null,
         string? email = null,
         string? phone = null
     )
@@ -45,7 +45,7 @@ public static partial class CrmContactMaps
         return new CrmContactModel
         {
             Id = idEncryption.Encrypt(contact.Id),
-            PersonPartyId = idEncryption.Encrypt(contact.PersonPartyId),
+            PersonContactId = idEncryption.Encrypt(contact.PersonContactId),
             PrimaryAccountId = contact.PrimaryAccountId.HasValue
                 ? idEncryption.Encrypt(contact.PrimaryAccountId.Value)
                 : null,
@@ -73,25 +73,25 @@ public static partial class CrmContactMaps
     }
 
     /// <summary>
-    /// Maps a <see cref="CrmContactPartyRef"/> directly to a <see cref="ContactResponse"/> via <see cref="ToModel"/>.
+    /// Maps a <see cref="CrmPersonContactRef"/> directly to a <see cref="ContactResponse"/> via <see cref="ToModel"/>.
     /// </summary>
     public static ContactResponse ToContactResponse(
-        this CrmContactPartyRef contact,
+        this CrmPersonContactRef contact,
         IIdEncryptionService idEncryption,
-        CrmPartyMaskedSummaryDto? personSummary = null,
-        CrmPartyMaskedSummaryDto? accountSummary = null,
+        CrmContactMaskedSummaryDto? personSummary = null,
+        CrmContactMaskedSummaryDto? accountSummary = null,
         string? email = null,
         string? phone = null
     ) => contact.ToModel(idEncryption, personSummary, accountSummary, email, phone).ToResponse();
 
     /// <summary>
-    /// Maps a <see cref="CrmContactPartyRef"/> directly to a <see cref="ContactListResponse"/> via <see cref="ToModel"/>.
+    /// Maps a <see cref="CrmPersonContactRef"/> directly to a <see cref="ContactListResponse"/> via <see cref="ToModel"/>.
     /// </summary>
     public static ContactListResponse ToContactListResponse(
-        this CrmContactPartyRef contact,
+        this CrmPersonContactRef contact,
         IIdEncryptionService idEncryption,
-        CrmPartyMaskedSummaryDto? personSummary = null,
-        CrmPartyMaskedSummaryDto? accountSummary = null,
+        CrmContactMaskedSummaryDto? personSummary = null,
+        CrmContactMaskedSummaryDto? accountSummary = null,
         string? email = null,
         string? phone = null
     ) =>

@@ -3,6 +3,7 @@ using System.Text.Json;
 using API.Middleware;
 using AstraFlow.Assertions;
 using Microsoft.AspNetCore.Http;
+using TestCommon.Authorization;
 using Xunit;
 
 namespace API.UnitTests.Middleware;
@@ -26,13 +27,19 @@ public sealed class MustChangePasswordMiddlewareTests
     }
 
     [Theory]
-    [InlineData("POST", "/api/v1/auth/admin/force-change-password")]
-    [InlineData("POST", "/api/auth/admin/force-change-password")]
-    [InlineData("GET", "/api/v1/auth/admin/principal")]
-    [InlineData("POST", "/api/v1/auth/admin/logout")]
-    [InlineData("POST", "/api/v1/auth/admin/refresh")]
+    [InlineData("POST", "/api/v1/auth/user/force-change-password")]
+    [InlineData("POST", "/api/auth/user/force-change-password")]
+    [InlineData("GET", "/api/v1/auth/user/principal")]
+    [InlineData("POST", "/api/v1/auth/user/logout")]
+    [InlineData("POST", "/api/v1/auth/user/refresh")]
     [InlineData("POST", "/api/v1/auth/customer-account/refresh")]
     [InlineData("POST", "/api/v1/auth/customer-account/logout")]
+    [InlineData("GET", "/api/v1/customer-accounts/current")]
+    [InlineData("GET", "/api/customer-accounts/current")]
+    [InlineData("HEAD", "/api/v1/customer-accounts/current")]
+    [InlineData("GET", "/api/v1/auth/user/password-policy")]
+    [InlineData("GET", "/api/v1/auth/customer-account/password-policy")]
+    [InlineData("GET", "/api/auth/customer-account/password-policy")]
     public async Task InvokeAsync_WithMcpTrue_AllowsRequiredFirstLoginAndAuthEndpoints(
         string method,
         string path
@@ -54,9 +61,14 @@ public sealed class MustChangePasswordMiddlewareTests
     }
 
     [Theory]
-    [InlineData("POST", "/api/v1/auth/user/refresh")]
-    [InlineData("POST", "/api/auth/user/logout")]
-    [InlineData("GET", "/api/v1/admins")]
+    [InlineData("POST", RetiredIdentityContract.AuthPath + "/refresh")]
+    [InlineData("POST", "/api/auth/" + RetiredIdentityContract.PrincipalType + "/logout")]
+    [InlineData("GET", RetiredIdentityContract.AuthPath + "/password-policy")]
+    [InlineData("GET", "/api/v1/auth/customer-account/principal")]
+    [InlineData("PUT", "/api/v1/customer-accounts/current")]
+    [InlineData("DELETE", "/api/v1/customer-accounts/current")]
+    [InlineData("POST", "/api/v1/auth/customer-account/password-policy")]
+    [InlineData("GET", "/api/v1/users")]
     [InlineData("POST", "/api/v1/venues")]
     [InlineData("GET", "/api/v1/auth/account/security")]
     public async Task InvokeAsync_WithMcpTrue_BlocksProtectedEndpointsWith403MustChangePassword(
@@ -101,7 +113,7 @@ public sealed class MustChangePasswordMiddlewareTests
         var claims = mcpClaimValue is null
             ? Array.Empty<Claim>()
             : new[] { new Claim("mcp", mcpClaimValue) };
-        var context = CreateContext("GET", "/api/v1/admins", claims);
+        var context = CreateContext("GET", "/api/v1/users", claims);
 
         await middleware.InvokeAsync(context);
 

@@ -3,7 +3,7 @@ using Core.Application.Idempotency;
 
 namespace Plugins.Application.Commands.GrantPluginPermission;
 
-/// <summary>Command to grant a specific platform permission to a plugin installation on behalf of a tenant admin.</summary>
+/// <summary>Command to grant a specific platform permission to a plugin installation on behalf of a tenant user.</summary>
 /// <summary>
 /// Represents the GrantPluginPermissionCommand type.
 /// </summary>

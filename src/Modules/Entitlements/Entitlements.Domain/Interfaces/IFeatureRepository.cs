@@ -35,7 +35,7 @@ public interface IFeatureRepository : IRepository<Entity, Guid>
         CancellationToken cancellationToken = default
     );
 
-    /// <summary>Get a feature by its unique name (e.g. "Identity.MaxAdminsPerTenant").</summary>
+    /// <summary>Get a feature by its unique name (e.g. "Identity.MaxUsersPerTenant").</summary>
     Task<Entity?> GetByNameAsync(string name, CancellationToken cancellationToken = default);
 
     /// <summary>Get all features for a given module (e.g. "Identity").</summary>

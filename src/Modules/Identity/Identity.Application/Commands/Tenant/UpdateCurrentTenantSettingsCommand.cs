@@ -7,12 +7,12 @@ namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
 /// Update settings for the current user's own tenant (self-service).
-/// System admin routes these to system settings automatically.
+/// System user routes these to system settings automatically.
 /// All fields optional — only provided values are updated.
 /// </summary>
 public sealed record UpdateCurrentTenantSettingsCommand(
     // Quotas
-    int? MaxAdmins = null,
+    int? MaxUsers = null,
     int? MaxRoles = null,
     int? MaxSubTenants = null,
     // Security
@@ -39,8 +39,8 @@ public sealed record UpdateCurrentTenantSettingsCommand(
     string? LoginBrandingJson = null,
     string? DashboardThemeJson = null,
     string? AllowedLayoutsJson = null,
-    bool? AllowAdminThemeOverride = null,
-    string? AllowedAdminSettingsJson = null,
+    bool? AllowUserThemeOverride = null,
+    string? AllowedUserSettingsJson = null,
     string? DraftBrandingJson = null,
     string? LoginTextOverridesJson = null,
     string? CustomFeaturesJson = null,
@@ -55,7 +55,12 @@ public sealed record UpdateCurrentTenantSettingsCommand(
     int? PasswordHistoryCount = null,
     bool? CheckBreachedPasswords = null,
     Identity.Domain.Enums.TenantAuthenticationMode? AuthenticationMode = null,
-    bool? AllowOwnerBreakGlassLocalLogin = null
+    bool? AllowOwnerBreakGlassLocalLogin = null,
+    string? DefaultThemeMode = null,
+    string? DefaultLanguage = null,
+    bool? DefaultSidebarCollapsed = null,
+    bool? AllowUserPreferenceOverride = null,
+    string? AllowedUserPreferencePathsJson = null
 ) : ICommand, IInvalidatesCache, IIdempotentCommand, ISovereignSudoProtectedCommand
 {
     /// <inheritdoc />

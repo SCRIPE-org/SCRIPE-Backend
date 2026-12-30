@@ -7,20 +7,20 @@ namespace Identity.Domain.Entities;
 
 /// <summary>
 /// Personal Access Token (PAT) entity for individual developer / technical staff automation.
-/// Operates under the personal identity and PBAC permissions of an administrator.
+/// Operates under the personal identity and PBAC permissions of an operator.
 /// Plaintext tokens are never persisted — only the SHA-256 hash is stored.
 /// </summary>
 public class PersonalAccessToken : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>
-    /// Admin who owns this personal access token.
+    /// User who owns this personal access token.
     /// </summary>
-    public Guid AdminId { get; set; }
+    public Guid UserId { get; set; }
 
     /// <summary>
-    /// Navigation property to owning admin.
+    /// Navigation property to owning user.
     /// </summary>
-    public virtual Admin? Admin { get; set; }
+    public virtual global::Identity.Domain.Entities.User? User { get; set; }
 
     /// <summary>
     /// Tenant context under which the token operates (or null if platform-wide).

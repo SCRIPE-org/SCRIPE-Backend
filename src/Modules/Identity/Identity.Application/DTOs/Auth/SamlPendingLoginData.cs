@@ -19,7 +19,7 @@ public class SamlPendingLoginData
     /// <summary>Gets or sets the issued refresh token (empty while a second factor is outstanding).</summary>
     public string RefreshToken { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the authenticated principal type (e.g., admin or user).</summary>
+    /// <summary>Gets or sets the authenticated principal type (e.g., user or customer_account).</summary>
     public string Type { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the tenant subscription status at login time.</summary>
@@ -40,7 +40,7 @@ public class SamlPendingLoginData
     /// <summary>Gets or sets the UTC access-token expiration timestamp.</summary>
     public DateTime? ExpiresAt { get; set; }
 
-    /// <summary>Gets or sets a value indicating whether the admin must change their password on login.</summary>
+    /// <summary>Gets or sets a value indicating whether the user must change their password on login.</summary>
     public bool MustChangePassword { get; set; }
 
     /// <summary>Gets or sets a value indicating whether extended refresh-token persistence was requested.</summary>

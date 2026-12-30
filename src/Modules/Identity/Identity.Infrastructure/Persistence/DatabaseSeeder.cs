@@ -18,7 +18,7 @@ namespace Identity.Infrastructure.Persistence;
 /// Seeding strategy (provider-based architecture):
 ///   1. Guardian Triggers    → always idempotent (CREATE OR REPLACE)
 ///   2. Permissions          → SMART SYNC via IModulePermissionProvider (all modules)
-///   3. Roles + Super Admin  → SMART RECOVERY (re-create if deleted, fix missing assignments)
+///   3. Roles + Super User  → SMART RECOVERY (re-create if deleted, fix missing assignments)
 ///   4. Workspaces           → SMART SYNC via IModuleMenuProvider (workspace metadata)
 ///   5. Menu Items           → SMART SYNC via IModuleMenuProvider (upsert by Slug)
 ///   6. Login Themes         → SEED ONCE (only if table is empty)
@@ -198,18 +198,14 @@ public partial class DatabaseSeeder : IHostedService
         );
 
         // ── 2. Permissions — provider-based smart sync ──────────────────────
-        List<Identity.Domain.Entities.Permission> allPermissions = new();
-        if (permissionProviders.Count > 0)
-        {
-            allPermissions = await PermissionSeeder.SyncFromProvidersAsync(
-                context,
-                permissionProviders,
-                _logger,
-                cancellationToken
-            );
-        }
+        var allPermissions = await PermissionSeeder.SyncForRoleBootstrapAsync(
+            context,
+            permissionProviders,
+            _logger,
+            cancellationToken
+        );
 
-        // ── 3. SCRIPE Internal Tenant + Roles + Super Admin — smart recovery ─
+        // ── 3. SCRIPE Internal Tenant + Roles + Super User — smart recovery ─
         await ScripeInternalTenantSeeder.SyncAsync(
             context,
             passwordHasher,
@@ -219,7 +215,7 @@ public partial class DatabaseSeeder : IHostedService
             cancellationToken
         );
 
-        await RoleAndAdminSeeder.SyncAsync(
+        await RoleAndUserSeeder.SyncAsync(
             context,
             passwordHasher,
             allPermissions,

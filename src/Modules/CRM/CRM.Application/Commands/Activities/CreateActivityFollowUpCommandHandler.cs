@@ -25,7 +25,7 @@ public sealed partial class CreateActivityFollowUpCommandHandler
 
     private readonly ICrmSalesActivityRepository _activityRepository;
     private readonly ICrmLeadRepository _leadRepository;
-    private readonly ICrmAccountPartyRefRepository _accountRepository;
+    private readonly ICrmAccountContactRefRepository _accountRepository;
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICrmFollowUpTaskService _followUpTaskService;
@@ -42,7 +42,7 @@ public sealed partial class CreateActivityFollowUpCommandHandler
     public CreateActivityFollowUpCommandHandler(
         ICrmSalesActivityRepository activityRepository,
         ICrmLeadRepository leadRepository,
-        ICrmAccountPartyRefRepository accountRepository,
+        ICrmAccountContactRefRepository accountRepository,
         ICrmOpportunityRepository opportunityRepository,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICrmFollowUpTaskService followUpTaskService,
@@ -95,7 +95,7 @@ public sealed partial class CreateActivityFollowUpCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.activities.followup")
         )
         {

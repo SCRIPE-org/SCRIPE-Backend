@@ -36,7 +36,7 @@ public partial class VenueDevDataSeeder
         foreach (var (resCode, resource) in resources)
         {
             if (scripeTenantId.HasValue && resource.TenantId == scripeTenantId.Value)
-                continue; // SCRIPE Demo Arena uses real SCRIPE demo party IDs in VenueDevDataSeeder.ScripeDemo.cs
+                continue; // SCRIPE Demo Arena uses real SCRIPE demo contact IDs in VenueDevDataSeeder.ScripeDemo.cs
 
             resourceIndex++;
             var tenantId = resource.TenantId ?? DevSeedConstants.AhlyTenantId;
@@ -118,9 +118,9 @@ public partial class VenueDevDataSeeder
                     RequestedStartUtc = startUtc,
                     RequestedEndUtc = endUtc,
                     Quantity = 1,
-                    CustomerPartyId = custId,
-                    BookerPartyId = bookerId,
-                    PayerPartyId = payerId,
+                    CustomerContactId = custId,
+                    BookerContactId = bookerId,
+                    PayerContactId = payerId,
                     CreatedAt = startUtc.AddDays(-7),
                 };
 

@@ -308,10 +308,10 @@ public sealed class SamlProtocolServicesTests
     }
 
     [Fact]
-    public async Task CreateLinkRequestUrlAsync_StoresLinkPurposeAdminAndTenantInTicket()
+    public async Task CreateLinkRequestUrlAsync_StoresLinkPurposeUserAndTenantInTicket()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var (service, idpRepo, stateStore, _, _) = CreateClientService();
         var provider = BuildSamlProvider(tenantId: tenantId);
         idpRepo.GetByIdAsync(provider.Id, Arg.Any<CancellationToken>()).Returns(provider);
@@ -324,13 +324,13 @@ public sealed class SamlProtocolServicesTests
             )
             .Returns("relay-link-1");
 
-        var result = await service.CreateLinkRequestUrlAsync(provider.Id, adminId, tenantId);
+        var result = await service.CreateLinkRequestUrlAsync(provider.Id, userId, tenantId);
 
         result.IsSuccess.Should().BeTrue();
         savedTicket.Should().NotBeNull();
         savedTicket!.Protocol.Should().Be("saml");
         savedTicket.Purpose.Should().Be(ExternalAuthPurposes.Link);
-        savedTicket.LinkAdminId.Should().Be(adminId);
+        savedTicket.LinkUserId.Should().Be(userId);
         savedTicket.LinkTenantId.Should().Be(tenantId);
         savedTicket.ReturnOrigin.Should().Be("https://acme.scripe.test");
     }

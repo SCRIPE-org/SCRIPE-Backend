@@ -37,7 +37,7 @@ public sealed class IdentityTenancyAndAuditSortingTests
 
         await using (var seedDb = IdentityTestDbContextFactory.Create(tenantId, dbName))
         {
-            var userHigh = new CustomerAccount
+            var customerAccountHigh = new CustomerAccount
             {
                 Id = idHigh,
                 TenantId = tenantId,
@@ -48,7 +48,7 @@ public sealed class IdentityTenancyAndAuditSortingTests
                 PasswordHash = "hash",
                 IsActive = true,
             };
-            var userLow = new CustomerAccount
+            var customerAccountLow = new CustomerAccount
             {
                 Id = idLow,
                 TenantId = tenantId,
@@ -59,7 +59,7 @@ public sealed class IdentityTenancyAndAuditSortingTests
                 PasswordHash = "hash",
                 IsActive = false,
             };
-            var userMid = new CustomerAccount
+            var customerAccountMid = new CustomerAccount
             {
                 Id = idMid,
                 TenantId = tenantId,
@@ -70,26 +70,60 @@ public sealed class IdentityTenancyAndAuditSortingTests
                 PasswordHash = "hash",
                 IsActive = true,
             };
-            seedDb.CustomerAccounts.AddRange(userHigh, userLow, userMid);
+            seedDb.CustomerAccounts.AddRange(
+                customerAccountHigh,
+                customerAccountLow,
+                customerAccountMid
+            );
             await seedDb.SaveChangesAsync();
 
-            userHigh.CreatedAt = baseTime.AddHours(1);
-            userLow.CreatedAt = baseTime.AddHours(3);
-            userMid.CreatedAt = baseTime.AddHours(2);
+            customerAccountHigh.CreatedAt = baseTime.AddHours(1);
+            customerAccountLow.CreatedAt = baseTime.AddHours(3);
+            customerAccountMid.CreatedAt = baseTime.AddHours(2);
             await seedDb.SaveChangesAsync();
         }
 
         await using var readDb = IdentityTestDbContextFactory.Create(tenantId, dbName);
         var repo = new CustomerAccountRepository(readDb);
 
-        var (ascUsers, _) = await repo.GetPagedAsync(1, 20, null, null, null, "username", "asc");
-        ascUsers.Select(x => x.Username).Should().ContainInOrder("alpha", "bravo", "charlie");
+        var (ascCustomerAccounts, _) = await repo.GetPagedAsync(
+            1,
+            20,
+            null,
+            null,
+            null,
+            "username",
+            "asc"
+        );
+        ascCustomerAccounts
+            .Select(x => x.Username)
+            .Should()
+            .ContainInOrder("alpha", "bravo", "charlie");
 
-        var (descUsers, _) = await repo.GetPagedAsync(1, 20, null, null, null, "username", "DESC");
-        descUsers.Select(x => x.Username).Should().ContainInOrder("charlie", "bravo", "alpha");
+        var (descCustomerAccounts, _) = await repo.GetPagedAsync(
+            1,
+            20,
+            null,
+            null,
+            null,
+            "username",
+            "DESC"
+        );
+        descCustomerAccounts
+            .Select(x => x.Username)
+            .Should()
+            .ContainInOrder("charlie", "bravo", "alpha");
 
-        var (tieUsers, _) = await repo.GetPagedAsync(1, 20, null, null, null, "name", "asc");
-        tieUsers.Select(x => x.Id).Should().ContainInOrder(idLow, idHigh, idMid);
+        var (tieCustomerAccounts, _) = await repo.GetPagedAsync(
+            1,
+            20,
+            null,
+            null,
+            null,
+            "name",
+            "asc"
+        );
+        tieCustomerAccounts.Select(x => x.Id).Should().ContainInOrder(idLow, idHigh, idMid);
 
         var (fallback, _) = await repo.GetPagedAsync(1, 20, null, null, null, "badKey", "asc");
         fallback.Select(x => x.Username).Should().ContainInOrder("alpha", "bravo", "charlie");
@@ -425,8 +459,8 @@ public sealed class IdentityTenancyAndAuditSortingTests
             .Map<List<Identity.Application.DTOs.Tenant.TenantListResponse>>(Arg.Any<object>())
             .Returns([]);
 
-        var userRepo = Substitute.For<ICustomerAccountRepository>();
-        userRepo
+        var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
+        customerAccountRepo
             .GetPagedAsync(
                 1,
                 20,
@@ -438,9 +472,13 @@ public sealed class IdentityTenancyAndAuditSortingTests
                 Arg.Any<CancellationToken>()
             )
             .Returns((Array.Empty<CustomerAccount>(), 0));
-        var userHandler = new GetCustomerAccountsQueryHandler(userRepo, dataScope, mapper);
+        var customerAccountHandler = new GetCustomerAccountsQueryHandler(
+            customerAccountRepo,
+            dataScope,
+            mapper
+        );
         (
-            await userHandler.Handle(
+            await customerAccountHandler.Handle(
                 new GetCustomerAccountsQuery(1, 20, SortBy: "username", SortDirection: "asc"),
                 CancellationToken.None
             )
@@ -508,7 +546,7 @@ public sealed class IdentityTenancyAndAuditSortingTests
             .BeTrue();
 
         var tenantRepo = Substitute.For<ITenantRepository>();
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
         currentUser.HasPermission("tenants.view").Returns(true);
         tenantRepo
             .GetPagedAsync(

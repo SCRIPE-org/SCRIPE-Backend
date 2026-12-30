@@ -244,12 +244,12 @@ public sealed class RateLimitingAndHostSecretHardeningTests
     [InlineData(typeof(CustomerAccountAuthController), "Enable2FA", "Login")]
     [InlineData(typeof(CustomerAccountAuthController), "GetExternalLogins", "read-api")]
     [InlineData(typeof(CustomerAccountAuthController), "UnlinkExternalAccount", "mutation-api")]
-    [InlineData(typeof(AdminAuthController), "GetSessions", "read-api")]
-    [InlineData(typeof(AdminAuthController), "RevokeSession", "mutation-api")]
-    [InlineData(typeof(AdminAuthController), "RevokeAllSessions", "mutation-api")]
-    [InlineData(typeof(AdminAuthController), "GetExternalLogins", "read-api")]
-    [InlineData(typeof(AdminAuthController), "UnlinkExternalAccount", "mutation-api")]
-    [InlineData(typeof(AdminAuthController), "GetSecurityLog", "read-api")]
+    [InlineData(typeof(UserAuthController), "GetSessions", "read-api")]
+    [InlineData(typeof(UserAuthController), "RevokeSession", "mutation-api")]
+    [InlineData(typeof(UserAuthController), "RevokeAllSessions", "mutation-api")]
+    [InlineData(typeof(UserAuthController), "GetExternalLogins", "read-api")]
+    [InlineData(typeof(UserAuthController), "UnlinkExternalAccount", "mutation-api")]
+    [InlineData(typeof(UserAuthController), "GetSecurityLog", "read-api")]
     public void AuthAndSignupControllers_ActionsCarryExpectedRateLimitingPolicy(
         Type controllerType,
         string methodName,
@@ -336,7 +336,7 @@ public sealed class RateLimitingAndHostSecretHardeningTests
         var normalGet = new DefaultHttpContext();
         normalGet.Request.Method = HttpMethods.Get;
         normalGet.Request.Scheme = "https";
-        normalGet.Request.Path = "/api/v1/auth/admin/principal";
+        normalGet.Request.Path = "/api/v1/auth/user/principal";
         await mw.InvokeAsync(normalGet);
         normalGet.Response.Headers.ContainsKey("X-CSRF-Token").Should().BeTrue();
 
@@ -363,9 +363,9 @@ public sealed class RateLimitingAndHostSecretHardeningTests
         foreach (
             var trailingAuthPath in new[]
             {
-                "/api/v1/auth/admin/logout/",
-                "/api/v1/auth/admin/refresh/",
-                "/api/v1/auth/admin/stop-impersonation/",
+                "/api/v1/auth/user/logout/",
+                "/api/v1/auth/user/refresh/",
+                "/api/v1/auth/user/stop-impersonation/",
             }
         )
         {

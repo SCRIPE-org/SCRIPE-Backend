@@ -48,7 +48,7 @@ public sealed class BusinessUnitListDto
 }
 
 /// <summary>
-/// Compile-time source-generated mapper for <see cref="BusinessUnit"/> using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated mapper for <see cref="BusinessUnit"/> using AstraFlow Roslyn generator.
 /// </summary>
 public static partial class BusinessUnitMaps
 {

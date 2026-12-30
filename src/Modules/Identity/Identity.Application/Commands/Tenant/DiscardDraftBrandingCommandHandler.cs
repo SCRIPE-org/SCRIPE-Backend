@@ -54,18 +54,18 @@ public sealed class DiscardDraftBrandingCommandHandler
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
-                "Draft branding cannot be discarded while impersonating another administrator."
+                "Draft branding cannot be discarded while impersonating another operator."
             );
         }
 
         var tenantId = _currentUser.TenantId;
 
-        // ── System Admin → discard system-level draft ──
+        // ── System User → discard system-level draft ──
         if (!tenantId.HasValue)
         {
             if (
                 _currentUser.ContextTenantId.HasValue
-                || !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+                || !AccountScopePolicyHelper.IsSystemProtectedUser(_currentUser)
                 || !AccountScopePolicyHelper.HasPermission(_currentUser, "system_settings.update")
             )
             {
@@ -84,14 +84,14 @@ public sealed class DiscardDraftBrandingCommandHandler
                 sys.DraftBrandingJson = null;
                 sys.DraftDashboardThemeJson = null;
                 await _customizationRepo.UpsertSystemSettingsAsync(sys, ct);
-                if (_currentUser.Id is { } adminId && adminId != Guid.Empty)
+                if (_currentUser.Id is { } userId && userId != Guid.Empty)
                 {
                     await _customizationRepo.AddAuditLogAsync(
                         new SettingsAuditLog
                         {
                             Id = Guid.NewGuid(),
                             TenantId = null,
-                            ChangedByAdminId = adminId,
+                            ChangedByUserId = userId,
                             ChangeType = "system_draft-discard",
                             PreviousValueJson = previousSystemDrafts,
                             NewValueJson = SettingsAuditSnapshotHelper.BuildDraftBrandingSnapshot(
@@ -121,7 +121,7 @@ public sealed class DiscardDraftBrandingCommandHandler
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId.Value,
-                ChangedByAdminId = _currentUser.Id!.Value,
+                ChangedByUserId = _currentUser.Id!.Value,
                 ChangeType = "draft-discard",
                 PreviousValueJson = SettingsAuditSnapshotHelper.BuildDraftBrandingSnapshot(
                     scope: "tenant",

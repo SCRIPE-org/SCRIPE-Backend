@@ -59,7 +59,7 @@ services:
       - ServiceDiscovery__Services__Integrations=http://integrations:8080
       - ServiceDiscovery__Services__Media=http://media:8080
       - ServiceDiscovery__Services__OrganizationCore=http://organization-core:8080
-      - ServiceDiscovery__Services__PartyKernel=http://party-kernel:8080
+      - ServiceDiscovery__Services__Contacts=http://contacts:8080
       - ServiceDiscovery__Services__Hrms=http://hrms:8080
       - ServiceDiscovery__Services__CustomFields=http://custom-fields:8080
       - ServiceDiscovery__Services__WorkManagement=http://work-management:8080
@@ -301,8 +301,8 @@ services:
       - scripe-network
 
 
- # ── PartyKernel Module -- Port 5012 (uses SQL Server) ──
-  party-kernel:
+ # ── Contacts Module -- Port 5012 (uses SQL Server) ──
+  contacts:
     build:
       context: .
       dockerfile: Dockerfile
@@ -310,10 +310,10 @@ services:
       - "127.0.0.1:5012:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - MODULE_NAME=PartyKernel
+      - MODULE_NAME=Contacts
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__PartyKernel__ConnectionString=Server=host.docker.internal\SEIF;Database=PartyKernel;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
+      - Database__Modules__Contacts__ConnectionString=Server=host.docker.internal\SEIF;Database=Contacts;User Id=${SCRIPE_DB_APP_USER:-scripe_app};Password=${SCRIPE_DB_APP_PASSWORD:?SCRIPE_DB_APP_PASSWORD required};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started

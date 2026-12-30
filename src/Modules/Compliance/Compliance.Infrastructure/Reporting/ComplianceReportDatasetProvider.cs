@@ -65,7 +65,7 @@ public sealed class ComplianceReportDatasetProvider(
         }
 
         if (
-            !currentUser.IsSystemProtectedAdmin
+            !currentUser.IsSystemProtectedUser
             && !currentUser.HasPermission("compliance_reports.view")
         )
         {
@@ -81,7 +81,7 @@ public sealed class ComplianceReportDatasetProvider(
             !currentUser.ClaimTenantId.HasValue
             && !currentUser.EffectiveTenantId.HasValue
             && !currentUser.IsMembershipContext
-            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+            && (currentUser.IsSystemProtectedUser || currentUser.IsSuperUser);
 
         Guid? callerScopedTenantId =
             context.TenantId != Guid.Empty
@@ -104,7 +104,7 @@ public sealed class ComplianceReportDatasetProvider(
                     return Result.Failure<ReportDocumentModel>(
                         Error.Forbidden(
                             ErrorCodes.Forbidden,
-                            "Platform-wide compliance reports are restricted to platform administrators."
+                            "Platform-wide compliance reports are restricted to platform operators."
                         )
                     );
                 }

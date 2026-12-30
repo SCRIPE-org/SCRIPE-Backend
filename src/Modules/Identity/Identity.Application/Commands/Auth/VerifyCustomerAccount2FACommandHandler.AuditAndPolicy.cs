@@ -11,24 +11,24 @@ namespace Identity.Application.Commands.Auth;
 public sealed partial class VerifyCustomerAccount2FACommandHandler
 {
     private async Task<TokenResponse> IssueCustomerAccount2FAFallbackTokensAsync(
-        Identity.Domain.Entities.CustomerAccount user,
+        Identity.Domain.Entities.CustomerAccount customerAccount,
         bool staySignedIn,
         CancellationToken ct
     )
     {
         var now = DateTime.UtcNow;
         var accessToken = _jwtService.GenerateCustomerAccountToken(
-            user.Id,
-            user.Username,
-            user.TenantId
+            customerAccount.Id,
+            customerAccount.Username,
+            customerAccount.TenantId
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         var refreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            CustomerAccountId = user.Id,
-            TenantId = user.TenantId,
+            CustomerAccountId = customerAccount.Id,
+            TenantId = customerAccount.TenantId,
             Token = refreshTokenValue,
             CreatedAt = now,
             ExpiresAt = staySignedIn ? now.AddDays(7) : now.AddHours(24),
@@ -40,10 +40,10 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
 
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
 
-        user.LastLoginAt = now;
-        user.ResetFailedAttempts();
+        customerAccount.LastLoginAt = now;
+        customerAccount.ResetFailedAttempts();
         await _unitOfWork.SaveChangesAsync(ct);
-        await LogCustomerAccountLoginAttemptAsync(user.Username, true, null, ct);
+        await LogCustomerAccountLoginAttemptAsync(customerAccount.Username, true, null, ct);
 
         var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(
             new DateTimeOffset(now, TimeSpan.Zero)
@@ -59,12 +59,12 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
             refreshTokenValue,
             expiresAt,
             StaySignedIn: staySignedIn,
-            MustChangePassword: user.MustChangePassword
+            MustChangePassword: customerAccount.MustChangePassword
         );
     }
 
     private async Task RecordCustomerAccount2FAFailureAsync(
-        Identity.Domain.Entities.CustomerAccount user,
+        Identity.Domain.Entities.CustomerAccount customerAccount,
         string reason,
         CancellationToken ct
     )
@@ -73,7 +73,7 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
         var lockoutMinutes = Math.Max(1, _securityOptions.LockoutMinutes);
         if (_securityPolicyService is not null)
         {
-            var tenantId = user.TenantId != Guid.Empty ? user.TenantId : (Guid?)null;
+            var tenantId = customerAccount.TenantId != Guid.Empty ? customerAccount.TenantId : (Guid?)null;
             var policy = await _securityPolicyService.GetEffectivePolicyAsync(tenantId, ct);
             if (policy.Lockout.MaxAttempts > 0)
                 maxAttempts = policy.Lockout.MaxAttempts;
@@ -81,25 +81,25 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
                 lockoutMinutes = policy.Lockout.LockoutMinutes;
         }
 
-        user.RecordFailedAttempt(maxAttempts, lockoutMinutes);
+        customerAccount.RecordFailedAttempt(maxAttempts, lockoutMinutes);
         await _unitOfWork.SaveChangesAsync(ct);
 
         if (_auditService is not null)
         {
-            var isLocked = user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow;
+            var isLocked = customerAccount.LockoutEnd.HasValue && customerAccount.LockoutEnd > DateTime.UtcNow;
             if (isLocked)
             {
                 await _auditService.LogSecurityEventAsync(
                     AuditEventTypes.AccountLocked,
-                    $"User '{user.Username}' locked during 2FA after {user.FailedLoginAttempts} failed attempts",
+                    $"Customer account '{customerAccount.Username}' locked during 2FA after {customerAccount.FailedLoginAttempts} failed attempts",
                     ct
                 );
             }
 
             await _auditService.LogLoginAttemptAsync(
-                user.Username,
+                customerAccount.Username,
                 isSuccess: false,
-                isAdmin: false,
+                isOperationalUser: false,
                 errorMessage: isLocked ? "Account locked during 2FA" : reason,
                 ct
             );
@@ -114,5 +114,5 @@ public sealed partial class VerifyCustomerAccount2FACommandHandler
     ) =>
         _auditService is null
             ? Task.CompletedTask
-            : _auditService.LogLoginAttemptAsync(identifier, succeeded, isAdmin: false, reason, ct);
+            : _auditService.LogLoginAttemptAsync(identifier, succeeded, isOperationalUser: false, reason, ct);
 }

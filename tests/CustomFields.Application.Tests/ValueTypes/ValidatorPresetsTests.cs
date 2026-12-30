@@ -461,7 +461,7 @@ public sealed class ValidatorPresetsTests
     }
 
     // R7 -- THE brief's own example: a malformed STORED param, e.g. from a
-    // direct DB edit or an older admin build. Must return false, never throw.
+    // direct DB edit or an older user build. Must return false, never throw.
     [Theory]
     [InlineData("abc,def")] // non-numeric on both sides -- the brief's own example
     [InlineData("abc,10")] // non-numeric lower bound only
@@ -547,7 +547,7 @@ public sealed class ValidatorPresetsTests
     //  to validate against, loosely or otherwise -- unlike VehiclePlate
     //  (R11), which is permissive because plate formats genuinely vary by
     //  jurisdiction, an AE PostalCode pattern would validate NOTHING while an
-    //  admin who enabled it believed they enabled something. AE is therefore
+    //  user who enabled it believed they enabled something. AE is therefore
     //  absent from ValidatorPresets.SupportedPostalCodeCountries and gets its
     //  own dedicated, differently-worded rejection at the definition-time
     //  gate instead (see ValidatorKindOwnership's PostalCode block and

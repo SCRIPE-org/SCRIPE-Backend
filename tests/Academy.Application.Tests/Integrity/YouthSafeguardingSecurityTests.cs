@@ -282,7 +282,7 @@ public class YouthSafeguardingSecurityTests
     [Fact]
     public void GuardianAssociations_ArePreservedForChildAthletes()
     {
-        var guardianPartyId = Guid.NewGuid();
+        var guardianContactId = Guid.NewGuid();
         var athlete = new AcademyAthlete
         {
             Id = Guid.NewGuid(),
@@ -290,13 +290,13 @@ public class YouthSafeguardingSecurityTests
             LastNameEn = "Al-Mansour",
             DateOfBirth = new DateOnly(2016, 4, 12),
             IsMinor = true,
-            GuardianPartyId = guardianPartyId,
+            GuardianContactId = guardianContactId,
             GuardianName = "Fahad Al-Mansour",
             GuardianPhone = "+966500000001",
             GuardianRelationship = "Father",
         };
 
-        athlete.GuardianPartyId.Should().Be(guardianPartyId);
+        athlete.GuardianContactId.Should().Be(guardianContactId);
         athlete.GuardianName.Should().Be("Fahad Al-Mansour");
         athlete.GuardianRelationship.Should().Be("Father");
     }

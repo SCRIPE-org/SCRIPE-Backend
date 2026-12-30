@@ -6,7 +6,7 @@ using Identity.Application.DTOs.Menu;
 namespace Identity.Application.Queries.Menu;
 
 /// <summary>
-/// Query to get workspace metadata stubs for the current authenticated admin.
+/// Query to get workspace metadata stubs for the current authenticated user.
 ///
 /// Returns lightweight workspace info (id, key, name, icon, type) with NO menu items.
 /// Used by the primary rail to render workspace switcher icons/names without triggering

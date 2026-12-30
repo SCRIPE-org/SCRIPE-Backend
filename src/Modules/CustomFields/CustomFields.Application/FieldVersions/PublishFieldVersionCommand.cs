@@ -94,11 +94,11 @@ public sealed class PublishFieldVersionCommandHandler
         CancellationToken ct
     )
     {
-        if (!_currentUser.IsSuperAdmin)
+        if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Publishing a field version requires a Super Admin."
+                "Publishing a field version requires a Super User."
             );
         }
 
@@ -144,8 +144,8 @@ public sealed class PublishFieldVersionCommandHandler
             field.TenantId is null
             && !_currentUser.TenantId.HasValue
             && (
-                _currentUser.IsSystemProtectedAdmin
-                || (_currentUser.IsSuperAdmin && _currentUser.ClaimTenantId is null)
+                _currentUser.IsSystemProtectedUser
+                || (_currentUser.IsSuperUser && _currentUser.ClaimTenantId is null)
             )
                 ? _rlsElevation?.Begin(
                     RlsElevationReason.PlatformCrossTenant,

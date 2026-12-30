@@ -71,7 +71,7 @@ public sealed partial class GetPipelineReportQueryHandler
                 "An authenticated user context is required."
             );
 
-        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.reports.read"))
+        if (!_currentUser.IsSystemProtectedUser && !_currentUser.HasPermission("crm.reports.read"))
             return Error.Forbidden(
                 "CRM_FORBIDDEN",
                 "Missing required permission: crm.reports.read."

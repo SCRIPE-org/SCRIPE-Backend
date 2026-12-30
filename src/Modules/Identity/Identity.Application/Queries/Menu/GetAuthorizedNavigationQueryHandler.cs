@@ -10,29 +10,29 @@ namespace Identity.Application.Queries.Menu;
 
 /// <summary>
 /// Handles <see cref="GetAuthorizedNavigationQuery"/> via the shared <see cref="IMenuAccessEvaluator"/>
-/// and <see cref="AdminLandingResolutionService"/>.
+/// and <see cref="UserLandingResolutionService"/>.
 /// </summary>
 public sealed partial class GetAuthorizedNavigationQueryHandler
     : IRequestHandler<GetAuthorizedNavigationQuery, Result<AuthorizedNavigationResponse>>
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IRoleMenuItemRepository _roleMenuItemRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker _featureChecker;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IAdminWorkspacePinRepository _pinRepository;
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserWorkspacePinRepository _pinRepository;
+    private readonly IUserPermissionCache? _permissionCache;
     private readonly IMenuAccessEvaluator? _evaluator;
-    private readonly AdminLandingResolutionService? _landingResolutionService;
+    private readonly UserLandingResolutionService? _landingResolutionService;
     private readonly ISovereignAccountRepository? _sovereignRepository;
     private readonly ITenantMembershipRepository? _membershipRepository;
     private readonly IRoleRepository? _roleRepository;
     private readonly ITenantHierarchyService? _tenantHierarchyService;
     private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
     private readonly IRoleWorkspaceEntryPolicyRepository? _roleWorkspaceEntryPolicyRepository;
-    private readonly IAdminWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
+    private readonly IUserWorkspaceEntryPreferenceRepository? _userWorkspaceEntryPreferenceRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAuthorizedNavigationQueryHandler"/>.
@@ -40,27 +40,27 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
     public GetAuthorizedNavigationQueryHandler(
         IMenuItemRepository menuItemRepository,
         IRoleMenuItemRepository roleMenuItemRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IWorkspaceRepository workspaceRepository,
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
         IIdEncryptionService idEncryption,
-        IAdminWorkspacePinRepository pinRepository,
-        IAdminPermissionCache? permissionCache = null,
+        IUserWorkspacePinRepository pinRepository,
+        IUserPermissionCache? permissionCache = null,
         IMenuAccessEvaluator? evaluator = null,
-        AdminLandingResolutionService? landingResolutionService = null,
+        UserLandingResolutionService? landingResolutionService = null,
         ISovereignAccountRepository? sovereignRepository = null,
         ITenantMembershipRepository? membershipRepository = null,
         IRoleRepository? roleRepository = null,
         ITenantHierarchyService? tenantHierarchyService = null,
         ISubscriptionStatusProvider? subscriptionStatusProvider = null,
         IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
-        IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null
+        IUserWorkspaceEntryPreferenceRepository? userWorkspaceEntryPreferenceRepository = null
     )
     {
         _menuItemRepository = menuItemRepository;
         _roleMenuItemRepository = roleMenuItemRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _workspaceRepository = workspaceRepository;
         _currentUser = currentUser;
         _featureChecker = featureChecker;
@@ -75,7 +75,7 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         _tenantHierarchyService = tenantHierarchyService;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _roleWorkspaceEntryPolicyRepository = roleWorkspaceEntryPolicyRepository;
-        _adminWorkspaceEntryPreferenceRepository = adminWorkspaceEntryPreferenceRepository;
+        _userWorkspaceEntryPreferenceRepository = userWorkspaceEntryPreferenceRepository;
     }
 
     /// <summary>
@@ -86,22 +86,22 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         CancellationToken ct
     )
     {
-        var adminTenantId = _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId;
-        var adminPermissions = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var bypassesPbac = _currentUser.IsSuperAdmin || _currentUser.IsSystemProtectedAdmin;
+        var userTenantId = _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId;
+        var userPermissions = _currentUser.Permissions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var bypassesPbac = _currentUser.IsSuperUser || _currentUser.IsSystemProtectedUser;
 
         var evaluation = await MenuAccessEvaluationLoader.LoadAndEvaluateAsync(
-            adminId: _currentUser.Id,
-            effectiveTenantId: adminTenantId,
+            userId: _currentUser.Id,
+            effectiveTenantId: userTenantId,
             claimTenantId: _currentUser.ClaimTenantId,
-            isSuperAdmin: _currentUser.IsSuperAdmin,
-            isSystemProtectedAdmin: _currentUser.IsSystemProtectedAdmin,
-            permissions: adminPermissions,
+            isSuperUser: _currentUser.IsSuperUser,
+            isSystemProtectedUser: _currentUser.IsSystemProtectedUser,
+            permissions: userPermissions,
             menuItemRepository: _menuItemRepository,
             workspaceRepository: _workspaceRepository,
             featureChecker: _featureChecker,
             roleMenuItemRepository: _roleMenuItemRepository,
-            adminRepository: _adminRepository,
+            userRepository: _userRepository,
             permissionCache: _permissionCache,
             evaluator: _evaluator,
             ct: ct,
@@ -111,26 +111,25 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
             tenantHierarchyService: _tenantHierarchyService,
             includeScopedRoles: string.IsNullOrWhiteSpace(request.WorkspaceKey),
             roleWorkspaceEntryPolicyRepository: _roleWorkspaceEntryPolicyRepository,
-            adminWorkspaceEntryPreferenceRepository: _adminWorkspaceEntryPreferenceRepository
+            userWorkspaceEntryPreferenceRepository: _userWorkspaceEntryPreferenceRepository
         );
 
         var pinDict = await DefaultPinnedWorkspaceSelector.ResolvePinsAsync(
             _currentUser.Id,
-            adminTenantId,
+            userTenantId,
             _pinRepository,
             ct
         );
 
-        var resolver = _landingResolutionService
-            ?? new AdminLandingResolutionService(
-                NullLogger<AdminLandingResolutionService>.Instance
-            );
-        var isSuperAdminImmune = AdminLandingResolutionService.ComputeIsSuperAdminImmune(
+        var resolver =
+            _landingResolutionService
+            ?? new UserLandingResolutionService(NullLogger<UserLandingResolutionService>.Instance);
+        var isSuperUserImmune = UserLandingResolutionService.ComputeIsSuperUserImmune(
             evaluation,
-            adminTenantId,
+            userTenantId,
             _currentUser.ClaimTenantId,
-            _currentUser.IsSuperAdmin,
-            _currentUser.IsSystemProtectedAdmin,
+            _currentUser.IsSuperUser,
+            _currentUser.IsSystemProtectedUser,
             _currentUser.IsMembershipContext
         );
 
@@ -140,32 +139,32 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
                 evaluation,
                 request.WorkspaceKey,
                 pinDict,
-                adminPermissions,
+                userPermissions,
                 bypassesPbac,
-                adminTenantId,
-                isSuperAdminImmune,
+                userTenantId,
+                isSuperUserImmune,
                 resolver
             );
         }
 
         var preference =
-            _currentUser.Id is Guid prefAdminId && _sovereignRepository is not null
-                ? await _sovereignRepository.GetPreferenceReadOnlyAsync(prefAdminId, ct)
+            _currentUser.Id is Guid prefUserId && _sovereignRepository is not null
+                ? await _sovereignRepository.GetPreferenceReadOnlyAsync(prefUserId, ct)
                 : null;
 
         var mustChangePassword =
             string.Equals(_currentUser.GetClaim("mcp"), "true", StringComparison.OrdinalIgnoreCase)
-            || evaluation.LoadedAdmin?.MustChangePassword == true;
+            || evaluation.LoadedUser?.MustChangePassword == true;
 
         string? subscriptionStatus = null;
         if (
-            adminTenantId.HasValue
+            userTenantId.HasValue
             && (_currentUser.IsMembershipContext || !bypassesPbac)
             && _subscriptionStatusProvider is not null
         )
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                adminTenantId.Value,
+                userTenantId.Value,
                 ct
             );
             subscriptionStatus = subInfo?.Status;
@@ -175,7 +174,7 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
             evaluation,
             preference,
             _currentUser,
-            adminTenantId,
+            userTenantId,
             includeCandidateTrace: false,
             redirectPath: request.Redirect,
             mustChangePassword: mustChangePassword,
@@ -185,10 +184,10 @@ public sealed partial class GetAuthorizedNavigationQueryHandler
         return BuildBootstrapResponse(
             evaluation,
             pinDict,
-            adminPermissions,
+            userPermissions,
             bypassesPbac,
-            adminTenantId,
-            isSuperAdminImmune,
+            userTenantId,
+            isSuperUserImmune,
             resolver,
             landing
         );

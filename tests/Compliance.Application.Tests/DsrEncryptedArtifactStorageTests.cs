@@ -25,7 +25,7 @@ namespace Compliance.Application.Tests;
 
 /// <summary>
 /// Verifies end-to-end encrypted DSR export artifact storage via <see cref="IArtifactStorageService"/>,
-/// dual authorization (admins with <c>compliance_dsr.view</c> AND verified self-service DSR submitters),
+/// dual authorization (users with <c>compliance_dsr.view</c> AND verified self-service DSR submitters),
 /// legacy <c>ExportDataJson</c> fallback read, and retention TTL cleanup in <see cref="DsrExportCleanupJob"/>.
 /// </summary>
 public sealed class DsrEncryptedArtifactStorageTests
@@ -126,7 +126,7 @@ public sealed class DsrEncryptedArtifactStorageTests
             Id = dsrId,
             TenantId = tenantId,
             SubjectId = subjectId,
-            SubjectType = SubjectType.User,
+            SubjectType = SubjectType.CustomerAccount,
             SubjectEmail = "sensitive.athlete@club.test",
             RequestType = DsrRequestType.Export,
             Status = DsrStatus.Approved,
@@ -145,7 +145,7 @@ public sealed class DsrEncryptedArtifactStorageTests
         dataProvider
             .ExportUserDataAsync(
                 subjectId,
-                CoreSubjectType.User,
+                CoreSubjectType.CustomerAccount,
                 tenantId,
                 Arg.Any<CancellationToken>()
             )
@@ -162,7 +162,11 @@ public sealed class DsrEncryptedArtifactStorageTests
 
         var ownershipVerifier = Substitute.For<IDsrSubjectOwnershipVerifier>();
         ownershipVerifier
-            .VerifySubjectAsync(subjectId, CoreSubjectType.User, Arg.Any<CancellationToken>())
+            .VerifySubjectAsync(
+                subjectId,
+                CoreSubjectType.CustomerAccount,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new DsrSubjectOwnershipResult(true, tenantId, false));
 
         var blobStorage = new InMemoryBlobStorage();
@@ -198,29 +202,29 @@ public sealed class DsrEncryptedArtifactStorageTests
         rawStoredText.Should().NotContain("sensitive.athlete@club.test");
         rawStoredText.Should().NotContain("SECRET-NID-98765");
 
-        // Admin with compliance_dsr.view downloads and decrypts cleanly
-        var adminRepo = Substitute.For<IDataSubjectRequestRepository>();
-        adminRepo.GetByIdAsync(dsrId, Arg.Any<CancellationToken>()).Returns(dsr);
-        var adminUser = Substitute.For<ICurrentUser>();
-        adminUser.IsAuthenticated.Returns(true);
-        adminUser.IsAdmin.Returns(true);
-        adminUser.EffectiveTenantId.Returns(tenantId);
-        adminUser.ClaimTenantId.Returns(tenantId);
-        adminUser.TenantId.Returns(tenantId);
-        adminUser.HasPermission("compliance_dsr.view").Returns(true);
+        // User with compliance_dsr.view downloads and decrypts cleanly
+        var userRepo = Substitute.For<IDataSubjectRequestRepository>();
+        userRepo.GetByIdAsync(dsrId, Arg.Any<CancellationToken>()).Returns(dsr);
+        var operationalUser = Substitute.For<ICurrentUser>();
+        operationalUser.IsAuthenticated.Returns(true);
+        operationalUser.IsOperationalUser.Returns(true);
+        operationalUser.EffectiveTenantId.Returns(tenantId);
+        operationalUser.ClaimTenantId.Returns(tenantId);
+        operationalUser.TenantId.Returns(tenantId);
+        operationalUser.HasPermission("compliance_dsr.view").Returns(true);
 
-        var adminHandler = new GetDsrExportDownloadQueryHandler(
-            adminRepo,
-            adminUser,
+        var userHandler = new GetDsrExportDownloadQueryHandler(
+            userRepo,
+            operationalUser,
             idEncryption: idEncryption,
             artifactStorage: artifactStorage
         );
-        var adminDownload = await adminHandler.Handle(
+        var userDownload = await userHandler.Handle(
             new GetDsrExportDownloadQuery(dsrId, tenantId),
             CancellationToken.None
         );
-        adminDownload.IsSuccess.Should().BeTrue();
-        var decryptedJson = Encoding.UTF8.GetString(adminDownload.Value.Content);
+        userDownload.IsSuccess.Should().BeTrue();
+        var decryptedJson = Encoding.UTF8.GetString(userDownload.Value.Content);
         decryptedJson.Should().Contain("sensitive.athlete@club.test");
         decryptedJson.Should().Contain("SECRET-NID-98765");
     }
@@ -257,7 +261,7 @@ public sealed class DsrEncryptedArtifactStorageTests
             Id = dsrId,
             TenantId = tenantId,
             SubjectId = ownerUserId,
-            SubjectType = SubjectType.User,
+            SubjectType = SubjectType.CustomerAccount,
             SubjectEmail = "owner@club.test",
             RequestType = DsrRequestType.Export,
             Status = DsrStatus.Completed,
@@ -270,14 +274,18 @@ public sealed class DsrEncryptedArtifactStorageTests
 
         var verifier = Substitute.For<IDsrSubjectOwnershipVerifier>();
         verifier
-            .VerifySubjectAsync(ownerUserId, CoreSubjectType.User, Arg.Any<CancellationToken>())
+            .VerifySubjectAsync(
+                ownerUserId,
+                CoreSubjectType.CustomerAccount,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new DsrSubjectOwnershipResult(true, tenantId, false));
 
         // 1. Verified self-service submitter downloads own DSR without compliance_dsr.view
         var ownerCaller = Substitute.For<ICurrentUser>();
         ownerCaller.IsAuthenticated.Returns(true);
         ownerCaller.Id.Returns(ownerUserId);
-        ownerCaller.IsAdmin.Returns(false);
+        ownerCaller.IsOperationalUser.Returns(false);
         ownerCaller.EffectiveTenantId.Returns(tenantId);
         ownerCaller.ClaimTenantId.Returns(tenantId);
         ownerCaller.TenantId.Returns(tenantId);
@@ -299,7 +307,11 @@ public sealed class DsrEncryptedArtifactStorageTests
         // 2. Same SubjectId but ownership verifier reports cross-tenant / missing -> Forbidden
         var mismatchedVerifier = Substitute.For<IDsrSubjectOwnershipVerifier>();
         mismatchedVerifier
-            .VerifySubjectAsync(ownerUserId, CoreSubjectType.User, Arg.Any<CancellationToken>())
+            .VerifySubjectAsync(
+                ownerUserId,
+                CoreSubjectType.CustomerAccount,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new DsrSubjectOwnershipResult(true, Guid.NewGuid(), false));
 
         var unverifiedHandler = new GetDsrExportDownloadQueryHandler(
@@ -320,7 +332,7 @@ public sealed class DsrEncryptedArtifactStorageTests
         var otherCaller = Substitute.For<ICurrentUser>();
         otherCaller.IsAuthenticated.Returns(true);
         otherCaller.Id.Returns(attackerUserId);
-        otherCaller.IsAdmin.Returns(false);
+        otherCaller.IsOperationalUser.Returns(false);
         otherCaller.EffectiveTenantId.Returns(tenantId);
         otherCaller.ClaimTenantId.Returns(tenantId);
         otherCaller.TenantId.Returns(tenantId);

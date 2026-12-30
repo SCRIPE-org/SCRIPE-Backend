@@ -5,6 +5,7 @@ using Core.Application.Abstractions.Seeding;
 using global::Identity.Application.DTOs.Account;
 using global::Identity.Application.Services;
 using NSubstitute;
+using TestCommon.Authorization;
 
 namespace API.UnitTests.Security;
 
@@ -18,8 +19,9 @@ public sealed class AccountFeatureGateCompletenessTests
     [Theory]
     [InlineData("customer-accounts.view", true)]
     [InlineData("customer-accounts.assign_group", true)]
-    [InlineData("admins.view", true)]
-    [InlineData("users.view", false)]
+    [InlineData("users.view", true)]
+    [InlineData("users-extra.view", false)]
+    [InlineData(RetiredIdentityContract.ViewPermission, false)]
     [InlineData("customer-accounts-extra.view", false)]
     public void ScopeWithoutModuleKey_RequiresTheExactActiveResource(string scope, bool active)
     {
@@ -137,7 +139,7 @@ public sealed class AccountFeatureGateCompletenessTests
             .Returns(true);
 
         var capability = new AccountScopePolicyHelper.CallerCapabilityContext(
-            IsPlatformAdmin: false,
+            IsPlatformUser: false,
             EffectivePermissions: effectivePermissions,
             PlatformOnlyCodes: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             ScopeCatalog: scopeCatalog

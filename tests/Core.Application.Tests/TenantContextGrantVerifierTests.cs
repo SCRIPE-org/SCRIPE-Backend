@@ -8,32 +8,32 @@ namespace Core.Application.Tests;
 public sealed class TenantContextGrantVerifierTests
 {
     [Fact]
-    public async Task HasActiveGrantAsync_RequiresActiveProtectedTenantlessSuperAdminAndExactGrant()
+    public async Task HasActiveGrantAsync_RequiresActiveProtectedTenantlessSuperUserAndExactGrant()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = null,
             IsActive = true,
             IsProtected = true,
-            IsSuperAdmin = true,
+            IsSuperUser = true,
         };
-        var admins = Substitute.For<IAdminRepository>();
-        admins.GetByIdIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var users = Substitute.For<IUserRepository>();
+        users.GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         var grants = Substitute.For<IOperationalScopeGrantRepository>();
         grants
-            .HasActiveTenantContextGrantAsync(adminId, tenantId, Arg.Any<CancellationToken>())
+            .HasActiveTenantContextGrantAsync(userId, tenantId, Arg.Any<CancellationToken>())
             .Returns(true);
-        var verifier = new TenantContextGrantVerifier(admins, grants);
+        var verifier = new TenantContextGrantVerifier(users, grants);
 
-        var allowed = await verifier.HasActiveGrantAsync(adminId, tenantId);
+        var allowed = await verifier.HasActiveGrantAsync(userId, tenantId);
 
         Assert.True(allowed);
         await grants
             .Received(1)
-            .HasActiveTenantContextGrantAsync(adminId, tenantId, Arg.Any<CancellationToken>());
+            .HasActiveTenantContextGrantAsync(userId, tenantId, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -41,29 +41,29 @@ public sealed class TenantContextGrantVerifierTests
     [InlineData(true, false, true, null)]
     [InlineData(true, true, false, null)]
     [InlineData(true, true, true, "tenant-bound")]
-    public async Task HasActiveGrantAsync_RejectsAdminsOutsideProtectedPlatformBoundary(
+    public async Task HasActiveGrantAsync_RejectsUsersOutsideProtectedPlatformBoundary(
         bool isActive,
         bool isProtected,
-        bool isSuperAdmin,
+        bool isSuperUser,
         string? tenantMarker
     )
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantMarker is null ? null : tenantId,
             IsActive = isActive,
             IsProtected = isProtected,
-            IsSuperAdmin = isSuperAdmin,
+            IsSuperUser = isSuperUser,
         };
-        var admins = Substitute.For<IAdminRepository>();
-        admins.GetByIdIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var users = Substitute.For<IUserRepository>();
+        users.GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         var grants = Substitute.For<IOperationalScopeGrantRepository>();
-        var verifier = new TenantContextGrantVerifier(admins, grants);
+        var verifier = new TenantContextGrantVerifier(users, grants);
 
-        var allowed = await verifier.HasActiveGrantAsync(adminId, tenantId);
+        var allowed = await verifier.HasActiveGrantAsync(userId, tenantId);
 
         Assert.False(allowed);
         await grants
@@ -72,16 +72,16 @@ public sealed class TenantContextGrantVerifierTests
     }
 
     [Fact]
-    public async Task HasActiveGrantAsync_RejectsMissingAdminAndEmptyIdentifiers()
+    public async Task HasActiveGrantAsync_RejectsMissingUserAndEmptyIdentifiers()
     {
-        var adminId = Guid.NewGuid();
-        var admins = Substitute.For<IAdminRepository>();
+        var userId = Guid.NewGuid();
+        var users = Substitute.For<IUserRepository>();
         var grants = Substitute.For<IOperationalScopeGrantRepository>();
-        var verifier = new TenantContextGrantVerifier(admins, grants);
+        var verifier = new TenantContextGrantVerifier(users, grants);
 
-        Assert.False(await verifier.HasActiveGrantAsync(adminId, Guid.NewGuid()));
+        Assert.False(await verifier.HasActiveGrantAsync(userId, Guid.NewGuid()));
         Assert.False(await verifier.HasActiveGrantAsync(Guid.Empty, Guid.NewGuid()));
-        Assert.False(await verifier.HasActiveGrantAsync(adminId, Guid.Empty));
+        Assert.False(await verifier.HasActiveGrantAsync(userId, Guid.Empty));
         await grants
             .DidNotReceiveWithAnyArgs()
             .HasActiveTenantContextGrantAsync(default, default, default);

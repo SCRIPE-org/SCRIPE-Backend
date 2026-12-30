@@ -53,7 +53,7 @@ public static class OptionResolution
     /// Resolves an ORDERED list of labels (MultiSelect) to their FieldOption ids,
     /// preserving the CALLER's own order -- selection order (R1's child-table
     /// <c>SortOrder</c> column is "the order the user selected in"), a genuinely
-    /// different order than <c>FieldOption.SortOrder</c> (the admin-authored
+    /// different order than <c>FieldOption.SortOrder</c> (the user-authored
     /// display order, used only for read-side rendering -- out of this backend
     /// helper's scope). Each label is matched independently via
     /// <see cref="ResolveSingle"/>'s own tie-break rule, so a duplicate LabelEn

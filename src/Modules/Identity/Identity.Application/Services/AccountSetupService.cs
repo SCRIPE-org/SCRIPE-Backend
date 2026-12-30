@@ -16,7 +16,7 @@ public sealed class AccountSetupService : IAccountSetupService
     private const int CooldownSeconds = 60;
     private const int MaxEmailsPerHour = 3;
 
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IEmailSender _emailSender;
     private readonly ITenantUrlResolver _urlResolver;
@@ -25,7 +25,7 @@ public sealed class AccountSetupService : IAccountSetupService
 
     /// <summary>Initializes a new instance of <see cref="AccountSetupService"/>.</summary>
     public AccountSetupService(
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IIdentityUnitOfWork unitOfWork,
         IEmailSender emailSender,
         ITenantUrlResolver urlResolver,
@@ -33,7 +33,7 @@ public sealed class AccountSetupService : IAccountSetupService
         ILogger<AccountSetupService> logger
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _emailSender = emailSender;
         _urlResolver = urlResolver;
@@ -43,13 +43,13 @@ public sealed class AccountSetupService : IAccountSetupService
 
     /// <summary>Resends an account setup activation email if cooldown and hourly limits permit.</summary>
     public async Task<AccountSetupResendResult> ResendSetupEmailAsync(
-        Admin admin,
+        global::Identity.Domain.Entities.User user,
         CancellationToken ct = default
     )
     {
-        var maskedEmail = AccountSetupSecurityHelper.MaskEmail(admin.Email);
+        var maskedEmail = AccountSetupSecurityHelper.MaskEmail(user.Email);
 
-        if (admin.IsAccountActivated)
+        if (user.IsAccountActivated)
         {
             return new AccountSetupResendResult(
                 Success: false,
@@ -62,21 +62,21 @@ public sealed class AccountSetupService : IAccountSetupService
             );
         }
 
-        if (string.IsNullOrWhiteSpace(admin.Email))
+        if (string.IsNullOrWhiteSpace(user.Email))
         {
             return new AccountSetupResendResult(
                 Success: false,
                 EmailSent: false,
                 MaskedEmail: string.Empty,
                 CooldownRemainingSeconds: null,
-                Message: "Admin does not have an email address configured.",
+                Message: "User does not have an email address configured.",
                 ErrorCode: ErrorCodes.Required,
                 ErrorType: ErrorType.Validation
             );
         }
 
-        var cooldownKey = $"auth:account_setup_cooldown:{admin.Id}";
-        var rateLimitKey = $"auth:account_setup_ratelimit:{admin.Id}";
+        var cooldownKey = $"auth:account_setup_cooldown:{user.Id}";
+        var rateLimitKey = $"auth:account_setup_ratelimit:{user.Id}";
 
         // 1. Check 60-second cooldown
         var cooldownState = await _cacheService.GetAsync<AccountSetupCooldownState>(
@@ -110,36 +110,36 @@ public sealed class AccountSetupService : IAccountSetupService
                 EmailSent: false,
                 MaskedEmail: maskedEmail,
                 CooldownRemainingSeconds: null,
-                Message: $"Your account setup is pending. An activation link has been sent to {maskedEmail}. The maximum resend limit ({MaxEmailsPerHour} per hour) has been reached. Please check your existing emails or contact your administrator.",
+                Message: $"Your account setup is pending. An activation link has been sent to {maskedEmail}. The maximum resend limit ({MaxEmailsPerHour} per hour) has been reached. Please check your existing emails or contact your operator.",
                 ErrorCode: ErrorCodes.RateLimitExceeded,
                 ErrorType: ErrorType.Validation
             );
         }
 
         // 3. Snapshot prior token state so transient email failures never strand existing invite links
-        var previousTokenHash = admin.AccountSetupTokenHash;
-        var previousTokenExpiry = admin.AccountSetupTokenExpiry;
-        var previousFailedAttempts = admin.AccountSetupTokenFailedAttempts;
+        var previousTokenHash = user.AccountSetupTokenHash;
+        var previousTokenExpiry = user.AccountSetupTokenExpiry;
+        var previousFailedAttempts = user.AccountSetupTokenFailedAttempts;
 
         // 4. Generate fresh cryptographically secure 32-byte setup token
         var rawToken = AccountSetupSecurityHelper.GenerateSecureToken();
         var tokenHash = AccountSetupSecurityHelper.HashToken(rawToken);
 
-        admin.AccountSetupTokenHash = tokenHash;
-        admin.AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(24);
-        admin.AccountSetupTokenFailedAttempts = 0;
+        user.AccountSetupTokenHash = tokenHash;
+        user.AccountSetupTokenExpiry = DateTime.UtcNow.AddHours(24);
+        user.AccountSetupTokenFailedAttempts = 0;
 
-        _adminRepository.Update(admin);
+        _userRepository.Update(user);
         await _unitOfWork.SaveChangesAsync(ct);
 
         // 5. Resolve tenant-aware setup URL and dispatch email (no cooldown/limit penalty on failure)
-        var emailDispatched = await TryResolveAndSendSetupEmailAsync(admin, rawToken, ct);
+        var emailDispatched = await TryResolveAndSendSetupEmailAsync(user, rawToken, ct);
         if (!emailDispatched)
         {
-            admin.AccountSetupTokenHash = previousTokenHash;
-            admin.AccountSetupTokenExpiry = previousTokenExpiry;
-            admin.AccountSetupTokenFailedAttempts = previousFailedAttempts;
-            _adminRepository.Update(admin);
+            user.AccountSetupTokenHash = previousTokenHash;
+            user.AccountSetupTokenExpiry = previousTokenExpiry;
+            user.AccountSetupTokenFailedAttempts = previousFailedAttempts;
+            _userRepository.Update(user);
             await _unitOfWork.SaveChangesAsync(ct);
 
             return new AccountSetupResendResult(
@@ -147,7 +147,7 @@ public sealed class AccountSetupService : IAccountSetupService
                 EmailSent: false,
                 MaskedEmail: maskedEmail,
                 CooldownRemainingSeconds: null,
-                Message: $"Your account setup is pending, but we couldn't send an activation email to {maskedEmail} right now. Please retry shortly or contact your administrator.",
+                Message: $"Your account setup is pending, but we couldn't send an activation email to {maskedEmail} right now. Please retry shortly or contact your operator.",
                 ErrorCode: ErrorCodes.ServiceUnavailable,
                 ErrorType: ErrorType.ServiceUnavailable
             );
@@ -162,7 +162,7 @@ public sealed class AccountSetupService : IAccountSetupService
         );
 
         // 7. Record / increment hourly window
-        await RecordRateLimitWindowAsync(rateLimitKey, rateLimitState, admin, ct);
+        await RecordRateLimitWindowAsync(rateLimitKey, rateLimitState, user, ct);
 
         return new AccountSetupResendResult(
             Success: true,
@@ -174,7 +174,7 @@ public sealed class AccountSetupService : IAccountSetupService
     }
 
     private async Task<bool> TryResolveAndSendSetupEmailAsync(
-        Admin admin,
+        global::Identity.Domain.Entities.User user,
         string rawToken,
         CancellationToken ct
     )
@@ -183,20 +183,20 @@ public sealed class AccountSetupService : IAccountSetupService
         {
             var setupPath = $"setup-account#token={Uri.EscapeDataString(rawToken)}";
             var accountSetupUrl =
-                admin.TenantId.HasValue && admin.Tenant != null
+                user.TenantId.HasValue && user.Tenant != null
                     ? await _urlResolver.GetTenantUrlAsync(
-                        admin.TenantId.Value,
-                        admin.Tenant.Code,
+                        user.TenantId.Value,
+                        user.Tenant.Code,
                         setupPath,
                         ct
                     )
                     : _urlResolver.GetPlatformUrl(setupPath);
 
-            var tenantName = admin.Tenant?.Name ?? "Your Organization";
+            var tenantName = user.Tenant?.Name ?? "Your Organization";
             var placeholders = new Dictionary<string, string>
             {
                 { "TenantName", tenantName },
-                { "Username", admin.Username },
+                { "Username", user.Username },
                 { "SetupUrl", accountSetupUrl },
                 { "ExpiryHours", "24" },
             };
@@ -204,7 +204,7 @@ public sealed class AccountSetupService : IAccountSetupService
             await _emailSender
                 .ForRole(EmailSenderRole.Support)
                 .SendTemplatedEmailAsync(
-                    admin.Email.Trim().ToLowerInvariant(),
+                    user.Email.Trim().ToLowerInvariant(),
                     "AccountSetup",
                     placeholders,
                     ct
@@ -215,9 +215,9 @@ public sealed class AccountSetupService : IAccountSetupService
         {
             _logger.LogError(
                 ex,
-                "Failed to dispatch account setup email to {MaskedEmail} for admin {AdminId}",
-                AccountSetupSecurityHelper.MaskEmail(admin.Email),
-                admin.Id
+                "Failed to dispatch account setup email to {MaskedEmail} for user {UserId}",
+                AccountSetupSecurityHelper.MaskEmail(user.Email),
+                user.Id
             );
             return false;
         }
@@ -226,7 +226,7 @@ public sealed class AccountSetupService : IAccountSetupService
     private async Task RecordRateLimitWindowAsync(
         string rateLimitKey,
         AccountSetupRateLimitState? rateLimitState,
-        Admin admin,
+        global::Identity.Domain.Entities.User user,
         CancellationToken ct
     )
     {
@@ -246,9 +246,9 @@ public sealed class AccountSetupService : IAccountSetupService
         );
 
         _logger.LogInformation(
-            "Account setup email dispatched for admin {AdminId} ({MaskedEmail}), attempt {Attempt}/{Max}",
-            admin.Id,
-            AccountSetupSecurityHelper.MaskEmail(admin.Email),
+            "Account setup email dispatched for user {UserId} ({MaskedEmail}), attempt {Attempt}/{Max}",
+            user.Id,
+            AccountSetupSecurityHelper.MaskEmail(user.Email),
             newCount,
             MaxEmailsPerHour
         );

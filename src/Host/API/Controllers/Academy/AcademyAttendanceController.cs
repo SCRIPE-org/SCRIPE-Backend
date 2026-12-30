@@ -21,7 +21,7 @@ namespace API.Controllers;
 [BelongsToModule("Academy")]
 [Resource("academy-attendance")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademyAttendanceController(ISender mediator, IIdEncryptionService idEncryption)
     : ControllerBase

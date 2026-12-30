@@ -229,9 +229,9 @@ public sealed class BookingCommandIdempotencyAndConcurrencyTests
                 RequestedStartUtc = SourceStartUtc,
                 RequestedEndUtc = SourceEndUtc,
                 Quantity = 1,
-                CustomerPartyId = Guid.NewGuid(),
-                BookerPartyId = Guid.NewGuid(),
-                PayerPartyId = Guid.NewGuid(),
+                CustomerContactId = Guid.NewGuid(),
+                BookerContactId = Guid.NewGuid(),
+                PayerContactId = Guid.NewGuid(),
                 RowVersion = [1, 2, 3, 4],
             };
             reservation.TransitionTo(ReservationStatus.Held);

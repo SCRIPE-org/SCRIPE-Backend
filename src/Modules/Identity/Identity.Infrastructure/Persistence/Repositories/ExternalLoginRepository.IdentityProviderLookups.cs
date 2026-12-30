@@ -39,18 +39,18 @@ public partial class ExternalLoginRepository
     }
 
     /// <inheritdoc />
-    public async Task<ExternalLogin?> GetByAdminAndIdentityProviderAsync(
-        Guid adminId,
+    public async Task<ExternalLogin?> GetByUserAndIdentityProviderAsync(
+        Guid userId,
         Guid identityProviderId,
         string providerName,
         CancellationToken ct = default
     )
     {
-        using var _ = BeginPreAuth(nameof(GetByAdminAndIdentityProviderAsync));
+        using var _ = BeginPreAuth(nameof(GetByUserAndIdentityProviderAsync));
         return await AsNoTracking()
             .FirstOrDefaultAsync(
                 e =>
-                    e.AdminId == adminId
+                    e.UserId == userId
                     && (
                         e.IdentityProviderId == identityProviderId
                         || (e.IdentityProviderId == null && e.ProviderName == providerName)
@@ -61,7 +61,7 @@ public partial class ExternalLoginRepository
 
     /// <inheritdoc />
     public async Task<ExternalLogin?> GetByCustomerAccountAndIdentityProviderAsync(
-        Guid userId,
+        Guid customerAccountId,
         Guid identityProviderId,
         string providerName,
         CancellationToken ct = default
@@ -71,7 +71,7 @@ public partial class ExternalLoginRepository
         return await AsNoTracking()
             .FirstOrDefaultAsync(
                 e =>
-                    e.CustomerAccountId == userId
+                    e.CustomerAccountId == customerAccountId
                     && (
                         e.IdentityProviderId == identityProviderId
                         || (e.IdentityProviderId == null && e.ProviderName == providerName)

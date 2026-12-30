@@ -1,4 +1,6 @@
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.EntityFrameworkCore;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Enums;
@@ -165,17 +167,25 @@ public class PluginInstallationRepository(PluginsDbContext context)
     /// </remarks>
     public async Task<List<PluginInstallation>> GetActiveTier2ForHealthCheckAsync(
         CancellationToken cancellationToken = default
-    ) =>
-        await AsNoTrackingIgnoreFilters()
+    )
+    {
+        using var rlsScope = RlsElevationScope.BeginAmbient(
+            RlsElevationReason.BackgroundJob,
+            "PluginInstallationRepository.GetActiveTier2ForHealthCheck"
+        );
+        return await AsNoTrackingIgnoreFilters()
             .Include(x => x.PluginDefinition)
             .Where(x =>
-                x.Status == InstallationStatus.Active
+                !x.IsDeleted
+                && x.Status == InstallationStatus.Active
                 && x.PluginDefinition != null
+                && !x.PluginDefinition.IsDeleted
                 && x.PluginDefinition.Tier == PluginTier.Tier2
                 && x.PluginDefinition.BaseUrl != null
                 && x.PluginDefinition.BaseUrl != string.Empty
             )
             .ToListAsync(cancellationToken);
+    }
 }
 
 /// <summary>

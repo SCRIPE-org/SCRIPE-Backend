@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.QrLogin;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>What approval does.</b> It only marks the session <c>Approved</c> for the approving admin
+/// <b>What approval does.</b> It only marks the session <c>Approved</c> for the approving user
 /// (one conditional UPDATE — two approvers racing can never both win). No token is minted or stored
 /// here: the initiating device's access + refresh tokens are issued at the moment it collects the
 /// approved session, exactly once (<see cref="CheckQrSessionStatusCommandHandler"/>). Consequently there
@@ -26,19 +26,19 @@ namespace Identity.Application.Commands.QrLogin;
 /// <para>
 /// <b>Tenant isolation.</b> The session lookup bypasses the ambient tenant filter (the session may belong
 /// to another tenant than the caller's context). The session's tenant must equal the approver's own
-/// tenant: a tenant admin may approve sessions of THEIR tenant, a platform admin (<c>TenantId == null</c>)
+/// tenant: a tenant user may approve sessions of THEIR tenant, a platform user (<c>TenantId == null</c>)
 /// only platform sessions (<c>TenantId == null</c>). Cross-tenant approval is always refused (403).
 /// </para>
 /// <para>
 /// <b>Account health &amp; 2FA (SF-2 decision).</b> The approver must be active, activated and not locked
 /// out (<c>LockoutEnd</c>); the same checks run again when the device collects. Approving is an
-/// action taken from an already-authenticated session of that admin, which — for an account with 2FA enabled —
-/// can only exist because the admin completed the second factor (password/SSO/magic link/OTP all park a
+/// action taken from an already-authenticated session of that user, which — for an account with 2FA enabled —
+/// can only exist because the user completed the second factor (password/SSO/magic link/OTP all park a
 /// 2FA-enabled account behind <c>Requires2FA</c> before any JWT exists). The approval is therefore
 /// itself a strong, deliberate authenticated action, so a 2FA-enabled approver is NOT blocked and no
 /// <c>Requires2FA</c> challenge is attempted on the initiating device (it has no way to present one: the
 /// desktop only polls). The initiating device receives its tokens on the poll that follows the approval.
-/// The approval prompt shows the initiator's IP/browser/OS so the admin can refuse look-alike requests.
+/// The approval prompt shows the initiator's IP/browser/OS so the user can refuse look-alike requests.
 /// </para>
 /// </remarks>
 public sealed partial class ApproveQrSessionCommandHandler
@@ -46,7 +46,7 @@ public sealed partial class ApproveQrSessionCommandHandler
 {
     private readonly ICurrentUser _currentUser;
     private readonly IQrLoginSessionRepository _sessionRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IAuditService _auditService;
     private readonly IIdEncryptionService _idEncryptionService;
     private readonly ILocalizer _l;
@@ -58,7 +58,7 @@ public sealed partial class ApproveQrSessionCommandHandler
     public ApproveQrSessionCommandHandler(
         ICurrentUser currentUser,
         IQrLoginSessionRepository sessionRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IAuditService auditService,
         IIdEncryptionService idEncryptionService,
         ILocalizer localizer,
@@ -67,7 +67,7 @@ public sealed partial class ApproveQrSessionCommandHandler
     {
         _currentUser = currentUser;
         _sessionRepository = sessionRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _auditService = auditService;
         _idEncryptionService = idEncryptionService;
         _l = localizer;
@@ -98,10 +98,10 @@ public sealed partial class ApproveQrSessionCommandHandler
             );
         }
 
-        // Approver identity + health (read-only, filters bypassed: tenant admins carry a tenant context
+        // Approver identity + health (read-only, filters bypassed: tenant users carry a tenant context
         // that must not hide — or be confused with — the session's tenant). GetWithRolesAsync also loads
         // Tenant so we can enforce tenant deactivation/suspension right at approval time.
-        var approver = await _adminRepository.GetWithRolesAsync(approverId.Value, ct);
+        var approver = await _userRepository.GetWithRolesAsync(approverId.Value, ct);
         if (approver is null || approver.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l["qrLogin.approverUnavailable"]);
 
@@ -122,7 +122,7 @@ public sealed partial class ApproveQrSessionCommandHandler
             );
         }
 
-        // Never cross-tenant: tenant admin ⇄ own tenant's sessions only; platform admin ⇄ platform sessions only.
+        // Never cross-tenant: tenant user ⇄ own tenant's sessions only; platform user ⇄ platform sessions only.
         if (session.TenantId != approver.TenantId)
         {
             _logger.LogWarning(
@@ -158,7 +158,7 @@ public sealed partial class ApproveQrSessionCommandHandler
         );
 
         _logger.LogInformation(
-            "QR session {SessionId} approved by admin {AdminId}",
+            "QR session {SessionId} approved by user {UserId}",
             session.Id,
             approverId.Value
         );

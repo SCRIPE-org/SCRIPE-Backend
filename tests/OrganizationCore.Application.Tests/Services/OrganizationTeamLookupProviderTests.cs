@@ -15,7 +15,7 @@ namespace OrganizationCore.Application.Tests.Services;
 /// Wave 4.2. The provider that makes <c>organization.team</c> selectable and resolvable.
 ///
 /// <para>
-/// TWO HALVES, for the reason given in <c>IdentityAdminLookupProviderTests</c>: the provider truthfully
+/// TWO HALVES, for the reason given in <c>IdentityUserLookupProviderTests</c>: the provider truthfully
 /// reports a nullable <c>TenantId</c>, the real <see cref="EntityLookupRegistry"/> refuses rows outside
 /// the caller's scope, and "a platform-owned team never reaches a tenant caller's dropdown" is the
 /// conjunction of the two. <c>Team.TenantId</c> is <c>Guid?</c> and <c>Team</c> is
@@ -93,17 +93,17 @@ public class OrganizationTeamLookupProviderTests
         ScopedTo(DataScope.OwnTenant, CallerTenant);
     }
 
-    private OrganizationTeamLookupProvider Provider(bool systemProtectedAdmin = false)
+    private OrganizationTeamLookupProvider Provider(bool systemProtectedUser = false)
     {
-        if (!systemProtectedAdmin)
+        if (!systemProtectedUser)
         {
             return new(_teams, _restrictedFields, _currentUser, _scopeResolver, _departments);
         }
 
-        var admin = Substitute.For<ICurrentUser>();
-        admin.IsAuthenticated.Returns(true);
-        admin.IsSystemProtectedAdmin.Returns(true);
-        return new(_teams, _restrictedFields, admin, _scopeResolver, _departments);
+        var user = Substitute.For<ICurrentUser>();
+        user.IsAuthenticated.Returns(true);
+        user.IsSystemProtectedUser.Returns(true);
+        return new(_teams, _restrictedFields, user, _scopeResolver, _departments);
     }
 
     private void Restrict(params string[] fields) =>
@@ -135,7 +135,7 @@ public class OrganizationTeamLookupProviderTests
     private void ScopedToPlatform()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _dataScope
             .GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(DataScope.AllTenants);
@@ -225,7 +225,7 @@ public class OrganizationTeamLookupProviderTests
     public async Task A_platform_owned_team_is_reported_as_platform_owned()
     {
         // This repository takes no tenant list, so the TenantId reported here is the ONLY thing the
-        // registry can use to keep a platform-owned team out of a tenant admin's picker. Substituting
+        // registry can use to keep a platform-owned team out of a tenant user's picker. Substituting
         // the caller's own tenant for a missing one is the single way a row could be smuggled past
         // EntityLookupScope.Permits, and it would not be an accident.
         Paged(PlatformTeam());
@@ -466,7 +466,7 @@ public class OrganizationTeamLookupProviderTests
             )
             .Returns(team);
 
-        var row = await Provider(systemProtectedAdmin: true)
+        var row = await Provider(systemProtectedUser: true)
             .ResolveAsync(TeamKey, team.Id, EntityLookupScope.PlatformWide, default);
 
         // The provider preserves the row's tenant identity for the registry's scope recheck. The

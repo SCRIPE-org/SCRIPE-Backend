@@ -167,7 +167,7 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 Category: "OrganizationCore Management",
                 RequiredModule: "OrganizationCore",
                 RequiredFeature: "OrganizationCore.Enabled",
-                DefaultRoles: ["TENANT_OWNER", "TENANT_ADMIN", "ACADEMY_DIRECTOR"]
+                DefaultRoles: ["TENANT_OWNER", "TENANT_USER", "ACADEMY_DIRECTOR"]
             ),
             // ── Sites ──
             new(

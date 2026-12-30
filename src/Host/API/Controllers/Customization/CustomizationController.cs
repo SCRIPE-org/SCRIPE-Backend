@@ -23,7 +23,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/customization")]
 [BelongsToModule("Customization")]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed partial class CustomizationController : ControllerBase
 {
@@ -216,7 +216,7 @@ public sealed partial class CustomizationController : ControllerBase
             return this.ErrorResult(
                 Error.Forbidden(
                     "Identity.SecurityPolicyMutationForbidden",
-                    "Security policy, authentication, operational-scope, quota, and audit settings cannot be modified through branding/customization settings. Use the dedicated security policy or tenant administration endpoints."
+                    "Security policy, authentication, operational-scope, quota, and audit settings cannot be modified through branding/customization settings. Use the dedicated security policy or tenant management endpoints."
                 )
             );
         }
@@ -236,8 +236,8 @@ public sealed partial class CustomizationController : ControllerBase
             LoginBrandingJson: request.LoginBrandingJson,
             DashboardThemeJson: request.DashboardThemeJson,
             AllowedLayoutsJson: null,
-            AllowAdminThemeOverride: request.AllowAdminThemeOverride,
-            AllowedAdminSettingsJson: request.AllowedAdminSettingsJson,
+            AllowUserThemeOverride: request.AllowUserThemeOverride,
+            AllowedUserSettingsJson: request.AllowedUserSettingsJson,
             DraftBrandingJson: request.DraftBrandingJson,
             LoginTextOverridesJson: request.LoginTextOverridesJson,
             CustomFeaturesJson: request.CustomFeaturesJson,
@@ -246,7 +246,12 @@ public sealed partial class CustomizationController : ControllerBase
             DraftAuthPagesBrandingJson: request.DraftAuthPagesBrandingJson,
             TermsOfServiceUrl: request.TermsOfServiceUrl,
             PrivacyPolicyUrl: request.PrivacyPolicyUrl,
-            DraftDashboardThemeJson: null
+            DraftDashboardThemeJson: null,
+            DefaultThemeMode: request.DefaultThemeMode,
+            DefaultLanguage: request.DefaultLanguage,
+            DefaultSidebarCollapsed: request.DefaultSidebarCollapsed,
+            AllowUserPreferenceOverride: request.AllowUserPreferenceOverride,
+            AllowedUserPreferencePathsJson: request.AllowedUserPreferencePathsJson
         )
         {
             RowVersion = request.RowVersion,
@@ -259,7 +264,7 @@ public sealed partial class CustomizationController : ControllerBase
     }
 
     private static bool HasRestrictedNonBrandingField(UpdateTenantSettingsRequest request) =>
-        request.MaxAdmins.HasValue
+        request.MaxUsers.HasValue
         || request.MaxRoles.HasValue
         || request.MaxSubTenants.HasValue
         || request.PasswordMinLength.HasValue

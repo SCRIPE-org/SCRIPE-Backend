@@ -34,12 +34,12 @@ public class PasswordResetTokenConfiguration : IEntityTypeConfiguration<Password
         builder
             .HasIndex(t => new
             {
-                t.TargetAdminId,
+                t.TargetUserId,
                 t.Purpose,
                 t.IsConsumed,
                 t.ExpiresAt,
             })
-            .HasDatabaseName("IX_PwdResetTok_TargetAdmin");
+            .HasDatabaseName("IX_PwdResetTok_TargetUser");
         builder.HasIndex(t => t.ExpiresAt).HasDatabaseName("IX_PwdResetTok_Expires");
     }
 }

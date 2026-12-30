@@ -2,10 +2,10 @@ using API.Extensions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using global::Identity.Application.Commands.Tenant;
-using global::Identity.Application.DTOs.Admin;
 using global::Identity.Application.DTOs.Permission;
 using global::Identity.Application.DTOs.Role;
 using global::Identity.Application.DTOs.Tenant;
+using global::Identity.Application.DTOs.User;
 using global::Identity.Application.Queries.Tenant;
 using Microsoft.AspNetCore.Mvc;
 
@@ -33,7 +33,7 @@ public sealed partial class TenantsController
     }
 
     /// <summary>
-    /// Gets direct children tenants for the current user's tenant, or root-level tenants for system admins.
+    /// Gets direct children tenants for the current user's tenant, or root-level tenants for system users.
     /// </summary>
     /// <param name="page">The 1-based page number.</param>
     /// <param name="pageSize">The number of items per page, clamped to 1..100.</param>
@@ -57,12 +57,12 @@ public sealed partial class TenantsController
     }
 
     /// <summary>
-    /// Gets the current user's tenant and all descendant tenants for admin transfer targets.
+    /// Gets the current user's tenant and all descendant tenants for user transfer targets.
     /// </summary>
     /// <param name="search">Optional search filter.</param>
     /// <returns>The tenant subtree including the current tenant and descendants.</returns>
     [HttpGet("current-tenant/hierarchy")]
-    [PermissionRequired("admins.transfer")]
+    [PermissionRequired("users.transfer")]
     [ProducesResponseType(typeof(List<TenantTreeNode>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetCurrentTenantHierarchy([FromQuery] string? search = null)
     {
@@ -169,18 +169,18 @@ public sealed partial class TenantsController
     }
 
     /// <summary>
-    /// Gets a paginated list of administrators belonging to a specific tenant.
+    /// Gets a paginated list of operators belonging to a specific tenant.
     /// </summary>
     /// <param name="id">The encrypted tenant identifier.</param>
     /// <param name="page">The 1-based page number.</param>
     /// <param name="pageSize">The number of items per page, clamped to 1..100.</param>
     /// <param name="search">Optional search filter.</param>
-    /// <returns>A paginated list of tenant administrators.</returns>
-    [HttpGet("{id}/admins")]
-    [PermissionRequired("tenants.view_admins")]
-    [ProducesResponseType(typeof(PagedResult<AdminListResponse>), StatusCodes.Status200OK)]
+    /// <returns>A paginated list of tenant operators.</returns>
+    [HttpGet("{id}/users")]
+    [PermissionRequired("tenants.view_users")]
+    [ProducesResponseType(typeof(PagedResult<UserListResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetTenantAdmins(
+    public async Task<IActionResult> GetTenantUsers(
         string id,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -189,7 +189,7 @@ public sealed partial class TenantsController
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
-        var query = new GetTenantAdminsQuery(id, page, pageSize, search);
+        var query = new GetTenantUsersQuery(id, page, pageSize, search);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

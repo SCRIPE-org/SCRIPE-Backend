@@ -17,7 +17,7 @@ public sealed partial class CacheHeadersMiddleware
         "/api/files/videos",
         "/api/files/pdfs",
         "/api/files/profile-images",
-        "/api/files/admin-images",
+        "/api/files/user-images",
     ];
 
     private static readonly string[] SessionCookieNames =
@@ -132,11 +132,12 @@ public sealed partial class CacheHeadersMiddleware
         || path.StartsWith("/plugin-api/", StringComparison.OrdinalIgnoreCase)
         || string.Equals(path, "/plugin-api", StringComparison.OrdinalIgnoreCase)
         || AuthAccountOrGuestApiRegex().IsMatch(path)
-        || AdminChangePasswordPathRegex().IsMatch(path);
+        || UserChangePasswordPathRegex().IsMatch(path);
 
     private static bool IsPrivateMediaOrDownloadPath(string path) =>
-        Array.Exists(PrivateMediaPrefixes, prefix =>
-            path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+        Array.Exists(
+            PrivateMediaPrefixes,
+            prefix => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
         ) || DownloadsApiRegex().IsMatch(path);
 
     private static bool IsApiOrPrivateMediaPath(string path) =>
@@ -160,11 +161,11 @@ public sealed partial class CacheHeadersMiddleware
     private static partial Regex AuthAccountOrGuestApiRegex();
 
     [GeneratedRegex(
-        @"^/api/(?:v\d+/)?admins/[^/]+/change-password(?:/|$)",
+        @"^/api/(?:v\d+/)?users/[^/]+/change-password(?:/|$)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         "en-US"
     )]
-    private static partial Regex AdminChangePasswordPathRegex();
+    private static partial Regex UserChangePasswordPathRegex();
 
     [GeneratedRegex(
         @"^/api/(?:v\d+/)?downloads(?:/|$)",

@@ -4,7 +4,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Menu;
 
 /// <summary>
-/// Evaluates live workspace and menu access for the current admin in the active request context.
+/// Evaluates live workspace and menu access for the current user in the active request context.
 /// </summary>
 public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
 {
@@ -13,14 +13,14 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
     private readonly IWorkspaceRepository _workspaceRepository;
     private readonly IFeatureChecker _featureChecker;
     private readonly IRoleMenuItemRepository? _roleMenuItemRepository;
-    private readonly IAdminRepository? _adminRepository;
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserRepository? _userRepository;
+    private readonly IUserPermissionCache? _permissionCache;
     private readonly IMenuAccessEvaluator? _evaluator;
     private readonly ITenantMembershipRepository? _membershipRepository;
     private readonly IRoleRepository? _roleRepository;
     private readonly ITenantHierarchyService? _tenantHierarchyService;
     private readonly IRoleWorkspaceEntryPolicyRepository? _roleWorkspaceEntryPolicyRepository;
-    private readonly IAdminWorkspaceEntryPreferenceRepository? _adminWorkspaceEntryPreferenceRepository;
+    private readonly IUserWorkspaceEntryPreferenceRepository? _userWorkspaceEntryPreferenceRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="MenuAccessEvaluationService"/>.
@@ -31,14 +31,14 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
         IWorkspaceRepository workspaceRepository,
         IFeatureChecker featureChecker,
         IRoleMenuItemRepository? roleMenuItemRepository = null,
-        IAdminRepository? adminRepository = null,
-        IAdminPermissionCache? permissionCache = null,
+        IUserRepository? userRepository = null,
+        IUserPermissionCache? permissionCache = null,
         IMenuAccessEvaluator? evaluator = null,
         ITenantMembershipRepository? membershipRepository = null,
         IRoleRepository? roleRepository = null,
         ITenantHierarchyService? tenantHierarchyService = null,
         IRoleWorkspaceEntryPolicyRepository? roleWorkspaceEntryPolicyRepository = null,
-        IAdminWorkspaceEntryPreferenceRepository? adminWorkspaceEntryPreferenceRepository = null
+        IUserWorkspaceEntryPreferenceRepository? userWorkspaceEntryPreferenceRepository = null
     )
     {
         _currentUser = currentUser;
@@ -46,14 +46,14 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
         _workspaceRepository = workspaceRepository;
         _featureChecker = featureChecker;
         _roleMenuItemRepository = roleMenuItemRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _permissionCache = permissionCache;
         _evaluator = evaluator;
         _membershipRepository = membershipRepository;
         _roleRepository = roleRepository;
         _tenantHierarchyService = tenantHierarchyService;
         _roleWorkspaceEntryPolicyRepository = roleWorkspaceEntryPolicyRepository;
-        _adminWorkspaceEntryPreferenceRepository = adminWorkspaceEntryPreferenceRepository;
+        _userWorkspaceEntryPreferenceRepository = userWorkspaceEntryPreferenceRepository;
     }
 
     /// <inheritdoc />
@@ -61,22 +61,21 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
         CancellationToken ct = default
     )
     {
-        var effectiveTenantId = _currentUser.ContextTenantId
-            ?? _currentUser.ClaimTenantId
-            ?? _currentUser.TenantId;
+        var effectiveTenantId =
+            _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId ?? _currentUser.TenantId;
 
         return MenuAccessEvaluationLoader.LoadAndEvaluateAsync(
-            adminId: _currentUser.Id,
+            userId: _currentUser.Id,
             effectiveTenantId: effectiveTenantId,
             claimTenantId: _currentUser.ClaimTenantId,
-            isSuperAdmin: _currentUser.IsSuperAdmin,
-            isSystemProtectedAdmin: _currentUser.IsSystemProtectedAdmin,
+            isSuperUser: _currentUser.IsSuperUser,
+            isSystemProtectedUser: _currentUser.IsSystemProtectedUser,
             permissions: _currentUser.Permissions,
             menuItemRepository: _menuItemRepository,
             workspaceRepository: _workspaceRepository,
             featureChecker: _featureChecker,
             roleMenuItemRepository: _roleMenuItemRepository,
-            adminRepository: _adminRepository,
+            userRepository: _userRepository,
             permissionCache: _permissionCache,
             evaluator: _evaluator,
             ct: ct,
@@ -86,7 +85,7 @@ public sealed class MenuAccessEvaluationService : IMenuAccessEvaluationService
             includeScopedRoles: true,
             tenantHierarchyService: _tenantHierarchyService,
             roleWorkspaceEntryPolicyRepository: _roleWorkspaceEntryPolicyRepository,
-            adminWorkspaceEntryPreferenceRepository: _adminWorkspaceEntryPreferenceRepository
+            userWorkspaceEntryPreferenceRepository: _userWorkspaceEntryPreferenceRepository
         );
     }
 }

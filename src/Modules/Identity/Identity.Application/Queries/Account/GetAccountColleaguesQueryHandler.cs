@@ -8,14 +8,14 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Queries.Account;
 
 /// <summary>
-/// Handles <see cref="GetAccountColleaguesQuery"/> by searching real active administrators
-/// strictly inside the caller's tenant boundary (or platform scope for PlatformAdmins).
+/// Handles <see cref="GetAccountColleaguesQuery"/> by searching real active operators
+/// strictly inside the caller's tenant boundary (or platform scope for PlatformUsers).
 /// </summary>
 public sealed class GetAccountColleaguesQueryHandler
     : IRequestHandler<GetAccountColleaguesQuery, Result<IReadOnlyList<AccountColleagueOptionDto>>>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly IIdEncryptionService _idEncryption;
 
@@ -24,13 +24,13 @@ public sealed class GetAccountColleaguesQueryHandler
     /// </summary>
     public GetAccountColleaguesQueryHandler(
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         ISovereignAccountRepository sovereignRepository,
         IIdEncryptionService idEncryption
     )
     {
         _currentUser = currentUser;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _sovereignRepository = sovereignRepository;
         _idEncryption = idEncryption;
     }
@@ -43,25 +43,25 @@ public sealed class GetAccountColleaguesQueryHandler
         CancellationToken cancellationToken
     )
     {
-        if (!_currentUser.IsAdmin || _currentUser.Id is not Guid adminId || adminId == Guid.Empty)
+        if (!_currentUser.IsOperationalUser || _currentUser.Id is not Guid userId || userId == Guid.Empty)
         {
             return Error.Unauthorized(
                 ErrorCodes.NotAuthenticated,
-                "Administrator authentication is required."
+                "Operator authentication is required."
             );
         }
 
-        var caller = await _adminRepository.GetWithRolesAsync(adminId, cancellationToken);
+        var caller = await _userRepository.GetWithRolesAsync(userId, cancellationToken);
         if (caller is null || caller.IsDeleted || !caller.IsActive)
         {
-            return Error.NotFound(ErrorCodes.NotFound, "Administrator not found.");
+            return Error.NotFound(ErrorCodes.NotFound, "Operator not found.");
         }
 
         var platformScope = !caller.TenantId.HasValue || caller.TenantId.Value == Guid.Empty;
         var colleagues = await _sovereignRepository.SearchColleaguesAsync(
             caller.TenantId,
             platformScope,
-            adminId,
+            userId,
             request.Search,
             request.Limit,
             cancellationToken
@@ -76,17 +76,18 @@ public sealed class GetAccountColleaguesQueryHandler
                     fullName = c.Username;
                 }
 
-                var roleLabel = c.AdminRoles.Select(ar => ar.Role?.NameEn)
-                    .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))
-                    ?? (c.IsSuperAdmin ? "Super Admin" : "Administrator");
+                var roleLabel =
+                    c.UserRoles.Select(ar => ar.Role?.NameEn)
+                        .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))
+                    ?? (c.IsSuperUser ? "Super User" : "Operator");
 
                 return new AccountColleagueOptionDto(
-                    AdminId: _idEncryption.Encrypt(c.Id),
+                    UserId: _idEncryption.Encrypt(c.Id),
                     FullName: fullName,
                     Email: c.Email,
                     Username: c.Username,
                     RoleLabel: roleLabel,
-                    IsSuperAdmin: c.IsSuperAdmin || c.IsProtected
+                    IsSuperUser: c.IsSuperUser
                 );
             })
             .ToList();

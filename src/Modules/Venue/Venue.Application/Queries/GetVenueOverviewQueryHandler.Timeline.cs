@@ -25,7 +25,7 @@ public sealed partial class GetVenueOverviewQueryHandler
                 item.Reservation.RequestedStartUtc,
                 item.Reservation.RequestedEndUtc,
                 item.Reservation.Quantity,
-                _ids.Encrypt(item.Reservation.CustomerPartyId),
+                _ids.Encrypt(item.Reservation.CustomerContactId),
                 item.HoldExpiresAtUtc
             ))
             .ToList();

@@ -6,7 +6,7 @@ namespace Identity.Domain.Entities;
 /// </summary>
 public enum SignupSessionStatus
 {
-    /// <summary>Session created; initial tenant and admin provisioned; payment session not yet created.</summary>
+    /// <summary>Session created; initial tenant and user provisioned; payment session not yet created.</summary>
     Pending = 1,
 
     /// <summary>Stripe Checkout Session created; waiting for payment/trial confirmation from webhook.</summary>

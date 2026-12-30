@@ -45,7 +45,8 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
     {
         try
         {
-            var handleMethod = handlerInterfaceType.GetMethod("Handle")
+            var handleMethod =
+                handlerInterfaceType.GetMethod("Handle")
                 ?? throw new InvalidOperationException(
                     $"Could not locate Handle method on '{handlerInterfaceType.FullName}'."
                 );
@@ -86,14 +87,14 @@ public sealed partial class CachingBehavior<TRequest, TResponse>
         var tenantScope = _currentUser.EffectiveTenantId?.ToString("N") ?? "platform";
         var userScope = _currentUser.Id?.ToString("N") ?? "anonymous";
         var actorScope =
-            _currentUser.IsSystemProtectedAdmin ? "system-protected"
-            : _currentUser.IsSuperAdmin ? "super-admin"
-            : _currentUser.IsAdmin ? "admin"
+            _currentUser.IsSystemProtectedUser ? "system-protected"
+            : _currentUser.IsSuperUser ? "super-user"
+            : _currentUser.IsOperationalUser ? "user"
             : "user";
         var hierarchyScope = _currentUser.IncludeChildTenants ? "hierarchy" : "own";
         var membershipScope = _currentUser.IsMembershipContext ? "1" : "0";
         var impScope = _currentUser.IsImpersonating
-            ? (_currentUser.ImpersonatorAdminId?.ToString("N") ?? "1")
+            ? (_currentUser.ImpersonatorUserId?.ToString("N") ?? "1")
             : "0";
         var mcpScope =
             _currentUser.MustChangePassword

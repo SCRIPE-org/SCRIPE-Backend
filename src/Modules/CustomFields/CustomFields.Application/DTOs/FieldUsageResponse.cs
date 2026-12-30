@@ -20,7 +20,7 @@
 /// How many OTHER fields' visibility is conditioned on this one's value.
 ///
 /// <para>
-/// This is the impact an admin will not otherwise anticipate, and it is why this count is reported
+/// This is the impact a user will not otherwise anticipate, and it is why this count is reported
 /// rather than left to be inferred: deactivating this field makes its value unresolvable, and an
 /// unresolvable condition hides every field depending on it. The result is fields vanishing from a
 /// form with nothing connecting it to the checkbox someone toggled.

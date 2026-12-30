@@ -22,12 +22,12 @@ public class CustomerAgreementRateConfiguration : IEntityTypeConfiguration<Custo
             .HasForeignKey(e => e.OfferingId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Cross-module id (PartyKernel PartyId) — indexed, never FK'd (AGENTS.md Â§6.1).
-        builder.Property(e => e.PartyId).IsRequired();
+        // Cross-module id (Contacts ContactId) — indexed, never FK'd (AGENTS.md Â§6.1).
+        builder.Property(e => e.ContactId).IsRequired();
         builder.HasIndex(e => new
         {
             e.TenantId,
-            e.PartyId,
+            e.ContactId,
             e.OfferingId,
         });
 

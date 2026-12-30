@@ -154,19 +154,21 @@ public sealed class QrLoginController : ControllerBase
 
             if (relayAuthenticated)
             {
-                // QR approval is restricted to an authenticated admin session.
+                // QR approval is restricted to an authenticated user session.
                 if (
                     status.Status != "approved"
                     || string.IsNullOrWhiteSpace(status.AccessToken)
                     || HttpContext!
                         .RequestServices.GetRequiredService<Identity.Application.Abstractions.IJwtService>()
-                        .GetRelayResponsePrincipalType(status.AccessToken) != "admin"
+                        .GetRelayResponsePrincipalType(status.AccessToken)
+                        != AccountPrincipalTypes.User
                 )
                     return StatusCode(
                         StatusCodes.Status502BadGateway,
                         new { errorCode = "INVALID_RELAY_PRINCIPAL" }
                     );
-                Response.Headers[SessionRelayAuthenticator.ResponsePrincipalTypeHeader] = "admin";
+                Response.Headers[SessionRelayAuthenticator.ResponsePrincipalTypeHeader] =
+                    AccountPrincipalTypes.User;
                 var maxAgeSeconds = status.StaySignedIn
                     ? Math.Max(1L, (long)cookieMaxAge.TotalSeconds)
                     : 0L;
@@ -250,7 +252,7 @@ public sealed class QrLoginController : ControllerBase
     /// receives its own tokens on its next status poll (nothing is stored on the session).
     /// </summary>
     [HttpPost("approve")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("per-user")]
     [ProducesResponseType(typeof(QrApprovalConfirmation), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -277,7 +279,7 @@ public sealed class QrLoginController : ControllerBase
     /// Reject a QR login session.
     /// </summary>
     [HttpPost("reject")]
-    [AdminOnly]
+    [OperationalUserOnly]
     [EnableRateLimiting("per-user")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

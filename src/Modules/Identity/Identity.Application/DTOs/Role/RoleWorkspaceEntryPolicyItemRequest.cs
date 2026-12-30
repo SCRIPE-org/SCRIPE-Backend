@@ -5,7 +5,7 @@ namespace Identity.Application.DTOs.Role;
 /// </summary>
 /// <param name="WorkspaceKey">Target workspace key (e.g. <c>crm</c>).</param>
 /// <param name="Target">Structured leaf target token in <c>menu:&lt;slug&gt;</c> format.</param>
-/// <param name="IsEnforced">When true, overrides personal admin overrides for non-Super-Admin holders.</param>
+/// <param name="IsEnforced">When true, overrides personal user overrides for non-Super-User holders.</param>
 public sealed record RoleWorkspaceEntryPolicyItemRequest(
     string WorkspaceKey,
     string Target,

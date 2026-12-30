@@ -60,7 +60,7 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
         if (_currentUser.IsImpersonating)
@@ -68,25 +68,26 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
                 ErrorCodes.ImpersonationWriteForbidden,
                 ResolveText(
                     "auth.impersonationWriteForbidden",
-                    "Account preferences cannot be modified while impersonating another admin."
+                    "Account preferences cannot be modified while impersonating another user."
                 )
             );
 
         var p = request.Payload;
         var expectedRowVersion = p.RowVersion ?? request.RowVersion;
-        Identity.Domain.Entities.AdminPreference pref;
+        Identity.Domain.Entities.UserPreference pref;
         var allowInsertRaceConflict = false;
 
         var requiresRowVersionOnExisting =
             p.RecordDisplay is not null
             || p.HighContrastEnabled.HasValue
-            || p.FontSizeScale is not null;
+            || p.FontSizeScale is not null
+            || p.SidebarCollapsedByDefault.HasValue;
 
         if (requiresRowVersionOnExisting)
         {
             var (trackedPref, alreadyExisted) =
                 await _sovereignRepository.GetOrCreatePreferenceTrackedAsync(
-                    adminId,
+                    userId,
                     _currentUser.TenantId,
                     ct
                 );
@@ -110,7 +111,7 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
         else
         {
             pref = await _sovereignRepository.GetOrCreatePreferenceAsync(
-                adminId,
+                userId,
                 _currentUser.TenantId,
                 ct
             );
@@ -176,7 +177,7 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
 
                     var evaluation = await _menuEvaluationService.EvaluateForCurrentUserAsync(ct);
                     var validationResult =
-                        await _landingTargetValidator.ValidateForAdminPreferenceAsync(
+                        await _landingTargetValidator.ValidateForUserPreferenceAsync(
                             p.StartupTarget,
                             evaluation,
                             _l
@@ -225,6 +226,8 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
             pref.HighContrastEnabled = p.HighContrastEnabled.Value;
         if (!string.IsNullOrWhiteSpace(p.FontSizeScale))
             pref.FontSizeScale = p.FontSizeScale.Trim().ToLowerInvariant();
+        if (p.SidebarCollapsedByDefault.HasValue)
+            pref.SidebarCollapsedByDefault = p.SidebarCollapsedByDefault.Value;
         if (p.TypographyScale.HasValue)
             pref.TypographyScale = Math.Clamp(p.TypographyScale.Value, 90, 140);
         if (!string.IsNullOrWhiteSpace(p.LanguageCode))
@@ -256,7 +259,7 @@ public sealed partial class UpdateAccountPreferencesCommandHandler
             return conflict;
 
         if (_navCacheStampService is not null)
-            await _navCacheStampService.BumpUserAsync(adminId, ct);
+            await _navCacheStampService.BumpUserAsync(userId, ct);
 
         return await _sender.Send(new GetAccountPreferencesQuery(), ct);
     }

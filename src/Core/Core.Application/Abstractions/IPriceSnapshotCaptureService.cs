@@ -11,7 +11,7 @@ public sealed record PriceSnapshotCaptureRequest(
     Guid PriceQuoteId,
     Guid ReservationId,
     Guid ResourceId,
-    Guid PayerPartyId,
+    Guid PayerContactId,
     int Quantity,
     DateTime RequestedStartUtc,
     DateTime RequestedEndUtc,
@@ -28,7 +28,12 @@ public sealed record PriceSnapshotCaptureRequest(
 /// <summary>
 /// Represents the PriceSnapshotCaptureResult type.
 /// </summary>
-public sealed record PriceSnapshotCaptureResult(Guid PriceSnapshotId, bool WasIdempotentReplay);
+public sealed record PriceSnapshotCaptureResult(
+    Guid PriceSnapshotId,
+    bool WasIdempotentReplay,
+    string? CurrencyCode = null,
+    decimal? GrandTotal = null
+);
 
 /// <summary>Read-only, minimal commercial commitment fact used by Finance to issue a receivable.
 /// CatalogPricing remains the only owner of the snapshot and its lines.</summary>
@@ -40,7 +45,7 @@ public sealed record ConfirmedPriceSnapshotSummary(
     Guid TenantId,
     Guid ReservationId,
     Guid ResourceId,
-    Guid PayerPartyId,
+    Guid PayerContactId,
     string CurrencyCode,
     decimal GrandTotal,
     bool IsBound,

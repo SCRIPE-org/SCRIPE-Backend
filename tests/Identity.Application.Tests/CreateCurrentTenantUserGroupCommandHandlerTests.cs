@@ -13,7 +13,7 @@ namespace Identity.Application.Tests;
 
 /// <summary>
 /// Same gap as CreateUserGroupCommandHandler (unvalidated RoleIds -> SetRolesAsync could link
-/// the TenantId=null SYSTEM_SUPER_ADMIN role to any group). This endpoint derives its target
+/// the TenantId=null SYSTEM_SUPER_USER role to any group). This endpoint derives its target
 /// from _currentUser.TenantId, but must still reject a tenantless non-protected caller before
 /// that null target is treated as a system-level group.
 /// </summary>
@@ -21,7 +21,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
 {
     private readonly IUserGroupRepository _repo = Substitute.For<IUserGroupRepository>();
     private readonly IRoleRepository _roleRepository = Substitute.For<IRoleRepository>();
-    private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly ITenantQuotaService _quotaService = Substitute.For<ITenantQuotaService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -58,12 +58,12 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
         // Default: caller bypasses the new RoleAssignabilityGuard priority/permission-escalation
         // check so pre-existing tests below (which predate that check) keep testing only what
         // they were written to test. Tests that target the new escalation checks override this.
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
 
         _handler = new CreateCurrentTenantUserGroupCommandHandler(
             _repo,
             _roleRepository,
-            _adminRepository,
+            _userRepository,
             _unitOfWork,
             _quotaService,
             _currentUser,
@@ -99,7 +99,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_SystemSuperAdminRole_Rejected_GroupNotCreated()
+    public async Task Handle_SystemSuperUserRole_Rejected_GroupNotCreated()
     {
         _roleRepository
             .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
@@ -109,7 +109,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
                     new()
                     {
                         Id = RoleId,
-                        Code = "SYSTEM_SUPER_ADMIN",
+                        Code = "SYSTEM_SUPER_USER",
                         TenantId = null,
                     },
                 }
@@ -125,7 +125,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
     public async Task Handle_TenantlessNonProtectedCaller_CannotCreateSystemGroup()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.IsSystemProtectedUser.Returns(false);
         _currentUser.HasPermissionForTenant("user_groups.create", (Guid?)null).Returns(false);
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
@@ -143,10 +143,10 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ProtectedPlatformAdmin_CanCreateSystemGroup()
+    public async Task Handle_ProtectedPlatformUser_CanCreateSystemGroup()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
 
         var command = new CreateCurrentTenantUserGroupCommand(
             "System Group EN",
@@ -192,14 +192,14 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
     }
 
     /// <summary>
-    /// FIX 1: RoleAssignabilityGuard now also enforces AssignRoleToAdminCommandHandler's
+    /// FIX 1: RoleAssignabilityGuard now also enforces AssignRoleToUserCommandHandler's
     /// priority-based escalation check. A caller whose own best active role priority is not
     /// strictly better than the role being linked to the group must be rejected.
     /// </summary>
     [Fact]
     public async Task Handle_CallerRolePriorityInsufficient_Rejected_GroupNotCreated()
     {
-        var callerAdminId = Guid.NewGuid();
+        var callerUserId = Guid.NewGuid();
         var callerRoleId = Guid.NewGuid();
         _roleRepository
             .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
@@ -216,22 +216,22 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
                 }
             );
 
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
-        _currentUser.Id.Returns(callerAdminId);
-        _adminRepository
-            .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+        _currentUser.IsSystemProtectedUser.Returns(false);
+        _currentUser.Id.Returns(callerUserId);
+        _userRepository
+            .GetWithRolesAsync(callerUserId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = callerAdminId,
+                    Id = callerUserId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerUserId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -259,7 +259,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
     [Fact]
     public async Task Handle_CallerLacksPermissionGrantedByRole_Rejected_GroupNotCreated()
     {
-        var callerAdminId = Guid.NewGuid();
+        var callerUserId = Guid.NewGuid();
         var callerRoleId = Guid.NewGuid();
         _roleRepository
             .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
@@ -288,28 +288,28 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
                     [
                         new RolePermission
                         {
-                            Permission = new Permission { Resource = "admins", Action = "create" },
+                            Permission = new Permission { Resource = "users", Action = "create" },
                         },
                     ],
                 }
             );
 
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
-        _currentUser.Id.Returns(callerAdminId);
-        _adminRepository
-            .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+        _currentUser.IsSystemProtectedUser.Returns(false);
+        _currentUser.Id.Returns(callerUserId);
+        _userRepository
+            .GetWithRolesAsync(callerUserId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = callerAdminId,
+                    Id = callerUserId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerUserId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -347,7 +347,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
     [Fact]
     public async Task Handle_CallerHasSufficientPriorityAndPermissions_GroupCreated()
     {
-        var callerAdminId = Guid.NewGuid();
+        var callerUserId = Guid.NewGuid();
         var callerRoleId = Guid.NewGuid();
         _roleRepository
             .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
@@ -376,28 +376,28 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
                     [
                         new RolePermission
                         {
-                            Permission = new Permission { Resource = "admins", Action = "create" },
+                            Permission = new Permission { Resource = "users", Action = "create" },
                         },
                     ],
                 }
             );
 
-        _currentUser.IsSystemProtectedAdmin.Returns(false);
-        _currentUser.Id.Returns(callerAdminId);
-        _adminRepository
-            .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+        _currentUser.IsSystemProtectedUser.Returns(false);
+        _currentUser.Id.Returns(callerUserId);
+        _userRepository
+            .GetWithRolesAsync(callerUserId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = callerAdminId,
+                    Id = callerUserId,
                     Username = "caller",
                     Email = "caller@example.test",
-                    AdminRoles =
+                    UserRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = callerAdminId,
+                            UserId = callerUserId,
                             RoleId = callerRoleId,
                             Role = new Role
                             {
@@ -410,7 +410,7 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
                                     {
                                         Permission = new Permission
                                         {
-                                            Resource = "admins",
+                                            Resource = "users",
                                             Action = "create",
                                         },
                                     },
@@ -429,13 +429,13 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
     }
 
     /// <summary>
-    /// FIX 1: System Protected Admin bypasses both new checks entirely -- even though the caller
+    /// FIX 1: System Protected User bypasses both new checks entirely -- even though the caller
     /// here has NO roles/permissions of their own (which would otherwise fail both checks).
     /// </summary>
     [Fact]
-    public async Task Handle_SystemProtectedAdminCaller_BypassesPriorityAndPermissionChecks_GroupCreated()
+    public async Task Handle_SystemProtectedUserCaller_BypassesPriorityAndPermissionChecks_GroupCreated()
     {
-        var callerAdminId = Guid.NewGuid();
+        var callerUserId = Guid.NewGuid();
         // A very high-privilege role -- would fail the priority check below if not bypassed.
         _roleRepository
             .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
@@ -452,15 +452,15 @@ public sealed class CreateCurrentTenantUserGroupCommandHandlerTests
                 }
             );
 
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
-        _currentUser.Id.Returns(callerAdminId);
+        _currentUser.IsSystemProtectedUser.Returns(true);
+        _currentUser.Id.Returns(callerUserId);
         // Caller has NO roles/permissions of their own -- would fail if not bypassed.
-        _adminRepository
-            .GetWithRolesAsync(callerAdminId, Arg.Any<CancellationToken>())
+        _userRepository
+            .GetWithRolesAsync(callerUserId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = callerAdminId,
+                    Id = callerUserId,
                     Username = "caller",
                     Email = "caller@example.test",
                 }

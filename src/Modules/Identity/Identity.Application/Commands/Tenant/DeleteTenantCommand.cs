@@ -10,7 +10,7 @@ namespace Identity.Application.Commands.Tenant;
 /// Delete a tenant (soft delete).
 /// </summary>
 /// <param name="Id">Encrypted tenant ID.</param>
-/// <param name="CascadeChildren">If true, soft delete all descendant tenants, their admins, and roles.</param>
+/// <param name="CascadeChildren">If true, soft delete all descendant tenants, their users, and roles.</param>
 public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false)
     : ICommand,
         IWebhookEmitter,
@@ -22,7 +22,7 @@ public sealed record DeleteTenantCommand(string Id, bool CascadeChildren = false
 
     /// <summary>Gets the cache key prefixes invalidated when a tenant is deleted.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Tenant:", "Admin:", "Roles:", "AuthorizedNavigation:"];
+        ["Tenant:", "User:", "Roles:", "AuthorizedNavigation:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "tenant.deleted";

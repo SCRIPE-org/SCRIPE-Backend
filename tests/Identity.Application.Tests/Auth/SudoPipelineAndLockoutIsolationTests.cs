@@ -39,7 +39,7 @@ public sealed class SudoPipelineAndLockoutIsolationTests
     [Fact]
     public async Task SovereignAccountSecurityBehavior_ShouldEnforceSudoAndAuth_ForExternalNamespaceCommand()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var currentUser = Substitute.For<ICurrentUser>();
         var evaluator = Substitute.For<ISovereignAccountSecurityEvaluator>();
         var sudoService = Substitute.For<ISudoService>();
@@ -72,11 +72,11 @@ public sealed class SudoPipelineAndLockoutIsolationTests
         unauthResult.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
         nextCalled.Should().BeFalse();
 
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.IpAddress.Returns("127.0.0.1");
         sudoService
             .ValidateCurrentSessionElevationAsync(
-                adminId,
+                userId,
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
             )
@@ -106,7 +106,7 @@ public sealed class SudoPipelineAndLockoutIsolationTests
 
         sudoService
             .ValidateCurrentSessionElevationAsync(
-                adminId,
+                userId,
                 "valid-sudo-jwt",
                 Arg.Any<CancellationToken>()
             )
@@ -136,28 +136,28 @@ public sealed class SudoPipelineAndLockoutIsolationTests
     }
 
     [Fact]
-    public async Task BiometricSudoVerify_ForPlatformAdminWithTenantContext_ShouldUsePlatformLockoutPolicy()
+    public async Task BiometricSudoVerify_ForPlatformUserWithTenantContext_ShouldUsePlatformLockoutPolicy()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var drillDownTenantId = Guid.NewGuid();
-        var platformAdmin = new Admin
+        var platformUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = null,
             Username = "platform.root",
             Email = "root@scripe.test",
-            IsSuperAdmin = true,
+            IsSuperUser = true,
             IsActive = true,
             IsAccountActivated = true,
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(platformAdmin);
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(platformAdmin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(platformUser);
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(platformUser);
 
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         var challengeRepo = Substitute.For<IWebAuthnChallengeRepository>();
         var policySvc = Substitute.For<ISecurityPolicyService>();
         policySvc
@@ -168,8 +168,8 @@ public sealed class SudoPipelineAndLockoutIsolationTests
             .Returns(CreatePolicy(drillDownTenantId, 10, 5));
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.Id.Returns(userId);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.IsAuthenticated.Returns(true);
         currentUser.IsImpersonating.Returns(false);
         currentUser.TenantId.Returns(drillDownTenantId);
@@ -189,7 +189,7 @@ public sealed class SudoPipelineAndLockoutIsolationTests
             new MemoryDistributedCache(
                 Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
             ),
-            adminRepo,
+            userRepo,
             passkeyRepo,
             challengeRepo,
             Substitute.For<ITenantRepository>(),
@@ -225,7 +225,7 @@ public sealed class SudoPipelineAndLockoutIsolationTests
             .ConsumeAtomicallyAsync(
                 Arg.Any<string>(),
                 "sudo",
-                adminId,
+                userId,
                 Arg.Any<string?>(),
                 "tok-1",
                 Arg.Any<CancellationToken>()
@@ -234,7 +234,7 @@ public sealed class SudoPipelineAndLockoutIsolationTests
                 new WebAuthnChallenge
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = adminId,
+                    UserId = userId,
                     CeremonyType = "sudo",
                     Challenge = b64UrlChallenge,
                     ChallengeToken = "tok-1",

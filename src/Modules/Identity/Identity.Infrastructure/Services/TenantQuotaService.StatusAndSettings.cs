@@ -32,10 +32,10 @@ public partial class TenantQuotaService
                 return cached;
         }
 
-        var maxAdmins = await GetEffectiveLimitAsync(
+        var maxUsers = await GetEffectiveLimitAsync(
             tenantId,
-            "Identity.Admins.MaxPerTenant",
-            s => s?.MaxAdmins ?? -1,
+            "Identity.Users.MaxPerTenant",
+            s => s?.MaxUsers ?? -1,
             ct
         );
         var maxRoles = await GetEffectiveLimitAsync(
@@ -57,25 +57,25 @@ public partial class TenantQuotaService
             ct
         );
 
-        var currentAdmins = await _adminRepository.CountByTenantIdAsync(tenantId, ct);
+        var currentUsers = await _userRepository.CountByTenantIdAsync(tenantId, ct);
         var currentRoles = await _roleRepository.CountByTenantIdAsync(tenantId, ct);
         var currentSubTenants = await _tenantRepository.CountChildrenAsync(tenantId, ct);
         var currentUserGroups = await _userGroupRepository.CountByTenantIdAsync(tenantId, ct);
 
-        var adminPool = await _quotaCounterService.GetPoolStatusAsync(tenantId, "admin", ct);
+        var userPool = await _quotaCounterService.GetPoolStatusAsync(tenantId, "user", ct);
         var tenantPool = await _quotaCounterService.GetPoolStatusAsync(tenantId, "subtenant", ct);
 
         var status = new TenantQuotaStatus(
-            CurrentAdmins: currentAdmins,
-            MaxAdmins: maxAdmins,
+            CurrentUsers: currentUsers,
+            MaxUsers: maxUsers,
             CurrentRoles: currentRoles,
             MaxRoles: maxRoles,
             CurrentSubTenants: currentSubTenants,
             MaxSubTenants: maxSubTenants,
             CurrentUserGroups: currentUserGroups,
             MaxUserGroups: maxUserGroups,
-            PooledAdminsUsed: adminPool?.PoolUsed,
-            PooledAdminsMax: adminPool?.PoolMax,
+            PooledUsersUsed: userPool?.PoolUsed,
+            PooledUsersMax: userPool?.PoolMax,
             PooledTenantsUsed: tenantPool?.PoolUsed,
             PooledTenantsMax: tenantPool?.PoolMax
         );

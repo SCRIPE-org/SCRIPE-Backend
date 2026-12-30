@@ -30,11 +30,11 @@ public sealed record DisciplineDto(
 );
 
 /// <summary>
-/// Sovereign athlete sporting profile linked to a PartyKernel party.
+/// Sovereign athlete sporting profile linked to a Contacts contact.
 /// </summary>
 public sealed record AthleteProfileDto(
     Guid Id,
-    Guid PartyId,
+    Guid ContactId,
     Guid? TenantId,
     bool IsActive,
     IReadOnlyList<AthleteSportParticipationDto> Participations

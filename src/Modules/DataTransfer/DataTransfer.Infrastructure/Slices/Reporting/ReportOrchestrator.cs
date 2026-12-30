@@ -46,8 +46,8 @@ public sealed partial class ReportOrchestrator : IReportOrchestrator, IReportJob
     private readonly IRlsElevationScope? _rlsElevation;
     private readonly INotificationService? _notificationService;
     private readonly DataTransferMetrics? _metrics;
-    private readonly IAdminInfoResolver? _adminInfoResolver;
-    private readonly IAdminPermissionCache? _adminPermissionCache;
+    private readonly IUserInfoResolver? _userInfoResolver;
+    private readonly IUserPermissionCache? _userPermissionCache;
     private readonly ITenantMembershipContextResolver? _membershipContextResolver;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
     private readonly IAccountRevocationCache? _accountRevocationCache;
@@ -73,8 +73,8 @@ public sealed partial class ReportOrchestrator : IReportOrchestrator, IReportJob
         IRlsElevationScope? rlsElevation = null,
         INotificationService? notificationService = null,
         DataTransferMetrics? metrics = null,
-        IAdminInfoResolver? adminInfoResolver = null,
-        IAdminPermissionCache? adminPermissionCache = null,
+        IUserInfoResolver? userInfoResolver = null,
+        IUserPermissionCache? userPermissionCache = null,
         ITenantMembershipContextResolver? membershipContextResolver = null,
         ITenantInfoResolver? tenantInfoResolver = null,
         IAccountRevocationCache? accountRevocationCache = null,
@@ -100,8 +100,8 @@ public sealed partial class ReportOrchestrator : IReportOrchestrator, IReportJob
         _rlsElevation = rlsElevation;
         _notificationService = notificationService;
         _metrics = metrics;
-        _adminInfoResolver = adminInfoResolver;
-        _adminPermissionCache = adminPermissionCache;
+        _userInfoResolver = userInfoResolver;
+        _userPermissionCache = userPermissionCache;
         _membershipContextResolver = membershipContextResolver;
         _tenantInfoResolver = tenantInfoResolver;
         _accountRevocationCache = accountRevocationCache;
@@ -480,7 +480,7 @@ public sealed partial class ReportOrchestrator : IReportOrchestrator, IReportJob
         string featureKey,
         CancellationToken ct
     ) =>
-        (tenantId == Guid.Empty && _currentUser.IsSystemProtectedAdmin)
+        (tenantId == Guid.Empty && _currentUser.IsSystemProtectedUser)
         || await _featureChecker.IsEnabledAsync(tenantId, featureKey, ct);
 
     private static string NormalizeLocale(string? locale) =>

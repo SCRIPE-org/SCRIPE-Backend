@@ -10,20 +10,20 @@ using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
-using AdminEntity = global::Identity.Domain.Entities.Admin;
+using DomainUser = global::Identity.Domain.Entities.User;
 using TenantEntity = global::Identity.Domain.Entities.Tenant;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for disabling administrator 2FA.
+/// Handler for disabling operator 2FA.
 /// Requires current password, serialized TOTP (with replay protection) or backup code,
 /// enforces mandatory tenant/edition MFA policy, and revokes existing sessions.
 /// </summary>
 public sealed partial class Disable2FACommandHandler
     : IRequestHandler<Disable2FACommand, Result<bool>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ITfaService _tfaService;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -33,7 +33,7 @@ public sealed partial class Disable2FACommandHandler
     private readonly ILogger<Disable2FACommandHandler>? _logger;
     private readonly ICurrentUser? _currentUser;
     private readonly ISecurityPolicyService? _securityPolicyService;
-    private readonly IAdminPasskeyRepository? _passkeyRepository;
+    private readonly IUserPasskeyRepository? _passkeyRepository;
     private readonly IRefreshTokenRepository? _refreshTokenRepository;
     private readonly IAccountRevocationCache? _revocationCache;
     private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
@@ -45,7 +45,7 @@ public sealed partial class Disable2FACommandHandler
     /// Initializes a new instance of the <see cref="Disable2FACommandHandler"/> class.
     /// </summary>
     public Disable2FACommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IPasswordHasher passwordHasher,
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
@@ -55,7 +55,7 @@ public sealed partial class Disable2FACommandHandler
         ILogger<Disable2FACommandHandler>? logger = null,
         ICurrentUser? currentUser = null,
         ISecurityPolicyService? securityPolicyService = null,
-        IAdminPasskeyRepository? passkeyRepository = null,
+        IUserPasskeyRepository? passkeyRepository = null,
         IRefreshTokenRepository? refreshTokenRepository = null,
         IAccountRevocationCache? revocationCache = null,
         IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
@@ -64,7 +64,7 @@ public sealed partial class Disable2FACommandHandler
         ISudoService? sudoService = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _passwordHasher = passwordHasher;
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
@@ -101,48 +101,49 @@ public sealed partial class Disable2FACommandHandler
         )
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
 
-        // PWD-07: Self-service 2FA disablement is strictly scoped to the authenticated admin themselves.
-        // Delegated admin MFA resets must go through the Sudo-gated ResetAdminMfaCommand flow.
-        if (_currentUser.Id.Value != request.AdminId)
+        // PWD-07: Self-service 2FA disablement is strictly scoped to the authenticated user themselves.
+        // Delegated user MFA resets must go through the Sudo-gated ResetUserMfaCommand flow.
+        if (_currentUser.Id.Value != request.UserId)
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
 
-        var adminWithRoles = await _adminRepository.GetWithRolesAsync(request.AdminId, ct);
-        if (adminWithRoles is null)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var userWithRoles = await _userRepository.GetWithRolesAsync(request.UserId, ct);
+        if (userWithRoles is null)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        var policyTenantId = adminWithRoles.TenantId
-            ?? adminWithRoles.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+        var policyTenantId =
+            userWithRoles.TenantId
+            ?? userWithRoles.UserRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
-            "admin",
-            request.AdminId,
+            "user",
+            request.UserId,
             _distributedLock,
             ct
         );
 
-        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct);
-        if (admin == null || admin.IsDeleted)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var user = await _userRepository.GetByIdTrackedIgnoreFiltersAsync(request.UserId, ct);
+        if (user == null || user.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        if (!HasSelfTenantAccess(admin, adminWithRoles))
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        if (!HasSelfTenantAccess(user, userWithRoles))
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        var healthError = ValidateAdminAndTenantHealth(admin, adminWithRoles.Tenant);
+        var healthError = ValidateUserAndTenantHealth(user, userWithRoles.Tenant);
         if (healthError is not null)
             return healthError;
 
-        policyTenantId ??= admin.TenantId;
-        var hasLocalPassword = !string.IsNullOrEmpty(admin.PasswordHash);
+        policyTenantId ??= user.TenantId;
+        var hasLocalPassword = !string.IsNullOrEmpty(user.PasswordHash);
         if (
             hasLocalPassword
             && (
                 string.IsNullOrEmpty(request.Password)
-                || !_passwordHasher.Verify(request.Password, admin.PasswordHash!)
+                || !_passwordHasher.Verify(request.Password, user.PasswordHash!)
             )
         )
         {
-            await AccountLockoutRecordingHelper.RecordAdminFailureAsync(
-                admin,
+            await AccountLockoutRecordingHelper.RecordUserFailureAsync(
+                user,
                 policyTenantId,
                 "Invalid password during 2FA disable",
                 _securityPolicyService,
@@ -153,12 +154,12 @@ public sealed partial class Disable2FACommandHandler
             return Error.Unauthorized(ErrorCodes.PasswordIncorrect, _l["password.incorrect"]);
         }
 
-        if (!admin.IsTwoFactorEnabled)
+        if (!user.IsTwoFactorEnabled)
             return Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"]);
 
         var hasPasskey =
             _passkeyRepository is not null
-            && (await _passkeyRepository.GetByAdminIdAsync(admin.Id, ct)).Any(p => !p.IsDeleted);
+            && (await _passkeyRepository.GetByUserIdAsync(user.Id, ct)).Any(p => !p.IsDeleted);
 
         if (_securityPolicyService is not null)
         {
@@ -179,7 +180,7 @@ public sealed partial class Disable2FACommandHandler
                     _l["twoFactor.codeRequired"]
                 );
 
-            var sudo = await _sudoService.ValidateCurrentSessionElevationAsync(admin.Id, null, ct);
+            var sudo = await _sudoService.ValidateCurrentSessionElevationAsync(user.Id, null, ct);
             if (
                 !sudo.IsValid
                 || !string.Equals(sudo.MethodUsed, "passkey", StringComparison.OrdinalIgnoreCase)
@@ -194,8 +195,8 @@ public sealed partial class Disable2FACommandHandler
         else
         {
             var code = request.TwoFactorCode.Trim();
-            var totpStatus = await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(
-                admin,
+            var totpStatus = await TotpVerificationGuard.VerifyAndTrackUserTotpAsync(
+                user,
                 code,
                 _tfaService,
                 _distributedCache,
@@ -208,13 +209,13 @@ public sealed partial class Disable2FACommandHandler
                 );
             if (
                 totpStatus != TotpVerificationStatus.Valid
-                && admin.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode)
+                && user.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode)
             )
                 usedBackupCode = true;
             else if (totpStatus != TotpVerificationStatus.Valid)
             {
-                await AccountLockoutRecordingHelper.RecordAdminFailureAsync(
-                    admin,
+                await AccountLockoutRecordingHelper.RecordUserFailureAsync(
+                    user,
                     policyTenantId,
                     "Invalid 2FA code during 2FA disable",
                     _securityPolicyService,
@@ -229,13 +230,13 @@ public sealed partial class Disable2FACommandHandler
             }
         }
 
-        admin.DisableTwoFactor();
-        admin.ResetFailedAttempts();
-        _adminRepository.Update(admin);
+        user.DisableTwoFactor();
+        user.ResetFailedAttempts();
+        _userRepository.Update(user);
 
         if (_refreshTokenRepository is not null)
-            await _refreshTokenRepository.RevokeAllForAdminAsync(
-                admin.Id,
+            await _refreshTokenRepository.RevokeAllForUserAsync(
+                user.Id,
                 "2FA disabled — sessions revoked",
                 ct
             );
@@ -243,26 +244,26 @@ public sealed partial class Disable2FACommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
 
         if (_sudoService is not null)
-            await _sudoService.LockAsync(admin.Id, ct);
+            await _sudoService.LockAsync(user.Id, ct);
 
-        _auditHubSubscriptions?.RequestAdminRevocation(admin.Id);
+        _auditHubSubscriptions?.RequestUserRevocation(user.Id);
         if (_revocationCache is not null)
-            await _revocationCache.MarkRevokedAsync(admin.Id, ct);
+            await _revocationCache.MarkRevokedAsync(user.Id, ct);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.TwoFactorDisabled,
             JsonSerializer.Serialize(
                 new
                 {
-                    AdminId = admin.Id,
-                    Username = admin.Username,
+                    UserId = user.Id,
+                    Username = user.Username,
                     UsedBackupCode = usedBackupCode,
                 }
             ),
             ct
         );
 
-        await NotifyDisablementAsync(admin.Id, policyTenantId, ct);
+        await NotifyDisablementAsync(user.Id, policyTenantId, ct);
         return true;
     }
 }

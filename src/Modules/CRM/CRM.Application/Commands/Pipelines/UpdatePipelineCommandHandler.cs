@@ -141,7 +141,7 @@ public sealed class UpdatePipelineCommandHandler
                 !isNew
                 && pipeline.AccessMode == CrmPipelineAccessMode.Restricted
                 && requestedMode == CrmPipelineAccessMode.Standard
-                && !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.IsSystemProtectedUser
                 && !_currentUser.HasPermission("crm.pipelines.restricted.override")
             )
             {

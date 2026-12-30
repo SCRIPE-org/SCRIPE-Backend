@@ -2,11 +2,11 @@ namespace Core.Application.Abstractions;
 
 /// <summary>
 /// A single registered entity-type entry. Provides a stable, cross-module key
-/// (e.g. "party.person", "hrms.staff-member") plus display metadata, the
+/// (e.g. "contacts.person", "hrms.staff-member") plus display metadata, the
 /// owning module, and the permission resource that guards this entity type's
-/// data (including its custom-field values) — e.g. "party-people", so a
-/// value read/write authorizes against "party-people.view"/".update", never
-/// against Custom Fields' own admin permission.
+/// data (including its custom-field values) — e.g. "person-profiles", so a
+/// value read/write authorizes against "person-profiles.view"/".update", never
+/// against Custom Fields' own user permission.
 /// </summary>
 public sealed class EntityTypeItem
 {
@@ -19,7 +19,7 @@ public sealed class EntityTypeItem
     /// <summary>
     /// False when no frontend screen renders this entity type's custom fields
     /// yet. See <see cref="IEntityTypeRegistry.Register"/> for the full contract
-    /// — this exists so the Custom Fields admin can warn before an admin
+    /// — this exists so the Custom Fields user can warn before a user
     /// defines a field that would render nowhere.
     /// </summary>
     public bool HasFrontendScreen { get; }
@@ -56,15 +56,15 @@ public interface IEntityTypeRegistry
     /// </summary>
     /// <param name="permissionResource">
     /// The permission resource that guards this entity type's own data (e.g.
-    /// "party-people"). Required and validated non-empty — a registration that
+    /// "person-profiles"). Required and validated non-empty — a registration that
     /// omits it fails startup rather than defaulting to a permissive resource.
     /// </param>
     /// <param name="hasFrontendScreen">
     /// Whether a frontend screen actually renders this entity type's custom
     /// fields today. Pass <c>false</c> for an entity that is registered and
     /// fully functional over the values API but has no create/edit form wired
-    /// to it yet — the Custom Fields admin groups those separately and warns
-    /// before an admin defines a field that would render nowhere.
+    /// to it yet — the Custom Fields user groups those separately and warns
+    /// before a user defines a field that would render nowhere.
     ///
     /// Defaults to <c>true</c> because that is correct for the common path:
     /// a module scaffolded by <c>scripe new-module</c>/<c>new-feature</c>

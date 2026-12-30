@@ -43,7 +43,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
             var grantedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var perm in referencedPerms)
             {
-                if (_currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission(perm))
+                if (_currentUser.IsSystemProtectedUser || _currentUser.HasPermission(perm))
                 {
                     grantedPerms.Add(perm);
                 }
@@ -71,7 +71,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
                 )
                 {
                     if (
-                        _currentUser.IsSystemProtectedAdmin
+                        _currentUser.IsSystemProtectedUser
                         || _currentUser.HasPermission("crm.opportunities.stage.override")
                     )
                     {
@@ -175,7 +175,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.opportunities.stage.override")
         )
         {

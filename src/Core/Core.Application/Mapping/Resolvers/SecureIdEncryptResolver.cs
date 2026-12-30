@@ -43,7 +43,7 @@ public sealed class SecureIdEncryptResolver
     )
     {
         _encryptionService = encryptionService;
-        s_encryptionService ??= encryptionService;
+        Interlocked.CompareExchange(ref s_encryptionService, encryptionService, null);
         _mapper = mapper;
     }
 
@@ -61,27 +61,33 @@ public sealed class SecureIdEncryptResolver
     /// </summary>
     public static void Configure(IIdEncryptionService encryptionService)
     {
-        s_encryptionService = encryptionService;
+        ArgumentNullException.ThrowIfNull(encryptionService);
+        Volatile.Write(ref s_encryptionService, encryptionService);
     }
 
     /// <summary>
-    /// Static delegate for non-nullable GUID encryption.
+    /// Static delegate for non-nullable GUID encryption. Fails closed when no encryption service is configured.
     /// </summary>
-    public static string Encrypt(Guid id) => s_encryptionService?.Encrypt(id) ?? id.ToString();
+    public static string Encrypt(Guid id) => RequireEncryptionService().Encrypt(id);
 
     /// <summary>
-    /// Static delegate for nullable GUID encryption returning nullable string.
+    /// Static delegate for nullable GUID encryption returning nullable string. Fails closed when no encryption service is configured.
     /// </summary>
     public static string? EncryptNullable(Guid? id) =>
-        id.HasValue ? (s_encryptionService?.Encrypt(id.Value) ?? id.Value.ToString()) : null;
+        id.HasValue ? RequireEncryptionService().Encrypt(id.Value) : null;
 
     /// <summary>
     /// Static delegate for nullable GUID encryption returning non-null string (empty string when null).
+    /// Fails closed when no encryption service is configured.
     /// </summary>
     public static string EncryptNullableString(Guid? id) =>
-        id.HasValue
-            ? (s_encryptionService?.Encrypt(id.Value) ?? id.Value.ToString())
-            : string.Empty;
+        id.HasValue ? RequireEncryptionService().Encrypt(id.Value) : string.Empty;
+
+    private static IIdEncryptionService RequireEncryptionService() =>
+        Volatile.Read(ref s_encryptionService)
+        ?? throw new InvalidOperationException(
+            "SecureIdEncryptResolver is not configured with an IIdEncryptionService. Plaintext GUID emission is forbidden."
+        );
 
     /// <inheritdoc />
     public string Resolve(Guid source) =>

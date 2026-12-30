@@ -36,7 +36,7 @@ public class EntityExistenceRegistryTests
     [Fact]
     public void CanAnswerFor_is_false_when_no_checker_handles_the_key()
     {
-        Registry(new FakeChecker("party.person")).CanAnswerFor(Key).Should().BeFalse();
+        Registry(new FakeChecker("contacts.person")).CanAnswerFor(Key).Should().BeFalse();
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public class EntityExistenceRegistryTests
     [Fact]
     public void CanAnswerFor_searches_every_registered_checker_not_just_the_first()
     {
-        Registry(new FakeChecker("party.person"), new FakeChecker(Key))
+        Registry(new FakeChecker("contacts.person"), new FakeChecker(Key))
             .CanAnswerFor(Key)
             .Should()
             .BeTrue();
@@ -100,7 +100,7 @@ public class EntityExistenceRegistryTests
     [Fact]
     public async Task ExistsAsync_dispatches_to_the_checker_that_handles_the_key()
     {
-        var wrong = new FakeChecker("party.person", exists: true);
+        var wrong = new FakeChecker("contacts.person", exists: true);
         var right = new FakeChecker(Key, exists: true);
 
         (await Registry(wrong, right).ExistsAsync(Key, Guid.NewGuid(), null, default))
@@ -118,7 +118,7 @@ public class EntityExistenceRegistryTests
         // exist". It is also why CanAnswerFor has to exist separately: this same false covers
         // "no checker" and "no row", which are different problems.
         (
-            await Registry(new FakeChecker("party.person"))
+            await Registry(new FakeChecker("contacts.person"))
                 .ExistsAsync(Key, Guid.NewGuid(), null, default)
         )
             .Should()
@@ -137,7 +137,7 @@ public class EntityExistenceRegistryTests
     [Fact]
     public async Task ExistsBatchAsync_returns_an_empty_set_for_an_unhandled_key()
     {
-        var result = await Registry(new FakeChecker("party.person"))
+        var result = await Registry(new FakeChecker("contacts.person"))
             .ExistsBatchAsync(Key, [Guid.NewGuid()], null, default);
 
         result.Should().BeEmpty();

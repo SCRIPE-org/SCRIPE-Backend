@@ -36,7 +36,7 @@ public sealed partial class HrmsAttendanceDataExchangeProvider
             query.RestrictedFields,
             StringComparer.OrdinalIgnoreCase
         );
-        if (restrictedFieldsResolver is not null && !currentUser.IsSystemProtectedAdmin)
+        if (restrictedFieldsResolver is not null && !currentUser.IsSystemProtectedUser)
         {
             foreach (
                 var f in await restrictedFieldsResolver.GetRestrictedFieldsAsync(
@@ -345,6 +345,6 @@ public sealed partial class HrmsAttendanceDataExchangeProvider
         if (selected is not null && !selected.Contains(key))
             return;
 
-        row[key] = value;
+        row[key] = value is null ? null : CsvFormulaGuard.Neutralize(value);
     }
 }

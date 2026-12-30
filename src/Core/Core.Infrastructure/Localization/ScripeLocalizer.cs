@@ -14,9 +14,9 @@ namespace Core.Infrastructure.Localization;
 ///
 /// Usage in handlers:
 ///   private readonly ILocalizer _l;
-///   _l.NotFound("admin")     → "Admin not found" (en) / "المشرف غير موجود" (ar)
+///   _l.NotFound("user")     → "User not found" (en) / "المشرف غير موجود" (ar)
 ///   _l.Required("username")  → "Username is required" (en) / "اسم المستخدم مطلوب" (ar)
-///   _l["quota.exceeded", new { resource = _l.Entity("admin"), current = 5, max = 10 }]
+///   _l["quota.exceeded", new { resource = _l.Entity("user"), current = 5, max = 10 }]
 /// </summary>
 public sealed class ScripeLocalizer : ILocalizer
 {

@@ -125,7 +125,7 @@ public sealed class CustomFieldScopeResponseTests
     private static CustomFieldListResponse ListResponse(string id) =>
         new(
             id,
-            "party.person",
+            "contacts.person",
             "key",
             "Label",
             null,
@@ -140,7 +140,7 @@ public sealed class CustomFieldScopeResponseTests
     private static CustomFieldResponse DetailResponse() =>
         new(
             "enc-id",
-            "party.person",
+            "contacts.person",
             "key",
             "Label",
             null,

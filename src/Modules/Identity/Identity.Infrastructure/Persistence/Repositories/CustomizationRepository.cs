@@ -87,7 +87,7 @@ public class CustomizationRepository : ICustomizationRepository
         var items = await query
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Include(x => x.ChangedByAdmin)
+            .Include(x => x.ChangedByUser)
             .AsNoTracking()
             .ToListAsync(ct);
 

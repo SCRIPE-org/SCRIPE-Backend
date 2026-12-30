@@ -14,7 +14,7 @@ namespace Identity.Application.Events;
 /// <summary>
 /// Handles the SubscriptionChangedEvent emitted by the Entitlements module.
 /// Updates the tenant's permissions in the Identity module based on the new subscription.
-/// Also auto-syncs the tenant's super admin role to have all available permissions.
+/// Also auto-syncs the tenant's super user role to have all available permissions.
 /// </summary>
 public sealed partial class SubscriptionChangedEventHandler
     : IDomainEventHandler<SubscriptionChangedEvent>
@@ -24,7 +24,7 @@ public sealed partial class SubscriptionChangedEventHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly IRoleRepository _roleRepository;
     private readonly Core.Domain.Abstractions.IUnitOfWork _unitOfWork;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IUserPermissionCache _permissionCache;
     private readonly ILogger<SubscriptionChangedEventHandler> _logger;
     private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
     private readonly Core.Application.Abstractions.IPermissionCatalogCache? _permissionCatalog;
@@ -40,7 +40,7 @@ public sealed partial class SubscriptionChangedEventHandler
         ITenantRepository tenantRepository,
         IRoleRepository roleRepository,
         Core.Domain.Abstractions.IUnitOfWork unitOfWork,
-        IAdminPermissionCache permissionCache,
+        IUserPermissionCache permissionCache,
         ILogger<SubscriptionChangedEventHandler> logger,
         IVerifiedOriginEvaluator? verifiedOriginEvaluator = null,
         Core.Application.Abstractions.IPermissionCatalogCache? permissionCatalog = null,
@@ -143,7 +143,7 @@ public sealed partial class SubscriptionChangedEventHandler
                     @event.TenantId,
                     Enumerable.Empty<string>(),
                     new Dictionary<string, string>(),
-                    @event.AssignedByAdminId,
+                    @event.AssignedByUserId,
                     cancellationToken
                 );
 
@@ -153,14 +153,14 @@ public sealed partial class SubscriptionChangedEventHandler
                     revokeResult.Removed
                 );
 
-                // Also clear super admin role permissions and evict tenant + platform role caches
-                var superAdminRoleId = await SyncSuperAdminRolePermissionsAsync(
+                // Also clear super user role permissions and evict tenant + platform role caches
+                var superUserRoleId = await SyncSuperUserRolePermissionsAsync(
                     @event.TenantId,
                     cancellationToken
                 );
                 await InvalidateSubscriptionCachesAsync(
                     @event.TenantId,
-                    superAdminRoleId,
+                    superUserRoleId,
                     cancellationToken
                 );
                 return;
@@ -209,7 +209,7 @@ public sealed partial class SubscriptionChangedEventHandler
                 @event.TenantId,
                 enabledModules,
                 effectiveFeatures,
-                @event.AssignedByAdminId,
+                @event.AssignedByUserId,
                 cancellationToken
             );
 
@@ -238,7 +238,7 @@ public sealed partial class SubscriptionChangedEventHandler
                     @event.TenantId,
                     allGrantCodes,
                     allDenyCodes,
-                    @event.AssignedByAdminId,
+                    @event.AssignedByUserId,
                     cancellationToken
                 );
 
@@ -251,14 +251,14 @@ public sealed partial class SubscriptionChangedEventHandler
                 );
             }
 
-            // Auto-sync super admin role permissions and evict tenant + platform role caches
-            var syncedSuperAdminRoleId = await SyncSuperAdminRolePermissionsAsync(
+            // Auto-sync super user role permissions and evict tenant + platform role caches
+            var syncedSuperUserRoleId = await SyncSuperUserRolePermissionsAsync(
                 @event.TenantId,
                 cancellationToken
             );
             await InvalidateSubscriptionCachesAsync(
                 @event.TenantId,
-                syncedSuperAdminRoleId,
+                syncedSuperUserRoleId,
                 cancellationToken
             );
         }

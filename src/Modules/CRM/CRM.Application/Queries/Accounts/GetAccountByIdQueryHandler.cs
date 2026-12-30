@@ -19,23 +19,23 @@ namespace CRM.Application.Queries.Accounts;
 public sealed class GetAccountByIdQueryHandler
     : IRequestHandler<GetAccountByIdQuery, Result<CrmAccount360Dto>>
 {
-    private readonly ICrmAccountPartyRefRepository _accountRepository;
-    private readonly ICrmContactPartyRefRepository _contactRepository;
+    private readonly ICrmAccountContactRefRepository _accountRepository;
+    private readonly ICrmPersonContactRefRepository _contactRepository;
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICrmPartyReadService _partyReadService;
+    private readonly ICrmContactDirectoryReadService _contactReadService;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
 
     public GetAccountByIdQueryHandler(
-        ICrmAccountPartyRefRepository accountRepository,
-        ICrmContactPartyRefRepository contactRepository,
+        ICrmAccountContactRefRepository accountRepository,
+        ICrmPersonContactRefRepository contactRepository,
         ICrmOpportunityRepository opportunityRepository,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         IRestrictedFieldsResolver restrictedFieldsResolver
     )
     {
@@ -45,7 +45,7 @@ public sealed class GetAccountByIdQueryHandler
         _visibilityPolicy = visibilityPolicy;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
-        _partyReadService = partyReadService;
+        _contactReadService = contactReadService;
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
@@ -73,7 +73,7 @@ public sealed class GetAccountByIdQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("crm.accounts.read")
+            !_currentUser.IsSystemProtectedUser && !_currentUser.HasPermission("crm.accounts.read")
         )
         {
             return Error.Forbidden(
@@ -125,18 +125,18 @@ public sealed class GetAccountByIdQueryHandler
             );
         }
 
-        // 1. Resolve PartyKernel Organization details
-        CrmPartyMaskedSummaryDto? partySummary = null;
+        // 1. Resolve Contacts Organization details
+        CrmContactMaskedSummaryDto? contactSummary = null;
         try
         {
-            partySummary = await _partyReadService.GetPartySummaryAsync(account.PartyId, ct);
+            contactSummary = await _contactReadService.GetContactSummaryAsync(account.CanonicalContactId, ct);
         }
         catch
         {
             // Graceful fallback
         }
 
-        // 2. Resolve Linked Contacts (with D4 visibility + FLS masking + batch PartyKernel lookups)
+        // 2. Resolve Linked Contacts (with D4 visibility + FLS masking + batch Contacts lookups)
         var contactGrants = await _visibilityPolicy.ResolveActiveGrantsAsync(
             tenantId.Value,
             callerUserId.Value,
@@ -144,13 +144,13 @@ public sealed class GetAccountByIdQueryHandler
             CrmGrantEntityType.Contact,
             ct
         ) ?? activeGrants;
-        var contactVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmContactPartyRef>(
+        var contactVisibilityPred = _visibilityPolicy.BuildVisibilityPredicate<CrmPersonContactRef>(
             tenantId.Value,
             callerUserId.Value,
             callerTeamIds,
             contactGrants
         );
-        Expression<Func<CrmContactPartyRef, bool>> baseContactPred = c =>
+        Expression<Func<CrmPersonContactRef, bool>> baseContactPred = c =>
             c.PrimaryAccountId == account.Id && c.TenantId == tenantId.Value && !c.IsDeleted;
         var combinedContactPred = CrmDisplayNameResolutionHelper.CombineAnd(
             baseContactPred,
@@ -183,31 +183,31 @@ public sealed class GetAccountByIdQueryHandler
             contactRestrictedFields.Contains("departmentName", StringComparer.OrdinalIgnoreCase)
             || contactRestrictedFields.Contains("department", StringComparer.OrdinalIgnoreCase);
 
-        var personPartyIds = contactItems
-            .Where(c => c.PersonPartyId != Guid.Empty)
-            .Select(c => c.PersonPartyId)
+        var personContactIds = contactItems
+            .Where(c => c.PersonContactId != Guid.Empty)
+            .Select(c => c.PersonContactId)
             .Distinct()
             .ToList();
 
-        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto> personSummaries =
-            new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
-        IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>> contactPointsByParty =
-            new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>();
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto> personSummaries =
+            new Dictionary<Guid, CrmContactMaskedSummaryDto>();
+        IReadOnlyDictionary<Guid, IReadOnlyList<CrmContactPointDto>> contactPointsByContact =
+            new Dictionary<Guid, IReadOnlyList<CrmContactPointDto>>();
         try
         {
-            if (personPartyIds.Count > 0)
+            if (personContactIds.Count > 0)
             {
-                personSummaries = await CrmDisplayNameResolutionHelper.BatchResolvePartiesAsync(
-                    _partyReadService,
-                    personPartyIds,
+                personSummaries = await CrmDisplayNameResolutionHelper.BatchResolveContactsAsync(
+                    _contactReadService,
+                    personContactIds,
                     ct
                 );
                 if (!(isEmailRestricted && isPhoneRestricted))
                 {
-                    contactPointsByParty =
+                    contactPointsByContact =
                         await CrmDisplayNameResolutionHelper.BatchResolveContactPointsAsync(
-                            _partyReadService,
-                            personPartyIds,
+                            _contactReadService,
+                            personContactIds,
                             ct
                         );
                 }
@@ -221,10 +221,10 @@ public sealed class GetAccountByIdQueryHandler
         var contactsDtoList = new List<CrmAccountContactItemDto>(contactItems.Count);
         foreach (var c in contactItems)
         {
-            personSummaries.TryGetValue(c.PersonPartyId, out var personSummary);
+            personSummaries.TryGetValue(c.PersonContactId, out var personSummary);
             string? email = null;
             string? phone = null;
-            if (contactPointsByParty.TryGetValue(c.PersonPartyId, out var cps))
+            if (contactPointsByContact.TryGetValue(c.PersonContactId, out var cps))
             {
                 if (!isEmailRestricted)
                 {
@@ -243,7 +243,7 @@ public sealed class GetAccountByIdQueryHandler
             contactsDtoList.Add(
                 new CrmAccountContactItemDto(
                     Id: _idEncryption.Encrypt(c.Id),
-                    PersonPartyId: _idEncryption.Encrypt(c.PersonPartyId),
+                    PersonContactId: _idEncryption.Encrypt(c.PersonContactId),
                     FullNameEn: personSummary?.LegalNameEn ?? $"Contact #{c.Id.ToString()[..8]}",
                     FullNameAr: personSummary?.LegalNameAr,
                     JobTitle: isJobTitleRestricted ? null : c.JobTitleSnapshot,
@@ -311,13 +311,13 @@ public sealed class GetAccountByIdQueryHandler
             );
         }
 
-        var accountRestrictedFields = !_currentUser.IsSystemProtectedAdmin
+        var accountRestrictedFields = !_currentUser.IsSystemProtectedUser
             ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.accounts", ct)
             : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         return CrmAccountFlsHelper.BuildAccount360Dto(
             account,
-            partySummary,
+            contactSummary,
             _idEncryption,
             accountRestrictedFields,
             contactsDtoList,

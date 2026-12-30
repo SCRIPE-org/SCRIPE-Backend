@@ -20,7 +20,7 @@ public sealed partial class GetSalesActivitiesQueryHandler
 {
     private readonly ICrmSalesActivityRepository _activityRepository;
     private readonly ICrmLeadRepository _leadRepository;
-    private readonly ICrmAccountPartyRefRepository _accountRepository;
+    private readonly ICrmAccountContactRefRepository _accountRepository;
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly ICrmFollowUpTaskService _followUpTaskService;
@@ -31,7 +31,7 @@ public sealed partial class GetSalesActivitiesQueryHandler
     public GetSalesActivitiesQueryHandler(
         ICrmSalesActivityRepository activityRepository,
         ICrmLeadRepository leadRepository,
-        ICrmAccountPartyRefRepository accountRepository,
+        ICrmAccountContactRefRepository accountRepository,
         ICrmOpportunityRepository opportunityRepository,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         ICrmFollowUpTaskService followUpTaskService,
@@ -75,7 +75,7 @@ public sealed partial class GetSalesActivitiesQueryHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.activities.read")
         )
         {
@@ -254,7 +254,7 @@ public sealed partial class GetSalesActivitiesQueryHandler
                     LeadId: model.LeadId,
                     AccountId: model.AccountId,
                     OpportunityId: model.OpportunityId,
-                    PartyId: model.PartyId,
+                    CanonicalContactId: model.CanonicalContactId,
                     ActivityKind: a.ActivityKind,
                     Summary: model.Summary,
                     BodyText: model.BodyText,

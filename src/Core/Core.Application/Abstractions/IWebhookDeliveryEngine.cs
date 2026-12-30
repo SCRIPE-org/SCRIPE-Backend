@@ -23,7 +23,7 @@ public interface IWebhookDeliveryEngine
     /// Execute a single delivery attempt against the subscription's URL.
     /// </summary>
     /// <param name="subscription">The target subscription (URL, secret, config).</param>
-    /// <param name="eventType">Event type string, e.g. "admin.created".</param>
+    /// <param name="eventType">Event type string, e.g. "user.created".</param>
     /// <param name="payloadJson">Pre-serialized JSON payload.</param>
     /// <param name="eventDeliveryId">Correlation ID shared across all retry attempts.</param>
     /// <param name="attemptNumber">Which attempt this is (1 = first try).</param>

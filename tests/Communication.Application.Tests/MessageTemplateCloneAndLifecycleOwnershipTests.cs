@@ -76,7 +76,7 @@ public sealed class MessageTemplateCloneAndLifecycleOwnershipTests
             _idEncryption.TryDecrypt("enc-id").Returns(sourceId);
             _repo.GetByIdAsync(sourceId, Arg.Any<CancellationToken>()).Returns(source);
             _currentUser.TenantId.Returns((Guid?)null);
-            _currentUser.IsSuperAdmin.Returns(true);
+            _currentUser.IsSuperUser.Returns(true);
             _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("cloned-enc-id");
 
             var result = await CreateHandler()
@@ -93,12 +93,12 @@ public sealed class MessageTemplateCloneAndLifecycleOwnershipTests
         }
 
         [Fact]
-        public async Task Handle_BlocksClone_WhenNullTenantCallerIsNotSuperAdmin()
+        public async Task Handle_BlocksClone_WhenNullTenantCallerIsNotSuperUser()
         {
             var sourceId = Guid.NewGuid();
             _idEncryption.TryDecrypt("enc-id").Returns(sourceId);
             _currentUser.TenantId.Returns((Guid?)null);
-            _currentUser.IsSuperAdmin.Returns(false);
+            _currentUser.IsSuperUser.Returns(false);
 
             var result = await CreateHandler()
                 .Handle(new CloneMessageTemplateCommand("enc-id", null), CancellationToken.None);
@@ -233,7 +233,7 @@ public sealed class MessageTemplateCloneAndLifecycleOwnershipTests
                 .GetByIdAsync(templateId, Arg.Any<CancellationToken>())
                 .Returns(template);
             _currentUser.TenantId.Returns((Guid?)null);
-            _currentUser.IsSuperAdmin.Returns(true);
+            _currentUser.IsSuperUser.Returns(true);
             var logger = Substitute.For<ILogger<ArchiveMessageTemplateCommandHandler>>();
             var handler = new ArchiveMessageTemplateCommandHandler(
                 _templateRepository,

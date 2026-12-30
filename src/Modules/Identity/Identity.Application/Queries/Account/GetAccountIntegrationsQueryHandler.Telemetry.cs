@@ -14,7 +14,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
         AccountIntegrationsRateLimitDto Telemetry,
         Dictionary<Guid, int> PatDailyCounts
     )> BuildTelemetryAsync(
-        Guid adminId,
+        Guid userId,
         IReadOnlyList<PersonalAccessToken> pats,
         CancellationToken ct
     )
@@ -28,7 +28,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
         var twentyFourHoursAgo = utcNow.AddHours(-24);
 
         var (hourlyRequestsUsed, dailyRequestsUsed, patDailyCounts) = await QueryAuditUsageAsync(
-            adminId,
+            userId,
             pats,
             utcNow,
             oneHourAgo,
@@ -103,7 +103,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
         int DailyUsed,
         Dictionary<Guid, int> PatDailyCounts
     )> QueryAuditUsageAsync(
-        Guid adminId,
+        Guid userId,
         IReadOnlyList<PersonalAccessToken> pats,
         DateTime utcNow,
         DateTime oneHourAgo,
@@ -119,7 +119,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
             return (hourlyRequestsUsed, dailyRequestsUsed, patDailyCounts);
 
         var dailyPaged = await _auditLogRepository.GetSecurityEventsForUserPagedAsync(
-            adminId,
+            userId,
             page: 1,
             pageSize: 100,
             search: null,
@@ -141,7 +141,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
         else
         {
             var hourlyPaged = await _auditLogRepository.GetSecurityEventsForUserPagedAsync(
-                adminId,
+                userId,
                 page: 1,
                 pageSize: 1,
                 search: null,

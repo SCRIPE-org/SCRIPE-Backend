@@ -49,12 +49,12 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
     public async Task JoinTenantGroup(string tenantId)
     {
         var parsedTenantId = ParseTenantId(tenantId);
-        var adminId = RequireAdminId();
-        var revision = _subscriptions.CaptureAuthorizationRevision(adminId);
+        var userId = RequireUserId();
+        var revision = _subscriptions.CaptureAuthorizationRevision(userId);
         var activeGrant = _scopeGrantResolver is null
             ? null
             : await _scopeGrantResolver.GetActiveGrantAsync(
-                adminId,
+                userId,
                 "audit.view",
                 Context.ConnectionAborted
             );
@@ -63,7 +63,7 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
         var groupName = HubGroupNames.ForTenant(parsedTenantId);
         if (
             !await _subscriptions.TryAddAuthorizedSubscriptionAsync(
-                adminId,
+                userId,
                 Context.ConnectionId,
                 groupName,
                 revision,
@@ -85,7 +85,7 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
     public async Task LeaveTenantGroup(string tenantId)
     {
         var parsedTenantId = ParseTenantId(tenantId);
-        RequireAdminId();
+        RequireUserId();
         await EnsureTenantAuditAccessAsync(parsedTenantId);
 
         var groupName = HubGroupNames.ForTenant(parsedTenantId);
@@ -98,17 +98,17 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
     }
 
     /// <summary>
-    /// Join the global group (super admin — receives all events).
+    /// Join the global group (super user — receives all events).
     /// </summary>
-    [PlatformAdminOnly]
+    [PlatformUserOnly]
     public async Task JoinGlobalGroup()
     {
-        var adminId = RequireAdminId();
-        var revision = _subscriptions.CaptureAuthorizationRevision(adminId);
+        var userId = RequireUserId();
+        var revision = _subscriptions.CaptureAuthorizationRevision(userId);
         EnsureGlobalAuditAccess();
         if (
             !await _subscriptions.TryAddAuthorizedSubscriptionAsync(
-                adminId,
+                userId,
                 Context.ConnectionId,
                 HubGroupNames.Global,
                 revision,
@@ -125,10 +125,10 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
     /// <summary>
     /// Leave the global group.
     /// </summary>
-    [PlatformAdminOnly]
+    [PlatformUserOnly]
     public async Task LeaveGlobalGroup()
     {
-        RequireAdminId();
+        RequireUserId();
         EnsureGlobalAuditAccess();
         await _subscriptions.RemoveSubscriptionAsync(
             Context.ConnectionId,
@@ -155,14 +155,14 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
         await base.OnDisconnectedAsync(exception);
     }
 
-    private Guid RequireAdminId()
+    private Guid RequireUserId()
     {
-        if (!_currentUser.IsAdmin || _currentUser.Id is not Guid adminId || adminId == Guid.Empty)
+        if (!_currentUser.IsOperationalUser || _currentUser.Id is not Guid userId || userId == Guid.Empty)
         {
-            throw new HubException("Only authenticated administrators can access audit events.");
+            throw new HubException("Only authenticated operators can access audit events.");
         }
 
-        return adminId;
+        return userId;
     }
 
     private async Task EnsureTenantAuditAccessAsync(Guid tenantId)
@@ -209,7 +209,7 @@ public sealed partial class AuditHub : Hub<IAuditHubClient>
     private void EnsureGlobalAuditAccess()
     {
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             || !_currentUser.HasPermissionForTenant("audit.view", null)
         )
         {

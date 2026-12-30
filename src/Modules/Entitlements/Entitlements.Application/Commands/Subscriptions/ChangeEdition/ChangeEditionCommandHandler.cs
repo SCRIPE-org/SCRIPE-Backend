@@ -167,7 +167,7 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         var currentBase = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
 
         // GAP-M7 FIX: Also check for PendingPayment subscriptions to prevent double-activation.
-        // If a user was in checkout for edition A and admin changes to edition B, the old
+        // If a user was in checkout for edition A and user changes to edition B, the old
         // pending-payment subscription must be canceled now — otherwise the webhook would
         // activate edition A after the user is already on edition B.
         var pendingPayment = await _subscriptionRepo.GetPendingPaymentBaseAsync(tenantId, ct);
@@ -247,16 +247,18 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
             );
             var newEditionWithFeatures = await _editionRepo.GetWithFeaturesAsync(newEditionId, ct);
 
-            var oldFeatureIds = oldEditionWithFeatures
-                ?.Features.Where(f => !f.IsDeleted)
-                .Select(f => f.FeatureId)
-                .ToHashSet()
+            var oldFeatureIds =
+                oldEditionWithFeatures
+                    ?.Features.Where(f => !f.IsDeleted)
+                    .Select(f => f.FeatureId)
+                    .ToHashSet()
                 ?? new HashSet<Guid>();
 
-            var newFeatureIds = newEditionWithFeatures
-                ?.Features.Where(f => !f.IsDeleted)
-                .Select(f => f.FeatureId)
-                .ToHashSet()
+            var newFeatureIds =
+                newEditionWithFeatures
+                    ?.Features.Where(f => !f.IsDeleted)
+                    .Select(f => f.FeatureId)
+                    .ToHashSet()
                 ?? new HashSet<Guid>();
 
             // Only clean overrides for features in OLD edition NOT in NEW edition
@@ -283,9 +285,8 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
         );
 
         // Ã¢â€ â‚¬Ã¢â€ â‚¬ CALCULATE PRICING (after override cleanup so stale overrides don't leak) Ã¢â€ â‚¬Ã¢â€ â‚¬
-        var effectiveCurrency = request.Currency
-            ?? currentBase?.Currency
-            ?? Core.Domain.Enums.Currency.USD;
+        var effectiveCurrency =
+            request.Currency ?? currentBase?.Currency ?? Core.Domain.Enums.Currency.USD;
         var pricing = await _pricingService.CalculateAsync(
             newEditionId,
             effectiveCurrency,
@@ -313,7 +314,7 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
             // Validate promo code if the promotion requires one
             if (promo.RequiresCode)
             {
-                // When admin selected promotion by ID, auto-resolve code from entity.
+                // When user selected promotion by ID, auto-resolve code from entity.
                 // Only require manual code entry when no PromotionId was given (Path 2).
                 var effectiveCode = !string.IsNullOrWhiteSpace(request.PromoCode)
                     ? request.PromoCode
@@ -436,7 +437,7 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
             Status = finalType switch
             {
                 SubscriptionType.Trial => SubscriptionStatus.Trialing,
-                // Free editions or admin-bypassed are immediately Active
+                // Free editions or user-bypassed are immediately Active
                 _ when pricing.TotalAmount <= 0 || request.SkipPayment => SubscriptionStatus.Active,
                 // Paid plans require payment confirmation before activation
                 _ => SubscriptionStatus.PendingPayment,
@@ -482,7 +483,7 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
                 Id = Guid.NewGuid(),
                 SubscriptionId = newSubscription.Id,
                 TenantId = tenantId,
-                AdminCount = await _resourceCountProvider.GetAdminCountAsync(tenantId, ct),
+                UserCount = await _resourceCountProvider.GetUserCountAsync(tenantId, ct),
                 RoleCount = await _resourceCountProvider.GetRoleCountAsync(tenantId, ct),
                 SubTenantCount = await _resourceCountProvider.GetSubTenantCountAsync(tenantId, ct),
                 UserGroupCount = await _resourceCountProvider.GetUserGroupCountAsync(tenantId, ct),
@@ -508,14 +509,14 @@ public sealed class ChangeEditionCommandHandler : IRequestHandler<ChangeEditionC
                 _featureRepo,
                 _featureCache,
                 _publisher,
-                assignedByAdminId: _currentUser.Id ?? Guid.Empty,
+                assignedByUserId: _currentUser.Id ?? Guid.Empty,
                 fallbackSubscription: newSubscription,
                 ct: ct
             );
         }
 
         // If there was no active subscription (reassigning after cancel/expiry),
-        // publish a Resume event to reactivate the tenant and all its admins
+        // publish a Resume event to reactivate the tenant and all its users
         // C-1 FIX: ONLY if the new subscription is immediately active (not PendingPayment)
         if (
             currentBase == null

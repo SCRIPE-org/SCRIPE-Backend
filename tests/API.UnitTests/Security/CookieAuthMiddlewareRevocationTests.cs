@@ -45,7 +45,7 @@ public sealed class CookieAuthMiddlewareRevocationTests
     }
 
     [Theory]
-    [InlineData("/api/v1/auth/admin/sessions/revoke-all")]
+    [InlineData("/api/v1/auth/user/sessions/revoke-all")]
     [InlineData("/api/v1/auth/customer-account/sessions/revoke-all")]
     public async Task InvokeAsync_ShouldPreserveCallerCookies_OnRevokeAllOtherSessions(string path)
     {
@@ -74,7 +74,7 @@ public sealed class CookieAuthMiddlewareRevocationTests
             return Task.CompletedTask;
         });
 
-        var context = CreateRequest("/api/v1/auth/admin/logout");
+        var context = CreateRequest("/api/v1/auth/user/logout");
         await middleware.InvokeAsync(context);
 
         var setCookie = context.Response.Headers.SetCookie.ToString();
@@ -98,7 +98,7 @@ public sealed class CookieAuthMiddlewareRevocationTests
             return Task.CompletedTask;
         });
 
-        var context = CreateRequest("/api/v1/auth/admin/logout");
+        var context = CreateRequest("/api/v1/auth/user/logout");
         await middleware.InvokeAsync(context);
 
         context.Response.Headers.SetCookie.ToString().Should().BeEmpty();
@@ -122,7 +122,7 @@ public sealed class CookieAuthMiddlewareRevocationTests
             opts
         );
 
-        var context = CreateRequest("/api/v1/auth/admin/logout");
+        var context = CreateRequest("/api/v1/auth/user/logout");
         await middleware.InvokeAsync(context);
 
         context.Response.Headers.SetCookie.ToString().Should().BeEmpty();

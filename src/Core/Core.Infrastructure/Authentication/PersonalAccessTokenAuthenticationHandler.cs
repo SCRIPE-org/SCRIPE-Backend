@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -57,7 +58,7 @@ public sealed class PersonalAccessTokenAuthenticationHandler
             Context.RequestAborted
         );
 
-        if (!outcome.IsValid || outcome.AdminId == Guid.Empty)
+        if (!outcome.IsValid || outcome.UserId == Guid.Empty)
         {
             return AuthenticateResult.Fail(
                 outcome.FailureReason ?? "Invalid or revoked personal access token."
@@ -66,9 +67,10 @@ public sealed class PersonalAccessTokenAuthenticationHandler
 
         var claims = new List<Claim>
         {
-            new(ClaimTypes.NameIdentifier, outcome.AdminId.ToString()),
+            new(ClaimTypes.NameIdentifier, outcome.UserId.ToString()),
             new(ClaimTypes.Name, outcome.Username),
-            new("admin", "true"),
+            new(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
+            new("operational_user", "true"),
             new("auth_method", "pat"),
             new("pat_id", outcome.PatId.ToString()),
         };

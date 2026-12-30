@@ -18,11 +18,6 @@ public sealed partial class GetVenueOverviewQueryHandler
         if (!string.IsNullOrWhiteSpace(requestedFacilityId))
         {
             var facilityGuid = _ids.TryDecrypt(requestedFacilityId);
-            if (!facilityGuid.HasValue && Guid.TryParse(requestedFacilityId, out var parsedGuid))
-            {
-                facilityGuid = parsedGuid;
-            }
-
             if (!facilityGuid.HasValue || facilityGuid.Value == Guid.Empty)
             {
                 return Error.NotFound(

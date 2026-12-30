@@ -73,12 +73,12 @@ public sealed class GetTrainingGroupsQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
             return Result.Failure<IReadOnlyList<TrainingGroupDto>>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
 
-        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedAdmin)
+        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver!.CanAccessBranchAsync(
@@ -100,7 +100,7 @@ public sealed class GetTrainingGroupsQueryHandler
         var offeringDict = allOfferings.ToDictionary(o => o.Id);
 
         HashSet<Guid>? accessibleBranches = null;
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver != null)
         {
             var distinctBranches = allOfferings.Select(o => o.BranchId).Distinct().ToList();
             accessibleBranches =
@@ -116,9 +116,8 @@ public sealed class GetTrainingGroupsQueryHandler
                     ).ToHashSet();
         }
 
-        var isAssignmentRestricted = _assignmentScopeGuard?.IsAssignmentRestricted(
-            "academy-groups.view"
-        ) ?? false;
+        var isAssignmentRestricted =
+            _assignmentScopeGuard?.IsAssignmentRestricted("academy-groups.view") ?? false;
         HashSet<Guid>? assignedGroupSet = null;
         if (isAssignmentRestricted && _assignmentScopeGuard != null)
         {
@@ -310,7 +309,7 @@ public sealed class GetTrainingGroupByIdQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        if (!_currentUser.IsSystemProtectedUser && _scopeResolver == null)
             return Result.Failure<TrainingGroupDto>(
                 Error.Forbidden("Operational branch scope access resolver is required.")
             );
@@ -324,7 +323,7 @@ public sealed class GetTrainingGroupByIdQueryHandler
             return Result.Failure<TrainingGroupDto>(Error.NotFound("Training group not found."));
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !await _scopeResolver!.CanAccessBranchAsync(
                 tenantId,
                 offering.BranchId,
@@ -470,7 +469,7 @@ public sealed class GetAvailableCoachesQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedAdmin)
+        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedUser)
         {
             if (
                 !await _scopeResolver.CanAccessBranchAsync(
@@ -496,39 +495,91 @@ public sealed class GetAvailableCoachesQueryHandler
         }
 
         var coachProfiles = coachProfilesResult.Value;
+        var candidateIds = coachProfiles
+            .Where(p => p.IsActive && p.TenantId == tenantId)
+            .Select(p => p.StaffMemberId)
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToArray();
+        var personnel = new Dictionary<Guid, PersonnelSummary>();
+        foreach (var batch in candidateIds.Chunk(500))
+        {
+            var summaries = await _personnelDirectory.GetByIdsAsync(tenantId, batch, ct);
+            foreach (var (id, summary) in summaries)
+            {
+                if (summary.TenantId == tenantId && summary.IsActive)
+                    personnel[id] = summary;
+            }
+        }
+
+        // Contacts are tenant personnel. HRMS assignments belong to staff records, even without a login.
+        IReadOnlyDictionary<Guid, IReadOnlySet<Guid>>? staffBranches = null;
+        HashSet<Guid>? allowedBranches = null;
+        var hrmsIds = personnel
+            .Values.Where(p => p.Source == PersonnelSource.Hrms)
+            .Select(p => p.PersonnelId)
+            .Distinct()
+            .ToArray();
+        if (
+            hrmsIds.Length > 0
+            && (
+                request.BranchId.HasValue
+                || (
+                    !_currentUser.IsSystemProtectedUser
+                    && !await _scopeResolver.HasTenantWideScopeAsync(
+                        tenantId,
+                        "branches.scope-override",
+                        ct
+                    )
+                )
+            )
+        )
+        {
+            staffBranches = await _personnelDirectory.GetActiveBranchIdsByPersonnelAsync(
+                tenantId,
+                hrmsIds,
+                ct
+            );
+            if (request.BranchId is Guid requested)
+                allowedBranches = [requested];
+            else
+            {
+                var branches = staffBranches.Values.SelectMany(ids => ids).Distinct().ToArray();
+                allowedBranches = (
+                    await _scopeResolver.GetAccessibleBranchIdsAsync(
+                        tenantId,
+                        branches,
+                        "branches.scope-override",
+                        ct
+                    )
+                ).ToHashSet();
+            }
+        }
 
         var result = new List<AvailableCoachDto>();
         foreach (var profile in coachProfiles)
         {
-            var staffRes = await _personnelDirectory.GetByIdAsync(
-                tenantId,
-                profile.StaffMemberId,
-                ct
-            );
-            if (!staffRes.IsSuccess || !staffRes.Value.IsActive)
-            {
+            if (
+                !profile.IsActive
+                || profile.TenantId != tenantId
+                || !personnel.TryGetValue(profile.StaffMemberId, out var staff)
+            )
                 continue;
-            }
-
-            if (request.BranchId.HasValue && staffRes.Value.IdentityUserId.HasValue)
-            {
-                var assignedUnits =
-                    await _personnelDirectory.GetAssignedOrganizationUnitIdsForUserAsync(
-                        tenantId,
-                        staffRes.Value.IdentityUserId.Value,
-                        ct
-                    );
-                if (assignedUnits.Count > 0 && !assignedUnits.Contains(request.BranchId.Value))
-                {
-                    continue;
-                }
-            }
+            if (
+                staff.Source == PersonnelSource.Hrms
+                && staffBranches is not null
+                && (
+                    !staffBranches.TryGetValue(staff.PersonnelId, out var branches)
+                    || !branches.Overlaps(allowedBranches!)
+                )
+            )
+                continue;
 
             result.Add(
                 new AvailableCoachDto(
                     profile.StaffMemberId,
-                    staffRes.Value.FullName,
-                    staffRes.Value.Email,
+                    staff.FullName,
+                    staff.Email,
                     profile.SportId,
                     profile.SportNameEn,
                     profile.QualificationLevel,

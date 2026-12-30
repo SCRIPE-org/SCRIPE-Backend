@@ -23,7 +23,7 @@ namespace API.Controllers;
 [BelongsToModule("Compliance")]
 [API.Filters.Resource("compliance_retention")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public class ComplianceRetentionController(
     ISender mediator,

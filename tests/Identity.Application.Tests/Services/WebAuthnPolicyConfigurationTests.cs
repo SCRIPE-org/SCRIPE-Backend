@@ -52,8 +52,8 @@ public sealed class WebAuthnPolicyConfigurationTests
 
         var result = await service.BeginRegistrationWithModeAsync(
             Guid.NewGuid(),
-            "root.admin",
-            "Root Admin",
+            "root.user",
+            "Root User",
             Array.Empty<byte[]>(),
             mode: "hybrid",
             origin: "https://admin.scripe.org"
@@ -91,8 +91,8 @@ public sealed class WebAuthnPolicyConfigurationTests
         var regAct = () =>
             service.BeginRegistrationWithModeAsync(
                 Guid.NewGuid(),
-                "admin",
-                "Admin",
+                "user",
+                "User",
                 Array.Empty<byte[]>(),
                 origin: "https://localhost:3000"
             );
@@ -148,32 +148,32 @@ public sealed class WebAuthnPolicyConfigurationTests
         };
         var webAuthnService = CreateService(Environments.Production, opts);
 
-        var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var userId = Guid.NewGuid();
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
-            Username = "passkey.ttl.admin",
+            Id = userId,
+            Username = "passkey.ttl.user",
             Email = "ttl@scripe.test",
             IsActive = true,
             IsAccountActivated = true,
         };
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(user);
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
 
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         passkeyRepo
-            .GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
+            .GetByUserIdAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
-                new List<AdminPasskey>
+                new List<UserPasskey>
                 {
                     new()
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = adminId,
+                        UserId = userId,
                         CredentialId = "AQIDBA",
                         PublicKey = "AQIDBA",
                         DeviceName = "Key 1",
@@ -191,13 +191,13 @@ public sealed class WebAuthnPolicyConfigurationTests
             .Returns(ci => ci.Arg<WebAuthnChallenge>());
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.Id.Returns(userId);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.IsImpersonating.Returns(false);
 
         var regHandler = new BeginPasskeyRegistrationHandler(
             currentUser,
-            adminRepo,
+            userRepo,
             passkeyRepo,
             challengeRepo,
             Substitute.For<IIdentityUnitOfWork>(),
@@ -211,7 +211,7 @@ public sealed class WebAuthnPolicyConfigurationTests
         regResult.IsSuccess.Should().BeTrue();
 
         var authHandler = new BeginPasskeyAuthenticationHandler(
-            adminRepo,
+            userRepo,
             passkeyRepo,
             challengeRepo,
             Substitute.For<IIdentityUnitOfWork>(),
@@ -228,7 +228,7 @@ public sealed class WebAuthnPolicyConfigurationTests
             new MemoryDistributedCache(
                 Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
             ),
-            adminRepo,
+            userRepo,
             passkeyRepo,
             challengeRepo,
             Substitute.For<ITenantRepository>(),
@@ -245,7 +245,7 @@ public sealed class WebAuthnPolicyConfigurationTests
             webAuthnOptions: Microsoft.Extensions.Options.Options.Create(opts)
         );
         var sudoResult = await sudoService.BeginPasskeyChallengeAsync(
-            adminId,
+            userId,
             CancellationToken.None
         );
         sudoResult.IsSuccess.Should().BeTrue();

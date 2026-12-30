@@ -24,16 +24,16 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
     private readonly ICrmLeadRepository _leadRepository;
     private readonly ICrmOpportunityRepository _opportunityRepository;
     private readonly ICrmPipelineRepository _pipelineRepository;
-    private readonly ICrmAccountPartyRefRepository _accountPartyRefRepository;
-    private readonly ICrmContactPartyRefRepository _contactPartyRefRepository;
-    private readonly ICrmPartyOperationCorrelationRepository _correlationRepository;
+    private readonly ICrmAccountContactRefRepository _accountContactRefRepository;
+    private readonly ICrmPersonContactRefRepository _personContactRefRepository;
+    private readonly ICrmContactOperationCorrelationRepository _correlationRepository;
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICrmIdempotencyStore _idempotencyStore;
     private readonly ICurrentUser _currentUser;
     private readonly ICrmRecordVisibilityPolicy _visibilityPolicy;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
-    private readonly ICrmPartyWriteFacade? _partyWriteFacade;
+    private readonly ICrmContactDirectoryWriteFacade? _contactWriteFacade;
     private readonly IWorkflowEngine _workflowEngine;
     private readonly CrmStageGovernanceDependencies? _governanceDependencies;
 
@@ -44,16 +44,16 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         ICrmLeadRepository leadRepository,
         ICrmOpportunityRepository opportunityRepository,
         ICrmPipelineRepository pipelineRepository,
-        ICrmAccountPartyRefRepository accountPartyRefRepository,
-        ICrmContactPartyRefRepository contactPartyRefRepository,
-        ICrmPartyOperationCorrelationRepository correlationRepository,
+        ICrmAccountContactRefRepository accountContactRefRepository,
+        ICrmPersonContactRefRepository personContactRefRepository,
+        ICrmContactOperationCorrelationRepository correlationRepository,
         ICRMUnitOfWork unitOfWork,
         ICrmIdempotencyStore idempotencyStore,
         ICurrentUser currentUser,
         ICrmRecordVisibilityPolicy visibilityPolicy,
         IIdEncryptionService idEncryption,
         IRestrictedFieldsResolver restrictedFieldsResolver,
-        ICrmPartyWriteFacade? partyWriteFacade = null,
+        ICrmContactDirectoryWriteFacade? contactWriteFacade = null,
         IWorkflowEngine? workflowEngine = null,
         CrmStageGovernanceDependencies? governanceDependencies = null
     )
@@ -61,8 +61,8 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         _leadRepository = leadRepository;
         _opportunityRepository = opportunityRepository;
         _pipelineRepository = pipelineRepository;
-        _accountPartyRefRepository = accountPartyRefRepository;
-        _contactPartyRefRepository = contactPartyRefRepository;
+        _accountContactRefRepository = accountContactRefRepository;
+        _personContactRefRepository = personContactRefRepository;
         _correlationRepository = correlationRepository;
         _unitOfWork = unitOfWork;
         _idempotencyStore = idempotencyStore;
@@ -70,13 +70,13 @@ public sealed partial class ConvertLeadToOpportunityCommandHandler
         _visibilityPolicy = visibilityPolicy;
         _idEncryption = idEncryption;
         _restrictedFieldsResolver = restrictedFieldsResolver;
-        _partyWriteFacade = partyWriteFacade;
+        _contactWriteFacade = contactWriteFacade;
         _workflowEngine = workflowEngine ?? new UniversalWorkflowEngine();
         _governanceDependencies = governanceDependencies;
     }
 
     /// <summary>
-    /// Executes the lead-to-opportunity conversion workflow with PartyKernel provisioning and stage exit gate enforcement.
+    /// Executes the lead-to-opportunity conversion workflow with Contacts provisioning and stage exit gate enforcement.
     /// </summary>
     public async Task<Result<ConvertLeadResultDto>> Handle(
         ConvertLeadToOpportunityCommand request,

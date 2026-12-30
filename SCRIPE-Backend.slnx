@@ -89,10 +89,10 @@
     <Project Path="src/Modules/OrganizationCore/OrganizationCore.Domain/OrganizationCore.Domain.csproj" />
     <Project Path="src/Modules/OrganizationCore/OrganizationCore.Infrastructure/OrganizationCore.Infrastructure.csproj" />
   </Folder>
-  <Folder Name="/src/Modules/PartyKernel/">
-    <Project Path="src/Modules/PartyKernel/PartyKernel.Application/PartyKernel.Application.csproj" />
-    <Project Path="src/Modules/PartyKernel/PartyKernel.Domain/PartyKernel.Domain.csproj" />
-    <Project Path="src/Modules/PartyKernel/PartyKernel.Infrastructure/PartyKernel.Infrastructure.csproj" />
+  <Folder Name="/src/Modules/Contacts/">
+    <Project Path="src/Modules/Contacts/Contacts.Application/Contacts.Application.csproj" />
+    <Project Path="src/Modules/Contacts/Contacts.Domain/Contacts.Domain.csproj" />
+    <Project Path="src/Modules/Contacts/Contacts.Infrastructure/Contacts.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src/Modules/Plugins/">
     <Project Path="src/Modules/Plugins/Plugins.Application/Plugins.Application.csproj" />
@@ -141,7 +141,7 @@
     <Project Path="tests/Marketplace.Application.Tests/Marketplace.Application.Tests.csproj" />
     <Project Path="tests/Media.Application.Tests/Media.Application.Tests.csproj" />
     <Project Path="tests/OrganizationCore.Application.Tests/OrganizationCore.Application.Tests.csproj" />
-    <Project Path="tests/PartyKernel.Application.Tests/PartyKernel.Application.Tests.csproj" />
+    <Project Path="tests/Contacts.Application.Tests/Contacts.Application.Tests.csproj" />
     <Project Path="tests/Plugins.Application.Tests/Plugins.Application.Tests.csproj" />
     <Project Path="tests/TestCommon/TestCommon.csproj" />
     <Project Path="tests/Venue.Application.Tests/Venue.Application.Tests.csproj" />

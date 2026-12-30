@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
+using TestCommon.Authorization;
 
 namespace Communication.Application.Tests;
 
@@ -69,7 +70,7 @@ public sealed class SendManualEmailQuotaTests
         );
 
     [Theory]
-    [InlineData("Admin", 0)]
+    [InlineData("User", 0)]
     [InlineData("CustomerAccount", 1)]
     [InlineData("Custom", 2)]
     public async Task RecipientType_RoundTripsNamedCommandAndStoredNumber(string name, int number)
@@ -116,11 +117,11 @@ public sealed class SendManualEmailQuotaTests
     }
 
     [Theory]
-    [InlineData("User")]
-    [InlineData("uSeR")]
+    [InlineData(RetiredIdentityContract.SubjectType)]
+    [InlineData(RetiredIdentityContract.MixedCaseSubjectType)]
     [InlineData("1")]
     [InlineData("99")]
-    [InlineData("Admin, Custom")]
+    [InlineData("User, Custom")]
     public async Task RecipientType_InvalidNamesFailValidationAndNeverQueue(string value)
     {
         var tenant = Guid.NewGuid();
@@ -280,5 +281,35 @@ public sealed class SendManualEmailQuotaTests
             .DidNotReceive()
             .AddAsync(Arg.Any<SentEmailLog>(), Arg.Any<CancellationToken>());
         await _logRepo.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RejectsInvalidOrRawRecipientId_WithoutCoercingToNull()
+    {
+        var tenantId = Guid.NewGuid();
+        _currentUser.TenantId.Returns(tenantId);
+        _featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "Communication.ManualEmails.MaxPerDay",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(-1);
+        _idEncryption.TryDecrypt("not-an-encrypted-token").Returns((Guid?)null);
+
+        var result = await CreateHandler()
+            .Handle(
+                Command() with
+                {
+                    RecipientId = "not-an-encrypted-token",
+                },
+                CancellationToken.None
+            );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidId);
+        await _logRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<SentEmailLog>(), Arg.Any<CancellationToken>());
     }
 }

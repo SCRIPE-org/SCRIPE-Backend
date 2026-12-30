@@ -35,9 +35,9 @@ public class QrLoginSessionConfiguration : IEntityTypeConfiguration<QrLoginSessi
         builder.Property(s => s.Status).HasConversion<int>();
 
         builder
-            .HasOne(s => s.ApprovedByAdmin)
+            .HasOne(s => s.ApprovedByUser)
             .WithMany()
-            .HasForeignKey(s => s.ApprovedByAdminId)
+            .HasForeignKey(s => s.ApprovedByUserId)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

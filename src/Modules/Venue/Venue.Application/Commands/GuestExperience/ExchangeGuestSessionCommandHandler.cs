@@ -27,7 +27,7 @@ public sealed partial class ExchangeGuestSessionCommandHandler
     private readonly IFacilityResourceProfileReader _profileReader;
     private readonly IFacilityRepository _facilityRepository;
     private readonly IVenueProfileRepository _venueProfileRepository;
-    private readonly IPartyReader _partyReader;
+    private readonly IContactReader _contactReader;
     private readonly IFinanceReservationSummaryReader? _financeReader;
     private readonly ICommercialCapabilityResolver? _capabilityResolver;
     private readonly IFeatureChecker _featureChecker;
@@ -48,7 +48,7 @@ public sealed partial class ExchangeGuestSessionCommandHandler
         IFacilityResourceProfileReader profileReader,
         IFacilityRepository facilityRepository,
         IVenueProfileRepository venueProfileRepository,
-        IPartyReader partyReader,
+        IContactReader contactReader,
         IFeatureChecker featureChecker,
         GuestSessionTokenService sessionService,
         IVenueUnitOfWork unitOfWork,
@@ -65,7 +65,7 @@ public sealed partial class ExchangeGuestSessionCommandHandler
         _profileReader = profileReader;
         _facilityRepository = facilityRepository;
         _venueProfileRepository = venueProfileRepository;
-        _partyReader = partyReader;
+        _contactReader = contactReader;
         _financeReader = financeReader;
         _capabilityResolver = capabilityResolver;
         _featureChecker = featureChecker;
@@ -86,7 +86,7 @@ public sealed partial class ExchangeGuestSessionCommandHandler
         IFacilityResourceProfileReader profileReader,
         IFacilityRepository facilityRepository,
         IVenueProfileRepository venueProfileRepository,
-        IPartyReader partyReader,
+        IContactReader contactReader,
         IFinanceReservationSummaryReader? financeReader,
         IFeatureChecker featureChecker,
         GuestSessionTokenService sessionService,
@@ -102,7 +102,7 @@ public sealed partial class ExchangeGuestSessionCommandHandler
             profileReader,
             facilityRepository,
             venueProfileRepository,
-            partyReader,
+            contactReader,
             featureChecker,
             sessionService,
             unitOfWork,
@@ -156,16 +156,23 @@ public sealed partial class ExchangeGuestSessionCommandHandler
             _httpContextAccessor.HttpContext.Items["GuestTenantId"] = tenantId.Value;
         }
 
-        // Verify commercial feature entitlement for this tenant
-        var isFeatureEnabled = await _featureChecker.IsEnabledAsync(
+        // Verify both master module and guest-experience feature entitlements for this tenant.
+        var isVenueEnabled = await _featureChecker.IsEnabledAsync(
             tenantId.Value,
-            "Venue.GuestExperience.Enabled",
+            "Venue.Enabled",
             ct
         );
-        if (!isFeatureEnabled)
+        var isGuestExperienceEnabled =
+            isVenueEnabled
+            && await _featureChecker.IsEnabledAsync(
+                tenantId.Value,
+                "Venue.GuestExperience.Enabled",
+                ct
+            );
+        if (!isGuestExperienceEnabled)
         {
             _logger.LogWarning(
-                "Guest access denied: tenant {TenantId} is not entitled to Venue.GuestExperience (GuestAccessId {GuestAccessId}).",
+                "Guest access denied: tenant {TenantId} is not entitled to Venue.Enabled / Venue.GuestExperience.Enabled (GuestAccessId {GuestAccessId}).",
                 tenantId.Value,
                 access.Id
             );

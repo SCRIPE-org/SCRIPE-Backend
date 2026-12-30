@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CRM.Infrastructure.DataExchange;
 
 /// <summary>
-/// Pre-validates Account rows and batch-resolves PartyKernel Organization entities before writes.
+/// Pre-validates Account rows and batch-resolves Contacts Organization entities before writes.
 /// </summary>
 internal static partial class CrmAccountImportPreValidator
 {
@@ -45,14 +45,14 @@ internal static partial class CrmAccountImportPreValidator
     }
 
     public static async Task<(
-        Dictionary<Guid, CrmAccountPartyRef> ExistingByAccountId,
-        Dictionary<Guid, CrmAccountPartyRef> PreExistingByPartyId,
+        Dictionary<Guid, CrmAccountContactRef> ExistingByAccountId,
+        Dictionary<Guid, CrmAccountContactRef> PreExistingByContactId,
         Dictionary<int, PreValidatedAccountRow> PreValidated,
         HashSet<int> FailedRows,
-        List<BatchPartyEnsureRequestItem> BatchItems
+        List<BatchContactEnsureRequestItem> BatchItems
     )> PrepareChunkAsync(
         CRMDbContext db,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         IReadOnlyList<DataExchangeRowPayload> rows,
         DataExchangeExecutionContext context,
         string entityKey,
@@ -181,7 +181,7 @@ internal static partial class CrmAccountImportPreValidator
                 parsedIsActive = activeVal;
             }
 
-            CrmAccountPartyRef? directMatch = null;
+            CrmAccountContactRef? directMatch = null;
             if (context.Mode != DataExchangeImportMode.Insert)
             {
                 if (
@@ -246,9 +246,9 @@ internal static partial class CrmAccountImportPreValidator
             );
         }
 
-        var (preExistingByPartyId, batchItems) = await ResolveAccountPartyBatchItemsAsync(
+        var (preExistingByContactId, batchItems) = await ResolveAccountContactBatchItemsAsync(
             db,
-            partyReadService,
+            contactReadService,
             rows,
             context,
             entityKey,
@@ -257,6 +257,6 @@ internal static partial class CrmAccountImportPreValidator
             outcomes
         );
 
-        return (existingByAccountId, preExistingByPartyId, preValidated, failedRows, batchItems);
+        return (existingByAccountId, preExistingByContactId, preValidated, failedRows, batchItems);
     }
 }

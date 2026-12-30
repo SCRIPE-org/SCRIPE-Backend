@@ -22,7 +22,7 @@ public interface ITemplateRenderer
 
     /// <summary>
     /// Render a raw template string directly without loading from DB.
-    /// Used for template previews in the admin UI.
+    /// Used for template previews in the user UI.
     /// </summary>
     /// <param name="subject">Optional subject template string.</param>
     /// <param name="body">Body template string.</param>

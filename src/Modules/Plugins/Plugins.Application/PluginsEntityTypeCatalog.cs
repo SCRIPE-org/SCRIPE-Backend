@@ -5,7 +5,7 @@ namespace Plugins.Application;
 /// <summary>
 /// Registers Plugins' one entity type. Ships its own catalog per the pattern
 /// CoreEntityTypeCatalog.cs documents for modules beyond the foundational three
-/// (OrganizationCore/PartyKernel/Hrms).
+/// (OrganizationCore/Contacts/Hrms).
 /// </summary>
 public sealed class PluginsEntityTypeCatalog : IEntityTypeCatalog
 {

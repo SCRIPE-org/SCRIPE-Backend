@@ -9,10 +9,10 @@ namespace CRM.Application.DTOs.Accounts;
 public class AccountResponse
 {
     public string Id { get; set; } = string.Empty;
-    public string PartyId { get; set; } = string.Empty;
-    public string PartyTypeSnapshot { get; set; } = string.Empty;
-    public string PartyLegalNameEn { get; set; } = string.Empty;
-    public string? PartyLegalNameAr { get; set; }
+    public string CanonicalContactId { get; set; } = string.Empty;
+    public string ContactTypeSnapshot { get; set; } = string.Empty;
+    public string ContactLegalNameEn { get; set; } = string.Empty;
+    public string? ContactLegalNameAr { get; set; }
     public string? CommercialTierCode { get; set; }
     public string PreferredCurrencyCode { get; set; } = "SAR";
     public string? OwnerUserId { get; set; }

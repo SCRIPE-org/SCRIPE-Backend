@@ -7,7 +7,7 @@
 ## 1. Technology & Architecture Invariants
 
 - **Runtime:** `.NET 10` (`SCRIPE-Backend.slnx`), ASP.NET Core Web API
-- **CQRS & Mediator:** **AstraFlow 2.4.7** (`ICommand<T>`, `IQuery<Result<T>>`, `Result<T>` everywhere — zero `MediatR`, `AutoMapper`, or `AwesomeAssertions`)
+- **CQRS & Mediator:** **AstraFlow** (`ICommand<T>`, `IQuery<Result<T>>`, `Result<T>` everywhere — zero `MediatR`, `AutoMapper`, or `AwesomeAssertions`)
 - **Clean Architecture 3-Project Module Pattern:**
   - `<Module>.Domain` — `AuditableEntity`, value objects, domain events, repository contracts
   - `<Module>.Application` — AstraFlow commands/queries/handlers, FluentValidation, Ardalis specifications, DTOs
@@ -16,6 +16,15 @@
 - **Multi-DB Persistence:** SQL Server, PostgreSQL, and Oracle supported identically with matching migrations and Row-Level Security (RLS).
 
 ---
+
+### Dependency updates
+
+Keep dependencies and tools on the latest compatible stable releases. Check the configured feeds before selecting versions. Record any compatibility hold with evidence, an owner and a follow-up. Obtain explicit approval for a downgrade. Keep exact, reproducible versions in the manifests.
+
+- Treat [Directory.Packages.props](./Directory.Packages.props) as the Backend source of truth. Update the complete AstraFlow family in one change, including analyzers and generators. Keep one declaration per package.
+- Coordinate the same release in the SCRIPE root `.config/dotnet-tools.json` and verify Dev Tools templates. Link the companion PRs. Dependabot groups matching Backend updates. Check for missing members and separate security updates before merging.
+- Run `dotnet tool restore` and `dotnet tool list --local` from the root. Verify the CLI and all central declarations agree. Restore with auditing, build in Release and run the package integration, generator, diagnostics and application tests on the supported SDK.
+- Update current documentation and scaffolding with each change. Use manifest links for version information and retain historical release evidence.
 
 ## 2. Branching & Micro-Commits
 

@@ -18,7 +18,7 @@ public sealed class OperationalScopeGrantConfiguration
         builder.Property(g => g.Reason).HasMaxLength(500);
         builder.HasIndex(g => new
         {
-            g.AdminId,
+            g.UserId,
             g.TenantId,
             g.TargetKind,
             g.TargetId,
@@ -28,9 +28,9 @@ public sealed class OperationalScopeGrantConfiguration
         builder.HasIndex(g => g.IsDeleted);
 
         builder
-            .HasOne(g => g.Admin)
+            .HasOne(g => g.User)
             .WithMany()
-            .HasForeignKey(g => g.AdminId)
+            .HasForeignKey(g => g.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder

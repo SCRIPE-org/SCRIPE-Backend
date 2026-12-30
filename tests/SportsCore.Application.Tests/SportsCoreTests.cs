@@ -257,8 +257,8 @@ public class SportsCoreTests
         duplicateCoach.Error.Type.Should().Be(ErrorType.Conflict);
 
         // Athlete profile + public non-PII sport projection (works even with unauthenticated contract!)
-        var partyId = Guid.NewGuid();
-        var profile = await contract.GetOrCreateAthleteProfileAsync(tenantId, partyId);
+        var contactId = Guid.NewGuid();
+        var profile = await contract.GetOrCreateAthleteProfileAsync(tenantId, contactId);
         profile.IsSuccess.Should().BeTrue();
 
         var futsalId = Guid.Parse("11111111-bbbb-1111-1111-111111111111");

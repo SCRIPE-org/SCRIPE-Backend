@@ -67,7 +67,7 @@ public sealed class GetEmploymentContractsByStaffMemberQueryHandler
                     "Cross-tenant access forbidden."
                 );
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }
@@ -90,7 +90,7 @@ public sealed class GetEmploymentContractsByStaffMemberQueryHandler
 
         var contracts = await _contractRepository.GetByStaffMemberIdAsync(staff.Id, ct);
         var canViewSalary =
-            _currentUser.IsSuperAdmin
+            _currentUser.IsSuperUser
             || _currentUser.HasPermission("employment-contracts.view-salary");
         var effectiveSortBy = SortCriteriaHelper.SuppressRestrictedSortBy(
             request.SortBy,
@@ -196,7 +196,7 @@ public sealed class GetEmploymentContractByIdQueryHandler
                     "Cross-tenant access forbidden."
                 );
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }
@@ -221,7 +221,7 @@ public sealed class GetEmploymentContractByIdQueryHandler
         }
 
         var canViewSalary =
-            _currentUser.IsSuperAdmin
+            _currentUser.IsSuperUser
             || _currentUser.HasPermission("employment-contracts.view-salary");
         var res = contract.ToResponse(_ids);
 

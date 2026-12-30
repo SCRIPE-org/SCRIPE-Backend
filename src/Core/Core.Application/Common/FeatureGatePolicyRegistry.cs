@@ -5,14 +5,14 @@ namespace Core.Application.Common;
 
 /// <summary>
 /// Defines the feature gate policy registry that classifies commands into packaged features,
-/// numeric limits, public/auth exclusions, internal webhooks, or platform administration.
+/// numeric limits, public/auth exclusions, internal webhooks, or platform management.
 /// </summary>
 public static class FeatureGatePolicyRegistry
 {
     // Category C: Public / Auth / Bootstrap (Prevent lockout on authentication and seeding)
     public static readonly HashSet<string> PublicAuthBootstrapCommands = new()
     {
-        "AdminLoginCommand",
+        "UserLoginCommand",
         "RegisterCustomerAccountCommand",
         "VerifyEmailCommand",
         "SeedDatabaseCommand",
@@ -21,14 +21,14 @@ public static class FeatureGatePolicyRegistry
         "ExchangePluginTokenCommand",
         "AbandonSignupSessionCommand",
         "ActivateAccountCommand",
-        "AdminRequestPasswordResetCommand",
-        "AdminResetPasswordWithOtpCommand",
-        "AdminVerifyResetOtpCommand",
+        "UserRequestPasswordResetCommand",
+        "UserResetPasswordWithOtpCommand",
+        "UserVerifyResetOtpCommand",
         "AuthenticateExternalSamlUserCommand",
         "BeginPasskeyAuthenticationCommand",
         "BeginPasskeyRegistrationCommand",
         "CancelPendingSignupCheckoutCommand",
-        "ChangeAdminPasswordCommand",
+        "ChangeUserPasswordCommand",
         "ChangeCustomerAccountPasswordCommand",
         "ForceCustomerAccountChangePasswordCommand",
         "CompleteOidcWorkspaceSelectionCommand",
@@ -41,7 +41,7 @@ public static class FeatureGatePolicyRegistry
         "CreateCheckoutSessionCommand",
         "CreateSignupCheckoutSessionCommand",
         "Disable2FACommand",
-        "ResetAdminMfaCommand",
+        "ResetUserMfaCommand",
         "DisableCustomerAccount2FACommand",
         "Enable2FACommand",
         "EnableCustomerAccount2FACommand",
@@ -94,9 +94,9 @@ public static class FeatureGatePolicyRegistry
         "RenamePasskeyCommand",
         "BiometricSudoVerifyCommand",
         "ResendAccountSetupEmailCommand",
-        "LinkAdminExternalAccountCommand",
-        "InitiateAdminExternalLoginLinkCommand",
-        "UnlinkAdminExternalAccountCommand",
+        "LinkUserExternalAccountCommand",
+        "InitiateUserExternalLoginLinkCommand",
+        "UnlinkUserExternalAccountCommand",
         "LinkCustomerAccountExternalAccountCommand",
         "UnlinkCustomerAccountExternalAccountCommand",
         "UpsertAccountCredentialCommand",
@@ -111,8 +111,8 @@ public static class FeatureGatePolicyRegistry
         "ExportAccountPortabilityArchiveCommand",
         "UpdateAccountPreferencesCommand",
         "PatchAccountRecordDisplayPreferencesCommand",
-        "SetAdminWorkspaceEntryCommand",
-        "ResetAdminWorkspaceEntryCommand",
+        "SetUserWorkspaceEntryCommand",
+        "ResetUserWorkspaceEntryCommand",
         "UpdateAccountAccessibilityCommand",
         "UpdateAccountAiCopilotCommand",
         "UpdateAccountNotificationsCommand",
@@ -155,8 +155,8 @@ public static class FeatureGatePolicyRegistry
         "ProcessTrialWillEndCommand",
     };
 
-    // Category E: Platform-Only Administration (System tenant lifecycle, edition, and extension registry commands)
-    public static readonly HashSet<string> PlatformAdministrationCommands = new()
+    // Category E: Platform-Only Management (System tenant lifecycle, edition, and extension registry commands)
+    public static readonly HashSet<string> PlatformManagementCommands = new()
     {
         // Tenant Lifecycle
         "CreateTenantCommand",
@@ -166,7 +166,7 @@ public static class FeatureGatePolicyRegistry
         "UpdateTenantSettingsCommand",
         "UpdateTenantSecurityPolicyCommand",
         "UpdateCurrentTenantSettingsCommand",
-        "UpdateCurrentAdminSettingsCommand",
+        "UpdateCurrentUserSettingsCommand",
         "UpdateSystemSettingsCommand",
         "PublishTenantBrandingCommand",
         "DiscardDraftBrandingCommand",
@@ -206,7 +206,7 @@ public static class FeatureGatePolicyRegistry
         "UpdateEditionCommand",
         "DeleteEditionCommand",
         "ChangeEditionCommand",
-        "ChangeUserPlanCommand",
+        "ChangeCustomerAccountPlanCommand",
         "ChangeCurrencyCommand",
         "SetEditionPricesCommand",
         "DirectApplyEditionFeaturesCommand",
@@ -263,7 +263,7 @@ public static class FeatureGatePolicyRegistry
         "EnablePluginCommand",
         "DisablePluginCommand",
         "UpdatePluginSettingsCommand",
-        // Global Systems & Payouts (Platform Admin Only)
+        // Global Systems & Payouts (Platform User Only)
         "ExecutePayoutCommand",
         "RefreshExchangeRatesCommand",
         "UpdateGlobalCommissionRateCommand",
@@ -271,14 +271,14 @@ public static class FeatureGatePolicyRegistry
         "TestPaymentGatewayConnectionCommand",
         "RetryCommissionInvoiceChargeCommand",
         "WaiveCommissionInvoiceCommand",
-        // Identity / Role / Group administrative boundaries
-        "AssignRoleToAdminCommand",
-        "RemoveRoleFromAdminCommand",
-        "SyncAdminRolesCommand",
-        "DeleteAdminCommand",
-        "UpdateAdminCommand",
-        "UpdateAdminAvatarCommand",
-        "RemoveAdminAvatarCommand",
+        // Identity / Role / Group operational boundaries
+        "AssignRoleToUserCommand",
+        "RemoveRoleFromUserCommand",
+        "SyncUserRolesCommand",
+        "DeleteUserCommand",
+        "UpdateUserCommand",
+        "UpdateUserAvatarCommand",
+        "RemoveUserAvatarCommand",
         "CreateRoleCommand",
         "UpdateRoleCommand",
         "DeleteRoleCommand",
@@ -319,25 +319,25 @@ public static class FeatureGatePolicyRegistry
         "RemoveTenantDomainCommand",
         "SetPrimaryDomainCommand",
         "VerifyTenantDomainCommand",
-        // User & Workspace Management (Tenant Level Admin)
+        // User & Workspace Management (Tenant Level User)
         "UpdateCustomerAccountCommand",
         "DeleteCustomerAccountCommand",
         "SetCustomerAccountActiveCommand",
         "BulkDeleteCustomerAccountsCommand",
         "BulkUpdateCustomerAccountsStatusCommand",
-        "SetAdminActiveCommand",
+        "SetUserActiveCommand",
         // Maintenance & Search Index Backfills
         "BackfillBranchSearchNamesCommand",
-        "BackfillPartyLookupSearchTermsCommand",
+        "BackfillContactLookupSearchTermsCommand",
         // Subscription Billing lifecycle
         "SelfServiceSubscribeCommand",
         "RenewSubscriptionCommand",
-        "RenewUserSubscriptionCommand",
+        "RenewCustomerAccountSubscriptionCommand",
         "ResumeSubscriptionCommand",
         "SuspendSubscriptionCommand",
         "CancelSubscriptionCommand",
         "CancelStripeSubscriptionCommand",
-        "CancelUserSubscriptionCommand",
+        "CancelCustomerAccountSubscriptionCommand",
         "RevokeSubscriptionCommand",
         "RemoveOverrideCostCommand",
         "SetOverrideCostCommand",
@@ -359,7 +359,7 @@ public static class FeatureGatePolicyRegistry
         "UpdateRecommendationRuleCommand",
         "DeleteRecommendationRuleCommand",
         "BulkUpdateLeadStatusCommand",
-        // Platform Key Management & Cryptography Administration
+        // Platform Key Management & Cryptography Management
         "InitializeTenantEncryptionKeyCommand",
         "RotateTenantEncryptionKeyCommand",
         "RevokeTenantEncryptionKeyCommand",
@@ -377,7 +377,7 @@ public static class FeatureGatePolicyRegistry
         "CreateBranchCommand",
         "CreateDepartmentCommand",
         "CreateTeamCommand",
-        "CreatePartyCommand",
+        "CreateContactCommand",
         "CreateCustomFieldCommand",
         "CreateWorkItemCommand",
         "CreateApiKeyCommand",
@@ -399,16 +399,13 @@ public static class FeatureGatePolicyRegistry
     };
 
     // Venue guest-experience commands with explicit handler or safety policies:
-    // - Exchange resolves the tenant from a validated bearer token, then checks entitlement.
-    // - Generate checks entitlement in its handler before creating a credential.
-    // - Send delegates to Generate through the mediator before sending email.
+    // - Exchange resolves the tenant from a validated bearer token, then checks Venue.Enabled
+    //   and Venue.GuestExperience.Enabled in its handler.
     // - Revoke remains available as a tenant-scoped, permission-controlled security cleanup
-    //   even after the commercial feature is disabled.
+    //   even after the commercial feature is disabled (Generate/Send implement IRequireFeature directly).
     public static readonly HashSet<string> VenueGuestExperiencePolicyCommands = new()
     {
         "ExchangeGuestSessionCommand",
-        "GenerateGuestAccessCommand",
-        "SendGuestLinkCommand",
         "RevokeGuestAccessCommand",
     };
 
@@ -428,7 +425,7 @@ public static class FeatureGatePolicyRegistry
     {
         ExcludedCommandNames.UnionWith(PublicAuthBootstrapCommands);
         ExcludedCommandNames.UnionWith(ProviderWebhookInternalCommands);
-        ExcludedCommandNames.UnionWith(PlatformAdministrationCommands);
+        ExcludedCommandNames.UnionWith(PlatformManagementCommands);
         ExcludedCommandNames.UnionWith(NumericQuotaEnforcementCommands);
         ExcludedCommandNames.UnionWith(VenueGuestExperiencePolicyCommands);
         ExcludedCommandNames.UnionWith(IdentityAccountPolicyCommands);

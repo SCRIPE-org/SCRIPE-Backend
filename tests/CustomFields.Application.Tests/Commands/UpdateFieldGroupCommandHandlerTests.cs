@@ -40,7 +40,7 @@ public sealed class UpdateFieldGroupCommandHandlerTests
         {
             Id = decryptedGuid,
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             LabelEn = "Old",
         };
         var command = new UpdateFieldGroupCommand("encrypted-id", "New Label", "تسمية جديدة", 3);
@@ -93,7 +93,7 @@ public sealed class UpdateFieldGroupCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenTenantPrincipalTriesToUpdatePlatformGroup()
     {
-        // "Four things to get right" #1: a tenant admin must not be able to edit a
+        // "Four things to get right" #1: a tenant user must not be able to edit a
         // platform-owned (TenantId=null) group.
         var tenantId = Guid.NewGuid();
         var decryptedGuid = Guid.NewGuid();
@@ -101,7 +101,7 @@ public sealed class UpdateFieldGroupCommandHandlerTests
         {
             Id = decryptedGuid,
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             LabelEn = "Platform Group",
         };
         var command = new UpdateFieldGroupCommand("encrypted-id", "Hacked Label", null, 0);
@@ -129,7 +129,7 @@ public sealed class UpdateFieldGroupCommandHandlerTests
         {
             Id = decryptedGuid,
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             LabelEn = "Platform Group",
         };
         var command = new UpdateFieldGroupCommand("encrypted-id", "Updated Label", null, 0);
@@ -139,7 +139,7 @@ public sealed class UpdateFieldGroupCommandHandlerTests
             .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(platformGroup);
         _currentUser.TenantId.Returns((Guid?)null); // system principal
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 

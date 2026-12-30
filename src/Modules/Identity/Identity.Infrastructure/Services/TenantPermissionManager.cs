@@ -58,7 +58,7 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
         Guid tenantId,
         IEnumerable<string> enabledModules,
         IReadOnlyDictionary<string, string> effectiveFeatures,
-        Guid assignedByAdminId,
+        Guid assignedByUserId,
         CancellationToken ct = default
     )
     {
@@ -156,7 +156,7 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
             .Where(id => allModulePermSet.Contains(id) && !targetPermissionIds.Contains(id))
             .ToList();
 
-        await ApplyPermissionSyncChangesAsync(tenantId, assignedByAdminId, toAdd, toRemove, ct);
+        await ApplyPermissionSyncChangesAsync(tenantId, assignedByUserId, toAdd, toRemove, ct);
 
         _logger.LogInformation(
             "Permission sync for tenant {TenantId}: +{Added} -{Removed} (modules: {Modules})",
@@ -174,7 +174,7 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
         Guid tenantId,
         IReadOnlySet<string> grantCodes,
         IReadOnlySet<string> denyCodes,
-        Guid assignedByAdminId,
+        Guid assignedByUserId,
         CancellationToken ct = default
     )
     {
@@ -205,7 +205,7 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
         var toAdd = grantIds.Except(currentSet).ToList();
         var toRemove = denyIds.Intersect(currentSet).ToList();
 
-        await ApplyPermissionSyncChangesAsync(tenantId, assignedByAdminId, toAdd, toRemove, ct);
+        await ApplyPermissionSyncChangesAsync(tenantId, assignedByUserId, toAdd, toRemove, ct);
 
         _logger.LogInformation(
             "Bundle permission sync for tenant {TenantId}: +{Added} -{Removed} (grant codes: {GrantCount}, deny codes: {DenyCount})",
@@ -221,7 +221,7 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
 
     private async Task ApplyPermissionSyncChangesAsync(
         Guid tenantId,
-        Guid assignedByAdminId,
+        Guid assignedByUserId,
         IReadOnlyCollection<Guid> toAdd,
         IReadOnlyCollection<Guid> toRemove,
         CancellationToken ct
@@ -244,7 +244,7 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
                 {
                     deletedPerm.IsDeleted = false;
                     deletedPerm.DeletedAt = null;
-                    deletedPerm.AssignedBy = assignedByAdminId;
+                    deletedPerm.AssignedBy = assignedByUserId;
                     deletedPerm.AssignedAt = DateTime.UtcNow;
                 }
                 else
@@ -255,7 +255,7 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
                             Id = Guid.NewGuid(),
                             TenantId = tenantId,
                             PermissionId = permId,
-                            AssignedBy = assignedByAdminId,
+                            AssignedBy = assignedByUserId,
                             AssignedAt = DateTime.UtcNow,
                             IsActive = true,
                         }
@@ -274,7 +274,7 @@ public sealed class TenantPermissionManager : ITenantPermissionManager
 
         if (_cacheService is not null && (toAdd.Count > 0 || toRemove.Count > 0))
         {
-            await Persistence.Repositories.AdminRepository.EvictTenantEntitlementsAsync(
+            await Persistence.Repositories.UserRepository.EvictTenantEntitlementsAsync(
                 _cacheService,
                 tenantId,
                 ct

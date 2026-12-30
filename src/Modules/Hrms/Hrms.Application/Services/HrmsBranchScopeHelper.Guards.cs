@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
@@ -9,9 +10,24 @@ namespace Hrms.Application.Services;
 
 public static partial class HrmsBranchScopeHelper
 {
+    public static bool CanUseSelfService(ICurrentUser? currentUser) =>
+        currentUser is { IsAuthenticated: true, IsOperationalUser: true, IsPersonalAccessToken: false }
+        && currentUser.Id is { } actorUserId
+        && actorUserId != Guid.Empty
+        && string.Equals(
+            currentUser.GetClaim(AccountPrincipalTypes.ClaimName),
+            AccountPrincipalTypes.User,
+            StringComparison.Ordinal
+        )
+        && !string.Equals(
+            currentUser.GetClaim("auth_method"),
+            "api_key",
+            StringComparison.OrdinalIgnoreCase
+        );
+
     /// <summary>
     /// Verifies fail-closed tenant ownership against the caller's effective or claim tenant,
-    /// permitting null-tenant operation only for interactive system/platform super-admins.
+    /// permitting null-tenant operation only for interactive system/platform super-users.
     /// </summary>
     public static Error? VerifyTenantOwnership(ICurrentUser? currentUser, Guid? entityTenantId)
     {
@@ -47,7 +63,7 @@ public static partial class HrmsBranchScopeHelper
             return null;
         }
 
-        return currentUser.IsSuperAdmin && !currentUser.IsPersonalAccessToken
+        return currentUser.IsSuperUser && !currentUser.IsPersonalAccessToken
             ? null
             : Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
     }
@@ -176,7 +192,8 @@ public static partial class HrmsBranchScopeHelper
         ICurrentUser? currentUser,
         CancellationToken ct,
         string? deniedMessage = null,
-        bool allowSelfService = false
+        bool allowSelfService = false,
+        IStaffReader? staffReader = null
     )
     {
         if (staff is null || staff.IsDeleted)
@@ -192,14 +209,23 @@ public static partial class HrmsBranchScopeHelper
 
         if (
             allowSelfService
+            && CanUseSelfService(currentUser)
             && currentUser is not null
-            && !currentUser.IsPersonalAccessToken
             && currentUser.Id is { } actorUserId
             && actorUserId != Guid.Empty
-            && staff.IdentityUserId == actorUserId
+            && staff.TenantId.HasValue
+            && staffReader is not null
         )
         {
-            return null;
+            var activeStaffId = await staffReader.GetActiveStaffIdForUserAsync(
+                staff.TenantId.Value,
+                actorUserId,
+                ct
+            );
+            if (activeStaffId == staff.Id)
+            {
+                return null;
+            }
         }
 
         var allowed = await CanAccessStaffBranchAsync(

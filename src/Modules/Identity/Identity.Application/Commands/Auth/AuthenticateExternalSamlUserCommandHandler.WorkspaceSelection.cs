@@ -1,9 +1,10 @@
 using System.Security.Cryptography;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Services;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using DomainUser = Identity.Domain.Entities.User;
 using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 
 namespace Identity.Application.Commands.Auth;
@@ -16,7 +17,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
     private const int WorkspaceTicketMinutes = 15;
 
     private async Task<Result<SamlAuthResult>> CreateSamlWorkspaceSelectionResultAsync(
-        List<AdminEntity> admins,
+        List<DomainUser> users,
         IdentityProviderEntity provider,
         AuthenticateExternalSamlUserCommand request,
         string email,
@@ -40,7 +41,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 ProviderKey = request.Subject,
                 ProviderId = encryptedProviderId,
                 IdentityProviderId = provider.Id,
-                AdminIds = admins.Select(a => a.Id).ToList(),
+                UserIds = users.Select(a => a.Id).ToList(),
                 TrustIdpMfa = provider.TrustIdpMfa,
                 MfaSatisfied = request.MfaSatisfied,
                 StaySignedIn = request.StaySignedIn,
@@ -55,14 +56,14 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             ct
         );
 
-        var workspaces = admins
+        var workspaces = users
             .Select(a => new OidcWorkspaceDto(
                 TenantId: a.TenantId.HasValue ? _idEncryption.Encrypt(a.TenantId.Value) : "",
                 TenantCode: a.Tenant?.Code ?? "",
                 TenantName: a.Tenant?.Name
-                    ?? (a.TenantId == null ? _l["auth.platformAdministration"] : "Unknown"),
+                    ?? (a.TenantId == null ? _l["auth.platformManagement"] : "Unknown"),
                 LogoUrl: a.Tenant?.Settings?.LogoUrl,
-                IsPlatformAdmin: a.TenantId == null,
+                IsPlatformUser: a.TenantId == null,
                 IsActivated: a.IsAccountActivated,
                 IsDisabled: false,
                 IsPasswordVerified: true
@@ -72,7 +73,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         return new SamlAuthResult(
             AccessToken: string.Empty,
             RefreshToken: string.Empty,
-            Type: "admin",
+            Type: AccountPrincipalTypes.User,
             SubscriptionStatus: null,
             GracePhase: null,
             EditionName: null,
@@ -92,15 +93,15 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         );
     }
 
-    private Task<List<AdminEntity>> FilterAllowedWorkspaceAdminsAsync(
-        IEnumerable<AdminEntity> admins,
+    private Task<List<DomainUser>> FilterAllowedWorkspaceUsersAsync(
+        IEnumerable<DomainUser> users,
         Guid? providerTenantId,
         string? providerSlug,
         Guid? targetTenantId,
         CancellationToken ct
     ) =>
-        ExternalProviderTenantPolicy.FilterAllowedAdminsAsync(
-            admins,
+        ExternalProviderTenantPolicy.FilterAllowedUsersAsync(
+            users,
             providerTenantId,
             targetTenantId,
             _tenantRepository,

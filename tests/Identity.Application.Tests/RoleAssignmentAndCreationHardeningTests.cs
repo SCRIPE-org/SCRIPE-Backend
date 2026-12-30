@@ -69,7 +69,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
         ITenantPermissionRepository TenantPermRepo,
         IIdentityUnitOfWork UnitOfWork,
         IRoleAuditService RoleAudit,
-        IAdminPermissionCache PermCache,
+        IUserPermissionCache PermCache,
         ICacheService Cache,
         IAuditService SecurityAudit,
         ICustomFieldRequiredFieldsQuery RequiredFields
@@ -83,7 +83,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var roleAudit = Substitute.For<IRoleAuditService>();
         var guardian = Substitute.For<ITenantGuardianService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var cache = Substitute.For<ICacheService>();
         var reqFields = Substitute.For<ICustomFieldRequiredFieldsQuery>();
         var secAudit = Substitute.For<IAuditService>();
@@ -158,7 +158,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             NameAr = "مدير",
         };
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithPermissions("roles.manage_permissions", "crm.view");
         var fx = CreateAssignFixture(role, caller);
 
@@ -195,7 +195,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             NameAr = "مدير",
         };
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithPermissions("roles.manage_permissions", "crm.view");
         var fx = CreateAssignFixture(role, caller);
         fx.PermRepo.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
@@ -204,7 +204,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
         var result = await fx.Handler.Handle(
             new AssignPermissionsToRoleCommand(
                 "enc-role",
-                new[] { new PermissionAssignment(PermViewCrmId.ToString(), null, null) }
+                new[] { new PermissionAssignment("enc-crm-view", null, null) }
             ),
             CancellationToken.None
         );
@@ -228,7 +228,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             NameAr = "مدير",
         };
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithPermissions("roles.manage_permissions", "crm.view", "leads.edit");
         var fx = CreateAssignFixture(role, caller);
         fx.PermRepo.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
@@ -282,7 +282,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             NameAr = "مدير",
         };
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithPermissions("roles.manage_permissions", "crm.view");
         var fx = CreateAssignFixture(role, caller);
         fx.PermRepo.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
@@ -333,7 +333,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             NameAr = "مدير",
         };
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .WithPermissions("roles.manage_permissions", "crm.view");
         var fx = CreateAssignFixture(role, caller);
         fx.PermRepo.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
@@ -401,7 +401,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
 
         var sudoService = Substitute.For<ISudoService>();
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .ForTenant(TenantA)
             .WithPermissions("roles.create");
 
@@ -483,7 +483,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             );
 
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .ForTenant(TenantA)
             .WithPermissions("roles.create", "roles.manage_permissions", "crm.view");
         var fx = CreateRoleHandlerFixture(caller, sudoService: sudoService);
@@ -518,7 +518,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             );
 
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .ForTenant(TenantA)
             .WithPermissions("roles.create", "roles.manage_permissions", "crm.view", "leads.edit");
         var fx = CreateRoleHandlerFixture(
@@ -607,7 +607,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             );
 
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .ForTenant(TenantA)
             .WithPermissions("roles.create", "roles.manage_permissions", "crm.view");
         var fx = CreateRoleHandlerFixture(caller, sudoService: sudoService);
@@ -681,19 +681,19 @@ public sealed class RoleAssignmentAndCreationHardeningTests
             .ForTenant(TenantA)
             .WithPermissions("roles.create", "crm.view");
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        var delegatedAdmin = new Identity.Domain.Entities.Admin
+        var userRepo = Substitute.For<IUserRepository>();
+        var delegatedUser = new Identity.Domain.Entities.User
         {
             Id = caller.Id!.Value,
             TenantId = TenantA,
             Username = "delegated",
             Email = "delegated@example.test",
         };
-        delegatedAdmin.AdminRoles.Add(
-            new AdminRole
+        delegatedUser.UserRoles.Add(
+            new UserRole
             {
                 Id = Guid.NewGuid(),
-                AdminId = caller.Id!.Value,
+                UserId = caller.Id!.Value,
                 IsActive = true,
                 Role = new RoleEntity
                 {
@@ -704,14 +704,14 @@ public sealed class RoleAssignmentAndCreationHardeningTests
                 },
             }
         );
-        adminRepo
+        userRepo
             .GetWithRolesAsync(caller.Id!.Value, Arg.Any<CancellationToken>())
-            .Returns(delegatedAdmin);
+            .Returns(delegatedUser);
 
         var fx = CreateRoleHandlerFixture(
             caller,
             sudoService: sudoService,
-            adminRepository: adminRepo
+            userRepository: userRepo
         );
 
         var command = new CreateRoleCommand(
@@ -755,7 +755,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
     public async Task CreateRole_WithInitialPermissions_WhenSudoServiceUnavailable_FailsClosed()
     {
         var caller = FakeCurrentUser
-            .SystemProtectedAdmin()
+            .SystemProtectedUser()
             .ForTenant(TenantA)
             .WithPermissions("roles.create", "roles.manage_permissions", "crm.view");
         var fx = CreateRoleHandlerFixture(caller, sudoService: null);
@@ -798,18 +798,18 @@ public sealed class RoleAssignmentAndCreationHardeningTests
         ITenantPermissionRepository TenantPermRepo,
         ICustomFieldRequiredFieldsQuery RequiredFields,
         IRoleAuditService RoleAudit,
-        IAdminPermissionCache PermCache,
+        IUserPermissionCache PermCache,
         ICacheService Cache,
         INavigationCacheStampService NavStamp
     ) CreateRoleHandlerFixture(
         ICurrentUser caller,
         ISudoService? sudoService = null,
         string? workspaceRequiredPermission = null,
-        IAdminRepository? adminRepository = null
+        IUserRepository? userRepository = null
     )
     {
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = adminRepository ?? Substitute.For<IAdminRepository>();
+        var userRepo = userRepository ?? Substitute.For<IUserRepository>();
         var tenantRepo = Substitute.For<ITenantRepository>();
         var enc = Substitute.For<IIdEncryptionService>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
@@ -819,7 +819,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
         var tenantPermRepo = Substitute.For<ITenantPermissionRepository>();
         var requiredFields = Substitute.For<ICustomFieldRequiredFieldsQuery>();
         var roleAudit = Substitute.For<IRoleAuditService>();
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         var cache = Substitute.For<ICacheService>();
         var navStamp = Substitute.For<INavigationCacheStampService>();
         var menuRepo = Substitute.For<IMenuItemRepository>();
@@ -872,7 +872,7 @@ public sealed class RoleAssignmentAndCreationHardeningTests
         var landingValidator = new LandingTargetValidator(menuRepo, wsRepo, CreateLocalizer());
         var handler = new CreateRoleCommandHandler(
             roleRepo,
-            adminRepo,
+            userRepo,
             tenantRepo,
             enc,
             uow,

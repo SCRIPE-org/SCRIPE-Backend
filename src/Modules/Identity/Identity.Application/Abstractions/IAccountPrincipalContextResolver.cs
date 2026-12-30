@@ -11,17 +11,20 @@ namespace Identity.Application.Abstractions;
 public interface IAccountPrincipalContextResolver
 {
     /// <summary>
-    /// Computes canonical principal context for the supplied administrator entity.
+    /// Computes canonical principal context for the supplied operator entity.
     /// </summary>
-    Task<AccountPrincipalContextDto> ResolveAsync(Admin admin, CancellationToken ct = default);
+    Task<AccountPrincipalContextDto> ResolveAsync(
+        global::Identity.Domain.Entities.User user,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Computes canonical principal context reusing caller-loaded club memberships to avoid
     /// duplicate database queries within the same request handler.
     /// </summary>
     Task<AccountPrincipalContextDto> ResolveAsync(
-        Admin admin,
-        IReadOnlyList<AdminClubMembershipReadModel>? prefetchedMemberships,
+        global::Identity.Domain.Entities.User user,
+        IReadOnlyList<UserClubMembershipReadModel>? prefetchedMemberships,
         CancellationToken ct = default
-    ) => ResolveAsync(admin, ct);
+    ) => ResolveAsync(user, ct);
 }

@@ -5,7 +5,7 @@ namespace WorkManagement.Application;
 /// <summary>
 /// Registers WorkManagement's one entity type. Ships its own catalog per the
 /// pattern CoreEntityTypeCatalog.cs documents for modules beyond the
-/// foundational three (OrganizationCore/PartyKernel/Hrms).
+/// foundational three (OrganizationCore/Contacts/Hrms).
 /// </summary>
 public sealed class WorkManagementEntityTypeCatalog : IEntityTypeCatalog
 {

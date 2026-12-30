@@ -8,8 +8,8 @@ using Entitlements.Application.DTOs;
 namespace Entitlements.Application.Commands.Billing.CreatePaymentLink;
 
 /// <summary>
-/// Creates a reusable payment link for admin-assisted / "Contact Sales" flows.
-/// Admin generates this link and shares it with the tenant to complete payment.
+/// Creates a reusable payment link for user-assisted / "Contact Sales" flows.
+/// User generates this link and shares it with the tenant to complete payment.
 /// Unlike CheckoutSession (which creates a temporary Stripe-hosted page),
 /// a PaymentLink is persistent and can be shared via email or chat.
 /// </summary>

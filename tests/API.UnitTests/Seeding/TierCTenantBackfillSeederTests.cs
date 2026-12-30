@@ -55,7 +55,7 @@ public sealed class TierCTenantBackfillSeederTests
             {
                 Id = tenantDsrId,
                 TenantId = tenantId,
-                SubjectType = SubjectType.Admin,
+                SubjectType = SubjectType.User,
                 SubjectId = Guid.NewGuid(),
                 SubjectEmail = "tenant@example.test",
                 RequestType = DsrRequestType.Export,
@@ -66,7 +66,7 @@ public sealed class TierCTenantBackfillSeederTests
             {
                 Id = globalDsrId,
                 TenantId = null,
-                SubjectType = SubjectType.User,
+                SubjectType = SubjectType.CustomerAccount,
                 SubjectId = Guid.NewGuid(),
                 SubjectEmail = "global@example.test",
                 RequestType = DsrRequestType.Export,
@@ -325,7 +325,7 @@ public sealed class TierCTenantBackfillSeederTests
     }
 
     [Fact]
-    public async Task IdentityTenantBackfillSeeder_BackfillsAdminAndUserChildren_PreservesPlatformAdmin_AndIsIdempotent()
+    public async Task IdentityTenantBackfillSeeder_BackfillsUserAndUserChildren_PreservesPlatformUser_AndIsIdempotent()
     {
         var dbName = $"id-backfill-{Guid.NewGuid():N}";
         await using var ctx = CreateContext<PostgreSqlIdentityDbContext>(
@@ -334,22 +334,22 @@ public sealed class TierCTenantBackfillSeederTests
         );
 
         var tenantId = Guid.NewGuid();
-        var tenantAdminId = Guid.NewGuid();
-        var platformAdminId = Guid.NewGuid();
+        var tenantUserId = Guid.NewGuid();
+        var platformUserId = Guid.NewGuid();
         var userId = Guid.NewGuid();
 
-        ctx.Admins.AddRange(
-            new Admin
+        ctx.Users.AddRange(
+            new global::Identity.Domain.Entities.User
             {
-                Id = tenantAdminId,
+                Id = tenantUserId,
                 TenantId = tenantId,
                 Username = "tenant-adm",
                 Email = "ta@example.test",
                 PasswordHash = "hash",
             },
-            new Admin
+            new global::Identity.Domain.Entities.User
             {
-                Id = platformAdminId,
+                Id = platformUserId,
                 TenantId = null,
                 Username = "plat-adm",
                 Email = "pa@example.test",
@@ -371,44 +371,44 @@ public sealed class TierCTenantBackfillSeederTests
         var sgPlatId = Guid.NewGuid();
         var pkTenantId = Guid.NewGuid();
         var pkPlatId = Guid.NewGuid();
-        var rtAdminId = Guid.NewGuid();
         var rtUserId = Guid.NewGuid();
+        var rtCustomerAccountId = Guid.NewGuid();
         var rtPlatId = Guid.NewGuid();
-        var otpAdminId = Guid.NewGuid();
         var otpUserId = Guid.NewGuid();
-        var devAdminId = Guid.NewGuid();
+        var otpCustomerAccountId = Guid.NewGuid();
         var devUserId = Guid.NewGuid();
+        var devCustomerAccountId = Guid.NewGuid();
         var devPlatId = Guid.NewGuid();
 
         ctx.ScopeGrants.AddRange(
             new ScopeGrant
             {
                 Id = sgTenantId,
-                AdminId = tenantAdminId,
+                UserId = tenantUserId,
                 TenantId = null,
                 Scope = "academy:view",
             },
             new ScopeGrant
             {
                 Id = sgPlatId,
-                AdminId = platformAdminId,
+                UserId = platformUserId,
                 TenantId = null,
                 Scope = "platform:view",
             }
         );
-        ctx.AdminPasskeys.AddRange(
-            new AdminPasskey
+        ctx.UserPasskeys.AddRange(
+            new UserPasskey
             {
                 Id = pkTenantId,
-                AdminId = tenantAdminId,
+                UserId = tenantUserId,
                 TenantId = null,
                 CredentialId = "c1",
                 PublicKey = "p1",
             },
-            new AdminPasskey
+            new UserPasskey
             {
                 Id = pkPlatId,
-                AdminId = platformAdminId,
+                UserId = platformUserId,
                 TenantId = null,
                 CredentialId = "c2",
                 PublicKey = "p2",
@@ -417,15 +417,15 @@ public sealed class TierCTenantBackfillSeederTests
         ctx.RefreshTokens.AddRange(
             new RefreshToken
             {
-                Id = rtAdminId,
-                AdminId = tenantAdminId,
+                Id = rtUserId,
+                UserId = tenantUserId,
                 TenantId = null,
                 Token = "tok1",
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
             },
             new RefreshToken
             {
-                Id = rtUserId,
+                Id = rtCustomerAccountId,
                 CustomerAccountId = userId,
                 TenantId = null,
                 Token = "tok2",
@@ -434,7 +434,7 @@ public sealed class TierCTenantBackfillSeederTests
             new RefreshToken
             {
                 Id = rtPlatId,
-                AdminId = platformAdminId,
+                UserId = platformUserId,
                 TenantId = null,
                 Token = "tok3",
                 ExpiresAt = DateTime.UtcNow.AddDays(1),
@@ -443,8 +443,8 @@ public sealed class TierCTenantBackfillSeederTests
         ctx.OtpCodes.AddRange(
             new OtpCode
             {
-                Id = otpAdminId,
-                AdminId = tenantAdminId,
+                Id = otpUserId,
+                UserId = tenantUserId,
                 TenantId = null,
                 Code = "123456",
                 Email = "ta@example.test",
@@ -452,7 +452,7 @@ public sealed class TierCTenantBackfillSeederTests
             },
             new OtpCode
             {
-                Id = otpUserId,
+                Id = otpCustomerAccountId,
                 CustomerAccountId = userId,
                 TenantId = null,
                 Code = "654321",
@@ -463,14 +463,14 @@ public sealed class TierCTenantBackfillSeederTests
         ctx.DeviceRegistrations.AddRange(
             new DeviceRegistration
             {
-                Id = devAdminId,
-                AdminId = tenantAdminId,
+                Id = devUserId,
+                UserId = tenantUserId,
                 TenantId = null,
                 DeviceIdentifier = "d1",
             },
             new DeviceRegistration
             {
-                Id = devUserId,
+                Id = devCustomerAccountId,
                 CustomerAccountId = userId,
                 TenantId = null,
                 DeviceIdentifier = "d2",
@@ -478,7 +478,7 @@ public sealed class TierCTenantBackfillSeederTests
             new DeviceRegistration
             {
                 Id = devPlatId,
-                AdminId = platformAdminId,
+                UserId = platformUserId,
                 TenantId = null,
                 DeviceIdentifier = "d3",
             }
@@ -495,34 +495,34 @@ public sealed class TierCTenantBackfillSeederTests
             .TenantId.Should()
             .BeNull();
 
-        (await ctx.AdminPasskeys.IgnoreQueryFilters().SingleAsync(x => x.Id == pkTenantId))
+        (await ctx.UserPasskeys.IgnoreQueryFilters().SingleAsync(x => x.Id == pkTenantId))
             .TenantId.Should()
             .Be(tenantId);
-        (await ctx.AdminPasskeys.IgnoreQueryFilters().SingleAsync(x => x.Id == pkPlatId))
+        (await ctx.UserPasskeys.IgnoreQueryFilters().SingleAsync(x => x.Id == pkPlatId))
             .TenantId.Should()
             .BeNull();
 
-        (await ctx.RefreshTokens.IgnoreQueryFilters().SingleAsync(x => x.Id == rtAdminId))
+        (await ctx.RefreshTokens.IgnoreQueryFilters().SingleAsync(x => x.Id == rtUserId))
             .TenantId.Should()
             .Be(tenantId);
-        (await ctx.RefreshTokens.IgnoreQueryFilters().SingleAsync(x => x.Id == rtUserId))
+        (await ctx.RefreshTokens.IgnoreQueryFilters().SingleAsync(x => x.Id == rtCustomerAccountId))
             .TenantId.Should()
             .Be(tenantId);
         (await ctx.RefreshTokens.IgnoreQueryFilters().SingleAsync(x => x.Id == rtPlatId))
             .TenantId.Should()
             .BeNull();
 
-        (await ctx.OtpCodes.IgnoreQueryFilters().SingleAsync(x => x.Id == otpAdminId))
-            .TenantId.Should()
-            .Be(tenantId);
         (await ctx.OtpCodes.IgnoreQueryFilters().SingleAsync(x => x.Id == otpUserId))
             .TenantId.Should()
             .Be(tenantId);
-
-        (await ctx.DeviceRegistrations.IgnoreQueryFilters().SingleAsync(x => x.Id == devAdminId))
+        (await ctx.OtpCodes.IgnoreQueryFilters().SingleAsync(x => x.Id == otpCustomerAccountId))
             .TenantId.Should()
             .Be(tenantId);
+
         (await ctx.DeviceRegistrations.IgnoreQueryFilters().SingleAsync(x => x.Id == devUserId))
+            .TenantId.Should()
+            .Be(tenantId);
+        (await ctx.DeviceRegistrations.IgnoreQueryFilters().SingleAsync(x => x.Id == devCustomerAccountId))
             .TenantId.Should()
             .Be(tenantId);
         (await ctx.DeviceRegistrations.IgnoreQueryFilters().SingleAsync(x => x.Id == devPlatId))

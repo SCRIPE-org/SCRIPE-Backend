@@ -27,7 +27,7 @@ namespace Identity.Application.Tests.Services;
 public sealed class Fido2WildcardOriginPolicyTests
 {
     private const string InternalOrigin = "https://scripe.admin.scripe.org";
-    private const string AdminWildcard = "https://*.admin.scripe.org";
+    private const string UserWildcard = "https://*.admin.scripe.org";
     private const string RootWildcard = "https://*.scripe.org";
     private const string RpId = "admin.scripe.org";
 
@@ -37,7 +37,8 @@ public sealed class Fido2WildcardOriginPolicyTests
         WebAuthnOptions? optionsOverride = null
     )
     {
-        var opts = optionsOverride
+        var opts =
+            optionsOverride
             ?? new WebAuthnOptions
             {
                 RpId = RpId,
@@ -47,7 +48,7 @@ public sealed class Fido2WildcardOriginPolicyTests
                 AllowedOrigins =
                 [
                     "https://admin.scripe.org",
-                    AdminWildcard,
+                    UserWildcard,
                     "http://localhost:3000",
                     "http://*.localhost:3000",
                 ],
@@ -208,10 +209,10 @@ public sealed class Fido2WildcardOriginPolicyTests
     /// <param name="candidateOrigin">The candidate WebAuthn origin to evaluate.</param>
     /// <param name="pattern">The allowed origin pattern.</param>
     [Theory]
-    [InlineData("https://scripe.admin.scripe.org", AdminWildcard)]
-    [InlineData("https://ahly.admin.scripe.org", AdminWildcard)]
-    [InlineData("HTTPS://SCRIPE.Admin.Scripe.Org", AdminWildcard)]
-    [InlineData("https://scripe.admin.scripe.org:443", AdminWildcard)]
+    [InlineData("https://scripe.admin.scripe.org", UserWildcard)]
+    [InlineData("https://ahly.admin.scripe.org", UserWildcard)]
+    [InlineData("HTTPS://SCRIPE.Admin.Scripe.Org", UserWildcard)]
+    [InlineData("https://scripe.admin.scripe.org:443", UserWildcard)]
     [InlineData("https://app.scripe.org", RootWildcard)]
     [InlineData("https://admin.scripe.org", "https://admin.scripe.org")]
     [InlineData("https://scripe.admin.scripe.org:8443", "https://*.admin.scripe.org:8443")]
@@ -234,33 +235,33 @@ public sealed class Fido2WildcardOriginPolicyTests
     /// <param name="pattern">The configured allowed origin pattern.</param>
     [Theory]
     // Multi-label wildcard bypass attempts (wildcard * matches single DNS label only)
-    [InlineData("https://evil.sub.admin.scripe.org", AdminWildcard)]
-    [InlineData("https://a.b.admin.scripe.org", AdminWildcard)]
+    [InlineData("https://evil.sub.admin.scripe.org", UserWildcard)]
+    [InlineData("https://a.b.admin.scripe.org", UserWildcard)]
     [InlineData("https://a.b.scripe.org", RootWildcard)]
     // Suffix / label boundary spoofing & apex without explicit apex allowlist
-    [InlineData("https://eviladmin.scripe.org", AdminWildcard)]
+    [InlineData("https://eviladmin.scripe.org", UserWildcard)]
     [InlineData("https://evilscripe.org", RootWildcard)]
-    [InlineData("https://scripe.admin.scripe.org.evil.com", AdminWildcard)]
-    [InlineData("https://admin.scripe.org", AdminWildcard)]
-    [InlineData("https://.admin.scripe.org", AdminWildcard)]
-    [InlineData("https://-bad.admin.scripe.org", AdminWildcard)]
-    [InlineData("https://bad-.admin.scripe.org", AdminWildcard)]
-    [InlineData("https://bad_label.admin.scripe.org", AdminWildcard)]
+    [InlineData("https://scripe.admin.scripe.org.evil.com", UserWildcard)]
+    [InlineData("https://admin.scripe.org", UserWildcard)]
+    [InlineData("https://.admin.scripe.org", UserWildcard)]
+    [InlineData("https://-bad.admin.scripe.org", UserWildcard)]
+    [InlineData("https://bad-.admin.scripe.org", UserWildcard)]
+    [InlineData("https://bad_label.admin.scripe.org", UserWildcard)]
     // Scheme downgrade
-    [InlineData("http://scripe.admin.scripe.org", AdminWildcard)]
+    [InlineData("http://scripe.admin.scripe.org", UserWildcard)]
     [InlineData("http://scripe.admin.scripe.org", "http://*.admin.scripe.org")]
     // Port mismatch
-    [InlineData("https://scripe.admin.scripe.org:8443", AdminWildcard)]
+    [InlineData("https://scripe.admin.scripe.org:8443", UserWildcard)]
     [InlineData("https://scripe.admin.scripe.org", "https://*.admin.scripe.org:8443")]
     // UserInfo / fragments / queries / paths / control chars
-    [InlineData("https://user@scripe.admin.scripe.org", AdminWildcard)]
-    [InlineData("https://user:pass@scripe.admin.scripe.org", AdminWildcard)]
-    [InlineData("https://@scripe.admin.scripe.org", AdminWildcard)]
-    [InlineData("https://scripe.admin.scripe.org#frag", AdminWildcard)]
-    [InlineData("https://scripe.admin.scripe.org?x=1", AdminWildcard)]
-    [InlineData("https://scripe.admin.scripe.org/login", AdminWildcard)]
-    [InlineData("https://scripe.admin.scripe.org/", AdminWildcard)]
-    [InlineData("https://scripe.admin.scripe.org\n", AdminWildcard)]
+    [InlineData("https://user@scripe.admin.scripe.org", UserWildcard)]
+    [InlineData("https://user:pass@scripe.admin.scripe.org", UserWildcard)]
+    [InlineData("https://@scripe.admin.scripe.org", UserWildcard)]
+    [InlineData("https://scripe.admin.scripe.org#frag", UserWildcard)]
+    [InlineData("https://scripe.admin.scripe.org?x=1", UserWildcard)]
+    [InlineData("https://scripe.admin.scripe.org/login", UserWildcard)]
+    [InlineData("https://scripe.admin.scripe.org/", UserWildcard)]
+    [InlineData("https://scripe.admin.scripe.org\n", UserWildcard)]
     public void IsOriginAllowed_RejectsMultiLabelSchemeDowngradePortMismatchAndMalformedOrigins(
         string maliciousOrigin,
         string pattern
@@ -445,8 +446,8 @@ public sealed class Fido2WildcardOriginPolicyTests
     [Fact]
     public async Task BeginPasskeyAuthenticationHandler_ReturnsValidationFailure_WhenOriginRejected()
     {
-        var adminRepo = Substitute.For<IAdminRepository>();
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
+        var userRepo = Substitute.For<IUserRepository>();
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
         var challengeRepo = Substitute.For<IWebAuthnChallengeRepository>();
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         var service = CreateService(req =>
@@ -454,7 +455,7 @@ public sealed class Fido2WildcardOriginPolicyTests
         );
 
         var handler = new BeginPasskeyAuthenticationHandler(
-            adminRepo,
+            userRepo,
             passkeyRepo,
             challengeRepo,
             unitOfWork,

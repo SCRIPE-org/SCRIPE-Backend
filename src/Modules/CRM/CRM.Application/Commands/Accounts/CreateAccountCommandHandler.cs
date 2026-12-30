@@ -15,33 +15,33 @@ using CRM.Domain.Interfaces;
 namespace CRM.Application.Commands.Accounts;
 
 /// <summary>
-/// Handles <see cref="CreateAccountCommand"/> with PartyKernel resolution and idempotency protection.
+/// Handles <see cref="CreateAccountCommand"/> with Contacts resolution and idempotency protection.
 /// </summary>
 public sealed partial class CreateAccountCommandHandler
     : IRequestHandler<CreateAccountCommand, Result<CrmAccountDto>>
 {
     private const string OperationKey = "crm.accounts.create";
 
-    private readonly ICrmAccountPartyRefRepository _accountRepository;
+    private readonly ICrmAccountContactRefRepository _accountRepository;
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICrmPartyReadService _partyReadService;
-    private readonly ICrmPartyWriteFacade? _partyWriteFacade;
+    private readonly ICrmContactDirectoryReadService _contactReadService;
+    private readonly ICrmContactDirectoryWriteFacade? _contactWriteFacade;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly ICrmRecordVisibilityPolicy? _visibilityPolicy;
     private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public CreateAccountCommandHandler(
-        ICrmAccountPartyRefRepository accountRepository,
+        ICrmAccountContactRefRepository accountRepository,
         ICRMUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmPartyReadService partyReadService,
+        ICrmContactDirectoryReadService contactReadService,
         ICrmIdempotencyStore? idempotencyStore = null,
         ICrmRecordVisibilityPolicy? visibilityPolicy = null,
-        ICrmPartyWriteFacade? partyWriteFacade = null,
+        ICrmContactDirectoryWriteFacade? contactWriteFacade = null,
         CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
@@ -50,10 +50,10 @@ public sealed partial class CreateAccountCommandHandler
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
-        _partyReadService = partyReadService;
+        _contactReadService = contactReadService;
         _idempotencyStore = idempotencyStore;
         _visibilityPolicy = visibilityPolicy;
-        _partyWriteFacade = partyWriteFacade;
+        _contactWriteFacade = contactWriteFacade;
         _referenceGuard = referenceGuard;
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
@@ -82,7 +82,7 @@ public sealed partial class CreateAccountCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.accounts.create")
         )
         {
@@ -120,7 +120,7 @@ public sealed partial class CreateAccountCommandHandler
 
             keyHash = CrmIdempotencyHelper.ComputeSha256(request.IdempotencyKey.Trim());
             payloadHash = IdempotencyFingerprint.ComputeFromFields(
-                request.PartyId,
+                request.CanonicalContactId,
                 request.CommercialTierCode,
                 request.PreferredCurrencyCode,
                 request.CommercialNotes,
@@ -156,17 +156,17 @@ public sealed partial class CreateAccountCommandHandler
             }
         }
 
-        var decryptedPartyId = await EnsurePartyIdAsync(request, ct);
+        var decryptedContactId = await EnsureContactIdAsync(request, ct);
 
-        if (!decryptedPartyId.HasValue || decryptedPartyId.Value == Guid.Empty)
+        if (!decryptedContactId.HasValue || decryptedContactId.Value == Guid.Empty)
         {
             return Error.Validation(
-                "CRM_ACCOUNT_INVALID_PARTY",
+                "CRM_ACCOUNT_INVALID_CONTACT",
                 "A valid organization selection or organization name is required."
             );
         }
 
-        var existing = await _accountRepository.GetByPartyIdAsync(decryptedPartyId.Value, ct);
+        var existing = await _accountRepository.GetByContactIdAsync(decryptedContactId.Value, ct);
         if (existing != null && existing.TenantId == tenantId.Value && !existing.IsDeleted)
         {
             return Error.Conflict(
@@ -175,18 +175,18 @@ public sealed partial class CreateAccountCommandHandler
             );
         }
 
-        if (!string.IsNullOrWhiteSpace(request.PartyId) && _referenceGuard != null)
+        if (!string.IsNullOrWhiteSpace(request.CanonicalContactId) && _referenceGuard != null)
         {
-            var partyCheck = await _referenceGuard.VerifyPartyAsync(
+            var contactCheck = await _referenceGuard.VerifyContactAsync(
                 tenantId.Value,
-                decryptedPartyId.Value,
+                decryptedContactId.Value,
                 ct
             );
-            if (partyCheck.IsFailure)
+            if (contactCheck.IsFailure)
             {
-                return partyCheck.Error;
+                return contactCheck.Error;
             }
-            decryptedPartyId = partyCheck.Value;
+            decryptedContactId = contactCheck.Value;
         }
 
         var ownerUserId = callerUserId.Value;
@@ -244,12 +244,12 @@ public sealed partial class CreateAccountCommandHandler
         }
 
         var utcNow = DateTime.UtcNow;
-        var account = new CrmAccountPartyRef
+        var account = new CrmAccountContactRef
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId.Value,
-            PartyId = decryptedPartyId.Value,
-            PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+            CanonicalContactId = decryptedContactId.Value,
+            ContactTypeSnapshot = ContactTypeSnapshot.Organization,
             CommercialTierCode = string.IsNullOrWhiteSpace(request.CommercialTierCode)
                 ? "Standard"
                 : request.CommercialTierCode.Trim(),
@@ -265,20 +265,20 @@ public sealed partial class CreateAccountCommandHandler
 
         await _accountRepository.AddAsync(account, ct);
 
-        var partySummary = await ResolvePartySummaryAsync(
-            account.PartyId,
+        var contactSummary = await ResolveContactSummaryAsync(
+            account.CanonicalContactId,
             request.OrganizationNameEn,
             request.OrganizationNameAr,
             ct
         );
         var accountRestrictedFields =
-            _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedAdmin
+            _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedUser
                 ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.accounts", ct)
                 : null;
         var dto = CrmAccountDtoMapper.MapToDto(
             account,
             _idEncryption,
-            partySummary,
+            contactSummary,
             0,
             0,
             isReplay: false,
@@ -332,7 +332,7 @@ public sealed partial class CreateAccountCommandHandler
         return CrmAccountDtoMapper.MapToDto(
             account,
             _idEncryption,
-            partySummary,
+            contactSummary,
             0,
             0,
             isReplay: false

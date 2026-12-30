@@ -9,9 +9,9 @@ namespace Academy.Application.Security;
 public static class AcademyRoleTemplateCatalog
 {
     public const string TenantOwner = "TENANT_OWNER";
-    public const string TenantAdmin = "TENANT_ADMIN";
+    public const string TenantUser = "TENANT_USER";
     public const string AcademyDirector = "ACADEMY_DIRECTOR";
-    public const string AcademyAdmin = "ACADEMY_ADMIN";
+    public const string AcademyUser = "ACADEMY_USER";
     public const string HeadCoach = "HEAD_COACH";
     public const string Coach = "COACH";
     public const string SpecialistStaff = "SPECIALIST_STAFF";
@@ -20,9 +20,9 @@ public static class AcademyRoleTemplateCatalog
     public static readonly IReadOnlyList<string> AllRoleCodes = new[]
     {
         TenantOwner,
-        TenantAdmin,
+        TenantUser,
         AcademyDirector,
-        AcademyAdmin,
+        AcademyUser,
         HeadCoach,
         Coach,
         SpecialistStaff,
@@ -83,7 +83,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-safeguarding.view",
             },
 
-            [TenantAdmin] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            [TenantUser] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "branches.view",
                 "branches.scope-override",
@@ -185,7 +185,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-safeguarding.view",
             },
 
-            [AcademyAdmin] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            [AcademyUser] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "branches.view",
                 "academy-overview.view",

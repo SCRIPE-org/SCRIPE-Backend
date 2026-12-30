@@ -5,16 +5,16 @@ namespace SportsCore.Domain.Entities;
 
 /// <summary>
 /// Sovereign athlete profile entity owned by Sports Core.
-/// References canonical Party in PartyKernel, independent of any single module.
+/// References canonical Contact in Contacts, independent of any single module.
 /// </summary>
 public sealed class AthleteProfile : AuditableEntity<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }
 
     /// <summary>
-    /// Canonical Party ID in PartyKernel.
+    /// Canonical Contact ID in Contacts.
     /// </summary>
-    public Guid PartyId { get; set; }
+    public Guid ContactId { get; set; }
 
     public ICollection<AthleteSportParticipation> Participations { get; set; } =
         new List<AthleteSportParticipation>();

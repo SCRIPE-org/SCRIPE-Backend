@@ -155,7 +155,7 @@ public sealed class GetCommissionLedgersQueryHandler
             .Select(c => new CommissionLedgerResponse(
                 Id: c.Id,
                 TenantId: c.TenantId,
-                UserSubscriptionId: c.UserSubscriptionId,
+                CustomerAccountSubscriptionId: c.CustomerAccountSubscriptionId,
                 PaymentTransactionId: null, // PlatformCommission uses StripePaymentIntentId instead
                 CommissionInvoiceId: null, // Instant collection — never invoiced
                 Gateway: PaymentGatewayType.StripeConnect,
@@ -203,7 +203,7 @@ public sealed class GetCommissionLedgersQueryHandler
             .Select(x => new CommissionLedgerResponse(
                 Id: x.Id,
                 TenantId: x.TenantId,
-                UserSubscriptionId: x.UserSubscriptionId,
+                CustomerAccountSubscriptionId: x.CustomerAccountSubscriptionId,
                 PaymentTransactionId: x.PaymentTransactionId,
                 CommissionInvoiceId: x.CommissionInvoiceId,
                 Gateway: x.Gateway,

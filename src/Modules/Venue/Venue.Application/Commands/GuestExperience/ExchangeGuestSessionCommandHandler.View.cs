@@ -23,12 +23,12 @@ public sealed partial class ExchangeGuestSessionCommandHandler
     )
     {
         // Fetch display names and financial summary without leaking internal IDs
-        var partyResult = await _partyReader.GetByIdAsync(
+        var contactResult = await _contactReader.GetByIdAsync(
             tenantId,
-            reservation.CustomerPartyId,
+            reservation.CustomerContactId,
             ct
         );
-        var customerName = partyResult.IsSuccess ? partyResult.Value.DisplayName : null;
+        var customerName = contactResult.IsSuccess ? contactResult.Value.DisplayName : null;
 
         var financialSummary = await GuestFinancialSummaryResolver.ResolveAsync(
             tenantId,

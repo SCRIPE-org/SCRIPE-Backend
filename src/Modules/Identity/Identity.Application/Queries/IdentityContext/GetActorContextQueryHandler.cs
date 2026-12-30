@@ -42,15 +42,15 @@ public sealed class GetActorContextQueryHandler
         }
 
         var response = new ActorContextResponse(
-            AdminId: _idEncryption.Encrypt(_currentUser.Id.Value),
+            UserId: _idEncryption.Encrypt(_currentUser.Id.Value),
             HomeTenantId: _currentUser.ClaimTenantId.HasValue
                 ? _idEncryption.Encrypt(_currentUser.ClaimTenantId.Value)
                 : null,
             EffectiveTenantId: _currentUser.EffectiveTenantId.HasValue
                 ? _idEncryption.Encrypt(_currentUser.EffectiveTenantId.Value)
                 : null,
-            IsSystemProtectedAdmin: _currentUser.IsSystemProtectedAdmin,
-            IsSuperAdmin: _currentUser.IsSuperAdmin,
+            IsSystemProtectedUser: _currentUser.IsSystemProtectedUser,
+            IsSuperUser: _currentUser.IsSuperUser,
             TenantHierarchyPath: _currentUser.TenantHierarchyPath
         );
 

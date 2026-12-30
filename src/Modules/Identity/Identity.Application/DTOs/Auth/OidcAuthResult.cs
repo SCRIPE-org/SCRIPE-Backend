@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Core.Application.Authorization;
 
 namespace Identity.Application.Commands.Auth;
 
@@ -10,7 +11,7 @@ public sealed record OidcAuthResult(
     bool NoLinkedAccount = false,
     IReadOnlyList<OidcWorkspaceDto>? AvailableWorkspaces = null,
     string? Token = null,
-    string? Type = null, // "admin" or "customer_account"
+    string? Type = null, // user or customer_account
     string? AccessToken = null,
     string? RefreshToken = null,
     DateTime? ExpiresAt = null,
@@ -32,7 +33,7 @@ public sealed record OidcAuthResult(
     string? ReturnPath = null,
     Guid? TargetTenantId = null,
     string? TargetTenantCode = null,
-    Guid? ExpectedLinkAdminId = null,
+    Guid? ExpectedLinkUserId = null,
     string? HandoffCode = null,
     string? HandoffState = null,
     bool DeferExternalLinkCommit = false,
@@ -41,17 +42,17 @@ public sealed record OidcAuthResult(
 )
 {
     /// <summary>
-    /// Maps the shared external-admin login outcome (full session or pending second factor) onto an OIDC result.
+    /// Maps the shared external-user login outcome (full session or pending second factor) onto an OIDC result.
     /// </summary>
     public static OidcAuthResult FromExternalLogin(
-        Identity.Application.Abstractions.ExternalAdminLoginOutcome session,
+        Identity.Application.Abstractions.ExternalUserLoginOutcome session,
         string? providerName,
         string? email
     ) =>
         session.Requires2FA
             ? new OidcAuthResult(
                 RequiresWorkspaceSelection: false,
-                Type: "admin",
+                Type: AccountPrincipalTypes.User,
                 ProviderName: providerName,
                 Email: email,
                 Requires2FA: true,
@@ -60,7 +61,7 @@ public sealed record OidcAuthResult(
             )
             : new OidcAuthResult(
                 RequiresWorkspaceSelection: false,
-                Type: "admin",
+                Type: AccountPrincipalTypes.User,
                 AccessToken: session.AccessToken,
                 RefreshToken: session.RefreshToken,
                 ExpiresAt: session.ExpiresAt,

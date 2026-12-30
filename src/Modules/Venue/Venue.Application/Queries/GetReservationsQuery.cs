@@ -13,7 +13,7 @@ public sealed record GetReservationsQuery(
     int Page = 1,
     int PageSize = 20,
     string? ResourceId = null,
-    string? CustomerPartyId = null
+    string? CustomerContactId = null
 ) : IQuery<Result<PagedResult<ReservationListResponse>>>, IRequireFeature
 {
     /// <inheritdoc />

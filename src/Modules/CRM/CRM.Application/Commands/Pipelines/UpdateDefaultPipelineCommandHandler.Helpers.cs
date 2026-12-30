@@ -44,7 +44,7 @@ public sealed partial class UpdateDefaultPipelineCommandHandler
                     LabelAr: s.LabelAr,
                     ProbabilityPercent: s.ProbabilityPercent,
                     RequiredExitFields: requiredExitFields,
-                    RequiresVerifiedParty: s.RequiresVerifiedParty(proposalSortOrder),
+                    RequiresVerifiedContact: s.RequiresVerifiedContact(proposalSortOrder),
                     RowVersion: stageRowVersion,
                     StatusCategory: s.StatusCategory,
                     SlaTargetDays: s.SlaTargetDays,

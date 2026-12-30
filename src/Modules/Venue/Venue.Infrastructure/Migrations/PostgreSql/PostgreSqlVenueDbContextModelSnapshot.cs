@@ -1397,9 +1397,9 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("BookerPartyId")
+                    b.Property<Guid>("BookerContactId")
                         .HasColumnType("uuid")
-                        .HasColumnName("booker_party_id");
+                        .HasColumnName("booker_contact_id");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1409,9 +1409,9 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
-                    b.Property<Guid>("CustomerPartyId")
+                    b.Property<Guid>("CustomerContactId")
                         .HasColumnType("uuid")
-                        .HasColumnName("customer_party_id");
+                        .HasColumnName("customer_contact_id");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1461,9 +1461,9 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
-                    b.Property<Guid>("PayerPartyId")
+                    b.Property<Guid>("PayerContactId")
                         .HasColumnType("uuid")
-                        .HasColumnName("payer_party_id");
+                        .HasColumnName("payer_contact_id");
 
                     b.Property<Guid?>("PriceSnapshotId")
                         .HasColumnType("uuid")
@@ -1513,7 +1513,7 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CustomerPartyId");
+                    b.HasIndex("CustomerContactId");
 
                     b.HasIndex("TenantId");
 

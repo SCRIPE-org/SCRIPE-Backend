@@ -55,7 +55,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
     {
         ["T_SCRIPE_SA"] = (0, "overview", false),
         ["T_SCRIPE_EXEC_LEAD"] = (10, "hub", false),
-        ["T_SCRIPE_IT_SEC"] = (20, "workspace:admin", true),
+        ["T_SCRIPE_IT_SEC"] = (20, "workspace:user", true),
         ["T_SCRIPE_COMPLIANCE_DPO"] = (30, "workspace:compliance", true),
         ["T_SCRIPE_DATA_INT"] = (35, "menu:data-transfer-entities", false),
         ["T_SCRIPE_CRM_MANAGER"] = (40, "workspace:crm", true),
@@ -103,7 +103,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
                 NullLogger.Instance,
                 CancellationToken.None
             );
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 db,
                 hasher,
                 catalogPerms,
@@ -127,12 +127,12 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         }
 
         catalogPerms.Should().HaveCount(615);
-        catalogPerms.Count(p => p.PlatformOnly).Should().Be(69);
+        catalogPerms.Count(p => p.PlatformOnly).Should().Be(71);
 
         var devSeeder = new IdentityDevDataSeeder();
         await devSeeder.SeedDevAsync(sp);
 
-        // Simulate restart: RoleAndAdminSeeder -> IdentityDevDataSeeder repeat execution
+        // Simulate restart: RoleAndUserSeeder -> IdentityDevDataSeeder repeat execution
         await using (var restartScope = sp.CreateAsyncScope())
         {
             var db = restartScope.ServiceProvider.GetRequiredService<IdentityDbContext>();
@@ -144,7 +144,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
                 NullLogger.Instance,
                 CancellationToken.None
             );
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 db,
                 hasher,
                 catalogPerms,
@@ -250,7 +250,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         itSec.Should().NotContain("tenants.cascade_delete");
         itSec.Should().NotContain("tenants.delete");
         itSec.Should().NotContain("tenants.create");
-        itSec.Should().NotContain("admins.impersonate");
+        itSec.Should().NotContain("users.impersonate");
         itSec.Should().NotContain("audit.export");
 
         var venueCoord = CodesFor("T_SCRIPE_VENUE_COORD");
@@ -291,11 +291,11 @@ public sealed class ScripeInternalTenantRbacMatrixTests
             .BeEquivalentTo(
                 new[]
                 {
-                    "admins",
+                    "contacts",
                     "crm.opportunities",
                     "employment-records",
                     "finance.payments",
-                    "parties",
+                    "users",
                 }
             );
 
@@ -345,7 +345,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
                 NullLogger.Instance,
                 CancellationToken.None
             );
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 db,
                 hasher,
                 catalogPerms,
@@ -364,7 +364,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
                 .Roles.IgnoreQueryFilters()
                 .FirstAsync(r =>
                     r.TenantId == scripeId
-                    && r.Code == InternalTenantConstants.ScripeTenantSuperAdminRoleCode
+                    && r.Code == InternalTenantConstants.ScripeTenantSuperUserRoleCode
                 );
             saRoleId = saRole.Id;
 
@@ -433,7 +433,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         await using (var postRestart = sp.CreateAsyncScope())
         {
             var db = postRestart.ServiceProvider.GetRequiredService<IdentityDbContext>();
-            await RoleAndAdminSeeder.SyncAsync(
+            await RoleAndUserSeeder.SyncAsync(
                 db,
                 hasher,
                 catalogPerms,
@@ -488,20 +488,20 @@ public sealed class ScripeInternalTenantRbacMatrixTests
             string WinningLanding
         )> ResolveAsync(string username)
         {
-            var admin = await verifyDb
-                .Admins.IgnoreQueryFilters()
+            var user = await verifyDb
+                .Users.IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstAsync(a => a.TenantId == scripeId && a.Username == username);
 
             var directRoleIds = await verifyDb
-                .AdminRoles.IgnoreQueryFilters()
-                .Where(ar => ar.AdminId == admin.Id && ar.TenantId == scripeId && !ar.IsDeleted)
+                .UserRoles.IgnoreQueryFilters()
+                .Where(ar => ar.UserId == user.Id && ar.TenantId == scripeId && !ar.IsDeleted)
                 .Select(ar => ar.RoleId)
                 .ToListAsync();
 
             var groupIds = await verifyDb
-                .AdminUserGroups.IgnoreQueryFilters()
-                .Where(aug => aug.AdminId == admin.Id && !aug.IsDeleted)
+                .UserGroupMemberships.IgnoreQueryFilters()
+                .Where(aug => aug.UserId == user.Id && !aug.IsDeleted)
                 .Select(aug => aug.UserGroupId)
                 .ToListAsync();
 
@@ -589,10 +589,10 @@ public sealed class ScripeInternalTenantRbacMatrixTests
                 "approvalEvidenceRef",
             ]);
         mr05Fls["crm.opportunities"].Should().HaveCount(4);
-        mr05Fls["admins"].Should().Contain(["phoneNumber", "email", "notes", "lastLoginAt"]);
-        mr05Fls["admins"].Should().HaveCount(4);
-        mr05Fls["parties"].Should().Contain(["linkedAdminId", "linkedUserId"]);
-        mr05Fls["parties"].Should().HaveCount(2);
+        mr05Fls["users"].Should().Contain(["phoneNumber", "email", "notes", "lastLoginAt"]);
+        mr05Fls["users"].Should().HaveCount(4);
+        mr05Fls["contacts"].Should().Contain(["linkedUserId", "linkedCustomerAccountId"]);
+        mr05Fls["contacts"].Should().HaveCount(2);
     }
 
     private static ServiceProvider BuildSeedServiceProvider(string dbName)

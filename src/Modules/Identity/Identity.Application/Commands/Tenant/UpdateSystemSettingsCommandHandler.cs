@@ -44,7 +44,7 @@ public sealed class UpdateSystemSettingsCommandHandler
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
-                "Global system settings cannot be modified while impersonating another administrator."
+                "Global system settings cannot be modified while impersonating another operator."
             );
         }
 
@@ -53,14 +53,14 @@ public sealed class UpdateSystemSettingsCommandHandler
             || _currentUser.ContextTenantId.HasValue
             || _currentUser.EffectiveTenantId.HasValue
             || (
-                !_currentUser.IsSystemProtectedAdmin
+                !_currentUser.IsSystemProtectedUser
                 && !_currentUser.HasPermission("system_settings.update")
             )
         )
         {
             return Error.Forbidden(
-                "SystemSettings.PlatformAdminRequired",
-                "Global system settings can only be updated by platform administrators without a tenant context."
+                "SystemSettings.PlatformUserRequired",
+                "Global system settings can only be updated by platform operators without a tenant context."
             );
         }
 

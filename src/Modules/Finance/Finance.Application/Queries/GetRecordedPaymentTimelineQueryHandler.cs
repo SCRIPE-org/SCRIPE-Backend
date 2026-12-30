@@ -24,7 +24,7 @@ public sealed class GetRecordedPaymentTimelineQueryHandler
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
-    private readonly IPartyReader _parties;
+    private readonly IContactReader _contacts;
     private readonly ILocalizer _l;
     private readonly IPaymentAllocationLineRepository? _allocationLines;
     private readonly IPaymentRefundLineRepository? _refundLines;
@@ -38,7 +38,7 @@ public sealed class GetRecordedPaymentTimelineQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader contacts,
         ILocalizer localizer,
         IPaymentAllocationLineRepository? allocationLines = null,
         IPaymentRefundLineRepository? refundLines = null
@@ -51,7 +51,7 @@ public sealed class GetRecordedPaymentTimelineQueryHandler
         _scope = scope;
         _currentUser = currentUser;
         _ids = ids;
-        _parties = parties;
+        _contacts = contacts;
         _l = localizer;
         _allocationLines = allocationLines;
         _refundLines = refundLines;
@@ -65,7 +65,7 @@ public sealed class GetRecordedPaymentTimelineQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        IPartyReader parties,
+        IContactReader contacts,
         ILocalizer localizer
     )
         : this(
@@ -76,7 +76,7 @@ public sealed class GetRecordedPaymentTimelineQueryHandler
             scope,
             currentUser,
             ids,
-            parties,
+            contacts,
             localizer,
             null,
             null
@@ -131,10 +131,10 @@ public sealed class GetRecordedPaymentTimelineQueryHandler
                     .ToDictionary(g => g.Key, g => g.ToList())
                 : new Dictionary<Guid, List<PaymentRefundLine>>();
 
-        var payerDisplayName = await FinanceQuerySupport.ResolvePartyDisplayNameAsync(
-            _parties,
+        var payerDisplayName = await FinanceQuerySupport.ResolveContactDisplayNameAsync(
+            _contacts,
             tenant.Value,
-            payment.PayerPartyId,
+            payment.PayerContactId,
             ct
         );
 

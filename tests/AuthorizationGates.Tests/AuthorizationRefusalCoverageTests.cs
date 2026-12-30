@@ -81,7 +81,7 @@ public sealed class AuthorizationRefusalCoverageTests
     // drives the handler with an unauthorized caller can tell a working check from a check on the
     // wrong string. That is the surface worth enumerating per member, and it is the surface where
     // the original finding bit: DownloadsController's medias.view gate, the Custom Fields Super
-    // Admin gates, the booking create gates and the tenant cascade-delete gate are all in-code.
+    // User gates, the booking create gates and the tenant cascade-delete gate are all in-code.
 
     /// <summary>
     /// Every type on the surface that turns an authority decision into a refusal. These need a
@@ -92,7 +92,7 @@ public sealed class AuthorizationRefusalCoverageTests
 
     /// <summary>
     /// Every type on the surface that consults the caller's authority but produces no refusal --
-    /// it reads <c>IsSuperAdmin</c> (or similar) to widen or narrow what it returns. There is no
+    /// it reads <c>IsSuperUser</c> (or similar) to widen or narrow what it returns. There is no
     /// refusal to assert, so these are inventoried rather than covered; see
     /// <see cref="ScopeOnlyDecisions"/>.
     /// </summary>
@@ -175,7 +175,7 @@ public sealed class AuthorizationRefusalCoverageTests
             .Should()
             .NotBeEmpty(
                 "the scanner must find the in-code authority gates that are known to exist "
-                    + "(CustomFields' Super Admin gates, DownloadsController's medias.view gate, "
+                    + "(CustomFields' Super User gates, DownloadsController's medias.view gate, "
                     + "ResourceSchedulingBooking's create gates, Identity's tenant cascade-delete gate)"
             );
         covered
@@ -370,12 +370,12 @@ public sealed class AuthorizationRefusalCoverageTests
         ] = "Cross-tenant ownership gate via IPermissionChecker.CanAccessTenantAsync, untested.",
 
         [typeof(Identity.Application.Commands.Menu.ToggleWorkspacePinCommandHandler)] =
-            "Refuses a non-Super-Admin pinning a workspace outside its own set. Its suite exists "
+            "Refuses a non-Super-User pinning a workspace outside its own set. Its suite exists "
             + "and asserts no refusal.",
 
         [typeof(Identity.Application.Queries.Tenant.GetTenantHierarchyQueryHandler)] =
             "Restricts the visible hierarchy to the caller's own subtree unless it is the system "
-            + "protected admin, and refuses otherwise. Untested.",
+            + "protected user, and refuses otherwise. Untested.",
 
         [typeof(CatalogPricing.Application.Commands.CalculatePriceQuoteCommandHandler)] =
             "HasPermission check in handler, awaiting dedicated refusal test in CatalogPricing suite.",
@@ -398,41 +398,41 @@ public sealed class AuthorizationRefusalCoverageTests
             "HasPermission check in handler, awaiting dedicated refusal test in CatalogPricing suite.",
 
         [typeof(CustomFields.Application.Commands.StartClusterRewrapMigrationCommandHandler)] =
-            "Platform super admin only rewrap migration command.",
+            "Platform super user only rewrap migration command.",
 
         // ── Academy handlers (upstream origin/development) awaiting per-handler refusal tests ──
         [typeof(Academy.Application.Commands.ArchiveTrainingGroupCommandHandler)] =
-            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+            "IsSystemProtectedUser/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
         [typeof(Academy.Application.Commands.AssignGroupCoachCommandHandler)] =
-            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+            "IsSystemProtectedUser/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
         [typeof(Academy.Application.Commands.CreateTrainingGroupCommandHandler)] =
-            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+            "IsSystemProtectedUser/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
         [typeof(Academy.Application.Commands.DecideTrialCommandHandler)] =
-            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+            "IsSystemProtectedUser/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
         [typeof(Academy.Application.Commands.HandoffEnrollmentToFinanceCommandHandler)] =
-            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+            "IsSystemProtectedUser/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
         [typeof(Academy.Application.Commands.RemoveAthleteFromGroupCommandHandler)] =
-            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+            "IsSystemProtectedUser/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
         [typeof(Academy.Application.Commands.RemoveGroupCoachCommandHandler)] =
-            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+            "IsSystemProtectedUser/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
         [typeof(Academy.Application.Commands.RequestTrialCommandHandler)] =
-            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+            "IsSystemProtectedUser/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
         [typeof(Academy.Application.Commands.SubmitTrialEvaluationCommandHandler)] =
-            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+            "IsSystemProtectedUser/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
         [typeof(Academy.Application.Commands.UpdateTrainingGroupCommandHandler)] =
-            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+            "IsSystemProtectedUser/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
         [typeof(Academy.Application.Commands.WithdrawEnrollmentCommandHandler)] =
-            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+            "IsSystemProtectedUser/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
         [typeof(Academy.Application.Queries.GetAthleteByIdQueryHandler)] =
             "HasPermission/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
         [typeof(Academy.Application.Queries.GetAvailableCoachesQueryHandler)] =
-            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+            "IsSystemProtectedUser/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
         [typeof(Academy.Application.Queries.GetEnrollmentByIdQueryHandler)] =
-            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+            "IsSystemProtectedUser/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
         [typeof(Academy.Application.Queries.GetTrainingGroupByIdQueryHandler)] =
-            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+            "IsSystemProtectedUser/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
         [typeof(Academy.Application.Queries.GetTrialByIdQueryHandler)] =
-            "IsSystemProtectedAdmin/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
+            "IsSystemProtectedUser/branch scope check in handler, awaiting dedicated refusal test in Academy.Application.Tests.",
     };
 
     /// <summary>
@@ -456,32 +456,32 @@ public sealed class AuthorizationRefusalCoverageTests
     /// </summary>
     private static readonly Dictionary<Type, string> RefusalCoveredInAModuleTestProject = new()
     {
-        // The Super-Admin-gated Custom Fields ops commands. Each rewrites stored data across every
+        // The Super-User-gated Custom Fields ops commands. Each rewrites stored data across every
         // tenant, and each has a real denial test in the module's own suite.
         [typeof(CustomFields.Application.Commands.BackfillEntityFieldValuesCommandHandler)] =
-            "tests/CustomFields.Application.Tests/Commands/BackfillEntityFieldValuesCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperAdmin",
+            "tests/CustomFields.Application.Tests/Commands/BackfillEntityFieldValuesCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperUser",
         [typeof(CustomFields.Application.Commands.BackfillFieldDefinitionsCommandHandler)] =
-            "tests/CustomFields.Application.Tests/Commands/BackfillFieldDefinitionsCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperAdmin",
+            "tests/CustomFields.Application.Tests/Commands/BackfillFieldDefinitionsCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperUser",
         [typeof(CustomFields.Application.Commands.BackfillFieldGroupStableKeysCommandHandler)] =
-            "tests/CustomFields.Application.Tests/Commands/BackfillFieldGroupStableKeysCommandHandlerTests.cs::ANonSuperAdmin_ShouldBeRefused",
+            "tests/CustomFields.Application.Tests/Commands/BackfillFieldGroupStableKeysCommandHandlerTests.cs::ANonSuperUser_ShouldBeRefused",
         [typeof(CustomFields.Application.Commands.MoveDateValuesToDateOnlyCommandHandler)] =
-            "tests/CustomFields.Application.Tests/Commands/MoveDateValuesToDateOnlyCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperAdmin",
+            "tests/CustomFields.Application.Tests/Commands/MoveDateValuesToDateOnlyCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperUser",
         [typeof(CustomFields.Application.Commands.RepairFieldDefinitionTwinsCommandHandler)] =
-            "tests/CustomFields.Application.Tests/Commands/RepairFieldDefinitionTwinsCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperAdmin",
+            "tests/CustomFields.Application.Tests/Commands/RepairFieldDefinitionTwinsCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperUser",
         [
             typeof(CustomFields.Application.Commands.SweepOrphanedFieldDefinitionTwinsCommandHandler)
         ] =
-            "tests/CustomFields.Application.Tests/Commands/SweepOrphanedFieldDefinitionTwinsCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperAdmin",
+            "tests/CustomFields.Application.Tests/Commands/SweepOrphanedFieldDefinitionTwinsCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperUser",
         [typeof(CustomFields.Application.Queries.ReconcileEntityFieldValuesQueryHandler)] =
-            "tests/CustomFields.Application.Tests/Queries/ReconcileEntityFieldValuesQueryHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperAdmin",
+            "tests/CustomFields.Application.Tests/Queries/ReconcileEntityFieldValuesQueryHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNotSuperUser",
 
         // Platform-versus-tenant ownership of a field or group definition.
         [typeof(CustomFields.Application.Commands.CreateFieldGroupCommandHandler)] =
-            "tests/CustomFields.Application.Tests/Commands/CreateFieldGroupCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNonSuperAdminRequestsGlobal",
+            "tests/CustomFields.Application.Tests/Commands/CreateFieldGroupCommandHandlerTests.cs::Handle_ShouldReturnForbidden_WhenNonSuperUserRequestsGlobal",
         [typeof(CustomFields.Application.OptionSets.CreateOptionSetCommandHandler)] =
-            "tests/CustomFields.Application.Tests/OptionSets/CreateOptionSetCommandHandlerTests.cs::Handle_RefusesGlobal_WhenTheCallerIsNotASuperAdmin",
+            "tests/CustomFields.Application.Tests/OptionSets/CreateOptionSetCommandHandlerTests.cs::Handle_RefusesGlobal_WhenTheCallerIsNotASuperUser",
         [typeof(CustomFields.Application.Queries.GetFieldHistoryQueryHandler)] =
-            "tests/CustomFields.Application.Tests/History/GetFieldHistoryQueryHandlerTests.cs::Handle_ShouldForbidAPlatformOwnedFieldForATenantAdmin",
+            "tests/CustomFields.Application.Tests/History/GetFieldHistoryQueryHandlerTests.cs::Handle_ShouldForbidAPlatformOwnedFieldForATenantUser",
 
         // The definition-permission gates. Both denial tests were added by mutation testing after
         // deleting the guard survived the suite -- the exact failure mode this gate generalizes.
@@ -533,9 +533,9 @@ public sealed class AuthorizationRefusalCoverageTests
         ] =
             "tests/Identity.Application.Tests/Account/AccountAndOverviewPreferencesTests.cs::VenueScopeModeHandlers_RequireSecurityPolicyPermission_BlockImpersonation_AndAudit",
 
-        // PartyKernel backfill search terms platform operator refusal.
-        [typeof(PartyKernel.Application.Commands.BackfillPartyLookupSearchTermsCommandHandler)] =
-            "tests/PartyKernel.Application.Tests/Commands/BackfillPartyLookupSearchTermsCommandHandlerTests.cs::Backfill_requires_platform_operator",
+        // Contacts backfill search terms platform operator refusal.
+        [typeof(Contacts.Application.Commands.BackfillContactLookupSearchTermsCommandHandler)] =
+            "tests/Contacts.Application.Tests/Commands/BackfillContactLookupSearchTermsCommandHandlerTests.cs::Backfill_requires_platform_operator",
 
         // CRM PBAC denials. These point either to a dedicated refusal test or to a direct
         // no-permission handler assertion in the shared CRM hardening suite.
@@ -555,7 +555,7 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/CRM.Application.Tests/CrmSecurityAndWorkflowHardeningTests.cs::AssignLeadOwner_RejectsRawGuidMissingPermForeignLeadAndCrossTenantOwner_AndHydratesOwnerDisplayNameOnSuccess",
         [typeof(CRM.Application.Commands.Leads.CreateLeadCommandHandler)] =
             "tests/CRM.Application.Tests/CrmSecurityAndWorkflowHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
-        [typeof(CRM.Application.Commands.Leads.LinkPartyToLeadCommandHandler)] =
+        [typeof(CRM.Application.Commands.Leads.LinkContactToLeadCommandHandler)] =
             "tests/CRM.Application.Tests/CrmSecurityAndWorkflowHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
         [typeof(CRM.Application.Commands.Leads.QualifyLeadCommandHandler)] =
             "tests/CRM.Application.Tests/CrmSecurityAndWorkflowHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
@@ -567,7 +567,7 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/CRM.Application.Tests/CrmSecurityAndWorkflowHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
         [typeof(CRM.Application.Queries.Accounts.GetAccountsQueryHandler)] =
             "tests/CRM.Application.Tests/CrmSecurityAndWorkflowHardeningTests.cs::CoreCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
-        [typeof(CRM.Application.Queries.Accounts.LookupCandidatePartiesQueryHandler)] =
+        [typeof(CRM.Application.Queries.Accounts.LookupCandidateContactsQueryHandler)] =
             "tests/CRM.Application.Tests/CrmSecurityAndWorkflowHardeningTests.cs::RemainingCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
         [typeof(CRM.Application.Queries.Activities.GetSalesActivitiesQueryHandler)] =
             "tests/CRM.Application.Tests/CrmSecurityAndWorkflowHardeningTests.cs::CoreCrmHandlers_EnforceMissingPbacPermissions_WithForbidden",
@@ -594,13 +594,13 @@ public sealed class AuthorizationRefusalCoverageTests
 
         // Newly covered refusal handlers across CRM, Communication/Core, Venue, and Identity:
         [typeof(CRM.Application.Commands.Pipelines.UpdateDefaultPipelineCommandHandler)] =
-            "tests/CRM.Application.Tests/CrmDefaultPipelineAdministrationTests.cs::UpdateDefaultPipeline_WithoutManagePermission_ShouldReturnForbidden",
+            "tests/CRM.Application.Tests/CrmDefaultPipelineManagementTests.cs::UpdateDefaultPipeline_WithoutManagePermission_ShouldReturnForbidden",
         [typeof(CRM.Application.Queries.Pipelines.GetDefaultPipelineQueryHandler)] =
-            "tests/CRM.Application.Tests/CrmDefaultPipelineAdministrationTests.cs::GetDefaultPipeline_WithoutReadPermission_ShouldReturnForbidden",
+            "tests/CRM.Application.Tests/CrmDefaultPipelineManagementTests.cs::GetDefaultPipeline_WithoutReadPermission_ShouldReturnForbidden",
         [typeof(Core.Application.Features.Notification.Commands.SendNotificationCommandHandler)] =
             "tests/Communication.Application.Tests/SendNotificationCommandHandlerTests.cs::Handle_RejectsExplicitTenant_ForTenantlessNonProtectedCallerWithoutTenantAccess",
-        [typeof(Identity.Application.Commands.Admin.TransferAdminCommandHandler)] =
-            "tests/Identity.Application.Tests/TransferAdminTenantAccessTests.cs::Transfer_DeniesTargetTenantOutsideCallerScopeBeforeLoadingTenantOrRole",
+        [typeof(Identity.Application.Commands.User.TransferUserCommandHandler)] =
+            "tests/Identity.Application.Tests/TransferUserTenantAccessTests.cs::Transfer_DeniesTargetTenantOutsideCallerScopeBeforeLoadingTenantOrRole",
         [typeof(Identity.Application.Commands.Role.AssignPermissionsToRoleCommandHandler)] =
             "tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::AssignPermissions_DeniesSystemRoleBeforePermissionMutation",
         [typeof(Identity.Application.Commands.Tenant.CreateTenantCommandHandler)] =
@@ -675,6 +675,26 @@ public sealed class AuthorizationRefusalCoverageTests
             "tests/Academy.Application.Tests/Enrollments/EnrollmentAndTrialTests.cs::GetTrials_WhenCallerCannotAccessBranch_ReturnsForbidden",
         [typeof(Academy.Application.Queries.SearchGuardiansQueryHandler)] =
             "tests/Academy.Application.Tests/Security/AcademyBranchAndFlsHardeningTests.cs::GetAthletes_And_SearchGuardians_EnforceBranchScope_PreventBlindOraclePhoneSearch_AndRedactPii",
+
+        // ── Marketplace platform-only and tenant-isolation handlers ──
+        [typeof(Marketplace.Application.Commands.ApproveSubmissionCommandHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::PlatformOnlyVerificationAndSubmissionReview_RejectTenantUsers_AndAllowPlatformUser",
+        [typeof(Marketplace.Application.Commands.CreateAppCategoryCommandHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::GlobalCategoryMutations_RejectTenantUsers_AndAllowPlatformUser",
+        [typeof(Marketplace.Application.Commands.DeleteAppCategoryCommandHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::GlobalCategoryMutations_RejectTenantUsers_AndAllowPlatformUser",
+        [typeof(Marketplace.Application.Commands.RejectSubmissionCommandHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::PlatformOnlyVerificationAndSubmissionReview_RejectTenantUsers_AndAllowPlatformUser",
+        [typeof(Marketplace.Application.Commands.RequestRevisionsCommandHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::PlatformOnlyVerificationAndSubmissionReview_RejectTenantUsers_AndAllowPlatformUser",
+        [typeof(Marketplace.Application.Commands.UpdateAppCategoryCommandHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::GlobalCategoryMutations_RejectTenantUsers_AndAllowPlatformUser",
+        [typeof(Marketplace.Application.Commands.VerifyDeveloperCommandHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::PlatformOnlyVerificationAndSubmissionReview_RejectTenantUsers_AndAllowPlatformUser",
+        [typeof(Marketplace.Application.Queries.GetAppSubmissionsQueryHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::GetAppSubmissions_AndById_EnforceOwningDeveloperTenantIsolation",
+        [typeof(Marketplace.Application.Queries.GetDeveloperProfilesQueryHandler)] =
+            "tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::GetDeveloperProfiles_ScopesToCallerTenant_AndRejectsTenantlessNonUser",
     };
 
     /// <summary>
@@ -685,28 +705,28 @@ public sealed class AuthorizationRefusalCoverageTests
     /// </summary>
     private static readonly Dictionary<Type, string> ScopeOnlyDecisions = new()
     {
-        // ── "Platform admin sees all tenants, tenant admin sees its own" ────────
+        // ── "Platform user sees all tenants, tenant user sees its own" ────────
         [typeof(API.Controllers.ComplianceDashboardController)] =
-            "IsSuperAdmin picks null (all tenants) or the caller's tenant as the query filter.",
+            "IsSuperUser picks null (all tenants) or the caller's tenant as the query filter.",
         [typeof(API.Controllers.ComplianceReportsController)] =
-            "IsSuperAdmin picks null (all tenants) or the caller's tenant as the query filter.",
+            "IsSuperUser picks null (all tenants) or the caller's tenant as the query filter.",
         [typeof(CustomFields.Application.Queries.GetFieldUsageQueryHandler)] =
-            "IsSuperAdmin decides whether platform-owned fields appear in the usage report.",
+            "IsSuperUser decides whether platform-owned fields appear in the usage report.",
         [typeof(CustomFields.Application.Queries.GetTenantEncryptionStatusQueryHandler)] =
-            "IsSuperAdmin determines whether Platform Master Keyring status is returned when tenant context is null.",
+            "IsSuperUser determines whether Platform Master Keyring status is returned when tenant context is null.",
         [typeof(CustomFields.Application.Commands.CreateFieldVisibilityRuleCommandHandler)] =
-            "IsSystemProtectedAdmin and IsSuperAdmin check only whether a null-tenant caller owns "
+            "IsSystemProtectedUser and IsSuperUser check only whether a null-tenant caller owns "
             + "the target FieldDefinition twin under platform RLS scope before advancing its concurrency "
             + "stamp; tenant callers creating rules on global fields skip the platform twin write.",
         [typeof(CustomFields.Application.Commands.ImportSchemaBundleCommandHandler)] =
-            "IsSuperAdmin decides whether a Global field group, or a Global field within it, may be "
-            + "created from the imported bundle. Covered by "
+            "Schema portability currently rejects every import before evaluating IsSuperUser. "
+            + "The containment response is covered by "
             + "tests/CustomFields.Application.Tests/Commands/ImportSchemaBundleCommandHandlerTests.cs"
-            + "::Handle_ShouldFailTheGroup_WhenItRequestsGlobal_AndTheCallerIsNotSuperAdmin.",
+            + "::Handle_ShouldReturnStableConflictBeforeInspectingAValidBundle.",
         [typeof(Entitlements.Application.Queries.Editions.GetEditions.GetEditionsQueryHandler)] =
-            "IsSystemProtectedAdmin decides whether unpublished editions are listed.",
+            "IsSystemProtectedUser decides whether unpublished editions are listed.",
         [typeof(Identity.Application.Commands.TenantDomain.UpdateTenantDomainCommandHandler)] =
-            "IsSystemProtectedAdmin allows a platform caller with no tenant claim to update domain configuration.",
+            "IsSystemProtectedUser allows a platform caller with no tenant claim to update domain configuration.",
 
         // ── HRMS contracting operations: HasPermission toggles sensitive field redaction (non-refusing) ──
         [typeof(Hrms.Application.Commands.DailyWages.ApproveDailyWageEntryCommandHandler)] =
@@ -723,6 +743,10 @@ public sealed class AuthorizationRefusalCoverageTests
             "HasPermission toggles redaction of salary and settlement figures in the returned DTO.",
         [typeof(Hrms.Application.Commands.EndOfService.UpdateEndOfServiceClearanceCommandHandler)] =
             "HasPermission toggles redaction of salary and settlement figures in the returned DTO.",
+        [typeof(Hrms.Application.Commands.Payroll.GenerateDraftPayrollRunCommandHandler)] =
+            "IsSuperUser/HasPermission toggles redaction of sensitive payroll totals in the returned DTO.",
+        [typeof(Hrms.Application.Commands.Payroll.RecalculateDraftPayrollRunCommandHandler)] =
+            "IsSuperUser/HasPermission toggles redaction of sensitive payroll totals in the returned DTO.",
         [typeof(Hrms.Application.Commands.ProjectCosts.FinalizeProjectLabourCostBatchCommandHandler)] =
             "HasPermission toggles redaction of wage and allocated cost amounts in the returned DTO.",
         [typeof(Hrms.Application.Queries.BankFiles.GetPayrollBankPaymentBatchByIdQueryHandler)] =
@@ -754,15 +778,15 @@ public sealed class AuthorizationRefusalCoverageTests
 
         // ── Menu and navigation projection ──────────────────────────────────────
         [typeof(Identity.Application.Queries.Menu.GetAuthorizedNavigationQueryHandler)] =
-            "IsSuperAdmin decides which menu items are projected for the caller.",
+            "IsSuperUser decides which menu items are projected for the caller.",
         [typeof(Identity.Application.Queries.Menu.GetAuthorizedRoutesQueryHandler)] =
-            "IsSuperAdmin decides which routes are projected for the caller.",
+            "IsSuperUser decides which routes are projected for the caller.",
         [typeof(Identity.Application.Queries.Menu.GetAuthorizedWorkspacesQueryHandler)] =
-            "IsSuperAdmin decides which workspaces are projected for the caller.",
+            "IsSuperUser decides which workspaces are projected for the caller.",
         [typeof(Identity.Application.Queries.Menu.GetLandingTargetsQueryHandler)] =
-            "IsSystemProtectedAdmin restricts platform_role landing target projection for tenant-bound callers.",
+            "IsSystemProtectedUser restricts platform_role landing target projection for tenant-bound callers.",
         [typeof(Identity.Application.Queries.IdentityContext.GetActorContextQueryHandler)] =
-            "Reports the caller's own IsSuperAdmin/IsSystemProtectedAdmin back to it as context.",
+            "Reports the caller's own IsSuperUser/IsSystemProtectedUser back to it as context.",
 
         // ── Filtering by reachable tenant ───────────────────────────────────────
         [
@@ -780,153 +804,153 @@ public sealed class AuthorizationRefusalCoverageTests
             typeof(Identity.Application.Queries.Tenant.GetAvailablePermissionsForTenantCreationQueryHandler)
         ] = "CanAccessTenant filters the offered permission list to reachable tenants.",
 
-        // ── Role and admin movement ─────────────────────────────────────────────
+        // ── Role and user movement ─────────────────────────────────────────────
         [typeof(Identity.Application.Commands.Role.CloneRoleCommandHandler)] =
-            "IsSystemProtectedAdmin decides whether a system role may be cloned across tenants.",
+            "IsSystemProtectedUser decides whether a system role may be cloned across tenants.",
 
         // ── Refusals the scanner cannot see: NotFound, not Forbidden ────────────
         [typeof(CustomFields.Application.Commands.UpdateFieldVisibilityRuleCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context "
             + "caller editing a platform-owned rule. Covered by "
             + "tests/CustomFields.Application.Tests/Commands/FieldVisibilityRuleCrudTests.cs"
-            + "::Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [typeof(CustomFields.Application.Commands.DeleteFieldVisibilityRuleCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context "
             + "caller deleting a platform-owned rule. Covered by "
             + "tests/CustomFields.Application.Tests/Commands/FieldVisibilityRuleCrudTests.cs"
-            + "::Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
 
         // ── The 2026-08-27 null-tenant ownership-guard fix, NotFound-surface handlers ────────
-        [typeof(Identity.Application.Commands.Admin.RemoveRoleFromAdminCommandHandler)] =
-            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
-            + "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs"
-            + "::RemoveRoleFromAdmin_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
-        [typeof(Identity.Application.Commands.Admin.TransferProtectionCommandHandler)] =
-            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
-            + "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs"
+        [typeof(Identity.Application.Commands.User.RemoveRoleFromUserCommandHandler)] =
+            "IsSystemProtectedUser gates a real refusal (NotFound, not Forbidden) for a platform-context "
+            + "caller. Covered by tests/AuthorizationGates.Tests/IdentityUserAndTenantDomainOwnershipRefusalTests.cs"
+            + "::RemoveRoleFromUser_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
+        [typeof(Identity.Application.Commands.User.TransferProtectionCommandHandler)] =
+            "IsSystemProtectedUser gates a real refusal (NotFound, not Forbidden) for a platform-context "
+            + "caller. Covered by tests/AuthorizationGates.Tests/IdentityUserAndTenantDomainOwnershipRefusalTests.cs"
             + "::TransferProtection_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
         [typeof(Identity.Application.Queries.TenantDomain.GetTenantDomainsQueryHandler)] =
-            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
-            + "caller. Covered by tests/AuthorizationGates.Tests/IdentityAdminAndTenantDomainOwnershipRefusalTests.cs"
+            "IsSystemProtectedUser gates a real refusal (NotFound, not Forbidden) for a platform-context "
+            + "caller. Covered by tests/AuthorizationGates.Tests/IdentityUserAndTenantDomainOwnershipRefusalTests.cs"
             + "::GetTenantDomains_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtected.",
 
         [typeof(Compliance.Application.Queries.Dsr.GetDsrByIdQueryHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/ComplianceAndEntitlementsOwnershipRefusalTests.cs"
-            + "::GetDsrById_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::GetDsrById_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [
             typeof(Entitlements.Application.Commands.Commissions.RetryCommissionInvoiceCharge.RetryCommissionInvoiceChargeCommandHandler)
         ] =
-            "IsSystemProtectedAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context "
+            "IsSystemProtectedUser gates a real refusal (NotFound, not Forbidden) for a platform-context "
             + "caller. Covered by tests/AuthorizationGates.Tests/ComplianceAndEntitlementsOwnershipRefusalTests.cs"
-            + "::RetryCommissionInvoiceCharge_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtectedAdmin.",
+            + "::RetryCommissionInvoiceCharge_ShouldReturnNotFound_WhenCallerHasNoTenantClaimAndIsNotSystemProtectedUser.",
 
         [typeof(CustomFields.Application.Commands.DeleteFieldGroupCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
-            + "::DeleteFieldGroup_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::DeleteFieldGroup_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [typeof(CustomFields.Application.Commands.ReorderFieldGroupsCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
-            + "::ReorderFieldGroups_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::ReorderFieldGroups_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [typeof(CustomFields.Application.Commands.UpdateFieldGroupCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
-            + "::UpdateFieldGroup_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::UpdateFieldGroup_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [typeof(CustomFields.Application.FieldVersions.GetFieldVersionsQueryHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
-            + "::GetFieldVersions_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::GetFieldVersions_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [typeof(CustomFields.Application.OptionSets.CreateOptionSetVersionCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
-            + "::CreateOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::CreateOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [typeof(CustomFields.Application.OptionSets.DeleteOptionSetCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
-            + "::DeleteOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::DeleteOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [typeof(CustomFields.Application.OptionSets.GetOptionSetByIdQueryHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
-            + "::GetOptionSetById_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::GetOptionSetById_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [typeof(CustomFields.Application.OptionSets.GetOptionSetVersionQueryHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
-            + "::GetOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::GetOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [typeof(CustomFields.Application.OptionSets.PublishOptionSetVersionCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
-            + "::PublishOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::PublishOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [typeof(CustomFields.Application.OptionSets.UnbindOptionSetCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
-            + "::UnbindOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::UnbindOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [typeof(CustomFields.Application.OptionSets.UpdateOptionSetCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
-            + "::UpdateOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::UpdateOptionSet_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [typeof(CustomFields.Application.OptionSets.UpdateOptionSetVersionCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CustomFieldsOwnershipRefusalTests.cs"
-            + "::UpdateOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::UpdateOptionSetVersion_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
 
         [
             typeof(Communication.Application.Commands.Templates.ArchiveMessageTemplateCommandHandler)
         ] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs"
-            + "::ArchiveMessageTemplate_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::ArchiveMessageTemplate_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [
             typeof(Communication.Application.Commands.Templates.PublishMessageTemplateCommandHandler)
         ] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs"
-            + "::PublishMessageTemplate_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::PublishMessageTemplate_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [typeof(WorkManagement.Application.Commands.DeleteWorkItemCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs"
-            + "::DeleteWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::DeleteWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [typeof(WorkManagement.Application.Commands.UpdateWorkItemCommandHandler)] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/AuthorizationGates.Tests/CommunicationAndWorkManagementOwnershipRefusalTests.cs"
-            + "::UpdateWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::UpdateWorkItem_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
 
         [
             typeof(Core.Application.Features.MessageTemplates.Commands.UpdateMessageTemplateCommandHandler)
         ] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs"
-            + "::Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [
             typeof(Core.Application.Features.MessageTemplates.Commands.DeleteMessageTemplateCommandHandler)
         ] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs"
-            + "::Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [
             typeof(Core.Application.Features.MessageTemplates.Commands.ResetMessageTemplateDesignCommandHandler)
         ] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs"
-            + "::ResetDesign_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+            + "::ResetDesign_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser.",
         [
             typeof(Core.Application.Features.MessageTemplates.Commands.CloneMessageTemplateCommandHandler)
         ] =
-            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            "IsSuperUser gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/Communication.Application.Tests/MessageTemplateCloneAndLifecycleOwnershipTests.cs"
-            + "::Handle_BlocksClone_WhenNullTenantCallerIsNotSuperAdmin.",
+            + "::Handle_BlocksClone_WhenNullTenantCallerIsNotSuperUser.",
 
         [typeof(CustomFields.Application.Commands.StartTenantRewrapMigrationCommandHandler)] =
-            "IsSuperAdmin decides whether cross-tenant migration is allowed without error.",
+            "IsSuperUser decides whether cross-tenant migration is allowed without error.",
 
         [typeof(Venue.Application.Queries.VenueAttentionQueryHandler)] =
             "HasPermission checks scope and filters attention signals for the caller.",
 
-        [typeof(PartyKernel.Application.Queries.GetPartiesQueryHandler)] =
+        [typeof(Contacts.Application.Queries.GetContactsQueryHandler)] =
             "HasPermission decides whether people, organizations, contact points, and roles sub-entities are projected.",
 
         [typeof(Hrms.Application.Queries.GetExpiringContractsQueryHandler)] =
-            "IsSuperAdmin/HasPermission decides only whether contract BaseSalary is included or nulled on tenant-scoped expiring contracts.",
+            "IsSuperUser/HasPermission decides only whether contract BaseSalary is included or nulled on tenant-scoped expiring contracts.",
 
         [typeof(Hrms.Application.Queries.Overview.GetHrmsOverviewQueryHandler)] =
             "HasPermission decides only whether compensation summary figures are returned or redacted in the tenant-scoped HRMS overview.",
@@ -935,13 +959,13 @@ public sealed class AuthorizationRefusalCoverageTests
             "HasPermission decides only whether gross/net totals are returned or redacted in the tenant-scoped payroll run list.",
 
         [typeof(Academy.Application.Commands.AddAthleteSportParticipationCommandHandler)] =
-            "HasPermission/IsSystemProtectedAdmin scopes sport participation updates with cross-tenant and branch refusal verified in AcademyBranchAndFlsHardeningTests.",
+            "HasPermission/IsSystemProtectedUser scopes sport participation updates with cross-tenant and branch refusal verified in AcademyBranchAndFlsHardeningTests.",
 
         [typeof(Academy.Application.Commands.RotateAthleteQrCommandHandler)] =
-            "HasPermission/IsSystemProtectedAdmin scopes athlete QR rotation with branch isolation verified in AcademyBranchAndFlsHardeningTests.",
+            "HasPermission/IsSystemProtectedUser scopes athlete QR rotation with branch isolation verified in AcademyBranchAndFlsHardeningTests.",
 
         [typeof(Academy.Application.Queries.GetAthleteQrQueryHandler)] =
-            "HasPermission/IsSystemProtectedAdmin scopes athlete QR retrieval with branch isolation verified in AcademyBranchAndFlsHardeningTests.",
+            "HasPermission/IsSystemProtectedUser scopes athlete QR retrieval with branch isolation verified in AcademyBranchAndFlsHardeningTests.",
 
         // ── Identity Role, Tenant, and UserGroup NotFound-surface and scope-only handlers ──
         [typeof(Identity.Application.Commands.Role.CreateRoleCommandHandler)] =
@@ -968,20 +992,20 @@ public sealed class AuthorizationRefusalCoverageTests
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized user group update.",
         [typeof(Identity.Application.Queries.Role.GetCurrentTenantRolesQueryHandler)] =
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized tenant role list. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::CurrentTenantRoleList_DeniesTenantlessNonProtectedCallerFromPlatformRoles.",
-        [typeof(Identity.Application.Queries.Role.GetRoleAdminCountQueryHandler)] =
-            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized role admin count. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::RoleAdminCount_DeniesCallerOutsideTargetTenantBeforeCounting.",
+        [typeof(Identity.Application.Queries.Role.GetRoleUserCountQueryHandler)] =
+            "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized role user count. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::RoleUserCount_DeniesCallerOutsideTargetTenantBeforeCounting.",
         [typeof(Identity.Application.Queries.Role.GetRoleByIdQueryHandler)] =
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized role lookup. Covered by tests/Identity.Application.Tests/RoleTenantAuthorizationTests.cs::RoleDetails_DeniesCallerOutsideTargetTenant.",
         [typeof(Identity.Application.Queries.Role.GetRolePermissionsQueryHandler)] =
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized role permissions lookup.",
         [typeof(Identity.Application.Queries.Role.GetRoleWorkspaceEntriesQueryHandler)] =
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized role workspace entry lookup. Covered by tests/AuthorizationGates.Tests/IdentityWorkspaceEntryRefusalTests.cs::GetRoleWorkspaceEntries_CrossTenantOrPlatform_ReturnsNotFound.",
-        [typeof(Identity.Application.Queries.Tenant.GetTenantAdminsQueryHandler)] =
-            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant admins list. Covered by tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::GetTenantAdmins_RejectsTenantlessCallerEvenWhenPermissionScopeIsUnrestricted.",
+        [typeof(Identity.Application.Queries.Tenant.GetTenantUsersQueryHandler)] =
+            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant users list. Covered by tests/Identity.Application.Tests/Queries/Tenant/TenantDrilldownTenantAccessTests.cs::GetTenantUsers_RejectsTenantlessCallerEvenWhenPermissionScopeIsUnrestricted.",
         [typeof(Identity.Application.Queries.Tenant.GetTenantByIdQueryHandler)] =
             "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant detail lookup.",
         [typeof(Identity.Application.Queries.Tenant.GetTenantChildrenQueryHandler)] =
-            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant children lookup. Covered by tests/Identity.Application.Tests/Queries/Tenant/GetTenantChildrenScopeAuthorizationTests.cs::Handle_RejectsTenantlessNonProtectedAdminEvenWithUnrestrictedPermissionScope.",
+            "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant children lookup. Covered by tests/Identity.Application.Tests/Queries/Tenant/GetTenantChildrenScopeAuthorizationTests.cs::Handle_RejectsTenantlessNonProtectedUserEvenWithUnrestrictedPermissionScope.",
         [typeof(Identity.Application.Queries.Tenant.GetTenantDescendantCountQueryHandler)] =
             "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant descendant count.",
         [typeof(Identity.Application.Queries.Tenant.GetTenantPermissionsGroupedQueryHandler)] =
@@ -999,11 +1023,15 @@ public sealed class AuthorizationRefusalCoverageTests
         [typeof(Identity.Application.Queries.UserGroup.GetUserGroupsByTenantQueryHandler)] =
             "CanAccessTenant and HasPermission gate a real refusal (NotFound, not Forbidden) for unauthorized tenant user groups lookup.",
         [typeof(Identity.Application.Commands.IdentityContext.GrantScopedAccessCommandHandler)] =
-            "AccountScopePolicyHelper.IsSystemProtectedAdmin and RecordScope escalation validation gate self-grant, AllTenants, PlatformOnly, and non-protected tenant_wide/hierarchy/delegation overrides. Covered by tests/AuthorizationGates.Tests/IdentityAuthorizationRefusalTests.cs::GrantScopedAccess_ShouldRefuse_WhenNonProtectedCallerGrantsSelfOrAllTenants.",
+            "AccountScopePolicyHelper.IsSystemProtectedUser and RecordScope escalation validation gate self-grant, AllTenants, PlatformOnly, and non-protected tenant_wide/hierarchy/delegation overrides. Covered by tests/AuthorizationGates.Tests/IdentityAuthorizationRefusalTests.cs::GrantScopedAccess_ShouldRefuse_WhenNonProtectedCallerGrantsSelfOrAllTenants.",
 
         // ── OrganizationCore TeamMembership NotFound-surface query ────────────────
         [typeof(OrganizationCore.Application.Queries.GetTeamMembersQueryHandler)] =
             "HasPermissionForTenant gates a real refusal (NotFound, not Forbidden) for unauthorized or cross-tenant team membership lookup. Covered by tests/AuthorizationGates.Tests/OrganizationCoreOwnershipRefusalTests.cs::GetTeamMembers_ShouldReturnNotFound_WhenCallerLacksTeamsViewForTeamTenant.",
+
+        // ── Marketplace NotFound-surface query ──────────────────────────────────
+        [typeof(Marketplace.Application.Queries.GetAppSubmissionByIdQueryHandler)] =
+            "IsSystemProtectedUser gates a real refusal (NotFound, not Forbidden) for a tenantless non-platform caller without querying StrictTenant DeveloperProfile under platform RLS scope. Covered by tests/Marketplace.Application.Tests/Security/MarketplaceTenantIsolationAndIdorTests.cs::GetAppSubmissions_AndById_EnforceOwningDeveloperTenantIsolation.",
     };
 
     [Fact]

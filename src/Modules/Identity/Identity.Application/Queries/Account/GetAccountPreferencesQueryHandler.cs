@@ -12,7 +12,7 @@ namespace Identity.Application.Queries.Account;
 
 /// <summary>
 /// Query handler for <see cref="GetAccountPreferencesQuery"/>.
-/// Reads administrator workstation and regional preferences without mutating persistence.
+/// Reads operator workstation and regional preferences without mutating persistence.
 /// </summary>
 public sealed class GetAccountPreferencesQueryHandler
     : IRequestHandler<GetAccountPreferencesQuery, Result<AccountPreferencesDto>>
@@ -20,7 +20,7 @@ public sealed class GetAccountPreferencesQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly ILocalizer _l;
-    private readonly AdminLandingResolutionService? _landingResolutionService;
+    private readonly UserLandingResolutionService? _landingResolutionService;
     private readonly IMenuAccessEvaluationService? _menuEvaluationService;
 
     /// <summary>
@@ -30,7 +30,7 @@ public sealed class GetAccountPreferencesQueryHandler
         ICurrentUser currentUser,
         ISovereignAccountRepository sovereignRepository,
         ILocalizer localizer,
-        AdminLandingResolutionService? landingResolutionService = null,
+        UserLandingResolutionService? landingResolutionService = null,
         IMenuAccessEvaluationService? menuEvaluationService = null
     )
     {
@@ -49,10 +49,10 @@ public sealed class GetAccountPreferencesQueryHandler
         CancellationToken ct
     )
     {
-        if (_currentUser.Id is not Guid adminId)
+        if (_currentUser.Id is not Guid userId)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        var pref = await _sovereignRepository.GetPreferenceReadOnlyAsync(adminId, ct);
+        var pref = await _sovereignRepository.GetPreferenceReadOnlyAsync(userId, ct);
 
         var hotkeys = ParseHotkeys(pref?.LaunchpadHotkeysJson);
         var presets = ParsePresets(pref?.SavedPresetsJson);
@@ -77,9 +77,8 @@ public sealed class GetAccountPreferencesQueryHandler
         if (_landingResolutionService is not null && _menuEvaluationService is not null)
         {
             var evaluation = await _menuEvaluationService.EvaluateForCurrentUserAsync(ct);
-            var effectiveTenantId = _currentUser.ContextTenantId
-                ?? _currentUser.ClaimTenantId
-                ?? _currentUser.TenantId;
+            var effectiveTenantId =
+                _currentUser.ContextTenantId ?? _currentUser.ClaimTenantId ?? _currentUser.TenantId;
             var landing = await _landingResolutionService.ResolveAsync(
                 evaluation,
                 pref,
@@ -103,7 +102,7 @@ public sealed class GetAccountPreferencesQueryHandler
                 && hasSavedPreference
                 && !string.Equals(
                     landing.SourceReason,
-                    "AdminPreference",
+                    "UserPreference",
                     StringComparison.OrdinalIgnoreCase
                 )
                 && landing.WasFallbackApplied
@@ -141,7 +140,8 @@ public sealed class GetAccountPreferencesQueryHandler
             HighContrastEnabled: pref?.HighContrastEnabled ?? false,
             FontSizeScale: string.IsNullOrWhiteSpace(pref?.FontSizeScale)
                 ? "medium"
-                : pref.FontSizeScale
+                : pref.FontSizeScale,
+            SidebarCollapsedByDefault: pref?.SidebarCollapsedByDefault ?? false
         );
     }
 

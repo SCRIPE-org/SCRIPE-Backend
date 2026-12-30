@@ -19,7 +19,7 @@ namespace Entitlements.Application.Commands.Overrides.SetFeatureOverride;
 /// by the handler on both the create and update paths (no <c>!= null</c> guard) -- omitting it
 /// (sending <c>null</c>) passes the restriction check as "not sent" but still overwrites any
 /// existing <c>Reason</c> with <c>null</c>, the same accepted trade-off already shipped on
-/// <c>UpdateAdminCommandHandler</c> and Wave 1's PartyKernel/Hrms commands, not a bug to fix here.
+/// <c>UpdateUserCommandHandler</c> and Wave 1's Contacts/Hrms commands, not a bug to fix here.
 /// See <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 2, handler 3.
 /// </remarks>
 /// <summary>

@@ -32,7 +32,7 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         typeof(Marketplace.Infrastructure.Providers.MarketplaceFeatureProvider).Assembly,
         typeof(Media.Infrastructure.Providers.MediaFeatureProvider).Assembly,
         typeof(OrganizationCore.Infrastructure.Providers.OrganizationCoreFeatureProvider).Assembly,
-        typeof(PartyKernel.Infrastructure.Providers.PartyKernelFeatureProvider).Assembly,
+        typeof(Contacts.Infrastructure.Providers.ContactsFeatureProvider).Assembly,
         typeof(Plugins.Infrastructure.Providers.PluginsFeatureProvider).Assembly,
         typeof(Venue.Infrastructure.Providers.VenueFeatureProvider).Assembly,
         typeof(WorkManagement.Infrastructure.Providers.WorkManagementFeatureProvider).Assembly,
@@ -70,7 +70,7 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         UnimplementedOrDeferredApiSurface,
         DataExchangeOrReservedActionVariant,
         ConsolidatedIntoSiblingPermission,
-        SelfServiceAdminOnlyEndpoint,
+        SelfServiceOperationalUserOnlyEndpoint,
     }
 
     private static readonly Dictionary<
@@ -86,7 +86,6 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         ["tenant_payment_gateways.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
         ["appreviews.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
         ["plugins_installed.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
-        ["reservations.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
         ["availability-exceptions.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
 
         // MenuPermissionEvaluator resolves "{MenuItem.Resource}.view" dynamically
@@ -124,12 +123,12 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
             UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
 
         // Granular DataExchange or reserved action variants not mapped to active controller routes
-        ["parties.audit"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
-        ["parties.import"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
-        ["parties.export"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["contacts.audit"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["contacts.import"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["contacts.export"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
         ["invoices.export"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
         ["commissions.export"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
-        ["user_subscriptions.delete"] =
+        ["customer_account_subscriptions.delete"] =
             UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
         ["stripe_connect.delete"] =
             UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
@@ -140,13 +139,13 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
             UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
         ["analytics.export"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
 
-        // Consolidated in controllers onto a sibling permission (e.g. admins.view / roles.create / tenants.update)
+        // Consolidated in controllers onto a sibling permission (e.g. users.view / roles.create / tenants.update)
         ["features.resolve"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-        ["admins.view_details"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-        ["admins.bulk_activate"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-        ["admins.bulk_deactivate"] =
+        ["users.view_details"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["users.bulk_activate"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["users.bulk_deactivate"] =
             UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-        ["admins.bulk_delete"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["users.bulk_delete"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
         ["roles.clone"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
         ["tenants.manage_quotas"] =
             UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
@@ -162,9 +161,9 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         ["customer-accounts.assign_group"] =
             UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
 
-        // Self-service Account endpoints guarded by authenticated [AdminOnly] ownership checks
-        ["profile.view"] = UnreferencedPermissionCategory.SelfServiceAdminOnlyEndpoint,
-        ["profile.update"] = UnreferencedPermissionCategory.SelfServiceAdminOnlyEndpoint,
+        // Self-service Account endpoints guarded by authenticated [OperationalUserOnly] ownership checks
+        ["profile.view"] = UnreferencedPermissionCategory.SelfServiceOperationalUserOnlyEndpoint,
+        ["profile.update"] = UnreferencedPermissionCategory.SelfServiceOperationalUserOnlyEndpoint,
     };
 
     [GeneratedRegex(@"""([^""\r\n]+)""", RegexOptions.Compiled)]
@@ -351,7 +350,7 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
             .Should()
             .BeTrue();
 
-        // Multi-feature OR semantics (Marketplace vendor submission vs platform admin review)
+        // Multi-feature OR semantics (Marketplace vendor submission vs platform user review)
         cache
             .IsFeatureSatisfied(
                 "appsubmissions.create",
@@ -401,6 +400,9 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
                 )
                 || csFile.Contains(
                     $"{Path.DirectorySeparatorChar}Seeding{Path.DirectorySeparatorChar}"
+                )
+                || csFile.Contains(
+                    $"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}"
                 )
             )
             {

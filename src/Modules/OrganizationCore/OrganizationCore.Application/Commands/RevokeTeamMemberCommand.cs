@@ -5,9 +5,9 @@ using Core.Application.Idempotency;
 namespace OrganizationCore.Application.Commands;
 
 /// <summary>
-/// Revokes an administrator's active membership in an organizational team.
+/// Revokes a user's active membership in an organizational team.
 /// </summary>
-public sealed record RevokeTeamMemberCommand(string TeamId, string AdminId)
+public sealed record RevokeTeamMemberCommand(string TeamId, string UserId)
     : ICommand,
         IInvalidatesCache,
         IRequireFeature,

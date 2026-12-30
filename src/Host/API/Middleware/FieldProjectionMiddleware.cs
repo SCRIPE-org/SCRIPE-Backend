@@ -4,6 +4,7 @@ using API.Filters;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Services;
 
 namespace API.Middleware;
 
@@ -37,8 +38,8 @@ public partial class FieldProjectionMiddleware
     /// </summary>
     public async Task InvokeAsync(HttpContext context, ICurrentUser currentUser)
     {
-        // Skip if system protected admin (the only admin that is never restricted)
-        if (currentUser.IsSystemProtectedAdmin)
+        // Skip if system protected user (the only user that is never restricted)
+        if (currentUser.IsSystemProtectedUser)
         {
             await _next(context);
             return;
@@ -63,12 +64,10 @@ public partial class FieldProjectionMiddleware
 
         foreach (var resource in resources)
         {
-            if (currentUser.RestrictedFields.TryGetValue(resource, out var cachedRestrictions))
+            var cachedRestrictions = RestrictedFieldsResolver.Resolve(currentUser, resource);
+            if (cachedRestrictions.Count > 0)
             {
-                foreach (var field in cachedRestrictions)
-                {
-                    restrictedFieldsSet.Add(field);
-                }
+                restrictedFieldsSet.UnionWith(cachedRestrictions);
                 _logger.LogDebug(
                     "FLS: Applying {Count} restricted fields for resource '{Resource}'",
                     cachedRestrictions.Count,

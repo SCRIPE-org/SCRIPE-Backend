@@ -42,9 +42,9 @@ public sealed class CloneMessageTemplateCommandHandler
         if (decryptedId is null)
             return Error.Validation("Invalid template ID.");
 
-        // Null-tenant non-SuperAdmin callers cannot mint global (TenantId == null) templates.
+        // Null-tenant non-SuperUser callers cannot mint global (TenantId == null) templates.
         var targetTenantId = _currentUser.TenantId;
-        if (!targetTenantId.HasValue && !_currentUser.IsSuperAdmin)
+        if (!targetTenantId.HasValue && !_currentUser.IsSuperUser)
             return Error.NotFound("Source template not found.");
 
         var source = await _repo.GetByIdAsync(decryptedId.Value, cancellationToken);

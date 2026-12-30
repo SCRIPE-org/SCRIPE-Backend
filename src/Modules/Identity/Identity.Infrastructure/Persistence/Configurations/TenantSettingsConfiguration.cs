@@ -29,5 +29,8 @@ public class TenantSettingsConfiguration : IEntityTypeConfiguration<TenantSettin
             .HasDefaultValue(true)
             .HasSentinel(false);
         builder.Property(s => s.OverviewLayoutJson).HasMaxLength(10000);
+        builder.Property(s => s.DefaultThemeMode).HasMaxLength(16).IsUnicode(false);
+        builder.Property(s => s.DefaultLanguage).HasMaxLength(16).IsUnicode(false);
+        builder.Property(s => s.AllowedUserPreferencePathsJson).HasMaxLength(5000);
     }
 }

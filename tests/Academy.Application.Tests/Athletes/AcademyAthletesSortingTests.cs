@@ -21,7 +21,7 @@ public sealed class AcademyAthletesSortingTests
         var branchId = Guid.NewGuid();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
-        currentUser.IsSystemProtectedAdmin.Returns(true);
+        currentUser.IsSystemProtectedUser.Returns(true);
 
         var idLow = new Guid("00000000-0000-0000-0000-000000000001");
         var idHigh = new Guid("00000000-0000-0000-0000-000000000002");

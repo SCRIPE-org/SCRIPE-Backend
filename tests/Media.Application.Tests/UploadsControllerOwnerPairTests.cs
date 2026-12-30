@@ -26,7 +26,7 @@ namespace Media.Application.Tests;
 ///
 /// <para>
 /// Unit-level, constructing the controller directly the way <c>DownloadsControllerTests</c>
-/// does: <c>[AdminOnly]</c> and the rest of the pipeline are not in play here, which is the
+/// does: <c>[OperationalUserOnly]</c> and the rest of the pipeline are not in play here, which is the
 /// point — every refusal below is enforced by the action body itself, not by an attribute a
 /// future route change could drop.
 /// </para>

@@ -15,7 +15,7 @@ using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using AdminEntity = Identity.Domain.Entities.Admin;
+using DomainUser = Identity.Domain.Entities.User;
 
 namespace Identity.Application.Commands.Signup;
 
@@ -25,10 +25,10 @@ namespace Identity.Application.Commands.Signup;
 public sealed partial class RegisterTenantSelfServiceCommandHandler
 {
     /// <summary>
-    /// Provisions the tenant, default subdomain, settings, system roles, and pre-activated owner admin in one transaction.
+    /// Provisions the tenant, default subdomain, settings, system roles, and pre-activated owner user in one transaction.
     /// </summary>
     private async Task<
-        Result<(Guid TenantId, string TenantCode, Guid AdminId, AdminEntity SuperAdminUser)>
+        Result<(Guid TenantId, string TenantCode, Guid UserId, DomainUser SuperUser)>
     > ProvisionTenantWorkspaceAsync(
         RegisterTenantSelfServiceCommand request,
         string email,
@@ -43,11 +43,11 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         // Step 5–13: Create all entities in a transaction
         // ═══════════════════════════════════════════════════════════════════
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
-        var superAdminRoleId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var superUserRoleId = Guid.NewGuid();
         var defaultRoleId = Guid.NewGuid();
         var tenantCode = subdomain.ToUpperInvariant();
-        AdminEntity superAdminUser = null!;
+        DomainUser superUser = null!;
 
         // Narrow TOCTOU window: the CodeExistsAsync check in Step 2 above and the INSERT
         // below are not atomic, so two concurrent requests for the same subdomain can both
@@ -98,23 +98,23 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
                     // GAP-M1 FIX: Removed GetAllAsync — no longer dumping ALL permissions onto the tenant.
                     // Permissions come exclusively from the edition's features via the SubscriptionChangedEvent bridge.
 
-                    // ── Create Super Admin Role (0 permissions — populated by edition bridge) ──
-                    var superAdminRole = new Identity.Domain.Entities.Role
+                    // ── Create Super User Role (0 permissions — populated by edition bridge) ──
+                    var superUserRole = new Identity.Domain.Entities.Role
                     {
-                        Id = superAdminRoleId,
-                        Code = $"{tenantCode}_SUPER_ADMIN",
-                        NameEn = $"{request.WorkspaceName.Trim()} Super Admin",
+                        Id = superUserRoleId,
+                        Code = $"{tenantCode}_SUPER_USER",
+                        NameEn = $"{request.WorkspaceName.Trim()} Super User",
                         NameAr = $"مدير {request.WorkspaceName.Trim()} الأعلى",
                         TenantId = tenantId,
                         Priority = 0,
                         IsSystem = true,
                         IsDeletable = false,
                         IsActive = true,
-                        IsTenantSuperAdmin = true,
+                        IsTenantSuperUser = true,
                         IsPermissionLocked = false, // UNLOCKED so permission inserts work after bridge sync
                     };
 
-                    await _roleRepository.AddAsync(superAdminRole, cancellationToken);
+                    await _roleRepository.AddAsync(superUserRole, cancellationToken);
 
                     // ── Create Default Role (no permissions) ──
                     var defaultRole = new Identity.Domain.Entities.Role
@@ -133,53 +133,53 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
 
                     await _roleRepository.AddAsync(defaultRole, cancellationToken);
 
-                    // ── Create Admin (owner) — account is pre-activated ──
+                    // ── Create User (owner) — account is pre-activated ──
                     var requestUsername = request.Username?.Trim();
                     var resolvedUsername = string.IsNullOrWhiteSpace(requestUsername)
                         ? "admin"
                         : requestUsername.ToLowerInvariant();
                     var username = $"{tenantCode}_{resolvedUsername}";
 
-                    superAdminUser = new AdminEntity
+                    superUser = new DomainUser
                     {
-                        Id = adminId,
+                        Id = userId,
                         Username = username,
                         PasswordHash = passwordHash,
                         Email = email,
                         FirstName = firstName,
                         LastName = lastName,
                         TenantId = tenantId,
-                        IsSuperAdmin = false,
+                        IsSuperUser = false,
                         IsActive = true,
                         IsProtected = true,
-                        IsLastSuperAdminInTenant = true,
+                        IsLastSuperUserInTenant = true,
                         // Account is PRE-ACTIVATED (email already verified via OTP)
                         IsAccountActivated = true,
                         PasswordLastChanged = DateTime.UtcNow,
                     };
 
-                    // Assign super admin role
-                    superAdminUser.AdminRoles.Add(
-                        new AdminRole
+                    // Assign super user role
+                    superUser.UserRoles.Add(
+                        new UserRole
                         {
                             Id = Guid.NewGuid(),
-                            AdminId = adminId,
-                            RoleId = superAdminRoleId,
+                            UserId = userId,
+                            RoleId = superUserRoleId,
                             TenantId = tenantId,
                             InheritToChildren = true,
                         }
                     );
 
-                    await _adminRepository.AddAsync(superAdminUser, cancellationToken);
+                    await _userRepository.AddAsync(superUser, cancellationToken);
                     await _passwordMutationService.RecordInitialPasswordHistoryAsync(
-                        PasswordPrincipalType.Admin,
-                        adminId,
+                        PasswordPrincipalType.User,
+                        userId,
                         passwordHash,
                         tenantId,
                         cancellationToken
                     );
 
-                    // Save initial Identity entities (tenant, admin, and roles without permissions yet)
+                    // Save initial Identity entities (tenant, user, and roles without permissions yet)
                     await _unitOfWork.SaveChangesAsync(cancellationToken);
                 },
                 ct
@@ -187,7 +187,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         }
         // Matched by type name (not a catch clause on the concrete EF Core type) because the
         // Application layer must not take a compile-time dependency on EF Core;
-        // see PayoutSettlementExecutor / TransferAdminCommandHandler for the same convention
+        // see PayoutSettlementExecutor / TransferUserCommandHandler for the same convention
         // elsewhere in this codebase. Narrowed to unique-constraint violations only (by inner
         // exception message) so any other DbUpdateException still surfaces as a genuine 500.
         catch (Exception ex)
@@ -219,6 +219,6 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
             );
         }
 
-        return (tenantId, tenantCode, adminId, superAdminUser);
+        return (tenantId, tenantCode, userId, superUser);
     }
 }

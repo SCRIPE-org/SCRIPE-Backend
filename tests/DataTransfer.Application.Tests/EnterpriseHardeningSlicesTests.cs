@@ -2526,13 +2526,13 @@ public sealed partial class EnterpriseHardeningSlicesTests
         var entityTypeRegistry = Substitute.For<IEntityTypeRegistry>();
         entityTypeRegistry.IsRegistered(Arg.Any<string>()).Returns(false);
 
-        var adminInfoResolver = Substitute.For<IAdminInfoResolver>();
-        adminInfoResolver
-            .IsActiveAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        var userInfoResolver = Substitute.For<IUserInfoResolver>();
+        userInfoResolver
+            .IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var adminPermissionCache = Substitute.For<IAdminPermissionCache>();
-        adminPermissionCache
+        var userPermissionCache = Substitute.For<IUserPermissionCache>();
+        userPermissionCache
             .GetPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(
                 new HashSet<string>(
@@ -2553,9 +2553,9 @@ public sealed partial class EnterpriseHardeningSlicesTests
                     StringComparer.OrdinalIgnoreCase
                 )
             );
-        adminPermissionCache
-            .GetIsSystemProtectedAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(currentUser.IsSystemProtectedAdmin);
+        userPermissionCache
+            .GetIsSystemProtectedUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(currentUser.IsSystemProtectedUser);
 
         var tenantInfoResolver = Substitute.For<ITenantInfoResolver>();
         tenantInfoResolver
@@ -2591,8 +2591,8 @@ public sealed partial class EnterpriseHardeningSlicesTests
             Substitute.For<IAuditService>(),
             NullLogger<DataExchangeOrchestrator>.Instance,
             cancellationRegistry: cancellationRegistry,
-            adminInfoResolver: adminInfoResolver,
-            adminPermissionCache: adminPermissionCache,
+            userInfoResolver: userInfoResolver,
+            userPermissionCache: userPermissionCache,
             tenantInfoResolver: tenantInfoResolver,
             accountRevocationCache: accountRevocationCache
         );
@@ -2827,16 +2827,16 @@ public sealed partial class EnterpriseHardeningSlicesTests
         public Guid? Id { get; } = Guid.NewGuid();
         public string? Username => "hardening-tester";
         public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => true;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public Guid? TenantId => tenantId;
         public Guid? ClaimTenantId => tenantId;
         public string? TenantHierarchyPath => null;
         public bool IncludeChildTenants => false;
         public Guid? ContextTenantId => null;
         public Guid? EffectiveTenantId => tenantId;
-        public IEnumerable<string> Roles => ["Admin"];
+        public IEnumerable<string> Roles => ["User"];
         public IEnumerable<string> Permissions => Perms;
         public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
             new Dictionary<string, List<string>>();
@@ -2853,7 +2853,7 @@ public sealed partial class EnterpriseHardeningSlicesTests
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
 
         public bool HasRole(string role) =>
-            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+            role.Equals("User", StringComparison.OrdinalIgnoreCase);
 
         public string? GetClaim(string claimType) => null;
     }
@@ -2863,9 +2863,9 @@ public sealed partial class EnterpriseHardeningSlicesTests
         public Guid? Id => null;
         public string? Username => null;
         public bool IsAuthenticated => false;
-        public bool IsAdmin => false;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => false;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public Guid? TenantId => null;
         public Guid? ClaimTenantId => null;
         public string? TenantHierarchyPath => null;
@@ -3099,16 +3099,16 @@ public sealed partial class EnterpriseHardeningSlicesTests
         public Guid? Id { get; } = Guid.NewGuid();
         public string? Username => "hardening-mutable";
         public bool IsAuthenticated => true;
-        public bool IsAdmin => true;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => true;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public Guid? TenantId => tenantId;
         public Guid? ClaimTenantId => tenantId;
         public string? TenantHierarchyPath => null;
         public bool IncludeChildTenants => false;
         public Guid? ContextTenantId => null;
         public Guid? EffectiveTenantId => tenantId;
-        public IEnumerable<string> Roles => ["Admin"];
+        public IEnumerable<string> Roles => ["User"];
         public IEnumerable<string> Permissions => _permissions;
         public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
             new Dictionary<string, List<string>>();
@@ -3125,7 +3125,7 @@ public sealed partial class EnterpriseHardeningSlicesTests
         public bool CanAccessTenant(Guid? targetTenantId) => targetTenantId == tenantId;
 
         public bool HasRole(string role) =>
-            role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+            role.Equals("User", StringComparison.OrdinalIgnoreCase);
 
         public string? GetClaim(string claimType) => null;
     }

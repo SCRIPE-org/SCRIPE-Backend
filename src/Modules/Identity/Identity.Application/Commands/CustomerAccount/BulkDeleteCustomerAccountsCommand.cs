@@ -6,7 +6,7 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.CustomerAccount;
 
 /// <summary>
-/// Command payload record used to execute state changes for bulk deleting users.
+/// Command payload record used to execute state changes for bulk deleting customer accounts.
 /// </summary>
 public sealed record BulkDeleteCustomerAccountsCommand(
     IEnumerable<Guid>? Ids,
@@ -17,6 +17,6 @@ public sealed record BulkDeleteCustomerAccountsCommand(
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated by bulk user deletion.</summary>
+    /// <summary>Gets the cache key prefixes invalidated by bulk customer account deletion.</summary>
     public string[] CachePrefixesToInvalidate => ["CustomerAccount:"];
 }

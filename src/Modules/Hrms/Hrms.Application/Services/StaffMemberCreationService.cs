@@ -19,7 +19,7 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
 
     private readonly IStaffMemberRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IAdminReader _adminReader;
+    private readonly IUserReader _userReader;
     private readonly ICustomerAccountReader _customerAccountReader;
     private readonly IBranchReader _branchReader;
     private readonly IDepartmentReader _departmentReader;
@@ -33,7 +33,7 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
     public StaffMemberCreationService(
         IStaffMemberRepository repository,
         IIdEncryptionService idEncryption,
-        IAdminReader adminReader,
+        IUserReader userReader,
         ICustomerAccountReader customerAccountReader,
         IBranchReader branchReader,
         IDepartmentReader departmentReader,
@@ -47,7 +47,7 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _adminReader = adminReader;
+        _userReader = userReader;
         _customerAccountReader = customerAccountReader;
         _branchReader = branchReader;
         _departmentReader = departmentReader;
@@ -99,22 +99,29 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
                 );
             }
 
-            var adminResult = await _adminReader.GetByIdAsync(
-                tenantId,
-                decryptedIdentityUserId.Value,
-                ct
-            );
-            if (adminResult.IsFailure)
-            {
-                var userResult = await _customerAccountReader.GetByIdAsync(
+            if (
+                !await IdentityUserReferenceValidator.ExistsInExactlyOneFamilyAsync(
+                    _userReader,
+                    _customerAccountReader,
                     tenantId,
                     decryptedIdentityUserId.Value,
                     ct
-                );
-                if (userResult.IsFailure)
-                {
-                    return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
-                }
+                )
+            )
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
+            }
+
+            if (
+                await _repository.ExistsByIdentityUserIdAsync(
+                    tenantId,
+                    decryptedIdentityUserId.Value,
+                    null,
+                    ct
+                )
+            )
+            {
+                return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("staffMember"));
             }
 
             identityUserId = decryptedIdentityUserId.Value;

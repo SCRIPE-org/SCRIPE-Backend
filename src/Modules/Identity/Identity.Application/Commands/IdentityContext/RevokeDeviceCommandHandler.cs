@@ -67,12 +67,12 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
             return Error.NotFound(ErrorCodes.NotFound, _l["identityContext.deviceNotFound"]);
         }
 
-        // Owner check: an admin/user may only revoke their own device unless they are a
-        // system protected admin managing devices on another admin's behalf.
+        // Owner check: an user or customer account may only revoke their own device unless they are a
+        // system protected user managing devices on another user's behalf.
         var isOwner =
-            (device.AdminId.HasValue && device.AdminId == _currentUser.Id)
+            (device.UserId.HasValue && device.UserId == _currentUser.Id)
             || (device.CustomerAccountId.HasValue && device.CustomerAccountId == _currentUser.Id);
-        if (!isOwner && !_currentUser.IsSystemProtectedAdmin)
+        if (!isOwner && !_currentUser.IsSystemProtectedUser)
         {
             return Error.Forbidden();
         }
@@ -84,7 +84,7 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
 
         await _publisher.Publish(
             new DomainEventNotification<DeviceRevokedEvent>(
-                new DeviceRevokedEvent(device.Id, device.AdminId, device.CustomerAccountId)
+                new DeviceRevokedEvent(device.Id, device.UserId, device.CustomerAccountId)
             ),
             ct
         );

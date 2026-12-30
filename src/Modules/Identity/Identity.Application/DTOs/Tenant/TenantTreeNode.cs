@@ -2,7 +2,7 @@ namespace Identity.Application.DTOs.Tenant;
 
 /// <summary>
 /// Response DTO for tenant hierarchy tree node
-/// Id is nullable to support "System" pseudo-tenant for Super Admin transfer
+/// Id is nullable to support "System" pseudo-tenant for Super User transfer
 /// </summary>
 public sealed record TenantTreeNode
 {
@@ -39,7 +39,7 @@ public sealed record TenantTreeNode
     /// <summary>Gets the suspension classification (e.g., Suspended or Canceled).</summary>
     public string? SuspensionType { get; init; }
 
-    /// <summary>Gets the administrative reason recorded for suspension or cancellation.</summary>
+    /// <summary>Gets the operational reason recorded for suspension or cancellation.</summary>
     public string? SuspensionReason { get; init; }
 
     /// <summary>Gets or sets the tenant subscription status at login time.</summary>

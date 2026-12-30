@@ -48,7 +48,7 @@ public sealed class CommunicationFeatureProvider : IModuleFeatureProvider
                 "Communication.ManualEmails.Enabled",
                 "Manual Emails",
                 "إرسال البريد اليدوي",
-                "Allow sending manual emails to users/admins",
+                "Allow sending manual emails to users and customer accounts",
                 null,
                 "Boolean",
                 "false",

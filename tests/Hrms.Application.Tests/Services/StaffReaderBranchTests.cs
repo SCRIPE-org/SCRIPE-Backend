@@ -37,18 +37,7 @@ public sealed class StaffReaderBranchTests
             )
         );
 
-        var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.TenantId.Returns(tenantId);
-
-        var dbOptions = new DbContextOptionsBuilder<SqlServerHrmsDbContext>()
-            .UseInMemoryDatabase($"hrms-staff-branch-{Guid.NewGuid():N}")
-            .Options;
-
-        await using var db = new SqlServerHrmsDbContext(
-            dbOptions,
-            new DatabaseOptions(),
-            currentUser
-        );
+        await using var db = CreateDbContext(tenantId);
 
         var activeStaff = new StaffMember
         {
@@ -150,6 +139,7 @@ public sealed class StaffReaderBranchTests
 
         var reader = new StaffReader(
             new StaffMemberRepository(db),
+            CreateUserReader(tenantId, identityUserId),
             new StaffAssignmentRepository(db),
             idEncryption
         );
@@ -161,4 +151,297 @@ public sealed class StaffReaderBranchTests
 
         assignedUnits.Should().BeEquivalentTo([encryptedBranchId, rawGuidBranchId]);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OperationalScopes_DenyAnUnverifiedUserOrAnEligibleUserWithDuplicateStaffLinks(
+        bool eligibleWithDuplicateStaff
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var departmentId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var managerUserId = Guid.NewGuid();
+        var peerUserId = Guid.NewGuid();
+        var manager = CreateStaff(tenantId, managerUserId);
+        var staff = CreateStaff(tenantId, userId, branchId, departmentId, manager.Id);
+        var peer = CreateStaff(tenantId, peerUserId, branchId, departmentId, staff.Id);
+        await using var db = CreateDbContext(tenantId);
+        db.StaffMembers.AddRange(staff, manager, peer);
+        if (eligibleWithDuplicateStaff)
+        {
+            db.StaffMembers.Add(CreateStaff(tenantId, userId));
+        }
+        await db.SaveChangesAsync();
+
+        var userReader = eligibleWithDuplicateStaff
+            ? CreateUserReader(tenantId, userId, managerUserId, peerUserId)
+            : CreateUserReader(tenantId, managerUserId, peerUserId);
+        var reader = new StaffReader(new StaffMemberRepository(db), userReader);
+
+        (await reader.GetActiveStaffIdForUserAsync(tenantId, userId)).Should().BeNull();
+        (await reader.GetAssignedOrganizationUnitIdsForUserAsync(tenantId, userId))
+            .Should()
+            .BeEmpty();
+        (await reader.GetAssignedDepartmentIdsForUserAsync(tenantId, userId)).Should().BeEmpty();
+        (await reader.GetManagerUserIdForUserAsync(tenantId, userId)).Should().BeNull();
+        (await reader.GetSubordinateUserIdsAsync(tenantId, userId)).Should().BeEmpty();
+        (await reader.GetColleagueUserIdsInSameBranchesAsync(tenantId, userId)).Should().BeEmpty();
+        (await reader.GetColleagueUserIdsInSameDepartmentsAsync(tenantId, userId))
+            .Should()
+            .BeEmpty();
+
+        var summary = await reader.GetByIdAsync(tenantId, staff.Id);
+        summary.IsSuccess.Should().BeTrue();
+        summary.Value.IdentityUserId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ReportingAndColleagueScopes_OnlyProjectEligibleAccountsWithUniqueTenantStaffLinks()
+    {
+        var tenantId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var departmentId = Guid.NewGuid();
+        var managerUserId = Guid.NewGuid();
+        var peerUserId = Guid.NewGuid();
+        var assignedPeerUserId = Guid.NewGuid();
+        var nestedUserId = Guid.NewGuid();
+        var unverifiedUserId = Guid.NewGuid();
+        var duplicatedUserId = Guid.NewGuid();
+        var manager = CreateStaff(tenantId, managerUserId, branchId, departmentId);
+        var peer = CreateStaff(tenantId, peerUserId, branchId, departmentId, manager.Id);
+        var assignedPeer = CreateStaff(tenantId, assignedPeerUserId);
+        var unlinkedReport = CreateStaff(tenantId, null, managerStaffId: manager.Id);
+        await using var db = CreateDbContext(tenantId);
+        db.StaffMembers.AddRange(
+            manager,
+            peer,
+            assignedPeer,
+            unlinkedReport,
+            CreateStaff(tenantId, nestedUserId, managerStaffId: unlinkedReport.Id),
+            CreateStaff(tenantId, unverifiedUserId, branchId, departmentId, manager.Id),
+            CreateStaff(tenantId, duplicatedUserId, branchId, departmentId, manager.Id),
+            CreateStaff(tenantId, duplicatedUserId),
+            CreateStaff(Guid.NewGuid(), peerUserId)
+        );
+        db.StaffAssignments.Add(
+            new StaffAssignment
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                StaffMemberId = assignedPeer.Id.ToString("D"),
+                OrganizationUnitId = branchId.ToString("D"),
+                AssignmentType = "Branch",
+                ValidFrom = DateTime.UtcNow.AddDays(-1),
+            }
+        );
+        await db.SaveChangesAsync();
+
+        var userReader = CreateUserReader(
+            tenantId,
+            managerUserId,
+            peerUserId,
+            assignedPeerUserId,
+            nestedUserId,
+            duplicatedUserId
+        );
+        var reader = new StaffReader(
+            new StaffMemberRepository(db),
+            userReader,
+            new StaffAssignmentRepository(db)
+        );
+
+        (await reader.GetSubordinateUserIdsAsync(tenantId, managerUserId, maxDepth: 2))
+            .Should()
+            .BeEquivalentTo([peerUserId, nestedUserId]);
+        (await reader.GetColleagueUserIdsInSameBranchesAsync(tenantId, managerUserId))
+            .Should()
+            .BeEquivalentTo([peerUserId, assignedPeerUserId]);
+        (await reader.GetColleagueUserIdsInSameDepartmentsAsync(tenantId, managerUserId))
+            .Should()
+            .BeEquivalentTo([peerUserId]);
+        (await reader.GetManagerUserIdForUserAsync(tenantId, peerUserId))
+            .Should()
+            .Be(managerUserId);
+        (await reader.GetActiveStaffIdForUserAsync(tenantId, managerUserId))
+            .Should()
+            .Be(manager.Id);
+        var summary = await reader.GetByIdAsync(tenantId, peer.Id);
+        summary.IsSuccess.Should().BeTrue();
+        summary.Value.IdentityUserId.Should().Be(peerUserId);
+
+        await userReader
+            .Received(1)
+            .GetUnambiguousOperationalUserIdsAsync(
+                tenantId,
+                Arg.Is<IReadOnlyCollection<Guid>>(ids =>
+                    ids.Count == 4
+                    && ids.Contains(duplicatedUserId)
+                    && ids.Contains(peerUserId)
+                    && ids.Contains(nestedUserId)
+                    && ids.Contains(unverifiedUserId)
+                ),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ManagerScope_ExcludesUnverifiedOrMultiplyLinkedManagerAccount(
+        bool eligibleWithDuplicateStaff
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        var callerUserId = Guid.NewGuid();
+        var managerUserId = Guid.NewGuid();
+        var manager = CreateStaff(tenantId, managerUserId);
+        var caller = CreateStaff(tenantId, callerUserId, managerStaffId: manager.Id);
+        await using var db = CreateDbContext(tenantId);
+        db.StaffMembers.AddRange(manager, caller);
+        if (eligibleWithDuplicateStaff)
+        {
+            db.StaffMembers.Add(CreateStaff(tenantId, managerUserId));
+        }
+        await db.SaveChangesAsync();
+
+        var userReader = eligibleWithDuplicateStaff
+            ? CreateUserReader(tenantId, callerUserId, managerUserId)
+            : CreateUserReader(tenantId, callerUserId);
+        var reader = new StaffReader(new StaffMemberRepository(db), userReader);
+
+        (await reader.GetActiveStaffIdForUserAsync(tenantId, callerUserId)).Should().Be(caller.Id);
+        (await reader.GetManagerUserIdForUserAsync(tenantId, callerUserId)).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("reports")]
+    [InlineData("branches")]
+    [InlineData("departments")]
+    public async Task Scope_DoesNotReturnUserWhenLinkMovesDuringQualification(string scope)
+    {
+        var tenantId = Guid.NewGuid();
+        var managerId = Guid.NewGuid();
+        var peerId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var departmentId = Guid.NewGuid();
+        var manager = CreateStaff(tenantId, managerId, branchId, departmentId);
+        var peer = CreateStaff(tenantId, peerId, branchId, departmentId, manager.Id);
+        var replacement = CreateStaff(tenantId, null);
+        await using var db = CreateDbContext(tenantId);
+        db.StaffMembers.AddRange(manager, peer, replacement);
+        await db.SaveChangesAsync();
+        var userReader = Substitute.For<IUserReader>();
+        userReader
+            .GetUnambiguousOperationalUserIdsAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(async call =>
+            {
+                var ids = call.Arg<IReadOnlyCollection<Guid>>();
+                if (ids.Contains(peerId))
+                {
+                    peer.IdentityUserId = null;
+                    replacement.IdentityUserId = peerId;
+                    await db.SaveChangesAsync();
+                }
+                return (IReadOnlySet<Guid>)ids.ToHashSet();
+            });
+        var reader = new StaffReader(new StaffMemberRepository(db), userReader);
+        var result = scope switch
+        {
+            "reports" => await reader.GetSubordinateUserIdsAsync(tenantId, managerId),
+            "branches" => await reader.GetColleagueUserIdsInSameBranchesAsync(tenantId, managerId),
+            _ => await reader.GetColleagueUserIdsInSameDepartmentsAsync(tenantId, managerId),
+        };
+        Assert.DoesNotContain(peerId, result);
+    }
+
+    [Fact]
+    public async Task Subordinates_UseCapturedHierarchyWhenReportMovesDuringIdentityQualification()
+    {
+        var tenantId = Guid.NewGuid();
+        var managerUserId = Guid.NewGuid();
+        var childUserId = Guid.NewGuid();
+        var nestedUserId = Guid.NewGuid();
+        var manager = CreateStaff(tenantId, managerUserId);
+        var child = CreateStaff(tenantId, childUserId, managerStaffId: manager.Id);
+        var nested = CreateStaff(tenantId, nestedUserId, managerStaffId: child.Id);
+        await using var db = CreateDbContext(tenantId);
+        db.StaffMembers.AddRange(manager, child, nested);
+        await db.SaveChangesAsync();
+        var userReader = Substitute.For<IUserReader>();
+        userReader
+            .GetUnambiguousOperationalUserIdsAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(async call =>
+            {
+                var ids = call.Arg<IReadOnlyCollection<Guid>>();
+                if (ids.Contains(nestedUserId))
+                {
+                    nested.DirectManagerId = null;
+                    await db.SaveChangesAsync();
+                }
+                return (IReadOnlySet<Guid>)ids.ToHashSet();
+            });
+        var reader = new StaffReader(new StaffMemberRepository(db), userReader);
+        var result = await reader.GetSubordinateUserIdsAsync(tenantId, managerUserId, maxDepth: 2);
+        Assert.Contains(childUserId, result);
+        Assert.Contains(nestedUserId, result);
+        Assert.Null(nested.DirectManagerId);
+    }
+
+    private static SqlServerHrmsDbContext CreateDbContext(Guid tenantId)
+    {
+        var currentUser = Substitute.For<ICurrentUser>();
+        currentUser.TenantId.Returns(tenantId);
+        var options = new DbContextOptionsBuilder<SqlServerHrmsDbContext>()
+            .UseInMemoryDatabase($"hrms-staff-branch-{Guid.NewGuid():N}")
+            .Options;
+        return new SqlServerHrmsDbContext(options, new DatabaseOptions(), currentUser);
+    }
+
+    private static IUserReader CreateUserReader(Guid tenantId, params Guid[] eligibleUserIds)
+    {
+        var eligibleUsers = eligibleUserIds.ToHashSet();
+        var userReader = Substitute.For<IUserReader>();
+        userReader
+            .GetUnambiguousOperationalUserIdsAsync(
+                tenantId,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+                (IReadOnlySet<Guid>)
+                    call.Arg<IReadOnlyCollection<Guid>>().Where(eligibleUsers.Contains).ToHashSet()
+            );
+        return userReader;
+    }
+
+    private static StaffMember CreateStaff(
+        Guid tenantId,
+        Guid? userId,
+        Guid? branchId = null,
+        Guid? departmentId = null,
+        Guid? managerStaffId = null
+    ) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            IdentityUserId = userId,
+            HomeBranchId = branchId,
+            PrimaryDepartmentId = departmentId,
+            DirectManagerId = managerStaffId,
+            FirstName = "Staff",
+            LastName = "Member",
+            IsActive = true,
+        };
 }

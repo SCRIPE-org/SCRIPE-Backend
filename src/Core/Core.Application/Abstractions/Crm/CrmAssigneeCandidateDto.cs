@@ -1,7 +1,7 @@
 namespace Core.Application.Abstractions.Crm;
 
 /// <summary>
-/// Tenant-scoped user/admin or organizational team candidate eligible for CRM ownership or follow-up assignment.
+/// Tenant CRM assignment candidate. The <c>user</c> kind covers operational users and customer accounts.
 /// </summary>
 public sealed record CrmAssigneeCandidateDto(
     Guid Id,

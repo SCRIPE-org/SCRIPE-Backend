@@ -25,7 +25,7 @@ public class RecordedPayment : AuditableEntity<Guid>, ITenantAwareEntity
     /// </summary>
     public long Version { get; set; } = 1;
 
-    public Guid PayerPartyId { get; set; }
+    public Guid PayerContactId { get; set; }
     public Guid? ReservationId { get; set; }
     public Guid? SchedulableResourceId { get; set; }
     public Guid? FacilityResourceProfileId { get; set; }

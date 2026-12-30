@@ -42,7 +42,7 @@ public sealed class VenueSplitHostCompositionTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "Venue",
             ]
@@ -64,7 +64,7 @@ public sealed class VenueSplitHostCompositionTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "Venue",
             ]

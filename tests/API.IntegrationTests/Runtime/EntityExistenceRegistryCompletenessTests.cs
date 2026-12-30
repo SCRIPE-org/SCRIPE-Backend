@@ -5,6 +5,9 @@ using Communication.Infrastructure.Providers;
 using Compliance.Application;
 using Compliance.Application.Services;
 using Compliance.Infrastructure.Providers;
+using Contacts.Application;
+using Contacts.Application.Services;
+using Contacts.Infrastructure.Providers;
 using Core.Application;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
@@ -31,9 +34,6 @@ using Microsoft.Extensions.DependencyInjection;
 using OrganizationCore.Application;
 using OrganizationCore.Application.Services;
 using OrganizationCore.Infrastructure.Providers;
-using PartyKernel.Application;
-using PartyKernel.Application.Services;
-using PartyKernel.Infrastructure.Providers;
 using Plugins.Application;
 using Plugins.Application.Services;
 using Plugins.Infrastructure.Providers;
@@ -78,7 +78,7 @@ public sealed class EntityExistenceRegistryCompletenessTests
         var services = new ServiceCollection();
         services.AddCoreApplication();
         services.AddOrganizationCoreApplication();
-        services.AddPartyKernelApplication();
+        services.AddContactsApplication();
         services.AddHrmsApplication();
 
         // Each module ships its own IEntityTypeCatalog and self-registers it
@@ -102,7 +102,7 @@ public sealed class EntityExistenceRegistryCompletenessTests
     private static List<IEntityExistenceChecker> AllCheckers() =>
         [
             new OrganizationCoreEntityExistenceChecker(null!, null!, null!, null!, null!, null!),
-            new PartyKernelEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),
+            new ContactsEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),
             new HrmsEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),
             new WorkManagementEntityExistenceChecker(null!),
             new FacilityOperationsEntityExistenceChecker(null!, null!, null!),
@@ -144,22 +144,22 @@ public sealed class EntityExistenceRegistryCompletenessTests
     private static List<IEntityLookupProvider> AllLookupProviders() =>
         [
             new HrmsStaffLookupProvider(null!, null!),
-            new PartyPersonLookupProvider(null!, null!),
-            new PartyOrganizationLookupProvider(null!, null!),
+            new PersonProfileLookupProvider(null!, null!),
+            new OrganizationProfileLookupProvider(null!, null!),
             new IdentityCustomerAccountLookupProvider(null!, null!),
-            new IdentityAdminLookupProvider(null!, null!),
+            new IdentityUserLookupProvider(null!, null!),
             new OrganizationTeamLookupProvider(null!, null!),
             new OrganizationBranchLookupProvider(null!, null!),
         ];
 
     // Every IModulePermissionProvider behind a key BuildPopulatedTypeRegistry() can produce
-    // (the 11 AddXApplication() modules above, plus OrganizationCore/PartyKernel/Hrms which own
+    // (the 11 AddXApplication() modules above, plus OrganizationCore/Contacts/Hrms which own
     // CoreEntityTypeCatalog's original 20 keys). All 14 are confirmed parameterless -- static
     // definition lists, same as the checkers above needing null! for their real repo dependencies.
     private static List<IModulePermissionProvider> AllPermissionProviders() =>
         [
             new OrganizationCorePermissionProvider(),
-            new PartyKernelPermissionProvider(),
+            new ContactsPermissionProvider(),
             new HrmsPermissionProvider(),
             new WorkManagementPermissionProvider(),
             new VenuePermissionProvider(),
@@ -192,7 +192,7 @@ public sealed class EntityExistenceRegistryCompletenessTests
             );
         handledKeys
             .Should()
-            .NotBeEmpty("OrganizationCore/PartyKernel/Hrms should each have registered a checker");
+            .NotBeEmpty("OrganizationCore/Contacts/Hrms should each have registered a checker");
 
         var uncovered = registeredKeys
             .Except(handledKeys, StringComparer.OrdinalIgnoreCase)
@@ -337,7 +337,7 @@ public sealed class EntityExistenceRegistryCompletenessTests
         // design doc SCRIPE_CustomFields_Platform_Capability_Design_2026-08-10.md §5.4/§5.5/D5).
         // A resource whose ".update" action was never seeded by any IModulePermissionProvider
         // isn't a startup failure -- HasPermission just always returns false for it, so the
-        // write endpoint 403s for every role, including SuperAdmin, permanently and silently.
+        // write endpoint 403s for every role, including SuperUser, permanently and silently.
         // This is exactly how entitlements.tenant-payment-gateway broke: registered with
         // permissionResource "tenant_payment_gateways", which only ever seeded
         // view/configure/verify/remove -- "configure" is that resource's real write verb, but
@@ -367,7 +367,7 @@ public sealed class EntityExistenceRegistryCompletenessTests
                 "every registered entity type's PermissionResource must resolve to both a seeded "
                     + "\"{resource}.view\" and \"{resource}.update\" permission across every "
                     + "IModulePermissionProvider, or CustomFields value reads/writes for that entity type "
-                    + "403 unconditionally for every role, including SuperAdmin. Missing: "
+                    + "403 unconditionally for every role, including SuperUser. Missing: "
                     + string.Join(", ", missing)
             );
     }

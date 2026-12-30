@@ -45,7 +45,8 @@ internal static class RoleWorkspaceEntryPolicyHelper
             );
         }
 
-        var role = await roleRepository.GetWithPermissionsAsync(decryptedId.Value, ct)
+        var role =
+            await roleRepository.GetWithPermissionsAsync(decryptedId.Value, ct)
             ?? await roleRepository.GetByIdAsync(decryptedId.Value, ct)
             ?? await roleRepository.GetByIdIgnoringFiltersAsync(decryptedId.Value, ct);
 
@@ -70,17 +71,17 @@ internal static class RoleWorkspaceEntryPolicyHelper
     internal static async Task<bool> ExceedsCallerPriorityAsync(
         Role role,
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IRoleRepository? roleRepository,
         CancellationToken ct
     )
     {
-        if (AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
+        if (AccountScopePolicyHelper.IsSystemProtectedUser(currentUser))
             return false;
 
         var callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
             currentUser,
-            adminRepository,
+            userRepository,
             roleRepository,
             ct
         );
@@ -194,8 +195,8 @@ internal static class RoleWorkspaceEntryPolicyHelper
                 roleId = role.Id,
                 roleCode = role.Code,
                 tenantId = role.TenantId,
-                actorAdminId = currentUser.Id,
-                impersonatorAdminId = currentUser.ImpersonatorAdminId,
+                actorUserId = currentUser.Id,
+                impersonatorUserId = currentUser.ImpersonatorUserId,
                 policies = oldPolicies,
             },
             AuditJsonOptions
@@ -207,8 +208,8 @@ internal static class RoleWorkspaceEntryPolicyHelper
                 roleId = role.Id,
                 roleCode = role.Code,
                 tenantId = role.TenantId,
-                actorAdminId = currentUser.Id,
-                impersonatorAdminId = currentUser.ImpersonatorAdminId,
+                actorUserId = currentUser.Id,
+                impersonatorUserId = currentUser.ImpersonatorUserId,
                 policies = newPolicies,
             },
             AuditJsonOptions

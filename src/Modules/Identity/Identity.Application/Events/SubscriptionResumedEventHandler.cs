@@ -10,36 +10,36 @@ namespace Identity.Application.Events;
 
 /// <summary>
 /// Handles SubscriptionResumedEvent emitted by the Entitlements module.
-/// Reactivates ALL tenant admins and clears the Tenant.IsSuspended flag,
-/// allowing admins to log back in.
+/// Reactivates ALL tenant users and clears the Tenant.IsSuspended flag,
+/// allowing users to log back in.
 /// </summary>
 public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<SubscriptionResumedEvent>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<SubscriptionResumedEventHandler> _logger;
     private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
-    private readonly Core.Application.Abstractions.IAdminPermissionCache? _permissionCache;
+    private readonly Core.Application.Abstractions.IUserPermissionCache? _permissionCache;
     private readonly Core.Application.Caching.ITenantFeatureCacheInvalidator? _featureCacheInvalidator;
     private readonly ICacheService? _cacheService;
     private readonly INavigationCacheStampService? _navCacheStampService;
     private readonly IStaticNavigationCatalogInvalidator? _staticCatalogInvalidator;
 
     public SubscriptionResumedEventHandler(
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         ITenantRepository tenantRepository,
         IUnitOfWork unitOfWork,
         ILogger<SubscriptionResumedEventHandler> logger,
         IVerifiedOriginEvaluator? verifiedOriginEvaluator = null,
-        Core.Application.Abstractions.IAdminPermissionCache? permissionCache = null,
+        Core.Application.Abstractions.IUserPermissionCache? permissionCache = null,
         Core.Application.Caching.ITenantFeatureCacheInvalidator? featureCacheInvalidator = null,
         ICacheService? cacheService = null,
         INavigationCacheStampService? navCacheStampService = null,
         IStaticNavigationCatalogInvalidator? staticCatalogInvalidator = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _tenantRepository = tenantRepository;
         _unitOfWork = unitOfWork;
         _logger = logger;
@@ -59,12 +59,12 @@ public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<Subscr
         var @event = notification.Event;
 
         _logger.LogInformation(
-            "SubscriptionResumedEvent received for Tenant {TenantId}. Reactivating all admins and clearing suspension.",
+            "SubscriptionResumedEvent received for Tenant {TenantId}. Reactivating all users and clearing suspension.",
             @event.TenantId
         );
 
-        // 1. Reactivate all inactive admins for this tenant
-        var (admins, _) = await _adminRepository.GetPagedAsync(
+        // 1. Reactivate all inactive users for this tenant
+        var (users, _) = await _userRepository.GetPagedAsync(
             page: 1,
             pageSize: int.MaxValue, // H2: no artificial ceiling
             isActive: false,
@@ -72,18 +72,18 @@ public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<Subscr
             ct: ct
         );
 
-        if (admins.Count > 0)
+        if (users.Count > 0)
         {
-            var adminIds = admins.Select(a => a.Id).ToList();
-            var affected = await _adminRepository.BulkUpdateStatusAsync(
-                ids: adminIds,
+            var userIds = users.Select(a => a.Id).ToList();
+            var affected = await _userRepository.BulkUpdateStatusAsync(
+                ids: userIds,
                 isActive: true,
-                deactivationReasonFilter: "SubscriptionSuspended", // H1: only reactivate subscription-deactivated admins
+                deactivationReasonFilter: "SubscriptionSuspended", // H1: only reactivate subscription-deactivated users
                 ct: ct
             );
 
             _logger.LogInformation(
-                "Reactivated {Count} admins for Tenant {TenantId} due to subscription resume.",
+                "Reactivated {Count} users for Tenant {TenantId} due to subscription resume.",
                 affected,
                 @event.TenantId
             );
@@ -122,8 +122,8 @@ public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<Subscr
 
             if (reactivatedTenantIds.Count > 0)
             {
-                // Reactivate admins ONLY for tenants that were actually reactivated
-                var (childAdmins, _) = await _adminRepository.GetPagedAsync(
+                // Reactivate users ONLY for tenants that were actually reactivated
+                var (childUsers, _) = await _userRepository.GetPagedAsync(
                     page: 1,
                     pageSize: int.MaxValue, // H2: no artificial ceiling
                     isActive: false,
@@ -131,18 +131,18 @@ public sealed class SubscriptionResumedEventHandler : IDomainEventHandler<Subscr
                     ct: ct
                 );
 
-                if (childAdmins.Count > 0)
+                if (childUsers.Count > 0)
                 {
-                    var childAdminIds = childAdmins.Select(a => a.Id).ToList();
-                    var childAffected = await _adminRepository.BulkUpdateStatusAsync(
-                        ids: childAdminIds,
+                    var childUserIds = childUsers.Select(a => a.Id).ToList();
+                    var childAffected = await _userRepository.BulkUpdateStatusAsync(
+                        ids: childUserIds,
                         isActive: true,
-                        deactivationReasonFilter: "SubscriptionSuspended", // H1: only reactivate subscription-deactivated admins
+                        deactivationReasonFilter: "SubscriptionSuspended", // H1: only reactivate subscription-deactivated users
                         ct: ct
                     );
 
                     _logger.LogInformation(
-                        "Cascade: Reactivated {Count} admins across {DescendantCount} descendant tenants of Tenant {TenantId}.",
+                        "Cascade: Reactivated {Count} users across {DescendantCount} descendant tenants of Tenant {TenantId}.",
                         childAffected,
                         reactivatedTenantIds.Count,
                         @event.TenantId

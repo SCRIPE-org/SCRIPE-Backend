@@ -7,11 +7,11 @@ using Identity.Application.Behaviors;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Revoke all sessions for an admin except the current one.
+/// Revoke all sessions for a user except the current one.
 /// Requires cryptographic session-bound Sudo step-up verification.
 /// Returns the number of sessions revoked.
 /// </summary>
-public sealed record RevokeAllSessionsCommand(Guid AdminId, string? CurrentRefreshToken)
+public sealed record RevokeAllSessionsCommand(Guid UserId, string? CurrentRefreshToken)
     : ICommand<int>,
         IInvalidatesCache,
         IIdempotentCommand,
@@ -26,6 +26,6 @@ public sealed record RevokeAllSessionsCommand(Guid AdminId, string? CurrentRefre
     /// <inheritdoc />
     public bool EnforceStrictStepUp => true;
 
-    /// <summary>Gets the cache key prefixes invalidated when all other admin sessions are revoked.</summary>
-    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:"];
+    /// <summary>Gets the cache key prefixes invalidated when all other user sessions are revoked.</summary>
+    public string[] CachePrefixesToInvalidate => ["Auth:", "User:"];
 }

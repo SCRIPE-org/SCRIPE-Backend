@@ -67,8 +67,8 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
         user.EffectiveTenantId.Returns(tenantId);
         user.Username.Returns(username);
         user.GetClaim("email").Returns(username);
-        user.IsSystemProtectedAdmin.Returns(false);
-        user.IsSuperAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
+        user.IsSuperUser.Returns(false);
         user.Roles.Returns(roles ?? Array.Empty<string>());
         user.HasPermission(Arg.Any<string>())
             .Returns(ci =>
@@ -410,7 +410,7 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
 
         var teamReader = Substitute.For<ITeamMembershipReader>();
         teamReader
-            .GetTeamLeadAdminIdAsync(tenantId, teamId, Arg.Any<CancellationToken>())
+            .GetTeamLeadUserIdAsync(tenantId, teamId, Arg.Any<CancellationToken>())
             .Returns(teamLeadId);
 
         var (resolvedManager, resolvedLead) =
@@ -475,7 +475,7 @@ public sealed class CrmWorkflowPrincipalAndApprovalGovernanceTests
             UserPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             UserRoles: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
             VisitedStageKeys: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "proposal" },
-            HasVerifiedParty: true,
+            HasVerifiedContact: true,
             EstimatedAmount: 10000m,
             TargetCloseDate: DateTime.UtcNow.AddDays(10),
             BuyingCommitteeRoles: Array.Empty<string>(),

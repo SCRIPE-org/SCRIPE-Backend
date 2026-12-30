@@ -40,7 +40,7 @@ public static class ErrorCodes
     /// <summary>Refresh token is invalid or expired</summary>
     public const string InvalidRefreshToken = "AUTH_INVALID_REFRESH_TOKEN";
 
-    /// <summary>Write operation is forbidden during an administrator impersonation session</summary>
+    /// <summary>Write operation is forbidden during an operator impersonation session</summary>
     public const string ImpersonationWriteForbidden = "AUTH_IMPERSONATION_WRITE_FORBIDDEN";
 
     /// <summary>Account must change its temporary or expired password before accessing general resources</summary>
@@ -278,7 +278,7 @@ public static class ErrorCodes
     /// <summary>Cannot delete or modify system roles</summary>
     public const string RoleSystemProtected = "ROLE_SYSTEM_PROTECTED";
 
-    /// <summary>Role already assigned to admin</summary>
+    /// <summary>Role already assigned to user</summary>
     public const string RoleAlreadyAssigned = "ROLE_ALREADY_ASSIGNED";
 
     /// <summary>Insufficient role priority</summary>
@@ -288,20 +288,20 @@ public static class ErrorCodes
     public const string PermissionEscalation = "ROLE_PERMISSION_ESCALATION";
 
     // ──────────────────────────────────────────────
-    //  Admin
+    //  User
     // ──────────────────────────────────────────────
 
-    /// <summary>Cannot impersonate an inactive admin</summary>
-    public const string AdminCannotImpersonate = "ADMIN_CANNOT_IMPERSONATE";
+    /// <summary>Cannot impersonate an inactive user</summary>
+    public const string UserCannotImpersonate = "USER_CANNOT_IMPERSONATE";
 
-    /// <summary>Cannot deactivate a protected admin</summary>
-    public const string AdminProtected = "ADMIN_PROTECTED";
+    /// <summary>Cannot deactivate a protected user</summary>
+    public const string UserProtected = "USER_PROTECTED";
 
     // ──────────────────────────────────────────────
     //  Tenant (extended)
     // ──────────────────────────────────────────────
 
-    /// <summary>System admins do not have tenant settings</summary>
+    /// <summary>System users do not have tenant settings</summary>
     public const string TenantNoSettingsForSystem = "TENANT_NO_SETTINGS_FOR_SYSTEM";
 
     /// <summary>Unknown entity type</summary>

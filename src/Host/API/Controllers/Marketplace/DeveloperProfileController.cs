@@ -139,8 +139,9 @@ public class DeveloperProfileController(ISender mediator, IIdEncryptionService i
         return NoContent();
     }
 
-    /// <summary>Verify a developer profile (platform admin action)</summary>
+    /// <summary>Verify a developer profile (platform user action)</summary>
     [HttpPost("{id}/verify")]
+    [Authorize(Policy = "PlatformUserPolicy")]
     [PermissionRequired("developerprofiles.verify")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

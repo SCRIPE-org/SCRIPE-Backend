@@ -80,7 +80,7 @@ namespace API.IntegrationTests.CustomFields;
 /// <see cref="CustomFieldValuesController"/> action methods -- and, critically, their
 /// production <c>this.ErrorResult(result.Error)</c> calls -- are what's actually under test,
 /// not a mock standing in for them. This project has no authenticated-HttpClient test
-/// infrastructure ([Authorize]/[AdminOnly]/[PermissionRequired] all gate on ASP.NET Core's
+/// infrastructure ([Authorize]/[OperationalUserOnly]/[PermissionRequired] all gate on ASP.NET Core's
 /// real middleware pipeline, which TestWebApplicationFactory.cs -- a file this task does not
 /// own -- does not currently offer a bypass for); invoking the controller action methods
 /// directly is what exercises the real production HTTP-mapping code without requiring changes
@@ -95,7 +95,7 @@ namespace API.IntegrationTests.CustomFields;
 [Collection("DatabaseCollection")]
 public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
 {
-    private const string EntityTypeKey = "party.person";
+    private const string EntityTypeKey = "contacts.person";
 
     public ValidatorKindIntegrationTests(TestWebApplicationFactory factory)
         : base(factory) { }
@@ -468,7 +468,7 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
     /// action methods run end to end -- DTO-to-command mapping, the real handler, and the real
     /// <c>this.ErrorResult(result.Error)</c> HTTP-status mapping -- without a full
     /// authenticated-HttpClient round trip, which this project's TestWebApplicationFactory
-    /// does not currently support for [Authorize]/[AdminOnly]-gated controllers (see this
+    /// does not currently support for [Authorize]/[OperationalUserOnly]-gated controllers (see this
     /// class's own doc comment).
     /// </summary>
     private sealed class RealHandlerSender : ISender
@@ -611,7 +611,7 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
     }
 
     /// <summary>
-    /// The caller these tests run as. Grants exactly <c>party-people.update</c>, the one
+    /// The caller these tests run as. Grants exactly <c>person-profiles.update</c>, the one
     /// permission SaveEntityCustomFieldValuesCommandHandler checks.
     /// CreateCustomFieldCommandHandler needs nothing (IsGlobal is false in every command here).
     /// </summary>
@@ -620,7 +620,7 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
             .Authenticated()
             .WithUsername("validator-kind-integration-test")
             .ForTenant(tenantId)
-            .WithPermissions("party-people.update");
+            .WithPermissions("person-profiles.update");
 
     private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(Guid? tenantId)
     {
@@ -701,12 +701,12 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
     /// directory's other files' own fixture.</summary>
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem PartyPerson = new(
+        private static readonly EntityTypeItem ContactPerson = new(
             EntityTypeKey,
-            "PartyKernel",
-            "Party Person",
+            "Contacts",
+            "Contact Person",
             "الشخص",
-            "party-people"
+            "person-profiles"
         );
 
         public void Register(
@@ -722,11 +722,11 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
             // calls Register.
         }
 
-        public bool IsRegistered(string key) => key == PartyPerson.Key;
+        public bool IsRegistered(string key) => key == ContactPerson.Key;
 
-        public EntityTypeItem? Get(string key) => key == PartyPerson.Key ? PartyPerson : null;
+        public EntityTypeItem? Get(string key) => key == ContactPerson.Key ? ContactPerson : null;
 
-        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { PartyPerson };
+        public IReadOnlyList<EntityTypeItem> GetAll() => new[] { ContactPerson };
     }
 
     private sealed class FakeFieldRestrictionQuery : IFieldRestrictionQuery

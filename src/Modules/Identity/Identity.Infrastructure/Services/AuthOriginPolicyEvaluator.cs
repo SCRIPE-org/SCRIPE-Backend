@@ -40,18 +40,18 @@ public sealed partial class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluat
     }
 
     /// <inheritdoc />
-    public Task<Error?> ValidateAdminLoginOriginAsync(
+    public Task<Error?> ValidateUserLoginOriginAsync(
         string? requestOrigin,
         Guid? principalTenantId,
         string? principalTenantCode,
         CancellationToken ct = default
     ) =>
         ValidateOriginAsync(
-            "AdminLogin",
+            "UserLogin",
             requestOrigin,
             principalTenantId,
             principalTenantCode,
-            isAdmin: true,
+            isOperationalUser: true,
             ct
         );
 
@@ -67,7 +67,7 @@ public sealed partial class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluat
             requestOrigin,
             principalTenantId,
             principalTenantCode,
-            isAdmin: false,
+            isOperationalUser: false,
             ct
         );
 
@@ -76,15 +76,15 @@ public sealed partial class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluat
         string? requestOrigin,
         Guid? principalTenantId,
         string? principalTenantCode,
-        bool isAdmin,
+        bool isOperationalUser,
         CancellationToken ct = default
     ) =>
         ValidateOriginAsync(
-            isAdmin ? "AdminRefresh" : "CustomerAccountRefresh",
+            isOperationalUser ? "UserRefresh" : "CustomerAccountRefresh",
             requestOrigin,
             principalTenantId,
             principalTenantCode,
-            isAdmin,
+            isOperationalUser,
             ct
         );
 
@@ -93,7 +93,7 @@ public sealed partial class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluat
         string? requestOrigin,
         Guid? principalTenantId,
         string? principalTenantCode,
-        bool isAdmin,
+        bool isOperationalUser,
         CancellationToken ct
     )
     {
@@ -201,7 +201,7 @@ public sealed partial class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluat
                 "scripe",
                 StringComparison.OrdinalIgnoreCase
             );
-            if (isInternalWorkspace && isAdmin)
+            if (isInternalWorkspace && isOperationalUser)
             {
                 var centralKind = AuthOriginValidation.ClassifyCentralOrigin(
                     originUri,
@@ -246,19 +246,19 @@ public sealed partial class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluat
         );
         if (matchedCentralKind != CentralOriginKind.None)
         {
-            if (matchedCentralKind == CentralOriginKind.AdminPortal && !isAdmin)
+            if (matchedCentralKind == CentralOriginKind.UserPortal && !isOperationalUser)
             {
                 return await RejectAndAuditAsync(
                     operation,
                     requestOrigin,
                     principalTenantId,
                     "CROSS_TENANT_ORIGIN_FORBIDDEN",
-                    "Consumer principals cannot authenticate from an administrative portal origin.",
+                    "Customer accounts cannot authenticate from the operational portal.",
                     ct
                 );
             }
 
-            if (!isAdmin && !principalTenantId.HasValue)
+            if (!isOperationalUser && !principalTenantId.HasValue)
             {
                 return await RejectAndAuditAsync(
                     operation,

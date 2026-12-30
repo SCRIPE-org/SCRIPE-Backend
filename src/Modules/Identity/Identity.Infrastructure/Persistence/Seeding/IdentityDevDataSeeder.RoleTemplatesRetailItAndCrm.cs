@@ -25,8 +25,8 @@ public partial class IdentityDevDataSeeder
                 "إدارة متجر النادي ومبيعات الملابس وخدمات صيانة وشد مضارب التنس والبادل",
                 p =>
                     (
-                        p.Resource == "party-people"
-                        || p.Resource == "parties"
+                        p.Resource == "person-profiles"
+                        || p.Resource == "contacts"
                         || p.Resource.StartsWith(
                             "catalog-pricing.",
                             StringComparison.OrdinalIgnoreCase
@@ -41,7 +41,7 @@ public partial class IdentityDevDataSeeder
                 "Sources sports equipment, turf fertilizer, swimming chemicals, and uniforms",
                 "التعاقد مع موردي المستلزمات الرياضية والأسمدة ومعدات النادي",
                 p =>
-                    (p.Resource == "party-organizations" && p.Action == "view")
+                    (p.Resource == "organization-profiles" && p.Action == "view")
                     || p.Resource.Contains("work-item", StringComparison.OrdinalIgnoreCase)
             ),
             // IT & Infrastructure
@@ -63,7 +63,7 @@ public partial class IdentityDevDataSeeder
                 "تخصيص نماذج تسجيل الأعضاء وخصائص الملاعب والبيانات الطبية",
                 p =>
                     p.Resource.Contains("custom", StringComparison.OrdinalIgnoreCase)
-                    || (p.Resource == "parties" && p.Action == "view")
+                    || (p.Resource == "contacts" && p.Action == "view")
             ),
             (
                 "INTEGRATIONS_SPEC",

@@ -7,7 +7,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Prevents non-protected administrators from evading active <see cref="UserGroupRestriction"/>
+/// Prevents non-protected operators from evading active <see cref="UserGroupRestriction"/>
 /// caps by mutating restrictions, removing themselves, deactivating, deleting, or bulk-operating
 /// on user groups to which they actively belong.
 /// </summary>
@@ -28,7 +28,7 @@ internal static class UserGroupSelfEvasionGuard
     {
         if (
             group is null
-            || AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser)
+            || AccountScopePolicyHelper.IsSystemProtectedUser(currentUser)
             || currentUser.Id is not Guid callerId
             || callerId == Guid.Empty
         )
@@ -36,8 +36,8 @@ internal static class UserGroupSelfEvasionGuard
             return false;
         }
 
-        return group.AdminUserGroups.Any(membership =>
-            !membership.IsDeleted && membership.AdminId == callerId
+        return group.UserGroupMemberships.Any(membership =>
+            !membership.IsDeleted && membership.UserId == callerId
         );
     }
 
@@ -74,7 +74,7 @@ internal static class UserGroupSelfEvasionGuard
     {
         if (
             targetGroupIds.Count == 0
-            || AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser)
+            || AccountScopePolicyHelper.IsSystemProtectedUser(currentUser)
             || currentUser.Id is not Guid callerId
             || callerId == Guid.Empty
         )
@@ -82,7 +82,7 @@ internal static class UserGroupSelfEvasionGuard
             return Result.Success();
         }
 
-        var callerGroups = await repository.GetGroupsForAdminAsync(callerId, ct);
+        var callerGroups = await repository.GetGroupsForUserAsync(callerId, ct);
         if (callerGroups is not { Count: > 0 })
             return Result.Success();
 

@@ -23,7 +23,7 @@ public sealed class GetCustomerAccountByIdQueryHandler
     /// <summary>
     /// Initializes a new instance of <see cref="GetCustomerAccountByIdQueryHandler"/>.
     /// </summary>
-    /// <param name="customerAccountRepository">Repository for querying user entities.</param>
+    /// <param name="customerAccountRepository">Repository for querying customer accounts.</param>
     /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
@@ -64,8 +64,8 @@ public sealed class GetCustomerAccountByIdQueryHandler
         }
         var id = idDecrypted.Value;
 
-        var user = await _customerAccountRepository.GetByIdAsync(id, ct);
-        if (user == null || user.IsDeleted)
+        var customerAccount = await _customerAccountRepository.GetByIdAsync(id, ct);
+        if (customerAccount == null || customerAccount.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
         }
@@ -77,12 +77,12 @@ public sealed class GetCustomerAccountByIdQueryHandler
         );
         if (accessibleTenantIds != null)
         {
-            if (!accessibleTenantIds.Contains(user.TenantId))
+            if (!accessibleTenantIds.Contains(customerAccount.TenantId))
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("customerAccount"));
             }
         }
 
-        return _mapper.Map<CustomerAccountResponse>(user);
+        return _mapper.Map<CustomerAccountResponse>(customerAccount);
     }
 }

@@ -63,7 +63,7 @@ Every newly provisioned tenant, auto-subdomain, or custom domain inherits platfo
 | `Venue` | `VenueDbContext` + `VenueOperationalScopeOwnershipVerifier` + `IOperationalScopeAccessResolver` | Verified `Facility` & `SchedulableResource` tenant ownership & coordinates for Identity operational scope grants |
 | `CustomFields` | `CustomFieldsDbContext` + `CustomFieldsUserDataProvider`/`Anonymizer`/`Restrictor` | `Guid? tenantId`-scoped DSR export/anonymization/restriction + `FieldProjectionFileResponseGuardTests` |
 | `DataTransfer` | `DataTransferDbContext` + `EfCoreEntityDataExchangeProviderBase.ApplyStrictTenantScope` | Fail-closed tenant scope across count, preload, lookup, and streaming export + FLS cell redaction |
-| `CRM`, `Hrms`, `Communication`, `Analytics`, `CatalogPricing`, `Marketplace`, `PartyKernel`, `Football`, `WorkManagement` | `BaseDbContext` tenant filters + `FieldProjectionMiddleware` multi-resource FLS + `CachingBehavior` tenant/op-scope isolation + `IAutoRegisteredJob` explicit tenant loops | Covered uniformly by shared Core persistence, FLS union, cache isolation, and fail-closed `FallbackPolicy` (`1c01a2843`) |
+| `CRM`, `Hrms`, `Communication`, `Analytics`, `CatalogPricing`, `Marketplace`, `Contacts`, `Football`, `WorkManagement` | `BaseDbContext` tenant filters + `FieldProjectionMiddleware` multi-resource FLS + `CachingBehavior` tenant/op-scope isolation + `IAutoRegisteredJob` explicit tenant loops | Covered uniformly by shared Core persistence, FLS union, cache isolation, and fail-closed `FallbackPolicy` (`1c01a2843`) |
 
 ---
 

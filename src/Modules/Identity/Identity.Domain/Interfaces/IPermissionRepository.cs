@@ -78,8 +78,8 @@ public interface IPermissionRepository : IRepository<Permission, Guid>
 
     /// <summary>
     /// Resolve dot-separated permission codes ("resource.action") to Permission IDs.
-    /// Supports wildcard patterns like "admins.*" which matches all permissions
-    /// where Resource == "admins".
+    /// Supports wildcard patterns like "users.*" which matches all permissions
+    /// where Resource == "users".
     /// </summary>
     Task<IReadOnlyList<Guid>> GetIdsByCodesAsync(
         IEnumerable<string> codes,

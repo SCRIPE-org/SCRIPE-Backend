@@ -84,7 +84,7 @@ public sealed class GetStaffMemberByIdQueryHandler
                     );
                 }
             }
-            else if (!_currentUser.IsSuperAdmin)
+            else if (!_currentUser.IsSuperUser)
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,

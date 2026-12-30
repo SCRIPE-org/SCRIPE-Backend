@@ -42,32 +42,36 @@ public static partial class DependencyInjection
             Services.ExternalRedirectUriValidator
         >();
         services.AddScoped<
-            Identity.Application.Abstractions.IExternalAdminSessionService,
-            Identity.Application.Services.ExternalAdminSessionService
+            Identity.Application.Abstractions.IExternalUserSessionService,
+            Identity.Application.Services.ExternalUserSessionService
         >();
 
-        services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-        {
-            options.Events ??= new JwtBearerEvents();
-            var previousOnTokenValidated = options.Events.OnTokenValidated;
-
-            options.Events.OnTokenValidated = async context =>
+        services.Configure<JwtBearerOptions>(
+            JwtBearerDefaults.AuthenticationScheme,
+            options =>
             {
-                await previousOnTokenValidated(context);
-                if (context.Result is not null)
-                {
-                    return;
-                }
+                options.Events ??= new JwtBearerEvents();
+                var previousOnTokenValidated = options.Events.OnTokenValidated;
 
-                await ValidateAccountStatusAsync(context);
-            };
-        });
+                options.Events.OnTokenValidated = async context =>
+                {
+                    await previousOnTokenValidated(context);
+                    if (context.Result is not null)
+                    {
+                        return;
+                    }
+
+                    await ValidateAccountStatusAsync(context);
+                };
+            }
+        );
 
         // OIDC Session Cookie Authentication (used exclusively by /connect/authorize)
         services
             .AddAuthentication()
-            .AddCookie("OidcSession", options =>
-                ConfigureOidcSessionCookie(options, configuration, environment)
+            .AddCookie(
+                "OidcSession",
+                options => ConfigureOidcSessionCookie(options, configuration, environment)
             );
 
         services.AddIdentityFallbackAuthorization();
@@ -111,23 +115,25 @@ public static partial class DependencyInjection
                 {
                     // Fail-closed: ephemeral keys would invalidate every issued token/code on restart
                     // and break multi-instance deployments, so persistent certificates are mandatory.
-                    var signingCertificate = Services.SecurityCertificateLoader.TryLoad(
-                        configuration,
-                        Services.SecurityCertificateLoader.SigningPfxKey,
-                        Services.SecurityCertificateLoader.SigningPasswordKey
-                    )
+                    var signingCertificate =
+                        Services.SecurityCertificateLoader.TryLoad(
+                            configuration,
+                            Services.SecurityCertificateLoader.SigningPfxKey,
+                            Services.SecurityCertificateLoader.SigningPasswordKey
+                        )
                         ?? throw new InvalidOperationException(
                             $"OpenIddict signing certificate is not configured. Set "
                                 + $"'{Services.SecurityCertificateLoader.SigningPfxKey}' (Base64 PFX) and "
                                 + $"'{Services.SecurityCertificateLoader.SigningPasswordKey}' for the "
                                 + $"{environment.EnvironmentName} environment."
                         );
-                    var encryptionCertificate = Services.SecurityCertificateLoader.TryLoad(
-                        configuration,
-                        Services.SecurityCertificateLoader.EncryptionPfxKey,
-                        Services.SecurityCertificateLoader.EncryptionPasswordKey,
-                        Services.SecurityCertificateLoader.SigningPasswordKey
-                    )
+                    var encryptionCertificate =
+                        Services.SecurityCertificateLoader.TryLoad(
+                            configuration,
+                            Services.SecurityCertificateLoader.EncryptionPfxKey,
+                            Services.SecurityCertificateLoader.EncryptionPasswordKey,
+                            Services.SecurityCertificateLoader.SigningPasswordKey
+                        )
                         ?? throw new InvalidOperationException(
                             $"OpenIddict encryption certificate is not configured. Set "
                                 + $"'{Services.SecurityCertificateLoader.EncryptionPfxKey}' (Base64 PFX) and "
@@ -181,9 +187,9 @@ public static partial class DependencyInjection
         options.Cookie.SecurePolicy = environment.IsDevelopment()
             ? CookieSecurePolicy.SameAsRequest
             : CookieSecurePolicy.Always;
-        var oidcSessionTimeoutMinutes = configuration.GetValue<int?>(
-            "OpenIddict:SessionTimeoutMinutes"
-        ) ?? configuration.GetValue<int?>("Jwt:ExpiryMinutes");
+        var oidcSessionTimeoutMinutes =
+            configuration.GetValue<int?>("OpenIddict:SessionTimeoutMinutes")
+            ?? configuration.GetValue<int?>("Jwt:ExpiryMinutes");
         options.ExpireTimeSpan = TimeSpan.FromMinutes(
             oidcSessionTimeoutMinutes is > 0 ? oidcSessionTimeoutMinutes.Value : 30
         );

@@ -13,7 +13,7 @@ public sealed class RevokeAllSessionsCommandValidator : AbstractValidator<Revoke
     /// </summary>
     public RevokeAllSessionsCommandValidator()
     {
-        RuleFor(v => v.AdminId).NotEmpty();
+        RuleFor(v => v.UserId).NotEmpty();
         RuleFor(v => v.CurrentRefreshToken)
             .MaximumLength(200)
             .When(v => v.CurrentRefreshToken != null);

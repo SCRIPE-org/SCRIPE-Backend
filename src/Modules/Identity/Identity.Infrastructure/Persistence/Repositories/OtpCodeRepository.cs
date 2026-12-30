@@ -25,13 +25,13 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         using var _ = BeginPreAuth(nameof(AddAsync));
         if (!entity.TenantId.HasValue)
         {
-            if (entity.AdminId.HasValue)
+            if (entity.UserId.HasValue)
             {
                 entity.TenantId = await Context
-                    .Set<Admin>()
+                    .Set<global::Identity.Domain.Entities.User>()
                     .AsNoTracking()
                     .IgnoreQueryFilters()
-                    .Where(a => a.Id == entity.AdminId.Value)
+                    .Where(a => a.Id == entity.UserId.Value)
                     .Select(a => a.TenantId)
                     .FirstOrDefaultAsync(ct);
             }
@@ -244,14 +244,14 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
 
     /// <inheritdoc />
     public async Task InvalidateAllForCustomerAccountAsync(
-        Guid userId,
+        Guid customerAccountId,
         CancellationToken ct = default
     )
     {
         using var _ = BeginPreAuth(nameof(InvalidateAllForCustomerAccountAsync));
         var codes = await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new OtpUnusedByCustomerAccountSpec(userId))
+            .Where(new OtpUnusedByCustomerAccountSpec(customerAccountId))
             .ToListAsync(ct);
 
         foreach (var code in codes)
@@ -261,12 +261,12 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
     }
 
     /// <inheritdoc />
-    public async Task InvalidateAllForAdminAsync(Guid adminId, CancellationToken ct = default)
+    public async Task InvalidateAllForUserAsync(Guid userId, CancellationToken ct = default)
     {
-        using var _ = BeginPreAuth(nameof(InvalidateAllForAdminAsync));
+        using var _ = BeginPreAuth(nameof(InvalidateAllForUserAsync));
         var codes = await AsQueryable()
             .IgnoreQueryFilters()
-            .Where(new OtpUnusedByAdminSpec(adminId))
+            .Where(new OtpUnusedByUserSpec(userId))
             .ToListAsync(ct);
 
         foreach (var code in codes)

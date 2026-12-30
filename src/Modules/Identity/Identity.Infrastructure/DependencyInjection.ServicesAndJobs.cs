@@ -71,6 +71,7 @@ public static partial class DependencyInjection
         services.AddScoped<ITenantPasswordValidator, TenantPasswordValidator>();
         services.AddScoped<ISecurityPolicyService, SecurityPolicyService>();
         services.AddScoped<IPasswordMutationService, PasswordMutationService>();
+        services.AddScoped<ISignupTenantScope, SignupTenantScope>();
         services.AddScoped<ISessionIssuerService, SessionIssuerService>();
         services.AddScoped<IPlatformHealthService, PlatformHealthService>();
         services.AddScoped<ITenantQuotaService, TenantQuotaService>();
@@ -79,16 +80,16 @@ public static partial class DependencyInjection
         services.AddScoped<IPermissionReader, PermissionReader>();
         services.AddScoped<ITenantPermissionManager, TenantPermissionManager>();
         services.AddScoped<ITenantResourceCountProvider, TenantResourceCountProvider>();
-        services.AddScoped<ITenantAdminEmailResolver, TenantAdminEmailResolver>();
+        services.AddScoped<ITenantUserEmailResolver, TenantUserEmailResolver>();
         services.AddScoped<ITenantInfoResolver, TenantInfoResolver>();
         services.AddScoped<ITenantActivityResolver, TenantActivityResolver>();
         services.AddScoped<ICustomerAccountInfoResolver, CustomerAccountInfoResolver>();
-        services.AddScoped<IAdminInfoResolver, AdminInfoResolver>();
+        services.AddScoped<IUserInfoResolver, UserInfoResolver>();
         services.AddScoped<IOverflowResourceDeactivator, OverflowResourceDeactivator>();
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();
 
-        services.AddScoped<IAdminSecurityService, AdminSecurityService>();
-        services.AddSingleton<IAdminPermissionCache, AdminPermissionCache>();
+        services.AddScoped<IUserSecurityService, UserSecurityService>();
+        services.AddSingleton<IUserPermissionCache, UserPermissionCache>();
         services.AddSingleton<IAccountRevocationCache, AccountRevocationCache>();
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();
 
@@ -104,11 +105,14 @@ public static partial class DependencyInjection
         services.AddScoped<IWebhookDeliveryEngine, WebhookDeliveryEngine>();
         services.AddScoped<IWebhookService, WebhookService>();
         services
-            .AddHttpClient("WebhookDelivery", client =>
-            {
-                client.Timeout = TimeSpan.FromSeconds(30);
-                client.DefaultRequestHeaders.Add("Accept", "application/json");
-            })
+            .AddHttpClient(
+                "WebhookDelivery",
+                client =>
+                {
+                    client.Timeout = TimeSpan.FromSeconds(30);
+                    client.DefaultRequestHeaders.Add("Accept", "application/json");
+                }
+            )
             .ConfigurePrimaryHttpMessageHandler(() =>
                 SsrfSafeHttpClientHandlerFactory.Create(
                     pooledConnectionLifetime: TimeSpan.FromMinutes(5),

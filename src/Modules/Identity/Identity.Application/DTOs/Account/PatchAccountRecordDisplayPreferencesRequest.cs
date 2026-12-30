@@ -26,7 +26,7 @@ public sealed record PatchAccountRecordDisplayPreferencesRequest(
 )
 {
     /// <summary>
-    /// Gets or sets the optimistic concurrency token for the administrator preference record.
+    /// Gets or sets the optimistic concurrency token for the operator preference record.
     /// Required when updating an existing preference row.
     /// </summary>
     public byte[]? RowVersion { get; set; }

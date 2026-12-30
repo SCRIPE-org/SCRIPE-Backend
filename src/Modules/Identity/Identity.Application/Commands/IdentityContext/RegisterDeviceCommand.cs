@@ -5,7 +5,7 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.IdentityContext;
 
 /// <summary>
-/// Registers or updates a device for the calling admin/user (push token, platform, display name).
+/// Registers or updates a device for the calling user or customer account (push token, platform, display name).
 /// Idempotent on DeviceIdentifier — re-registering the same device updates its record.
 /// </summary>
 public sealed record RegisterDeviceCommand(
@@ -19,5 +19,5 @@ public sealed record RegisterDeviceCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a device registration is created or updated.</summary>
-    public string[] CachePrefixesToInvalidate => ["Devices:", "Admin:"];
+    public string[] CachePrefixesToInvalidate => ["Devices:", "User:"];
 }

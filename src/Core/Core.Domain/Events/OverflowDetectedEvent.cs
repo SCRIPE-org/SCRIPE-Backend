@@ -7,7 +7,7 @@
 /// Consumers can use this to:
 /// - Block creation of new resources (enforced via quota checks)
 /// - Log an audit warning
-/// - Notify tenant administrators about the overflow
+/// - Notify tenant operators about the overflow
 /// </summary>
 public sealed record OverflowDetectedEvent(
     /// <summary>The tenant affected.</summary>
@@ -25,7 +25,7 @@ public sealed record OverflowDetectedEvent(
 /// Represents the OverflowItem type.
 /// </summary>
 public sealed record OverflowItem(
-    /// <summary>Feature code, e.g. "Identity.Admins.MaxPerTenant".</summary>
+    /// <summary>Feature code, e.g. "Identity.Users.MaxPerTenant".</summary>
     string FeatureCode,
     /// <summary>The limit imposed by the new edition (-1 = unlimited).</summary>
     int Limit,

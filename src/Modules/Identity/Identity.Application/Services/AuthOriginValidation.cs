@@ -6,8 +6,8 @@ namespace Identity.Application.Services;
 /// </summary>
 public static partial class AuthOriginValidation
 {
-    private const string DefaultAdminDomain = "admin.scripe.org";
-    private const string DefaultInternalAdminDomain = "scripe.admin.scripe.org";
+    private const string DefaultUserDomain = "admin.scripe.org";
+    private const string DefaultInternalUserDomain = "scripe.admin.scripe.org";
 
     /// <summary>
     /// Returns <see langword="true"/> when <paramref name="host"/> is an accepted loopback host.

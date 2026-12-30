@@ -55,10 +55,10 @@ public interface IOtpCodeRepository : IRepository<OtpCode, Guid>
     Task InvalidateAllAsync(string email, int purpose, CancellationToken ct = default);
 
     /// <summary>Invalidates all active OTP codes associated with a user.</summary>
-    Task InvalidateAllForCustomerAccountAsync(Guid userId, CancellationToken ct = default);
+    Task InvalidateAllForCustomerAccountAsync(Guid customerAccountId, CancellationToken ct = default);
 
-    /// <summary>Invalidates all active OTP codes associated with an administrator.</summary>
-    Task InvalidateAllForAdminAsync(Guid adminId, CancellationToken ct = default);
+    /// <summary>Invalidates all active OTP codes associated with an operator.</summary>
+    Task InvalidateAllForUserAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>Deletes or purges expired OTP code records.</summary>
     Task CleanupExpiredAsync(CancellationToken ct = default);

@@ -23,8 +23,8 @@ public static class QuotaResourceTypes
     /// <summary>Confirmed reservations per billing period, plus in-flight holds — the <c>Venue.MaxReservationsPerMonth</c> entitlement.</summary>
     public const string Reservation = "reservation";
 
-    /// <summary>Tenant administrators — the <c>Identity.Admins.MaxPerTenant</c> entitlement.</summary>
-    public const string Admin = "admin";
+    /// <summary>Tenant operators — the <c>Identity.Users.MaxPerTenant</c> entitlement.</summary>
+    public const string User = "user";
 
     /// <summary>Tenant end-users — the <c>Identity.CustomerAccounts.MaxPerTenant</c> entitlement.</summary>
     public const string CustomerAccount = "customer_account";
@@ -44,8 +44,8 @@ public static class QuotaResourceTypes
     /// <summary>Commercial CRM opportunities — the <c>CRM.MaxOpportunities</c> entitlement.</summary>
     public const string CrmOpportunity = "crm_opportunity";
 
-    /// <summary>Canonical PartyKernel parties (Person and Organization shared pool) — the <c>PartyKernel.Parties.MaxPerTenant</c> entitlement.</summary>
-    public const string Party = "party";
+    /// <summary>Canonical Contacts records (Person and Organization shared pool) — the <c>Contacts.Contacts.MaxPerTenant</c> entitlement.</summary>
+    public const string Contact = "contact";
 
     /// <summary>Tenant API keys and personal access tokens — the <c>Integrations.ApiKeys.MaxPerTenant</c> entitlement.</summary>
     public const string ApiKey = "api_key";

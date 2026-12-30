@@ -23,8 +23,8 @@ public sealed class AddDealContactRoleCommandHandler
     private readonly ICRMUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly ICrmContactPartyRefRepository? _contactRepository;
-    private readonly Core.Application.Abstractions.Crm.ICrmPartyReadService? _partyReadService;
+    private readonly ICrmPersonContactRefRepository? _contactRepository;
+    private readonly Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? _contactReadService;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public AddDealContactRoleCommandHandler(
@@ -33,8 +33,8 @@ public sealed class AddDealContactRoleCommandHandler
         ICRMUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ICrmContactPartyRefRepository? contactRepository = null,
-        Core.Application.Abstractions.Crm.ICrmPartyReadService? partyReadService = null,
+        ICrmPersonContactRefRepository? contactRepository = null,
+        Core.Application.Abstractions.Crm.ICrmContactDirectoryReadService? contactReadService = null,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
@@ -44,7 +44,7 @@ public sealed class AddDealContactRoleCommandHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _contactRepository = contactRepository;
-        _partyReadService = partyReadService;
+        _contactReadService = contactReadService;
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
@@ -63,7 +63,7 @@ public sealed class AddDealContactRoleCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.opportunities.update")
             && !_currentUser.HasPermission("crm.opportunities.stage")
         )
@@ -88,7 +88,7 @@ public sealed class AddDealContactRoleCommandHandler
         if (
             _currentUser.Id.HasValue
             && _currentUser.Id.Value != Guid.Empty
-            && !_currentUser.IsSystemProtectedAdmin
+            && !_currentUser.IsSystemProtectedUser
         )
         {
             var canModify = await _visibilityPolicy.CanPerformActionOnRecordAsync(
@@ -115,8 +115,8 @@ public sealed class AddDealContactRoleCommandHandler
             );
         }
 
-        Guid contactPartyGuid;
-        if (string.IsNullOrWhiteSpace(request.ContactPartyId))
+        Guid contactContactGuid;
+        if (string.IsNullOrWhiteSpace(request.CanonicalContactId))
         {
             return Error.Validation(
                 "CRM_INVALID_CONTACT_ID",
@@ -124,7 +124,7 @@ public sealed class AddDealContactRoleCommandHandler
             );
         }
 
-        var decryptedContact = _idEncryption.TryDecrypt(request.ContactPartyId.Trim());
+        var decryptedContact = _idEncryption.TryDecrypt(request.CanonicalContactId.Trim());
         if (!decryptedContact.HasValue || decryptedContact.Value == Guid.Empty)
         {
             return Error.Validation(
@@ -134,11 +134,11 @@ public sealed class AddDealContactRoleCommandHandler
         }
 
         var resolvedContact =
-            await CRM.Application.Common.CrmReferenceValidationHelper.ResolveTenantContactOrPartyAsync(
+            await CRM.Application.Common.CrmReferenceValidationHelper.ResolveTenantContactOrContactAsync(
                 tenantId.Value,
                 decryptedContact.Value,
                 _contactRepository,
-                _partyReadService,
+                _contactReadService,
                 ct
             );
         if (resolvedContact.IsFailure)
@@ -146,12 +146,12 @@ public sealed class AddDealContactRoleCommandHandler
             return resolvedContact.Error;
         }
 
-        contactPartyGuid = resolvedContact.Value.PersonPartyId;
+        contactContactGuid = resolvedContact.Value.PersonContactId;
 
         var existingRole = await _opportunityRepository.FindContactRoleIncludingDeletedAsync(
             tenantId.Value,
             oppId,
-            contactPartyGuid,
+            contactContactGuid,
             ct
         );
 
@@ -183,7 +183,7 @@ public sealed class AddDealContactRoleCommandHandler
                 Id = Guid.NewGuid(),
                 TenantId = tenantId.Value,
                 OpportunityId = oppId,
-                ContactPartyId = contactPartyGuid,
+                CanonicalContactId = contactContactGuid,
                 StakeholderRole = request.StakeholderRole.Trim(),
                 IsPrimary = request.IsPrimary,
                 Notes = request.Notes?.Trim(),
@@ -213,9 +213,9 @@ public sealed class AddDealContactRoleCommandHandler
                     ?? new HashSet<string>()
                 : new HashSet<string>();
 
-        if (_partyReadService != null)
+        if (_contactReadService != null)
         {
-            var summary = await _partyReadService.GetPartySummaryAsync(contactPartyGuid, ct);
+            var summary = await _contactReadService.GetContactSummaryAsync(contactContactGuid, ct);
             if (summary != null)
             {
                 contactDisplayName = summary.LegalNameEn;
@@ -232,7 +232,7 @@ public sealed class AddDealContactRoleCommandHandler
 
         if (_contactRepository != null)
         {
-            var contactRef = await _contactRepository.GetByPersonPartyIdAsync(contactPartyGuid, ct);
+            var contactRef = await _contactRepository.GetByPersonContactIdAsync(contactContactGuid, ct);
             if (
                 contactRef != null
                 && contactRef.TenantId == tenantId.Value
@@ -247,7 +247,7 @@ public sealed class AddDealContactRoleCommandHandler
             new CrmDealContactRoleDto(
                 Id: _idEncryption.Encrypt(roleEntity.Id),
                 OpportunityId: _idEncryption.Encrypt(roleEntity.OpportunityId),
-                ContactPartyId: _idEncryption.Encrypt(roleEntity.ContactPartyId),
+                CanonicalContactId: _idEncryption.Encrypt(roleEntity.CanonicalContactId),
                 StakeholderRole: roleEntity.StakeholderRole,
                 IsPrimary: roleEntity.IsPrimary,
                 Notes: roleEntity.Notes,

@@ -79,7 +79,7 @@ public sealed class GetStaffAssignmentByIdQueryHandler
                 );
             }
         }
-        else if (!_currentUser.IsSuperAdmin)
+        else if (!_currentUser.IsSuperUser)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
         }
@@ -133,13 +133,6 @@ public sealed class GetStaffAssignmentByIdQueryHandler
         }
 
         var decrypted = _idEncryption.TryDecrypt(rawOrEncrypted);
-        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
-        {
-            return decrypted.Value;
-        }
-
-        return Guid.TryParse(rawOrEncrypted.Trim(), out var parsed) && parsed != Guid.Empty
-            ? parsed
-            : null;
+        return decrypted.HasValue && decrypted.Value != Guid.Empty ? decrypted.Value : null;
     }
 }

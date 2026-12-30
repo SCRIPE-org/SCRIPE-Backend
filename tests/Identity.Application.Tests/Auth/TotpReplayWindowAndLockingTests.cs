@@ -80,7 +80,7 @@ public sealed class TotpReplayWindowAndLockingTests
     [Fact]
     public async Task TotpVerificationGuard_ShouldEnforceMonotonicStepProgression_AndNotClobberStateOnInvalidCode()
     {
-        var admin = new Admin
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "step.guard",
@@ -106,8 +106,8 @@ public sealed class TotpReplayWindowAndLockingTests
             });
 
         (
-            await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(
-                admin,
+            await TotpVerificationGuard.VerifyAndTrackUserTotpAsync(
+                operationalUser,
                 "111111",
                 tfa,
                 cache,
@@ -116,12 +116,12 @@ public sealed class TotpReplayWindowAndLockingTests
         )
             .Should()
             .Be(TotpVerificationStatus.Valid);
-        var initialUsedAt = admin.LastTwoFactorCodeUsedAt;
+        var initialUsedAt = operationalUser.LastTwoFactorCodeUsedAt;
         initialUsedAt.Should().NotBeNull();
 
         (
-            await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(
-                admin,
+            await TotpVerificationGuard.VerifyAndTrackUserTotpAsync(
+                operationalUser,
                 "bad",
                 tfa,
                 cache,
@@ -130,10 +130,10 @@ public sealed class TotpReplayWindowAndLockingTests
         )
             .Should()
             .Be(TotpVerificationStatus.InvalidCode);
-        admin.LastTwoFactorCodeUsedAt.Should().Be(initialUsedAt);
+        operationalUser.LastTwoFactorCodeUsedAt.Should().Be(initialUsedAt);
         (
-            await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(
-                admin,
+            await TotpVerificationGuard.VerifyAndTrackUserTotpAsync(
+                operationalUser,
                 "222222",
                 tfa,
                 cache,
@@ -144,8 +144,8 @@ public sealed class TotpReplayWindowAndLockingTests
             .Be(TotpVerificationStatus.Replayed);
         step = 999L;
         (
-            await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(
-                admin,
+            await TotpVerificationGuard.VerifyAndTrackUserTotpAsync(
+                operationalUser,
                 "333333",
                 tfa,
                 cache,
@@ -156,8 +156,8 @@ public sealed class TotpReplayWindowAndLockingTests
             .Be(TotpVerificationStatus.Replayed);
         step = 1001L;
         (
-            await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(
-                admin,
+            await TotpVerificationGuard.VerifyAndTrackUserTotpAsync(
+                operationalUser,
                 "444444",
                 tfa,
                 cache,
@@ -171,18 +171,18 @@ public sealed class TotpReplayWindowAndLockingTests
     [Fact]
     public async Task SudoAndConfirm2FA_ShouldAcquireSharedLockKey_AndRecordLockoutFailures()
     {
-        var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var userId = Guid.NewGuid();
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
-            Username = "lock.admin",
+            Id = userId,
+            Username = "lock.user",
             Email = "lock@scripe.test",
             IsActive = true,
             IsTwoFactorEnabled = false,
             TwoFactorSecret = "SECRET",
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
         var tfa = Substitute.For<ITfaService>();
         tfa.VerifyCode("SECRET", "000000").Returns(false);
         tfa.VerifyCodeWithStep("SECRET", Arg.Any<string>(), out Arg.Any<long>()).Returns(false);
@@ -198,7 +198,7 @@ public sealed class TotpReplayWindowAndLockingTests
         var sudo = Substitute.For<ISudoService>();
 
         var confirm = new Confirm2FACommandHandler(
-            adminRepo,
+            userRepo,
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IAuditService>(),
@@ -206,14 +206,14 @@ public sealed class TotpReplayWindowAndLockingTests
             distributedLock: distLock,
             sudoService: sudo
         );
-        (await confirm.Handle(new Confirm2FACommand(adminId, "000000"), CancellationToken.None))
+        (await confirm.Handle(new Confirm2FACommand(userId, "000000"), CancellationToken.None))
             .IsFailure.Should()
             .BeTrue();
-        admin.FailedLoginAttempts.Should().Be(1);
+        operationalUser.FailedLoginAttempts.Should().Be(1);
         await distLock
             .Received(1)
             .AcquireAsync(
-                $"2fa:verify-lock:admin:{adminId:N}",
+                $"2fa:verify-lock:user:{userId:N}",
                 Arg.Any<TimeSpan>(),
                 Arg.Any<TimeSpan>(),
                 Arg.Any<CancellationToken>()
@@ -221,26 +221,26 @@ public sealed class TotpReplayWindowAndLockingTests
 
         tfa.VerifyCode("SECRET", "123456").Returns(true);
         tfa.HashCode("123456").Returns("HASH-123456");
-        (await confirm.Handle(new Confirm2FACommand(adminId, "123456"), CancellationToken.None))
+        (await confirm.Handle(new Confirm2FACommand(userId, "123456"), CancellationToken.None))
             .IsSuccess.Should()
             .BeTrue();
-        await sudo.Received(1).LockAsync(adminId, Arg.Any<CancellationToken>());
+        await sudo.Received(1).LockAsync(userId, Arg.Any<CancellationToken>());
 
-        adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo
-            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(admin);
-        var passkeyRepo = Substitute.For<IAdminPasskeyRepository>();
-        passkeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
+        userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
+        userRepo
+            .GetByIdTrackedIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>())
+            .Returns(operationalUser);
+        var passkeyRepo = Substitute.For<IUserPasskeyRepository>();
+        passkeyRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns([]);
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.IsAdmin.Returns(true);
+        currentUser.IsOperationalUser.Returns(true);
         currentUser.GetClaim("jti").Returns("sid-lock-parity");
 
         var sudoSvc = new SudoService(
             CreateDistCache(),
-            adminRepo,
+            userRepo,
             passkeyRepo,
             Substitute.For<IWebAuthnChallengeRepository>(),
             Substitute.For<ITenantRepository>(),
@@ -258,13 +258,13 @@ public sealed class TotpReplayWindowAndLockingTests
             distributedLock: distLock
         );
         await sudoSvc.VerifyAndIssueAsync(
-            adminId,
+            userId,
             new VerifySudoRequest("totp", TotpCode: "999999")
         );
         await distLock
             .Received(3)
             .AcquireAsync(
-                $"2fa:verify-lock:admin:{adminId:N}",
+                $"2fa:verify-lock:user:{userId:N}",
                 Arg.Any<TimeSpan>(),
                 Arg.Any<TimeSpan>(),
                 Arg.Any<CancellationToken>()
@@ -272,13 +272,13 @@ public sealed class TotpReplayWindowAndLockingTests
     }
 
     [Fact]
-    public async Task ConfirmUser2FA_ShouldEnforceFeatureGate_AlreadyEnabled_Lockout_Replay_AndAudit()
+    public async Task ConfirmCustomerAccount2FA_ShouldEnforceFeatureGate_AlreadyEnabled_Lockout_Replay_AndAudit()
     {
-        var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
-            Id = userId,
+            Id = customerAccountId,
             TenantId = tenantId,
             Username = "member.2fa",
             PasswordHash = "h",
@@ -286,8 +286,10 @@ public sealed class TotpReplayWindowAndLockingTests
             TwoFactorSecret = "USERSEC",
             IsTwoFactorEnabled = false,
         };
-        var userRepo = Substitute.For<ICustomerAccountRepository>();
-        userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
+        customerAccountRepo
+            .GetByIdAsync(customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
         var features = Substitute.For<IFeatureChecker>();
         features
             .IsEnabledAsync(tenantId, "Identity.2FA.Enabled", Arg.Any<CancellationToken>())
@@ -298,7 +300,7 @@ public sealed class TotpReplayWindowAndLockingTests
         var audit = Substitute.For<IAuditService>();
 
         var handler = new ConfirmCustomerAccount2FACommandHandler(
-            userRepo,
+            customerAccountRepo,
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
             CreateLocalizer(),
@@ -306,7 +308,7 @@ public sealed class TotpReplayWindowAndLockingTests
             auditService: audit
         );
         var disabled = await handler.Handle(
-            new ConfirmCustomerAccount2FACommand(userId, "654321"),
+            new ConfirmCustomerAccount2FACommand(customerAccountId, "654321"),
             CancellationToken.None
         );
         disabled.IsFailure.Should().BeTrue();
@@ -317,7 +319,7 @@ public sealed class TotpReplayWindowAndLockingTests
             .Returns(true);
         (
             await handler.Handle(
-                new ConfirmCustomerAccount2FACommand(userId, "654321"),
+                new ConfirmCustomerAccount2FACommand(customerAccountId, "654321"),
                 CancellationToken.None
             )
         )
@@ -327,12 +329,14 @@ public sealed class TotpReplayWindowAndLockingTests
             .Received(1)
             .LogSecurityEventAsync(
                 Core.Domain.Entities.AuditEventTypes.TwoFactorEnabled,
-                Arg.Any<string>(),
+                Arg.Is<string>(json =>
+                    CustomerAccountAuditDetails.Identifies(json, customerAccountId)
+                ),
                 Arg.Any<CancellationToken>()
             );
 
         var secondConfirm = await handler.Handle(
-            new ConfirmCustomerAccount2FACommand(userId, "654321"),
+            new ConfirmCustomerAccount2FACommand(customerAccountId, "654321"),
             CancellationToken.None
         );
         secondConfirm.IsFailure.Should().BeTrue();
@@ -340,19 +344,19 @@ public sealed class TotpReplayWindowAndLockingTests
     }
 
     [Fact]
-    public async Task RegenerateBackupCodes_ShouldAcquireSharedLock_RecordFailures_AndBlockLockedAdmin()
+    public async Task RegenerateBackupCodes_ShouldAcquireSharedLock_RecordFailures_AndBlockLockedUser()
     {
-        var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var userId = Guid.NewGuid();
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "regen.lock",
             IsActive = true,
             IsTwoFactorEnabled = true,
             TwoFactorSecret = "JBSWY3DPEHPK3PXP",
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
         var distLock = Substitute.For<IDistributedLock>();
         distLock
             .AcquireAsync(
@@ -366,7 +370,7 @@ public sealed class TotpReplayWindowAndLockingTests
         tfa.VerifyCode("JBSWY3DPEHPK3PXP", "000000").Returns(false);
 
         var handler = new RegenerateBackupCodesCommandHandler(
-            adminRepo,
+            userRepo,
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IAuditService>(),
@@ -375,25 +379,25 @@ public sealed class TotpReplayWindowAndLockingTests
         );
         (
             await handler.Handle(
-                new RegenerateBackupCodesCommand(adminId, "000000"),
+                new RegenerateBackupCodesCommand(userId, "000000"),
                 CancellationToken.None
             )
         )
             .IsFailure.Should()
             .BeTrue();
-        admin.FailedLoginAttempts.Should().Be(1);
+        operationalUser.FailedLoginAttempts.Should().Be(1);
         await distLock
             .Received(1)
             .AcquireAsync(
-                $"2fa:verify-lock:admin:{adminId:N}",
+                $"2fa:verify-lock:user:{userId:N}",
                 Arg.Any<TimeSpan>(),
                 Arg.Any<TimeSpan>(),
                 Arg.Any<CancellationToken>()
             );
 
-        admin.LockoutEnd = DateTime.UtcNow.AddMinutes(10);
+        operationalUser.LockoutEnd = DateTime.UtcNow.AddMinutes(10);
         var locked = await handler.Handle(
-            new RegenerateBackupCodesCommand(adminId, "123456"),
+            new RegenerateBackupCodesCommand(userId, "123456"),
             CancellationToken.None
         );
         locked.IsFailure.Should().BeTrue();
@@ -435,80 +439,92 @@ public sealed class TotpReplayWindowAndLockingTests
             .ToLowerInvariant();
         tfa.VerifyBackupCode("LEGACY88", [legacySha]).Should().BeTrue();
 
-        var admin = new Admin
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
             IsTwoFactorEnabled = true,
             BackupCodesJson = JsonSerializer.Serialize(new[] { hmacHash, legacySha }),
         };
-        admin.VerifyAndConsumeBackupCode(compactLower, tfa.HashBackupCode).Should().BeTrue();
-        admin.VerifyAndConsumeBackupCode(compactLower, tfa.HashBackupCode).Should().BeFalse(); // single-use
-        admin.VerifyAndConsumeBackupCode("LEGACY88", tfa.HashBackupCode).Should().BeTrue();
+        operationalUser
+            .VerifyAndConsumeBackupCode(compactLower, tfa.HashBackupCode)
+            .Should()
+            .BeTrue();
+        operationalUser
+            .VerifyAndConsumeBackupCode(compactLower, tfa.HashBackupCode)
+            .Should()
+            .BeFalse(); // single-use
+        operationalUser
+            .VerifyAndConsumeBackupCode("LEGACY88", tfa.HashBackupCode)
+            .Should()
+            .BeTrue();
 
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
             IsTwoFactorEnabled = true,
             BackupCodesJson = JsonSerializer.Serialize(
                 new[] { tfa.HashBackupCode(codes[1]), legacySha }
             ),
         };
-        user.VerifyAndConsumeBackupCode(codes[1].ToLowerInvariant(), tfa.HashBackupCode)
+        customerAccount
+            .VerifyAndConsumeBackupCode(codes[1].ToLowerInvariant(), tfa.HashBackupCode)
             .Should()
             .BeTrue();
-        user.VerifyAndConsumeBackupCode("LEGACY88", tfa.HashBackupCode).Should().BeTrue();
+        customerAccount
+            .VerifyAndConsumeBackupCode("LEGACY88", tfa.HashBackupCode)
+            .Should()
+            .BeTrue();
     }
 
     [Fact]
-    public async Task Enable2FA_AdminAndUser_ShouldPersistEncryptedSecret_WhileReturningPlaintextSetupInfo()
+    public async Task Enable2FA_UserAndCustomerAccount_ShouldPersistEncryptedSecret_WhileReturningPlaintextSetupInfo()
     {
         var tfa = CreateHardenedTfaService();
-        var adminId = Guid.NewGuid();
-        var admin = new Admin
+        var userId = Guid.NewGuid();
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "adm.enc",
             IsActive = true,
         };
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
 
-        var enableAdmin = new Enable2FACommandHandler(
-            adminRepo,
+        var enableUser = new Enable2FACommandHandler(
+            userRepo,
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IAuditService>(),
             CreateLocalizer()
         );
-        var adminRes = await enableAdmin.Handle(
-            new Enable2FACommand(adminId),
-            CancellationToken.None
-        );
-        adminRes.IsSuccess.Should().BeTrue();
-        admin.TwoFactorSecret.Should().StartWith("$tfa1$");
-        adminRes.Value.ManualEntryKey.Should().NotStartWith("$tfa1$");
-        admin.BackupCodesJson.Should().Contain("$h1$");
+        var userRes = await enableUser.Handle(new Enable2FACommand(userId), CancellationToken.None);
+        userRes.IsSuccess.Should().BeTrue();
+        operationalUser.TwoFactorSecret.Should().StartWith("$tfa1$");
+        userRes.Value.ManualEntryKey.Should().NotStartWith("$tfa1$");
+        operationalUser.BackupCodesJson.Should().Contain("$h1$");
 
-        var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
-            Id = userId,
+            Id = customerAccountId,
             TenantId = tenantId,
             Username = "usr.enc",
             Email = "u@scripe.test",
             IsActive = true,
         };
-        var userRepo = Substitute.For<ICustomerAccountRepository>();
-        userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
+        customerAccountRepo
+            .GetByIdAsync(customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
         var current = Substitute.For<ICurrentUser>();
-        current.Id.Returns(userId);
+        current.Id.Returns(customerAccountId);
         current.TenantId.Returns(tenantId);
         var features = Substitute.For<IFeatureChecker>();
         features
             .IsEnabledAsync(tenantId, "Identity.2FA.Enabled", Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var enableUser = new EnableCustomerAccount2FACommandHandler(
-            userRepo,
+        var enableCustomerAccount = new EnableCustomerAccount2FACommandHandler(
+            customerAccountRepo,
             tfa,
             Substitute.For<IIdentityUnitOfWork>(),
             current,
@@ -516,13 +532,13 @@ public sealed class TotpReplayWindowAndLockingTests
             features,
             CreateLocalizer()
         );
-        var userRes = await enableUser.Handle(
-            new EnableCustomerAccount2FACommand(userId),
+        var customerAccountRes = await enableCustomerAccount.Handle(
+            new EnableCustomerAccount2FACommand(customerAccountId),
             CancellationToken.None
         );
-        userRes.IsSuccess.Should().BeTrue();
-        user.TwoFactorSecret.Should().StartWith("$tfa1$");
-        userRes.Value.ManualEntryKey.Should().NotStartWith("$tfa1$");
-        user.BackupCodesJson.Should().Contain("$h1$");
+        customerAccountRes.IsSuccess.Should().BeTrue();
+        customerAccount.TwoFactorSecret.Should().StartWith("$tfa1$");
+        customerAccountRes.Value.ManualEntryKey.Should().NotStartWith("$tfa1$");
+        customerAccount.BackupCodesJson.Should().Contain("$h1$");
     }
 }

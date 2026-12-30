@@ -109,7 +109,7 @@ public sealed class HostFramingAndSecurityHeadersTests
         SecurityConfiguration.IsSamlPostBindingHtmlResponse(jsonErrorCtx).Should().BeFalse();
 
         var loginCtx = new DefaultHttpContext();
-        loginCtx.Request.Path = "/api/v1/auth/admin/login";
+        loginCtx.Request.Path = "/api/v1/auth/user/login";
         loginCtx.Response.StatusCode = StatusCodes.Status200OK;
         loginCtx.Response.ContentType = "text/html";
         SecurityConfiguration.IsSamlPostBindingHtmlResponse(loginCtx).Should().BeFalse();
@@ -245,7 +245,7 @@ public sealed class HostFramingAndSecurityHeadersTests
     }
 
     [Fact]
-    public void MiddlewarePipeline_MapsMetricsWithPlatformAdminPolicy_AndRunsHangfirePostAuth()
+    public void MiddlewarePipeline_MapsMetricsWithPlatformUserPolicy_AndRunsHangfirePostAuth()
     {
         var repoRoot = Path.GetFullPath(
             Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..")
@@ -261,7 +261,7 @@ public sealed class HostFramingAndSecurityHeadersTests
         var source = File.ReadAllText(pipelinePath);
 
         source.Should().Contain("MapPrometheusScrapingEndpoint(\"/metrics\")");
-        source.Should().Contain(".RequireAuthorization(\"PlatformAdminPolicy\")");
+        source.Should().Contain(".RequireAuthorization(\"PlatformUserPolicy\")");
 
         var authIdx = source.IndexOf("app.UseAuthorization();", StringComparison.Ordinal);
         var bgIdx = source.IndexOf(

@@ -5,7 +5,7 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
-/// Toggle safe mode for a specific tenant (system admin only).
+/// Toggle safe mode for a specific tenant (system user only).
 /// </summary>
 public sealed record ToggleSafeModeCommand(string TenantId, bool Enable)
     : ICommand,

@@ -77,7 +77,7 @@ public record DsrListResponse(
 /// <param name="Deadline">Calculated completion deadline.</param>
 /// <param name="DaysRemaining">Days remaining before deadline breaches SLA.</param>
 /// <param name="SlaPercent">SLA time elapsed percentage.</param>
-/// <param name="AssignedToAdminId">Encrypted ID of the assigned compliance reviewer.</param>
+/// <param name="AssignedToUserId">Encrypted ID of the assigned compliance reviewer.</param>
 /// <param name="Resolution">Final resolution summary.</param>
 /// <param name="ExportFileUrl">Download URL for generated personal data archives.</param>
 /// <param name="CompletedAt">Timestamp when execution completed.</param>
@@ -100,7 +100,7 @@ public record DsrDetailResponse(
     DateTime Deadline,
     int DaysRemaining,
     int SlaPercent,
-    string? AssignedToAdminId,
+    string? AssignedToUserId,
     string? Resolution,
     string? ExportFileUrl,
     DateTime? CompletedAt,
@@ -116,7 +116,7 @@ public record DsrDetailResponse(
 /// </summary>
 /// <param name="FromStatus">Status before transition.</param>
 /// <param name="ToStatus">Status after transition.</param>
-/// <param name="ChangedByAdminId">Encrypted ID of the admin who transitioned the state.</param>
+/// <param name="ChangedByUserId">Encrypted ID of the operational user who transitioned the state.</param>
 /// <param name="Notes">Optional notes regarding the transition.</param>
 /// <param name="OccurredAt">Timestamp of the transition.</param>
 /// <summary>
@@ -125,7 +125,7 @@ public record DsrDetailResponse(
 public record DsrStatusHistoryResponse(
     DsrStatus FromStatus,
     DsrStatus ToStatus,
-    string? ChangedByAdminId,
+    string? ChangedByUserId,
     string? Notes,
     DateTime OccurredAt
 );

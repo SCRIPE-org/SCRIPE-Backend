@@ -76,12 +76,12 @@ public class CrmOpportunityStageHistory : Entity<Guid>, ITenantAwareEntity
     public OpportunityStageTransitionKind TransitionKind { get; set; }
 
     /// <summary>
-    /// Indicates whether this transition was an administrative override bypassing contiguous ordering.
+    /// Indicates whether this transition was an operational override bypassing contiguous ordering.
     /// </summary>
     public bool UsedStageOverride { get; set; }
 
     /// <summary>
-    /// Business reason recorded for administrative overrides, closure, or stage movements.
+    /// Business reason recorded for operational overrides, closure, or stage movements.
     /// </summary>
     public string? Reason { get; set; }
 

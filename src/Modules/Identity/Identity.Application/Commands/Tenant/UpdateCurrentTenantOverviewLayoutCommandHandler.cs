@@ -68,7 +68,7 @@ public sealed class UpdateCurrentTenantOverviewLayoutCommandHandler
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
-                "Tenant overview layout cannot be modified while impersonating another admin."
+                "Tenant overview layout cannot be modified while impersonating another user."
             );
         }
 
@@ -133,7 +133,7 @@ public sealed class UpdateCurrentTenantOverviewLayoutCommandHandler
             TenantId = tenantId,
             UserId = _currentUser.Id,
             Username = Truncate(_currentUser.Username, 100),
-            IsAdmin = _currentUser.IsAdmin,
+            IsOperationalUser = _currentUser.IsOperationalUser,
             IpAddress = Truncate(_httpContextInfo?.IpAddress, 50),
             UserAgent = Truncate(_httpContextInfo?.UserAgent, 500),
             CorrelationId = Truncate(_httpContextInfo?.CorrelationId, 50),

@@ -92,7 +92,7 @@ public class TenantIsolationTests
                     TenantId = tenantA,
                     QuoteNumber = "Q-SHARED-NUMBER",
                     OfferingId = Guid.NewGuid(),
-                    PartyId = Guid.NewGuid(),
+                    ContactId = Guid.NewGuid(),
                     Quantity = 1,
                     RequestedStartUtc = DateTime.UtcNow,
                     RequestedEndUtc = DateTime.UtcNow.AddHours(1),

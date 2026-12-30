@@ -25,7 +25,7 @@ public sealed class SetGroupRestrictionsCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly ICustomFieldRequiredFieldsQuery _requiredFields;
-    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IUserPermissionCache? _permissionCache;
     private readonly IPermissionRepository? _permissionRepository;
 
     /// <summary>
@@ -37,7 +37,7 @@ public sealed class SetGroupRestrictionsCommandHandler
         ICurrentUser currentUser,
         ILocalizer localizer,
         ICustomFieldRequiredFieldsQuery requiredFields,
-        IAdminPermissionCache? permissionCache = null,
+        IUserPermissionCache? permissionCache = null,
         IPermissionRepository? permissionRepository = null
     )
     {
@@ -215,10 +215,10 @@ public sealed class SetGroupRestrictionsCommandHandler
 
         if (_permissionCache != null)
         {
-            if (details?.AdminUserGroups is { Count: > 0 })
+            if (details?.UserGroupMemberships is { Count: > 0 })
             {
-                foreach (var member in details.AdminUserGroups)
-                    _permissionCache.InvalidateAdmin(member.AdminId);
+                foreach (var member in details.UserGroupMemberships)
+                    _permissionCache.InvalidateUser(member.UserId);
             }
             else
             {

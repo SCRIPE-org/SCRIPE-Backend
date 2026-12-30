@@ -11,13 +11,13 @@ namespace CRM.Infrastructure.DataExchange;
 internal static partial class CrmDataExchangeHelpers
 {
     public static void CollectContactPointUpdates(
-        List<BatchPartyContactPointRequestItem> target,
-        Guid partyId,
+        List<BatchContactPointRequestItem> target,
+        Guid canonicalContactId,
         DataExchangeExecutionContext context,
         IReadOnlyDictionary<string, string?> values
     )
     {
-        if (partyId == Guid.Empty)
+        if (canonicalContactId == Guid.Empty)
             return;
 
         if (
@@ -25,7 +25,7 @@ internal static partial class CrmDataExchangeHelpers
             && NormalizeEmail(GetValue(values, "Email")) is { } email
         )
             target.Add(
-                new BatchPartyContactPointRequestItem(partyId, "Email", email, IsPrimary: true)
+                new BatchContactPointRequestItem(canonicalContactId, "Email", email, IsPrimary: true)
             );
 
         if (
@@ -33,13 +33,13 @@ internal static partial class CrmDataExchangeHelpers
             && NormalizePhone(GetValue(values, "Phone")) is { } phone
         )
             target.Add(
-                new BatchPartyContactPointRequestItem(partyId, "Phone", phone, IsPrimary: true)
+                new BatchContactPointRequestItem(canonicalContactId, "Phone", phone, IsPrimary: true)
             );
     }
 
-    public static async Task EnsurePartyContactPointsAsync(
-        ICrmPartyWriteFacade partyWriteFacade,
-        Guid partyId,
+    public static async Task EnsureContactContactPointsAsync(
+        ICrmContactDirectoryWriteFacade contactWriteFacade,
+        Guid canonicalContactId,
         DataExchangeExecutionContext context,
         IReadOnlyDictionary<string, string?> values,
         CancellationToken ct
@@ -49,13 +49,13 @@ internal static partial class CrmDataExchangeHelpers
             HasMappedField(context, "Email")
             && NormalizeEmail(GetValue(values, "Email")) is { } email
         )
-            await partyWriteFacade.EnsureContactPointAsync(partyId, "Email", email, true, ct);
+            await contactWriteFacade.EnsureContactPointAsync(canonicalContactId, "Email", email, true, ct);
 
         if (
             HasMappedField(context, "Phone")
             && NormalizePhone(GetValue(values, "Phone")) is { } phone
         )
-            await partyWriteFacade.EnsureContactPointAsync(partyId, "Phone", phone, true, ct);
+            await contactWriteFacade.EnsureContactPointAsync(canonicalContactId, "Phone", phone, true, ct);
     }
 
     public static bool HasMappedField(DataExchangeExecutionContext context, string key) =>

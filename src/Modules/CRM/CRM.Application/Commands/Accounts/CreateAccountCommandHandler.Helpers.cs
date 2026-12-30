@@ -13,16 +13,16 @@ namespace CRM.Application.Commands.Accounts;
 /// </summary>
 public sealed partial class CreateAccountCommandHandler
 {
-    private async Task<Guid?> EnsurePartyIdAsync(CreateAccountCommand request, CancellationToken ct)
+    private async Task<Guid?> EnsureContactIdAsync(CreateAccountCommand request, CancellationToken ct)
     {
-        if (!string.IsNullOrWhiteSpace(request.PartyId))
+        if (!string.IsNullOrWhiteSpace(request.CanonicalContactId))
         {
-            return _idEncryption.TryDecrypt(request.PartyId);
+            return _idEncryption.TryDecrypt(request.CanonicalContactId);
         }
 
-        if (!string.IsNullOrWhiteSpace(request.OrganizationNameEn) && _partyWriteFacade != null)
+        if (!string.IsNullOrWhiteSpace(request.OrganizationNameEn) && _contactWriteFacade != null)
         {
-            var ensuredPartyId = await _partyWriteFacade.EnsureOrganizationPartyAsync(
+            var ensuredContactId = await _contactWriteFacade.EnsureOrganizationContactAsync(
                 request.OrganizationNameEn.Trim(),
                 request.OrganizationNameAr?.Trim(),
                 ct
@@ -30,8 +30,8 @@ public sealed partial class CreateAccountCommandHandler
 
             if (!string.IsNullOrWhiteSpace(request.Email))
             {
-                await _partyWriteFacade.EnsureContactPointAsync(
-                    ensuredPartyId,
+                await _contactWriteFacade.EnsureContactPointAsync(
+                    ensuredContactId,
                     "Email",
                     request.Email.Trim(),
                     true,
@@ -41,8 +41,8 @@ public sealed partial class CreateAccountCommandHandler
 
             if (!string.IsNullOrWhiteSpace(request.Phone))
             {
-                await _partyWriteFacade.EnsureContactPointAsync(
-                    ensuredPartyId,
+                await _contactWriteFacade.EnsureContactPointAsync(
+                    ensuredContactId,
                     "Phone",
                     request.Phone.Trim(),
                     true,
@@ -50,7 +50,7 @@ public sealed partial class CreateAccountCommandHandler
                 );
             }
 
-            return ensuredPartyId;
+            return ensuredContactId;
         }
 
         return null;
@@ -97,13 +97,13 @@ public sealed partial class CreateAccountCommandHandler
             }
 
             var accountRestrictedFields =
-                _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedAdmin
+                _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedUser
                     ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.accounts", ct)
                     : null;
 
             await _idempotencyStore!.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
-            var summary = await ResolvePartySummaryAsync(
-                existingAccount.PartyId,
+            var summary = await ResolveContactSummaryAsync(
+                existingAccount.CanonicalContactId,
                 request.OrganizationNameEn,
                 request.OrganizationNameAr,
                 ct
@@ -125,7 +125,7 @@ public sealed partial class CreateAccountCommandHandler
         if (snapshot is not null)
         {
             var accountRestrictedFields =
-                _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedAdmin
+                _restrictedFieldsResolver is not null && !_currentUser.IsSystemProtectedUser
                     ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.accounts", ct)
                     : null;
             await _idempotencyStore!.UpdateReplayAsync(receipt.Id, DateTime.UtcNow, ct);
@@ -142,26 +142,26 @@ public sealed partial class CreateAccountCommandHandler
         return Error.NotFound("CRM_ACCOUNT_NOT_FOUND", "Account not found.");
     }
 
-    private async Task<CrmPartyMaskedSummaryDto?> ResolvePartySummaryAsync(
-        Guid partyId,
+    private async Task<CrmContactMaskedSummaryDto?> ResolveContactSummaryAsync(
+        Guid canonicalContactId,
         string? fallbackNameEn,
         string? fallbackNameAr,
         CancellationToken ct
     )
     {
-        CrmPartyMaskedSummaryDto? partySummary = null;
+        CrmContactMaskedSummaryDto? contactSummary = null;
         try
         {
-            partySummary = await _partyReadService.GetPartySummaryAsync(partyId, ct);
+            contactSummary = await _contactReadService.GetContactSummaryAsync(canonicalContactId, ct);
         }
         catch
         { /* Graceful fallback */
         }
 
-        if (partySummary == null && !string.IsNullOrWhiteSpace(fallbackNameEn))
+        if (contactSummary == null && !string.IsNullOrWhiteSpace(fallbackNameEn))
         {
-            partySummary = new CrmPartyMaskedSummaryDto(
-                partyId,
+            contactSummary = new CrmContactMaskedSummaryDto(
+                canonicalContactId,
                 fallbackNameEn.Trim(),
                 fallbackNameAr?.Trim(),
                 "Organization",
@@ -169,6 +169,6 @@ public sealed partial class CreateAccountCommandHandler
             );
         }
 
-        return partySummary;
+        return contactSummary;
     }
 }

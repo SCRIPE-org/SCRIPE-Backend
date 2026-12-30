@@ -49,7 +49,7 @@ public sealed class GetTenantMembershipsQueryHandler
             return Error.Unauthorized();
         }
 
-        var items = await _memberships.GetActiveForAdminAsync(_currentUser.Id.Value, ct);
+        var items = await _memberships.GetActiveForUserAsync(_currentUser.Id.Value, ct);
 
         return items
             .Select(m => new TenantMembershipResponse(

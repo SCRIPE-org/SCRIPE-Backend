@@ -9,7 +9,7 @@ namespace Identity.Application.Commands.UserGroup;
 /// <summary>
 /// Delete a user group (soft delete).
 /// </summary>
-public sealed record DeleteUserGroupCommand(string Id, bool CascadeAdmins = false)
+public sealed record DeleteUserGroupCommand(string Id, bool CascadeUsers = false)
     : ICommand,
         IWebhookEmitter,
         IInvalidatesCache,
@@ -19,7 +19,7 @@ public sealed record DeleteUserGroupCommand(string Id, bool CascadeAdmins = fals
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
     /// <summary>Gets the cache key prefixes invalidated when a user group is deleted.</summary>
-    public string[] CachePrefixesToInvalidate => ["UserGroup:", "Admin:", "AuthorizedNavigation:"];
+    public string[] CachePrefixesToInvalidate => ["UserGroup:", "User:", "AuthorizedNavigation:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "user_group.deleted";

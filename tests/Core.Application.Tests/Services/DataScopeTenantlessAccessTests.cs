@@ -12,15 +12,15 @@ public sealed class DataScopeTenantlessAccessTests
     public async Task TenantlessNonProtectedPrincipalGetsNoTenantIdsEvenWithAllTenantsPermissionScope()
     {
         var user = Substitute.For<ICurrentUser>();
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.ClaimTenantId.Returns((Guid?)null);
         user.TenantId.Returns((Guid?)null);
         user.PermissionScopes.Returns(
-            new Dictionary<string, string> { ["admins.view"] = DataScope.AllTenants }
+            new Dictionary<string, string> { ["users.view"] = DataScope.AllTenants }
         );
         var service = new DataScopeService(user);
 
-        var tenantIds = await service.GetAccessibleTenantIdsAsync("admins.view");
+        var tenantIds = await service.GetAccessibleTenantIdsAsync("users.view");
 
         tenantIds.Should().NotBeNull();
         tenantIds.Should().BeEmpty();
@@ -31,12 +31,12 @@ public sealed class DataScopeTenantlessAccessTests
     public async Task SystemProtectedPrincipalRetainsUnrestrictedTenantScope()
     {
         var user = Substitute.For<ICurrentUser>();
-        user.IsSystemProtectedAdmin.Returns(true);
+        user.IsSystemProtectedUser.Returns(true);
         user.ClaimTenantId.Returns((Guid?)null);
         user.TenantId.Returns((Guid?)null);
         var service = new DataScopeService(user);
 
-        var tenantIds = await service.GetAccessibleTenantIdsAsync("admins.view");
+        var tenantIds = await service.GetAccessibleTenantIdsAsync("users.view");
 
         tenantIds.Should().BeNull();
         service.CanAccessScope(DataScope.AllTenants).Should().BeTrue();
@@ -47,14 +47,14 @@ public sealed class DataScopeTenantlessAccessTests
     {
         var contextTenantId = Guid.NewGuid();
         var user = Substitute.For<ICurrentUser>();
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.ClaimTenantId.Returns((Guid?)null);
         user.TenantId.Returns((Guid?)null);
         user.ContextTenantId.Returns(contextTenantId);
-        user.HasPermissionForTenant("admins.view", contextTenantId).Returns(false);
+        user.HasPermissionForTenant("users.view", contextTenantId).Returns(false);
         var service = new DataScopeService(user);
 
-        var tenantIds = await service.GetAccessibleTenantIdsAsync("admins.view");
+        var tenantIds = await service.GetAccessibleTenantIdsAsync("users.view");
 
         tenantIds.Should().NotBeNull();
         tenantIds.Should().BeEmpty();
@@ -65,14 +65,14 @@ public sealed class DataScopeTenantlessAccessTests
     {
         var contextTenantId = Guid.NewGuid();
         var user = Substitute.For<ICurrentUser>();
-        user.IsSystemProtectedAdmin.Returns(false);
+        user.IsSystemProtectedUser.Returns(false);
         user.ClaimTenantId.Returns(contextTenantId);
         user.TenantId.Returns(contextTenantId);
         user.ContextTenantId.Returns(contextTenantId);
-        user.HasPermissionForTenant("admins.view", contextTenantId).Returns(true);
+        user.HasPermissionForTenant("users.view", contextTenantId).Returns(true);
         var service = new DataScopeService(user);
 
-        var tenantIds = await service.GetAccessibleTenantIdsAsync("admins.view");
+        var tenantIds = await service.GetAccessibleTenantIdsAsync("users.view");
 
         tenantIds.Should().BeEquivalentTo([contextTenantId]);
     }

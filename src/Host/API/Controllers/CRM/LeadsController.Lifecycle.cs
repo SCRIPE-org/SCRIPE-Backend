@@ -31,7 +31,7 @@ public partial class LeadsController
             DisqualificationReasonCode: request.DisqualificationReasonCode,
             ExpectedRowVersion: request.ExpectedRowVersion,
             CustomFields: request.CustomFields,
-            PartyId: request.PartyId,
+            CanonicalContactId: request.CanonicalContactId,
             AccountId: request.AccountId,
             EstimatedValue: request.EstimatedValue,
             Currency: request.Currency,

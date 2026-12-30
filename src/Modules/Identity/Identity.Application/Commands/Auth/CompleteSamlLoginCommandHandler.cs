@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.DTOs.Auth;
@@ -51,7 +52,8 @@ public sealed class CompleteSamlLoginCommandHandler
 
         if (
             pending == null
-            || pending.Type is not ("admin" or "customer_account")
+            || pending.Type
+                is not (AccountPrincipalTypes.User or AccountPrincipalTypes.CustomerAccount)
             || !string.Equals(pending.State, request.State, StringComparison.Ordinal)
         )
         {

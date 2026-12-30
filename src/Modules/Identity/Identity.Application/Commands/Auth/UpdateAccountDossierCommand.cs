@@ -8,10 +8,10 @@ using Identity.Application.DTOs.Account;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command for admin to update their own B2B enterprise profile (self-service) and custom fields.
+/// Command for user to update their own B2B enterprise profile (self-service) and custom fields.
 /// </summary>
 public sealed record UpdateAccountDossierCommand(
-    Guid AdminId,
+    Guid UserId,
     string? FirstName,
     string? LastName,
     string? PhoneNumber,
@@ -20,7 +20,7 @@ public sealed record UpdateAccountDossierCommand(
     string? StaffCode = null,
     string? ClubAffiliation = null,
     string? ActiveBranchName = null,
-    string? AdminSettingsJson = null,
+    string? UserSettingsJson = null,
     IReadOnlyDictionary<string, object?>? CustomFields = null,
     string? Email = null,
     string? Username = null,
@@ -43,9 +43,9 @@ public sealed record UpdateAccountDossierCommand(
     /// <summary>Gets the encrypted identifier of the selected active operational branch.</summary>
     public string? ActiveBranchId { get; init; }
 
-    /// <summary>Gets or sets the optimistic concurrency token for the admin record.</summary>
+    /// <summary>Gets or sets the optimistic concurrency token for the user record.</summary>
     public byte[]? RowVersion { get; set; }
 
     /// <summary>Gets the cache key prefixes invalidated when an account dossier is updated.</summary>
-    public string[] CachePrefixesToInvalidate => ["AccountDossier:", "Admin:"];
+    public string[] CachePrefixesToInvalidate => ["AccountDossier:", "User:"];
 }

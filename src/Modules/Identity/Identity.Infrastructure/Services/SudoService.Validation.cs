@@ -19,7 +19,7 @@ public sealed partial class SudoService
 {
     /// <inheritdoc />
     public async Task<SudoValidationOutcome> ValidateCurrentSessionElevationAsync(
-        Guid adminId,
+        Guid userId,
         string? explicitToken = null,
         CancellationToken ct = default
     )
@@ -65,7 +65,7 @@ public sealed partial class SudoService
             );
 
         if (
-            tokenPayload.AdminId != adminId
+            tokenPayload.UserId != userId
             || !string.Equals(tokenPayload.SessionHash, sessionHash, StringComparison.Ordinal)
         )
         {
@@ -73,21 +73,21 @@ public sealed partial class SudoService
                 "Identity.SudoSessionMismatch",
                 L(
                     "sudo.sessionMismatch",
-                    "Sudo ticket is bound to a different administrator or authentication session."
+                    "Sudo ticket is bound to a different operator or authentication session."
                 )
             );
         }
 
         var cachedRecord = await GetTicketRecordByJtiAsync(tokenPayload.TicketJti, ct);
         var activeSessionJti = await _distributedCache.GetStringAsync(
-            BuildSessionKey(adminId, sessionHash),
+            BuildSessionKey(userId, sessionHash),
             ct
         );
 
         if (
             cachedRecord is null
             || !string.Equals(activeSessionJti, tokenPayload.TicketJti, StringComparison.Ordinal)
-            || cachedRecord.AdminId != adminId
+            || cachedRecord.UserId != userId
             || !string.Equals(cachedRecord.SessionHash, sessionHash, StringComparison.Ordinal)
             || !string.Equals(
                 cachedRecord.TokenSha256,
@@ -108,14 +108,14 @@ public sealed partial class SudoService
 
         if (
             await IsSessionOrAccountRevokedAsync(
-                adminId,
+                userId,
                 rawSessionId!,
                 cachedRecord.IssuedAtUtc,
                 ct
             )
         )
         {
-            await _distributedCache.RemoveAsync(BuildSessionKey(adminId, sessionHash), ct);
+            await _distributedCache.RemoveAsync(BuildSessionKey(userId, sessionHash), ct);
             await _distributedCache.RemoveAsync(BuildTicketKey(tokenPayload.TicketJti), ct);
             return InvalidSudoOutcome(
                 "Identity.SudoRevokedOrExpired",
@@ -127,7 +127,7 @@ public sealed partial class SudoService
         }
 
         var downgradeOutcome = await ValidateCachedMethodAgainstCurrentPolicyAsync(
-            adminId,
+            userId,
             sessionHash,
             tokenPayload.TicketJti,
             cachedRecord.MethodUsed,
@@ -203,7 +203,7 @@ public sealed partial class SudoService
     }
 
     private async Task<bool> IsSessionOrAccountRevokedAsync(
-        Guid adminId,
+        Guid userId,
         string rawSessionId,
         DateTime issuedAtUtc,
         CancellationToken ct
@@ -215,7 +215,7 @@ public sealed partial class SudoService
         if (await _accountRevocationCache.IsJtiRevokedAsync(rawSessionId, ct))
             return true;
 
-        return await _accountRevocationCache.IsTokenRevokedAsync(adminId, issuedAtUtc, ct);
+        return await _accountRevocationCache.IsTokenRevokedAsync(userId, issuedAtUtc, ct);
     }
 
     private static string? FirstNonWhiteSpace(params string?[] candidates)
@@ -232,12 +232,12 @@ public sealed partial class SudoService
     }
 
     private async Task<SudoTicketCacheRecord?> GetActiveSessionRecordAsync(
-        Guid adminId,
+        Guid userId,
         string sessionHash,
         CancellationToken ct
     )
     {
-        var jti = await _distributedCache.GetStringAsync(BuildSessionKey(adminId, sessionHash), ct);
+        var jti = await _distributedCache.GetStringAsync(BuildSessionKey(userId, sessionHash), ct);
         if (string.IsNullOrWhiteSpace(jti))
         {
             return null;

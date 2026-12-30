@@ -7,7 +7,7 @@ using CRM.Domain.Enums;
 namespace CRM.Application.Mapping;
 
 /// <summary>
-/// Compile-time source-generated mapping definitions for CRM Sales Activity models using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated mapping definitions for CRM Sales Activity models using AstraFlow Roslyn generator.
 /// Emits zero-reflection direct scalar property assignments with zero runtime allocation overhead.
 /// </summary>
 public static partial class CrmActivityMaps
@@ -54,8 +54,8 @@ public static partial class CrmActivityMaps
             OpportunityId = activity.OpportunityId.HasValue
                 ? idEncryption.Encrypt(activity.OpportunityId.Value)
                 : null,
-            PartyId = activity.PartyId.HasValue
-                ? idEncryption.Encrypt(activity.PartyId.Value)
+            CanonicalContactId = activity.CanonicalContactId.HasValue
+                ? idEncryption.Encrypt(activity.CanonicalContactId.Value)
                 : null,
             ActivityKind = activity.ActivityKind.ToString(),
             Summary = activity.Summary,

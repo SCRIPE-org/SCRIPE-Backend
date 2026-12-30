@@ -13,15 +13,15 @@ namespace Identity.Application.Tests.Services;
 /// before allowing a field to become required, to reject the combination if any role or
 /// group -- anywhere, not merely the caller's own -- already restricts that key.
 ///
-/// Deliberately GLOBAL, not caller-scoped: the admin editing the field definition is
-/// almost never the same admin who holds the restricting role or group, so a lookup
+/// Deliberately GLOBAL, not caller-scoped: the user editing the field definition is
+/// almost never the same user who holds the restricting role or group, so a lookup
 /// scoped to the current caller would miss the exact configuration this guard exists to
 /// prevent. Both cases below cover the union side of that: a role restriction alone, a
 /// group restriction alone, and the union of both together.
 /// </summary>
 public sealed class FieldRestrictionQueryServiceTests
 {
-    private const string Resource = "party-people";
+    private const string Resource = "person-profiles";
 
     private readonly IRolePermissionRepository _rolePermissions =
         Substitute.For<IRolePermissionRepository>();
@@ -94,7 +94,7 @@ public sealed class FieldRestrictionQueryServiceTests
     public async Task GetFieldsRestrictedByAnyoneAsync_ShouldUnionRoleAndGroupRestrictions()
     {
         // The two mechanisms union in the token-generation merge (never override or
-        // reduce -- see AdminSecurityService), and this global check must reproduce
+        // reduce -- see UserSecurityService), and this global check must reproduce
         // that union, not pick one source: a field restricted only at the group level
         // is just as real a conflict for R6 as one restricted at the role level.
         _rolePermissions

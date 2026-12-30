@@ -8,7 +8,7 @@ namespace CRM.Application.Common;
 
 /// <summary>
 /// Batch display-name hydrator for CRM Leads, Opportunities, Accounts, Contacts, and Buying Committee roles.
-/// Resolves PartyKernel legal names, account refs, contacts, and tenant user/team owner names with zero N+1 queries.
+/// Resolves Contacts legal names, account refs, contacts, and tenant user/team owner names with zero N+1 queries.
 /// </summary>
 public static class CrmDisplayNameResolutionHelper
 {
@@ -17,8 +17,8 @@ public static class CrmDisplayNameResolutionHelper
     > ResolveForOpportunitiesAsync(
         Guid tenantId,
         IReadOnlyCollection<CrmOpportunity> opportunities,
-        ICrmPartyReadService? partyReadService,
-        ICrmAccountPartyRefRepository? accountRepository,
+        ICrmContactDirectoryReadService? contactReadService,
+        ICrmAccountContactRefRepository? accountRepository,
         ICrmOpportunityRepository? opportunityRepository,
         ICrmTenantUserLookupReader? userLookupReader,
         ICrmTenantTeamLookupReader? teamLookupReader,
@@ -43,7 +43,7 @@ public static class CrmDisplayNameResolutionHelper
         var accountsById =
             accountRepository != null && accountIds.Count > 0
                 ? await accountRepository.GetByIdsAsync(accountIds, ct)
-                : new Dictionary<Guid, CrmAccountPartyRef>();
+                : new Dictionary<Guid, CrmAccountContactRef>();
 
         var contactRoles =
             opportunityRepository != null && oppIds.Count > 0
@@ -57,18 +57,18 @@ public static class CrmDisplayNameResolutionHelper
                 g => g.OrderByDescending(r => r.IsPrimary).ThenBy(r => r.CreatedAt).First()
             );
 
-        var partyIds = new HashSet<Guid>();
+        var canonicalContactIds = new HashSet<Guid>();
         foreach (var opp in opportunities)
-            if (opp.PartyId.HasValue && opp.PartyId.Value != Guid.Empty)
-                partyIds.Add(opp.PartyId.Value);
+            if (opp.CanonicalContactId.HasValue && opp.CanonicalContactId.Value != Guid.Empty)
+                canonicalContactIds.Add(opp.CanonicalContactId.Value);
         foreach (var acc in accountsById.Values)
-            if (acc.TenantId == tenantId && acc.PartyId != Guid.Empty)
-                partyIds.Add(acc.PartyId);
+            if (acc.TenantId == tenantId && acc.CanonicalContactId != Guid.Empty)
+                canonicalContactIds.Add(acc.CanonicalContactId);
         foreach (var role in primaryRoleByOpp.Values)
-            if (role.TenantId == tenantId && role.ContactPartyId != Guid.Empty)
-                partyIds.Add(role.ContactPartyId);
+            if (role.TenantId == tenantId && role.CanonicalContactId != Guid.Empty)
+                canonicalContactIds.Add(role.CanonicalContactId);
 
-        var partySummaries = await BatchResolvePartiesAsync(partyReadService, partyIds, ct);
+        var contactSummaries = await BatchResolveContactsAsync(contactReadService, canonicalContactIds, ct);
 
         var ownerUserIds = opportunities
             .Where(o => o.OwnerUserId.HasValue && o.OwnerUserId.Value != Guid.Empty)
@@ -92,54 +92,54 @@ public static class CrmDisplayNameResolutionHelper
 
         foreach (var opp in opportunities)
         {
-            string? partyName = null,
+            string? contactName = null,
                 accountName = null,
                 primaryContactName = null;
             if (
-                opp.PartyId.HasValue
-                && partySummaries.TryGetValue(opp.PartyId.Value, out var partySummary)
-                && !string.IsNullOrWhiteSpace(partySummary.LegalNameEn)
+                opp.CanonicalContactId.HasValue
+                && contactSummaries.TryGetValue(opp.CanonicalContactId.Value, out var canonicalContactSummary)
+                && !string.IsNullOrWhiteSpace(canonicalContactSummary.LegalNameEn)
             )
             {
-                partyName = partySummary.LegalNameEn;
+                contactName = canonicalContactSummary.LegalNameEn;
                 if (
                     string.Equals(
-                        partySummary.PartyKind,
+                        canonicalContactSummary.ContactKind,
                         "Organization",
                         StringComparison.OrdinalIgnoreCase
                     )
                 )
-                    accountName = partySummary.LegalNameEn;
+                    accountName = canonicalContactSummary.LegalNameEn;
                 else if (
                     string.Equals(
-                        partySummary.PartyKind,
+                        canonicalContactSummary.ContactKind,
                         "Person",
                         StringComparison.OrdinalIgnoreCase
                     )
                 )
-                    primaryContactName = partySummary.LegalNameEn;
+                    primaryContactName = canonicalContactSummary.LegalNameEn;
             }
 
             if (
                 opp.AccountId.HasValue
                 && accountsById.TryGetValue(opp.AccountId.Value, out var accountRef)
                 && accountRef.TenantId == tenantId
-                && partySummaries.TryGetValue(accountRef.PartyId, out var accSummary)
+                && contactSummaries.TryGetValue(accountRef.CanonicalContactId, out var accSummary)
                 && !string.IsNullOrWhiteSpace(accSummary.LegalNameEn)
             )
             {
                 accountName = accSummary.LegalNameEn;
-                partyName ??= accSummary.LegalNameEn;
+                contactName ??= accSummary.LegalNameEn;
             }
 
             if (
                 primaryRoleByOpp.TryGetValue(opp.Id, out var primaryRole)
-                && partySummaries.TryGetValue(primaryRole.ContactPartyId, out var contactSummary)
+                && contactSummaries.TryGetValue(primaryRole.CanonicalContactId, out var contactSummary)
                 && !string.IsNullOrWhiteSpace(contactSummary.LegalNameEn)
             )
             {
                 primaryContactName = contactSummary.LegalNameEn;
-                partyName ??= contactSummary.LegalNameEn;
+                contactName ??= contactSummary.LegalNameEn;
             }
 
             string? ownerName = null;
@@ -155,7 +155,7 @@ public static class CrmDisplayNameResolutionHelper
                 ownerName = resolvedTeam;
 
             results[opp.Id] = new CrmRecordDisplayNames(
-                partyName,
+                contactName,
                 accountName,
                 primaryContactName,
                 ownerName
@@ -168,8 +168,8 @@ public static class CrmDisplayNameResolutionHelper
     public static Task<IReadOnlyDictionary<Guid, CrmRecordDisplayNames>> ResolveForLeadsAsync(
         Guid tenantId,
         IReadOnlyCollection<CrmLead> leads,
-        ICrmPartyReadService? partyReadService,
-        ICrmAccountPartyRefRepository? accountRepository,
+        ICrmContactDirectoryReadService? contactReadService,
+        ICrmAccountContactRefRepository? accountRepository,
         ICrmTenantUserLookupReader? userLookupReader,
         ICrmTenantTeamLookupReader? teamLookupReader,
         CancellationToken ct
@@ -177,7 +177,7 @@ public static class CrmDisplayNameResolutionHelper
         CrmLeadAndAccountDisplayNameResolver.ResolveForLeadsAsync(
             tenantId,
             leads,
-            partyReadService,
+            contactReadService,
             accountRepository,
             userLookupReader,
             teamLookupReader,
@@ -185,28 +185,28 @@ public static class CrmDisplayNameResolutionHelper
         );
 
     public static async Task<
-        IReadOnlyDictionary<Guid, CrmPartyMaskedSummaryDto>
-    > BatchResolvePartiesAsync(
-        ICrmPartyReadService? partyReadService,
-        IReadOnlyCollection<Guid> partyIds,
+        IReadOnlyDictionary<Guid, CrmContactMaskedSummaryDto>
+    > BatchResolveContactsAsync(
+        ICrmContactDirectoryReadService? contactReadService,
+        IReadOnlyCollection<Guid> canonicalContactIds,
         CancellationToken ct
     )
     {
-        if (partyReadService == null || partyIds.Count == 0)
-            return new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+        if (contactReadService == null || canonicalContactIds.Count == 0)
+            return new Dictionary<Guid, CrmContactMaskedSummaryDto>();
 
-        var distinct = partyIds.Where(id => id != Guid.Empty).Distinct().ToList();
+        var distinct = canonicalContactIds.Where(id => id != Guid.Empty).Distinct().ToList();
         if (distinct.Count == 0)
-            return new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+            return new Dictionary<Guid, CrmContactMaskedSummaryDto>();
 
-        var batch = await partyReadService.GetPartySummariesAsync(distinct, ct);
+        var batch = await contactReadService.GetContactSummariesAsync(distinct, ct);
         if (batch is { Count: > 0 })
             return batch;
 
-        var dict = new Dictionary<Guid, CrmPartyMaskedSummaryDto>();
+        var dict = new Dictionary<Guid, CrmContactMaskedSummaryDto>();
         foreach (var id in distinct)
         {
-            var item = await partyReadService.GetPartySummaryAsync(id, ct);
+            var item = await contactReadService.GetContactSummaryAsync(id, ct);
             if (item != null)
                 dict[id] = item;
         }
@@ -251,27 +251,27 @@ public static class CrmDisplayNameResolutionHelper
     }
 
     public static async Task<
-        IReadOnlyDictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>
+        IReadOnlyDictionary<Guid, IReadOnlyList<CrmContactPointDto>>
     > BatchResolveContactPointsAsync(
-        ICrmPartyReadService? partyReadService,
-        IReadOnlyCollection<Guid> partyIds,
+        ICrmContactDirectoryReadService? contactReadService,
+        IReadOnlyCollection<Guid> canonicalContactIds,
         CancellationToken ct
     )
     {
-        if (partyReadService == null || partyIds.Count == 0)
-            return new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>();
+        if (contactReadService == null || canonicalContactIds.Count == 0)
+            return new Dictionary<Guid, IReadOnlyList<CrmContactPointDto>>();
 
-        var distinct = partyIds.Where(id => id != Guid.Empty).Distinct().ToList();
+        var distinct = canonicalContactIds.Where(id => id != Guid.Empty).Distinct().ToList();
         if (distinct.Count == 0)
-            return new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>();
+            return new Dictionary<Guid, IReadOnlyList<CrmContactPointDto>>();
 
-        var batch = await partyReadService.GetPartyContactPointsBatchAsync(distinct, ct);
+        var batch = await contactReadService.GetContactPointsBatchAsync(distinct, ct);
         if (batch is { Count: > 0 })
             return batch;
 
-        var dict = new Dictionary<Guid, IReadOnlyList<CrmPartyContactPointDto>>();
+        var dict = new Dictionary<Guid, IReadOnlyList<CrmContactPointDto>>();
         foreach (var id in distinct)
-            dict[id] = await partyReadService.GetPartyContactPointsAsync(id, ct);
+            dict[id] = await contactReadService.GetContactPointsAsync(id, ct);
         return dict;
     }
 

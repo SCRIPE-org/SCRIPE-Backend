@@ -11,9 +11,9 @@ namespace Entitlements.Application.Queries.Subscriptions.GetDowngradeImpact;
 /// Describes a single resource type that would overflow after downgrade.
 /// </summary>
 public sealed record ResourceOverflow(
-    /// <summary>Entity name key for localization (e.g. "admin", "role")</summary>
+    /// <summary>Entity name key for localization (e.g. "user", "role")</summary>
     string ResourceType,
-    /// <summary>Feature name that defines the limit (e.g. "Identity.Admins.MaxPerTenant")</summary>
+    /// <summary>Feature name that defines the limit (e.g. "Identity.Users.MaxPerTenant")</summary>
     string FeatureName,
     /// <summary>Current count of this resource for the tenant</summary>
     int CurrentCount,

@@ -13,7 +13,7 @@ namespace Compliance.Application.Tests;
 /// <summary>
 /// F-77: DataInventoryItemResponse previously had no field distinguishing a tenant-owned row from
 /// a platform-global (TenantId = null) row, even though DataInventorySearchSpec intentionally mixes
-/// both kinds of rows into a single paged list for tenant admins. Frontend consumers could not tell
+/// both kinds of rows into a single paged list for tenant users. Frontend consumers could not tell
 /// them apart. IsGlobal (computed as TenantId == null) closes that gap.
 /// </summary>
 public sealed class GetDataInventoryQueryHandlerTests
@@ -51,7 +51,7 @@ public sealed class GetDataInventoryQueryHandlerTests
             Id = GlobalItemId,
             TenantId = null,
             ModuleName = "Identity",
-            EntityName = "Admin",
+            EntityName = "User",
             FieldName = "PhoneNumber",
             DataCategory = "Contact",
             LegalBasis = "contract",

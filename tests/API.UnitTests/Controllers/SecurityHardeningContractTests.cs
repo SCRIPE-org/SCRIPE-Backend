@@ -78,10 +78,10 @@ public sealed class SecurityHardeningContractTests
     }
 
     [Fact]
-    public void AppFinancialsController_ShouldHaveAdminOnly_AndQueriesShouldRequireMarketplaceFeature()
+    public void AppFinancialsController_ShouldHaveOperationalUserOnly_AndQueriesShouldRequireMarketplaceFeature()
     {
         typeof(AppFinancialsController)
-            .GetCustomAttribute<AdminOnlyAttribute>()
+            .GetCustomAttribute<OperationalUserOnlyAttribute>()
             .Should()
             .NotBeNull();
         ((IRequireFeature)new GetAppPurchasesQuery(1, 20, null))
@@ -106,6 +106,47 @@ public sealed class SecurityHardeningContractTests
         permissions
             .Single(p => p.Resource == "marketplacesettings" && p.Action == "manage")
             .PlatformOnly.Should()
+            .BeTrue();
+        permissions
+            .Single(p => p.Resource == "developerprofiles" && p.Action == "verify")
+            .PlatformOnly.Should()
+            .BeTrue();
+        permissions
+            .Single(p => p.Resource == "appsubmissions" && p.Action == "update")
+            .PlatformOnly.Should()
+            .BeTrue();
+
+        AssertPlatformPolicy(
+            typeof(DeveloperProfileController),
+            nameof(DeveloperProfileController.Verify)
+        );
+        AssertPlatformPolicy(
+            typeof(AppSubmissionController),
+            nameof(AppSubmissionController.Approve)
+        );
+        AssertPlatformPolicy(
+            typeof(AppSubmissionController),
+            nameof(AppSubmissionController.Reject)
+        );
+        AssertPlatformPolicy(
+            typeof(AppSubmissionController),
+            nameof(AppSubmissionController.RequestRevisions)
+        );
+        AssertPlatformPolicy(typeof(AppCategoryController), nameof(AppCategoryController.Create));
+        AssertPlatformPolicy(typeof(AppCategoryController), nameof(AppCategoryController.Update));
+        AssertPlatformPolicy(typeof(AppCategoryController), nameof(AppCategoryController.Delete));
+    }
+
+    private static void AssertPlatformPolicy(Type controllerType, string actionName)
+    {
+        var method = controllerType.GetMethod(actionName);
+        method.Should().NotBeNull();
+        method!
+            .GetCustomAttributes<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>(
+                inherit: true
+            )
+            .Any(a => a.Policy == "PlatformUserPolicy")
+            .Should()
             .BeTrue();
     }
 
@@ -205,23 +246,23 @@ public sealed class SecurityHardeningContractTests
             new Endpoint(
                 null,
                 new EndpointMetadataCollection(
-                    new ResourceAttribute("parties"),
-                    new ResourceAttribute("party-organizations"),
-                    new PermissionRequiredAttribute("parties.create"),
-                    new PermissionRequiredAttribute("party-organizations.create")
+                    new ResourceAttribute("contacts"),
+                    new ResourceAttribute("organization-profiles"),
+                    new PermissionRequiredAttribute("contacts.create"),
+                    new PermissionRequiredAttribute("organization-profiles.create")
                 ),
-                "Parties.CreateOrganization"
+                "Contacts.CreateOrganization"
             )
         );
 
         EndpointResourceResolver
             .Resolve(multiPermissionWithMethodResource)
             .Should()
-            .Be("party-organizations");
+            .Be("organization-profiles");
         EndpointResourceResolver
             .ResolveAll(multiPermissionWithMethodResource)
             .Should()
-            .BeEquivalentTo(["party-organizations", "parties"]);
+            .BeEquivalentTo(["organization-profiles", "contacts"]);
     }
 
     [Fact]
@@ -240,7 +281,7 @@ public sealed class SecurityHardeningContractTests
     }
 
     [Fact]
-    public void NonCrmControllersAndBackfillEndpoints_ShouldDeclareExplicitResourceAndAdminOnlyGates()
+    public void NonCrmControllersAndBackfillEndpoints_ShouldDeclareExplicitResourceAndOperationalUserOnlyGates()
     {
         typeof(BranchesController)
             .GetCustomAttribute<ResourceAttribute>()
@@ -248,29 +289,33 @@ public sealed class SecurityHardeningContractTests
             .Be("branches");
         typeof(BranchesController)
             .GetMethod(nameof(BranchesController.BackfillSearchIndex))!
-            .GetCustomAttribute<AdminOnlyAttribute>()
+            .GetCustomAttribute<OperationalUserOnlyAttribute>()
             .Should()
             .NotBeNull();
 
-        typeof(PartiesController)
+        typeof(global::API.Controllers.Contacts.ContactsController)
             .GetCustomAttribute<ResourceAttribute>()
             ?.ResourceName.Should()
-            .Be("parties");
-        typeof(PartiesController)
-            .GetMethod(nameof(PartiesController.BackfillSearchIndex))!
-            .GetCustomAttribute<AdminOnlyAttribute>()
+            .Be("contacts");
+        typeof(global::API.Controllers.Contacts.ContactsController)
+            .GetMethod(
+                nameof(global::API.Controllers.Contacts.ContactsController.BackfillSearchIndex)
+            )!
+            .GetCustomAttribute<OperationalUserOnlyAttribute>()
             .Should()
             .NotBeNull();
-        typeof(PartiesController)
-            .GetMethod(nameof(PartiesController.CreateOrganization))!
+        typeof(global::API.Controllers.Contacts.ContactsController)
+            .GetMethod(
+                nameof(global::API.Controllers.Contacts.ContactsController.CreateOrganization)
+            )!
             .GetCustomAttribute<ResourceAttribute>()
             ?.ResourceName.Should()
-            .Be("party-organizations");
-        typeof(PartiesController)
-            .GetMethod(nameof(PartiesController.CreatePerson))!
+            .Be("organization-profiles");
+        typeof(global::API.Controllers.Contacts.ContactsController)
+            .GetMethod(nameof(global::API.Controllers.Contacts.ContactsController.CreatePerson))!
             .GetCustomAttribute<ResourceAttribute>()
             ?.ResourceName.Should()
-            .Be("party-people");
+            .Be("person-profiles");
 
         typeof(CustomFieldsController)
             .GetCustomAttribute<ResourceAttribute>()

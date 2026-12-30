@@ -35,8 +35,8 @@ internal static partial class CrmDataExchangeSecurityHelper
     internal static readonly (string ColumnKey, string Alias)[] AccountAliases =
     [
         .. CrmExportVisibilityHelper.AccountAliases,
-        ("OrganizationNameEn", "PartyLegalNameEn"),
-        ("OrganizationNameAr", "PartyLegalNameAr"),
+        ("OrganizationNameEn", "ContactLegalNameEn"),
+        ("OrganizationNameAr", "ContactLegalNameAr"),
         ("CommercialTierCode", "TierCode"),
         ("CommercialTierCode", "Tier"),
         ("PreferredCurrencyCode", "CurrencyCode"),

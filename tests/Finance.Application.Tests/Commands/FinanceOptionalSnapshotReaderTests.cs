@@ -30,7 +30,7 @@ public sealed class FinanceOptionalSnapshotReaderTests
         var unitOfWork = Substitute.For<IFinanceUnitOfWork>();
         var currentUser = BuildTenantUser();
         var ids = BuildIds();
-        var parties = BuildParties();
+        var contacts = BuildContacts();
         var scope = BuildTenantWideGuard(currentUser);
         var localizer = BuildLocalizer();
         invoices
@@ -49,7 +49,7 @@ public sealed class FinanceOptionalSnapshotReaderTests
             unitOfWork,
             currentUser,
             ids,
-            parties,
+            contacts,
             scope,
             localizer,
             Substitute.For<ILogger<IssueCustomerInvoiceCommandHandler>>(),
@@ -96,7 +96,7 @@ public sealed class FinanceOptionalSnapshotReaderTests
         var unitOfWork = Substitute.For<IFinanceUnitOfWork>();
         var currentUser = BuildTenantUser();
         var ids = BuildIds();
-        var parties = BuildParties();
+        var contacts = BuildContacts();
         var scope = BuildTenantWideGuard(currentUser);
         var localizer = BuildLocalizer();
 
@@ -106,7 +106,7 @@ public sealed class FinanceOptionalSnapshotReaderTests
             unitOfWork,
             currentUser,
             ids,
-            parties,
+            contacts,
             scope,
             localizer,
             Substitute.For<ILogger<IssueCustomerInvoiceCommandHandler>>(),
@@ -239,16 +239,16 @@ public sealed class FinanceOptionalSnapshotReaderTests
         return ids;
     }
 
-    private IPartyReader BuildParties()
+    private IContactReader BuildContacts()
     {
-        var parties = Substitute.For<IPartyReader>();
-        parties
+        var contacts = Substitute.For<IContactReader>();
+        contacts
             .GetByIdAsync(_tenantId, _customerId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(_customerId, _tenantId, "Customer")));
-        parties
+            .Returns(Result.Success(new ContactSummary(_customerId, _tenantId, "Customer")));
+        contacts
             .GetByIdAsync(_tenantId, _payerId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(_payerId, _tenantId, "Payer")));
-        return parties;
+            .Returns(Result.Success(new ContactSummary(_payerId, _tenantId, "Payer")));
+        return contacts;
     }
 
     private FinanceOperationalScopeGuard BuildTenantWideGuard(ICurrentUser user)

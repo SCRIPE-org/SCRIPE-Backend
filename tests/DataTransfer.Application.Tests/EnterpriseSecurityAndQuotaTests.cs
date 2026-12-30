@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using ClosedXML.Excel;
+using Contacts.Infrastructure.DataExchange;
+using Contacts.Infrastructure.Persistence;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.Common;
@@ -50,8 +52,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using PartyKernel.Infrastructure.DataExchange;
-using PartyKernel.Infrastructure.Persistence;
 
 namespace DataTransfer.Application.Tests;
 
@@ -577,14 +577,14 @@ public sealed class EnterpriseSecurityAndQuotaTests
             .BeEquivalentTo(
                 new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["Identity.Admins.MaxPerTenant"] = QuotaResourceTypes.Admin,
+                    ["Identity.Users.MaxPerTenant"] = QuotaResourceTypes.User,
                     ["Identity.CustomerAccounts.MaxPerTenant"] = QuotaResourceTypes.CustomerAccount,
                     ["Identity.Roles.MaxPerTenant"] = QuotaResourceTypes.Role,
                     ["Tenancy.MaxDirectChildren"] = QuotaResourceTypes.SubTenant,
                     ["Identity.UserGroups.MaxPerTenant"] = QuotaResourceTypes.UserGroup,
                     ["CRM.MaxLeads"] = QuotaResourceTypes.CrmLead,
                     ["CRM.MaxOpportunities"] = QuotaResourceTypes.CrmOpportunity,
-                    ["PartyKernel.Parties.MaxPerTenant"] = QuotaResourceTypes.Party,
+                    ["Contacts.Contacts.MaxPerTenant"] = QuotaResourceTypes.Contact,
                     ["Integrations.ApiKeys.MaxPerTenant"] = QuotaResourceTypes.ApiKey,
                     ["Venue.MaxReservationsPerMonth"] = QuotaResourceTypes.Reservation,
                 }
@@ -595,7 +595,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
         await using var identityDb = CreateIdentityDb(tenantId, currentUser);
         await using var crmDb = CreateCrmDb(tenantId, currentUser);
-        await using var partyDb = CreatePartyDb(tenantId, currentUser);
+        await using var contactDb = CreateContactDb(tenantId, currentUser);
 
         var userProvider = new CustomerAccountDataExchangeProvider(
             identityDb,
@@ -615,14 +615,14 @@ public sealed class EnterpriseSecurityAndQuotaTests
         var oppProvider = new CrmOpportunityDataExchangeProvider(
             crmDb,
             Substitute.For<ICrmPipelineRepository>(),
-            Substitute.For<ICrmPartyReadService>(),
+            Substitute.For<ICrmContactDirectoryReadService>(),
             null,
             currentUser,
             visibilityPolicy,
             emptyFls
         );
-        var personProvider = new PartyPersonDataExchangeProvider(partyDb);
-        var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
+        var personProvider = new PersonProfileDataExchangeProvider(contactDb);
+        var orgProvider = new OrganizationProfileDataExchangeProvider(contactDb);
 
         var userDesc = await userProvider.GetDescriptorAsync(tenantId);
         var leadDesc = await leadProvider.GetDescriptorAsync(tenantId);
@@ -633,10 +633,10 @@ public sealed class EnterpriseSecurityAndQuotaTests
         userDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.CustomerAccount);
         leadDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.CrmLead);
         oppDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.CrmOpportunity);
-        personDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.Party);
-        orgDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.Party);
+        personDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.Contact);
+        orgDesc.QuotaResourceType.Should().Be(QuotaResourceTypes.Contact);
 
-        // Shared resource pool invariant across Party siblings
+        // Shared resource pool invariant across Contact siblings
         personDesc.QuotaResourceType.Should().Be(orgDesc.QuotaResourceType);
 
         foreach (
@@ -663,11 +663,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
         // 1. Initial provisioning creates row with Max=5, Used=2, Reserved=0
         await quotaHarness.Service.EnsureCounterAsync(
             tenantId,
-            QuotaResourceTypes.Party,
+            QuotaResourceTypes.Contact,
             maxLimit: 5,
             currentUsed: 2
         );
-        var initial = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.Party);
+        var initial = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.Contact);
         initial.Should().NotBeNull();
         initial!.Max.Should().Be(5);
         initial.Used.Should().Be(2);
@@ -676,11 +676,11 @@ public sealed class EnterpriseSecurityAndQuotaTests
         // 2. Re-provisioning updates ceiling (Max=8) while preserving non-zero existing Used=2
         await quotaHarness.Service.EnsureCounterAsync(
             tenantId,
-            QuotaResourceTypes.Party,
+            QuotaResourceTypes.Contact,
             maxLimit: 8,
             currentUsed: 99
         );
-        var updated = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.Party);
+        var updated = await quotaHarness.ReadCounterAsync(tenantId, QuotaResourceTypes.Contact);
         updated.Should().NotBeNull();
         updated!.Max.Should().Be(8);
         updated.Used.Should().Be(2);
@@ -710,7 +710,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
         leadCounter!.Max.Should().Be(12);
         leadCounter.Used.Should().Be(3);
 
-        var rowCount = await quotaHarness.CountCountersAsync(tenantId, QuotaResourceTypes.Party);
+        var rowCount = await quotaHarness.CountCountersAsync(tenantId, QuotaResourceTypes.Contact);
         rowCount.Should().Be(1);
 
         // 4. Verify real QuotaCounterRepository.EnsureCounterAsync creates row idempotently against EF EntitlementsDbContext
@@ -753,22 +753,22 @@ public sealed class EnterpriseSecurityAndQuotaTests
     }
 
     [Fact]
-    public async Task SharedQuotaPool_PartyPersonAndOrganization_MultiSheetDryRunAndImport_AggregatesSiblingSheets()
+    public async Task SharedQuotaPool_ContactPersonAndOrganization_MultiSheetDryRunAndImport_AggregatesSiblingSheets()
     {
         var tenantId = Guid.NewGuid();
         var currentUser = new ConfigurableCurrentUser(tenantId);
         await using var quotaHarness = new InMemoryQuotaHarness(tenantId);
         await quotaHarness.Service.EnsureCounterAsync(
             tenantId,
-            QuotaResourceTypes.Party,
+            QuotaResourceTypes.Contact,
             maxLimit: 3,
             currentUsed: 0
         );
 
         await using var dtDb = CreateDataTransferDb(tenantId, currentUser);
-        await using var partyDb = CreatePartyDb(tenantId, currentUser);
-        var personProvider = new PartyPersonDataExchangeProvider(partyDb);
-        var orgProvider = new PartyOrganizationDataExchangeProvider(partyDb);
+        await using var contactDb = CreateContactDb(tenantId, currentUser);
+        var personProvider = new PersonProfileDataExchangeProvider(contactDb);
+        var orgProvider = new OrganizationProfileDataExchangeProvider(contactDb);
 
         var (orchestrator, featureChecker, _) = BuildOrchestrator(
             tenantId: tenantId,
@@ -778,27 +778,23 @@ public sealed class EnterpriseSecurityAndQuotaTests
             quotaCounter: quotaHarness.Service,
             registeredEntityTypes:
             [
-                new EntityTypeItem("party.person", "PartyKernel", "Person", "شخص", "party.persons"),
+                new EntityTypeItem("contacts.person", "Contacts", "Person", "شخص", "contact.persons"),
                 new EntityTypeItem(
-                    "party.organization",
-                    "PartyKernel",
+                    "contacts.organization",
+                    "Contacts",
                     "Organization",
                     "منظمة",
-                    "party.organizations"
+                    "contact.organizations"
                 ),
             ]
         );
         featureChecker
-            .GetLimitAsync(
-                tenantId,
-                "PartyKernel.Parties.MaxPerTenant",
-                Arg.Any<CancellationToken>()
-            )
+            .GetLimitAsync(tenantId, "Contacts.Contacts.MaxPerTenant", Arg.Any<CancellationToken>())
             .Returns(3);
 
         // A. Over combined pool limit: 2 Organizations + 2 People = 4 > ceiling 3
         using (
-            var overLimitWb = BuildPartyMultiSheetWorkbook(
+            var overLimitWb = BuildContactMultiSheetWorkbook(
                 orgRows:
                 [
                     ["Ahly Holding", "org1@ahly.test"],
@@ -813,9 +809,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
         )
         {
             var inspectOver = await orchestrator.InspectUploadAsync(
-                "party.organization",
+                "contacts.organization",
                 overLimitWb,
-                "party-over.xlsx",
+                "contact-over.xlsx",
                 multiSheet: true
             );
             inspectOver.IsSuccess.Should().BeTrue(inspectOver.Error?.Message);
@@ -828,7 +824,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 new DataExchangeDryRunRequestDto(
                     UploadId: inspectOver.Value.UploadId,
                     Format: "xlsx",
-                    EntityKey: "party.organization",
+                    EntityKey: "contacts.organization",
                     IsMultiSheet: true,
                     Mode: DataExchangeImportMode.Insert,
                     OnboardingMode: DataExchangeIdentityOnboardingMode.StagedPendingInvite,
@@ -850,8 +846,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 new DataExchangeExecuteImportRequestDto(
                     UploadId: inspectOver.Value.UploadId,
                     Format: "xlsx",
-                    OriginalFileName: "party-over.xlsx",
-                    EntityKey: "party.organization",
+                    OriginalFileName: "contact-over.xlsx",
+                    EntityKey: "contacts.organization",
                     IsMultiSheet: true,
                     Mode: DataExchangeImportMode.Insert,
                     OnboardingMode: DataExchangeIdentityOnboardingMode.StagedPendingInvite,
@@ -866,7 +862,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
             var counterAfterBlocked = await quotaHarness.ReadCounterAsync(
                 tenantId,
-                QuotaResourceTypes.Party
+                QuotaResourceTypes.Contact
             );
             counterAfterBlocked!.Used.Should().Be(0);
             counterAfterBlocked.Reserved.Should().Be(0);
@@ -874,7 +870,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
         // B. Within combined pool limit: 1 Organization + 2 People = 3 == ceiling 3
         using (
-            var withinLimitWb = BuildPartyMultiSheetWorkbook(
+            var withinLimitWb = BuildContactMultiSheetWorkbook(
                 orgRows:
                 [
                     ["Ahly Holding", "org1@ahly.test"],
@@ -888,9 +884,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
         )
         {
             var inspectWithin = await orchestrator.InspectUploadAsync(
-                "party.organization",
+                "contacts.organization",
                 withinLimitWb,
-                "party-within.xlsx",
+                "contact-within.xlsx",
                 multiSheet: true
             );
             inspectWithin.IsSuccess.Should().BeTrue(inspectWithin.Error?.Message);
@@ -903,7 +899,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 new DataExchangeDryRunRequestDto(
                     UploadId: inspectWithin.Value.UploadId,
                     Format: "xlsx",
-                    EntityKey: "party.organization",
+                    EntityKey: "contacts.organization",
                     IsMultiSheet: true,
                     Mode: DataExchangeImportMode.Insert,
                     OnboardingMode: DataExchangeIdentityOnboardingMode.StagedPendingInvite,
@@ -922,8 +918,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 new DataExchangeExecuteImportRequestDto(
                     UploadId: inspectWithin.Value.UploadId,
                     Format: "xlsx",
-                    OriginalFileName: "party-within.xlsx",
-                    EntityKey: "party.organization",
+                    OriginalFileName: "contact-within.xlsx",
+                    EntityKey: "contacts.organization",
                     IsMultiSheet: true,
                     Mode: DataExchangeImportMode.Insert,
                     OnboardingMode: DataExchangeIdentityOnboardingMode.StagedPendingInvite,
@@ -938,12 +934,12 @@ public sealed class EnterpriseSecurityAndQuotaTests
 
             var counterAfterCommit = await quotaHarness.ReadCounterAsync(
                 tenantId,
-                QuotaResourceTypes.Party
+                QuotaResourceTypes.Contact
             );
             counterAfterCommit!.Used.Should().Be(3);
             counterAfterCommit.Reserved.Should().Be(0);
 
-            var leases = await quotaHarness.ReadLeasesAsync(tenantId, QuotaResourceTypes.Party);
+            var leases = await quotaHarness.ReadLeasesAsync(tenantId, QuotaResourceTypes.Contact);
             leases.Should().ContainSingle(l => l.Status == "Reconciled" && l.ReservedCount == 3);
         }
     }
@@ -984,7 +980,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
         var oppProvider = new CrmOpportunityDataExchangeProvider(
             crmDb,
             pipelineRepo,
-            Substitute.For<ICrmPartyReadService>(),
+            Substitute.For<ICrmContactDirectoryReadService>(),
             null,
             currentUser,
             visibilityPolicy,
@@ -1186,7 +1182,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
             var oppProvider = new CrmOpportunityDataExchangeProvider(
                 crmDb,
                 pipelineRepo,
-                Substitute.For<ICrmPartyReadService>(),
+                Substitute.For<ICrmContactDirectoryReadService>(),
                 null,
                 currentUser,
                 visibilityPolicy,
@@ -1295,13 +1291,14 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 visibilityPolicy,
                 emptyFls
             );
-            var cancellingLeadProvider = new CancellingOnFirstChunkProvider(innerLeadProvider, () =>
-                cancelRegistry.RequestCancel(targetJobId)
+            var cancellingLeadProvider = new CancellingOnFirstChunkProvider(
+                innerLeadProvider,
+                () => cancelRegistry.RequestCancel(targetJobId)
             );
             var oppProvider = new CrmOpportunityDataExchangeProvider(
                 crmDb,
                 pipelineRepo,
-                Substitute.For<ICrmPartyReadService>(),
+                Substitute.For<ICrmContactDirectoryReadService>(),
                 null,
                 currentUser,
                 visibilityPolicy,
@@ -1706,9 +1703,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
         var unrestrictedCreator = new DataTransferActorSnapshot(
             UserId: Guid.NewGuid(),
             Username: "creator",
-            IsAdmin: true,
-            IsSuperAdmin: false,
-            IsSystemProtectedAdmin: false,
+            IsOperationalUser: true,
+            IsSuperUser: false,
+            IsSystemProtectedUser: false,
             ClaimTenantId: tenantId,
             ContextTenantId: tenantId,
             TenantHierarchyPath: null,
@@ -1923,12 +1920,12 @@ public sealed class EnterpriseSecurityAndQuotaTests
             currentUser
         );
 
-    private static PostgreSqlPartyKernelDbContext CreatePartyDb(
+    private static PostgreSqlContactsDbContext CreateContactDb(
         Guid tenantId,
         ICurrentUser currentUser
     ) =>
         new(
-            new DbContextOptionsBuilder<PostgreSqlPartyKernelDbContext>()
+            new DbContextOptionsBuilder<PostgreSqlContactsDbContext>()
                 .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
                 .Options,
             new DatabaseOptions { Mode = "Single", Provider = "PostgreSql" },
@@ -2052,20 +2049,20 @@ public sealed class EnterpriseSecurityAndQuotaTests
             }
         }
 
-        var adminInfoResolver = Substitute.For<IAdminInfoResolver>();
-        adminInfoResolver
-            .IsActiveAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        var userInfoResolver = Substitute.For<IUserInfoResolver>();
+        userInfoResolver
+            .IsActiveUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var adminPermissionCache = Substitute.For<IAdminPermissionCache>();
-        adminPermissionCache
+        var userPermissionCache = Substitute.For<IUserPermissionCache>();
+        userPermissionCache
             .GetPermissionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(
                 new HashSet<string>(currentUser.Permissions, StringComparer.OrdinalIgnoreCase)
             );
-        adminPermissionCache
-            .GetIsSystemProtectedAdminAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(currentUser.IsSystemProtectedAdmin);
+        userPermissionCache
+            .GetIsSystemProtectedUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(currentUser.IsSystemProtectedUser);
 
         var tenantInfoResolver = Substitute.For<ITenantInfoResolver>();
         tenantInfoResolver
@@ -2104,8 +2101,8 @@ public sealed class EnterpriseSecurityAndQuotaTests
             notificationService: null,
             wakeupSignal: null,
             cancellationRegistry: cancellationRegistry,
-            adminInfoResolver: adminInfoResolver,
-            adminPermissionCache: adminPermissionCache,
+            userInfoResolver: userInfoResolver,
+            userPermissionCache: userPermissionCache,
             tenantInfoResolver: tenantInfoResolver,
             accountRevocationCache: accountRevocationCache
         );
@@ -2149,7 +2146,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
         return ms;
     }
 
-    private static MemoryStream BuildPartyMultiSheetWorkbook(
+    private static MemoryStream BuildContactMultiSheetWorkbook(
         IReadOnlyList<IReadOnlyList<string>> orgRows,
         IReadOnlyList<IReadOnlyList<string>> personRows
     )
@@ -2720,9 +2717,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
         public Guid? Id { get; } = Guid.NewGuid();
         public string? Username => "sec-test-actor";
         public bool IsAuthenticated => true;
-        public bool IsAdmin => _allPermissions;
-        public bool IsSuperAdmin => false;
-        public bool IsSystemProtectedAdmin => false;
+        public bool IsOperationalUser => _allPermissions;
+        public bool IsSuperUser => false;
+        public bool IsSystemProtectedUser => false;
         public Guid? TenantId => _tenantId;
         public Guid? ClaimTenantId => _tenantId;
         public string? TenantHierarchyPath => null;
@@ -2768,7 +2765,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
             "datatransfer.presets.manage",
         ];
 
-        public IEnumerable<string> Roles => _allPermissions ? ["Admin"] : [];
+        public IEnumerable<string> Roles => _allPermissions ? ["User"] : [];
         public IEnumerable<string> Permissions =>
             _allPermissions ? AllTestPermissions : _permissions;
         public IReadOnlyDictionary<string, List<string>> RestrictedFields { get; } =
@@ -2788,7 +2785,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
             _tenantId.HasValue && targetTenantId == _tenantId;
 
         public bool HasRole(string role) =>
-            _allPermissions && role.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+            _allPermissions && role.Equals("User", StringComparison.OrdinalIgnoreCase);
 
         public string? GetClaim(string claimType) => null;
     }

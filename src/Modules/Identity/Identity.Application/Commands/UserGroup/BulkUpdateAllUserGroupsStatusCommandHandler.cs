@@ -20,8 +20,8 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
     ICurrentUser currentUser,
     ILocalizer localizer,
     IDataScopeService dataScopeService,
-    IAdminRepository? adminRepository = null,
-    IAdminPermissionCache? permissionCache = null,
+    IUserRepository? userRepository = null,
+    IUserPermissionCache? permissionCache = null,
     IRoleRepository? roleRepository = null,
     IIdEncryptionService? idEncryption = null
 ) : IRequestHandler<BulkUpdateAllUserGroupsStatusCommand, Result<int>>
@@ -64,12 +64,9 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
             return Error.NotFound(ErrorCodes.NotFound, "Tenant not found");
 
         if (
-            request.CascadeAdmins
-            && !currentUser.IsSystemProtectedAdmin
-            && !currentUser.HasPermissionForTenant(
-                "admins.update",
-                tenantId ?? currentUser.TenantId
-            )
+            request.CascadeUsers
+            && !currentUser.IsSystemProtectedUser
+            && !currentUser.HasPermissionForTenant("users.update", tenantId ?? currentUser.TenantId)
         )
             return Error.Forbidden(localizer["authorization.forbidden"]);
 
@@ -126,16 +123,16 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
                 return selfEvasionCheck.Error;
         }
 
-        if (request.CascadeAdmins && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
+        if (request.CascadeUsers && !AccountScopePolicyHelper.IsSystemProtectedUser(currentUser))
         {
             var callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
                 currentUser,
-                adminRepository,
+                userRepository,
                 roleRepository,
                 cancellationToken,
                 failClosedWhenCallerMissing: true
             );
-            var checkedCascadeAdmins = new HashSet<Guid>();
+            var checkedCascadeUsers = new HashSet<Guid>();
 
             foreach (var gid in ids)
             {
@@ -148,12 +145,12 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
                 )
                     return AccountScopePolicyHelper.Forbidden(localizer);
 
-                var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
-                    grp.AdminUserGroups,
+                var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeUsersAsync(
+                    grp.UserGroupMemberships,
                     callerMinPriority,
-                    adminRepository,
+                    userRepository,
                     localizer,
-                    checkedCascadeAdmins,
+                    checkedCascadeUsers,
                     cancellationToken
                 );
                 if (cascadeCheck.IsFailure)
@@ -164,7 +161,7 @@ public sealed class BulkUpdateAllUserGroupsStatusCommandHandler(
         var count = await repository.BulkUpdateStatusAsync(
             ids,
             request.IsActive,
-            request.CascadeAdmins,
+            request.CascadeUsers,
             cancellationToken
         );
         if (count > 0)

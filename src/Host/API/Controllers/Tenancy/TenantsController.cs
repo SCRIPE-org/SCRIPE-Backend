@@ -16,13 +16,13 @@ using Microsoft.Extensions.Logging;
 namespace API.Controllers;
 
 /// <summary>
-/// Tenant management endpoints for hierarchy, settings, permissions, roles, admins, and logo uploads.
+/// Tenant management endpoints for hierarchy, settings, permissions, roles, users, and logo uploads.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Identity")]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed partial class TenantsController : ControllerBase
 {
@@ -160,7 +160,7 @@ public sealed partial class TenantsController : ControllerBase
     }
 
     /// <summary>
-    /// Creates a new tenant with available permissions, an initial admin user, and an optional edition.
+    /// Creates a new tenant with available permissions, an initial operational user, and an optional edition.
     /// </summary>
     /// <param name="request">The tenant creation payload.</param>
     /// <returns>The created tenant summary and setup details.</returns>
@@ -178,11 +178,11 @@ public sealed partial class TenantsController : ControllerBase
             ParentTenantId: request.ParentTenantId,
             Description: request.Description,
             Address: request.Address,
-            AdminEmail: request.AdminEmail,
-            AdminUsername: request.AdminUsername,
-            AdminFirstName: request.AdminFirstName,
-            AdminLastName: request.AdminLastName,
-            AdminPhoneNumber: request.AdminPhoneNumber ?? request.AdminPhone,
+            UserEmail: request.UserEmail,
+            OperationalUsername: request.OperationalUsername,
+            UserFirstName: request.UserFirstName,
+            UserLastName: request.UserLastName,
+            UserPhoneNumber: request.UserPhoneNumber ?? request.UserPhone,
             EditionId: request.EditionId ?? string.Empty,
             SubscriptionType: request.SubscriptionType,
             Currency: request.Currency,
@@ -192,7 +192,7 @@ public sealed partial class TenantsController : ControllerBase
             CountryCode: request.CountryCode,
             TimeZone: request.TimeZone,
             OrganizationType: request.OrganizationType,
-            AdminCustomFieldValues: request.AdminCustomFieldValues,
+            UserCustomFieldValues: request.UserCustomFieldValues,
             AssignEditionOnCreate: true
         );
 

@@ -85,7 +85,7 @@ public sealed partial class ReopenOpportunityCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.opportunities.reopen")
         )
         {

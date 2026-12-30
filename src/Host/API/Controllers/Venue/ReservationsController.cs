@@ -25,7 +25,7 @@ namespace API.Controllers;
 [BelongsToModule("Venue")]
 [API.Filters.Resource("reservations")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed partial class ReservationsController : ControllerBase
 {
@@ -50,14 +50,14 @@ public sealed partial class ReservationsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? resourceId = null,
-        [FromQuery] string? customerPartyId = null,
+        [FromQuery] string? customerContactId = null,
         CancellationToken ct = default
     )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        var query = new GetReservationsQuery(page, pageSize, resourceId, customerPartyId);
+        var query = new GetReservationsQuery(page, pageSize, resourceId, customerContactId);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -79,7 +79,7 @@ public sealed partial class ReservationsController : ControllerBase
     }
 
     /// <summary>
-    /// Canonical RSB-owned operational detail for one reservation. Party and Facility enrichment
+    /// Canonical RSB-owned operational detail for one reservation. Contact and Facility enrichment
     /// remain outside RSB and are represented here only by encrypted stable identifiers.
     /// </summary>
     [HttpGet("{id}/operational-detail")]
@@ -109,9 +109,9 @@ public sealed partial class ReservationsController : ControllerBase
     {
         var command = new CreateBookingDraftCommand(
             request.ResourceId,
-            request.CustomerPartyId,
-            request.BookerPartyId,
-            request.PayerPartyId,
+            request.CustomerContactId,
+            request.BookerContactId,
+            request.PayerContactId,
             request.RequestedStartUtc,
             request.RequestedEndUtc,
             request.Quantity

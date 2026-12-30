@@ -144,8 +144,8 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             }
         }
 
-        // 383 -> 377 after retiring 6 Identity customization tables in SCRIPE-834.
-        Assert.Equal(377, totalProtectedTables);
+        // 383 -> 377 (SCRIPE-834) -> 390 (+13 HRMS contracting tables).
+        Assert.Equal(390, totalProtectedTables);
     }
 
     [Fact]
@@ -387,8 +387,8 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             }
         }
 
-        // 383 -> 377 after retiring 6 Identity customization tables in SCRIPE-834.
-        Assert.Equal(377, boundTableCount);
+        // 383 -> 377 (SCRIPE-834) -> 390 (+13 HRMS contracting tables).
+        Assert.Equal(390, boundTableCount);
     }
 
     [Fact]
@@ -548,8 +548,8 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             }
         }
 
-        // 383 -> 377 after retiring 6 Identity customization tables in SCRIPE-834.
-        Assert.True(verifiedPolicies >= 377);
+        // 383 -> 377 (SCRIPE-834) -> 390 (+13 HRMS contracting tables).
+        Assert.True(verifiedPolicies >= 390);
 
         // Verify ODP.NET mixed-endian RAW(16) GUID hex conversion differs from RFC 4122 big-endian Guid.ToString("N")
         var sampleGuid = Guid.Parse("01020304-0506-0708-090a-0b0c0d0e0f10");
@@ -987,7 +987,7 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             );
         }
 
-        // 2. WebAuthnChallenge (Identity) MUST guard nullable AdminId IS NOT NULL and forbid unscoped/platform access without bypass
+        // 2. WebAuthnChallenge (Identity) MUST guard nullable UserId IS NOT NULL and forbid unscoped/platform access without bypass
         using (
             var idCtx = RlsTableTaxonomyCoverageTests.CreateDbContextFromFactory(
                 RlsTableTaxonomyCoverageTests.ResolveFactoryType(factories, "Identity", "Oracle")!
@@ -1010,12 +1010,12 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             );
             // Outer FK column MUST be schema+table qualified and IS NOT NULL guarded
             Assert.Contains(
-                "\"IDENTITY\".\"WEB_AUTHN_CHALLENGES\".\"ADMIN_ID\" IS NOT NULL AND EXISTS",
+                "\"IDENTITY\".\"WEB_AUTHN_CHALLENGES\".\"USER_ID\" IS NOT NULL AND EXISTS",
                 webAuthnFn.Sql,
                 StringComparison.OrdinalIgnoreCase
             );
             Assert.Contains(
-                "p0.\"ID\" = \"IDENTITY\".\"WEB_AUTHN_CHALLENGES\".\"ADMIN_ID\"",
+                "p0.\"ID\" = \"IDENTITY\".\"WEB_AUTHN_CHALLENGES\".\"USER_ID\"",
                 webAuthnFn.Sql,
                 StringComparison.OrdinalIgnoreCase
             );
@@ -1160,6 +1160,17 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             StringComparison.Ordinal
         );
         Assert.Contains("ALTER TABLE %I.%I OWNER TO %I", pgGrantsSql, StringComparison.Ordinal);
+        Assert.Contains("d.deptype IN ('a', 'i')", pgGrantsSql, StringComparison.Ordinal);
+        Assert.Contains(
+            "d.refclassid = 'pg_catalog.pg_class'::regclass",
+            pgGrantsSql,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "ORDER BY CASE WHEN c.relkind = 'S' THEN 1 ELSE 0 END, c.relname",
+            pgGrantsSql,
+            StringComparison.Ordinal
+        );
         Assert.DoesNotContain(
             "GRANT USAGE ON SCHEMA public TO",
             pgGrantsSql,
@@ -1180,6 +1191,85 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             StringComparison.Ordinal
         );
         Assert.Contains("REVOKE EXEMPT ACCESS POLICY FROM", oraSql, StringComparison.Ordinal);
+
+        // PostgreSQL default mode guards ALTER ROLE behind attribute check and reports insufficient_privilege actionably
+        Assert.Contains(
+            "IF NOT v_app_login OR v_app_createdb OR v_app_createrole THEN",
+            pgCreateSql,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("WHEN insufficient_privilege THEN", pgCreateSql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DevRoleSetup_GrantsOnlyMode_SkipsRoleCreationAcrossAllThreeProviders()
+    {
+        var provisioner = CreateProvisioner();
+
+        // PostgreSQL --grants-only omits CREATE/ALTER ROLE while verifying existence, posture, and all grants
+        var pgStmts = provisioner.BuildDevRoleSetupSql(
+            DatabaseProvider.PostgreSql,
+            grantsOnly: true
+        );
+        var pgVerifySql = pgStmts[0].Sql;
+        var pgGrantsSql = pgStmts[1].Sql;
+
+        Assert.DoesNotContain("CREATE ROLE", pgVerifySql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("ALTER ROLE", pgVerifySql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "IF v_app_super OR v_app_bypass THEN",
+            pgVerifySql,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "IF NOT v_app_login OR v_app_createdb OR v_app_createrole THEN",
+            pgVerifySql,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("'hangfire'", pgGrantsSql, StringComparison.Ordinal);
+        Assert.Contains(
+            "ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I",
+            pgGrantsSql,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("public.\"__EFMigrationsHistory\"", pgGrantsSql, StringComparison.Ordinal);
+
+        // SQL Server --grants-only omits CREATE LOGIN while keeping database roles and __EFMigrationsHistory DENY
+        var mssqlStmts = provisioner.BuildDevRoleSetupSql(
+            DatabaseProvider.SqlServer,
+            grantsOnly: true
+        );
+        var mssqlSql = Assert.Single(mssqlStmts).Sql;
+        Assert.DoesNotContain("CREATE LOGIN", mssqlSql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "ALTER ROLE [db_datareader] ADD MEMBER",
+            mssqlSql,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "ALTER ROLE [db_datawriter] ADD MEMBER",
+            mssqlSql,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("ALTER ROLE [db_owner] ADD MEMBER", mssqlSql, StringComparison.Ordinal);
+        Assert.Contains(
+            "DENY SELECT, INSERT, UPDATE, DELETE ON [dbo].[__EFMigrationsHistory]",
+            mssqlSql,
+            StringComparison.Ordinal
+        );
+
+        // Oracle --grants-only omits CREATE USER while keeping ALL_USERS checks, synonym, and DML grants
+        var oraStmts = provisioner.BuildDevRoleSetupSql(DatabaseProvider.Oracle, grantsOnly: true);
+        var oraSql = Assert.Single(oraStmts).Sql;
+        Assert.DoesNotContain("CREATE USER", oraSql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("FROM ALL_USERS WHERE USERNAME =", oraSql, StringComparison.Ordinal);
+        Assert.Contains("RAISE_APPLICATION_ERROR(-20901", oraSql, StringComparison.Ordinal);
+        Assert.Contains("REVOKE EXEMPT ACCESS POLICY FROM", oraSql, StringComparison.Ordinal);
+        Assert.Contains(
+            "GRANT SELECT, INSERT, UPDATE, DELETE ON",
+            oraSql,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -1227,6 +1317,118 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
 
         Assert.False(noneSnap.IsBypassActive);
         Assert.False(RlsProviderSqlAdapter.ShouldStampBypass(noneSnap));
+    }
+
+    [Fact]
+    public void SqlServer_OffAndEnforcePlans_CapturePolicyTvfsBeforeDropAndDropAllBoundTvfs()
+    {
+        var provisioner = CreateProvisioner();
+        var factories = RlsTableTaxonomyCoverageTests.DiscoverAllModuleDesignTimeFactories();
+        using var ctx = RlsTableTaxonomyCoverageTests.CreateDbContextFromFactory(
+            RlsTableTaxonomyCoverageTests.ResolveFactoryType(factories, "Identity", "SqlServer")!
+        );
+
+        foreach (var mode in new[] { RlsEnforcementMode.Off, RlsEnforcementMode.Enforce })
+        {
+            var plan = provisioner.BuildModulePlan(
+                ctx.Model,
+                "Identity",
+                DatabaseProvider.SqlServer,
+                mode
+            );
+
+            var cleanupStmt = Assert.Single(plan.Statements, s =>
+                s.Category == "SecurityPolicy"
+                && s.Sql.Contains(
+                    "DROP SECURITY POLICY [rls].[RlsPolicy_Identity]",
+                    StringComparison.Ordinal
+                )
+            );
+            var cleanupSql = cleanupStmt.Sql;
+            var captureIdx = cleanupSql.IndexOf("INSERT INTO @boundTvfs", StringComparison.Ordinal);
+            var dropPolicyIdx = cleanupSql.IndexOf(
+                "DROP SECURITY POLICY [rls].[RlsPolicy_Identity]",
+                StringComparison.Ordinal
+            );
+            var dropFnIdx = cleanupSql.IndexOf("DROP FUNCTION", StringComparison.Ordinal);
+            Assert.True(
+                captureIdx >= 0 && captureIdx < dropPolicyIdx,
+                "Bound TVFs must be captured before DROP SECURITY POLICY."
+            );
+            Assert.True(
+                dropFnIdx > dropPolicyIdx,
+                "TVFs must be dropped only after DROP SECURITY POLICY."
+            );
+            Assert.Contains(
+                "referencing_id = OBJECT_ID(N'[rls].[RlsPolicy_Identity]')",
+                cleanupSql,
+                StringComparison.Ordinal
+            );
+            Assert.Contains("STRING_AGG(", cleanupSql, StringComparison.Ordinal);
+            Assert.Contains("is_schema_bound_reference = 1", cleanupSql, StringComparison.Ordinal);
+            Assert.Contains("N'identity'", cleanupSql, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void Oracle_VpdDdl_PreservesLowercaseTableNamesAndDropsAllStaleRlsPolicies()
+    {
+        var provisioner = CreateProvisioner();
+        var factories = RlsTableTaxonomyCoverageTests.DiscoverAllModuleDesignTimeFactories();
+        using var entCtx = RlsTableTaxonomyCoverageTests.CreateDbContextFromFactory(
+            RlsTableTaxonomyCoverageTests.ResolveFactoryType(factories, "Entitlements", "Oracle")!
+        );
+
+        var enforcePlan = provisioner.BuildModulePlan(
+            entCtx.Model,
+            "Entitlements",
+            DatabaseProvider.Oracle,
+            RlsEnforcementMode.Enforce
+        );
+        var leasePol = Assert.Single(enforcePlan.Statements, s =>
+            s.Category == "SecurityPolicy"
+            && s.TargetObject.Contains("quota_reservation_leases", StringComparison.Ordinal)
+        );
+        Assert.Contains(
+            "TABLE_NAME = 'quota_reservation_leases'",
+            leasePol.Sql,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain(
+            "UPPER('quota_reservation_leases')",
+            leasePol.Sql,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "object_name     => '\"quota_reservation_leases\"'",
+            leasePol.Sql,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "POLICY_NAME LIKE 'RLS\\_P%' ESCAPE '\\'",
+            leasePol.Sql,
+            StringComparison.Ordinal
+        );
+
+        var offPlan = provisioner.BuildModulePlan(
+            entCtx.Model,
+            "Entitlements",
+            DatabaseProvider.Oracle,
+            RlsEnforcementMode.Off
+        );
+        var leaseDrop = Assert.Single(offPlan.Statements, s =>
+            s.TargetObject.Contains("quota_reservation_leases", StringComparison.Ordinal)
+        );
+        Assert.Contains(
+            "OBJECT_NAME = 'quota_reservation_leases'",
+            leaseDrop.Sql,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "DBMS_RLS.DROP_POLICY('ENTITLEMENTS', '\"quota_reservation_leases\"', rec.POLICY_NAME)",
+            leaseDrop.Sql,
+            StringComparison.Ordinal
+        );
     }
 
     [Theory]

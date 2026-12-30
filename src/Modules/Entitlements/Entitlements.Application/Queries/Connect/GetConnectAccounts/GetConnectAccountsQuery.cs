@@ -6,7 +6,7 @@ using Entitlements.Application.Queries.Connect.GetConnectAccounts;
 
 namespace Entitlements.Application.Queries.Connect.GetConnectAccounts;
 
-/// <summary>Get paginated list of all Connect accounts (platform admin).</summary>
+/// <summary>Get paginated list of all Connect accounts (platform user).</summary>
 /// <summary>
 /// Represents the GetConnectAccountsQuery type.
 /// </summary>

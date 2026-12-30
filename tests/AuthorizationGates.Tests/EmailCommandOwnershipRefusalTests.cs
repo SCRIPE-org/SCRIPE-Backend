@@ -21,9 +21,9 @@ public sealed class EmailCommandOwnershipRefusalTests
     [Fact]
     [AuthorizationRefusal(
         typeof(CancelEmailCommandHandler),
-        "Refuses unauthenticated callers with Forbidden and tenant-less non-SuperAdmin callers with NotFound."
+        "Refuses unauthenticated callers with Forbidden and tenant-less non-SuperUser callers with NotFound."
     )]
-    public async Task CancelEmail_RefusesUnauthenticatedWithForbidden_AndNullTenantNonSuperAdminWithNotFound()
+    public async Task CancelEmail_RefusesUnauthenticatedWithForbidden_AndNullTenantNonSuperUserWithNotFound()
     {
         var emailId = Guid.NewGuid();
         var logRepo = Substitute.For<ISentEmailLogRepository>();
@@ -58,31 +58,31 @@ public sealed class EmailCommandOwnershipRefusalTests
         unauthResult.IsSuccess.Should().BeFalse();
         unauthResult.Error.Type.Should().Be(ErrorType.Forbidden);
 
-        var nonAdminUser = Substitute.For<ICurrentUser>();
-        nonAdminUser.IsAuthenticated.Returns(true);
-        nonAdminUser.Id.Returns(Guid.NewGuid());
-        nonAdminUser.TenantId.Returns((Guid?)null);
-        nonAdminUser.IsSuperAdmin.Returns(false);
-        var nonAdminHandler = new CancelEmailCommandHandler(
+        var nonOperationalUser = Substitute.For<ICurrentUser>();
+        nonOperationalUser.IsAuthenticated.Returns(true);
+        nonOperationalUser.Id.Returns(Guid.NewGuid());
+        nonOperationalUser.TenantId.Returns((Guid?)null);
+        nonOperationalUser.IsSuperUser.Returns(false);
+        var nonUserHandler = new CancelEmailCommandHandler(
             logRepo,
-            nonAdminUser,
+            nonOperationalUser,
             idEnc,
             NullLogger<CancelEmailCommandHandler>.Instance
         );
-        var nonAdminResult = await nonAdminHandler.Handle(
+        var nonUserResult = await nonUserHandler.Handle(
             new CancelEmailCommand("enc-email-id"),
             CancellationToken.None
         );
-        nonAdminResult.IsSuccess.Should().BeFalse();
-        nonAdminResult.Error.Type.Should().Be(ErrorType.NotFound);
+        nonUserResult.IsSuccess.Should().BeFalse();
+        nonUserResult.Error.Type.Should().Be(ErrorType.NotFound);
     }
 
     [Fact]
     [AuthorizationRefusal(
         typeof(ResendEmailCommandHandler),
-        "Refuses unauthenticated callers with Forbidden and tenant-less non-SuperAdmin callers with NotFound."
+        "Refuses unauthenticated callers with Forbidden and tenant-less non-SuperUser callers with NotFound."
     )]
-    public async Task ResendEmail_RefusesUnauthenticatedWithForbidden_AndNullTenantNonSuperAdminWithNotFound()
+    public async Task ResendEmail_RefusesUnauthenticatedWithForbidden_AndNullTenantNonSuperUserWithNotFound()
     {
         var emailId = Guid.NewGuid();
         var logRepo = Substitute.For<ISentEmailLogRepository>();
@@ -120,23 +120,23 @@ public sealed class EmailCommandOwnershipRefusalTests
         unauthResult.IsSuccess.Should().BeFalse();
         unauthResult.Error.Type.Should().Be(ErrorType.Forbidden);
 
-        var nonAdminUser = Substitute.For<ICurrentUser>();
-        nonAdminUser.IsAuthenticated.Returns(true);
-        nonAdminUser.Id.Returns(Guid.NewGuid());
-        nonAdminUser.TenantId.Returns((Guid?)null);
-        nonAdminUser.IsSuperAdmin.Returns(false);
-        var nonAdminHandler = new ResendEmailCommandHandler(
+        var nonOperationalUser = Substitute.For<ICurrentUser>();
+        nonOperationalUser.IsAuthenticated.Returns(true);
+        nonOperationalUser.Id.Returns(Guid.NewGuid());
+        nonOperationalUser.TenantId.Returns((Guid?)null);
+        nonOperationalUser.IsSuperUser.Returns(false);
+        var nonUserHandler = new ResendEmailCommandHandler(
             logRepo,
-            nonAdminUser,
+            nonOperationalUser,
             idEnc,
             featureChecker,
             NullLogger<ResendEmailCommandHandler>.Instance
         );
-        var nonAdminResult = await nonAdminHandler.Handle(
+        var nonUserResult = await nonUserHandler.Handle(
             new ResendEmailCommand("enc-email-id"),
             CancellationToken.None
         );
-        nonAdminResult.IsSuccess.Should().BeFalse();
-        nonAdminResult.Error.Type.Should().Be(ErrorType.NotFound);
+        nonUserResult.IsSuccess.Should().BeFalse();
+        nonUserResult.Error.Type.Should().Be(ErrorType.NotFound);
     }
 }

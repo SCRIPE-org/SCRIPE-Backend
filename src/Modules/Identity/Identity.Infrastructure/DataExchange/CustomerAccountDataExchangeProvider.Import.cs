@@ -29,7 +29,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
         var outcomes = new List<DataExchangeRowOutcome>(rows.Count);
         var credentials = new List<DataExchangeGeneratedCredential>();
         var pendingInviteEmails =
-            new List<(Guid UserId, string Email, string Username, string RawToken)>();
+            new List<(Guid CustomerAccountId, string Email, string Username, string RawToken)>();
         var createdCount = 0;
 
         var tenant = await db
@@ -111,7 +111,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
             .Distinct()
             .ToList();
 
-        // Check globally (IgnoreQueryFilters) because Username and Email unique indexes on Users are global.
+        // Check globally (IgnoreQueryFilters) because Username and Email unique indexes on CustomerAccounts are global.
         var collidingCustomerAccounts = new List<CollidingCustomerAccountProjection>();
         foreach (var userBatch in loweredUsernames.Chunk(200))
         {
@@ -149,31 +149,31 @@ public sealed partial class CustomerAccountDataExchangeProvider
 
         collidingCustomerAccounts = collidingCustomerAccounts.DistinctBy(c => c.Id).ToList();
 
-        var tenantUserIds = collidingCustomerAccounts
+        var tenantCustomerAccountIds = collidingCustomerAccounts
             .Where(c => !c.IsDeleted && c.TenantId == context.TenantId)
             .Select(c => c.Id)
             .Concat(targetIds)
             .Distinct()
             .ToList();
 
-        var tenantUsers = new List<CustomerAccount>();
-        foreach (var idBatch in tenantUserIds.Chunk(200))
+        var tenantCustomerAccounts = new List<CustomerAccount>();
+        foreach (var idBatch in tenantCustomerAccountIds.Chunk(200))
         {
             var batch = await db
                 .CustomerAccounts.Where(u =>
                     !u.IsDeleted && u.TenantId == context.TenantId && idBatch.Contains(u.Id)
                 )
                 .ToListAsync(context.CancellationToken);
-            tenantUsers.AddRange(batch);
+            tenantCustomerAccounts.AddRange(batch);
         }
 
-        var byId = tenantUsers.ToDictionary(u => u.Id);
+        var byId = tenantCustomerAccounts.ToDictionary(u => u.Id);
 
-        var byUsername = tenantUsers
+        var byUsername = tenantCustomerAccounts
             .GroupBy(u => u.Username.ToLowerInvariant())
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-        var byEmail = tenantUsers
+        var byEmail = tenantCustomerAccounts
             .Where(u => !string.IsNullOrWhiteSpace(u.Email))
             .GroupBy(u => u.Email!.ToLowerInvariant())
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
@@ -184,7 +184,7 @@ public sealed partial class CustomerAccountDataExchangeProvider
     private async Task DispatchPendingInviteEmailsAsync(
         Tenant? tenant,
         IReadOnlyList<(
-            Guid UserId,
+            Guid CustomerAccountId,
             string Email,
             string Username,
             string RawToken
@@ -237,8 +237,8 @@ public sealed partial class CustomerAccountDataExchangeProvider
             {
                 logger.LogWarning(
                     ex,
-                    "Failed dispatching DataExchange activation email for User {UserId}",
-                    invite.UserId
+                    "Failed dispatching DataExchange activation email for CustomerAccount {CustomerAccountId}",
+                    invite.CustomerAccountId
                 );
             }
         }

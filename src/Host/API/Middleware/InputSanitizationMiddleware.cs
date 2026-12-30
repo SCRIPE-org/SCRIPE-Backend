@@ -18,6 +18,8 @@ public class InputSanitizationOptions
         "/api/v1/webhooks/", // Webhook payloads need raw body for HMAC
         "/api/stripe-webhooks", // Stripe standard webhook — raw body required for HMAC
         "/api/stripe-connect-webhooks", // Stripe Connect webhook — raw body required for HMAC
+        "/api/paymob-webhooks", // Paymob webhook — raw body required for HMAC-SHA512
+        "/api/paypal-webhooks", // PayPal webhook — raw body required for signature verification
         "/connect/", // OpenIddict OIDC endpoints handle their own validation
     ];
 
@@ -58,7 +60,7 @@ public class InputSanitizationOptions
         //
         // The path form is load-bearing, not stylistic. This body is
         // {"values": {"<fieldKey>": ...}} and a field key is only validated
-        // ^[a-z][a-z0-9_]*$ -- so "html" is a legal key that any tenant admin can create. A bare
+        // ^[a-z][a-z0-9_]*$ -- so "html" is a legal key that any tenant user can create. A bare
         // ["html"] entry matches a property name at ANY depth, which would hand a plain Text field
         // keyed "html" the same exemption: its value would arrive at "values"."html" as a raw
         // property named "html", skip tag-stripping here, and reach a handler that does no

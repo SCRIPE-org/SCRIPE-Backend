@@ -134,19 +134,19 @@ public sealed class GetWorkItemsQueryHandlerTests
             Page: 2,
             PageSize: 10,
             Search: "training",
-            OwnerEntityTypeKey: "party.person"
+            OwnerEntityTypeKey: "contacts.person"
         );
         var items = new List<Entity>();
 
         _repository
-            .GetPagedAsync(2, 10, "training", "party.person", Arg.Any<CancellationToken>())
+            .GetPagedAsync(2, 10, "training", "contacts.person", Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Entity>)items, 0));
         var result = await _handler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         await _repository
             .Received(1)
-            .GetPagedAsync(2, 10, "training", "party.person", Arg.Any<CancellationToken>());
+            .GetPagedAsync(2, 10, "training", "contacts.person", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -217,10 +217,10 @@ public sealed class GetWorkItemsQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnUnauthorized_WhenCallerHasNoTenantAndIsNotSuperAdmin()
+    public async Task Handle_ShouldReturnUnauthorized_WhenCallerHasNoTenantAndIsNotSuperUser()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
 
         var result = await _handler.Handle(new GetWorkItemsQuery(), CancellationToken.None);
 
@@ -232,10 +232,10 @@ public sealed class GetWorkItemsQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldAllowList_WhenCallerHasNoTenantButIsSuperAdmin()
+    public async Task Handle_ShouldAllowList_WhenCallerHasNoTenantButIsSuperUser()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _repository
             .GetPagedAsync(1, 20, null, null, Arg.Any<CancellationToken>(), null)
             .Returns(((IReadOnlyList<Entity>)new List<Entity>(), 0));
@@ -295,9 +295,9 @@ public sealed class GetWorkItemsQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldPassNullScopedActorId_WhenCallerIsSuperAdminEvenWithOwnScope()
+    public async Task Handle_ShouldPassNullScopedActorId_WhenCallerIsSuperUserEvenWithOwnScope()
     {
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         _currentUser.PermissionScopes.Returns(
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
@@ -317,9 +317,9 @@ public sealed class GetWorkItemsQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldPassNullScopedActorId_WhenCallerIsSystemProtectedAdminEvenWithOwnScope()
+    public async Task Handle_ShouldPassNullScopedActorId_WhenCallerIsSystemProtectedUserEvenWithOwnScope()
     {
-        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.IsSystemProtectedUser.Returns(true);
         _currentUser.PermissionScopes.Returns(
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {

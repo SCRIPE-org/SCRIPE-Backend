@@ -52,7 +52,7 @@ public sealed partial class CustomizationController
     }
 
     /// <summary>
-    /// Toggles customization safe mode for a tenant (system admin only).
+    /// Toggles customization safe mode for a tenant (system user only).
     /// </summary>
     /// <param name="id">The encrypted tenant identifier.</param>
     /// <param name="request">The safe-mode toggle payload.</param>
@@ -135,7 +135,7 @@ public sealed partial class CustomizationController
     // ═══════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Gets platform-wide system settings including defaults, layout catalog, and slot registry (system admin only).
+    /// Gets platform-wide system settings including defaults, layout catalog, and slot registry (system user only).
     /// </summary>
     /// <returns>The platform system settings response.</returns>
     [HttpGet("system/settings")]
@@ -148,7 +148,7 @@ public sealed partial class CustomizationController
     }
 
     /// <summary>
-    /// Updates platform-wide system settings (system admin only).
+    /// Updates platform-wide system settings (system user only).
     /// </summary>
     /// <param name="request">The system settings update command payload.</param>
     /// <returns>No content when system settings are updated.</returns>
@@ -164,30 +164,30 @@ public sealed partial class CustomizationController
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  ADMIN PERSONAL SETTINGS
+    //  OPERATIONAL USER PERSONAL SETTINGS
     // ═══════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Gets the current admin's personal dashboard preferences.
+    /// Gets the current operational user's personal dashboard preferences.
     /// </summary>
-    /// <returns>The admin personal settings response.</returns>
-    [HttpGet("admins/settings")]
-    [ProducesResponseType(typeof(AdminSettingsResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetCurrentAdminSettings()
+    /// <returns>The operational user personal settings response.</returns>
+    [HttpGet("users/settings")]
+    [ProducesResponseType(typeof(UserSettingsResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCurrentUserSettings()
     {
-        var result = await _mediator.Send(new GetCurrentAdminSettingsQuery());
+        var result = await _mediator.Send(new GetCurrentUserSettingsQuery());
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
-    /// Updates the current admin's personal dashboard preferences.
+    /// Updates the current operational user's personal dashboard preferences.
     /// </summary>
-    /// <param name="request">The admin settings update command payload.</param>
+    /// <param name="request">The operational user settings update command payload.</param>
     /// <returns>No content when preferences are updated.</returns>
-    [HttpPut("admins/settings")]
+    [HttpPut("users/settings")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> UpdateCurrentAdminSettings(
-        [FromBody] UpdateCurrentAdminSettingsCommand request
+    public async Task<IActionResult> UpdateCurrentUserSettings(
+        [FromBody] UpdateCurrentUserSettingsCommand request
     )
     {
         var result = await _mediator.Send(request);

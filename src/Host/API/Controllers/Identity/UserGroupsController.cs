@@ -19,7 +19,7 @@ namespace API.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
-[AdminOnly]
+[OperationalUserOnly]
 [BelongsToModule("Identity")]
 [API.Filters.Resource("user_groups")]
 [EnableRateLimiting("per-user")]
@@ -232,10 +232,10 @@ public sealed partial class UserGroupsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteUserGroup(
         string id,
-        [FromQuery] bool cascadeAdmins = false
+        [FromQuery] bool cascadeUsers = false
     )
     {
-        var command = new DeleteUserGroupCommand(id, cascadeAdmins);
+        var command = new DeleteUserGroupCommand(id, cascadeUsers);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);

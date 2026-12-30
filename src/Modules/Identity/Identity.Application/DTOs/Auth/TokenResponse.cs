@@ -10,15 +10,15 @@ namespace Identity.Application.DTOs.Auth;
 /// <param name="ExpiresAt">UTC expiration timestamp.</param>
 /// <param name="Requires2FA">True if multi-factor authentication completion is required.</param>
 /// <param name="StaySignedIn">True if extended refresh token persistence was requested.</param>
-/// <param name="MustChangePassword">When true, the admin must change their password before accessing the system.</param>
+/// <param name="MustChangePassword">When true, the user must change their password before accessing the system.</param>
 /// <param name="SubscriptionStatus">Current subscription status (Active, PendingPayment, PastDue, etc.).</param>
 /// <param name="GracePhase">Grace period phase when PastDue (Warning, Reduced, Fallback, Expired). Null otherwise.</param>
 /// <param name="EditionName">Edition name the tenant is subscribed to.</param>
-/// <param name="UserProfile">The user profile of the logged-in admin. Avoids an extra getCurrentPrincipal() round-trip.</param>
-/// <param name="RequiresWorkspaceSelection">When true, the email matches multiple tenant admins. No tokens are issued — the frontend should show a workspace picker. After the user selects a workspace, re-call login with the chosen tenantId.</param>
+/// <param name="UserProfile">The user profile of the logged-in user. Avoids an extra getCurrentPrincipal() round-trip.</param>
+/// <param name="RequiresWorkspaceSelection">When true, the email matches multiple tenant users. No tokens are issued — the frontend should show a workspace picker. After the user selects a workspace, re-call login with the chosen tenantId.</param>
 /// <param name="AvailableWorkspaces">When RequiresWorkspaceSelection is true, contains the list of available workspaces for the authenticated email. Used to populate the workspace picker UI.</param>
-/// <param name="DefaultRedirectPath">Frontend redirect path after successful login. "/" for super admins and tenant admins with admin workspace access. "/hub" for platform admins without admin workspace, and tenant admins without admin workspace.</param>
-/// <param name="LastWorkspaceKey">The workspace key the admin last used — used by the Hub to auto-highlight or auto-redirect to the last active workspace for a seamless re-entry experience. Null for first-time logins.</param>
+/// <param name="DefaultRedirectPath">Frontend redirect path after successful login. "/" for super users and tenant users with user workspace access. "/hub" for platform users without user workspace, and tenant users without user workspace.</param>
+/// <param name="LastWorkspaceKey">The workspace key the user last used — used by the Hub to auto-highlight or auto-redirect to the last active workspace for a seamless re-entry experience. Null for first-time logins.</param>
 /// <param name="TwoFactorPendingToken">Passwordless second-factor ticket (5-minute, single-use, account-bound). Set together with <c>Requires2FA = true</c> by SSO, SAML, magic-link, phone-OTP, and user logins; redeem via <c>Verify2FACommand</c> / <c>VerifyCustomerAccount2FACommand</c> without a password.</param>
 /// <param name="RequireMfaEnrollment">When true, tenant/edition policy requires 2FA enrollment before full API access is granted (enforced after <c>MustChangePassword</c>).</param>
 /// <param name="HandoffCode">Single-use handoff code when completing hybrid-2FA SSO for a verified cross-origin custom domain.</param>
@@ -36,7 +36,7 @@ public sealed record TokenResponse(
     string? SubscriptionStatus = null,
     string? GracePhase = null,
     string? EditionName = null,
-    Identity.Application.DTOs.Admin.AdminResponse? UserProfile = null,
+    Identity.Application.DTOs.User.UserResponse? UserProfile = null,
     bool RequiresWorkspaceSelection = false,
     IReadOnlyList<WorkspaceChoiceDto>? AvailableWorkspaces = null,
     string DefaultRedirectPath = "/",

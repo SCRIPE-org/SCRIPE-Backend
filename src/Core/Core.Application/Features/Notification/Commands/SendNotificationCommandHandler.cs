@@ -39,9 +39,9 @@ public sealed class SendNotificationCommandHandler
     {
         // Tenant context is authoritative for tenant-scoped callers. A tenantless caller must
         // prove access to any explicitly selected tenant through the existing PBAC policy; only
-        // the protected system admin may send a platform-wide notification with no tenant scope.
+        // the protected system user may send a platform-wide notification with no tenant scope.
         var tenantId = _currentUser.EffectiveTenantId ?? request.TenantId;
-        if (!_currentUser.IsSystemProtectedAdmin)
+        if (!_currentUser.IsSystemProtectedUser)
         {
             if (
                 tenantId is null

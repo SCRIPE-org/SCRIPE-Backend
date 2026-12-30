@@ -211,10 +211,10 @@ public sealed class CustomFieldScopeHttpPipelineTests
     }
 
     [Fact]
-    public async Task Post_NoTenantWithoutSuperAdmin_LegacyTrue_IsForbidden()
+    public async Task Post_NoTenantWithoutSuperUser_LegacyTrue_IsForbidden()
     {
         using var request = Authenticated(HttpMethod.Post, Endpoint, tenantActor: false);
-        request.Headers.Add("X-Test-SuperAdmin", "false");
+        request.Headers.Add("X-Test-SuperUser", "false");
         request.Content = Json(
             CreateJson($"http_untrusted_legacy_true_{Guid.NewGuid():N}", "\"isGlobal\":true")
         );
@@ -230,7 +230,7 @@ public sealed class CustomFieldScopeHttpPipelineTests
     }
 
     [Fact]
-    public async Task Post_LegacyTrue_MapsToGlobalOnlyForTrustedPlatformSuperAdmin()
+    public async Task Post_LegacyTrue_MapsToGlobalOnlyForTrustedPlatformSuperUser()
     {
         var key = $"http_legacy_global_{Guid.NewGuid():N}";
         using var request = Authenticated(HttpMethod.Post, Endpoint, tenantActor: false);
@@ -300,10 +300,10 @@ public sealed class CustomFieldScopeHttpPipelineTests
     }
 
     [Fact]
-    public async Task Post_NoTenantWithoutSuperAdmin_IsForbidden_EvenThoughAuthenticated()
+    public async Task Post_NoTenantWithoutSuperUser_IsForbidden_EvenThoughAuthenticated()
     {
         using var request = Authenticated(HttpMethod.Post, Endpoint, tenantActor: false);
-        request.Headers.Add("X-Test-SuperAdmin", "false");
+        request.Headers.Add("X-Test-SuperUser", "false");
         request.Content = Json(
             CreateJson($"http_untrusted_{Guid.NewGuid():N}", "\"scope\":\"platform\"")
         );
@@ -359,7 +359,7 @@ public sealed class CustomFieldScopeHttpPipelineTests
 
     private static string CreateJson(string key, string? scopeOrLegacy) => $$"""
         {
-          "entityTypeKey":"party.person",
+          "entityTypeKey":"contacts.person",
           "key":"{{key}}",
           "labelEn":"HTTP scope probe",
           "valueType":"Text",
@@ -404,11 +404,11 @@ public sealed class CustomFieldScopeHttpPipelineTests
             {
                 services.RemoveAll<IHostedService>();
                 services.RemoveAll<ISender>();
-                services.RemoveAll<IAdminPermissionCache>();
+                services.RemoveAll<IUserPermissionCache>();
 
                 services.AddSingleton(State);
                 services.AddScoped<ISender, ScopeContractSender>();
-                services.AddScoped<IAdminPermissionCache, ScopeTestPermissionCache>();
+                services.AddScoped<IUserPermissionCache, ScopeTestPermissionCache>();
 
                 services
                     .AddAuthentication(options =>
@@ -432,7 +432,7 @@ public sealed class CustomFieldScopeHttpPipelineTests
     ) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
         public const string SchemeName = "ScopeContractTest";
-        private static readonly Guid AdminId = Guid.Parse("aeffea40-85db-45d6-b255-01406148a19d");
+        private static readonly Guid UserId = Guid.Parse("aeffea40-85db-45d6-b255-01406148a19d");
 
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
@@ -443,9 +443,9 @@ public sealed class CustomFieldScopeHttpPipelineTests
 
             var claims = new List<Claim>
             {
-                new(ClaimTypes.NameIdentifier, AdminId.ToString()),
+                new(ClaimTypes.NameIdentifier, UserId.ToString()),
                 new(ClaimTypes.Name, "scope-http-test"),
-                new("admin", "true"),
+                new("operational_user", "true"),
             };
 
             var tenant = Request.Headers["X-Test-Tenant-Id"].FirstOrDefault();
@@ -462,7 +462,7 @@ public sealed class CustomFieldScopeHttpPipelineTests
     }
 
     private sealed class ScopeTestPermissionCache(IHttpContextAccessor contextAccessor)
-        : IAdminPermissionCache
+        : IUserPermissionCache
     {
         private static readonly HashSet<string> Granted =
         [
@@ -472,30 +472,30 @@ public sealed class CustomFieldScopeHttpPipelineTests
         ];
 
         public Task<HashSet<string>> GetPermissionsAsync(
-            Guid adminId,
+            Guid userId,
             CancellationToken ct = default
         ) => Task.FromResult(new HashSet<string>(Granted));
 
         public Task<Guid?> GetDefaultTenantIdAsync(CancellationToken ct = default) =>
             Task.FromResult<Guid?>(null);
 
-        public bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions)
+        public bool TryGetCachedPermissions(Guid userId, out HashSet<string>? permissions)
         {
             permissions = new HashSet<string>(Granted, StringComparer.OrdinalIgnoreCase);
             return true;
         }
 
-        public bool TryGetCachedRoles(Guid adminId, out IReadOnlyList<string>? roles)
+        public bool TryGetCachedRoles(Guid userId, out IReadOnlyList<string>? roles)
         {
-            var superAdminHeader = contextAccessor
-                .HttpContext?.Request.Headers["X-Test-SuperAdmin"]
+            var superUserHeader = contextAccessor
+                .HttpContext?.Request.Headers["X-Test-SuperUser"]
                 .ToString();
-            var isSuperAdmin = !string.Equals(superAdminHeader, "false", StringComparison.Ordinal);
-            roles = isSuperAdmin ? ["SUPER_ADMIN"] : [];
+            var isSuperUser = !string.Equals(superUserHeader, "false", StringComparison.Ordinal);
+            roles = isSuperUser ? ["SUPER_USER"] : [];
             return true;
         }
 
-        public bool TryGetCachedIsSystemProtectedAdmin(Guid adminId, out bool isSystemProtected)
+        public bool TryGetCachedIsSystemProtectedUser(Guid userId, out bool isSystemProtected)
         {
             isSystemProtected = false;
             return true;
@@ -508,20 +508,20 @@ public sealed class CustomFieldScopeHttpPipelineTests
         }
 
         public Task<IReadOnlyList<string>> GetRolesAsync(
-            Guid adminId,
+            Guid userId,
             CancellationToken ct = default
         )
         {
-            var superAdminHeader = contextAccessor
-                .HttpContext?.Request.Headers["X-Test-SuperAdmin"]
+            var superUserHeader = contextAccessor
+                .HttpContext?.Request.Headers["X-Test-SuperUser"]
                 .ToString();
-            var isSuperAdmin = !string.Equals(superAdminHeader, "false", StringComparison.Ordinal);
-            IReadOnlyList<string> roles = isSuperAdmin ? ["SUPER_ADMIN"] : [];
+            var isSuperUser = !string.Equals(superUserHeader, "false", StringComparison.Ordinal);
+            IReadOnlyList<string> roles = isSuperUser ? ["SUPER_USER"] : [];
             return Task.FromResult(roles);
         }
 
         public Task<IReadOnlyDictionary<string, List<string>>> GetRestrictedFieldsAsync(
-            Guid adminId,
+            Guid userId,
             CancellationToken ct = default
         ) =>
             Task.FromResult<IReadOnlyDictionary<string, List<string>>>(
@@ -529,12 +529,12 @@ public sealed class CustomFieldScopeHttpPipelineTests
             );
 
         public Task<IReadOnlyDictionary<string, string>> GetPermissionScopesAsync(
-            Guid adminId,
+            Guid userId,
             CancellationToken ct = default
         ) => Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
 
-        public Task<bool> GetIsSystemProtectedAdminAsync(
-            Guid adminId,
+        public Task<bool> GetIsSystemProtectedUserAsync(
+            Guid userId,
             CancellationToken ct = default
         ) => Task.FromResult(false);
 
@@ -543,15 +543,15 @@ public sealed class CustomFieldScopeHttpPipelineTests
         ) => Task.FromResult(new HashSet<string>());
 
         public void PrimeCache(
-            Guid adminId,
+            Guid userId,
             IReadOnlyList<string> roles,
             IReadOnlyList<string> permissions,
             IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
             IReadOnlyDictionary<string, string>? permissionScopes = null,
-            bool isSystemProtectedAdmin = false
+            bool isSystemProtectedUser = false
         ) { }
 
-        public void InvalidateAdmin(Guid adminId) { }
+        public void InvalidateUser(Guid userId) { }
 
         public void InvalidateByRole(Guid roleId) { }
 

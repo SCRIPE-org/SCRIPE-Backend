@@ -6,14 +6,14 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// SQL Server trigger provisioning for guardian protection on roles and administrator assignments.
+/// SQL Server trigger provisioning for guardian protection on roles and operator assignments.
 /// </summary>
 public static partial class GuardianTriggerSeeder
 {
     private static async Task EnsureSqlServerAsync(IdentityDbContext context, CancellationToken ct)
     {
         var schema = SqlIdentifier.RequireOptional(
-            context.Model.FindEntityType(typeof(Identity.Domain.Entities.Admin))?.GetSchema()
+            context.Model.FindEntityType(typeof(Identity.Domain.Entities.User))?.GetSchema()
         );
         foreach (var sql in GetSqlServerTriggerStatements(schema))
         {
@@ -34,22 +34,22 @@ public static partial class GuardianTriggerSeeder
         return
         [
             $@"
-CREATE OR ALTER TRIGGER {prefix}TR_GUARDIAN_ADMIN_DELETE
-ON {prefix}Admins
+CREATE OR ALTER TRIGGER {prefix}TR_GUARDIAN_USER_DELETE
+ON {prefix}Users
 AFTER DELETE
 AS
 BEGIN
     SET NOCOUNT ON;
     IF EXISTS (SELECT 1 FROM deleted WHERE IsProtected = 1)
     BEGIN
-        RAISERROR('GUARDIAN_ERROR: Cannot delete protected super admin', 16, 1);
+        RAISERROR('GUARDIAN_ERROR: Cannot delete protected super user', 16, 1);
         ROLLBACK TRANSACTION;
         RETURN;
     END;
     
-    IF EXISTS (SELECT 1 FROM deleted WHERE IsLastSuperAdminInTenant = 1)
+    IF EXISTS (SELECT 1 FROM deleted WHERE IsLastSuperUserInTenant = 1)
     BEGIN
-        RAISERROR('GUARDIAN_ERROR: Cannot delete the last super admin in tenant', 16, 1);
+        RAISERROR('GUARDIAN_ERROR: Cannot delete the last super user in tenant', 16, 1);
         ROLLBACK TRANSACTION;
         RETURN;
     END;
@@ -68,9 +68,9 @@ BEGIN
         RETURN;
     END;
     
-    IF EXISTS (SELECT 1 FROM deleted WHERE IsTenantSuperAdmin = 1)
+    IF EXISTS (SELECT 1 FROM deleted WHERE IsTenantSuperUser = 1)
     BEGIN
-        RAISERROR('GUARDIAN_ERROR: Cannot delete tenant super admin role', 16, 1);
+        RAISERROR('GUARDIAN_ERROR: Cannot delete tenant super user role', 16, 1);
         ROLLBACK TRANSACTION;
         RETURN;
     END;

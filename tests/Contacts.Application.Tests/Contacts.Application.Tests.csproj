@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Contacts.Application.Tests</RootNamespace>
+    <AssemblyName>Contacts.Application.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="AstraFlow.Assertions" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="AstraFlow.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Core/Core.Application/Core.Application.csproj" />
+    <!-- Real IdEncryptionService for encrypted-id boundary regression tests (recovery Batch 2) -->
+    <ProjectReference Include="../../src/Core/Core.Infrastructure/Core.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Modules/Contacts/Contacts.Application/Contacts.Application.csproj" />
+    <ProjectReference Include="../../src/Modules/Contacts/Contacts.Infrastructure/Contacts.Infrastructure.csproj" />
+    <ProjectReference Include="../TestCommon/TestCommon.csproj" />
+  </ItemGroup>
+  <Import Project="../RetainedMigrations.targets" />
+</Project>

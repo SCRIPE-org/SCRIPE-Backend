@@ -65,7 +65,7 @@ public sealed class CrmUniversalWorkflowEngineTests
                     75,
                     10,
                     false,
-                    new[] { "partyId" }
+                    new[] { "canonicalContactId" }
                 ),
                 new("default.won", 4, "done", "Closed Won", "مغلق ناجح", 100, 0, false),
             },
@@ -97,7 +97,7 @@ public sealed class CrmUniversalWorkflowEngineTests
     public void EvaluateTransition_MultiSourceTransition_ShouldAllowFromAnyListedSourceStage()
     {
         var wf = CreateSampleDealWorkflow(
-            new WorkflowRuleSpec("ValidateDetails", "validate.verified_party")
+            new WorkflowRuleSpec("ValidateDetails", "validate.verified_contact")
         );
 
         var fromDiscovery = _engine.EvaluateTransition(
@@ -105,7 +105,7 @@ public sealed class CrmUniversalWorkflowEngineTests
             new WorkflowEvaluationContext(
                 CurrentStageKey: "default.discovery",
                 TargetStageKey: "default.proposal",
-                HasVerifiedParty: true
+                HasVerifiedContact: true
             )
         );
 
@@ -118,7 +118,7 @@ public sealed class CrmUniversalWorkflowEngineTests
             new WorkflowEvaluationContext(
                 CurrentStageKey: "default.qualification",
                 TargetStageKey: "default.proposal",
-                HasVerifiedParty: true
+                HasVerifiedContact: true
             )
         );
 
@@ -373,7 +373,7 @@ public sealed class CrmUniversalWorkflowEngineTests
         };
         pipelineRepo.GetDefaultPipelineAsync(Arg.Any<CancellationToken>()).Returns(pipeline);
         oppRepo
-            .GetOpenWithoutPartyAsync(Arg.Any<CancellationToken>())
+            .GetOpenWithoutContactAsync(Arg.Any<CancellationToken>())
             .Returns(new List<CrmOpportunity>());
 
         var handler = new UpdateDefaultPipelineCommandHandler(
@@ -418,7 +418,7 @@ public sealed class CrmUniversalWorkflowEngineTests
                     "Proposal",
                     "عرض السعر",
                     85,
-                    new[] { "partyId", "validate:buying_committee_role" },
+                    new[] { "canonicalContactId", "validate:buying_committee_role" },
                     StatusCategory: "done",
                     SlaTargetDays: 10,
                     CanvasX: 640,
@@ -1147,8 +1147,8 @@ public sealed class CrmUniversalWorkflowEngineTests
 
         var oppRepo = Substitute.For<ICrmOpportunityRepository>();
         var pipeRepo = Substitute.For<ICrmPipelineRepository>();
-        var partyRefRepo = Substitute.For<ICrmAccountPartyRefRepository>();
-        var corrRepo = Substitute.For<ICrmPartyOperationCorrelationRepository>();
+        var contactRefRepo = Substitute.For<ICrmAccountContactRefRepository>();
+        var corrRepo = Substitute.For<ICrmContactOperationCorrelationRepository>();
         var uow = Substitute.For<ICRMUnitOfWork>();
         var idemp = Substitute.For<ICrmIdempotencyStore>();
         var user = Substitute.For<ICurrentUser>();
@@ -1179,7 +1179,7 @@ public sealed class CrmUniversalWorkflowEngineTests
         var handler = new UpdateOpportunityCommandHandler(
             oppRepo,
             pipeRepo,
-            partyRefRepo,
+            contactRefRepo,
             corrRepo,
             uow,
             idemp,
@@ -1406,7 +1406,7 @@ public sealed class CrmUniversalWorkflowEngineTests
                         direction = "forward",
                         sourcePort = "right-1",
                         targetPort = "left-1",
-                        rules = new { requiredPermission = "crm.admin", allowRollback = true },
+                        rules = new { requiredPermission = "crm.user", allowRollback = true },
                     },
                     new
                     {
@@ -1427,7 +1427,7 @@ public sealed class CrmUniversalWorkflowEngineTests
         var spec = WorkflowPipelineMapper.BuildSpec(pipeline, stages, out _);
         spec.Transitions.Should().HaveCount(2);
 
-        // Case A: User without crm.admin does NOT specify TransitionId -> Engine auto-selects eligible tr-standard-review!
+        // Case A: User without crm.user does NOT specify TransitionId -> Engine auto-selects eligible tr-standard-review!
         var ctxStandard = new WorkflowEvaluationContext(
             CurrentStageKey: "proposal",
             TargetStageKey: "negotiation",
@@ -1438,18 +1438,18 @@ public sealed class CrmUniversalWorkflowEngineTests
         resultStandard.MatchedTransition.Should().NotBeNull();
         resultStandard.MatchedTransition!.Id.Should().Be("tr-standard-review");
 
-        // Case B: User WITH crm.admin specifies TransitionId: "tr-fast-track" -> Executes fast track!
-        var ctxFastAdmin = new WorkflowEvaluationContext(
+        // Case B: User WITH crm.user specifies TransitionId: "tr-fast-track" -> Executes fast track!
+        var ctxFastUser = new WorkflowEvaluationContext(
             CurrentStageKey: "proposal",
             TargetStageKey: "negotiation",
-            UserPermissions: new[] { "crm.opportunities.stage", "crm.admin" },
+            UserPermissions: new[] { "crm.opportunities.stage", "crm.user" },
             TransitionId: "tr-fast-track"
         );
-        var resultFastAdmin = _engine.EvaluateTransition(spec, ctxFastAdmin);
-        resultFastAdmin.IsAllowed.Should().BeTrue();
-        resultFastAdmin.MatchedTransition!.Id.Should().Be("tr-fast-track");
+        var resultFastUser = _engine.EvaluateTransition(spec, ctxFastUser);
+        resultFastUser.IsAllowed.Should().BeTrue();
+        resultFastUser.MatchedTransition!.Id.Should().Be("tr-fast-track");
 
-        // Case C: User WITHOUT crm.admin explicitly requests TransitionId: "tr-fast-track" -> Blocked!
+        // Case C: User WITHOUT crm.user explicitly requests TransitionId: "tr-fast-track" -> Blocked!
         var ctxFastDenied = new WorkflowEvaluationContext(
             CurrentStageKey: "proposal",
             TargetStageKey: "negotiation",

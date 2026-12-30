@@ -17,22 +17,22 @@ namespace Identity.Application.Services;
 internal static partial class AccountScopePolicyHelper
 {
     internal sealed record CallerCapabilityContext(
-        bool IsPlatformAdmin,
+        bool IsPlatformUser,
         HashSet<string> EffectivePermissions,
         HashSet<string> PlatformOnlyCodes,
         IReadOnlyList<AccountPatScopeOptionDto> ScopeCatalog
     );
 
     internal static async Task<CallerCapabilityContext> ResolveCallerCapabilitiesAsync(
-        Admin? admin,
+        global::Identity.Domain.Entities.User? user,
         ICurrentUser currentUser,
         IPermissionRepository? permissionRepository,
         ITenantPermissionRepository? tenantPermissionRepository,
         CancellationToken ct
     )
     {
-        var isPlatformAdmin = admin is not null
-            ? (!admin.TenantId.HasValue || admin.TenantId.Value == Guid.Empty)
+        var isPlatformUser = user is not null
+            ? (!user.TenantId.HasValue || user.TenantId.Value == Guid.Empty)
             : (!currentUser.TenantId.HasValue || currentUser.TenantId.Value == Guid.Empty);
 
         var platformOnlyCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -61,8 +61,8 @@ internal static partial class AccountScopePolicyHelper
 
         HashSet<Guid>? tenantLicensedIds = null;
         if (
-            !isPlatformAdmin
-            && admin?.TenantId is Guid tenantId
+            !isPlatformUser
+            && user?.TenantId is Guid tenantId
             && tenantId != Guid.Empty
             && tenantPermissionRepository is not null
         )
@@ -73,11 +73,11 @@ internal static partial class AccountScopePolicyHelper
 
         var effectiveCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        if (admin is not null)
+        if (user is not null)
         {
             var now = DateTime.UtcNow;
-            var activeRolePermissions = admin
-                .AdminRoles.Where(ar =>
+            var activeRolePermissions = user
+                .UserRoles.Where(ar =>
                     ar.IsActive
                     && !ar.IsDeleted
                     && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
@@ -97,7 +97,7 @@ internal static partial class AccountScopePolicyHelper
                 }
             }
 
-            if (admin.GroupRestrictions is { Count: > 0 })
+            if (user.GroupRestrictions is { Count: > 0 })
             {
                 var codeToResource =
                     catalogMap.Count > 0
@@ -113,7 +113,7 @@ internal static partial class AccountScopePolicyHelper
                             .Values.Select(static p => p.Resource)
                             .ToHashSet(StringComparer.OrdinalIgnoreCase)
                         : null;
-                foreach (var (codeKey, fieldsJson) in admin.GroupRestrictions)
+                foreach (var (codeKey, fieldsJson) in user.GroupRestrictions)
                 {
                     if (ParseStringListJson(fieldsJson).Count == 0)
                         continue;
@@ -142,13 +142,13 @@ internal static partial class AccountScopePolicyHelper
             {
                 var perm = rp.Permission!;
                 if (
-                    !isPlatformAdmin
+                    !isPlatformUser
                     && (perm.PlatformOnly || platformOnlyCodes.Contains(perm.PermissionCode))
                 )
                     continue;
 
                 if (
-                    !isPlatformAdmin
+                    !isPlatformUser
                     && tenantLicensedIds is not null
                     && !tenantLicensedIds.Contains(perm.Id)
                 )
@@ -174,8 +174,9 @@ internal static partial class AccountScopePolicyHelper
             }
 
             if (
-                isPlatformAdmin
-                && (admin.IsSuperAdmin || admin.IsProtected || currentUser.IsSystemProtectedAdmin)
+                isPlatformUser
+                && user.IsSuperUser
+                && !AccountPrincipalContextResolver.IsScopedSession(currentUser)
             )
             {
                 foreach (var perm in catalogMap.Values)
@@ -192,12 +193,19 @@ internal static partial class AccountScopePolicyHelper
             }
         }
 
+        // A scoped caller can only delegate grants it currently holds. The home
+        // account's protection, roles, or cached identity cannot expand this set.
+        if (AccountPrincipalContextResolver.IsScopedSession(currentUser))
+            effectiveCodes.IntersectWith(currentUser.Permissions);
+        if (currentUser.IsMembershipContext)
+            effectiveCodes.ExceptWith(platformOnlyCodes);
+
         var scopeOptions = new List<AccountPatScopeOptionDto>();
         foreach (var code in effectiveCodes)
         {
             if (catalogMap.TryGetValue(code, out var perm))
             {
-                if (!isPlatformAdmin && perm.PlatformOnly)
+                if (!isPlatformUser && perm.PlatformOnly)
                     continue;
 
                 var moduleKey = !string.IsNullOrWhiteSpace(perm.RequiredModule)
@@ -233,7 +241,7 @@ internal static partial class AccountScopePolicyHelper
             else
             {
                 var isPlatCode = platformOnlyCodes.Contains(code);
-                if (!isPlatformAdmin && isPlatCode)
+                if (!isPlatformUser && isPlatCode)
                     continue;
 
                 var modPrefix = ExtractModulePrefix(code);
@@ -267,7 +275,7 @@ internal static partial class AccountScopePolicyHelper
             .ToList();
 
         return new CallerCapabilityContext(
-            isPlatformAdmin,
+            isPlatformUser,
             effectiveCodes,
             platformOnlyCodes,
             orderedCatalog

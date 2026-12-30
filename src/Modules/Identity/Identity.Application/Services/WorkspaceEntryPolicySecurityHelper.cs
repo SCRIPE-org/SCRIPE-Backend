@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Shared context resolution, Super Admin immunity, role enforcement checks, and cache invalidation helpers
+/// Shared context resolution, Super User immunity, role enforcement checks, and cache invalidation helpers
 /// for personal per-workspace start-page entry commands.
 /// </summary>
 internal static class WorkspaceEntryPolicySecurityHelper
@@ -17,42 +17,42 @@ internal static class WorkspaceEntryPolicySecurityHelper
         currentUser.ContextTenantId ?? currentUser.ClaimTenantId ?? currentUser.TenantId;
 
     internal static string ResolveContextKey(ICurrentUser currentUser) =>
-        AdminWorkspaceEntryPreference.NormalizeContextKey(ResolveEffectiveTenantId(currentUser));
+        UserWorkspaceEntryPreference.NormalizeContextKey(ResolveEffectiveTenantId(currentUser));
 
-    internal static bool IsSuperAdminImmuneInContext(
-        bool isSystemProtectedAdmin,
-        bool isSuperAdmin,
+    internal static bool IsSuperUserImmuneInContext(
+        bool isSystemProtectedUser,
+        bool isSuperUser,
         Guid? claimTenantId,
         bool isMembershipContext,
         Guid? effectiveTenantId,
         IReadOnlyList<Role>? scopedRoles
     )
     {
-        var isPlatformSuperAdmin =
+        var isPlatformSuperUser =
             !isMembershipContext
-            && (isSystemProtectedAdmin || (isSuperAdmin && !claimTenantId.HasValue));
+            && (isSystemProtectedUser || (isSuperUser && !claimTenantId.HasValue));
 
-        if (isPlatformSuperAdmin)
+        if (isPlatformSuperUser)
             return true;
 
         return !isMembershipContext
             && effectiveTenantId.HasValue
             && (
-                (claimTenantId.HasValue && isSuperAdmin)
-                || (scopedRoles is not null && scopedRoles.Any(r => r.IsTenantSuperAdmin))
+                (claimTenantId.HasValue && isSuperUser)
+                || (scopedRoles is not null && scopedRoles.Any(r => r.IsTenantSuperUser))
             );
     }
 
-    internal static async Task<bool> IsWorkspaceEntryEnforcedForAdminAsync(
+    internal static async Task<bool> IsWorkspaceEntryEnforcedForUserAsync(
         Guid workspaceId,
         MenuAccessEvaluationResult evaluation,
-        bool isSuperAdminImmune,
+        bool isSuperUserImmune,
         IRoleWorkspaceEntryPolicyRepository? rolePolicyRepository,
         CancellationToken ct
     )
     {
         if (
-            isSuperAdminImmune
+            isSuperUserImmune
             || rolePolicyRepository is null
             || evaluation.ScopedRoles is not { Count: > 0 }
         )
@@ -86,33 +86,33 @@ internal static class WorkspaceEntryPolicySecurityHelper
 
     internal static async Task BumpPersonalNavigationCacheAsync(
         INavigationCacheStampService? navCacheStampService,
-        Guid adminId,
+        Guid userId,
         CancellationToken ct
     )
     {
         if (navCacheStampService is not null)
-            await navCacheStampService.BumpUserAsync(adminId, ct);
+            await navCacheStampService.BumpUserAsync(userId, ct);
     }
 
     internal static async Task TryBumpPersonalNavigationCacheAsync(
         INavigationCacheStampService? navCacheStampService,
-        Guid adminId,
+        Guid userId,
         ILogger? logger = null
     )
     {
-        if (navCacheStampService is null || adminId == Guid.Empty)
+        if (navCacheStampService is null || userId == Guid.Empty)
             return;
 
         try
         {
-            await navCacheStampService.BumpUserAsync(adminId, CancellationToken.None);
+            await navCacheStampService.BumpUserAsync(userId, CancellationToken.None);
         }
         catch (Exception ex)
         {
             logger?.LogWarning(
                 ex,
-                "Transient navigation cache stamp bump failure for Admin {AdminId} after committed role update.",
-                adminId
+                "Transient navigation cache stamp bump failure for User {UserId} after committed role update.",
+                userId
             );
         }
     }

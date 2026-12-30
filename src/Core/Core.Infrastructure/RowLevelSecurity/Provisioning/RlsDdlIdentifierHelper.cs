@@ -31,7 +31,7 @@ internal static class RlsDdlIdentifierHelper
         "marketplace",
         "media",
         "organizationcore",
-        "partykernel",
+        "contacts",
         "plugins",
         "sportscore",
         "venue",

@@ -5,40 +5,37 @@ using Microsoft.EntityFrameworkCore;
 namespace Identity.Infrastructure.Persistence.Seeding;
 
 /// <summary>
-/// Platform role and user group assignment helpers for seeded development administrators.
+/// Platform role and user group assignment helpers for seeded development operators.
 /// </summary>
 public partial class IdentityDevDataSeeder
 {
     private static async Task AssignPlatformRolesAndGroupsAsync(
         IdentityDbContext context,
-        Guid superAdminId,
-        Guid opsAdminId,
-        Guid auditorAdminId,
-        Guid supportAdminId,
+        Guid superUserId,
+        Guid opsUserId,
+        Guid auditorUserId,
+        Guid supportUserId,
         CancellationToken ct
     )
     {
         // Platform Roles
-        var superAdminRole = await context
+        var superUserRole = await context
             .Roles.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(r => r.Code == "SYSTEM_SUPER_ADMIN", ct);
-        if (superAdminRole != null)
+            .FirstOrDefaultAsync(r => r.Code == "SYSTEM_SUPER_USER", ct);
+        if (superUserRole != null)
         {
             if (
                 !await context
-                    .AdminRoles.IgnoreQueryFilters()
-                    .AnyAsync(
-                        ar => ar.AdminId == superAdminId && ar.RoleId == superAdminRole.Id,
-                        ct
-                    )
+                    .UserRoles.IgnoreQueryFilters()
+                    .AnyAsync(ar => ar.UserId == superUserId && ar.RoleId == superUserRole.Id, ct)
             )
             {
-                await context.AdminRoles.AddAsync(
-                    new AdminRole
+                await context.UserRoles.AddAsync(
+                    new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = superAdminId,
-                        RoleId = superAdminRole.Id,
+                        UserId = superUserId,
+                        RoleId = superUserRole.Id,
                         TenantId = null,
                         InheritToChildren = true,
                         IsActive = true,
@@ -50,16 +47,16 @@ public partial class IdentityDevDataSeeder
 
             if (
                 !await context
-                    .AdminRoles.IgnoreQueryFilters()
-                    .AnyAsync(ar => ar.AdminId == opsAdminId && ar.RoleId == superAdminRole.Id, ct)
+                    .UserRoles.IgnoreQueryFilters()
+                    .AnyAsync(ar => ar.UserId == opsUserId && ar.RoleId == superUserRole.Id, ct)
             )
             {
-                await context.AdminRoles.AddAsync(
-                    new AdminRole
+                await context.UserRoles.AddAsync(
+                    new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = opsAdminId,
-                        RoleId = superAdminRole.Id,
+                        UserId = opsUserId,
+                        RoleId = superUserRole.Id,
                         TenantId = null,
                         InheritToChildren = true,
                         IsActive = true,
@@ -77,15 +74,15 @@ public partial class IdentityDevDataSeeder
         {
             if (
                 !await context
-                    .AdminRoles.IgnoreQueryFilters()
-                    .AnyAsync(ar => ar.AdminId == auditorAdminId && ar.RoleId == defaultRole.Id, ct)
+                    .UserRoles.IgnoreQueryFilters()
+                    .AnyAsync(ar => ar.UserId == auditorUserId && ar.RoleId == defaultRole.Id, ct)
             )
             {
-                await context.AdminRoles.AddAsync(
-                    new AdminRole
+                await context.UserRoles.AddAsync(
+                    new UserRole
                     {
                         Id = Guid.NewGuid(),
-                        AdminId = auditorAdminId,
+                        UserId = auditorUserId,
                         RoleId = defaultRole.Id,
                         TenantId = null,
                         InheritToChildren = false,
@@ -126,9 +123,9 @@ public partial class IdentityDevDataSeeder
             var supportPermCandidates = allPerms
                 .Where(p => p.Action == "view" || p.Action == "view_details")
                 .Where(p =>
-                    p.Resource == "admins"
+                    p.Resource == "users"
                     || p.Resource == "tenants"
-                    || p.Resource == "parties"
+                    || p.Resource == "contacts"
                     || p.Resource == "facilities"
                     || p.Resource == "reservations"
                     || p.Resource == "subscriptions"
@@ -162,15 +159,15 @@ public partial class IdentityDevDataSeeder
 
         if (
             !await context
-                .AdminRoles.IgnoreQueryFilters()
-                .AnyAsync(ar => ar.AdminId == supportAdminId && ar.RoleId == supportRole.Id, ct)
+                .UserRoles.IgnoreQueryFilters()
+                .AnyAsync(ar => ar.UserId == supportUserId && ar.RoleId == supportRole.Id, ct)
         )
         {
-            await context.AdminRoles.AddAsync(
-                new AdminRole
+            await context.UserRoles.AddAsync(
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = supportAdminId,
+                    UserId = supportUserId,
                     RoleId = supportRole.Id,
                     TenantId = null,
                     InheritToChildren = true,
@@ -206,15 +203,15 @@ public partial class IdentityDevDataSeeder
 
         if (
             !await context
-                .AdminUserGroups.IgnoreQueryFilters()
-                .AnyAsync(aug => aug.AdminId == opsAdminId && aug.UserGroupId == opsGroup.Id, ct)
+                .UserGroupMemberships.IgnoreQueryFilters()
+                .AnyAsync(aug => aug.UserId == opsUserId && aug.UserGroupId == opsGroup.Id, ct)
         )
         {
-            await context.AdminUserGroups.AddAsync(
-                new AdminUserGroup
+            await context.UserGroupMemberships.AddAsync(
+                new UserGroupMembership
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = opsAdminId,
+                    UserId = opsUserId,
                     UserGroupId = opsGroup.Id,
                 },
                 ct

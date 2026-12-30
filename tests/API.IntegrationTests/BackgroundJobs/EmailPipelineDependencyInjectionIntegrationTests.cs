@@ -10,7 +10,7 @@ using Core.Infrastructure;
 using Core.Infrastructure.Services;
 using CustomFields.Infrastructure;
 using Entitlements.Infrastructure;
-using Identity.Application.Commands.Admin;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.Signup;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.EventHandlers;
@@ -27,7 +27,7 @@ namespace API.IntegrationTests.BackgroundJobs;
 
 /// <summary>
 /// Verifies that the production monolith DI container injects a non-null <see cref="IEmailQueue"/>
-/// into <see cref="CreateAdminCommandHandler"/>, <see cref="RegisterTenantSelfServiceCommandHandler"/>,
+/// into <see cref="CreateUserCommandHandler"/>, <see cref="RegisterTenantSelfServiceCommandHandler"/>,
 /// and <see cref="SignupCheckoutCompletedEventHandler"/>.
 /// </summary>
 public sealed class EmailPipelineDependencyInjectionIntegrationTests
@@ -103,11 +103,11 @@ public sealed class EmailPipelineDependencyInjectionIntegrationTests
         var emailQueue = sp.GetRequiredService<IEmailQueue>();
         emailQueue.GetType().Should().Be(expectedQueueType);
 
-        var createAdminHandler = sp.GetRequiredService<
-            IRequestHandler<CreateAdminCommand, Core.Application.Common.Result<string>>
+        var createUserHandler = sp.GetRequiredService<
+            IRequestHandler<CreateUserCommand, Core.Application.Common.Result<string>>
         >();
-        createAdminHandler.Should().BeOfType<CreateAdminCommandHandler>();
-        AssertNonNullEmailQueueField(createAdminHandler);
+        createUserHandler.Should().BeOfType<CreateUserCommandHandler>();
+        AssertNonNullEmailQueueField(createUserHandler);
 
         var registerSelfServiceHandler = sp.GetRequiredService<
             IRequestHandler<

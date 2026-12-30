@@ -15,17 +15,17 @@ namespace API.Controllers;
 
 /// <summary>
 /// Non-production diagnostics endpoint to verify SCRIPE Academy development/testing readiness.
-/// Fail-closed: Only accessible in Development or Testing environments to authorized security admins.
+/// Fail-closed: Only accessible in Development or Testing environments to authorized security users.
 /// Strictly returns encrypted identifiers and non-PII aggregate operational readiness summaries.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
-[Route("api/v{version:apiVersion}/academy/admin/uat")]
+[Route("api/v{version:apiVersion}/academy/users/uat")]
 [BelongsToModule("Academy")]
 [Resource("system.security")]
 [PermissionRequired("system.security.manage")]
 [Authorize]
-[AdminOnly]
+[OperationalUserOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademyUatController : ControllerBase
 {

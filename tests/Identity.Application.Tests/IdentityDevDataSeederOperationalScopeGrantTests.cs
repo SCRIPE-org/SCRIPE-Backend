@@ -22,18 +22,18 @@ namespace Identity.Application.Tests;
 public sealed class IdentityDevDataSeederOperationalScopeGrantTests
 {
     [Fact]
-    public async Task SeedDevAsync_IsIdempotent_AndGrantsSwitchableTenantContextToPersistedSuperAdminAndOpsAdmin()
+    public async Task SeedDevAsync_IsIdempotent_AndGrantsSwitchableTenantContextToPersistedSuperUserAndOpsUser()
     {
         var dbName = $"IdentityDevSeed_{Guid.NewGuid():N}";
-        var persistedSuperAdminId = Guid.NewGuid();
+        var persistedSuperUserId = Guid.NewGuid();
 
         await using (var setupCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName))
         {
-            var superAdminRole = new Role
+            var superUserRole = new Role
             {
                 Id = Guid.NewGuid(),
-                Code = "SYSTEM_SUPER_ADMIN",
-                NameEn = "System Super Admin",
+                Code = "SYSTEM_SUPER_USER",
+                NameEn = "System Super User",
                 NameAr = "مدير النظام الخارق",
                 IsSystem = true,
                 IsActive = true,
@@ -46,39 +46,39 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
                 NameEn = "Drill Down",
                 NameAr = "تبديل السياق",
             };
-            var preExistingSuperAdmin = new Admin
+            var preExistingSuperUser = new global::Identity.Domain.Entities.User
             {
-                Id = persistedSuperAdminId,
+                Id = persistedSuperUserId,
                 Username = "superadmin",
                 Email = "admin-seif@scripe.org",
                 FirstName = "Super",
-                LastName = "Admin",
+                LastName = "User",
                 PasswordHash = "initial-hash",
                 IsActive = true,
                 IsProtected = true,
-                IsSuperAdmin = true,
+                IsSuperUser = true,
                 IsAccountActivated = true,
             };
-            setupCtx.Roles.Add(superAdminRole);
+            setupCtx.Roles.Add(superUserRole);
             setupCtx.Permissions.Add(drillDownPerm);
             setupCtx.RolePermissions.Add(
                 new RolePermission
                 {
                     Id = Guid.NewGuid(),
-                    RoleId = superAdminRole.Id,
+                    RoleId = superUserRole.Id,
                     PermissionId = drillDownPerm.Id,
                     ScopeOverride = "all_tenants",
                     RestrictedFieldsJson = "[]",
                     IsActive = true,
                 }
             );
-            setupCtx.Admins.Add(preExistingSuperAdmin);
-            setupCtx.AdminRoles.Add(
-                new AdminRole
+            setupCtx.Users.Add(preExistingSuperUser);
+            setupCtx.UserRoles.Add(
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
-                    AdminId = persistedSuperAdminId,
-                    RoleId = superAdminRole.Id,
+                    UserId = persistedSuperUserId,
+                    RoleId = superUserRole.Id,
                     IsActive = true,
                 }
             );
@@ -106,10 +106,10 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
 
         await using var verifyCtx = IdentityTestDbContextFactory.Create(tenantId: null, dbName);
 
-        var opsAdmin = await verifyCtx
-            .Admins.IgnoreQueryFilters()
+        var opsUser = await verifyCtx
+            .Users.IgnoreQueryFilters()
             .FirstOrDefaultAsync(a => a.Email == "opsadmin@scripe-dev.local");
-        opsAdmin.Should().NotBeNull();
+        opsUser.Should().NotBeNull();
 
         var activeGrants = await verifyCtx
             .OperationalScopeGrants.IgnoreQueryFilters()
@@ -123,12 +123,12 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
         var expectedTenantIds = DevSeedConstants.AllTenantIds;
         activeGrants.Should().HaveCount(expectedTenantIds.Count * 2);
         activeGrants
-            .Where(g => g.AdminId == persistedSuperAdminId)
+            .Where(g => g.UserId == persistedSuperUserId)
             .Select(g => g.TenantId)
             .Should()
             .BeEquivalentTo(expectedTenantIds, options => options.IgnoringCollectionOrder());
         activeGrants
-            .Where(g => g.AdminId == opsAdmin!.Id)
+            .Where(g => g.UserId == opsUser!.Id)
             .Select(g => g.TenantId)
             .Should()
             .BeEquivalentTo(expectedTenantIds, options => options.IgnoringCollectionOrder());
@@ -140,8 +140,8 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
         // Non-drill-down platform personas remain strictly isolated with zero OperationalScopeGrant rows.
         activeGrants
             .Should()
-            .NotContain(g => g.AdminId == DevSeedConstants.PlatformAuditorAdminId);
-        activeGrants.Should().NotContain(g => g.AdminId == DevSeedConstants.PlatformSupportAdminId);
+            .NotContain(g => g.UserId == DevSeedConstants.PlatformAuditorUserId);
+        activeGrants.Should().NotContain(g => g.UserId == DevSeedConstants.PlatformSupportUserId);
 
         // Verify GetSwitchableTenantsQueryHandler + TenantContextGrantVerifier discover all dev tenants cleanly.
         var tenantRepo = new TenantRepository(verifyCtx);
@@ -153,18 +153,18 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
 
-        var superAdminUser = Substitute.For<ICurrentUser>();
-        superAdminUser.Id.Returns(persistedSuperAdminId);
-        superAdminUser.IsSystemProtectedAdmin.Returns(true);
-        superAdminUser.HasPermission("tenants.drill_down").Returns(true);
-        superAdminUser.ClaimTenantId.Returns((Guid?)null);
+        var superUser = Substitute.For<ICurrentUser>();
+        superUser.Id.Returns(persistedSuperUserId);
+        superUser.IsSystemProtectedUser.Returns(true);
+        superUser.HasPermission("tenants.drill_down").Returns(true);
+        superUser.ClaimTenantId.Returns((Guid?)null);
 
         var superHandler = new GetSwitchableTenantsQueryHandler(
             tenantRepo,
             hierarchy,
             grantRepo,
             ids,
-            superAdminUser,
+            superUser,
             localizer
         );
         var superSwitchable = await superHandler.Handle(
@@ -179,18 +179,18 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
                 options.IgnoringCollectionOrder()
             );
 
-        var opsUser = Substitute.For<ICurrentUser>();
-        opsUser.Id.Returns(opsAdmin!.Id);
-        opsUser.IsSystemProtectedAdmin.Returns(false);
-        opsUser.HasPermission("tenants.drill_down").Returns(true);
-        opsUser.ClaimTenantId.Returns((Guid?)null);
+        var opsCustomerAccount = Substitute.For<ICurrentUser>();
+        opsCustomerAccount.Id.Returns(opsUser!.Id);
+        opsCustomerAccount.IsSystemProtectedUser.Returns(false);
+        opsCustomerAccount.HasPermission("tenants.drill_down").Returns(true);
+        opsCustomerAccount.ClaimTenantId.Returns((Guid?)null);
 
         var opsHandler = new GetSwitchableTenantsQueryHandler(
             tenantRepo,
             hierarchy,
             grantRepo,
             ids,
-            opsUser,
+            opsCustomerAccount,
             localizer
         );
         var opsSwitchable = await opsHandler.Handle(
@@ -205,17 +205,17 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
                 options.IgnoringCollectionOrder()
             );
 
-        var adminRepo = new AdminRepository(verifyCtx, superAdminUser);
-        var verifier = new TenantContextGrantVerifier(adminRepo, grantRepo);
-        (await verifier.HasActiveGrantAsync(persistedSuperAdminId, DevSeedConstants.AhlyTenantId))
+        var userRepo = new UserRepository(verifyCtx, superUser);
+        var verifier = new TenantContextGrantVerifier(userRepo, grantRepo);
+        (await verifier.HasActiveGrantAsync(persistedSuperUserId, DevSeedConstants.AhlyTenantId))
             .Should()
             .BeTrue();
-        (await verifier.HasActiveGrantAsync(persistedSuperAdminId, DevSeedConstants.CityTenantId))
+        (await verifier.HasActiveGrantAsync(persistedSuperUserId, DevSeedConstants.CityTenantId))
             .Should()
             .BeTrue();
         (
             await grantRepo.HasActiveTenantContextGrantAsync(
-                opsAdmin.Id,
+                opsUser.Id,
                 DevSeedConstants.AhlyTenantId
             )
         )
@@ -223,7 +223,7 @@ public sealed class IdentityDevDataSeederOperationalScopeGrantTests
             .BeTrue();
         (
             await grantRepo.HasActiveTenantContextGrantAsync(
-                opsAdmin.Id,
+                opsUser.Id,
                 DevSeedConstants.CityTenantId
             )
         )

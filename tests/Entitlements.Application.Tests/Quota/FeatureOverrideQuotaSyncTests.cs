@@ -154,9 +154,9 @@ public sealed class FeatureOverrideQuotaSyncTests
             FeatureValueType.Numeric,
             "0"
         );
-        var adminsFeature = MakeFeature(
+        var usersFeature = MakeFeature(
             Guid.NewGuid(),
-            "Identity.Admins.MaxPerTenant",
+            "Identity.Users.MaxPerTenant",
             FeatureValueType.Numeric,
             "1",
             "Identity"
@@ -172,7 +172,7 @@ public sealed class FeatureOverrideQuotaSyncTests
         var edition = MakeEdition(
             "sports-enterprise",
             (apiKeyFeature, "5"),
-            (adminsFeature, "25"),
+            (usersFeature, "25"),
             (venueFeature, "10")
         );
 
@@ -259,7 +259,7 @@ public sealed class FeatureOverrideQuotaSyncTests
                 Arg.Is<Dictionary<string, string>>(d =>
                     d["Integrations.ApiKeys.MaxPerTenant"] == "10"
                     && d["Venue.MaxResources"] == "50"
-                    && d["Identity.Admins.MaxPerTenant"] == "25"
+                    && d["Identity.Users.MaxPerTenant"] == "25"
                 ),
                 parentTenantId,
                 Arg.Any<CancellationToken>()
@@ -279,15 +279,15 @@ public sealed class FeatureOverrideQuotaSyncTests
             FeatureValueType.Numeric,
             "0"
         );
-        var adminsFeature = MakeFeature(
+        var usersFeature = MakeFeature(
             Guid.NewGuid(),
-            "Identity.Admins.MaxPerTenant",
+            "Identity.Users.MaxPerTenant",
             FeatureValueType.Numeric,
             "1",
             "Identity"
         );
 
-        var edition = MakeEdition("sports-enterprise", (apiKeyFeature, "5"), (adminsFeature, "25"));
+        var edition = MakeEdition("sports-enterprise", (apiKeyFeature, "5"), (usersFeature, "25"));
         var sub = new TenantSubscription
         {
             Id = Guid.NewGuid(),
@@ -366,7 +366,7 @@ public sealed class FeatureOverrideQuotaSyncTests
                 tenantId,
                 Arg.Is<Dictionary<string, string>>(d =>
                     d["Integrations.ApiKeys.MaxPerTenant"] == "25"
-                    && d["Identity.Admins.MaxPerTenant"] == "25"
+                    && d["Identity.Users.MaxPerTenant"] == "25"
                 ),
                 null,
                 Arg.Any<CancellationToken>()
@@ -500,15 +500,15 @@ public sealed class FeatureOverrideQuotaSyncTests
             FeatureValueType.Numeric,
             "0"
         );
-        var adminsFeature = MakeFeature(
+        var usersFeature = MakeFeature(
             Guid.NewGuid(),
-            "Identity.Admins.MaxPerTenant",
+            "Identity.Users.MaxPerTenant",
             FeatureValueType.Numeric,
             "1",
             "Identity"
         );
 
-        var edition = MakeEdition("sports-starter", (adminsFeature, "3"));
+        var edition = MakeEdition("sports-starter", (usersFeature, "3"));
         var sub = new TenantSubscription
         {
             Id = Guid.NewGuid(),
@@ -583,7 +583,7 @@ public sealed class FeatureOverrideQuotaSyncTests
                 tenantId,
                 Arg.Is<Dictionary<string, string>>(d =>
                     d["Integrations.ApiKeys.MaxPerTenant"] == "0"
-                    && d["Identity.Admins.MaxPerTenant"] == "3"
+                    && d["Identity.Users.MaxPerTenant"] == "3"
                 ),
                 null,
                 Arg.Any<CancellationToken>()
@@ -750,40 +750,40 @@ public sealed class FeatureOverrideQuotaSyncTests
             "1",
             "Venue"
         );
-        var adminsFeature = MakeFeature(
+        var usersFeature = MakeFeature(
             Guid.NewGuid(),
-            "Identity.Admins.MaxPerTenant",
+            "Identity.Users.MaxPerTenant",
             FeatureValueType.Numeric,
             "1",
             "Identity"
         );
 
-        var retiredPro = MakeEdition("pro", (apiKeysFeature, "99"), (adminsFeature, "99"));
+        var retiredPro = MakeEdition("pro", (apiKeysFeature, "99"), (usersFeature, "99"));
         retiredPro.IsRetired = true;
 
         var sportsStarter = MakeEdition(
             "sports-starter",
             (apiKeysFeature, "0"),
             (venueResourceFeature, "1"),
-            (adminsFeature, "1")
+            (usersFeature, "1")
         );
         var sportsPro = MakeEdition(
             "sports-pro",
             (apiKeysFeature, "2"),
             (venueResourceFeature, "5"),
-            (adminsFeature, "10")
+            (usersFeature, "10")
         );
         var sportsEnterprise = MakeEdition(
             "sports-enterprise",
             (apiKeysFeature, "5"),
             (venueResourceFeature, "10"),
-            (adminsFeature, "25")
+            (usersFeature, "25")
         );
         var sportsUltra = MakeEdition(
             "sports-ultra",
             (apiKeysFeature, "-1"),
             (venueResourceFeature, "-1"),
-            (adminsFeature, "-1")
+            (usersFeature, "-1")
         );
 
         await using (var seedCtx = harness.CreateContext(Guid.Empty))
@@ -791,7 +791,7 @@ public sealed class FeatureOverrideQuotaSyncTests
             await seedCtx.Features.AddRangeAsync(
                 apiKeysFeature,
                 venueResourceFeature,
-                adminsFeature
+                usersFeature
             );
             await seedCtx.Editions.AddRangeAsync(
                 retiredPro,
@@ -867,12 +867,12 @@ public sealed class FeatureOverrideQuotaSyncTests
         ahlyApiKeyCounter.Used.Should().Be(3);
         ahlyApiKeyCounter.Reserved.Should().Be(1);
 
-        var ahlyAdminCounter = await harness.ReadAsync(
+        var ahlyUserCounter = await harness.ReadAsync(
             DevSeedConstants.AhlyTenantId,
-            QuotaResourceTypes.Admin
+            QuotaResourceTypes.User
         );
-        ahlyAdminCounter.Should().NotBeNull();
-        ahlyAdminCounter!.Max.Should().Be(25);
+        ahlyUserCounter.Should().NotBeNull();
+        ahlyUserCounter!.Max.Should().Be(25);
 
         var cityApiKeyCounter = await harness.ReadAsync(
             DevSeedConstants.CityTenantId,
@@ -1062,10 +1062,10 @@ public sealed class FeatureOverrideQuotaSyncTests
     /// <summary>
     /// Regression check for #111: verifies <see cref="FeatureOverrideRepository"/> and
     /// <see cref="OverrideCostRepository"/> execute explicit tenantId-parameterized reads and
-    /// soft-deletes cleanly when <see cref="ICurrentUser.TenantId"/> is <c>null</c> (PlatformAdmin / Hangfire).
+    /// soft-deletes cleanly when <see cref="ICurrentUser.TenantId"/> is <c>null</c> (PlatformUser / Hangfire).
     /// </summary>
     [Fact]
-    public async Task PlatformAdminNullTenantContext_ShouldReadAndSoftDeleteOverridesAndCostsAcrossTenants()
+    public async Task PlatformUserNullTenantContext_ShouldReadAndSoftDeleteOverridesAndCostsAcrossTenants()
     {
         var connStr = $"Data Source=file:plat-ovr-{Guid.NewGuid():N}?mode=memory&cache=shared";
         await using var keepAlive = new SqliteConnection(connStr);

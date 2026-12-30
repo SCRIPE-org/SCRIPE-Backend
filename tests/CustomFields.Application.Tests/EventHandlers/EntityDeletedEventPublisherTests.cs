@@ -1,4 +1,5 @@
 using AstraFlow.Assertions;
+using Contacts.Application;
 using Core.Application;
 using Core.Application.Abstractions;
 using Core.Application.Services;
@@ -7,7 +8,6 @@ using Hrms.Application;
 using Identity.Application;
 using Microsoft.Extensions.DependencyInjection;
 using OrganizationCore.Application;
-using PartyKernel.Application;
 
 namespace CustomFields.Application.Tests.EventHandlers;
 
@@ -36,7 +36,7 @@ public class EntityDeletedEventPublisherTests
         services.AddIdentityApplication();
         services.AddHrmsApplication();
         services.AddOrganizationCoreApplication();
-        services.AddPartyKernelApplication();
+        services.AddContactsApplication();
 
         using var provider = services.BuildServiceProvider();
         provider.InitializeEntityTypeCatalogs();
@@ -63,7 +63,7 @@ public class EntityDeletedEventPublisherTests
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
         };
-        var admin = new Identity.Domain.Entities.Admin
+        var operationalUser = new Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
@@ -73,7 +73,7 @@ public class EntityDeletedEventPublisherTests
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
         };
-        var person = new PartyKernel.Domain.Entities.PartyPerson
+        var person = new Contacts.Domain.Entities.PersonProfile
         {
             Id = Guid.NewGuid(),
             TenantId = Guid.NewGuid(),
@@ -90,7 +90,7 @@ public class EntityDeletedEventPublisherTests
         };
 
         user.RaiseDeletedEvent();
-        admin.RaiseDeletedEvent();
+        operationalUser.RaiseDeletedEvent();
         staff.RaiseDeletedEvent();
         person.RaiseDeletedEvent();
         team.RaiseDeletedEvent();
@@ -99,7 +99,7 @@ public class EntityDeletedEventPublisherTests
         var publishedKeys = new Core.Domain.Primitives.IHasDomainEvents[]
         {
             user,
-            admin,
+            operationalUser,
             staff,
             person,
             team,
@@ -124,16 +124,16 @@ public class EntityDeletedEventPublisherTests
 
     [Theory]
     [InlineData("identity.customer-account")]
-    [InlineData("identity.admin")]
+    [InlineData("identity.user")]
     [InlineData("hrms.staff-member")]
-    [InlineData("party.person")]
+    [InlineData("contacts.person")]
     [InlineData("organization.team")]
     [InlineData("organization.branch")]
     public void EveryReferenceTargetWithALookupProvider_IsCoveredByAPublisher(string key)
     {
         // The inverse direction of the test above. These six are the entity types a picker can
         // actually create a reference to today (the five IEntityLookupProvider implementations, plus
-        // identity.admin), so each one needs a publisher or its references dangle. Stated as a pinned
+        // identity.user), so each one needs a publisher or its references dangle. Stated as a pinned
         // list rather than derived, so that adding a further lookup provider without a publisher shows
         // up here as a deliberate decision rather than passing unnoticed. organization.team and
         // organization.branch are the pair this fixed: OrganizationTeamLookupProvider and
@@ -145,12 +145,12 @@ public class EntityDeletedEventPublisherTests
             ["identity.customer-account"] = Raise(
                 new Identity.Domain.Entities.CustomerAccount { Id = Guid.NewGuid() }
             ),
-            ["identity.admin"] = Raise(new Identity.Domain.Entities.Admin { Id = Guid.NewGuid() }),
+            ["identity.user"] = Raise(new Identity.Domain.Entities.User { Id = Guid.NewGuid() }),
             ["hrms.staff-member"] = Raise(
                 new Hrms.Domain.Entities.StaffMember { Id = Guid.NewGuid() }
             ),
-            ["party.person"] = Raise(
-                new PartyKernel.Domain.Entities.PartyPerson { Id = Guid.NewGuid() }
+            ["contacts.person"] = Raise(
+                new Contacts.Domain.Entities.PersonProfile { Id = Guid.NewGuid() }
             ),
             ["organization.team"] = Raise(
                 new OrganizationCore.Domain.Entities.Team { Id = Guid.NewGuid() }
@@ -170,7 +170,7 @@ public class EntityDeletedEventPublisherTests
         return SoleEventOf(u);
     }
 
-    private static EntityDeletedEvent Raise(Identity.Domain.Entities.Admin a)
+    private static EntityDeletedEvent Raise(Identity.Domain.Entities.User a)
     {
         a.RaiseDeletedEvent();
         return SoleEventOf(a);
@@ -182,7 +182,7 @@ public class EntityDeletedEventPublisherTests
         return SoleEventOf(s);
     }
 
-    private static EntityDeletedEvent Raise(PartyKernel.Domain.Entities.PartyPerson p)
+    private static EntityDeletedEvent Raise(Contacts.Domain.Entities.PersonProfile p)
     {
         p.RaiseDeletedEvent();
         return SoleEventOf(p);
@@ -218,13 +218,13 @@ public class EntityDeletedEventPublisherTests
     }
 
     [Fact]
-    public void RaiseDeletedEvent_PlatformAdminWithNoTenant_CarriesNullRatherThanSubstitutingAValue()
+    public void RaiseDeletedEvent_PlatformUserWithNoTenant_CarriesNullRatherThanSubstitutingAValue()
     {
-        var admin = new Identity.Domain.Entities.Admin { Id = Guid.NewGuid(), TenantId = null };
+        var operationalUser = new Identity.Domain.Entities.User { Id = Guid.NewGuid(), TenantId = null };
 
-        admin.RaiseDeletedEvent();
+        operationalUser.RaiseDeletedEvent();
 
-        SoleEventOf(admin).TenantId.Should().BeNull();
+        SoleEventOf(operationalUser).TenantId.Should().BeNull();
     }
 
     [Fact]
@@ -248,9 +248,9 @@ public class EntityDeletedEventPublisherTests
         var raisers = new[]
         {
             typeof(Identity.Domain.Entities.CustomerAccount),
-            typeof(Identity.Domain.Entities.Admin),
+            typeof(Identity.Domain.Entities.User),
             typeof(Hrms.Domain.Entities.StaffMember),
-            typeof(PartyKernel.Domain.Entities.PartyPerson),
+            typeof(Contacts.Domain.Entities.PersonProfile),
             typeof(OrganizationCore.Domain.Entities.Team),
             typeof(OrganizationCore.Domain.Entities.Branch),
         };

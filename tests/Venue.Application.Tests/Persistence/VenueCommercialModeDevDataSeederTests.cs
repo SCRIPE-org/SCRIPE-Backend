@@ -67,7 +67,7 @@ public sealed class VenueCommercialModeDevDataSeederTests
         ext.ExternalSettlementStatus.Should().Be(ExternalSettlementStatus.ExternallyConfirmed);
         ext.ExternalSettlementReference.Should().Be("EXT-POS-AHLY-2026-001");
         ext.ExternalSettlementConfirmedAtUtc.Should().NotBeNull();
-        ext.ExternalSettlementConfirmedByActorId.Should().Be(DevSeedConstants.AhlyFrontDeskAdminId);
+        ext.ExternalSettlementConfirmedByActorId.Should().Be(DevSeedConstants.AhlyFrontDeskUserId);
 
         var freeMatches = await verifyCtx
             .Reservations.IgnoreQueryFilters()

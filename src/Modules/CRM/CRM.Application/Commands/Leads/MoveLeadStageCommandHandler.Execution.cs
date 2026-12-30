@@ -12,20 +12,20 @@ namespace CRM.Application.Commands.Leads;
 /// </summary>
 public sealed partial class MoveLeadStageCommandHandler
 {
-    private Task<Error?> ApplyDynamicInputsAndVerifyPartiesAsync(
+    private Task<Error?> ApplyDynamicInputsAndVerifyContactsAsync(
         CrmLead lead,
         MoveLeadStageCommand request,
         Guid tenantId,
         CancellationToken ct
     ) =>
-        LeadStageDynamicInputApplier.ApplyDynamicInputsAndVerifyPartiesAsync(
+        LeadStageDynamicInputApplier.ApplyDynamicInputsAndVerifyContactsAsync(
             lead,
             request,
             tenantId,
             _idEncryption,
-            _accountPartyRefRepository,
-            _contactPartyRefRepository,
-            _partyReadService,
+            _accountContactRefRepository,
+            _personContactRefRepository,
+            _contactReadService,
             _tenantUserLookupReader,
             ct
         );
@@ -52,14 +52,14 @@ public sealed partial class MoveLeadStageCommandHandler
         var grantedPerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var perm in referencedPerms)
         {
-            if (_currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission(perm))
+            if (_currentUser.IsSystemProtectedUser || _currentUser.HasPermission(perm))
                 grantedPerms.Add(perm);
         }
 
-        var hasVerifiedParty =
-            lead.VerifiedPartyId.HasValue
-            || lead.OrganizationPartyId.HasValue
-            || lead.PersonPartyId.HasValue
+        var hasVerifiedContact =
+            lead.VerifiedContactId.HasValue
+            || lead.OrganizationContactId.HasValue
+            || lead.PersonContactId.HasValue
             || lead.AccountId.HasValue;
 
         var recordFields = BuildLeadRecordFields(lead, request.CustomFields);
@@ -169,12 +169,12 @@ public sealed partial class MoveLeadStageCommandHandler
                 isPipelineManager
             );
 
-        var leadPartyId = lead.VerifiedPartyId ?? lead.OrganizationPartyId ?? lead.PersonPartyId;
+        var leadContactId = lead.VerifiedContactId ?? lead.OrganizationContactId ?? lead.PersonContactId;
         var hasActiveQuote =
             _catalogQuoteLookupReader is not null
             && await _catalogQuoteLookupReader.HasActiveQuoteAsync(
                 tenantId,
-                leadPartyId,
+                leadContactId,
                 lead.Id,
                 DateTime.UtcNow,
                 ct
@@ -188,12 +188,12 @@ public sealed partial class MoveLeadStageCommandHandler
             UserPermissions: grantedPerms,
             UserRoles: userRoles,
             VisitedStageKeys: visitedStageKeys,
-            HasVerifiedParty: hasVerifiedParty,
+            HasVerifiedContact: hasVerifiedContact,
             EstimatedAmount: lead.EstimatedValue,
             AllActivitiesCompleted: allActivitiesCompleted,
             HasManagerApproval: hasManagerApproval,
             HasActiveQuote: hasActiveQuote,
-            IsSystemOrApiTrigger: _currentUser.IsSystemProtectedAdmin,
+            IsSystemOrApiTrigger: _currentUser.IsSystemProtectedUser,
             Reason: userProvidedReason,
             AuditNote: request.AuditNote?.Trim() ?? userProvidedReason,
             RecordFields: recordFields,
@@ -272,9 +272,9 @@ public sealed partial class MoveLeadStageCommandHandler
             _idEncryption,
             _opportunityRepository,
             _pipelineRepository,
-            _partyWriteFacade,
-            _accountPartyRefRepository,
-            _contactPartyRefRepository,
+            _contactWriteFacade,
+            _accountContactRefRepository,
+            _personContactRefRepository,
             ct
         );
 }

@@ -6,8 +6,8 @@ namespace Identity.Application.DTOs.Auth;
 /// <param name="Status">"pending", "scanned", "approved", "expired", "rejected", "consumed"</param>
 /// <param name="AccessToken">JWT — only present when status = "approved" (one-time delivery)</param>
 /// <param name="ExpiresAt">Token expiry — only present when status = "approved"</param>
-/// <param name="ApproverName">Display name of the admin who approved (UX feedback)</param>
-/// <param name="UserProfile">Profile of logged-in admin (avoids extra getCurrentPrincipal round-trip)</param>
+/// <param name="ApproverName">Display name of the user who approved (UX feedback)</param>
+/// <param name="UserProfile">Profile of logged-in user (avoids extra getCurrentPrincipal round-trip)</param>
 /// <param name="DefaultRedirectPath">Redirect path after login</param>
 /// <param name="RefreshToken">
 /// Refresh token for the collecting device. NEVER serialized into the JSON body: the controller moves it into the
@@ -19,7 +19,7 @@ public sealed record QrSessionStatusResponse(
     string? AccessToken,
     DateTime? ExpiresAt,
     string? ApproverName,
-    Identity.Application.DTOs.Admin.AdminResponse? UserProfile,
+    Identity.Application.DTOs.User.UserResponse? UserProfile,
     string? DefaultRedirectPath,
     [property: JsonIgnore] string? RefreshToken = null,
     [property: JsonIgnore] bool StaySignedIn = false,

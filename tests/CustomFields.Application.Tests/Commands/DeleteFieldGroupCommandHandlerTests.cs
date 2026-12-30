@@ -43,7 +43,7 @@ public sealed class DeleteFieldGroupCommandHandlerTests
         {
             Id = decryptedGuid,
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
         var command = new DeleteFieldGroupCommand("encrypted-id");
 
@@ -85,7 +85,7 @@ public sealed class DeleteFieldGroupCommandHandlerTests
         {
             Id = decryptedGuid,
             TenantId = null,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
         var command = new DeleteFieldGroupCommand("encrypted-id");
 
@@ -118,7 +118,7 @@ public sealed class DeleteFieldGroupCommandHandlerTests
         {
             Id = decryptedGuid,
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
         var member1 = new FieldDefinition
         {
@@ -161,7 +161,7 @@ public sealed class DeleteFieldGroupCommandHandlerTests
         {
             Id = decryptedGuid,
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
         };
         var command = new DeleteFieldGroupCommand("encrypted-id");
 

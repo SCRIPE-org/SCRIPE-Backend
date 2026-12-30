@@ -51,6 +51,46 @@ namespace Core.Infrastructure;
 public static class DependencyInjection
 {
     /// <summary>
+    /// Validates <c>Cache:RedisConnectionString</c> offline before registering Redis services so
+    /// unexpanded template placeholders (e.g., <c>${{Redis.REDISHOST}}</c> from <c>.env.production</c>)
+    /// or endpoint-less strings fail fast at startup with an actionable error instead of crashing
+    /// later inside Hangfire or DI resolution.
+    /// </summary>
+    /// <param name="redisConnection">Configured <c>Cache:RedisConnectionString</c> value.</param>
+    public static void ValidateRedisConnectionString(string? redisConnection)
+    {
+        if (string.IsNullOrWhiteSpace(redisConnection))
+        {
+            throw new InvalidOperationException(
+                "Cache:Mode is Redis, but Cache:RedisConnectionString is not configured. "
+                    + "Refusing to silently downgrade distributed cache operations to process-local memory."
+            );
+        }
+
+        if (
+            redisConnection.Contains("${{", StringComparison.Ordinal)
+            || redisConnection.Contains("${", StringComparison.Ordinal)
+        )
+        {
+            throw new InvalidOperationException(
+                "Cache:Mode is Redis, but Cache:RedisConnectionString contains unexpanded template "
+                    + "placeholders (such as '${{Redis.REDISHOST}}' from '.env.production'). "
+                    + "For local development, run with ASPNETCORE_ENVIRONMENT=Development "
+                    + "('scripe dev backend -e development'). For Redis mode, supply a concrete host:port endpoint."
+            );
+        }
+
+        var parsed = StackExchange.Redis.ConfigurationOptions.Parse(redisConnection);
+        if (parsed.EndPoints.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "Cache:Mode is Redis, but Cache:RedisConnectionString specifies no valid Redis endpoints. "
+                    + "Provide at least one host:port endpoint (e.g., 'localhost:6379')."
+            );
+        }
+    }
+
+    /// <summary>
     /// Add Core Infrastructure services to the DI container
     /// </summary>
     public static IServiceCollection AddCoreInfrastructure(
@@ -142,7 +182,7 @@ public static class DependencyInjection
             sp.GetRequiredService<IHttpContextAccessor>(),
             sp.GetRequiredService<ILogger<CurrentUserService>>(),
             sp.GetRequiredService<IIdEncryptionService>(),
-            sp.GetRequiredService<IAdminPermissionCache>(),
+            sp.GetRequiredService<IUserPermissionCache>(),
             sp
         ));
 
@@ -198,10 +238,10 @@ public static class DependencyInjection
             }
         }
 
-        // Register default (no-op) or HTTP-based AdminPermissionCache and PermissionReader.
+        // Register default (no-op) or HTTP-based UserPermissionCache and PermissionReader.
         if (isMonolith || activeServices.Contains("Identity", StringComparer.OrdinalIgnoreCase))
         {
-            services.AddSingleton<IAdminPermissionCache, NullAdminPermissionCache>();
+            services.AddSingleton<IUserPermissionCache, NullUserPermissionCache>();
         }
         else
         {
@@ -213,7 +253,7 @@ public static class DependencyInjection
             services.AddTransient(_ => new Security.InternalServiceRequestSigner(internalKey));
 
             services
-                .AddHttpClient<IAdminPermissionCache, HttpAdminPermissionCache>(client =>
+                .AddHttpClient<IUserPermissionCache, HttpUserPermissionCache>(client =>
                 {
                     client.BaseAddress = new Uri(identityUrl);
                 })
@@ -388,33 +428,24 @@ public static class DependencyInjection
             var redisConnection = configuration[
                 $"{CacheSettings.SectionName}:RedisConnectionString"
             ];
-            if (!string.IsNullOrEmpty(redisConnection))
+            ValidateRedisConnectionString(redisConnection);
+
+            var instanceName = configuration[$"{CacheSettings.SectionName}:InstanceName"] ?? "app:";
+
+            services.PostConfigure<CacheSettings>(opts => opts.InstanceName = instanceName);
+
+            services.AddStackExchangeRedisCache(options =>
             {
-                var instanceName = configuration[$"{CacheSettings.SectionName}:InstanceName"]
-                    ?? "app:";
+                options.Configuration = redisConnection;
+                options.InstanceName = instanceName;
+            });
 
-                services.PostConfigure<CacheSettings>(opts => opts.InstanceName = instanceName);
+            // Register ConnectionMultiplexer for advanced Redis operations (e.g. pattern deletion)
+            services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(sp =>
+                StackExchange.Redis.ConnectionMultiplexer.Connect(redisConnection!)
+            );
 
-                services.AddStackExchangeRedisCache(options =>
-                {
-                    options.Configuration = redisConnection;
-                    options.InstanceName = instanceName;
-                });
-
-                // Register ConnectionMultiplexer for advanced Redis operations (e.g. pattern deletion)
-                services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(sp =>
-                    StackExchange.Redis.ConnectionMultiplexer.Connect(redisConnection)
-                );
-
-                services.AddSingleton<ICacheService, RedisCacheService>();
-            }
-            else
-            {
-                throw new InvalidOperationException(
-                    "Cache:Mode is Redis, but Cache:RedisConnectionString is not configured. "
-                        + "Refusing to silently downgrade distributed cache operations to process-local memory."
-                );
-            }
+            services.AddSingleton<ICacheService, RedisCacheService>();
         }
         else
         {
@@ -771,82 +802,156 @@ public static class DependencyInjection
                             return;
                         }
 
-                        var accountIdClaim = context
-                            .Principal?.FindFirst(ClaimTypes.NameIdentifier)
-                            ?.Value;
-                        var iatClaim = context
-                            .Principal?.FindFirst(JwtRegisteredClaimNames.Iat)
-                            ?.Value;
-                        var preciseIatClaim = context.Principal?.FindFirst("scripe_iat_ms")?.Value;
-                        var hasPreciseIat = long.TryParse(
-                            preciseIatClaim,
-                            out var iatUnixMilliseconds
-                        );
-                        var hasLegacyIat = long.TryParse(iatClaim, out var iatUnixSeconds);
+                        var accountIdClaims = context
+                            .Principal?.FindAll(ClaimTypes.NameIdentifier)
+                            .ToArray();
+                        var iatClaims = context
+                            .Principal?.FindAll(JwtRegisteredClaimNames.Iat)
+                            .ToArray();
+                        var preciseIatClaims = context
+                            .Principal?.FindAll("scripe_iat_ms")
+                            .ToArray();
+                        var jtiClaims = context
+                            .Principal?.FindAll(JwtRegisteredClaimNames.Jti)
+                            .ToArray();
 
                         if (
-                            Guid.TryParse(accountIdClaim, out var accountId)
-                            && (hasPreciseIat || hasLegacyIat)
+                            accountIdClaims is not [var accountIdClaim]
+                            || !Guid.TryParse(accountIdClaim.Value, out var accountId)
+                            || accountId == Guid.Empty
+                            || jtiClaims is not [var jtiClaim]
+                            || string.IsNullOrWhiteSpace(jtiClaim.Value)
                         )
                         {
-                            var issuedAtUtc = hasPreciseIat
+                            context.Fail(
+                                "Token is missing required or unique identity or JTI claims."
+                            );
+                            return;
+                        }
+
+                        var hasPreciseIat = false;
+                        long iatUnixMilliseconds = 0;
+                        if (preciseIatClaims is { Length: > 0 })
+                        {
+                            if (
+                                preciseIatClaims is not [var preciseIatClaim]
+                                || !long.TryParse(
+                                    preciseIatClaim.Value,
+                                    System.Globalization.NumberStyles.None,
+                                    System.Globalization.CultureInfo.InvariantCulture,
+                                    out iatUnixMilliseconds
+                                )
+                            )
+                            {
+                                context.Fail("Token has invalid issuance timestamp claim.");
+                                return;
+                            }
+
+                            hasPreciseIat = true;
+                        }
+
+                        var hasLegacyIat = false;
+                        long iatUnixSeconds = 0;
+                        if (iatClaims is { Length: > 0 })
+                        {
+                            if (
+                                iatClaims is not [var legacyIatClaim]
+                                || !long.TryParse(
+                                    legacyIatClaim.Value,
+                                    System.Globalization.NumberStyles.None,
+                                    System.Globalization.CultureInfo.InvariantCulture,
+                                    out iatUnixSeconds
+                                )
+                            )
+                            {
+                                context.Fail("Token has invalid issuance timestamp claim.");
+                                return;
+                            }
+
+                            hasLegacyIat = true;
+                        }
+
+                        if (!hasPreciseIat && !hasLegacyIat)
+                        {
+                            context.Fail("Token is missing required issuance timestamp claim.");
+                            return;
+                        }
+
+                        DateTime issuedAtUtc;
+                        try
+                        {
+                            issuedAtUtc = hasPreciseIat
                                 ? DateTimeOffset
                                     .FromUnixTimeMilliseconds(iatUnixMilliseconds)
                                     .UtcDateTime
                                 : DateTimeOffset.FromUnixTimeSeconds(iatUnixSeconds).UtcDateTime;
-                            var revocationCache =
-                                context.HttpContext.RequestServices.GetRequiredService<IAccountRevocationCache>();
+                        }
+                        catch (ArgumentOutOfRangeException)
+                        {
+                            context.Fail("Token has invalid issuance timestamp claim.");
+                            return;
+                        }
 
-                            try
+                        var impClaims = context.Principal?.FindAll("imp").ToArray();
+                        var impersonatorId = Guid.Empty;
+                        if (impClaims is { Length: > 0 })
+                        {
+                            if (
+                                impClaims is not [var impClaim]
+                                || !Guid.TryParse(impClaim.Value, out impersonatorId)
+                                || impersonatorId == Guid.Empty
+                            )
                             {
-                                if (
-                                    await revocationCache.IsTokenRevokedAsync(
-                                        accountId,
-                                        issuedAtUtc,
-                                        context.HttpContext.RequestAborted
-                                    )
-                                )
-                                {
-                                    context.Fail("Token has been revoked.");
-                                    return;
-                                }
-
-                                var jtiClaim = context
-                                    .Principal?.FindFirst(JwtRegisteredClaimNames.Jti)
-                                    ?.Value
-                                    ?? context.Principal?.FindFirst("jti")?.Value;
-                                if (
-                                    !string.IsNullOrWhiteSpace(jtiClaim)
-                                    && await revocationCache.IsJtiRevokedAsync(
-                                        jtiClaim,
-                                        context.HttpContext.RequestAborted
-                                    )
-                                )
-                                {
-                                    context.Fail("Token has been revoked.");
-                                    return;
-                                }
-
-                                var impClaim = context.Principal?.FindFirst("imp")?.Value;
-                                if (
-                                    Guid.TryParse(impClaim, out var impersonatorId)
-                                    && impersonatorId != Guid.Empty
-                                    && await revocationCache.IsTokenRevokedAsync(
-                                        impersonatorId,
-                                        issuedAtUtc,
-                                        context.HttpContext.RequestAborted
-                                    )
-                                )
-                                {
-                                    context.Fail("Impersonator session has been revoked.");
-                                }
+                                context.Fail("Token has invalid impersonation claim.");
+                                return;
                             }
-                            catch
+                        }
+
+                        var revocationCache =
+                            context.HttpContext.RequestServices.GetRequiredService<IAccountRevocationCache>();
+
+                        try
+                        {
+                            if (
+                                await revocationCache.IsTokenRevokedAsync(
+                                    accountId,
+                                    issuedAtUtc,
+                                    context.HttpContext.RequestAborted
+                                )
+                            )
                             {
-                                // Revocation state is part of the authentication decision. A cache
-                                // outage must not turn into an implicit allow.
-                                context.Fail("Token revocation status could not be verified.");
+                                context.Fail("Token has been revoked.");
+                                return;
                             }
+
+                            if (
+                                await revocationCache.IsJtiRevokedAsync(
+                                    jtiClaim.Value,
+                                    context.HttpContext.RequestAborted
+                                )
+                            )
+                            {
+                                context.Fail("Token has been revoked.");
+                                return;
+                            }
+
+                            if (
+                                impersonatorId != Guid.Empty
+                                && await revocationCache.IsTokenRevokedAsync(
+                                    impersonatorId,
+                                    issuedAtUtc,
+                                    context.HttpContext.RequestAborted
+                                )
+                            )
+                            {
+                                context.Fail("Impersonator session has been revoked.");
+                            }
+                        }
+                        catch
+                        {
+                            // Revocation state is part of the authentication decision. A cache
+                            // outage must not turn into an implicit allow.
+                            context.Fail("Token revocation status could not be verified.");
                         }
                     },
                 };

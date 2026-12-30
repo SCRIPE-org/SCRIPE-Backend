@@ -34,9 +34,9 @@ public sealed partial class MoveOpportunityStageCommandHandler
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver;
     private readonly ICrmSalesActivityRepository? _activityRepository;
     private readonly IWorkflowEngine _workflowEngine;
-    private readonly ICrmAccountPartyRefRepository? _accountPartyRefRepository;
-    private readonly ICrmPartyReadService? _partyReadService;
-    private readonly ICrmContactPartyRefRepository? _contactPartyRefRepository;
+    private readonly ICrmAccountContactRefRepository? _accountContactRefRepository;
+    private readonly ICrmContactDirectoryReadService? _contactReadService;
+    private readonly ICrmPersonContactRefRepository? _personContactRefRepository;
     private readonly ICrmTenantUserLookupReader? _tenantUserLookupReader;
     private readonly ICrmFollowUpTaskService? _followUpTaskService;
     private readonly ICrmSettingsRepository? _settingsRepository;
@@ -60,9 +60,9 @@ public sealed partial class MoveOpportunityStageCommandHandler
         IRestrictedFieldsResolver restrictedFieldsResolver,
         ICrmSalesActivityRepository? activityRepository = null,
         IWorkflowEngine? workflowEngine = null,
-        ICrmAccountPartyRefRepository? accountPartyRefRepository = null,
-        ICrmPartyReadService? partyReadService = null,
-        ICrmContactPartyRefRepository? contactPartyRefRepository = null,
+        ICrmAccountContactRefRepository? accountContactRefRepository = null,
+        ICrmContactDirectoryReadService? contactReadService = null,
+        ICrmPersonContactRefRepository? personContactRefRepository = null,
         ICrmTenantUserLookupReader? tenantUserLookupReader = null,
         CrmStageGovernanceDependencies? governanceDependencies = null
     )
@@ -77,9 +77,9 @@ public sealed partial class MoveOpportunityStageCommandHandler
         _restrictedFieldsResolver = restrictedFieldsResolver;
         _activityRepository = activityRepository;
         _workflowEngine = workflowEngine ?? new UniversalWorkflowEngine();
-        _accountPartyRefRepository = accountPartyRefRepository;
-        _partyReadService = partyReadService;
-        _contactPartyRefRepository = contactPartyRefRepository;
+        _accountContactRefRepository = accountContactRefRepository;
+        _contactReadService = contactReadService;
+        _personContactRefRepository = personContactRefRepository;
         _tenantUserLookupReader = tenantUserLookupReader;
         _followUpTaskService = governanceDependencies?.FollowUpTaskService;
         _settingsRepository = governanceDependencies?.SettingsRepository;
@@ -117,7 +117,7 @@ public sealed partial class MoveOpportunityStageCommandHandler
         }
 
         if (
-            !_currentUser.IsSystemProtectedAdmin
+            !_currentUser.IsSystemProtectedUser
             && !_currentUser.HasPermission("crm.opportunities.stage")
         )
         {

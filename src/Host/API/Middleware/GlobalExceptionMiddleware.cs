@@ -42,7 +42,10 @@ public class GlobalExceptionMiddleware
         {
             // Client disconnected / request cancelled — not an error
             _logger.LogDebug("Request cancelled: {Path}", context.Request.Path);
-            context.Response.StatusCode = 499; // nginx-style "Client Closed Request"
+            if (!context.Response.HasStarted)
+            {
+                context.Response.StatusCode = 499; // nginx-style "Client Closed Request"
+            }
         }
         catch (Exception ex)
         {
@@ -53,6 +56,16 @@ public class GlobalExceptionMiddleware
 
     private async Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
+        if (context.Response.HasStarted)
+        {
+            _logger.LogWarning(
+                "Response has already started; skipping error response rewrite for {Method} {Path}.",
+                context.Request.Method,
+                context.Request.Path
+            );
+            return;
+        }
+
         context.Response.ContentType = "application/json";
 
         // Type inference works now because all arms return ErrorResponse

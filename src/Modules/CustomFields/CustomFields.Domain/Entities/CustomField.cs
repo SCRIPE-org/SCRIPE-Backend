@@ -35,7 +35,7 @@ public class CustomField : AuditableEntity<Guid>, ITenantAwareEntity
     /// </summary>
     public bool IsGloballyAvailable { get; set; } = false;
 
-    /// <summary>Stable entity-type key this field extends, e.g. "party.person" (validated against IEntityTypeRegistry).</summary>
+    /// <summary>Stable entity-type key this field extends, e.g. "contacts.person" (validated against IEntityTypeRegistry).</summary>
     public string EntityTypeKey { get; set; } = null!;
 
     /// <summary>Machine key, unique per (tenant, entity type), e.g. "shirt_size".</summary>
@@ -182,7 +182,7 @@ public class CustomField : AuditableEntity<Guid>, ITenantAwareEntity
     /// <b>Defaults to true, and that default is deliberate.</b> The twin landing column on
     /// <c>FieldDefinition</c> was hardcoded <c>false</c>, which meant an exporter honouring it would
     /// have exported ZERO columns -- the defect ruling R10 identified. Defaulting to false here would
-    /// reproduce it exactly, and would make an admin tick a box per field before an export produced
+    /// reproduce it exactly, and would make a user tick a box per field before an export produced
     /// anything.
     /// </para>
     ///

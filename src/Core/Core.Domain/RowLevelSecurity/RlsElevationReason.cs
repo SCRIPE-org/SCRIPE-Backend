@@ -31,7 +31,7 @@ public enum RlsElevationReason
     BackgroundJob = 4,
 
     /// <summary>
-    /// Authorized platform administrator cross-tenant operation (for example, admin transfer or global listing).
+    /// Authorized platform operator cross-tenant operation (for example, user transfer or global listing).
     /// </summary>
     PlatformCrossTenant = 5,
 

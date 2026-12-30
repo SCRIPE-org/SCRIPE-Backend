@@ -25,14 +25,14 @@ namespace TestCommon.Authorization;
 /// </para>
 /// <list type="bullet">
 ///   <item><description>
-///     <b>Super Admin does not imply permissions.</b> In production <c>HasPermission</c> is a
-///     plain lookup in the cached permission set; being a Super Admin adds nothing to it. A
-///     fake that short-circuited <c>HasPermission</c> for Super Admins would hide every
-///     handler that checks a permission a Super Admin genuinely lacks.
+///     <b>Super User does not imply permissions.</b> In production <c>HasPermission</c> is a
+///     plain lookup in the cached permission set; being a Super User adds nothing to it. A
+///     fake that short-circuited <c>HasPermission</c> for Super Users would hide every
+///     handler that checks a permission a Super User genuinely lacks.
 ///   </description></item>
 ///   <item><description>
-///     <b>Super Admin is role-derived</b> (<c>SUPER_ADMIN</c> or <c>SYSTEM_SUPER_ADMIN</c>),
-///     not an independent flag, so role-based and Super-Admin-based gates cannot disagree.
+///     <b>Super User is role-derived</b> (<c>SUPER_USER</c> or <c>SYSTEM_SUPER_USER</c>),
+///     not an independent flag, so role-based and Super-User-based gates cannot disagree.
 ///   </description></item>
 ///   <item><description>
 ///     <b>The tenant context override is itself permission-gated</b> behind
@@ -40,7 +40,7 @@ namespace TestCommon.Authorization;
 ///     nothing, exactly as in production.
 ///   </description></item>
 ///   <item><description>
-///     <b>Only the system protected admin reaches system-level (null-tenant) resources</b>,
+///     <b>Only the system protected user reaches system-level (null-tenant) resources</b>,
 ///     and only a caller with a hierarchy path can widen scope to child tenants.
 ///   </description></item>
 /// </list>
@@ -49,19 +49,19 @@ namespace TestCommon.Authorization;
 /// Build one through a static entry point and chain the grants:
 /// <code>
 /// FakeCurrentUser.Authenticated().ForTenant(tenantId).WithPermissions("staff-members.view")
-/// FakeCurrentUser.SuperAdmin().ForTenant(tenantId)
+/// FakeCurrentUser.SuperUser().ForTenant(tenantId)
 /// FakeCurrentUser.Authenticated().WithScope("products.view", "all_tenants")
-/// FakeCurrentUser.Authenticated().WithRestrictedFields("admins", "salary")
+/// FakeCurrentUser.Authenticated().WithRestrictedFields("users", "salary")
 /// </code>
 /// </para>
 /// </summary>
 public sealed class FakeCurrentUser : ICurrentUser
 {
-    /// <summary>Role code that production reads as conferring Super Admin.</summary>
-    public const string SuperAdminRole = "SUPER_ADMIN";
+    /// <summary>Role code that production reads as conferring Super User.</summary>
+    public const string SuperUserRole = "SUPER_USER";
 
-    /// <summary>The system-wide Super Admin role code.</summary>
-    public const string SystemSuperAdminRole = "SYSTEM_SUPER_ADMIN";
+    /// <summary>The system-wide Super User role code.</summary>
+    public const string SystemSuperUserRole = "SYSTEM_SUPER_USER";
 
     /// <summary>
     /// The permission that gates the <c>X-Tenant-Context</c> drill-down in production.
@@ -86,7 +86,7 @@ public sealed class FakeCurrentUser : ICurrentUser
     // -- Entry points ------------------------------------------------------------
 
     /// <summary>
-    /// An authenticated admin holding <b>nothing</b>: no permission, no role, no tenant, no
+    /// An authenticated user holding <b>nothing</b>: no permission, no role, no tenant, no
     /// scope override. The default starting point -- add exactly the authority under test.
     /// </summary>
     public static FakeCurrentUser Authenticated() => new();
@@ -98,27 +98,27 @@ public sealed class FakeCurrentUser : ICurrentUser
     /// </summary>
     public static FakeCurrentUser Anonymous()
     {
-        var user = new FakeCurrentUser { IsAuthenticated = false, IsAdmin = false };
+        var user = new FakeCurrentUser { IsAuthenticated = false, IsOperationalUser = false };
         user.Id = null;
         return user;
     }
 
     /// <summary>
-    /// A Super Admin -- that is, an authenticated admin carrying the <c>SUPER_ADMIN</c> role.
+    /// A Super User -- that is, an authenticated user carrying the <c>SUPER_USER</c> role.
     /// Note it still holds <b>no permissions</b>, matching production, where
     /// <c>HasPermission</c> consults only the permission set.
     /// </summary>
-    public static FakeCurrentUser SuperAdmin() => Authenticated().WithRoles(SuperAdminRole);
+    public static FakeCurrentUser SuperUser() => Authenticated().WithRoles(SuperUserRole);
 
     /// <summary>
-    /// The one system protected admin, who bypasses permissions, tenant isolation and
+    /// The one system protected user, who bypasses permissions, tenant isolation and
     /// field-level security. Use sparingly: it is the least discriminating caller there is,
     /// so a test written around it proves the least.
     /// </summary>
-    public static FakeCurrentUser SystemProtectedAdmin()
+    public static FakeCurrentUser SystemProtectedUser()
     {
-        var user = Authenticated().WithRoles(SystemSuperAdminRole);
-        user.IsSystemProtectedAdmin = true;
+        var user = Authenticated().WithRoles(SystemSuperUserRole);
+        user.IsSystemProtectedUser = true;
         return user;
     }
 
@@ -142,7 +142,7 @@ public sealed class FakeCurrentUser : ICurrentUser
         return this;
     }
 
-    /// <summary>Grants role codes. Additive. Adding a Super Admin role flips <see cref="IsSuperAdmin"/>.</summary>
+    /// <summary>Grants role codes. Additive. Adding a Super User role flips <see cref="IsSuperUser"/>.</summary>
     public FakeCurrentUser WithRoles(params string[] roles)
     {
         foreach (var role in roles)
@@ -164,7 +164,7 @@ public sealed class FakeCurrentUser : ICurrentUser
 
     /// <summary>
     /// Marks <paramref name="fields"/> as field-level-security restricted on
-    /// <paramref name="resource"/>, e.g. <c>WithRestrictedFields("admins", "salary")</c>. Additive.
+    /// <paramref name="resource"/>, e.g. <c>WithRestrictedFields("users", "salary")</c>. Additive.
     /// </summary>
     public FakeCurrentUser WithRestrictedFields(string resource, params string[] fields)
     {
@@ -242,10 +242,10 @@ public sealed class FakeCurrentUser : ICurrentUser
         return this;
     }
 
-    /// <summary>Marks the caller as a non-admin (client) user rather than an admin.</summary>
+    /// <summary>Marks the caller as a non-user (client) user rather than a user.</summary>
     public FakeCurrentUser AsClientUser()
     {
-        IsAdmin = false;
+        IsOperationalUser = false;
         return this;
     }
 
@@ -261,15 +261,15 @@ public sealed class FakeCurrentUser : ICurrentUser
     public bool IsAuthenticated { get; private set; } = true;
 
     /// <inheritdoc />
-    public bool IsAdmin { get; private set; } = true;
+    public bool IsOperationalUser { get; private set; } = true;
 
     /// <inheritdoc />
-    public bool IsSystemProtectedAdmin { get; private set; }
+    public bool IsSystemProtectedUser { get; private set; }
 
     /// <summary>
     /// Role-derived, exactly as in production -- never an independent flag.
     /// </summary>
-    public bool IsSuperAdmin => HasRole(SuperAdminRole) || HasRole(SystemSuperAdminRole);
+    public bool IsSuperUser => HasRole(SuperUserRole) || HasRole(SystemSuperUserRole);
 
     /// <inheritdoc />
     public Guid? ClaimTenantId { get; private set; }
@@ -317,7 +317,7 @@ public sealed class FakeCurrentUser : ICurrentUser
     public string? UserAgent { get; private set; }
 
     /// <summary>
-    /// Plain set membership. Being a Super Admin confers nothing here, matching production.
+    /// Plain set membership. Being a Super User confers nothing here, matching production.
     /// </summary>
     public bool HasPermission(string permission) =>
         Id.HasValue && _permissions.Contains(permission);
@@ -331,7 +331,7 @@ public sealed class FakeCurrentUser : ICurrentUser
 
     /// <summary>
     /// The base permission first, then tenant reachability. System-level (null-tenant)
-    /// resources are reachable only by the system protected admin.
+    /// resources are reachable only by the system protected user.
     /// </summary>
     public bool HasPermissionForTenant(string permission, Guid? targetTenantId)
     {
@@ -340,7 +340,7 @@ public sealed class FakeCurrentUser : ICurrentUser
             return false;
         }
 
-        if (IsSystemProtectedAdmin)
+        if (IsSystemProtectedUser)
         {
             return true;
         }
@@ -358,15 +358,15 @@ public sealed class FakeCurrentUser : ICurrentUser
     {
         if (!targetTenantId.HasValue)
         {
-            return IsSystemProtectedAdmin;
+            return IsSystemProtectedUser;
         }
 
-        if (IsSystemProtectedAdmin)
+        if (IsSystemProtectedUser)
         {
             return true;
         }
 
-        if (!TenantId.HasValue && !IsSystemProtectedAdmin)
+        if (!TenantId.HasValue && !IsSystemProtectedUser)
         {
             return false;
         }

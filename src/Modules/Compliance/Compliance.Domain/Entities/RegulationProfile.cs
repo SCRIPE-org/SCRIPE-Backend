@@ -33,7 +33,7 @@ public class RegulationProfile : AuditableEntity<Guid>
 
     /// <summary>
     /// URL to the official regulation text or summary page.
-    /// Shown to admins in the compliance dashboard.
+    /// Shown to users in the compliance dashboard.
     /// </summary>
     [MaxLength(500)]
     public string? ReferenceUrl { get; set; }

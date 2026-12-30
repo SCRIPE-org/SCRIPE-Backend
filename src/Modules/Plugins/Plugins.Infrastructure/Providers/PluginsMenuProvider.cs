@@ -6,15 +6,15 @@ namespace Plugins.Infrastructure.Providers;
 /// Declares the Plugins module navigation menu items for the dedicated "plugins" workspace.
 ///
 /// WORKSPACE KEY: "plugins" — a dedicated workspace that appears as its own icon
-/// in the primary navigation rail alongside Admin, Marketplace, etc.
+/// in the primary navigation rail alongside User, Marketplace, etc.
 ///
 /// CONTEXT GATING (RequiresPlatformContext / RequiresTenantContext):
 ///   - Plugin Catalog + Installed Plugins → RequiresTenantContext = true
 ///     These items are only shown when a tenant is selected/drilled-into.
-///     Tenant admins use these to browse and manage plugins for their org.
+///     Tenant users use these to browse and manage plugins for their org.
 ///   - Plugin Definitions → RequiresPlatformContext = true
-///     Only super-admins register new plugin definitions. This item is only
-///     visible when operating in platform admin context (no tenant selected).
+///     Only super-users register new plugin definitions. This item is only
+///     visible when operating in platform user context (no tenant selected).
 ///
 /// FEATURE GATING:
 ///   - "Plugins.MarketplaceBrowse"  → Catalog and Installed Plugins items
@@ -92,7 +92,7 @@ public sealed class PluginsMenuProvider : IModuleMenuProvider
                     ),
                 }.AsReadOnly()
             ),
-            // ── GROUP: Platform Operations (visible in platform admin context) ──
+            // ── GROUP: Platform Operations (visible in platform user context) ──
             new(
                 Slug: "plugins-platform-group",
                 NameEn: "Plugin Registry",

@@ -82,9 +82,9 @@ internal static partial class AccountFeatureGateEvaluator
             ["OrganizationCore.Enabled"]
         ),
         new(
-            ["PartyKernel"],
-            ["party", "parties.", "contact-points.", "merge-candidates."],
-            ["PartyKernel.Enabled"]
+            ["Contacts"],
+            ["contacts", "contacts.", "person-profiles.", "organization-profiles.", "contact-roles.", "contact-relationships.", "contact-points.", "merge-candidates."],
+            ["Contacts.Enabled"]
         ),
         new(["WorkManagement"], ["work-items.", "workmanagement."], ["WorkManagement.Enabled"]),
         new(["Media", "Media Management"], ["media.", "medias."], ["Media.Enabled"]),
@@ -131,7 +131,7 @@ internal static partial class AccountFeatureGateEvaluator
         "tenant_plans.",
         "tenant_plan_promotions.",
         "tenant_feature_definitions.",
-        "user_subscriptions.",
+        "customer_account_subscriptions.",
         "tenant_stripe_connect.",
         "tenant_payment_gateways.",
         "features.",
@@ -154,7 +154,7 @@ internal static partial class AccountFeatureGateEvaluator
     [
         "Identity",
         "Tenancy",
-        "Admin Management",
+        "User Management",
         "Customer Account Management",
         "Role Management",
         "User Group Management",
@@ -176,7 +176,7 @@ internal static partial class AccountFeatureGateEvaluator
 
     private static readonly string[] IdentityCorePrefixes =
     [
-        "admins.",
+        "users.",
         "customer-accounts.",
         "roles.",
         "user_groups.",
@@ -251,8 +251,8 @@ internal static partial class AccountFeatureGateEvaluator
         )
             return "Entitlements.TenantPlans.Enabled";
 
-        if (HasAnyPrefix(code, "user_subscriptions."))
-            return "Entitlements.UserSubscriptions.Enabled";
+        if (HasAnyPrefix(code, "customer_account_subscriptions."))
+            return "Entitlements.CustomerAccountSubscriptions.Enabled";
 
         if (HasAnyPrefix(code, "tenant_stripe_connect."))
             return "Entitlements.TenantStripeConnect.Enabled";

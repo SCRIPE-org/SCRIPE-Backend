@@ -9,7 +9,6 @@ using Core.Domain.Abstractions;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Services;
 using Identity.Application.Abstractions;
-using Identity.Application.Commands.Admin;
 using Identity.Application.Commands.CustomerAccount;
 using Identity.Application.Commands.IdentityContext;
 using Identity.Application.Commands.IdentityProvider;
@@ -18,10 +17,11 @@ using Identity.Application.Commands.RecycleBin;
 using Identity.Application.Commands.Role;
 using Identity.Application.Commands.Tenant;
 using Identity.Application.Commands.TenantDomain;
+using Identity.Application.Commands.User;
 using Identity.Application.Commands.UserGroup;
-using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Role;
-using Identity.Application.Queries.Admin;
+using Identity.Application.DTOs.User;
+using Identity.Application.Queries.User;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Identity.Infrastructure.Persistence;
@@ -38,7 +38,7 @@ namespace Identity.Application.Tests.Security;
 
 /// <summary>
 /// Wave-2 regression tests covering TransferProtection, Role/Permission bounds, ScopeGrants,
-/// DataScopeService, AdminPermissionCache, AdminSecurityService, Cross-Tenant/RecycleBin guards,
+/// DataScopeService, UserPermissionCache, UserSecurityService, Cross-Tenant/RecycleBin guards,
 /// UserGroup/BulkUsers isolation, and Identity repository soft-delete/delegation filters.
 /// </summary>
 public sealed class RbacScopeTenantMediaSecurityTests
@@ -62,20 +62,20 @@ public sealed class RbacScopeTenantMediaSecurityTests
     }
 
     [Fact]
-    public async Task TransferProtection_RejectsNonOwnerNonProtectedCaller_EvenIfHoldingAdminsUpdate()
+    public async Task TransferProtection_RejectsNonOwnerNonProtectedCaller_EvenIfHoldingUsersUpdate()
     {
         var tenantId = Guid.NewGuid();
         var callerId = Guid.NewGuid();
-        var fromAdminId = Guid.NewGuid();
-        var toAdminId = Guid.NewGuid();
+        var fromUserId = Guid.NewGuid();
+        var toUserId = Guid.NewGuid();
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
-            .GetProtectedAdminAsync(tenantId, Arg.Any<CancellationToken>())
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetProtectedUserAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = fromAdminId,
+                    Id = fromUserId,
                     Username = "owner",
                     Email = "owner@test.com",
                     TenantId = tenantId,
@@ -83,12 +83,12 @@ public sealed class RbacScopeTenantMediaSecurityTests
                     IsActive = true,
                 }
             );
-        adminRepo
-            .GetByIdIgnoreFiltersAsync(toAdminId, Arg.Any<CancellationToken>())
+        userRepo
+            .GetByIdIgnoreFiltersAsync(toUserId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = toAdminId,
+                    Id = toUserId,
                     Username = "attacker",
                     Email = "attacker@test.com",
                     TenantId = tenantId,
@@ -97,22 +97,22 @@ public sealed class RbacScopeTenantMediaSecurityTests
             );
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
-        idEncryption.TryDecrypt("enc-to").Returns(toAdminId);
+        idEncryption.TryDecrypt("enc-to").Returns(toUserId);
 
         var caller = FakeCurrentUser
             .Authenticated()
             .ForTenant(tenantId)
             .WithId(callerId)
-            .WithPermissions("admins.update", "admins.assign_roles");
+            .WithPermissions("users.update", "users.assign_roles");
 
         var handler = new TransferProtectionCommandHandler(
-            adminRepo,
+            userRepo,
             Substitute.For<IRoleRepository>(),
             Substitute.For<ITenantGuardianService>(),
             idEncryption,
             Substitute.For<IIdentityUnitOfWork>(),
             caller,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             CreateLocalizer()
         );
 
@@ -148,9 +148,9 @@ public sealed class RbacScopeTenantMediaSecurityTests
             TenantId = tenantId,
             NameEn = "Super",
             NameAr = "Super",
-            Code = "SUPER_ADMIN",
+            Code = "SUPER_USER",
             Priority = 0,
-            IsTenantSuperAdmin = true,
+            IsTenantSuperUser = true,
         };
 
         var roleRepo = Substitute.For<IRoleRepository>();
@@ -161,23 +161,23 @@ public sealed class RbacScopeTenantMediaSecurityTests
         roleRepo
             .GetByIdIgnoringFiltersAsync(fallbackId, Arg.Any<CancellationToken>())
             .Returns(fallbackSuperRole);
-        roleRepo.CountAdminsWithRoleAsync(roleId, Arg.Any<CancellationToken>()).Returns(2);
+        roleRepo.CountUsersWithRoleAsync(roleId, Arg.Any<CancellationToken>()).Returns(2);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .GetWithRolesAsync(callerId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
                     Id = callerId,
                     Username = "caller",
                     Email = "caller@test.com",
                     TenantId = tenantId,
-                    AdminRoles =
+                    UserRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
-                            AdminId = callerId,
+                            UserId = callerId,
                             RoleId = Guid.NewGuid(),
                             TenantId = tenantId,
                             IsActive = true,
@@ -206,11 +206,11 @@ public sealed class RbacScopeTenantMediaSecurityTests
             .Authenticated()
             .ForTenant(tenantId)
             .WithId(callerId)
-            .WithPermissions("roles.update", "roles.delete", "admins.assign_roles");
+            .WithPermissions("roles.update", "roles.delete", "users.assign_roles");
 
         var updateHandler = new UpdateRoleCommandHandler(
             roleRepo,
-            adminRepo,
+            userRepo,
             idEncryption,
             Substitute.For<IIdentityUnitOfWork>(),
             dataScope,
@@ -244,12 +244,12 @@ public sealed class RbacScopeTenantMediaSecurityTests
 
         var deleteHandler = new DeleteRoleCommandHandler(
             roleRepo,
-            adminRepo,
+            userRepo,
             idEncryption,
             Substitute.For<IIdentityUnitOfWork>(),
             dataScope,
             guardian,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<ITenantQuotaService>(),
             CreateLocalizer(),
             caller
@@ -319,11 +319,11 @@ public sealed class RbacScopeTenantMediaSecurityTests
             idEncryption,
             Substitute.For<IIdentityUnitOfWork>(),
             dataScope,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             CreateLocalizer(),
             caller,
             Substitute.For<ITenantGuardianService>(),
-            Substitute.For<IAdminRepository>()
+            Substitute.For<IUserRepository>()
         );
         var removeResult = await removePermHandler.Handle(
             new RemovePermissionFromRoleCommand("enc-role", "enc-perm"),
@@ -352,7 +352,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
             roleRepo,
             caller,
             CreateLocalizer(),
-            Substitute.For<IAdminRepository>(),
+            Substitute.For<IUserRepository>(),
             quotaService,
             dataScope
         );
@@ -369,7 +369,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
         var callerId = Guid.NewGuid();
-        var targetAdminId = Guid.NewGuid();
+        var targetUserId = Guid.NewGuid();
         var permId = Guid.NewGuid();
 
         var permRepo = Substitute.For<IPermissionRepository>();
@@ -386,15 +386,15 @@ public sealed class RbacScopeTenantMediaSecurityTests
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
         idEncryption.TryDecrypt("enc-self").Returns(callerId);
-        idEncryption.TryDecrypt("enc-foreign").Returns(targetAdminId);
+        idEncryption.TryDecrypt("enc-foreign").Returns(targetUserId);
 
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
-            .GetByIdIgnoreFiltersAsync(targetAdminId, Arg.Any<CancellationToken>())
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetByIdIgnoreFiltersAsync(targetUserId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = targetAdminId,
+                    Id = targetUserId,
                     Username = "foreign",
                     Email = "foreign@test.com",
                     TenantId = tenantB,
@@ -411,7 +411,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
             .Authenticated()
             .ForTenant(tenantA)
             .WithId(callerId)
-            .WithPermissions("admins.update", "bookings.view");
+            .WithPermissions("users.update", "bookings.view");
 
         var grantHandler = new GrantScopedAccessCommandHandler(
             Substitute.For<IScopeGrantRepository>(),
@@ -419,10 +419,10 @@ public sealed class RbacScopeTenantMediaSecurityTests
             Substitute.For<IIdentityUnitOfWork>(),
             caller,
             idEncryption,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             Substitute.For<IPublisher>(),
             CreateLocalizer(),
-            adminRepo,
+            userRepo,
             dataScope
         );
 
@@ -474,25 +474,25 @@ public sealed class RbacScopeTenantMediaSecurityTests
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
         var callerId = Guid.NewGuid();
-        var foreignAdminId = Guid.NewGuid();
+        var foreignUserId = Guid.NewGuid();
         var foreignRoleId = Guid.NewGuid();
 
-        // 1. GetAdminRoles fails closed when accessibleTenantIds is empty
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
-            .GetWithRolesAsync(foreignAdminId, Arg.Any<CancellationToken>())
+        // 1. GetUserRoles fails closed when accessibleTenantIds is empty
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
+            .GetWithRolesAsync(foreignUserId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = foreignAdminId,
+                    Id = foreignUserId,
                     Username = "fa",
                     Email = "fa@test.com",
                     TenantId = tenantB,
-                    AdminRoles =
+                    UserRoles =
                     [
-                        new AdminRole
+                        new UserRole
                         {
-                            AdminId = foreignAdminId,
+                            UserId = foreignUserId,
                             RoleId = foreignRoleId,
                             TenantId = tenantB,
                             IsActive = true,
@@ -509,21 +509,21 @@ public sealed class RbacScopeTenantMediaSecurityTests
             );
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
-        idEncryption.TryDecrypt("enc-fa").Returns(foreignAdminId);
+        idEncryption.TryDecrypt("enc-fa").Returns(foreignUserId);
         var emptyScope = Substitute.For<IDataScopeService>();
         emptyScope
             .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Guid>());
 
-        var getRolesHandler = new GetAdminRolesQueryHandler(
-            adminRepo,
+        var getRolesHandler = new GetUserRolesQueryHandler(
+            userRepo,
             idEncryption,
             emptyScope,
             Substitute.For<IMapper>(),
             CreateLocalizer()
         );
         var getRolesResult = await getRolesHandler.Handle(
-            new GetAdminRolesQuery("enc-fa"),
+            new GetUserRolesQuery("enc-fa"),
             CancellationToken.None
         );
         getRolesResult.IsSuccess.Should().BeFalse();
@@ -535,7 +535,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
         IdentityProviderScope.Resolve(nonProtectedPlatform, tenantB).Allowed.Should().BeFalse();
         IdentityProviderScope.Resolve(nonProtectedPlatform, null).Allowed.Should().BeFalse();
 
-        // 3. ToggleSafeMode rejects non-protected admin
+        // 3. ToggleSafeMode rejects non-protected user
         var tenantlessCaller = FakeCurrentUser
             .Authenticated()
             .WithId(callerId)
@@ -555,11 +555,11 @@ public sealed class RbacScopeTenantMediaSecurityTests
         safeModeResult.IsSuccess.Should().BeFalse();
         safeModeResult.Error.Type.Should().Be(ErrorType.Forbidden);
 
-        // 4. RestoreDeletedItem blocks tenant entity restore unless IsSystemProtectedAdmin
+        // 4. RestoreDeletedItem blocks tenant entity restore unless IsSystemProtectedUser
         var restoreHandler = new RestoreDeletedItemCommandHandler(
             Substitute.For<IRecycleBinRepository>(),
             idEncryption,
-            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IUserPermissionCache>(),
             tenantlessCaller,
             CreateLocalizer(),
             emptyScope
@@ -625,7 +625,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
                 new UserGroupRestriction
                 {
                     UserGroupId = groupId,
-                    PermissionCode = "admins",
+                    PermissionCode = "users",
                     RestrictedFieldsJson = "[\"salary\"]",
                 },
             ],
@@ -634,8 +634,8 @@ public sealed class RbacScopeTenantMediaSecurityTests
         var groupRepo = Substitute.For<IUserGroupRepository>();
         groupRepo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
         groupRepo.GetByIdWithDetailsAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo
             .GetExistingIdsIgnoreFiltersAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 tenantId,
@@ -654,11 +654,11 @@ public sealed class RbacScopeTenantMediaSecurityTests
 
         var removeMemberHandler = new RemoveMemberFromGroupCommandHandler(
             groupRepo,
-            adminRepo,
+            userRepo,
             caller,
             idEncryption,
             CreateLocalizer(),
-            Substitute.For<IAdminPermissionCache>()
+            Substitute.For<IUserPermissionCache>()
         );
 
         var selfRemoval = await removeMemberHandler.Handle(
@@ -669,7 +669,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
         selfRemoval.Error.Type.Should().Be(ErrorType.Forbidden);
 
         // BulkDeleteUsers rejects empty non-null Id list cleanly without deleting users
-        var userRepo = Substitute.For<ICustomerAccountRepository>();
+        var customerAccountRepo = Substitute.For<ICustomerAccountRepository>();
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
             .IsEnabledAsync(
@@ -679,8 +679,8 @@ public sealed class RbacScopeTenantMediaSecurityTests
             )
             .Returns(true);
         var bulkDeleteHandler = new BulkDeleteCustomerAccountsCommandHandler(
-            userRepo,
-            Substitute.For<IAdminRepository>(),
+            customerAccountRepo,
+            Substitute.For<IUserRepository>(),
             Substitute.For<ITenantRepository>(),
             caller,
             CreateLocalizer(),
@@ -694,16 +694,16 @@ public sealed class RbacScopeTenantMediaSecurityTests
         );
         emptyResult.IsSuccess.Should().BeTrue();
         emptyResult.Value.Should().Be(0);
-        await userRepo
+        await customerAccountRepo
             .DidNotReceiveWithAnyArgs()
             .BulkDeleteAsync(default!, default, default, default, default);
     }
 
     [Fact]
-    public async Task AdminSecurityService_AndAdminPermissionCache_IntersectTenantEntitlementsAndDeactivation()
+    public async Task UserSecurityService_AndUserPermissionCache_IntersectTenantEntitlementsAndDeactivation()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var allowedPermId = Guid.NewGuid();
         var disallowedPermId = Guid.NewGuid();
 
@@ -766,19 +766,19 @@ public sealed class RbacScopeTenantMediaSecurityTests
                 },
             ],
         };
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             Username = "active-staff",
             Email = "staff@test.com",
             TenantId = tenantId,
             Tenant = tenant,
             IsActive = true,
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
-                    AdminId = adminId,
+                    UserId = userId,
                     RoleId = role.Id,
                     TenantId = tenantId,
                     IsActive = true,
@@ -789,12 +789,12 @@ public sealed class RbacScopeTenantMediaSecurityTests
             NearestDelegationBoundaryUtc = DateTime.UtcNow.AddMinutes(30),
         };
 
-        var securityService = new AdminSecurityService();
-        var model = securityService.ExtractTokenData(admin);
+        var securityService = new UserSecurityService();
+        var model = securityService.ExtractTokenData(user);
         model.Permissions.Should().Contain("bookings.view");
         model.Permissions.Should().NotContain("finance.manage");
 
-        // AdminPermissionCache must return empty permissions when tenant is suspended/inactive
+        // UserPermissionCache must return empty permissions when tenant is suspended/inactive
         var suspendedTenant = new Tenant
         {
             Id = Guid.NewGuid(),
@@ -803,7 +803,7 @@ public sealed class RbacScopeTenantMediaSecurityTests
             IsActive = false,
             IsSuspended = true,
         };
-        var suspendedAdmin = new Admin
+        var suspendedUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             Username = "susp",
@@ -813,23 +813,23 @@ public sealed class RbacScopeTenantMediaSecurityTests
             IsActive = true,
         };
 
-        var repoMock = Substitute.For<IAdminRepository>();
+        var repoMock = Substitute.For<IUserRepository>();
         repoMock
-            .GetWithRolesAsync(suspendedAdmin.Id, Arg.Any<CancellationToken>())
-            .Returns(suspendedAdmin);
+            .GetWithRolesAsync(suspendedUser.Id, Arg.Any<CancellationToken>())
+            .Returns(suspendedUser);
 
         var sp = new ServiceCollection()
             .AddScoped(_ => repoMock)
-            .AddScoped<IAdminSecurityService>(_ => securityService)
+            .AddScoped<IUserSecurityService>(_ => securityService)
             .BuildServiceProvider();
         var memCache = new MemoryCache(new MemoryCacheOptions());
-        var cache = new AdminPermissionCache(
+        var cache = new UserPermissionCache(
             memCache,
             sp,
-            NullLogger<AdminPermissionCache>.Instance
+            NullLogger<UserPermissionCache>.Instance
         );
 
-        var cachedPerms = await cache.GetPermissionsAsync(suspendedAdmin.Id);
+        var cachedPerms = await cache.GetPermissionsAsync(suspendedUser.Id);
         cachedPerms.Should().BeEmpty();
     }
 
@@ -839,17 +839,17 @@ public sealed class RbacScopeTenantMediaSecurityTests
         var tenantId = Guid.NewGuid();
         await using var db = CreateInMemoryIdentityDb();
 
-        var deletedAdmin = new Admin
+        var deletedUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
-            Username = "deleted-admin",
+            Username = "deleted-user",
             Email = "del@test.com",
             PasswordHash = "hash",
             TenantId = tenantId,
             IsDeleted = true,
             IsActive = true,
         };
-        var deletedUser = new CustomerAccount
+        var deletedCustomerAccount = new CustomerAccount
         {
             Id = Guid.NewGuid(),
             Username = "deleted-user",
@@ -859,16 +859,16 @@ public sealed class RbacScopeTenantMediaSecurityTests
             IsDeleted = true,
             IsActive = true,
         };
-        db.Admins.Add(deletedAdmin);
-        db.CustomerAccounts.Add(deletedUser);
+        db.Users.Add(deletedUser);
+        db.CustomerAccounts.Add(deletedCustomerAccount);
         await db.SaveChangesAsync();
 
-        var adminRepo = new AdminRepository(db, FakeCurrentUser.SystemProtectedAdmin());
-        var userRepo = new CustomerAccountRepository(db);
+        var userRepo = new UserRepository(db, FakeCurrentUser.SystemProtectedUser());
+        var customerAccountRepo = new CustomerAccountRepository(db);
 
-        (await adminRepo.GetWithRolesAsync(deletedAdmin.Id)).Should().BeNull();
-        (await userRepo.GetByIdIgnoreFiltersAsync(deletedUser.Id)).Should().BeNull();
-        (await userRepo.UsernameExistsAsync("deleted-user")).Should().BeFalse();
-        (await userRepo.EmailExistsAsync("deluser@test.com")).Should().BeFalse();
+        (await userRepo.GetWithRolesAsync(deletedUser.Id)).Should().BeNull();
+        (await customerAccountRepo.GetByIdIgnoreFiltersAsync(deletedCustomerAccount.Id)).Should().BeNull();
+        (await customerAccountRepo.UsernameExistsAsync("deleted-user")).Should().BeFalse();
+        (await customerAccountRepo.EmailExistsAsync("deluser@test.com")).Should().BeFalse();
     }
 }

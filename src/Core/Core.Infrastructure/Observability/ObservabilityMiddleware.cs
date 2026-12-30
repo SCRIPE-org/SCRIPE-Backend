@@ -135,7 +135,7 @@ public class ObservabilityMiddleware
 
         return controller switch
         {
-            "admins"
+            "users"
             or "auth"
             or "roles"
             or "tenants"

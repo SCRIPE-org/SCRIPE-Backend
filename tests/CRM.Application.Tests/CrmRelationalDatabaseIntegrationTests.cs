@@ -12,7 +12,6 @@ using CRM.Infrastructure.Persistence;
 using CRM.Infrastructure.Persistence.Repositories;
 using CRM.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using NSubstitute;
 using Xunit;
 
@@ -21,135 +20,19 @@ namespace CRM.Application.Tests;
 /// <summary>
 /// Real relational database integration tests for SCRIPE CRM (SCRIPE-733 / SCRIPE-746 / SCRIPE-748).
 /// Executes real EF Core migrations, persistence, tenant isolation, and concurrency checks
-/// against a dedicated disposable local relational PostgreSQL database (SCRIPE_CRM_DISPOSABLE_TEST).
+/// against an explicit disposable database configured through SCRIPE_CRM_POSTGRESQL_TEST.
 /// </summary>
 public class CrmRelationalDatabaseIntegrationTests
 {
-    private static string? _resolvedConnectionString;
-    private static bool? _isDatabaseAvailable;
-
-    private static string ResolveConnectionString()
-    {
-        if (!string.IsNullOrWhiteSpace(_resolvedConnectionString))
-            return _resolvedConnectionString;
-
-        var envConn = Environment.GetEnvironmentVariable("SCRIPE_CRM_POSTGRESQL_TEST")
-            ?? Environment.GetEnvironmentVariable("SCRIPE_TEST_DATABASE_CONNECTION_STRING")
-            ?? Environment.GetEnvironmentVariable("Database__ConnectionString");
-
-        if (!string.IsNullOrWhiteSpace(envConn))
-        {
-            _resolvedConnectionString = envConn;
-            return _resolvedConnectionString;
-        }
-
-        // Try candidate passwords on localhost:5432 against maintenance database
-        string[] candidates = ["1598741258", "postgres", "admin", "root"];
-        foreach (var pwd in candidates)
-        {
-            var testConn =
-                $"Host=localhost;Port=5432;Database=postgres;Username=postgres;Password={pwd};";
-            try
-            {
-                using var conn = new NpgsqlConnection(testConn);
-                conn.Open();
-                _resolvedConnectionString =
-                    $"Host=localhost;Port=5432;Database=SCRIPE_CRM_DISPOSABLE_TEST;Username=postgres;Password={pwd};";
-                return _resolvedConnectionString;
-            }
-            catch
-            {
-                // try next candidate
-            }
-        }
-
-        _resolvedConnectionString =
-            "Host=localhost;Port=5432;Database=SCRIPE_CRM_DISPOSABLE_TEST;Username=postgres;Password=1598741258;";
-        return _resolvedConnectionString;
-    }
-
-    private static void EnsureDatabaseExists(string connectionString)
-    {
-        try
-        {
-            var builder = new NpgsqlConnectionStringBuilder(connectionString);
-            var targetDb = builder.Database;
-            if (
-                string.IsNullOrWhiteSpace(targetDb)
-                || string.Equals(targetDb, "postgres", StringComparison.OrdinalIgnoreCase)
-            )
-                return;
-
-            builder.Database = "postgres";
-            using var conn = new NpgsqlConnection(builder.ConnectionString);
-            conn.Open();
-            using var checkCmd = conn.CreateCommand();
-            checkCmd.CommandText = $"SELECT 1 FROM pg_database WHERE datname = '{targetDb}'";
-            var exists = checkCmd.ExecuteScalar() != null;
-            if (!exists)
-            {
-                using var createCmd = conn.CreateCommand();
-                createCmd.CommandText = $"CREATE DATABASE \"{targetDb}\"";
-                createCmd.ExecuteNonQuery();
-            }
-        }
-        catch
-        {
-            // If postgres administrative db is unreachable or database already exists, proceed to EF Core
-        }
-    }
-
-    private static bool CheckDatabaseAvailability()
-    {
-        if (_isDatabaseAvailable.HasValue)
-            return _isDatabaseAvailable.Value;
-        try
-        {
-            var connStr = ResolveConnectionString();
-            EnsureDatabaseExists(connStr);
-            var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlCRMDbContext>();
-            optionsBuilder.UseNpgsql(connStr, o =>
-                o.MigrationsAssembly(typeof(PostgreSqlCRMDbContext).Assembly.GetName().Name)
-            );
-            var dbOptions = new DatabaseOptions
-            {
-                Provider = "PostgreSql",
-                ConnectionString = connStr,
-                Schema = "crm",
-            };
-            using var context = new PostgreSqlCRMDbContext(optionsBuilder.Options, dbOptions);
-            _isDatabaseAvailable = context.Database.CanConnect();
-            if (_isDatabaseAvailable.Value)
-            {
-                var pending = context.Database.GetPendingMigrations().ToList();
-                if (
-                    pending.Any(m =>
-                        m.Contains(
-                            "Add_Opportunity_Stage_Gate_Fields",
-                            StringComparison.OrdinalIgnoreCase
-                        )
-                    )
-                )
-                {
-                    context.Database.ExecuteSqlRaw(
-                        "DROP TABLE IF EXISTS crm.crm_sales_activities CASCADE;"
-                    );
-                }
-            }
-        }
-        catch
-        {
-            _isDatabaseAvailable = false;
-        }
-        return _isDatabaseAvailable.Value;
-    }
-
     private PostgreSqlCRMDbContext CreateContext(Guid? tenantId = null)
     {
-        var connStr = ResolveConnectionString();
+        var connStr = CrmPostgreSqlFactAttribute.VerifyExistingDatabase(
+            Environment.GetEnvironmentVariable(CrmPostgreSqlFactAttribute.ConnectionVariable)
+        );
         var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlCRMDbContext>();
-        optionsBuilder.UseNpgsql(connStr, o =>
-            o.MigrationsAssembly(typeof(PostgreSqlCRMDbContext).Assembly.GetName().Name)
+        optionsBuilder.UseNpgsql(
+            connStr,
+            o => o.MigrationsAssembly(typeof(PostgreSqlCRMDbContext).Assembly.GetName().Name)
         );
 
         var dbOptions = new DatabaseOptions
@@ -170,12 +53,9 @@ public class CrmRelationalDatabaseIntegrationTests
         return new PostgreSqlCRMDbContext(optionsBuilder.Options, dbOptions, currentUser);
     }
 
-    [Fact]
+    [CrmPostgreSqlFact]
     public async Task ApplyMigrations_AndSeedDefaultPipeline_ShouldSucceedOnRealRelationalDatabase()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = DevSeedConstants.AhlyTenantId;
 
         // Arrange & Act - Apply EF Core Migrations
@@ -210,12 +90,9 @@ public class CrmRelationalDatabaseIntegrationTests
         }
     }
 
-    [Fact]
+    [CrmPostgreSqlFact]
     public async Task RealDatabase_CreateLeadAndIdempotencyReceipt_ShouldPersistAtomically()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = Guid.NewGuid();
         var leadId = Guid.NewGuid();
         var receiptId = Guid.NewGuid();
@@ -271,12 +148,9 @@ public class CrmRelationalDatabaseIntegrationTests
         }
     }
 
-    [Fact]
+    [CrmPostgreSqlFact]
     public async Task RealDatabase_TenantIsolation_QueryFilter_ShouldHideOtherTenantsRecords()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
         var leadAId = Guid.NewGuid();
@@ -324,12 +198,9 @@ public class CrmRelationalDatabaseIntegrationTests
         }
     }
 
-    [Fact]
+    [CrmPostgreSqlFact]
     public async Task RealDatabase_IdempotencyStore_ShouldFilterExpiredReceipts()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = Guid.NewGuid();
         var keyHash = "key_" + Guid.NewGuid().ToString("N");
         var activeReceiptId = Guid.NewGuid();
@@ -386,18 +257,15 @@ public class CrmRelationalDatabaseIntegrationTests
         }
     }
 
-    [Fact]
-    public async Task RealDatabase_OpportunitiesAndPartyRefs_ShouldMigrateAndPersistAtomically()
+    [CrmPostgreSqlFact]
+    public async Task RealDatabase_OpportunitiesAndContactRefs_ShouldMigrateAndPersistAtomically()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = Guid.NewGuid();
         var leadId = Guid.NewGuid();
         var opportunityId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var historyId = Guid.NewGuid();
-        var accountPartyRefId = Guid.NewGuid();
+        var accountContactRefId = Guid.NewGuid();
 
         using (var context = CreateContext(tenantId))
         {
@@ -411,7 +279,7 @@ public class CrmRelationalDatabaseIntegrationTests
                 CompanyName = "Riyadh Sports Group",
                 Email = "partnerships@riyadhsports.example",
                 Status = LeadStatus.Converted,
-                OrganizationPartyId = partyId,
+                OrganizationContactId = canonicalContactId,
                 ConvertedOpportunityId = opportunityId,
                 RowVersion = Guid.NewGuid().ToByteArray(),
             };
@@ -422,7 +290,7 @@ public class CrmRelationalDatabaseIntegrationTests
                 TenantId = tenantId,
                 Title = "Riyadh Academy Expansion",
                 LeadId = leadId,
-                PartyId = partyId,
+                CanonicalContactId = canonicalContactId,
                 PipelineId = Guid.NewGuid(),
                 StageId = Guid.NewGuid(),
                 StageKey = "default.qualification",
@@ -452,12 +320,12 @@ public class CrmRelationalDatabaseIntegrationTests
                 OccurredAtUtc = DateTime.UtcNow,
             };
 
-            var accountRef = new CrmAccountPartyRef
+            var accountRef = new CrmAccountContactRef
             {
-                Id = accountPartyRefId,
+                Id = accountContactRefId,
                 TenantId = tenantId,
-                PartyId = partyId,
-                PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                CanonicalContactId = canonicalContactId,
+                ContactTypeSnapshot = ContactTypeSnapshot.Organization,
                 CommercialTierCode = "TIER_1",
                 PreferredCurrencyCode = "SAR",
                 OwnerUserId = opp.OwnerUserId,
@@ -467,7 +335,7 @@ public class CrmRelationalDatabaseIntegrationTests
             await context.Leads.AddAsync(lead);
             await context.Opportunities.AddAsync(opp);
             await context.OpportunityStageHistory.AddAsync(history);
-            await context.AccountPartyRefs.AddAsync(accountRef);
+            await context.AccountContactRefs.AddAsync(accountRef);
             await context.SaveChangesAsync();
         }
 
@@ -477,7 +345,7 @@ public class CrmRelationalDatabaseIntegrationTests
             var persistedLead = await readContext.Leads.FindAsync(leadId);
             persistedLead.Should().NotBeNull();
             persistedLead!.Status.Should().Be(LeadStatus.Converted);
-            persistedLead.OrganizationPartyId.Should().Be(partyId);
+            persistedLead.OrganizationContactId.Should().Be(canonicalContactId);
             persistedLead.ConvertedOpportunityId.Should().Be(opportunityId);
 
             var persistedOpp = await readContext.Opportunities.FindAsync(opportunityId);
@@ -493,23 +361,20 @@ public class CrmRelationalDatabaseIntegrationTests
             persistedHistories.Should().HaveCount(1);
             persistedHistories[0].ToStageKey.Should().Be("default.qualification");
 
-            var persistedRef = await readContext.AccountPartyRefs.FindAsync(accountPartyRefId);
+            var persistedRef = await readContext.AccountContactRefs.FindAsync(accountContactRefId);
             persistedRef.Should().NotBeNull();
-            persistedRef!.PartyId.Should().Be(partyId);
+            persistedRef!.CanonicalContactId.Should().Be(canonicalContactId);
             persistedRef.CommercialTierCode.Should().Be("TIER_1");
         }
     }
 
-    [Fact]
-    public async Task RealDatabase_CompleteLifecycle_LeadIntake_Qualify_LinkParty_ConvertToOpportunity_AndConcurrency()
+    [CrmPostgreSqlFact]
+    public async Task RealDatabase_CompleteLifecycle_LeadIntake_Qualify_LinkContact_ConvertToOpportunity_AndConcurrency()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = Guid.NewGuid();
         var leadId = Guid.NewGuid();
-        var orgPartyId = Guid.NewGuid();
-        var personPartyId = Guid.NewGuid();
+        var orgContactId = Guid.NewGuid();
+        var personContactId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
         var oppId = Guid.NewGuid();
         var initialRowVersion = Guid.NewGuid().ToByteArray();
@@ -553,7 +418,7 @@ public class CrmRelationalDatabaseIntegrationTests
             await context.SaveChangesAsync();
         }
 
-        // Step 3: Link Organization and Person Parties
+        // Step 3: Link Organization and Person Contacts
         byte[] linkedRowVersion;
         using (var context = CreateContext(tenantId))
         {
@@ -562,7 +427,7 @@ public class CrmRelationalDatabaseIntegrationTests
             lead!.Status.Should().Be(LeadStatus.Qualified);
             lead.QualificationDecision.Should().Be(QualificationDecision.Qualified);
 
-            lead.LinkParty(orgPartyId, personPartyId, accountId);
+            lead.LinkContact(orgContactId, personContactId, accountId);
             linkedRowVersion = Guid.NewGuid().ToByteArray();
             lead.RowVersion = linkedRowVersion;
 
@@ -574,11 +439,11 @@ public class CrmRelationalDatabaseIntegrationTests
         {
             var lead = await context.Leads.FindAsync(leadId);
             lead.Should().NotBeNull();
-            lead!.OrganizationPartyId.Should().Be(orgPartyId);
-            lead.PersonPartyId.Should().Be(personPartyId);
+            lead!.OrganizationContactId.Should().Be(orgContactId);
+            lead.PersonContactId.Should().Be(personContactId);
             lead.AccountId.Should().Be(accountId);
 
-            lead.Convert(oppId, accountId, personPartyId);
+            lead.Convert(oppId, accountId, personContactId);
             lead.RowVersion = Guid.NewGuid().ToByteArray();
 
             var opp = new CrmOpportunity
@@ -587,7 +452,7 @@ public class CrmRelationalDatabaseIntegrationTests
                 TenantId = tenantId,
                 Title = lead.Title ?? "Elite Academy Expansion Agreement",
                 LeadId = leadId,
-                PartyId = orgPartyId,
+                CanonicalContactId = orgContactId,
                 PipelineId = Guid.NewGuid(),
                 StageId = Guid.NewGuid(),
                 StageKey = "default.qualification",
@@ -629,8 +494,8 @@ public class CrmRelationalDatabaseIntegrationTests
             convertedLead.Should().NotBeNull();
             convertedLead!.Status.Should().Be(LeadStatus.Converted);
             convertedLead.QualificationDecision.Should().Be(QualificationDecision.Qualified);
-            convertedLead.OrganizationPartyId.Should().Be(orgPartyId);
-            convertedLead.PersonPartyId.Should().Be(personPartyId);
+            convertedLead.OrganizationContactId.Should().Be(orgContactId);
+            convertedLead.PersonContactId.Should().Be(personContactId);
             convertedLead.AccountId.Should().Be(accountId);
             convertedLead.ConvertedAccountId.Should().Be(accountId);
             convertedLead.ConvertedOpportunityId.Should().Be(oppId);
@@ -638,7 +503,7 @@ public class CrmRelationalDatabaseIntegrationTests
             var createdOpp = await readContext.Opportunities.FindAsync(oppId);
             createdOpp.Should().NotBeNull();
             createdOpp!.LeadId.Should().Be(leadId);
-            createdOpp.PartyId.Should().Be(orgPartyId);
+            createdOpp.CanonicalContactId.Should().Be(orgContactId);
             createdOpp.DealKind.Should().Be(DealKind.Expansion);
             createdOpp.StageKey.Should().Be("default.qualification");
             createdOpp.Status.Should().Be(OpportunityStatus.Open);
@@ -650,11 +515,11 @@ public class CrmRelationalDatabaseIntegrationTests
             histories[0].ToStageKey.Should().Be("default.qualification");
             histories[0].TransitionKind.Should().Be(OpportunityStageTransitionKind.Created);
 
-            // Step 6: Verify duplicate conversion attempt and post-conversion party linking fail on terminal state
+            // Step 6: Verify duplicate conversion attempt and post-conversion contact linking fail on terminal state
             var duplicateAction = () => convertedLead.Convert(Guid.NewGuid());
             duplicateAction.Should().Throw<InvalidOperationException>().WithMessage("*terminal*");
 
-            var terminalLinkAction = () => convertedLead.LinkParty(Guid.NewGuid(), null);
+            var terminalLinkAction = () => convertedLead.LinkContact(Guid.NewGuid(), null);
             terminalLinkAction
                 .Should()
                 .Throw<InvalidOperationException>()
@@ -677,16 +542,13 @@ public class CrmRelationalDatabaseIntegrationTests
         }
     }
 
-    [Fact]
-    public async Task RealDatabase_PartyOperationCorrelation_PartyRefs_AndRetryRecovery_ShouldPersistAtomically()
+    [CrmPostgreSqlFact]
+    public async Task RealDatabase_ContactOperationCorrelation_ContactRefs_AndRetryRecovery_ShouldPersistAtomically()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = Guid.NewGuid();
         var leadId = Guid.NewGuid();
-        var orgPartyId = Guid.NewGuid();
-        var personPartyId = Guid.NewGuid();
+        var orgContactId = Guid.NewGuid();
+        var personContactId = Guid.NewGuid();
         var accountRefId = Guid.NewGuid();
         var contactRefId = Guid.NewGuid();
         var initialRowVersion = Guid.NewGuid().ToByteArray();
@@ -724,40 +586,40 @@ public class CrmRelationalDatabaseIntegrationTests
             var lead = await contextAttempt1.Leads.FindAsync(leadId);
             lead.Should().NotBeNull();
 
-            // Link party in memory
-            lead!.LinkParty(orgPartyId, personPartyId, accountRefId);
+            // Link contact in memory
+            lead!.LinkContact(orgContactId, personContactId, accountRefId);
 
-            // Add party refs and correlation
-            var accountRef = new CrmAccountPartyRef
+            // Add contact refs and correlation
+            var accountRef = new CrmAccountContactRef
             {
                 Id = accountRefId,
                 TenantId = tenantId,
-                PartyId = orgPartyId,
-                PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                CanonicalContactId = orgContactId,
+                ContactTypeSnapshot = ContactTypeSnapshot.Organization,
                 OwnerUserId = Guid.NewGuid(),
             };
-            var contactRef = new CrmContactPartyRef
+            var contactRef = new CrmPersonContactRef
             {
                 Id = contactRefId,
                 TenantId = tenantId,
-                PersonPartyId = personPartyId,
+                PersonContactId = personContactId,
                 PrimaryAccountId = accountRefId,
                 OwnerUserId = Guid.NewGuid(),
             };
-            var correlation = new CrmPartyOperationCorrelation
+            var correlation = new CrmContactOperationCorrelation
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 CrmEntityType = "crm.lead",
                 CrmEntityId = leadId,
-                PartyId = orgPartyId,
-                CorrelationKind = "OrganizationPartyLink",
+                CanonicalContactId = orgContactId,
+                CorrelationKind = "OrganizationContactLink",
                 CorrelatedAtUtc = DateTime.UtcNow,
             };
 
-            await contextAttempt1.AccountPartyRefs.AddAsync(accountRef);
-            await contextAttempt1.ContactPartyRefs.AddAsync(contactRef);
-            await contextAttempt1.PartyCorrelations.AddAsync(correlation);
+            await contextAttempt1.AccountContactRefs.AddAsync(accountRef);
+            await contextAttempt1.PersonContactRefs.AddAsync(contactRef);
+            await contextAttempt1.ContactCorrelations.AddAsync(correlation);
             await contextAttempt1.SaveChangesAsync();
 
             // Simulate failure before committing transaction (transient crash / timeout)
@@ -769,20 +631,20 @@ public class CrmRelationalDatabaseIntegrationTests
         {
             var unlinkedLead = await verifyContext.Leads.FindAsync(leadId);
             unlinkedLead.Should().NotBeNull();
-            unlinkedLead!.OrganizationPartyId.Should().BeNull();
-            unlinkedLead.PersonPartyId.Should().BeNull();
+            unlinkedLead!.OrganizationContactId.Should().BeNull();
+            unlinkedLead.PersonContactId.Should().BeNull();
 
-            var anyAccountRef = await verifyContext.AccountPartyRefs.AnyAsync(a =>
+            var anyAccountRef = await verifyContext.AccountContactRefs.AnyAsync(a =>
                 a.Id == accountRefId
             );
             anyAccountRef.Should().BeFalse();
 
-            var anyContactRef = await verifyContext.ContactPartyRefs.AnyAsync(c =>
+            var anyContactRef = await verifyContext.PersonContactRefs.AnyAsync(c =>
                 c.Id == contactRefId
             );
             anyContactRef.Should().BeFalse();
 
-            var anyCorrelation = await verifyContext.PartyCorrelations.AnyAsync(c =>
+            var anyCorrelation = await verifyContext.ContactCorrelations.AnyAsync(c =>
                 c.CrmEntityId == leadId
             );
             anyCorrelation.Should().BeFalse();
@@ -793,53 +655,53 @@ public class CrmRelationalDatabaseIntegrationTests
             anyReceipt.Should().BeFalse();
         }
 
-        // Step 3: Attempt 2 (Retry recovery with same Idempotency-Key and recovered party IDs)
+        // Step 3: Attempt 2 (Retry recovery with same Idempotency-Key and recovered contact IDs)
         using (var contextAttempt2 = CreateContext(tenantId))
         {
             var lead = await contextAttempt2.Leads.FindAsync(leadId);
             lead.Should().NotBeNull();
 
-            // Apply party linking with the same party IDs
-            lead!.LinkParty(orgPartyId, personPartyId, accountRefId);
+            // Apply contact linking with the same contact IDs
+            lead!.LinkContact(orgContactId, personContactId, accountRefId);
             lead.RowVersion = Guid.NewGuid().ToByteArray();
 
-            var accountRef = new CrmAccountPartyRef
+            var accountRef = new CrmAccountContactRef
             {
                 Id = accountRefId,
                 TenantId = tenantId,
-                PartyId = orgPartyId,
-                PartyTypeSnapshot = PartyTypeSnapshot.Organization,
+                CanonicalContactId = orgContactId,
+                ContactTypeSnapshot = ContactTypeSnapshot.Organization,
                 OwnerUserId = Guid.NewGuid(),
             };
 
-            var contactRef = new CrmContactPartyRef
+            var contactRef = new CrmPersonContactRef
             {
                 Id = contactRefId,
                 TenantId = tenantId,
-                PersonPartyId = personPartyId,
+                PersonContactId = personContactId,
                 PrimaryAccountId = accountRefId,
                 OwnerUserId = Guid.NewGuid(),
             };
 
-            var orgCorrelation = new CrmPartyOperationCorrelation
+            var orgCorrelation = new CrmContactOperationCorrelation
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 CrmEntityType = "crm.lead",
                 CrmEntityId = leadId,
-                PartyId = orgPartyId,
-                CorrelationKind = "OrganizationPartyLink",
+                CanonicalContactId = orgContactId,
+                CorrelationKind = "OrganizationContactLink",
                 CorrelatedAtUtc = DateTime.UtcNow,
             };
 
-            var personCorrelation = new CrmPartyOperationCorrelation
+            var personCorrelation = new CrmContactOperationCorrelation
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 CrmEntityType = "crm.lead",
                 CrmEntityId = leadId,
-                PartyId = personPartyId,
-                CorrelationKind = "PersonPartyLink",
+                CanonicalContactId = personContactId,
+                CorrelationKind = "PersonContactLink",
                 CorrelatedAtUtc = DateTime.UtcNow,
             };
 
@@ -847,7 +709,7 @@ public class CrmRelationalDatabaseIntegrationTests
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
-                OperationKey = "crm.leads.link-party",
+                OperationKey = "crm.leads.link-contact",
                 IdempotencyKeyHash = idempotencyKeyHash,
                 PayloadHash = payloadHash,
                 TargetEntityId = leadId,
@@ -856,10 +718,10 @@ public class CrmRelationalDatabaseIntegrationTests
                 ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
             };
 
-            await contextAttempt2.AccountPartyRefs.AddAsync(accountRef);
-            await contextAttempt2.ContactPartyRefs.AddAsync(contactRef);
-            await contextAttempt2.PartyCorrelations.AddAsync(orgCorrelation);
-            await contextAttempt2.PartyCorrelations.AddAsync(personCorrelation);
+            await contextAttempt2.AccountContactRefs.AddAsync(accountRef);
+            await contextAttempt2.PersonContactRefs.AddAsync(contactRef);
+            await contextAttempt2.ContactCorrelations.AddAsync(orgCorrelation);
+            await contextAttempt2.ContactCorrelations.AddAsync(personCorrelation);
             await contextAttempt2.IdempotencyReceipts.AddAsync(receipt);
 
             await contextAttempt2.SaveChangesAsync();
@@ -870,47 +732,44 @@ public class CrmRelationalDatabaseIntegrationTests
         {
             var recoveredLead = await readContext.Leads.FindAsync(leadId);
             recoveredLead.Should().NotBeNull();
-            recoveredLead!.OrganizationPartyId.Should().Be(orgPartyId);
-            recoveredLead.PersonPartyId.Should().Be(personPartyId);
+            recoveredLead!.OrganizationContactId.Should().Be(orgContactId);
+            recoveredLead.PersonContactId.Should().Be(personContactId);
             recoveredLead.AccountId.Should().Be(accountRefId);
 
-            var persistedAccountRef = await readContext.AccountPartyRefs.FindAsync(accountRefId);
+            var persistedAccountRef = await readContext.AccountContactRefs.FindAsync(accountRefId);
             persistedAccountRef.Should().NotBeNull();
-            persistedAccountRef!.PartyId.Should().Be(orgPartyId);
-            persistedAccountRef.PartyTypeSnapshot.Should().Be(PartyTypeSnapshot.Organization);
+            persistedAccountRef!.CanonicalContactId.Should().Be(orgContactId);
+            persistedAccountRef.ContactTypeSnapshot.Should().Be(ContactTypeSnapshot.Organization);
 
-            var persistedContactRef = await readContext.ContactPartyRefs.FindAsync(contactRefId);
+            var persistedContactRef = await readContext.PersonContactRefs.FindAsync(contactRefId);
             persistedContactRef.Should().NotBeNull();
-            persistedContactRef!.PersonPartyId.Should().Be(personPartyId);
+            persistedContactRef!.PersonContactId.Should().Be(personContactId);
             persistedContactRef.PrimaryAccountId.Should().Be(accountRefId);
 
             var correlations = await readContext
-                .PartyCorrelations.Where(c => c.CrmEntityId == leadId)
+                .ContactCorrelations.Where(c => c.CrmEntityId == leadId)
                 .OrderBy(c => c.CorrelationKind)
                 .ToListAsync();
 
             correlations.Should().HaveCount(2);
-            correlations[0].CorrelationKind.Should().Be("OrganizationPartyLink");
-            correlations[0].PartyId.Should().Be(orgPartyId);
-            correlations[1].CorrelationKind.Should().Be("PersonPartyLink");
-            correlations[1].PartyId.Should().Be(personPartyId);
+            correlations[0].CorrelationKind.Should().Be("OrganizationContactLink");
+            correlations[0].CanonicalContactId.Should().Be(orgContactId);
+            correlations[1].CorrelationKind.Should().Be("PersonContactLink");
+            correlations[1].CanonicalContactId.Should().Be(personContactId);
 
             var persistedReceipt = await readContext.IdempotencyReceipts.FirstOrDefaultAsync(r =>
                 r.IdempotencyKeyHash == idempotencyKeyHash
             );
             persistedReceipt.Should().NotBeNull();
-            persistedReceipt!.OperationKey.Should().Be("crm.leads.link-party");
+            persistedReceipt!.OperationKey.Should().Be("crm.leads.link-contact");
             persistedReceipt.TargetEntityId.Should().Be(leadId);
             persistedReceipt.StatusCode.Should().Be(200);
         }
     }
 
-    [Fact]
-    public async Task RealDatabase_DefaultPipelineAdministration_GetUpdate_RowVersionConcurrency_AndReorderPartyProtection()
+    [CrmPostgreSqlFact]
+    public async Task RealDatabase_DefaultPipelineManagement_GetUpdate_RowVersionConcurrency_AndReorderContactProtection()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = Guid.NewGuid();
         var userId = Guid.NewGuid();
 
@@ -956,7 +815,7 @@ public class CrmRelationalDatabaseIntegrationTests
             initialPipelineDto.Stages.Should().HaveCount(7);
             initialPipelineDto.Stages[0].StageKey.Should().Be("default.discovery");
             initialPipelineDto.Stages[3].StageKey.Should().Be("default.proposal");
-            initialPipelineDto.Stages[3].RequiresVerifiedParty.Should().BeTrue();
+            initialPipelineDto.Stages[3].RequiresVerifiedContact.Should().BeTrue();
         }
 
         // 3. Update pipeline stage labels and probability
@@ -1040,8 +899,8 @@ public class CrmRelationalDatabaseIntegrationTests
             conflictResult.Error.Code.Should().Be("CRM_CONCURRENCY_CONFLICT");
         }
 
-        // 5. Test Reorder Party Protection (C1-B2):
-        // Create an open opportunity without a verified party on stage "default.discovery"
+        // 5. Test Reorder Contact Protection (C1-B2):
+        // Create an open opportunity without a verified contact on stage "default.discovery"
         var unlinkedOppId = Guid.NewGuid();
         using (var context = CreateContext(tenantId))
         {
@@ -1050,7 +909,7 @@ public class CrmRelationalDatabaseIntegrationTests
                 Id = unlinkedOppId,
                 TenantId = tenantId,
                 Title = "Unlinked Enterprise Prospect",
-                PartyId = null, // UNLINKED
+                CanonicalContactId = null, // UNLINKED
                 PipelineId = Guid.NewGuid(),
                 StageId = Guid.NewGuid(),
                 StageKey = "default.discovery",
@@ -1067,7 +926,7 @@ public class CrmRelationalDatabaseIntegrationTests
         }
 
         // Attempt to reorder: move discovery (where unlinked opp sits) to SortOrder 4,
-        // while Proposal is SortOrder 2 and Qualification is 1 -> Reorder Party Protection MUST trigger!
+        // while Proposal is SortOrder 2 and Qualification is 1 -> Reorder Contact Protection MUST trigger!
         var reorderedStages = updatedStages
             .Select(s =>
             {
@@ -1123,15 +982,15 @@ public class CrmRelationalDatabaseIntegrationTests
 
             var reorderResult = await commandHandler.Handle(reorderCommand, CancellationToken.None);
             reorderResult.IsSuccess.Should().BeFalse();
-            reorderResult.Error.Code.Should().Be("CRM_OPPORTUNITY_PARTY_REQUIRED_ON_REORDER");
+            reorderResult.Error.Code.Should().Be("CRM_OPPORTUNITY_CONTACT_REQUIRED_ON_REORDER");
         }
 
-        // Now link a party to the opportunity in the database
+        // Now link a contact to the opportunity in the database
         using (var context = CreateContext(tenantId))
         {
             var opp = await context.Opportunities.FindAsync(unlinkedOppId);
             opp.Should().NotBeNull();
-            opp!.PartyId = Guid.NewGuid();
+            opp!.CanonicalContactId = Guid.NewGuid();
             await context.SaveChangesAsync();
         }
 
@@ -1169,8 +1028,8 @@ public class CrmRelationalDatabaseIntegrationTests
             new("default.qualification", 1, "Qualification (Stage 1)", null, 20, null),
             new("default.discovery", 2, "Discovery (Stage 2)", null, 10, null),
             new("default.solution_fit", 3, "Solution Fit", null, 40, null),
-            new("default.proposal", 4, "Proposal", null, 60, new[] { "partyId" }),
-            new("default.negotiation", 5, "Negotiation", null, 80, new[] { "partyId" }),
+            new("default.proposal", 4, "Proposal", null, 60, new[] { "canonicalContactId" }),
+            new("default.negotiation", 5, "Negotiation", null, 80, new[] { "canonicalContactId" }),
         };
 
         var swapCommand = new UpdateDefaultPipelineCommand(
@@ -1197,15 +1056,15 @@ public class CrmRelationalDatabaseIntegrationTests
             swapResult.IsSuccess.Should().BeTrue();
             swapResult.Value.Stages[0].StageKey.Should().Be("default.qualification");
             swapResult.Value.Stages[0].SortOrder.Should().Be(1);
-            swapResult.Value.Stages[0].RequiresVerifiedParty.Should().BeFalse();
+            swapResult.Value.Stages[0].RequiresVerifiedContact.Should().BeFalse();
 
             swapResult.Value.Stages[1].StageKey.Should().Be("default.discovery");
             swapResult.Value.Stages[1].SortOrder.Should().Be(2);
-            swapResult.Value.Stages[1].RequiresVerifiedParty.Should().BeFalse();
+            swapResult.Value.Stages[1].RequiresVerifiedContact.Should().BeFalse();
 
             swapResult.Value.Stages[3].StageKey.Should().Be("default.proposal");
             swapResult.Value.Stages[3].SortOrder.Should().Be(4);
-            swapResult.Value.Stages[3].RequiresVerifiedParty.Should().BeTrue();
+            swapResult.Value.Stages[3].RequiresVerifiedContact.Should().BeTrue();
         }
 
         // 7. Verify the resulting ordering through a completely separate, fresh DbContext:
@@ -1239,15 +1098,12 @@ public class CrmRelationalDatabaseIntegrationTests
         }
     }
 
-    [Fact]
+    [CrmPostgreSqlFact]
     public async Task RealDatabase_SalesActivities_And_FollowUpLinkage_ShouldPersistAtomically()
     {
-        if (!CheckDatabaseAvailability())
-            return;
-
         var tenantId = Guid.NewGuid();
         var accountId = Guid.NewGuid();
-        var partyId = Guid.NewGuid();
+        var canonicalContactId = Guid.NewGuid();
         var callActivityId = Guid.NewGuid();
         var followUpActivityId = Guid.NewGuid();
         var workItemRefId = Guid.NewGuid();
@@ -1256,11 +1112,11 @@ public class CrmRelationalDatabaseIntegrationTests
         {
             await context.Database.MigrateAsync();
 
-            var account = new CrmAccountPartyRef
+            var account = new CrmAccountContactRef
             {
                 Id = accountId,
                 TenantId = tenantId,
-                PartyId = partyId,
+                CanonicalContactId = canonicalContactId,
                 CommercialTierCode = "Enterprise",
                 PreferredCurrencyCode = "EGP",
                 OwnerUserId = Guid.NewGuid(),
@@ -1273,7 +1129,7 @@ public class CrmRelationalDatabaseIntegrationTests
                 Id = callActivityId,
                 TenantId = tenantId,
                 AccountId = accountId,
-                PartyId = partyId,
+                CanonicalContactId = canonicalContactId,
                 ActivityKind = SalesActivityKind.CallLog,
                 Summary = "Quarterly sponsorship alignment call",
                 BodyText = "Confirmed renewal milestones and media deliverables.",
@@ -1289,7 +1145,7 @@ public class CrmRelationalDatabaseIntegrationTests
                 Id = followUpActivityId,
                 TenantId = tenantId,
                 AccountId = accountId,
-                PartyId = partyId,
+                CanonicalContactId = canonicalContactId,
                 ActivityKind = SalesActivityKind.FollowUpLinked,
                 Summary = "Follow-up scheduled: Send updated sponsorship schedule",
                 BodyText = "Include 2026 broadcast visibility annex.",
@@ -1301,7 +1157,7 @@ public class CrmRelationalDatabaseIntegrationTests
                 IsActive = true,
             };
 
-            await context.AccountPartyRefs.AddAsync(account);
+            await context.AccountContactRefs.AddAsync(account);
             await context.SalesActivities.AddRangeAsync(callActivity, followUpActivity);
             await context.SaveChangesAsync();
         }

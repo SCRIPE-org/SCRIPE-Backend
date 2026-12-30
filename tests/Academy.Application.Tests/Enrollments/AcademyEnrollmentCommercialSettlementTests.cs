@@ -28,7 +28,7 @@ public sealed class AcademyEnrollmentCommercialSettlementTests
     private readonly Guid _tenantId = Guid.Parse("aaaaaaaa-1111-1111-1111-111111111111");
     private readonly Guid _branchId = Guid.Parse("bbbbbbbb-2222-2222-2222-222222222222");
     private readonly Guid _athleteId = Guid.NewGuid();
-    private readonly Guid _athletePartyId = Guid.NewGuid();
+    private readonly Guid _athleteContactId = Guid.NewGuid();
     private readonly Guid _offeringId = Guid.NewGuid();
     private readonly Guid _programId = Guid.NewGuid();
     private readonly Guid _sportId = Guid.NewGuid();
@@ -112,6 +112,59 @@ public sealed class AcademyEnrollmentCommercialSettlementTests
     }
 
     [Fact]
+    public async Task CreateEnrollment_WithoutCatalogPricing_MissingPriceOrInvalidCurrency_FailsValidationWithoutFabricatingZeroOrSar()
+    {
+        var handler = CreateEnrollmentHandler(
+            pricingContract: null,
+            capabilityResolver: new StubCapabilityResolver(
+                new CommercialCapabilities(
+                    _tenantId,
+                    CatalogPricingDeployed: false,
+                    CatalogPricingEnabled: false,
+                    FinanceDeployed: false,
+                    FinanceEnabled: false,
+                    VenueDeployed: false,
+                    VenueEnabled: false,
+                    SportsCoreDeployed: true,
+                    SportsCoreEnabled: true
+                )
+            ),
+            onAdded: _ => { },
+            out _,
+            out _,
+            out _,
+            out _,
+            out _
+        );
+
+        var missingPriceResult = await handler.Handle(
+            new CreateGovernedEnrollmentCommand(
+                _athleteId,
+                _offeringId,
+                PriceAmount: null,
+                PriceCurrency: "EGP",
+                SettlementMode: CommercialSettlementMode.ExternalSettlement
+            ),
+            CancellationToken.None
+        );
+        missingPriceResult.IsFailure.Should().BeTrue();
+        missingPriceResult.Error.Code.Should().Be(ErrorCodes.Required);
+
+        var missingCurrencyResult = await handler.Handle(
+            new CreateGovernedEnrollmentCommand(
+                _athleteId,
+                _offeringId,
+                PriceAmount: 300m,
+                PriceCurrency: "",
+                SettlementMode: CommercialSettlementMode.ExternalSettlement
+            ),
+            CancellationToken.None
+        );
+        missingCurrencyResult.IsFailure.Should().BeTrue();
+        missingCurrencyResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
+    }
+
+    [Fact]
     public async Task CreateEnrollment_CatalogPricingAndBillingBypassGuards_EnforceAuthority()
     {
         var pricingMock = Substitute.For<ICatalogPricingContract>();
@@ -130,7 +183,7 @@ public sealed class AcademyEnrollmentCommercialSettlementTests
                     new CatalogQuoteValidationDto(
                         Guid.NewGuid(),
                         _offeringId,
-                        _athletePartyId,
+                        _athleteContactId,
                         250m,
                         "SAR",
                         DateTime.UtcNow.AddDays(5),
@@ -499,8 +552,8 @@ public sealed class AcademyEnrollmentCommercialSettlementTests
             .CreateEnrollmentInvoiceAsync(
                 _tenantId,
                 nativeEnrollment.Id,
-                _athletePartyId,
-                _athletePartyId,
+                _athleteContactId,
+                _athleteContactId,
                 750m,
                 "SAR",
                 Arg.Any<string>(),
@@ -515,8 +568,8 @@ public sealed class AcademyEnrollmentCommercialSettlementTests
                         "Issued",
                         750m,
                         "SAR",
-                        _athletePartyId,
-                        _athletePartyId,
+                        _athleteContactId,
+                        _athleteContactId,
                         $"academy-enrollment:{nativeEnrollment.Id:N}",
                         DateTime.UtcNow
                     )
@@ -547,8 +600,8 @@ public sealed class AcademyEnrollmentCommercialSettlementTests
             .CreateEnrollmentInvoiceAsync(
                 _tenantId,
                 nativeEnrollment.Id,
-                _athletePartyId,
-                _athletePartyId,
+                _athleteContactId,
+                _athleteContactId,
                 750m,
                 "SAR",
                 Arg.Any<string>(),
@@ -819,7 +872,7 @@ public sealed class AcademyEnrollmentCommercialSettlementTests
         user.Id.Returns(_actorId);
         user.TenantId.Returns(_tenantId);
         user.IsAuthenticated.Returns(true);
-        user.IsAdmin.Returns(true);
+        user.IsOperationalUser.Returns(true);
         user.CanAccessTenant(_tenantId).Returns(true);
         user.PermissionScopes.Returns(new Dictionary<string, string>());
         user.HasPermission("academy-enrollments.create").Returns(true);
@@ -835,7 +888,7 @@ public sealed class AcademyEnrollmentCommercialSettlementTests
         {
             Id = _athleteId,
             TenantId = _tenantId,
-            PartyId = _athletePartyId,
+            ContactId = _athleteContactId,
             AthleteProfileId = Guid.NewGuid(),
             FirstNameEn = "Omar",
             LastNameEn = "Fathy",

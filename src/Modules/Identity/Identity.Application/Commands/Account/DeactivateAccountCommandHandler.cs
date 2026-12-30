@@ -21,7 +21,7 @@ public sealed class DeactivateAccountCommandHandler
     : IRequestHandler<DeactivateAccountCommand, Result>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ISovereignAccountRepository _sovereignRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
@@ -40,7 +40,7 @@ public sealed class DeactivateAccountCommandHandler
     /// </summary>
     public DeactivateAccountCommandHandler(
         ICurrentUser currentUser,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         ISovereignAccountRepository sovereignRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IIdentityUnitOfWork unitOfWork,
@@ -56,7 +56,7 @@ public sealed class DeactivateAccountCommandHandler
     )
     {
         _currentUser = currentUser;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _sovereignRepository = sovereignRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _unitOfWork = unitOfWork;
@@ -72,7 +72,7 @@ public sealed class DeactivateAccountCommandHandler
     }
 
     /// <summary>
-    /// Validates principal ownership guardrails, marks the admin unavailable for operations,
+    /// Validates principal ownership guardrails, marks the user unavailable for operations,
     /// and revokes all active tokens and SignalR subscriptions atomically.
     /// </summary>
     public async Task<Result> Handle(DeactivateAccountCommand request, CancellationToken ct)
@@ -80,29 +80,30 @@ public sealed class DeactivateAccountCommandHandler
         if (_currentUser.Id is not Guid callerId || callerId == Guid.Empty)
             return Error.Unauthorized(ErrorCodes.Unauthorized, _l["auth.notAuthenticated"]);
 
-        if (request.AdminId != callerId)
+        if (request.UserId != callerId)
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Cannot deactivate another administrator account."
+                "Cannot deactivate another operator account."
             );
 
-        var adminWithRoles = await _adminRepository.GetWithRolesAsync(callerId, ct);
-        var trackedAdmin = await _adminRepository.GetByIdAsync(callerId, ct) ?? adminWithRoles;
-        if (trackedAdmin is null || trackedAdmin.IsDeleted)
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        var userWithRoles = await _userRepository.GetWithRolesAsync(callerId, ct);
+        var trackedUser = await _userRepository.GetByIdAsync(callerId, ct) ?? userWithRoles;
+        if (trackedUser is null || trackedUser.IsDeleted)
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
 
-        var roleGraphAdmin = adminWithRoles ?? trackedAdmin;
+        var roleGraphUser = userWithRoles ?? trackedUser;
         var principalContext = await new AccountPrincipalContextResolver(
             _sovereignRepository,
             _idEncryption,
             _currentUser
-        ).ResolveAsync(roleGraphAdmin, ct);
+        ).ResolveAsync(roleGraphUser, ct);
 
         var memberships = await _sovereignRepository.GetClubMembershipsAsync(callerId, ct) ?? [];
 
         if (
             principalContext.IsSolePrimaryOwner
-            || principalContext.HasStandingRootAuthority
+            || AccountPrincipalContextResolver.RequiresPlatformOwnerProtection(roleGraphUser)
+            || AccountPrincipalContextResolver.RequiresPlatformOwnerProtection(trackedUser)
             || memberships.Any(static m => m.IsPrimary)
         )
         {
@@ -112,22 +113,22 @@ public sealed class DeactivateAccountCommandHandler
             );
         }
 
-        trackedAdmin.IsAvailableForOperations = false;
-        trackedAdmin.AdvanceRowVersion();
+        trackedUser.IsAvailableForOperations = false;
+        trackedUser.AdvanceRowVersion();
 
-        await _refreshTokenRepository.RevokeAllForAdminAsync(
+        await _refreshTokenRepository.RevokeAllForUserAsync(
             callerId,
             "Account deactivated and all active sessions revoked",
             ct
         );
         await _unitOfWork.SaveChangesAsync(ct);
 
-        PrincipalResponseCacheHelper.InvalidateAdmin(_cache, callerId);
+        PrincipalResponseCacheHelper.InvalidateUser(_cache, callerId);
 
         if (_revocationCache is not null)
             await _revocationCache.MarkRevokedAsync(callerId, ct);
 
-        _auditHubSubscriptions?.RequestAdminRevocation(callerId);
+        _auditHubSubscriptions?.RequestUserRevocation(callerId);
 
         if (_sudoService is not null)
             await _sudoService.LockAsync(callerId, ct);
@@ -137,7 +138,7 @@ public sealed class DeactivateAccountCommandHandler
             JsonSerializer.Serialize(
                 new
                 {
-                    AdminId = callerId,
+                    UserId = callerId,
                     Action = "AccountDeactivated",
                     RevokedSessions = true,
                     RevokedTimestampUtc = DateTime.UtcNow,
@@ -152,11 +153,11 @@ public sealed class DeactivateAccountCommandHandler
             {
                 await _notificationService.SendAsync(
                     "Account Deactivated & Sessions Revoked",
-                    "Your administrator account was marked unavailable for operations and all active sessions were revoked.",
+                    "Your operator account was marked unavailable for operations and all active sessions were revoked.",
                     NotificationType.Warning,
                     NotificationTarget.User,
                     userId: callerId,
-                    tenantId: trackedAdmin.TenantId,
+                    tenantId: trackedUser.TenantId,
                     category: NotificationCategory.Security,
                     actionUrl: "/account/dossier",
                     ct: ct
@@ -166,7 +167,7 @@ public sealed class DeactivateAccountCommandHandler
             {
                 _logger?.LogWarning(
                     ex,
-                    "Post-commit account deactivation notification failed for admin {AdminId}.",
+                    "Post-commit account deactivation notification failed for user {UserId}.",
                     callerId
                 );
             }

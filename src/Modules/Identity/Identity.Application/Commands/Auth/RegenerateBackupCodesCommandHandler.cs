@@ -17,7 +17,7 @@ namespace Identity.Application.Commands.Auth;
 public sealed class RegenerateBackupCodesCommandHandler
     : IRequestHandler<RegenerateBackupCodesCommand, Result<IReadOnlyList<string>>>
 {
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly ITfaService _tfaService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
@@ -31,7 +31,7 @@ public sealed class RegenerateBackupCodesCommandHandler
     /// Initializes a new instance of the <see cref="RegenerateBackupCodesCommandHandler"/> class.
     /// </summary>
     public RegenerateBackupCodesCommandHandler(
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
@@ -42,7 +42,7 @@ public sealed class RegenerateBackupCodesCommandHandler
         ISecurityPolicyService? securityPolicyService = null
     )
     {
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _tfaService = tfaService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
@@ -72,47 +72,47 @@ public sealed class RegenerateBackupCodesCommandHandler
         if (
             _currentUser?.Id is { } callerId
             && callerId != Guid.Empty
-            && callerId != request.AdminId
+            && callerId != request.UserId
         )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
-            "admin",
-            request.AdminId,
+            "user",
+            request.UserId,
             _distributedLock,
             ct
         );
 
-        var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
-            ?? await _adminRepository.GetByIdAsync(request.AdminId, ct);
-        if (admin == null)
+        var user = await _userRepository.GetByIdTrackedIgnoreFiltersAsync(request.UserId, ct)
+            ?? await _userRepository.GetByIdAsync(request.UserId, ct);
+        if (user == null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
-        if (admin.IsDeleted || !admin.IsActive)
+        if (user.IsDeleted || !user.IsActive)
         {
             return Error.Forbidden(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
-        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
             );
         }
 
-        if (!admin.IsTwoFactorEnabled || string.IsNullOrEmpty(admin.TwoFactorSecret))
+        if (!user.IsTwoFactorEnabled || string.IsNullOrEmpty(user.TwoFactorSecret))
         {
             return Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"]);
         }
 
         // Verify identity with current 2FA code, monotonic time-step replay guard, and lockout tracking
-        var totpStatus = await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(
-            admin,
+        var totpStatus = await TotpVerificationGuard.VerifyAndTrackUserTotpAsync(
+            user,
             request.TwoFactorCode,
             _tfaService,
             _distributedCache,
@@ -128,9 +128,9 @@ public sealed class RegenerateBackupCodesCommandHandler
 
         if (totpStatus != TotpVerificationStatus.Valid)
         {
-            await AccountLockoutRecordingHelper.RecordAdminFailureAsync(
-                admin,
-                admin.TenantId,
+            await AccountLockoutRecordingHelper.RecordUserFailureAsync(
+                user,
+                user.TenantId,
                 "Invalid TOTP code during backup code regeneration",
                 _securityPolicyService,
                 _unitOfWork,
@@ -140,21 +140,21 @@ public sealed class RegenerateBackupCodesCommandHandler
             return Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
         }
 
-        admin.ResetFailedAttempts();
+        user.ResetFailedAttempts();
 
         // Generate new backup codes using the exact same BackupCodes/SHA-256 format Verify2FA checks
         var backupCodes = _tfaService.GenerateBackupCodes(10);
         var hashedCodes = backupCodes.Select(_tfaService.HashBackupCode).ToList();
 
-        admin.BackupCodesJson = BackupCodes.Create(hashedCodes).Serialize();
-        admin.AdvanceRowVersion();
-        _adminRepository.Update(admin);
+        user.BackupCodesJson = BackupCodes.Create(hashedCodes).Serialize();
+        user.AdvanceRowVersion();
+        _userRepository.Update(user);
         await _unitOfWork.SaveChangesAsync(ct);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.BackupCodesRegenerated,
             System.Text.Json.JsonSerializer.Serialize(
-                new { AdminId = request.AdminId, CodesGenerated = backupCodes.Count }
+                new { UserId = request.UserId, CodesGenerated = backupCodes.Count }
             ),
             ct
         );

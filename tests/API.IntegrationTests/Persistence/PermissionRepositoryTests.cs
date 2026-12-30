@@ -28,7 +28,7 @@ public sealed class PermissionRepositoryTests : BaseIntegrationTest
 
             context.Permissions.AddRange(
                 CreatePermission(permissionAId, "roles", "update"),
-                CreatePermission(permissionBId, "admins", "view"),
+                CreatePermission(permissionBId, "users", "view"),
                 deletedPermission
             );
 

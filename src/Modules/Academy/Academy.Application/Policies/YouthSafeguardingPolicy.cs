@@ -22,12 +22,12 @@ public sealed record YouthSafeguardingContext(
 /// is stripped fail-closed unless the caller possesses explicit, purpose-bound authority.
 ///
 /// Invariants:
-/// 1. Deny sensitive-field exposure by default even for general Admin/Director/Tenant Admin.
-/// 2. NationalId requires explicit compliance/identity PII authority; never exposed to coaches/general admin.
+/// 1. Deny sensitive-field exposure by default even for general User/Director/Tenant User.
+/// 2. NationalId requires explicit compliance/identity PII authority; never exposed to coaches/general user.
 /// 3. Medical notes/alerts are exposed to safeguarding officers AND to assigned delivery coaches during
 ///    active sessions for child physical safety.
 /// 4. Guardian private phone requires safeguarding or enrollment management authority, or assigned coach emergency care.
-/// 5. System protected admin does NOT receive minor PII without an audited platform override contract.
+/// 5. System protected user does NOT receive minor PII without an audited platform override contract.
 /// 6. Cross-tenant callers receive null/fail-closed projection.
 /// </summary>
 public static class YouthSafeguardingPolicy
@@ -98,7 +98,7 @@ public static class YouthSafeguardingPolicy
             && context.TargetTenantId != Guid.Empty
             && context.User.CanAccessTenant(context.TargetTenantId)
             && context.HasAuditedPlatformOverride
-            && context.User.IsSystemProtectedAdmin
+            && context.User.IsSystemProtectedUser
         )
         {
             await auditService.LogSecurityEventAsync(
@@ -183,7 +183,7 @@ public static class YouthSafeguardingPolicy
 
             if (
                 context.User.RestrictedFields.TryGetValue(
-                    "party-people",
+                    "person-profiles",
                     out var peopleRestrictions
                 )
                 && peopleRestrictions != null
@@ -254,7 +254,7 @@ public static class YouthSafeguardingPolicy
         if (
             overrideAuditVerified
             && context.HasAuditedPlatformOverride
-            && context.User.IsSystemProtectedAdmin
+            && context.User.IsSystemProtectedUser
         )
         {
             return ToUnredactedView(athlete);

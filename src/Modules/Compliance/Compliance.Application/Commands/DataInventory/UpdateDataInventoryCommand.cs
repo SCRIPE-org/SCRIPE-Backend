@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
@@ -17,24 +18,22 @@ public sealed record UpdateDataInventoryCommand(
     string FieldName,
     string Category,
     string? Description,
-    bool IsErasable,
-    bool IsExportable,
+    [property: DeferRestrictedWriteCheckToHandler] bool? IsErasable,
+    [property: DeferRestrictedWriteCheckToHandler] bool? IsExportable,
     string LegalBasis
 ) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
+    // Keep complete updates compatible with receipts written before omission was tracked.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DescriptionOmitted { get; init; }
+
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["DataInventory:"];
     public string RequiredFeatureName => "Compliance.Enabled";
 
-    /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "compliancedatainventory" key
-    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from
-    /// <c>ComplianceDataInventoryController</c>. Known limitation: <see cref="Description"/> is
-    /// unconditionally assigned by the handler (no <c>!= null</c> guard), so omitting it clears
-    /// it rather than leaving it untouched -- same accepted trade-off already shipped on
-    /// <c>UpdateAdminCommandHandler</c> and Waves 1-2.
-    /// </summary>
-    public string RestrictableResource => "compliancedatainventory";
+    /// <inheritdoc />
+    public string RestrictableResource => "compliance_data_inventory";
 }

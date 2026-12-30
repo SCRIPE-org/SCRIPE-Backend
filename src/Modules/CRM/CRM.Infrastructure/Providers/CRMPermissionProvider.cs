@@ -21,16 +21,16 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
     [
         "CRM_SALES_REP",
         "CRM_SALES_MANAGER",
-        "CRM_SALES_OPS_ADMIN",
+        "CRM_SALES_OPS_USER",
         "CRM_MANAGER",
     ];
-    private static readonly string[] ManagerAndAdminRoles =
+    private static readonly string[] ManagerAndUserRoles =
     [
         "CRM_SALES_MANAGER",
-        "CRM_SALES_OPS_ADMIN",
+        "CRM_SALES_OPS_USER",
         "CRM_MANAGER",
     ];
-    private static readonly string[] AdminOnlyRole = ["CRM_SALES_OPS_ADMIN"];
+    private static readonly string[] OperationalUserOnlyRole = ["CRM_SALES_OPS_USER"];
     private static readonly string[] PlatformCommercialOpsRole = ["PLATFORM_COMMERCIAL_OPS"];
 
     private static readonly string[] LeadSupportedRecordScopes =
@@ -203,7 +203,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Action: "create",
                 NameEn: "Create Contact",
                 NameAr: "إنشاء جهة اتصال",
-                DescriptionEn: "Create new CRM contact records linked to parties",
+                DescriptionEn: "Create new CRM contact records linked to contacts",
                 DescriptionAr: "إنشاء جهة اتصال تجارية جديدة",
                 Category: "CRM Contacts",
                 RequiredModule: "CRM",
@@ -285,7 +285,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Opportunities",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: ManagerAndAdminRoles,
+                DefaultRoles: ManagerAndUserRoles,
                 SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
             new(
@@ -298,7 +298,7 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 Category: "CRM Opportunities",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: ManagerAndAdminRoles,
+                DefaultRoles: ManagerAndUserRoles,
                 SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
             // === 17: crm.records (HTTP Route/Action) ===
@@ -309,10 +309,10 @@ public sealed partial class CRMPermissionProvider : IModulePermissionProvider
                 NameAr: "تعيين ملكية السجلات",
                 DescriptionEn: "Reassign record ownership or team assignment",
                 DescriptionAr: "إعادة تعيين مالك السجل أو فريقه",
-                Category: "CRM Administration",
+                Category: "CRM Management",
                 RequiredModule: "CRM",
                 RequiredFeature: "CRM.Enabled",
-                DefaultRoles: ManagerAndAdminRoles,
+                DefaultRoles: ManagerAndUserRoles,
                 SupportedRecordScopes: OpportunitySupportedRecordScopes
             ),
         ];

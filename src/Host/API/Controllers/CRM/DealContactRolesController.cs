@@ -59,7 +59,7 @@ public class DealContactRolesController : ControllerBase
     {
         var command = new AddDealContactRoleCommand(
             OpportunityId: id,
-            ContactPartyId: request.ContactPartyId,
+            CanonicalContactId: request.CanonicalContactId,
             StakeholderRole: request.StakeholderRole,
             IsPrimary: request.IsPrimary,
             Notes: request.Notes

@@ -6,10 +6,10 @@ using Identity.Domain.Enums;
 namespace Identity.Application.Commands.IdentityContext;
 
 /// <summary>
-/// Grants an audited tenant-bound operational or tenant-context scope to an administrator.
+/// Grants an audited tenant-bound operational or tenant-context scope to an operator.
 /// </summary>
 public sealed record GrantOperationalScopeCommand(
-    string AdminId,
+    string UserId,
     OperationalScopeTargetKind TargetKind,
     string TargetId,
     string? Reason,
@@ -21,5 +21,5 @@ public sealed record GrantOperationalScopeCommand(
 
     /// <summary>Gets the cache key prefixes invalidated when an operational scope is granted.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["OperationalScopes:", "Admin:", "AuthorizedNavigation:"];
+        ["OperationalScopes:", "User:", "AuthorizedNavigation:"];
 }

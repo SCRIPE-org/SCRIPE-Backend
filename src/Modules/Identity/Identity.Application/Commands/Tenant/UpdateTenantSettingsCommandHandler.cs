@@ -149,7 +149,7 @@ public sealed partial class UpdateTenantSettingsCommandHandler
             isSelfOrMembershipEdit
             && TenantSettingsSelfEditGuard.ChangesPlatformOwnedFields(
                 tenant.Settings,
-                request.MaxAdmins,
+                request.MaxUsers,
                 request.MaxRoles,
                 request.MaxSubTenants,
                 request.AuditEnabled,
@@ -159,17 +159,17 @@ public sealed partial class UpdateTenantSettingsCommandHandler
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Quota and audit settings can only be changed by a platform administrator or a parent tenant."
+                "Quota and audit settings can only be changed by a platform operator or a parent tenant."
             );
         }
 
         // Create or update settings
-        var settings = tenant.Settings
-            ?? new Identity.Domain.Entities.TenantSettings { TenantId = tenantId };
+        var settings =
+            tenant.Settings ?? new Identity.Domain.Entities.TenantSettings { TenantId = tenantId };
 
         // Apply quota, audit, and branding updates (security policies live under security-policy endpoints)
-        if (request.MaxAdmins.HasValue)
-            settings.MaxAdmins = request.MaxAdmins.Value;
+        if (request.MaxUsers.HasValue)
+            settings.MaxUsers = request.MaxUsers.Value;
         if (request.MaxRoles.HasValue)
             settings.MaxRoles = request.MaxRoles.Value;
         if (request.MaxSubTenants.HasValue)
@@ -234,7 +234,7 @@ public sealed partial class UpdateTenantSettingsCommandHandler
             new DomainEventNotification<TenantSettingsChangedEvent>(
                 new TenantSettingsChangedEvent(
                     TenantId: tenantId,
-                    ChangedByAdminId: _currentUser.Id ?? Guid.Empty
+                    ChangedByUserId: _currentUser.Id ?? Guid.Empty
                 )
             ),
             ct

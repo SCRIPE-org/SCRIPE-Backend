@@ -20,69 +20,69 @@ namespace Identity.Application.Commands.Passkey;
 public sealed partial class VerifyPasskeyAuthenticationHandler
 {
     private async Task<
-        Result<Identity.Domain.Entities.Admin?>
+        Result<Identity.Domain.Entities.User?>
     > ResolveAndValidatePasskeyTenantHealthAsync(
-        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.User user,
         CancellationToken ct
     )
     {
-        if (!admin.TenantId.HasValue)
-            return Result.Success<Identity.Domain.Entities.Admin?>(null);
+        if (!user.TenantId.HasValue)
+            return Result.Success<Identity.Domain.Entities.User?>(null);
 
-        if (admin.Tenant is not null)
+        if (user.Tenant is not null)
         {
-            var inlineTenantError = await ValidateTenantRecordAsync(admin, admin.Username, ct);
+            var inlineTenantError = await ValidateTenantRecordAsync(user, user.Username, ct);
             if (inlineTenantError is not null)
                 return inlineTenantError;
         }
 
-        // Always load the full role/permission/tenant graph so EF fixup on admin.Tenant
+        // Always load the full role/permission/tenant graph so EF fixup on user.Tenant
         // never bypasses GetWithRolesAsync and mints a permissionless session.
-        var loadedWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
+        var loadedWithRoles = await _userRepository.GetWithRolesAsync(user.Id, ct);
         if (loadedWithRoles is null)
         {
-            if (admin.Tenant is not null)
-                return Result.Success<Identity.Domain.Entities.Admin?>(null);
+            if (user.Tenant is not null)
+                return Result.Success<Identity.Domain.Entities.User?>(null);
 
             _logger.LogWarning(
-                "Passkey authentication failed: admin {AdminId} with roles not found.",
-                admin.Id
+                "Passkey authentication failed: user {UserId} with roles not found.",
+                user.Id
             );
-            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
-        var tenantError = await ValidateTenantRecordAsync(loadedWithRoles, admin.Username, ct);
+        var tenantError = await ValidateTenantRecordAsync(loadedWithRoles, user.Username, ct);
         if (tenantError is not null)
             return tenantError;
 
-        return Result.Success<Identity.Domain.Entities.Admin?>(loadedWithRoles);
+        return Result.Success<Identity.Domain.Entities.User?>(loadedWithRoles);
     }
 
     /// <summary>
     /// Enforces hybrid MFA policy (AAL2+ passkeys satisfy MFA), primes caches, issues session tokens.
     /// </summary>
     private async Task<Result<TokenResponse>> IssuePasskeyTokenResponseAsync(
-        Identity.Domain.Entities.Admin admin,
+        Identity.Domain.Entities.User user,
         bool mfaSatisfied,
         VerifyPasskeyAuthenticationCommand request,
         CancellationToken ct,
-        Identity.Domain.Entities.Admin? adminWithRoles = null
+        Identity.Domain.Entities.User? userWithRoles = null
     )
     {
-        if (admin.TenantId.HasValue && adminWithRoles is null)
+        if (user.TenantId.HasValue && userWithRoles is null)
         {
-            var tenantCheck = await ResolveAndValidatePasskeyTenantHealthAsync(admin, ct);
+            var tenantCheck = await ResolveAndValidatePasskeyTenantHealthAsync(user, ct);
             if (tenantCheck.IsFailure)
                 return tenantCheck.Error;
-            adminWithRoles = tenantCheck.Value;
+            userWithRoles = tenantCheck.Value;
         }
 
         if (_sessionIssuerService is not null)
         {
-            var session = await _sessionIssuerService.IssueAdminSessionAsync(
-                new AdminSessionIssueRequest(
-                    Admin: admin,
-                    PreloadedAdminWithRoles: adminWithRoles,
+            var session = await _sessionIssuerService.IssueUserSessionAsync(
+                new UserSessionIssueRequest(
+                    User: user,
+                    PreloadedUserWithRoles: userWithRoles,
                     StaySignedIn: request.StaySignedIn,
                     DeviceInfo: request.DeviceInfo,
                     IpAddress: request.IpAddress,
@@ -108,7 +108,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
 
             _ = _auditService
                 .LogLoginAttemptAsync(
-                    admin.Username,
+                    user.Username,
                     true,
                     true,
                     mfaSatisfied ? "Passkey (AAL2+)" : "Passkey (UP)",
@@ -119,25 +119,25 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                         _logger.LogWarning(
                             t.Exception,
                             "Audit log failed for passkey login: {Username}",
-                            admin.Username
+                            user.Username
                         ),
                     TaskContinuationOptions.OnlyOnFaulted
                 );
 
-            _logger.LogInformation("Admin {AdminId} logged in via passkey (AAL2+)", admin.Id);
+            _logger.LogInformation("User {UserId} logged in via passkey (AAL2+)", user.Id);
             return session.Value.Tokens;
         }
 
         if (
             HybridMfaPolicy.RequiresSecondFactor(
-                admin,
+                user,
                 trustIdpMfa: false,
                 mfaSatisfied: mfaSatisfied
             )
         )
         {
             var pendingToken = _twoFactorTickets is not null
-                ? await _twoFactorTickets.IssueAsync(admin.Id, "passkey", request.StaySignedIn, ct)
+                ? await _twoFactorTickets.IssueAsync(user.Id, "passkey", request.StaySignedIn, ct)
                 : null;
             await _unitOfWork.SaveChangesAsync(ct);
             return new TokenResponse(
@@ -150,40 +150,40 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             );
         }
 
-        adminWithRoles ??= await _adminRepository.GetWithRolesAsync(admin.Id, ct);
-        if (adminWithRoles is null)
+        userWithRoles ??= await _userRepository.GetWithRolesAsync(user.Id, ct);
+        if (userWithRoles is null)
         {
             _logger.LogWarning(
-                "Passkey authentication token issuance failed: admin {AdminId} with roles not found.",
-                admin.Id
+                "Passkey authentication token issuance failed: user {UserId} with roles not found.",
+                user.Id
             );
-            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
+            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
         }
 
-        if (adminWithRoles.Tenant is not null)
+        if (userWithRoles.Tenant is not null)
         {
-            var tenantError = await ValidateTenantRecordAsync(adminWithRoles, admin.Username, ct);
+            var tenantError = await ValidateTenantRecordAsync(userWithRoles, user.Username, ct);
             if (tenantError is not null)
                 return tenantError;
         }
 
-        var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
+        var tokenData = _userSecurityService.ExtractTokenData(userWithRoles);
 
         _permissionCache.PrimeCache(
-            admin.Id,
+            user.Id,
             tokenData.Roles,
             tokenData.Permissions,
             tokenData.RestrictedFields,
             tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
+            tokenData.IsSystemProtectedUser
         );
 
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
+        var accessToken = _jwtService.GenerateUserToken(
+            user.Id,
+            user.Username,
             tokenData.TenantId,
             tokenData.HierarchyPath,
-            admin.MustChangePassword
+            user.MustChangePassword
         );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
@@ -191,8 +191,8 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         var refreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = admin.Id,
-            TenantId = admin.TenantId,
+            UserId = user.Id,
+            TenantId = user.TenantId,
             Token = refreshTokenValue,
             CreatedAt = now,
             ExpiresAt = request.StaySignedIn ? now.AddDays(7) : now.AddHours(24),
@@ -203,14 +203,14 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         };
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
 
-        admin.LastLoginAt = now;
-        admin.FailedLoginAttempts = 0;
-        admin.LockoutEnd = null;
+        user.LastLoginAt = now;
+        user.FailedLoginAttempts = 0;
+        user.LockoutEnd = null;
         await _unitOfWork.SaveChangesAsync(ct);
 
         _ = _auditService
             .LogLoginAttemptAsync(
-                admin.Username,
+                user.Username,
                 true,
                 true,
                 mfaSatisfied ? "Passkey (AAL2+)" : "Passkey (UP)",
@@ -221,7 +221,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
                     _logger.LogWarning(
                         t.Exception,
                         "Audit log failed for passkey login: {Username}",
-                        admin.Username
+                        user.Username
                     ),
                 TaskContinuationOptions.OnlyOnFaulted
             );
@@ -230,10 +230,10 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
         string? gracePhase = null;
         string? editionName = null;
 
-        if (admin.TenantId.HasValue)
+        if (user.TenantId.HasValue)
         {
             var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value,
+                user.TenantId.Value,
                 ct
             );
             if (subInfo != null)
@@ -244,11 +244,11 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             }
         }
 
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
-            adminWithRoles
+        var userProfile = _mapper.Map<Identity.Application.DTOs.User.UserResponse>(
+            userWithRoles
         );
 
-        _logger.LogInformation("Admin {AdminId} logged in via passkey (AAL2+)", admin.Id);
+        _logger.LogInformation("User {UserId} logged in via passkey (AAL2+)", user.Id);
 
         var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(
             new DateTimeOffset(now, TimeSpan.Zero)
@@ -264,7 +264,7 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
             RefreshToken: refreshTokenValue,
             ExpiresAt: expiresAt,
             StaySignedIn: request.StaySignedIn,
-            MustChangePassword: admin.MustChangePassword,
+            MustChangePassword: user.MustChangePassword,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,
             EditionName: editionName,

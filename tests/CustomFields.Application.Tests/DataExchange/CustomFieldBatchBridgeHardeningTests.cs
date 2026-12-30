@@ -356,12 +356,12 @@ public sealed class CustomFieldBatchBridgeHardeningTests
     public async Task CustomFieldRestrictionResolver_ResolveStrictAsync_FallsBackToDbQueryAndFailsClosedWhenUnavailable()
     {
         var tenantId = Guid.NewGuid();
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsAuthenticated.Returns(true);
-        currentUser.IsSuperAdmin.Returns(false);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
-        currentUser.Id.Returns(adminId);
+        currentUser.IsSuperUser.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
+        currentUser.Id.Returns(userId);
         currentUser.TenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId);
         currentUser.RestrictedFields.Returns((IReadOnlyDictionary<string, List<string>>?)null);

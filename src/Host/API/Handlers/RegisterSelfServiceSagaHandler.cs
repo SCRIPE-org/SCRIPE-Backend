@@ -38,10 +38,10 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
     ISender mediator,
     IPublicEditionProvider editionProvider,
     IIdEncryptionService idEncryption,
-    IAdminRepository adminRepository,
+    IUserRepository userRepository,
     IJwtService jwtService,
-    IAdminSecurityService adminSecurityService,
-    IAdminPermissionCache permissionCache,
+    IUserSecurityService userSecurityService,
+    IUserPermissionCache permissionCache,
     IMapper mapper,
     IGeoLocationService geoLocation,
     IOptions<GeoIpOptions> geoOptions,
@@ -296,34 +296,34 @@ public sealed class RegisterSelfServiceSagaCommandHandler(
 
         if (result.Value.Mode == "active" && result.Value.UserProfile != null)
         {
-            var adminId = idEncryption.TryDecrypt(result.Value.UserProfile.Id) ?? Guid.Empty;
-            if (adminId != Guid.Empty)
+            var userId = idEncryption.TryDecrypt(result.Value.UserProfile.Id) ?? Guid.Empty;
+            if (userId != Guid.Empty)
             {
-                var adminWithRoles = await adminRepository.GetWithRolesAsync(adminId, ct);
-                if (adminWithRoles != null)
+                var userWithRoles = await userRepository.GetWithRolesAsync(userId, ct);
+                if (userWithRoles != null)
                 {
-                    var tokenData = adminSecurityService.ExtractTokenData(adminWithRoles);
+                    var tokenData = userSecurityService.ExtractTokenData(userWithRoles);
 
                     // Prime/refresh the cache with the updated roles/permissions
                     permissionCache.PrimeCache(
-                        adminId,
+                        userId,
                         tokenData.Roles,
                         tokenData.Permissions,
                         tokenData.RestrictedFields,
                         tokenData.PermissionScopes,
-                        tokenData.IsSystemProtectedAdmin
+                        tokenData.IsSystemProtectedUser
                     );
 
-                    var accessToken = jwtService.GenerateAdminToken(
-                        adminId,
+                    var accessToken = jwtService.GenerateUserToken(
+                        userId,
                         body.Email,
                         tokenData.TenantId,
                         tokenData.HierarchyPath,
                         false
                     );
 
-                    var userProfile = mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
-                        adminWithRoles
+                    var userProfile = mapper.Map<Identity.Application.DTOs.User.UserResponse>(
+                        userWithRoles
                     );
 
                     return Result<SelfServiceSignupResult>.Success(

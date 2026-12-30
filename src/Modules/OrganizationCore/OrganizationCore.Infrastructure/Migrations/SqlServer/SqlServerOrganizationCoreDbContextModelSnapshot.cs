@@ -654,10 +654,6 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
-                    b.Property<Guid>("AdminId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("AdminId");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("CreatedAt");
@@ -715,6 +711,10 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
 
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UserId");
+
                     b.Property<DateTime>("ValidFromUtc")
                         .HasColumnType("datetime2")
                         .HasColumnName("ValidFromUtc");
@@ -729,18 +729,18 @@ namespace OrganizationCore.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TeamId");
 
-                    b.HasIndex("TenantId", "AdminId");
-
                     b.HasIndex("TenantId", "TeamId");
 
-                    b.HasIndex("TenantId", "AdminId", "IsActive")
-                        .HasDatabaseName("IX_ORG_TM_TEN_ADM_ACT");
-
-                    b.HasIndex("TenantId", "TeamId", "AdminId")
-                        .IsUnique();
+                    b.HasIndex("TenantId", "UserId");
 
                     b.HasIndex("TenantId", "TeamId", "IsActive")
                         .HasDatabaseName("IX_ORG_TM_TEN_TM_ACT");
+
+                    b.HasIndex("TenantId", "TeamId", "UserId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "UserId", "IsActive")
+                        .HasDatabaseName("IX_ORG_TM_TEN_USR_ACT");
 
                     b.ToTable("TeamMemberships", "organizationcore");
                 });

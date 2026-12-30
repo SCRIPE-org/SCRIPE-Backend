@@ -32,34 +32,34 @@ public sealed class NavigationAndTenantContextAuthTests
     [InlineData(nameof(MenusController.GetAuthorizedRoutes))]
     [InlineData(nameof(MenusController.GetActiveMenuOverrides))]
     [InlineData(nameof(MenusController.ToggleWorkspacePin))]
-    public void MenusController_NavigationEndpoints_RequireAdminOnly(string methodName)
+    public void MenusController_NavigationEndpoints_RequireOperationalUserOnly(string methodName)
     {
         var method = typeof(MenusController).GetMethod(methodName)!;
         method.Should().NotBeNull();
-        method.GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull();
+        method.GetCustomAttribute<OperationalUserOnlyAttribute>().Should().NotBeNull();
     }
 
     [Fact]
-    public void WorkspacesController_GetAll_RequiresAdminOnlyAndMenusView()
+    public void WorkspacesController_GetAll_RequiresOperationalUserOnlyAndMenusView()
     {
-        typeof(WorkspacesController).GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull();
+        typeof(WorkspacesController).GetCustomAttribute<OperationalUserOnlyAttribute>().Should().NotBeNull();
         var method = typeof(WorkspacesController).GetMethod(nameof(WorkspacesController.GetAll))!;
         method.Should().NotBeNull();
-        method.GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull();
+        method.GetCustomAttribute<OperationalUserOnlyAttribute>().Should().NotBeNull();
         var perm = method.GetCustomAttribute<PermissionRequiredAttribute>();
         perm.Should().NotBeNull();
         perm!.Permission.Should().Be("menus.view");
     }
 
     [Fact]
-    public void TenantsController_GetSwitchableTenants_RequiresAdminOnlyAndDrillDownOnly()
+    public void TenantsController_GetSwitchableTenants_RequiresOperationalUserOnlyAndDrillDownOnly()
     {
         var method = typeof(TenantsController).GetMethod(
             nameof(TenantsController.GetSwitchableTenants)
         )!;
         method.Should().NotBeNull();
         method.GetCustomAttribute<HttpGetAttribute>()!.Template.Should().Be("switchable");
-        method.GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull();
+        method.GetCustomAttribute<OperationalUserOnlyAttribute>().Should().NotBeNull();
         var perms = method
             .GetCustomAttributes<PermissionRequiredAttribute>()
             .Select(a => a.Permission)
@@ -70,7 +70,7 @@ public sealed class NavigationAndTenantContextAuthTests
     [Fact]
     public async Task Middleware_RejectsInactiveOrSuspendedTargetTenant_With403()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var callerTenantId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
@@ -80,7 +80,7 @@ public sealed class NavigationAndTenantContextAuthTests
         var services = new ServiceCollection().AddSingleton(tenantRepo).BuildServiceProvider();
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.ClaimTenantId.Returns(callerTenantId);
         currentUser.HasPermission("tenants.drill_down").Returns(true);
 
@@ -112,9 +112,9 @@ public sealed class NavigationAndTenantContextAuthTests
     }
 
     [Fact]
-    public async Task Middleware_DeniesTenantlessNonProtectedAdmin_WithWildcardAllTenantsScopeGrant_WithoutExplicitTargetGrant()
+    public async Task Middleware_DeniesTenantlessNonProtectedUser_WithWildcardAllTenantsScopeGrant_WithoutExplicitTargetGrant()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
         var tenantRepo = Substitute.For<ITenantRepository>();
@@ -122,12 +122,12 @@ public sealed class NavigationAndTenantContextAuthTests
 
         var scopeResolver = Substitute.For<IScopeGrantResolver>();
         scopeResolver
-            .GetActiveGrantAsync(adminId, "tenants.drill_down", Arg.Any<CancellationToken>())
+            .GetActiveGrantAsync(userId, "tenants.drill_down", Arg.Any<CancellationToken>())
             .Returns(new ActiveScopeGrant(DataScope.AllTenants, DateTime.UtcNow.AddHours(1)));
 
         var grantRepo = Substitute.For<IOperationalScopeGrantRepository>();
         grantRepo
-            .HasActiveTenantContextGrantAsync(adminId, targetTenantId, Arg.Any<CancellationToken>())
+            .HasActiveTenantContextGrantAsync(userId, targetTenantId, Arg.Any<CancellationToken>())
             .Returns(false);
 
         var services = new ServiceCollection()
@@ -137,9 +137,9 @@ public sealed class NavigationAndTenantContextAuthTests
             .BuildServiceProvider();
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.ClaimTenantId.Returns((Guid?)null);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.HasPermission("tenants.drill_down").Returns(true);
 
         var next = Substitute.For<Func<HttpContext, Task>>();
@@ -164,9 +164,9 @@ public sealed class NavigationAndTenantContextAuthTests
     }
 
     [Fact]
-    public async Task Middleware_AllowsTenantlessNonProtectedAdmin_WithExplicitTargetOperationalScopeGrant()
+    public async Task Middleware_AllowsTenantlessNonProtectedUser_WithExplicitTargetOperationalScopeGrant()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
         var tenantRepo = Substitute.For<ITenantRepository>();
@@ -174,7 +174,7 @@ public sealed class NavigationAndTenantContextAuthTests
 
         var grantRepo = Substitute.For<IOperationalScopeGrantRepository>();
         grantRepo
-            .HasActiveTenantContextGrantAsync(adminId, targetTenantId, Arg.Any<CancellationToken>())
+            .HasActiveTenantContextGrantAsync(userId, targetTenantId, Arg.Any<CancellationToken>())
             .Returns(true);
 
         var services = new ServiceCollection()
@@ -183,9 +183,9 @@ public sealed class NavigationAndTenantContextAuthTests
             .BuildServiceProvider();
 
         var currentUser = Substitute.For<ICurrentUser>();
-        currentUser.Id.Returns(adminId);
+        currentUser.Id.Returns(userId);
         currentUser.ClaimTenantId.Returns((Guid?)null);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
         currentUser.HasPermission("tenants.drill_down").Returns(true);
 
         var next = Substitute.For<Func<HttpContext, Task>>();
@@ -214,9 +214,9 @@ public sealed class NavigationAndTenantContextAuthTests
     }
 
     [Fact]
-    public async Task Middleware_MembershipSwitch_IsolatesPermissionsAndDisablesSuperAdminInCurrentUserService()
+    public async Task Middleware_MembershipSwitch_IsolatesPermissionsAndDisablesSuperUserInCurrentUserService()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
         var tenantRepo = Substitute.For<ITenantRepository>();
@@ -224,7 +224,7 @@ public sealed class NavigationAndTenantContextAuthTests
 
         var membershipResolver = Substitute.For<ITenantMembershipContextResolver>();
         membershipResolver
-            .ResolveAsync(adminId, targetTenantId, Arg.Any<CancellationToken>())
+            .ResolveAsync(userId, targetTenantId, Arg.Any<CancellationToken>())
             .Returns(
                 new TenantMembershipSecurityContext(
                     ["TENANT_SUPPORT"],
@@ -237,16 +237,16 @@ public sealed class NavigationAndTenantContextAuthTests
             .AddSingleton(membershipResolver)
             .BuildServiceProvider();
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
-            .TryGetCachedRoles(adminId, out Arg.Any<IReadOnlyList<string>?>())
+            .TryGetCachedRoles(userId, out Arg.Any<IReadOnlyList<string>?>())
             .Returns(ci =>
             {
-                ci[1] = (IReadOnlyList<string>)["SUPER_ADMIN"];
+                ci[1] = (IReadOnlyList<string>)["SUPER_USER"];
                 return true;
             });
         permCache
-            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>?>())
+            .TryGetCachedPermissions(userId, out Arg.Any<HashSet<string>?>())
             .Returns(ci =>
             {
                 ci[1] = new HashSet<string>(
@@ -260,8 +260,9 @@ public sealed class NavigationAndTenantContextAuthTests
         context.User = new ClaimsPrincipal(
             new ClaimsIdentity(
                 [
-                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
-                    new Claim("admin", "true"),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                    new Claim("principal_type", "user"),
+                    new Claim("operational_user", "true"),
                 ],
                 "Bearer"
             )
@@ -297,7 +298,7 @@ public sealed class NavigationAndTenantContextAuthTests
 
         nextCalled.Should().BeTrue();
         currentUser.ContextTenantId.Should().Be(targetTenantId);
-        currentUser.IsSuperAdmin.Should().BeFalse();
+        currentUser.IsSuperUser.Should().BeFalse();
         currentUser.Roles.Should().Equal(["TENANT_SUPPORT"]);
         currentUser.HasPermission("venues.view").Should().BeTrue();
         currentUser.HasPermission("tenants.view").Should().BeFalse();
@@ -306,7 +307,7 @@ public sealed class NavigationAndTenantContextAuthTests
     [Fact]
     public async Task Middleware_MembershipSwitch_IsolatesRestrictedFieldsFromHomeAndCleansUpAfterRequest()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
 
         var tenantRepo = Substitute.For<ITenantRepository>();
@@ -314,7 +315,7 @@ public sealed class NavigationAndTenantContextAuthTests
 
         var membershipResolver = Substitute.For<ITenantMembershipContextResolver>();
         membershipResolver
-            .ResolveAsync(adminId, targetTenantId, Arg.Any<CancellationToken>())
+            .ResolveAsync(userId, targetTenantId, Arg.Any<CancellationToken>())
             .Returns(
                 new TenantMembershipSecurityContext(
                     ["CRM_REP"],
@@ -336,30 +337,30 @@ public sealed class NavigationAndTenantContextAuthTests
             .AddSingleton(membershipResolver)
             .BuildServiceProvider();
 
-        var permCache = Substitute.For<IAdminPermissionCache>();
+        var permCache = Substitute.For<IUserPermissionCache>();
         permCache
-            .TryGetCachedRoles(adminId, out Arg.Any<IReadOnlyList<string>?>())
+            .TryGetCachedRoles(userId, out Arg.Any<IReadOnlyList<string>?>())
             .Returns(ci =>
             {
-                ci[1] = (IReadOnlyList<string>)["HOME_ADMIN"];
+                ci[1] = (IReadOnlyList<string>)["HOME_USER"];
                 return true;
             });
         permCache
-            .TryGetCachedPermissions(adminId, out Arg.Any<HashSet<string>?>())
+            .TryGetCachedPermissions(userId, out Arg.Any<HashSet<string>?>())
             .Returns(ci =>
             {
                 ci[1] = new HashSet<string>(
-                    ["identity_context.switch", "admins.view"],
+                    ["identity_context.switch", "users.view"],
                     StringComparer.OrdinalIgnoreCase
                 );
                 return true;
             });
         permCache
-            .GetRestrictedFieldsAsync(adminId, Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
                 new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["admins"] = ["phone"],
+                    ["users"] = ["phone"],
                 }
             );
 
@@ -367,8 +368,9 @@ public sealed class NavigationAndTenantContextAuthTests
         context.User = new ClaimsPrincipal(
             new ClaimsIdentity(
                 [
-                    new Claim(ClaimTypes.NameIdentifier, adminId.ToString()),
-                    new Claim("admin", "true"),
+                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                    new Claim("principal_type", "user"),
+                    new Claim("operational_user", "true"),
                 ],
                 "Bearer"
             )
@@ -405,7 +407,7 @@ public sealed class NavigationAndTenantContextAuthTests
         observedDuringRequest.Should().NotBeNull();
         observedDuringRequest!.Should().ContainKey("crm.opportunities");
         observedDuringRequest!["crm.opportunities"].Should().Equal(["margin", "cost"]);
-        observedDuringRequest!.Should().NotContainKey("admins");
+        observedDuringRequest!.Should().NotContainKey("users");
 
         // Subsequent invocation without X-Tenant-Context clears EffectiveRestrictedFields at entry.
         context.Request.Headers.Remove("X-Tenant-Context");

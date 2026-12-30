@@ -43,7 +43,7 @@ public static class EntitlementsTenantAccessGuard
                 );
             }
 
-            if (currentUser.IsSystemProtectedAdmin)
+            if (currentUser.IsSystemProtectedUser)
             {
                 return null;
             }
@@ -85,7 +85,7 @@ public static class EntitlementsTenantAccessGuard
 
     /// <summary>
     /// Verifies that a platform-wide query (omitting a tenant filter) is only executed in a
-    /// platform-scoped administrator context — never by a tenant-scoped admin or membership session.
+    /// platform-scoped operator context — never by a tenant-scoped user or membership session.
     /// </summary>
     public static Error? EnsurePlatformScope(
         IPermissionChecker? permissionChecker,
@@ -110,7 +110,7 @@ public static class EntitlementsTenantAccessGuard
             {
                 return Error.Forbidden(
                     ErrorCodes.Forbidden,
-                    "Platform-wide access requires a platform-scoped administrator context."
+                    "Platform-wide access requires a platform-scoped operator context."
                 );
             }
         }
@@ -119,7 +119,7 @@ public static class EntitlementsTenantAccessGuard
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                "Platform-wide access requires a platform-scoped administrator context."
+                "Platform-wide access requires a platform-scoped operator context."
             );
         }
 

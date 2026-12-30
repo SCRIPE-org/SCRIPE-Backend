@@ -142,7 +142,7 @@ public static class FieldHistoryClassifier
     /// The part of a definition an entity type represents, for display.
     ///
     /// <para>
-    /// Maps the storage name to the concept an admin recognises, so the history can say "Option"
+    /// Maps the storage name to the concept a user recognises, so the history can say "Option"
     /// rather than "FieldOption" and "Field" rather than "CustomField". Unknown types return their
     /// own name rather than a placeholder: showing the raw type is more useful than hiding it, and
     /// this method must never be the reason a row disappears.

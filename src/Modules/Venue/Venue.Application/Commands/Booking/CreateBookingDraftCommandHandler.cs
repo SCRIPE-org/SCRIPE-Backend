@@ -14,7 +14,7 @@ using Venue.Domain.Interfaces;
 namespace Venue.Application.Commands;
 
 /// <summary>
-/// Handler for CreateBookingDraftCommand (T01). Validates the resource and every distinct party
+/// Handler for CreateBookingDraftCommand (T01). Validates the resource and every distinct contact
 /// id fail-closed (D-25) before writing anything, then creates the single Reservation row that
 /// carries the booking through its entire lifecycle (Decision Register, 2026-08-07 changelog).
 /// </summary>
@@ -28,7 +28,7 @@ public sealed partial class CreateBookingDraftCommandHandler
     private readonly IReservationRepository _reservationRepository;
     private readonly ISchedulableResourceRepository _resourceRepository;
     private readonly IBookingStatusHistoryRepository _historyRepository;
-    private readonly IPartyReader _partyReader;
+    private readonly IContactReader _contactReader;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IVenueUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -44,7 +44,7 @@ public sealed partial class CreateBookingDraftCommandHandler
     /// <param name="reservationRepository">Repository for reservation aggregates.</param>
     /// <param name="resourceRepository">Repository for schedulable resources.</param>
     /// <param name="historyRepository">Repository for booking status transition history.</param>
-    /// <param name="partyReader">Cross-module party validation reader.</param>
+    /// <param name="contactReader">Cross-module contact validation reader.</param>
     /// <param name="idEncryption">Identifier encryption service.</param>
     /// <param name="unitOfWork">Venue module unit of work.</param>
     /// <param name="localizer">Shared localization service.</param>
@@ -57,7 +57,7 @@ public sealed partial class CreateBookingDraftCommandHandler
         IReservationRepository reservationRepository,
         ISchedulableResourceRepository resourceRepository,
         IBookingStatusHistoryRepository historyRepository,
-        IPartyReader partyReader,
+        IContactReader contactReader,
         IIdEncryptionService idEncryption,
         IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -71,7 +71,7 @@ public sealed partial class CreateBookingDraftCommandHandler
         _reservationRepository = reservationRepository;
         _resourceRepository = resourceRepository;
         _historyRepository = historyRepository;
-        _partyReader = partyReader;
+        _contactReader = contactReader;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
@@ -164,23 +164,23 @@ public sealed partial class CreateBookingDraftCommandHandler
             return Error.Validation(ErrorCodes.Range, _l["booking.intervalInvalid"]);
         }
 
-        var customerResult = await ResolvePartyAsync(tenantId.Value, request.CustomerPartyId, ct);
+        var customerResult = await ResolveContactAsync(tenantId.Value, request.CustomerContactId, ct);
         if (!customerResult.IsSuccess)
         {
             return customerResult.Error;
         }
 
-        var bookerResult = string.IsNullOrWhiteSpace(request.BookerPartyId)
+        var bookerResult = string.IsNullOrWhiteSpace(request.BookerContactId)
             ? Result.Success(customerResult.Value)
-            : await ResolvePartyAsync(tenantId.Value, request.BookerPartyId, ct);
+            : await ResolveContactAsync(tenantId.Value, request.BookerContactId, ct);
         if (!bookerResult.IsSuccess)
         {
             return bookerResult.Error;
         }
 
-        var payerResult = string.IsNullOrWhiteSpace(request.PayerPartyId)
+        var payerResult = string.IsNullOrWhiteSpace(request.PayerContactId)
             ? Result.Success(customerResult.Value)
-            : await ResolvePartyAsync(tenantId.Value, request.PayerPartyId, ct);
+            : await ResolveContactAsync(tenantId.Value, request.PayerContactId, ct);
         if (!payerResult.IsSuccess)
         {
             return payerResult.Error;

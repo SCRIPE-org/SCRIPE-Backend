@@ -36,7 +36,7 @@ public sealed class IdentityProvidersHardeningTests
         );
 
     [Fact]
-    public async Task AdminProvider_PreloadsRoleAssignabilityOncePerChunk_HandlesSoftDeletedCollisions_SyncsRolesAndGroups_AndQueuesEmails()
+    public async Task UserProvider_PreloadsRoleAssignabilityOncePerChunk_HandlesSoftDeletedCollisions_SyncsRolesAndGroups_AndQueuesEmails()
     {
         var tenantId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
@@ -150,7 +150,7 @@ public sealed class IdentityProvidersHardeningTests
         };
         db.UserGroups.AddRange(groupA, groupB);
 
-        var callerAdmin = new Admin
+        var callerUser = new global::Identity.Domain.Entities.User
         {
             Id = actorId,
             TenantId = tenantId,
@@ -158,9 +158,9 @@ public sealed class IdentityProvidersHardeningTests
             Email = "caller@ahly.club",
             PasswordHash = "HASH",
             IsActive = true,
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
@@ -171,8 +171,8 @@ public sealed class IdentityProvidersHardeningTests
             ],
         };
 
-        // Soft-deleted admin holding archived@ahly.club
-        var softDeletedAdmin = new Admin
+        // Soft-deleted user holding archived@ahly.club
+        var softDeletedUser = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -182,17 +182,17 @@ public sealed class IdentityProvidersHardeningTests
             IsDeleted = true,
             DeletedAt = DateTime.UtcNow,
         };
-        db.Admins.AddRange(callerAdmin, softDeletedAdmin);
+        db.Users.AddRange(callerUser, softDeletedUser);
         await db.SaveChangesAsync();
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetWithRolesAsync(actorId, Arg.Any<CancellationToken>()).Returns(callerAdmin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(actorId, Arg.Any<CancellationToken>()).Returns(callerUser);
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(actorId);
         currentUser.TenantId.Returns(tenantId);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
+        currentUser.IsSystemProtectedUser.Returns(false);
 
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Hash(Arg.Any<string>()).Returns("HASHED");
@@ -205,16 +205,16 @@ public sealed class IdentityProvidersHardeningTests
         localizer[Arg.Any<string>()].Returns(ci => ci.ArgAt<string>(0));
         var emailQueue = Substitute.For<IEmailQueue>();
 
-        var provider = new AdminDataExchangeProvider(
+        var provider = new UserDataExchangeProvider(
             db,
             roleRepo,
-            adminRepo,
+            userRepo,
             currentUser,
             hasher,
             emailSender,
             urlResolver,
             localizer,
-            NullLogger<AdminDataExchangeProvider>.Instance,
+            NullLogger<UserDataExchangeProvider>.Instance,
             emailQueue
         );
 
@@ -229,7 +229,7 @@ public sealed class IdentityProvidersHardeningTests
         var rows = new[]
         {
             new DataExchangeRowPayload(
-                "Admins",
+                "Users",
                 2,
                 null,
                 new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
@@ -242,7 +242,7 @@ public sealed class IdentityProvidersHardeningTests
                 new()
             ),
             new DataExchangeRowPayload(
-                "Admins",
+                "Users",
                 3,
                 null,
                 new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
@@ -255,13 +255,13 @@ public sealed class IdentityProvidersHardeningTests
                 new()
             ),
             new DataExchangeRowPayload(
-                "Admins",
+                "Users",
                 4,
                 null,
                 new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["Username"] = "new_archived",
-                    ["Email"] = "archived@ahly.club", // Collides with soft-deleted admin!
+                    ["Email"] = "archived@ahly.club", // Collides with soft-deleted user!
                     ["RoleCodes"] = "OPS_STAFF",
                 },
                 new()
@@ -276,7 +276,7 @@ public sealed class IdentityProvidersHardeningTests
             .Be("UNIQUE_CONSTRAINT_UNAVAILABLE");
 
         // Preloaded ONCE per chunk instead of per row!
-        await adminRepo.Received(1).GetWithRolesAsync(actorId, Arg.Any<CancellationToken>());
+        await userRepo.Received(1).GetWithRolesAsync(actorId, Arg.Any<CancellationToken>());
         await emailQueue
             .Received(2)
             .QueueEmailAsync(Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>());
@@ -290,7 +290,7 @@ public sealed class IdentityProvidersHardeningTests
             ["Email", "RoleCodes", "UserGroupCodes"]
         );
         var updateRow = new DataExchangeRowPayload(
-            "Admins",
+            "Users",
             2,
             null,
             new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
@@ -305,18 +305,18 @@ public sealed class IdentityProvidersHardeningTests
         updRes.Outcomes[0].Success.Should().BeTrue();
 
         var staff2 = await db
-            .Admins.IgnoreQueryFilters()
-            .Include(a => a.AdminRoles)
-            .Include(a => a.AdminUserGroups)
+            .Users.IgnoreQueryFilters()
+            .Include(a => a.UserRoles)
+            .Include(a => a.UserGroupMemberships)
             .SingleAsync(a => a.Email == "staff2@ahly.club");
 
         staff2
-            .AdminRoles.Where(ar => !ar.IsDeleted && ar.IsActive)
+            .UserRoles.Where(ar => !ar.IsDeleted && ar.IsActive)
             .Select(ar => ar.RoleId)
             .Should()
             .BeEquivalentTo([roleB.Id]);
         staff2
-            .AdminUserGroups.Where(aug => !aug.IsDeleted && aug.IsActive)
+            .UserGroupMemberships.Where(aug => !aug.IsDeleted && aug.IsActive)
             .Select(aug => aug.UserGroupId)
             .Should()
             .BeEquivalentTo([groupB.Id]);
@@ -448,7 +448,7 @@ public sealed class IdentityProvidersHardeningTests
     }
 
     [Fact]
-    public async Task AdminProvider_MembershipContext_UsesEffectiveMembershipRoleNotHomeRoles_AndHonorsPermissionNarrowing()
+    public async Task UserProvider_MembershipContext_UsesEffectiveMembershipRoleNotHomeRoles_AndHonorsPermissionNarrowing()
     {
         var homeTenantId = Guid.NewGuid();
         var foreignTenantId = Guid.NewGuid();
@@ -472,12 +472,12 @@ public sealed class IdentityProvidersHardeningTests
             }
         );
 
-        var permAdminsCreate = new Permission
+        var permUsersCreate = new Permission
         {
             Id = Guid.NewGuid(),
-            Resource = "admins",
+            Resource = "users",
             Action = "create",
-            NameEn = "Create Admins",
+            NameEn = "Create Users",
             IsActive = true,
         };
         var permLeadsEdit = new Permission
@@ -488,7 +488,7 @@ public sealed class IdentityProvidersHardeningTests
             NameEn = "Edit Leads",
             IsActive = true,
         };
-        db.Permissions.AddRange(permAdminsCreate, permLeadsEdit);
+        db.Permissions.AddRange(permUsersCreate, permLeadsEdit);
 
         var homeOwnerRole = new Role
         {
@@ -504,8 +504,8 @@ public sealed class IdentityProvidersHardeningTests
                 new RolePermission
                 {
                     Id = Guid.NewGuid(),
-                    PermissionId = permAdminsCreate.Id,
-                    Permission = permAdminsCreate,
+                    PermissionId = permUsersCreate.Id,
+                    Permission = permUsersCreate,
                 },
                 new RolePermission
                 {
@@ -529,8 +529,8 @@ public sealed class IdentityProvidersHardeningTests
                 new RolePermission
                 {
                     Id = Guid.NewGuid(),
-                    PermissionId = permAdminsCreate.Id,
-                    Permission = permAdminsCreate,
+                    PermissionId = permUsersCreate.Id,
+                    Permission = permUsersCreate,
                 },
             ],
         };
@@ -548,8 +548,8 @@ public sealed class IdentityProvidersHardeningTests
                 new RolePermission
                 {
                     Id = Guid.NewGuid(),
-                    PermissionId = permAdminsCreate.Id,
-                    Permission = permAdminsCreate,
+                    PermissionId = permUsersCreate.Id,
+                    Permission = permUsersCreate,
                 },
             ],
         };
@@ -576,7 +576,7 @@ public sealed class IdentityProvidersHardeningTests
         {
             Id = Guid.NewGuid(),
             TenantId = foreignTenantId,
-            Code = "FOREIGN_JUNIOR_ADMIN",
+            Code = "FOREIGN_JUNIOR_USER",
             NameEn = "Foreign Junior",
             NameAr = "مشرف",
             Priority = 70,
@@ -586,8 +586,8 @@ public sealed class IdentityProvidersHardeningTests
                 new RolePermission
                 {
                     Id = Guid.NewGuid(),
-                    PermissionId = permAdminsCreate.Id,
-                    Permission = permAdminsCreate,
+                    PermissionId = permUsersCreate.Id,
+                    Permission = permUsersCreate,
                 },
             ],
         };
@@ -599,7 +599,7 @@ public sealed class IdentityProvidersHardeningTests
             foreignAllowedSubsetRole
         );
 
-        var callerAdmin = new Admin
+        var callerUser = new global::Identity.Domain.Entities.User
         {
             Id = actorId,
             TenantId = homeTenantId,
@@ -607,9 +607,9 @@ public sealed class IdentityProvidersHardeningTests
             Email = "owner@home.club",
             PasswordHash = "HASH",
             IsActive = true,
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     Id = Guid.NewGuid(),
                     TenantId = homeTenantId,
@@ -620,12 +620,12 @@ public sealed class IdentityProvidersHardeningTests
                 },
             ],
         };
-        db.Admins.Add(callerAdmin);
+        db.Users.Add(callerUser);
         db.TenantMemberships.Add(
             new TenantMembership
             {
                 Id = Guid.NewGuid(),
-                AdminId = actorId,
+                UserId = actorId,
                 MemberTenantId = foreignTenantId,
                 EffectiveRoleCode = "FOREIGN_OPS",
                 IsActive = true,
@@ -634,15 +634,15 @@ public sealed class IdentityProvidersHardeningTests
         await db.SaveChangesAsync();
 
         var roleRepo = Substitute.For<IRoleRepository>();
-        var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetWithRolesAsync(actorId, Arg.Any<CancellationToken>()).Returns(callerAdmin);
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(actorId, Arg.Any<CancellationToken>()).Returns(callerUser);
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(actorId);
         currentUser.TenantId.Returns(foreignTenantId);
         currentUser.IsMembershipContext.Returns(true);
-        currentUser.IsSystemProtectedAdmin.Returns(false);
-        currentUser.Permissions.Returns(["admins.create"]);
+        currentUser.IsSystemProtectedUser.Returns(false);
+        currentUser.Permissions.Returns(["users.create"]);
 
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Hash(Arg.Any<string>()).Returns("HASHED");
@@ -653,16 +653,16 @@ public sealed class IdentityProvidersHardeningTests
         localizer[Arg.Any<string>(), Arg.Any<object>()].Returns(ci => ci.ArgAt<string>(0));
         var emailQueue = Substitute.For<IEmailQueue>();
 
-        var provider = new AdminDataExchangeProvider(
+        var provider = new UserDataExchangeProvider(
             db,
             roleRepo,
-            adminRepo,
+            userRepo,
             currentUser,
             hasher,
             emailSender,
             urlResolver,
             localizer,
-            NullLogger<AdminDataExchangeProvider>.Instance,
+            NullLogger<UserDataExchangeProvider>.Instance,
             emailQueue
         );
 
@@ -674,7 +674,7 @@ public sealed class IdentityProvidersHardeningTests
         );
 
         var escalatedPriorityRow = new DataExchangeRowPayload(
-            "Admins",
+            "Users",
             2,
             null,
             new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
@@ -686,7 +686,7 @@ public sealed class IdentityProvidersHardeningTests
             new()
         );
         var escalatedPermRow = new DataExchangeRowPayload(
-            "Admins",
+            "Users",
             3,
             null,
             new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
@@ -698,14 +698,14 @@ public sealed class IdentityProvidersHardeningTests
             new()
         );
         var validRow = new DataExchangeRowPayload(
-            "Admins",
+            "Users",
             4,
             null,
             new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
             {
                 ["Username"] = "valid_junior",
                 ["Email"] = "valid_junior@foreign.club",
-                ["RoleCodes"] = "FOREIGN_JUNIOR_ADMIN",
+                ["RoleCodes"] = "FOREIGN_JUNIOR_USER",
             },
             new()
         );

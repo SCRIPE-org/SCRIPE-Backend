@@ -115,7 +115,7 @@ public sealed class EmailAttachmentAndStorageSecurityTests
     public void SanitizeDisplayName_StripsRfc5322AddressDelimiters()
     {
         var sanitized = EmailSecurityPolicies.SanitizeDisplayName(
-            "SCRIPE <spoof@evil.example>, \"Admin\""
+            "SCRIPE <spoof@evil.example>, \"User\""
         );
 
         sanitized.Should().NotContain("<");

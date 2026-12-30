@@ -208,7 +208,7 @@ public sealed partial class GetSalesActivitiesQueryHandler
         Guid tenantId,
         Guid callerUserId,
         Expression<Func<CrmLead, bool>> leadVisibility,
-        Expression<Func<CrmAccountPartyRef, bool>> accountVisibility,
+        Expression<Func<CrmAccountContactRef, bool>> accountVisibility,
         Expression<Func<CrmOpportunity, bool>> oppVisibility,
         SalesActivityKind? activityKind,
         string? sortBy,

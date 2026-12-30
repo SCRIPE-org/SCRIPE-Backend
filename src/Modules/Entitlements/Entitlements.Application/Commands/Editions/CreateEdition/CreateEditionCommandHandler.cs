@@ -53,7 +53,7 @@ public sealed class CreateEditionCommandHandler
     public async Task<Result<string>> Handle(CreateEditionCommand request, CancellationToken ct)
     {
         // â”€â”€ Retail Edition Gate â”€â”€
-        // When a tenant admin (non-system) creates an edition, it's a "retail" edition.
+        // When a tenant user (non-system) creates an edition, it's a "retail" edition.
         // Check if their subscription includes the Tenancy.RetailerEditions feature.
         if (_currentUser.ClaimTenantId.HasValue)
         {
@@ -153,7 +153,7 @@ public sealed class CreateEditionCommandHandler
             RecommendationLabels = request.RecommendationLabels,
             IsSystem = false,
             IsActive = true,
-            // Tenant admin creates retail edition â†’ scope to their tenant
+            // Tenant user creates retail edition â†’ scope to their tenant
             CreatedByTenantId = _currentUser.ClaimTenantId,
             // â”€â”€ Billing Controls â”€â”€
             AllowMonthly = request.AllowMonthly,
@@ -194,7 +194,7 @@ public sealed class CreateEditionCommandHandler
         }
 
         // Auto-initialize ALL features with disabled/zero defaults.
-        // Every edition starts with everything OFF — admin must explicitly enable what they want.
+        // Every edition starts with everything OFF — user must explicitly enable what they want.
         var allFeatures = await _featureRepo.GetAllActiveAsync(ct);
 
         // Build a lookup of explicit overrides from request (value + optional display labels)

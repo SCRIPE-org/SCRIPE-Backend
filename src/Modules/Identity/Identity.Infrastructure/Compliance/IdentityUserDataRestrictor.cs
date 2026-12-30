@@ -6,7 +6,7 @@ namespace Identity.Infrastructure.Compliance;
 
 /// <summary>
 /// Restricts/unrestricts data processing for Identity module subjects.
-/// Sets IsProcessingRestricted = true/false on Admin or User.
+/// Sets IsProcessingRestricted = true/false on User or CustomerAccount.
 /// Idempotent.
 /// </summary>
 public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRestrictor
@@ -24,10 +24,10 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
     {
         try
         {
-            if (subjectType == SubjectType.Admin)
+            if (subjectType == SubjectType.User)
             {
-                var targetAdmin = await context
-                    .Admins.AsNoTracking()
+                var targetUser = await context
+                    .Users.AsNoTracking()
                     .IgnoreQueryFilters()
                     .Where(a =>
                         a.Id == subjectId && (!tenantId.HasValue || a.TenantId == tenantId.Value)
@@ -35,18 +35,18 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
                     .Select(a => new { a.IsProtected })
                     .FirstOrDefaultAsync(ct);
 
-                if (targetAdmin is null)
+                if (targetUser is null)
                     return new RestrictionResult(ModuleName, Success: true);
 
-                if (targetAdmin.IsProtected)
+                if (targetUser.IsProtected)
                     return new RestrictionResult(
                         ModuleName,
                         Success: false,
-                        Error: "Protected administrators cannot be restricted."
+                        Error: "Protected operators cannot be restricted."
                     );
 
                 await context
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .Where(a =>
                         a.Id == subjectId
                         && !a.IsProtected
@@ -88,9 +88,9 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
     {
         try
         {
-            if (subjectType == SubjectType.Admin)
+            if (subjectType == SubjectType.User)
                 await context
-                    .Admins.IgnoreQueryFilters()
+                    .Users.IgnoreQueryFilters()
                     .Where(a =>
                         a.Id == subjectId
                         && !a.IsProtected

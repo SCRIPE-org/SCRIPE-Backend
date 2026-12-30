@@ -138,12 +138,12 @@ public static class ValidatorKindOwnership
         //
         // (1) AE gets its OWN dedicated rejection, checked FIRST and
         // reported with a DIFFERENT message than the generic one below. "XX"
-        // is a typo an admin can fix by picking a real code off the list;
+        // is a typo a user can fix by picking a real code off the list;
         // "AE" is a reasonable request that has no valid answer at all -- the
         // UAE has no national postal-code system, so there is nothing for
         // PostalCode to validate against it. The generic "not supported,
         // pick from EG/SA/US/GB/DE/FR/CA" message would technically still be
-        // true for AE, but doesn't say WHY, and invites the admin to keep
+        // true for AE, but doesn't say WHY, and invites the user to keep
         // guessing at country codes instead of leaving the field
         // unvalidated (which is the actually-correct fix here). Checked via
         // a dedicated case-insensitive equality, not through
@@ -167,7 +167,7 @@ public static class ValidatorKindOwnership
         // TryGetPostalCodePattern (ToUpperInvariant), so "eg" and "EG" take
         // the identical path through this gate, never two different
         // branches. Checks (2) and (3) together report ONE message naming
-        // the supported list, so an admin can self-correct regardless of
+        // the supported list, so a user can self-correct regardless of
         // which one they hit -- a malformed code and a well-formed-but-
         // unsupported one both have exactly one fix: pick a country from
         // that list.
@@ -210,7 +210,7 @@ public static class ValidatorKindOwnership
         // closes the range half, which was silently dropped between tasks.
         //
         // The generic presence check further up only proves a param exists at
-        // all. Without the two checks below, an admin could save
+        // all. Without the two checks below, a user could save
         // NumericRange/"abc,def" -- accepted here, then rejecting 100% of
         // submitted values at value time with a generic message, leaving the
         // field permanently unsaveable for every end user and giving the one
@@ -263,7 +263,7 @@ public static class ValidatorKindOwnership
             // is a legitimate one-sided range. Both sides blank is not: it
             // leaves LengthRange accepting every value (a guard that cannot
             // fail) and NumericRange asserting only "is a number", while the
-            // admin who configured it believes a range is enforced. That false
+            // user who configured it believes a range is enforced. That false
             // confidence is the same failure mode R9's AE correction rejected
             // earlier in this step, so reject it here rather than shipping a
             // validator that cannot say no.

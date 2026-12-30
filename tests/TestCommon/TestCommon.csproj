@@ -7,8 +7,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Bogus" Version="35.*" />
-    <PackageReference Include="NSubstitute" Version="6.*" />
+    <PackageReference Include="Bogus" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="NSubstitute" />
     <PackageReference Include="AstraFlow.Testing" />
     <PackageReference Include="AstraFlow.Contracts" />
     <PackageReference Include="AstraFlow.Assertions" />

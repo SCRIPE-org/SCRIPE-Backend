@@ -24,13 +24,13 @@ public sealed class PasskeyStorageAndSchemaTests
     [Fact]
     public void DomainEntities_ShouldDeclareExpectedMaxLengths_ForPasskeyAndTotpColumns()
     {
-        GetMaxLength(typeof(AdminPasskey), nameof(AdminPasskey.DeviceName)).Should().Be(200);
-        GetMaxLength(typeof(AdminPasskey), nameof(AdminPasskey.RpId)).Should().Be(253);
-        GetMaxLength(typeof(AdminPasskey), nameof(AdminPasskey.RegistrationOrigin))
+        GetMaxLength(typeof(UserPasskey), nameof(UserPasskey.DeviceName)).Should().Be(200);
+        GetMaxLength(typeof(UserPasskey), nameof(UserPasskey.RpId)).Should().Be(253);
+        GetMaxLength(typeof(UserPasskey), nameof(UserPasskey.RegistrationOrigin))
             .Should()
             .Be(255);
         GetMaxLength(typeof(WebAuthnChallenge), nameof(WebAuthnChallenge.RpId)).Should().Be(253);
-        GetMaxLength(typeof(Admin), nameof(Admin.TwoFactorSecret)).Should().Be(512);
+        GetMaxLength(typeof(global::Identity.Domain.Entities.User), nameof(global::Identity.Domain.Entities.User.TwoFactorSecret)).Should().Be(512);
         GetMaxLength(typeof(CustomerAccount), nameof(CustomerAccount.TwoFactorSecret))
             .Should()
             .Be(512);
@@ -47,15 +47,15 @@ public sealed class PasskeyStorageAndSchemaTests
         using IdentityDbContext db = CreateProviderDbContext(provider);
         var model = db.Model;
 
-        var passkeyEntity = model.FindEntityType(typeof(AdminPasskey))!;
+        var passkeyEntity = model.FindEntityType(typeof(UserPasskey))!;
         passkeyEntity
-            .FindProperty(nameof(AdminPasskey.DeviceName))!
+            .FindProperty(nameof(UserPasskey.DeviceName))!
             .GetMaxLength()
             .Should()
             .Be(200);
-        passkeyEntity.FindProperty(nameof(AdminPasskey.RpId))!.GetMaxLength().Should().Be(253);
+        passkeyEntity.FindProperty(nameof(UserPasskey.RpId))!.GetMaxLength().Should().Be(253);
         passkeyEntity
-            .FindProperty(nameof(AdminPasskey.RegistrationOrigin))!
+            .FindProperty(nameof(UserPasskey.RegistrationOrigin))!
             .GetMaxLength()
             .Should()
             .Be(255);
@@ -64,7 +64,7 @@ public sealed class PasskeyStorageAndSchemaTests
             .GetIndexes()
             .Single(ix =>
                 ix.Properties.Count == 1
-                && ix.Properties[0].Name == nameof(AdminPasskey.CredentialId)
+                && ix.Properties[0].Name == nameof(UserPasskey.CredentialId)
             );
 
         if (provider == "SqlServer")
@@ -91,8 +91,8 @@ public sealed class PasskeyStorageAndSchemaTests
             .Be(253);
 
         model
-            .FindEntityType(typeof(Admin))!
-            .FindProperty(nameof(Admin.TwoFactorSecret))!
+            .FindEntityType(typeof(global::Identity.Domain.Entities.User))!
+            .FindProperty(nameof(global::Identity.Domain.Entities.User.TwoFactorSecret))!
             .GetMaxLength()
             .Should()
             .Be(512);

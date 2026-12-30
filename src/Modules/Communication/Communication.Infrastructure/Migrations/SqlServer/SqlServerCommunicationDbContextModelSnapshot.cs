@@ -18,7 +18,7 @@ namespace Communication.Infrastructure.Migrations.SqlServer
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("communication")
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -657,9 +657,9 @@ namespace Communication.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("SentAt");
 
-                    b.Property<Guid>("SentByAdminId")
+                    b.Property<Guid>("SentByUserId")
                         .HasColumnType("uniqueidentifier")
-                        .HasColumnName("SentByAdminId");
+                        .HasColumnName("SentByUserId");
 
                     b.Property<int>("Status")
                         .HasColumnType("int")

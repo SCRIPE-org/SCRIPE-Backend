@@ -53,7 +53,7 @@ public sealed class RevokeAllSessionsCommandHandler
     /// </summary>
     public async Task<Result<int>> Handle(RevokeAllSessionsCommand request, CancellationToken ct)
     {
-        var activeSessions = await _tokenRepository.GetActiveByAdminIdAsync(request.AdminId, ct);
+        var activeSessions = await _tokenRepository.GetActiveByUserIdAsync(request.UserId, ct);
 
         string? currentTokenHash = null;
         if (!string.IsNullOrEmpty(request.CurrentRefreshToken))
@@ -81,7 +81,7 @@ public sealed class RevokeAllSessionsCommandHandler
         }
 
         await _tokenRepository.RevokeAllExceptAsync(
-            request.AdminId,
+            request.UserId,
             request.CurrentRefreshToken ?? "",
             "revoke_all_sessions",
             ct
@@ -94,17 +94,17 @@ public sealed class RevokeAllSessionsCommandHandler
         {
             await BlacklistSessionJtisAsync(sessionsToRevoke, jtiLifetime, ct);
             await _unitOfWork.SaveChangesAsync(ct);
-            _auditHubSubscriptions.RequestAdminRevocation(request.AdminId);
+            _auditHubSubscriptions.RequestUserRevocation(request.UserId);
         }
         else
         {
             await _unitOfWork.SaveChangesAsync(ct);
             // Clear audit streams after durable revocation, even if cutoff cache write fails.
-            _auditHubSubscriptions.RequestAdminRevocation(request.AdminId);
-            await _revocationCache.MarkRevokedAsync(request.AdminId, ct);
+            _auditHubSubscriptions.RequestUserRevocation(request.UserId);
+            await _revocationCache.MarkRevokedAsync(request.UserId, ct);
             await BlacklistSessionJtisAsync(sessionsToRevoke, jtiLifetime, ct);
             if (_sudoService is not null)
-                await _sudoService.LockAsync(request.AdminId, ct);
+                await _sudoService.LockAsync(request.UserId, ct);
         }
 
         await _auditService.LogSecurityEventAsync(
@@ -112,7 +112,7 @@ public sealed class RevokeAllSessionsCommandHandler
             System.Text.Json.JsonSerializer.Serialize(
                 new
                 {
-                    AdminId = request.AdminId,
+                    UserId = request.UserId,
                     RevokedCount = sessionsToRevoke.Count,
                     PreservedCurrentSession = preservedCurrentSession,
                 }

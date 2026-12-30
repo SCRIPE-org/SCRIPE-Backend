@@ -1,0 +1,284 @@
+<Project>
+  <!-- Each timestamp selects one migration at the pinned Git revision. Hashes cover unmodified Git bytes. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'API.UnitTests'">
+    <_RetainedExpectedCount>90</_RetainedExpectedCount>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'API.UnitTests'">
+    <RetainedMigration Include="20261220115339" Module="Identity" Provider="SqlServer" Mode="Compile"
+                       Source="5a71e609279df529b8aa7e78184b07cc2b1530d47926b93d1d068c8ab0189fe8"
+                       Designer="db6805636f80a934ce2573a4befd73ca5f7ae0bb5ff1362cdca56a1b6de26173" />
+    <RetainedMigration Include="20261220115448" Module="Identity" Provider="Oracle" Mode="Compile"
+                       Source="0db249186527e444251fb9cc3f5ebc94e3dcaf961e6f16b78581e5282969ef07"
+                       Designer="d4cae07904c152bdad129caf4ad0098d69dafb773c25af1546feed385543c21f" />
+    <RetainedMigration Include="20261220204438" Module="CustomFields" Provider="PostgreSql" Mode="Compile"
+                       Source="fbba490175713be50d6bfe3e003080f361a70b644f3cf4e89275d64be6a214a8"
+                       Designer="9956fd46d2fd2199328c7d9ab4941cb8768304d6afd2bf5cee209e2e07eeb9fc" />
+    <RetainedMigration Include="20261220204454" Module="Media" Provider="PostgreSql" Mode="Compile"
+                       Source="c3698230967fc02bdb39aa54d825499ccec56a7c16178d272e4b78403619caf8"
+                       Designer="63a212113b527f0e0a6da89c1fc96a0e9e347864dd2755ce40fdb036345c88a8" />
+    <RetainedMigration Include="20261220204514" Module="Finance" Provider="PostgreSql" Mode="Compile"
+                       Source="70fdb205d8003e2031856c7792b0c775a62fd38107a9b6d87c3f247e1b5beac7"
+                       Designer="ea64f817e273b283a7a9fa463f072211fd9b2fa92d7755d54afaf2417cbd23e5" />
+    <RetainedMigration Include="20261220204524" Module="Entitlements" Provider="PostgreSql" Mode="Compile"
+                       Source="3d942baf9dfefac792b18d4fb5bfd7f8e31a8a230f4cddaab8ce98d491fad325"
+                       Designer="0a62df62c40af59a11ca7bff8dd8941e9705712f1741fd0c5a359f2683be47b8" />
+    <RetainedMigration Include="20261220214356" Module="Identity" Provider="SqlServer" Mode="Compile"
+                       Source="7a6c8eafef76fc3db60d55db1b09817247afb171ff6dc9290d52ddd3cdc08eec"
+                       Designer="e8ffaf12c8a4b1028acbce51ceafe5f95e3534059050c5cd7eecdf0dcf933c3e" />
+    <RetainedMigration Include="20261220214425" Module="Identity" Provider="Oracle" Mode="Compile"
+                       Source="bf6d1f0a5bfd029b260c28e8d31b4cb4f074d36efdfaf9d2f9861a6d5a597e31"
+                       Designer="830403baca144ed34f222e161fe01ab0f04a1da2469e772f7b75926356bb1864" />
+    <RetainedMigration Include="20261220230641" Module="Integrations" Provider="PostgreSql" Mode="Compile"
+                       Source="07a4859ae88c8d5593d1246610f9fc366a9abed6ba81b2c16a927668e8d1650d"
+                       Designer="de2dfdb5d6441a3d8ea96585d3dba4830fc99df5362f99e24710e9770c7fc74d" />
+    <RetainedMigration Include="20261220230648" Module="Compliance" Provider="PostgreSql" Mode="Compile"
+                       Source="3c884abd073a615d5accf1a157ff29807bcb21f43136faf967083411b6a05150"
+                       Designer="366d5d7505e709a290619bf26656bf4f6a93eef3d4c629aa5f2c5f86203b6ac4" />
+    <RetainedMigration Include="20261221084046" Module="Identity" Provider="SqlServer" Mode="Compile"
+                       Source="ba4fad87ebcbf3c97f86418567cce21401ac21dc6d1303f73ac7f4c2466eb622"
+                       Designer="99bd0ad364af779c7f37d768b6363868a6c61478106dea755ccfe159ccbc4881" />
+    <RetainedMigration Include="20261221084052" Module="Identity" Provider="Oracle" Mode="Compile"
+                       Source="9c559c3c416c45b77ec58c93ef5bb8beb221805071558cac485b9d9766e19790"
+                       Designer="7d50492a224308dd93d6b2067f54f563a3b6d1fbd966fb2a27cc0fe13060cfe3" />
+    <RetainedMigration Include="20261221084057" Module="Integrations" Provider="SqlServer" Mode="Compile"
+                       Source="0077a7fe04d4a30e353cbc04ebc9a18d167364cb37bbb0cb02511283eef42e19"
+                       Designer="cc88034c77fdf9cc7e3e428ce9d07c46536e0870e390705071ec8557297aed41" />
+    <RetainedMigration Include="20261221084101" Module="Integrations" Provider="Oracle" Mode="Compile"
+                       Source="f355a10b05660e6a5d730b8e138ac4157390bc2ddff183e4a12ccccae4e0cc58"
+                       Designer="e0411848d75a08a3892767e65d74d5f5d8dca09386070770529e37b2daeb8fc5" />
+    <RetainedMigration Include="20261221084105" Module="Entitlements" Provider="SqlServer" Mode="Compile"
+                       Source="7c039405c3e181a2fe2170c94100c55f72a43768b8bf86e2ba63947c02eae14b"
+                       Designer="89a31cfc1262c56ef158511c2426a957827e23c480a1be02e11ce5efdcc89767" />
+    <RetainedMigration Include="20261221084110" Module="Entitlements" Provider="Oracle" Mode="Compile"
+                       Source="79decfe733a9019d42fe32ccf8ab6f264434bbfb5ce4bdc80115d17f8eb44dc2"
+                       Designer="d74346dca18474809f51a151d383ef8699850aa94c72c752e69fffa76fa7b9c9" />
+    <RetainedMigration Include="20261221084114" Module="CustomFields" Provider="SqlServer" Mode="Compile"
+                       Source="554c667bf7efa05668bce8d41d32404937413f43331b52cf94497e38beb5f3f1"
+                       Designer="0869bfb84a5d677b3c3c979f003b1a1c59af67b49b9ab890cb131a0f6e255791" />
+    <RetainedMigration Include="20261221084117" Module="CustomFields" Provider="Oracle" Mode="Compile"
+                       Source="baaa8a4fc3bfb4c78da66c0189675921d35d314cf2428662a99b9a925e08e4ae"
+                       Designer="7fe62bcf8bed36cf6bc4c04b73486e159a3093ce7c0bf9b5ac156cf15d4d5874" />
+    <RetainedMigration Include="20261221084121" Module="Compliance" Provider="SqlServer" Mode="Compile"
+                       Source="d808b64beec86e62794d93e8f76129ded0e5b2e54cb1ac2b8e3fc104fcd31d16"
+                       Designer="1f2ff343b01f83873291de03c7750eab907e73110b8c26b37efd013cbd1abd5e" />
+    <RetainedMigration Include="20261221084125" Module="Compliance" Provider="Oracle" Mode="Compile"
+                       Source="083f38c03567291d78f5025c36cafe7f60e145a7ebac6669cf2ada81d3ebdce5"
+                       Designer="9e52f20d095ee45cffbaa07cff8737a399ba64563b1d96fd2615be6ad1c529da" />
+    <RetainedMigration Include="20261221084129" Module="Media" Provider="SqlServer" Mode="Compile"
+                       Source="157e57b19d1b024886fcc5164b4449aa1668ce30b8c938c6161042276a4b909d"
+                       Designer="de1424ef4a02e4e6991df84741d15c419b97be7405aff48beaf42fd2f2bf2ae9" />
+    <RetainedMigration Include="20261221084132" Module="Media" Provider="Oracle" Mode="Compile"
+                       Source="e141fc533154deb9716a7b26658fb28dda6cd3cb5fa95229c2734b86f67ddcd9"
+                       Designer="e27082e412e880f193a5a017c58d39c8d7e83af7c8f17f132b7ee50574fde4ab" />
+    <RetainedMigration Include="20261221084136" Module="Finance" Provider="SqlServer" Mode="Compile"
+                       Source="94189064855aac7c6eb715be7288fa6dcc8a3b18388e9a3ded2ed72cad42d02e"
+                       Designer="95b8c6345faa7e177ce905d7ccc8e1945c129134b836074a1b65b6a4e569d161" />
+    <RetainedMigration Include="20261221084139" Module="Finance" Provider="Oracle" Mode="Compile"
+                       Source="3ed7c53dc421bb35377f4634ad1a9c5e66a7edd986ede2eaa8ebab5e5bc6cf69"
+                       Designer="d038eb091df3b563beb38d03dcc70af5e9a50b08b159a1200414c2f190ff9e2e" />
+    <RetainedMigration Include="20261221124228" Module="Identity" Provider="SqlServer" Mode="Compile"
+                       Source="22a1bdcaecbc3d2da8bdd16631f7400160dadf41707318b6d8977bbb5982c34c"
+                       Designer="f8b0071f3314e12f246ca9e0f9daf999f6cea072191f7a8d923f0492d083b697" />
+    <RetainedMigration Include="20261221124233" Module="Identity" Provider="Oracle" Mode="Compile"
+                       Source="503d818146bd16f4c5c876800163701f8e2f10e46746670f738cdad0aa0d73ac"
+                       Designer="d2b083522477bb88694c6751c99b51670c3941b1dc96bbb7bb7314a719d9397f" />
+    <RetainedMigration Include="20261221124237" Module="Identity" Provider="PostgreSql" Mode="Compile"
+                       Source="4e7ba6e4adbdfba04df0c7fe96363b8a2856e15be0673435394e374b4d5bf8f4"
+                       Designer="9bac7de00294049d079a8fa0bbf142fca614021b380fd296aebb53bb6301fa4e" />
+    <RetainedMigration Include="20261222192949" Module="Identity" Provider="PostgreSql" Mode="Compile"
+                       Source="65b257dfe04daf74110550b2313f41c10a05e87ff583f1d6e218104b327b27e7"
+                       Designer="b446dc967af72780e86df8c99cf53fec83e937bbaf0f182df44fef15db6162a3" />
+    <RetainedMigration Include="20261222193013" Module="Identity" Provider="SqlServer" Mode="Compile"
+                       Source="021946e12c4ab0fc50653a27e3068eb27ba966924cbe39564a53d930d6819626"
+                       Designer="3532a1114df19f1d049a6ef63cf14c00f31acc22efc879f5ad0add3aa44111cf" />
+    <RetainedMigration Include="20261222193022" Module="Identity" Provider="Oracle" Mode="Compile"
+                       Source="6a50071f1ba1f5b56e3ce382d466570a3141471135973f00bbc7a58745857a9d"
+                       Designer="739771fc382ed02662a87e8ca2e7c0b22b101ce9f68399cc0b510d095d94b6c0" />
+    <RetainedMigration Include="20261222194235" Module="Identity" Provider="PostgreSql" Mode="Compile"
+                       Source="5a6ee003a79b6a6b55ef580544e59818bb31a9e78358cc57fc36b8b6ffe27355"
+                       Designer="9d906abfd36c2e1a6bf05b3c53ed5e6043e92afc47102c61cbeb33fe4d6999aa" />
+    <RetainedMigration Include="20261222194320" Module="Identity" Provider="SqlServer" Mode="Compile"
+                       Source="6e9d4644fa4a728da0e4b49635f9924c22376a6cc8b12518021e583fe46aafb3"
+                       Designer="5738c50fa336b7ff55fdac7d9bd4e118971f25290b9cce06d72aa099275015d3" />
+    <RetainedMigration Include="20261222194325" Module="Identity" Provider="Oracle" Mode="Compile"
+                       Source="2306c61b78122c40897dba7775c29107e51fb2bca4e2f2b4f3731e86d9a14f46"
+                       Designer="a79c599ffcf86f87e8518716a697711fd5f38ac7855b7ace2c329b3cc0b3d449" />
+    <RetainedMigration Include="20261223183620" Module="Entitlements" Provider="PostgreSql" Mode="Compile"
+                       Source="69c48f59d7bafd88b4248ad80265c30aea88a12e2b318ac4ea06fe73a5ab536a"
+                       Designer="6df908649783d3ae5325292aa0b75ad13d359ea9af6a2811b525e0d9f10ee6e0" />
+    <RetainedMigration Include="20261223183629" Module="Entitlements" Provider="SqlServer" Mode="Compile"
+                       Source="65041bdfae3fc6711cc040f8c55c325019e8a4fa27056cc4cf233568559bbb10"
+                       Designer="a30d44520e84e29ebd2a16a207b646f9b467700f2f67e5d8c840e761ba388a76" />
+    <RetainedMigration Include="20261223183637" Module="Entitlements" Provider="Oracle" Mode="Compile"
+                       Source="b633fff046ba8eadec61becb57cf6fe35e99bc855b7228ecc84ad019ebdfd93a"
+                       Designer="ed0f46deaaa2963adf727cfcb290d32d03d65c03754b3e9f67208b6ac201c5a0" />
+    <RetainedMigration Include="20261223184034" Module="CustomFields" Provider="PostgreSql" Mode="Compile"
+                       Source="4e6d04f9800939b3d7ab3539b28a6222d2ed3539b05e002d7915245c32f566dc"
+                       Designer="ab7b60971285cf8339dee8a138976ef3336c20c11a3ed8b31a046fc1cbaeed2b" />
+    <RetainedMigration Include="20261223184041" Module="CustomFields" Provider="SqlServer" Mode="Compile"
+                       Source="980150c5c7e3b2429c5861a6940d4655df19c7183d74a0551cbd70ba4b783ae0"
+                       Designer="96c18a457ea1b6e790ff93f293088b279c2634ad318c9672cc6425deb8e22743" />
+    <RetainedMigration Include="20261223184048" Module="CustomFields" Provider="Oracle" Mode="Compile"
+                       Source="fd61cc323c44294cdfde4a71753572a407a17e7afafe1ae4c070738de5ea085c"
+                       Designer="a7862c41fdac8a92e3fa6d62f87888e2bdb02f2fd06f76f9d277c7a0480b1c09" />
+    <RetainedMigration Include="20261223184059" Module="Media" Provider="PostgreSql" Mode="Compile"
+                       Source="fbdf6cbd304d2d546f2ac79087eae9dfbebf4ee127c95e4e510ef3247f7283e8"
+                       Designer="6329b554d7231543ded1d488760560ae12f53fc7badf7b3165136f68c6f2a852" />
+    <RetainedMigration Include="20261223184105" Module="Media" Provider="SqlServer" Mode="Compile"
+                       Source="493d8652e432c63eef7d6d55503c9b2dcc46ad700a29c7dfba98ac0d83e7787c"
+                       Designer="a313e07dc95195b9d5764cf23953f809aa4f6bde3b10485586e275cc364b9b87" />
+    <RetainedMigration Include="20261223184112" Module="Media" Provider="Oracle" Mode="Compile"
+                       Source="fc7d43ef88fd31435c2cbe44b76f0e682b7141f2402593adb54d47cbea39ae0d"
+                       Designer="9193db5d82a06caee76b503f75079b11dea29fa8cdaebfa57fa25af966ad7d6d" />
+    <RetainedMigration Include="20261223184120" Module="Finance" Provider="PostgreSql" Mode="Compile"
+                       Source="807c3509ea01565ec5f8213df69a04d5e4d054b719f5be6a7ba09574eb33200f"
+                       Designer="4ca48f2340eb18c634f36e84de4f17284d2d799f280006afd20e099a12101b02" />
+    <RetainedMigration Include="20261223184126" Module="Finance" Provider="SqlServer" Mode="Compile"
+                       Source="830240cd625d892ce438a1e66c5c290f6d58087a14b450744488904394132a28"
+                       Designer="14afb0b476a85bae272b63e3a34e48f6f3e4eaf317f17629b4978fe85e1a691e" />
+    <RetainedMigration Include="20261223184132" Module="Finance" Provider="Oracle" Mode="Compile"
+                       Source="b071ef7d41034e73a0a045a63f274ef47ce69add58845b1788234e8a4c484a03"
+                       Designer="41a88816fbc913f37d0ea26044c29ac9795916885cc50726850d39ed68602184" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'API.IntegrationTests'">
+    <_RetainedExpectedCount>48</_RetainedExpectedCount>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'API.IntegrationTests'">
+    <RetainedMigration Include="20261022190504" Module="Contacts" Provider="SqlServer" Mode="Compile"
+                       Source="914ae7fe60e4512d0acb691e7b96bb9d5a6a2be1f919a88b182ab884d8dabca5"
+                       Designer="e28b0f8d36cb0bdc5f8295519c1183a26b00fdd4ef6e05ace76efdb1a284608e" />
+    <RetainedMigration Include="20261022190512" Module="Contacts" Provider="PostgreSql" Mode="Compile"
+                       Source="d8a9a9166a225067156a1eb7e6f4babf43e255be1081b0dc3c3064b1510b51af"
+                       Designer="ef65f9c2bf496160a74962407710de18fd2ee0e24250be3ffbf464579df6163f" />
+    <RetainedMigration Include="20261024233336" Module="Contacts" Provider="SqlServer" Mode="Compile"
+                       Source="a08bcf8a827f757cca88eb6774ff6568325373ddca3a0c65e50181eaefe059b7"
+                       Designer="b96e5c669f45915d8d54f7a7e71046c09b7f72c0f7e3322cb778e86f7f6c1c9e" />
+    <RetainedMigration Include="20261024233516" Module="Contacts" Provider="PostgreSql" Mode="Compile"
+                       Source="d3bb050a53384c4e7c1d3d64b727c9e5dc082e0ecf575c9e232a886fac193415"
+                       Designer="8c607c44a8caa3d5aa62b21066438a28dee9d8dc467fa5a4d6338715cd0e9513" />
+    <RetainedMigration Include="20261105024808" Module="Contacts" Provider="SqlServer" Mode="Compile"
+                       Source="2d821f16e39becbe800dbfc1d208e6034fc9d89f6f149726178b05737ee57a18"
+                       Designer="ac13c461a4d2df118b5ad13717b525463ea56b50579ba9a56273144c474c9614" />
+    <RetainedMigration Include="20261105024900" Module="Contacts" Provider="PostgreSql" Mode="Compile"
+                       Source="222a1221e264d20283f9c455a69ec790cd9b921a349add3f3ad72ed26d4dfdd8"
+                       Designer="45ae9d7cf7ddf5a5a69b95fe7398b41082f3bee28334ed05da8c461290ededaf" />
+    <RetainedMigration Include="20261220203437" Module="Contacts" Provider="PostgreSql" Mode="Compile"
+                       Source="962d593aa5a385e031d619467f5d8378fc447c7d9c6b06bc480e442c4c8fe604"
+                       Designer="1baff6d05b8069dfede57670a9af2dd352f31ebbff8d5d0ac7e74efac6116c0d" />
+    <RetainedMigration Include="20261220204524" Module="Entitlements" Provider="PostgreSql" Mode="Operation"
+                       Source="3d942baf9dfefac792b18d4fb5bfd7f8e31a8a230f4cddaab8ce98d491fad325"
+                       Designer="0a62df62c40af59a11ca7bff8dd8941e9705712f1741fd0c5a359f2683be47b8" />
+    <RetainedMigration Include="20261220214412" Module="Contacts" Provider="SqlServer" Mode="Compile"
+                       Source="64648f53b28a6508e2940dc18d31691b2c866a3b2121430193c7d99f2003d9db"
+                       Designer="028218042eeb5ad0dabc271182b66e8b3846ca3c201664b988e1b320dae73d35" />
+    <RetainedMigration Include="20261220230641" Module="Integrations" Provider="PostgreSql" Mode="Operation"
+                       Source="07a4859ae88c8d5593d1246610f9fc366a9abed6ba81b2c16a927668e8d1650d"
+                       Designer="de2dfdb5d6441a3d8ea96585d3dba4830fc99df5362f99e24710e9770c7fc74d" />
+    <RetainedMigration Include="20261222193335" Module="Contacts" Provider="PostgreSql" Mode="Compile"
+                       Source="1d7b1edd88d80487e9146017f832ef38cc0e3a11fe334a881a6b9229dea331f6"
+                       Designer="07b9e19d5901d3e154760eb927b38519720d1ea6889b6ed63b53d1aeded834ab" />
+    <RetainedMigration Include="20261222193338" Module="Contacts" Provider="SqlServer" Mode="Compile"
+                       Source="d3e2cd884209e1fd2c0772de3fead8ad90d03cbd6e4289a2d3bbd7e4a3b91a49"
+                       Designer="5f4a320c70b6fb1a6f99cffe8b6c40b8b60b08f6e64bc93acc81c66a631a9e6d" />
+    <RetainedMigration Include="20261226000100" Module="Contacts" Provider="PostgreSql" Mode="Both"
+                       Source="b67911e1006d395f2a692966d072f9e943d56595098c31dd23f03c53684d877e"
+                       Designer="d8252072d03b178fcf7a7b833fdef427be3a9af27b7d293906c7e5d142391d1a" />
+    <RetainedMigration Include="20261226000105" Module="Contacts" Provider="SqlServer" Mode="Both"
+                       Source="38dafb79639f22f7bfd2205c861154e9434a9d472192aca9d5c5783f7f7afaaf"
+                       Designer="6dad182e33b58f128ddea0bce21749dfddcee2d9b8d625ff22800dd4c2b0ca2e" />
+    <RetainedMigration Include="20261226000110" Module="Contacts" Provider="Oracle" Mode="Both"
+                       Source="01e41efd30e2ff77c4cef9fb985d3f8cc464e772280996498330005b025be5aa"
+                       Designer="338b14fb9c0893a96d4b1699465872d8630c0c95293dab18d7048d5dec1d3174" />
+    <RetainedMigration Include="20261226000200" Module="Identity" Provider="PostgreSql" Mode="Read"
+                       Source="91847229f91eddeeba46d05f69aed75661f41b9acf48f3351b9cf4eb86337341"
+                       Designer="85357ef278b19d7557eacec153529082f6662566f0a439d8b0776fba25443c63" />
+    <RetainedMigration Include="20261226000205" Module="Identity" Provider="SqlServer" Mode="Read"
+                       Source="20967371ef79e55edbf17fc7bfd66c76cc4ef67d89aeb1d6fab9c6d426fb6db8"
+                       Designer="b36b4a4a981d466f2f2ac01f67c84de833e94ce7cfe77bec533cdfee1c67227d" />
+    <RetainedMigration Include="20261226000210" Module="Identity" Provider="Oracle" Mode="Read"
+                       Source="bae840a4cefa8225c22fe72d05678f1e4e61864aa43cb15457bf9595cae228c7"
+                       Designer="95e2a498bc6a35e188537d080348f6f146c77c569f760429c2b415aeb3783dd4" />
+    <RetainedMigration Include="20261226000305" Module="Entitlements" Provider="SqlServer" Mode="Read"
+                       Source="6682dbc0c3ba9e4072923582074d3bbb3f356bbf8d49dee87a41ace2b9d5ea1b"
+                       Designer="9d33a1a558ca5896a9e8e1089828efc7e8ad4757c8bbdc0530effaf19d2972f3" />
+    <RetainedMigration Include="20261226000310" Module="Entitlements" Provider="Oracle" Mode="Read"
+                       Source="01d8fb51b0d29b69fb0b7c3d472b583bcdb62202590fd57655fe4dfd24f1e489"
+                       Designer="ff5cb57273c07b6a13f97afe5d5b7e92edc88b88290f3028c51a0062f98fa722" />
+    <RetainedMigration Include="20261226000410" Module="CustomFields" Provider="Oracle" Mode="Read"
+                       Source="c62a8e9505389248e8f8ecf09610e639a60acaa8c4b6b5e36e476e4b256a6f0f"
+                       Designer="d7bb822b0d8b76a86b42af47cfe73d8e09c18663654913172ce4aa61cfbbbfc3" />
+    <RetainedMigration Include="20261226000510" Module="Media" Provider="Oracle" Mode="Read"
+                       Source="1dcca5916132c16acb05bea19b5990da67d6972e865ac424ab8fb9856791db30"
+                       Designer="babfe6ddd4f773cb721f6fe27ac24448a610c902c6b2f18f22525248078fcd6d" />
+    <RetainedMigration Include="20261226000610" Module="Compliance" Provider="Oracle" Mode="Read"
+                       Source="2d8405c551eded3439fb3f9ebdfc66b5400b1a181049e851c4616df38e9890d1"
+                       Designer="b069bd72348905af672dd587acf0f095bdd175577b5ae79fe289bb314e93a9b6" />
+    <RetainedMigration Include="20261226000710" Module="WorkManagement" Provider="Oracle" Mode="Read"
+                       Source="10103cac3bc98b3b0e3bbf6e72bb5547edd232561e53e081bb89cde4955a2aa8"
+                       Designer="ae686257503df1c52e09bead76c99e96e65b74f3d5fda2e1286766f7d0e6e584" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Contacts.Application.Tests'">
+    <_RetainedExpectedCount>2</_RetainedExpectedCount>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Contacts.Application.Tests'">
+    <RetainedMigration Include="20261220203437" Module="Contacts" Provider="PostgreSql" Mode="Compile"
+                       Source="962d593aa5a385e031d619467f5d8378fc447c7d9c6b06bc480e442c4c8fe604"
+                       Designer="1baff6d05b8069dfede57670a9af2dd352f31ebbff8d5d0ac7e74efac6116c0d" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'DataTransfer.Application.Tests'">
+    <_RetainedExpectedCount>2</_RetainedExpectedCount>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'DataTransfer.Application.Tests'">
+    <RetainedMigration Include="20261114221337" Module="DataTransfer" Provider="Oracle" Mode="Read"
+                       Source="e211aea2d794b17957066606223e0cf379f07d56e92fd9e3c48f2748ba78518e"
+                       Designer="deda15a0db8d776d819d8e1bc4a491962a99d5f6761c8d5825278a361c06a49c" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Identity.Application.Tests'">
+    <_RetainedExpectedCount>18</_RetainedExpectedCount>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Identity.Application.Tests'">
+    <RetainedMigration Include="20261123164517" Module="Identity" Provider="PostgreSql" Mode="Compile"
+                       Source="3224714de1dea2c23df13431c1551225dafa6ba8dccc3ac89ae11ab3848f5be8"
+                       Designer="3e433dc33e16efcf1d1e9aba4ea72bf08a0455a8b75f312b692bb88867b610b2" />
+    <RetainedMigration Include="20261123164542" Module="Identity" Provider="SqlServer" Mode="Compile"
+                       Source="fca0fc4c0a5b5fe8e3f273122df0e783e242788f715df23f0e33630df04d6c57"
+                       Designer="29e0901197efa3a7b4f7eb2c90744f9bebcb9eb574a5397ab64fff75f161e125" />
+    <RetainedMigration Include="20261123164600" Module="Identity" Provider="Oracle" Mode="Compile"
+                       Source="84c199bed35d618f2e79b4f25b5fd21ef1323cb3299ecdab91141d00da12c893"
+                       Designer="fd2b9eecb69f928c457a4e627a723e3d690fc36b170e8bdb39d1cb33cac3e9d5" />
+    <RetainedMigration Include="20261220203412" Module="Identity" Provider="PostgreSql" Mode="Compile"
+                       Source="59c440d673f5e7cd04627eca546be6736b0034e863cc62dc8dada312caa3302b"
+                       Designer="39d55d8d51eee7da16fcadb35206f7c7ceaf7f1b975de2210d851c0c37c9d134" />
+    <RetainedMigration Include="20261220204254" Module="Identity" Provider="PostgreSql" Mode="Compile"
+                       Source="cab6fde9c9ea349e8e965d44f92e64bd83ee9ff6dd458c3623f63e6bcdf3bdcc"
+                       Designer="fb96be4951b3199c77e759e9562cf4a920dbe13e9c8cce609d63da9c9bc9240a" />
+    <RetainedMigration Include="20261226041757" Module="Identity" Provider="SqlServer" Mode="Read"
+                       Source="a065f5116b19f4d300d1e7cc73164c17b2f6394eeebe8207dd9b072776576beb"
+                       Designer="3a8a46a1f370b133a788bbff154b71a688a176b5f368f70e32497b0b721bead9" />
+    <RetainedMigration Include="20261226041811" Module="Identity" Provider="PostgreSql" Mode="Read"
+                       Source="62fd799d79c1ee4132c3b46c7016a93f3178b078f2c97f07a8d043695eeb26b0"
+                       Designer="b48115ef85ca365e2a668eb9df6822fb0c1a7ae786a41165be35bd0633090085" />
+    <RetainedMigration Include="20261226041823" Module="Identity" Provider="Oracle" Mode="Read"
+                       Source="9461c1acfdb6e5068d1aab0a06e666cf64b724e04eec4262c1fef67b824a549b"
+                       Designer="84519f5a3544a3630f3d9be67acc52aff687ec1d4c9db49e00fcfa88274dabcd" />
+    <RetainedMigration Include="20261226000205" Module="Identity" Provider="SqlServer" Mode="Operation"
+                       Source="20967371ef79e55edbf17fc7bfd66c76cc4ef67d89aeb1d6fab9c6d426fb6db8"
+                       Designer="b36b4a4a981d466f2f2ac01f67c84de833e94ce7cfe77bec533cdfee1c67227d" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'OrganizationCore.Application.Tests'">
+    <_RetainedExpectedCount>2</_RetainedExpectedCount>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'OrganizationCore.Application.Tests'">
+    <RetainedMigration Include="20261016173000" Module="OrganizationCore" Provider="SqlServer" Mode="Operation"
+                       Source="b7ad8473f3178fdc716f875761a1404f21b6facf11c88017d94bf3c908538d60"
+                       Designer="71fcd2cd2531aec4d712a2720aaa76a2d0af8e5b193f084a73484ed5204bb419" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Venue.Application.Tests'">
+    <_RetainedExpectedCount>2</_RetainedExpectedCount>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Venue.Application.Tests'">
+    <RetainedMigration Include="20261016211543" Module="Venue" Provider="SqlServer" Mode="Operation"
+                       Source="6a25dd3f99e225c7061766b42904bf70b74215f0cdda4c1b033e6da1d84db162"
+                       Designer="9fe54e3c36c0c5cb68a6821eddfbd513ec03fd9e3cec539b17cb3b78f35dfed7" />
+  </ItemGroup>
+</Project>

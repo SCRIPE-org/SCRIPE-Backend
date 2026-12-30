@@ -4,7 +4,7 @@ namespace DataTransfer.Infrastructure.Providers;
 
 /// <summary>
 /// DataTransfer module menu provider — places Data Exchange Studio history and presets
-/// under the Administration workspace.
+/// under the Management workspace.
 /// </summary>
 public sealed class DataTransferMenuProvider : IModuleMenuProvider
 {
@@ -12,8 +12,8 @@ public sealed class DataTransferMenuProvider : IModuleMenuProvider
 
     public WorkspaceDefinition Workspace =>
         new(
-            Key: "admin",
-            NameEn: "Administration",
+            Key: "user",
+            NameEn: "Management",
             NameAr: "الإدارة",
             Icon: "ShieldCheck",
             SortOrder: 1,

@@ -112,14 +112,14 @@ public sealed partial class OperationalScopeAccessResolver
         if (
             tenantId == Guid.Empty
             || !_currentUser.IsAuthenticated
-            || !_currentUser.IsAdmin
-            || _currentUser.Id is not { } adminId
+            || !_currentUser.IsOperationalUser
+            || _currentUser.Id is not { } userId
         )
         {
             return ScopePolicyDecision.DenyAll;
         }
 
-        if (_currentUser.IsSystemProtectedAdmin && !_currentUser.IsPersonalAccessToken)
+        if (_currentUser.IsSystemProtectedUser && !_currentUser.IsPersonalAccessToken)
         {
             return ScopePolicyDecision.AllowAll;
         }
@@ -137,8 +137,8 @@ public sealed partial class OperationalScopeAccessResolver
 
         if (!_currentUser.IsMembershipContext && !_currentUser.IsPersonalAccessToken)
         {
-            var owner = await _admins.GetProtectedAdminAsync(tenantId, ct);
-            if (owner?.Id == adminId)
+            var owner = await _users.GetProtectedUserAsync(tenantId, ct);
+            if (owner?.Id == userId)
             {
                 return ScopePolicyDecision.AllowAll;
             }
@@ -163,9 +163,9 @@ public sealed partial class OperationalScopeAccessResolver
                     EventType = AuditEventTypes.HierarchyAccess,
                     EntityType = "BranchOperationalScopeOverride",
                     EntityId = tenantId.ToString("D"),
-                    UserId = adminId,
+                    UserId = userId,
                     TenantId = tenantId,
-                    IsAdmin = true,
+                    IsOperationalUser = true,
                     NewValues = JsonSerializer.Serialize(new { permission = normalizedOverride }),
                     ModuleTag = "Identity",
                     IsSuccess = true,
@@ -182,12 +182,12 @@ public sealed partial class OperationalScopeAccessResolver
 
     private async Task<HashSet<Guid>> GetEffectiveAccessibleBranchIdsAsync(
         Guid tenantId,
-        Guid adminId,
+        Guid userId,
         CancellationToken ct
     )
     {
         var utcNow = DateTime.UtcNow;
-        var grants = await _grants.GetActiveForAdminAndTenantAsync(adminId, tenantId, ct);
+        var grants = await _grants.GetActiveForUserAndTenantAsync(userId, tenantId, ct);
         var accessible = grants
             .Where(g =>
                 g.TargetKind == OperationalScopeTargetKind.Branch && IsGrantEffective(g, utcNow)
@@ -217,12 +217,12 @@ public sealed partial class OperationalScopeAccessResolver
             var assignedUnitIds = activePersonnelReader is not null
                 ? await activePersonnelReader.GetAssignedOrganizationUnitIdsForUserAsync(
                     tenantId,
-                    adminId,
+                    userId,
                     ct
                 )
                 : await _staffReader!.GetAssignedOrganizationUnitIdsForUserAsync(
                     tenantId,
-                    adminId,
+                    userId,
                     ct
                 );
 

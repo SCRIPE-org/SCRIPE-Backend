@@ -24,7 +24,7 @@ internal static class FinanceQuerySupport
         Func<Task<IReadOnlyList<T>>> fetchBoundedAsync,
         Func<T, Guid> getPayerId,
         Func<T, Guid> getId,
-        IPartyReader parties,
+        IContactReader contacts,
         Guid tenantId,
         CancellationToken ct
     )
@@ -41,7 +41,7 @@ internal static class FinanceQuerySupport
                     sortDirection,
                     getPayerId,
                     getId,
-                    parties,
+                    contacts,
                     tenantId,
                     sliceToPage: true,
                     ct
@@ -56,7 +56,7 @@ internal static class FinanceQuerySupport
             sortDirection,
             getPayerId,
             getId,
-            parties,
+            contacts,
             tenantId,
             sliceToPage: false,
             ct
@@ -73,14 +73,14 @@ internal static class FinanceQuerySupport
         string? sortDirection,
         Func<T, Guid> getPayerId,
         Func<T, Guid> getId,
-        IPartyReader parties,
+        IContactReader contacts,
         Guid tenantId,
         bool sliceToPage,
         CancellationToken ct
     )
     {
-        var displayNames = await ResolvePartyDisplayNamesAsync(
-            parties,
+        var displayNames = await ResolveContactDisplayNamesAsync(
+            contacts,
             tenantId,
             source.Select(getPayerId),
             ct
@@ -117,52 +117,52 @@ internal static class FinanceQuerySupport
         return (paged, displayNames);
     }
 
-    public static async Task<IReadOnlyDictionary<Guid, string>> ResolvePartyDisplayNamesAsync(
-        IPartyReader parties,
+    public static async Task<IReadOnlyDictionary<Guid, string>> ResolveContactDisplayNamesAsync(
+        IContactReader contacts,
         Guid tenantId,
-        IEnumerable<Guid> partyIds,
+        IEnumerable<Guid> contactIds,
         CancellationToken ct
     )
     {
         if (tenantId == Guid.Empty)
             return ReadOnlyDictionary<Guid, string>.Empty;
 
-        var distinctIds = partyIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        var distinctIds = contactIds.Where(id => id != Guid.Empty).Distinct().ToArray();
         if (distinctIds.Length == 0)
             return ReadOnlyDictionary<Guid, string>.Empty;
 
-        return await parties.GetDisplayNamesByIdsAsync(tenantId, distinctIds, ct)
+        return await contacts.GetDisplayNamesByIdsAsync(tenantId, distinctIds, ct)
             ?? ReadOnlyDictionary<Guid, string>.Empty;
     }
 
-    public static async Task<string?> ResolvePartyDisplayNameAsync(
-        IPartyReader parties,
+    public static async Task<string?> ResolveContactDisplayNameAsync(
+        IContactReader contacts,
         Guid tenantId,
-        Guid partyId,
+        Guid contactId,
         CancellationToken ct
     )
     {
-        if (tenantId == Guid.Empty || partyId == Guid.Empty)
+        if (tenantId == Guid.Empty || contactId == Guid.Empty)
             return null;
 
-        var names = await parties.GetDisplayNamesByIdsAsync(tenantId, [partyId], ct);
-        return GetDisplayNameOrDefault(names, partyId);
+        var names = await contacts.GetDisplayNamesByIdsAsync(tenantId, [contactId], ct);
+        return GetDisplayNameOrDefault(names, contactId);
     }
 
     public static string? GetDisplayNameOrDefault(
         IReadOnlyDictionary<Guid, string>? names,
-        Guid partyId
+        Guid contactId
     ) =>
-        partyId != Guid.Empty
+        contactId != Guid.Empty
         && names is not null
-        && names.TryGetValue(partyId, out var displayName)
+        && names.TryGetValue(contactId, out var displayName)
         && !string.IsNullOrWhiteSpace(displayName)
             ? displayName
             : null;
 
     public static Result<FinanceListFilters> ResolveFilters(
         string? encryptedReservationId,
-        string? encryptedPayerPartyId,
+        string? encryptedPayerContactId,
         string? encryptedBranchId,
         string? encryptedSiteId,
         string? encryptedDepartmentId,
@@ -173,7 +173,7 @@ internal static class FinanceQuerySupport
         var reservation = ResolveOptionalId(encryptedReservationId, ids, l);
         if (!reservation.IsSuccess)
             return reservation.Error;
-        var payer = ResolveOptionalId(encryptedPayerPartyId, ids, l);
+        var payer = ResolveOptionalId(encryptedPayerContactId, ids, l);
         if (!payer.IsSuccess)
             return payer.Error;
         var branch = ResolveOptionalId(encryptedBranchId, ids, l);
@@ -212,14 +212,14 @@ internal static class FinanceQuerySupport
 
     internal sealed class FinanceListFilters(
         Guid? reservationId,
-        Guid? payerPartyId,
+        Guid? payerContactId,
         Guid? branchId,
         Guid? siteId,
         Guid? departmentId
     )
     {
         public Guid? ReservationId => reservationId;
-        public Guid? PayerPartyId => payerPartyId;
+        public Guid? PayerContactId => payerContactId;
         public Guid? BranchId => branchId;
         public Guid? SiteId => siteId;
         public Guid? DepartmentId => departmentId;

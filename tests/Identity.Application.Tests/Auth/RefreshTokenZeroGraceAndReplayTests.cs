@@ -10,8 +10,8 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Features;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
-using Identity.Application.DTOs.Admin;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.DTOs.User;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
@@ -41,13 +41,13 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
 {
     private readonly IRefreshTokenRepository _refreshRepo =
         Substitute.For<IRefreshTokenRepository>();
-    private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
-    private readonly ICustomerAccountRepository _userRepo =
+    private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
+    private readonly ICustomerAccountRepository _customerAccountRepo =
         Substitute.For<ICustomerAccountRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IIdentityUnitOfWork _uow = Substitute.For<IIdentityUnitOfWork>();
-    private readonly IAdminSecurityService _adminSec = Substitute.For<IAdminSecurityService>();
-    private readonly IAdminPermissionCache _permCache = Substitute.For<IAdminPermissionCache>();
+    private readonly IUserSecurityService _userSec = Substitute.For<IUserSecurityService>();
+    private readonly IUserPermissionCache _permCache = Substitute.For<IUserPermissionCache>();
     private readonly IAccountRevocationCache _revCache = Substitute.For<IAccountRevocationCache>();
     private readonly ISubscriptionStatusProvider _subProvider =
         Substitute.For<ISubscriptionStatusProvider>();
@@ -74,11 +74,11 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
     ) =>
         new(
             _refreshRepo,
-            _adminRepo,
             _userRepo,
+            _customerAccountRepo,
             _jwtService,
             _uow,
-            _adminSec,
+            _userSec,
             _permCache,
             _revCache,
             _subProvider,
@@ -92,16 +92,16 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         );
 
     [Fact]
-    public async Task AdminSessionIssuer_RePresentingRotatedTokenImmediatelyFromSameIpAndUa_RevokesWholeFamilyWithoutGrace()
+    public async Task UserSessionIssuer_RePresentingRotatedTokenImmediatelyFromSameIpAndUa_RevokesWholeFamilyWithoutGrace()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         const string clientIp = "198.51.100.42";
         const string userAgent = "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36";
 
-        var admin = new Admin
+        var operationalUser = new global::Identity.Domain.Entities.User
         {
-            Id = adminId,
+            Id = userId,
             TenantId = tenantId,
             Username = "coach.lead",
             Email = "lead@club.test",
@@ -118,7 +118,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         var tokenT1 = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = userId,
             TenantId = tenantId,
             Token = "tok-t1",
             CreatedAt = DateTime.UtcNow.AddMinutes(-5),
@@ -129,7 +129,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         var rotatedT1 = new RefreshToken
         {
             Id = tokenT1.Id,
-            AdminId = adminId,
+            UserId = userId,
             TenantId = tenantId,
             Token = "tok-t1",
             CreatedAt = tokenT1.CreatedAt,
@@ -144,14 +144,11 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         _refreshRepo
             .GetByTokenAsync("tok-t1", Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult<RefreshToken?>(reads++ == 0 ? tokenT1 : rotatedT1));
-        _adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _userRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(operationalUser);
 
         // Concurrent CAS failure from ISessionIssuerService
         _sessionIssuer
-            .IssueAdminSessionAsync(
-                Arg.Any<AdminSessionIssueRequest>(),
-                Arg.Any<CancellationToken>()
-            )
+            .IssueUserSessionAsync(Arg.Any<UserSessionIssueRequest>(), Arg.Any<CancellationToken>())
             .Returns(
                 Result.Failure<SessionIssueResult>(
                     Error.Unauthorized(ErrorCodes.SessionRevoked, "session.revoked")
@@ -162,7 +159,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
 
         // 1ms later, IDENTICAL IP + User-Agent re-presenting T1 that lost CAS race to T2
         var raceReplay = await sut.Handle(
-            new RefreshTokenCommand("tok-t1", userAgent, clientIp, ExpectedPrincipalType: "admin"),
+            new RefreshTokenCommand("tok-t1", userAgent, clientIp, ExpectedPrincipalType: "user"),
             CancellationToken.None
         );
 
@@ -171,7 +168,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
 
         // Subsequent direct presentation of rotated T1 with IDENTICAL IP + User-Agent MUST ALSO fail closed
         var directReplay = await sut.Handle(
-            new RefreshTokenCommand("tok-t1", userAgent, clientIp, ExpectedPrincipalType: "admin"),
+            new RefreshTokenCommand("tok-t1", userAgent, clientIp, ExpectedPrincipalType: "user"),
             CancellationToken.None
         );
         directReplay.IsFailure.Should().BeTrue();
@@ -179,15 +176,15 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
 
         await _refreshRepo
             .Received(2)
-            .RevokeAllForAdminAsync(
-                adminId,
+            .RevokeAllForUserAsync(
+                userId,
                 "Refresh token reuse detected",
                 Arg.Any<CancellationToken>()
             );
-        await _revCache.Received(2).MarkRevokedAsync(adminId, Arg.Any<CancellationToken>());
-        _permCache.Received(2).InvalidateAdmin(adminId);
-        _auditHub.Received(2).RequestAdminRevocation(adminId);
-        await _sudoService.Received(2).LockAsync(adminId, Arg.Any<CancellationToken>());
+        await _revCache.Received(2).MarkRevokedAsync(userId, Arg.Any<CancellationToken>());
+        _permCache.Received(2).InvalidateUser(userId);
+        _auditHub.Received(2).RequestUserRevocation(userId);
+        await _sudoService.Received(2).LockAsync(userId, Arg.Any<CancellationToken>());
         await _auditService
             .Received(2)
             .LogSecurityEventAsync(
@@ -198,14 +195,14 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
     }
 
     [Fact]
-    public async Task AdminSessionIssuer_ConcurrentExpiryBeforeCas_ReturnsSessionExpiredWithoutWipingSessions()
+    public async Task UserSessionIssuer_ConcurrentExpiryBeforeCas_ReturnsSessionExpiredWithoutWipingSessions()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var token = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = userId,
             TenantId = tenantId,
             Token = "expiring-t1",
             CreatedAt = DateTime.UtcNow.AddHours(-24),
@@ -214,7 +211,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         var expiredAuthoritative = new RefreshToken
         {
             Id = token.Id,
-            AdminId = adminId,
+            UserId = userId,
             TenantId = tenantId,
             Token = "expiring-t1",
             CreatedAt = token.CreatedAt,
@@ -229,12 +226,12 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
             .Returns(_ =>
                 Task.FromResult<RefreshToken?>(reads++ == 0 ? token : expiredAuthoritative)
             );
-        _adminRepo
-            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
+        _userRepo
+            .GetWithRolesAsync(userId, Arg.Any<CancellationToken>())
             .Returns(
-                new Admin
+                new global::Identity.Domain.Entities.User
                 {
-                    Id = adminId,
+                    Id = userId,
                     TenantId = tenantId,
                     Username = "a",
                     Email = "a@b.c",
@@ -243,10 +240,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                 }
             );
         _sessionIssuer
-            .IssueAdminSessionAsync(
-                Arg.Any<AdminSessionIssueRequest>(),
-                Arg.Any<CancellationToken>()
-            )
+            .IssueUserSessionAsync(Arg.Any<UserSessionIssueRequest>(), Arg.Any<CancellationToken>())
             .Returns(
                 Result.Failure<SessionIssueResult>(
                     Error.Unauthorized(ErrorCodes.SessionRevoked, "session.revoked")
@@ -255,12 +249,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
 
         var sut = CreateSut();
         var result = await sut.Handle(
-            new RefreshTokenCommand(
-                "expiring-t1",
-                "UA",
-                "10.0.0.1",
-                ExpectedPrincipalType: "admin"
-            ),
+            new RefreshTokenCommand("expiring-t1", "UA", "10.0.0.1", ExpectedPrincipalType: "user"),
             CancellationToken.None
         );
 
@@ -268,13 +257,13 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         result.Error.Code.Should().Be(ErrorCodes.SessionExpired);
         await _refreshRepo
             .DidNotReceiveWithAnyArgs()
-            .RevokeAllForAdminAsync(default, default, default);
+            .RevokeAllForUserAsync(default, default, default);
         await _revCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default, default);
     }
 
     [Theory]
     [InlineData("user", false)]
-    [InlineData("admin", false)]
+    [InlineData("user", false)]
     [InlineData("customer_account", true)]
     public async Task CustomerRefresh_RejectsWrongPortalOrAmbiguousOwner(
         string expectedType,
@@ -285,7 +274,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         {
             Id = Guid.NewGuid(),
             CustomerAccountId = Guid.NewGuid(),
-            AdminId = dualOwner ? Guid.NewGuid() : null,
+            UserId = dualOwner ? Guid.NewGuid() : null,
             Token = "customer-portal",
             CreatedAt = DateTime.UtcNow.AddMinutes(-1),
             ExpiresAt = DateTime.UtcNow.AddHours(1),
@@ -308,9 +297,9 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
     }
 
     [Fact]
-    public async Task UserRefresh_NativeMobileNullOrigin_SucceedsAndEmitsTerminalErrorCodes()
+    public async Task CustomerAccountRefresh_NativeMobileNullOrigin_SucceedsAndEmitsTerminalErrorCodes()
     {
-        var userId = Guid.NewGuid();
+        var customerAccountId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
         var domainRepo = Substitute.For<ITenantDomainRepository>();
         var realOriginEvaluator = new AuthOriginPolicyEvaluator(
@@ -318,9 +307,9 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
             Microsoft.Extensions.Options.Options.Create(new TenancySettings())
         );
 
-        var user = new CustomerAccount
+        var customerAccount = new CustomerAccount
         {
-            Id = userId,
+            Id = customerAccountId,
             TenantId = tenantId,
             Username = "coach.mobile",
             Email = "coach@club.test",
@@ -337,7 +326,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         var userToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
-            CustomerAccountId = userId,
+            CustomerAccountId = customerAccountId,
             TenantId = tenantId,
             Token = "mobile-rt-1",
             CreatedAt = DateTime.UtcNow.AddMinutes(-10),
@@ -347,7 +336,9 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
         _refreshRepo
             .GetByTokenAsync("mobile-rt-1", Arg.Any<CancellationToken>())
             .Returns(userToken);
-        _userRepo.GetByIdIgnoreFiltersAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _customerAccountRepo
+            .GetByIdIgnoreFiltersAsync(customerAccountId, Arg.Any<CancellationToken>())
+            .Returns(customerAccount);
         _sessionIssuer
             .IssueCustomerAccountSessionAsync(
                 Arg.Any<CustomerAccountSessionIssueRequest>(),
@@ -362,7 +353,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                             DateTime.UtcNow.AddMinutes(30)
                         ),
                         IssuedRefreshToken: new RefreshToken { Token = "mobile-rt-2" },
-                        AdminTokenData: null,
+                        UserTokenData: null,
                         UsedPendingTicketChallenge: false
                     )
                 )
@@ -405,12 +396,12 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
     }
 
     [Fact]
-    public async Task AdminSessionIssuer_RealPersistenceConcurrentCasRace_AllowsExactlyOneRotationAndRevokesFamily()
+    public async Task UserSessionIssuer_RealPersistenceConcurrentCasRace_AllowsExactlyOneRotationAndRevokesFamily()
     {
         var dbPath = Path.Combine(Path.GetTempPath(), $"scripe_cas_race_{Guid.NewGuid():N}.db");
         try
         {
-            var adminId = Guid.NewGuid();
+            var userId = Guid.NewGuid();
             var tenantId = Guid.NewGuid();
             var tokenId = Guid.NewGuid();
             const string rawToken = "tok-cas-race-raw";
@@ -456,12 +447,12 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                             IsActive = true,
                         }
                     );
-                    seedCtx.Admins.Add(
-                        new Admin
+                    seedCtx.Users.Add(
+                        new global::Identity.Domain.Entities.User
                         {
-                            Id = adminId,
+                            Id = userId,
                             TenantId = tenantId,
-                            Username = "cas.admin",
+                            Username = "cas.user",
                             Email = "cas.admin@scripe.test",
                             PasswordHash = "hash",
                             IsActive = true,
@@ -472,7 +463,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                         new RefreshToken
                         {
                             Id = tokenId,
-                            AdminId = adminId,
+                            UserId = userId,
                             TenantId = tenantId,
                             Token = rawToken,
                             CreatedAt = DateTime.UtcNow.AddMinutes(-5),
@@ -507,7 +498,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
             }
 
             var revCache = Substitute.For<IAccountRevocationCache>();
-            var permCache = Substitute.For<IAdminPermissionCache>();
+            var permCache = Substitute.For<IUserPermissionCache>();
             var auditService = Substitute.For<IAuditService>();
             var auditHub = Substitute.For<IAuditHubSubscriptionRegistry>();
             var sudoService = Substitute.For<ISudoService>();
@@ -515,7 +506,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
             var tokenSeq = 0;
             var jwtService = Substitute.For<IJwtService>();
             jwtService
-                .GenerateAdminToken(
+                .GenerateUserToken(
                     Arg.Any<Guid>(),
                     Arg.Any<string>(),
                     Arg.Any<Guid?>(),
@@ -544,7 +535,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                     realRefreshRepo,
                     WaitAtInitialReadBarrierAsync
                 );
-                var adminRepo = new AdminRepository(ctx, preAuthUser);
+                var userRepo = new UserRepository(ctx, preAuthUser);
                 var uow = new IdentityUnitOfWork(ctx);
                 var tenantRepo = Substitute.For<ITenantRepository>();
                 tenantRepo
@@ -567,12 +558,12 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                     NullLogger<SecurityPolicyService>.Instance
                 );
                 var issuer = new SessionIssuerService(
-                    adminRepo,
+                    userRepo,
                     Substitute.For<ICustomerAccountRepository>(),
                     barrierRefreshRepo,
-                    Substitute.For<IAdminPasskeyRepository>(),
+                    Substitute.For<IUserPasskeyRepository>(),
                     jwtService,
-                    new AdminSecurityService(),
+                    new UserSecurityService(),
                     permCache,
                     securityPolicy,
                     Substitute.For<ITwoFactorPendingTicketService>(),
@@ -585,11 +576,11 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                 );
                 var sut = new RefreshTokenCommandHandler(
                     barrierRefreshRepo,
-                    adminRepo,
+                    userRepo,
                     Substitute.For<ICustomerAccountRepository>(),
                     jwtService,
                     uow,
-                    new AdminSecurityService(),
+                    new UserSecurityService(),
                     permCache,
                     revCache,
                     _subProvider,
@@ -606,7 +597,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
                         rawToken,
                         userAgent,
                         clientIp,
-                        ExpectedPrincipalType: "admin"
+                        ExpectedPrincipalType: "user"
                     ),
                     CancellationToken.None
                 );
@@ -622,10 +613,10 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
             var rejected = results.Should().ContainSingle(r => r.IsFailure).Subject;
             rejected.Error.Code.Should().Be(ErrorCodes.SessionRevoked);
 
-            await revCache.Received(1).MarkRevokedAsync(adminId, Arg.Any<CancellationToken>());
-            permCache.Received(1).InvalidateAdmin(adminId);
-            auditHub.Received(1).RequestAdminRevocation(adminId);
-            await sudoService.Received(1).LockAsync(adminId, Arg.Any<CancellationToken>());
+            await revCache.Received(1).MarkRevokedAsync(userId, Arg.Any<CancellationToken>());
+            permCache.Received(1).InvalidateUser(userId);
+            auditHub.Received(1).RequestUserRevocation(userId);
+            await sudoService.Received(1).LockAsync(userId, Arg.Any<CancellationToken>());
             await auditService
                 .Received(1)
                 .LogSecurityEventAsync(
@@ -643,7 +634,7 @@ public sealed class RefreshTokenZeroGraceAndReplayTests
             var allTokens = await verifyCtx
                 .RefreshTokens.IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(t => t.AdminId == adminId)
+                .Where(t => t.UserId == userId)
                 .ToListAsync();
             allTokens.Should().HaveCount(2);
             allTokens.Should().OnlyContain(t => t.RevokedAt != null);

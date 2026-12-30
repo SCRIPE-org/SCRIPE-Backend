@@ -10,11 +10,7 @@ using NSubstitute;
 namespace Compliance.Application.Tests;
 
 /// <summary>
-/// Same defect class as UpdateDataInventoryCommandHandler (F-35): DataInventoryItem.TenantId is
-/// nullable, so a null (shared/global) or foreign-tenant row is reachable through the ambient
-/// query filter, and the Delete handler had zero ownership check before soft-deleting it via the
-/// repository's Delete() (which BaseDbContext's audit interceptor converts to a soft-delete, not
-/// a hard row removal -- still an unauthorized hide/removal-from-view of shared or foreign data).
+/// Only the owning tenant or a platform operator may mark an inventory row deleted.
 /// </summary>
 public sealed class DeleteDataInventoryCommandHandlerTests
 {
@@ -50,7 +46,8 @@ public sealed class DeleteDataInventoryCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        _repository.Received(1).Delete(item);
+        item.IsDeleted.Should().BeTrue();
+        item.DeletedAt.HasValue.Should().BeTrue();
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -72,7 +69,8 @@ public sealed class DeleteDataInventoryCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeFalse();
-        _repository.DidNotReceive().Delete(Arg.Any<DataInventoryItem>());
+        item.IsDeleted.Should().BeFalse();
+        item.DeletedAt.HasValue.Should().BeFalse();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -80,7 +78,7 @@ public sealed class DeleteDataInventoryCommandHandlerTests
     public async Task Handle_GlobalRow_AllowedForPlatformLevelCaller()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         var item = new DataInventoryItem
         {
             Id = ItemId,
@@ -95,7 +93,8 @@ public sealed class DeleteDataInventoryCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        _repository.Received(1).Delete(item);
+        item.IsDeleted.Should().BeTrue();
+        item.DeletedAt.HasValue.Should().BeTrue();
     }
 
     [Fact]
@@ -116,7 +115,8 @@ public sealed class DeleteDataInventoryCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeFalse();
-        _repository.DidNotReceive().Delete(Arg.Any<DataInventoryItem>());
+        item.IsDeleted.Should().BeFalse();
+        item.DeletedAt.HasValue.Should().BeFalse();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

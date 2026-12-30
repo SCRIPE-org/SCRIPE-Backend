@@ -93,10 +93,10 @@ COPY ["src/Modules/OrganizationCore/OrganizationCore.Domain/OrganizationCore.Dom
 COPY ["src/Modules/OrganizationCore/OrganizationCore.Application/OrganizationCore.Application.csproj", "src/Modules/OrganizationCore/OrganizationCore.Application/"]
 COPY ["src/Modules/OrganizationCore/OrganizationCore.Infrastructure/OrganizationCore.Infrastructure.csproj", "src/Modules/OrganizationCore/OrganizationCore.Infrastructure/"]
 
-# Copy Module projects — PartyKernel
-COPY ["src/Modules/PartyKernel/PartyKernel.Domain/PartyKernel.Domain.csproj", "src/Modules/PartyKernel/PartyKernel.Domain/"]
-COPY ["src/Modules/PartyKernel/PartyKernel.Application/PartyKernel.Application.csproj", "src/Modules/PartyKernel/PartyKernel.Application/"]
-COPY ["src/Modules/PartyKernel/PartyKernel.Infrastructure/PartyKernel.Infrastructure.csproj", "src/Modules/PartyKernel/PartyKernel.Infrastructure/"]
+# Copy Module projects — Contacts
+COPY ["src/Modules/Contacts/Contacts.Domain/Contacts.Domain.csproj", "src/Modules/Contacts/Contacts.Domain/"]
+COPY ["src/Modules/Contacts/Contacts.Application/Contacts.Application.csproj", "src/Modules/Contacts/Contacts.Application/"]
+COPY ["src/Modules/Contacts/Contacts.Infrastructure/Contacts.Infrastructure.csproj", "src/Modules/Contacts/Contacts.Infrastructure/"]
 
 # Copy Module projects — Plugins
 COPY ["src/Modules/Plugins/Plugins.Domain/Plugins.Domain.csproj", "src/Modules/Plugins/Plugins.Domain/"]

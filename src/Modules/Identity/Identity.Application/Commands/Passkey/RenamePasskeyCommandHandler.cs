@@ -15,7 +15,7 @@ namespace Identity.Application.Commands.Passkey;
 public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand, Result>
 {
     private readonly ICurrentUser _currentUser;
-    private readonly IAdminPasskeyRepository _passkeyRepository;
+    private readonly IUserPasskeyRepository _passkeyRepository;
     private readonly IIdEncryptionService _idEncryptionService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
@@ -26,7 +26,7 @@ public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand,
     /// </summary>
     public RenamePasskeyHandler(
         ICurrentUser currentUser,
-        IAdminPasskeyRepository passkeyRepository,
+        IUserPasskeyRepository passkeyRepository,
         IIdEncryptionService idEncryptionService,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer,
@@ -42,12 +42,12 @@ public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand,
     }
 
     /// <summary>
-    /// Updates the friendly device name of a passkey owned by the current administrator.
+    /// Updates the friendly device name of a passkey owned by the current operator.
     /// </summary>
     public async Task<Result> Handle(RenamePasskeyCommand request, CancellationToken ct)
     {
-        var adminId = _currentUser.Id;
-        if (!adminId.HasValue)
+        var userId = _currentUser.Id;
+        if (!userId.HasValue)
         {
             return Error.Unauthorized(
                 ErrorCodes.Unauthorized,
@@ -66,7 +66,7 @@ public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand,
                 IdentityLocalizationFallback.Get(
                     _l,
                     "auth.impersonationWriteForbidden",
-                    "Personal preferences and pinned workspaces cannot be modified while impersonating another administrator."
+                    "Personal preferences and pinned workspaces cannot be modified while impersonating another operator."
                 )
             );
         }
@@ -79,7 +79,7 @@ public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand,
         if (passkey is null || passkey.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("passkey"));
 
-        if (passkey.AdminId != adminId.Value)
+        if (passkey.UserId != userId.Value)
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
@@ -127,11 +127,11 @@ public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand,
         }
 
         _logger.LogInformation(
-            "Passkey {PasskeyId} renamed from '{OldName}' to '{NewName}' by admin {AdminId}",
+            "Passkey {PasskeyId} renamed from '{OldName}' to '{NewName}' by user {UserId}",
             passkey.Id,
             oldName,
             passkey.DeviceName,
-            adminId.Value
+            userId.Value
         );
 
         return Result.Success();

@@ -38,7 +38,7 @@ public sealed class AcademyAuditRedactionMetadataTests
     [InlineData(typeof(ExternalLocation), nameof(ExternalLocation.ContactPhone))]
     [InlineData(typeof(AcademyTrial), nameof(AcademyTrial.RubricBreakdownJson))]
     [InlineData(typeof(AcademyTrial), nameof(AcademyTrial.TechnicalNotes))]
-    [InlineData(typeof(AcademyTrial), nameof(AcademyTrial.AdminDecisionNotes))]
+    [InlineData(typeof(AcademyTrial), nameof(AcademyTrial.UserDecisionNotes))]
     [InlineData(typeof(AcademyEnrollment), nameof(AcademyEnrollment.Notes))]
     [InlineData(typeof(TrainingSession), nameof(TrainingSession.ObjectivesEn))]
     [InlineData(typeof(TrainingSession), nameof(TrainingSession.ObjectivesAr))]
@@ -176,7 +176,7 @@ public sealed class AcademyAuditRedactionMetadataTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            PartyId = Guid.NewGuid(),
+            ContactId = Guid.NewGuid(),
             AthleteProfileId = Guid.NewGuid(),
             MembershipNumber = "ATH-00077",
             PhoneNumber = "SECRET-PHONE-001",
@@ -217,7 +217,7 @@ public sealed class AcademyAuditRedactionMetadataTests
             ScheduledDate = new DateOnly(2026, 9, 10),
             RubricBreakdownJson = "SECRET-RUBRIC-001",
             TechnicalNotes = "SECRET-TECH-NOTE-001",
-            AdminDecisionNotes = "SECRET-DECISION-NOTE-001",
+            UserDecisionNotes = "SECRET-DECISION-NOTE-001",
         };
 
         var enrollment = new AcademyEnrollment

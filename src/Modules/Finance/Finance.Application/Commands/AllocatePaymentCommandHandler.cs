@@ -184,7 +184,7 @@ public sealed partial class AllocatePaymentCommandHandler
             )
         )
             return Error.Validation(ErrorCodes.InvalidFormat, _l["finance.currencyMismatch"]);
-        if (payment.PayerPartyId != invoice.PayerPartyId)
+        if (payment.PayerContactId != invoice.PayerContactId)
             return Error.Validation(ErrorCodes.InvalidFormat, _l["finance.payerMismatch"]);
         if (
             payment.ReservationId.HasValue

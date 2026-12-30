@@ -25,11 +25,11 @@ public sealed class AccountFeatureQuotaTests
     private readonly IQuotaCounterService _quotaCounter = Substitute.For<IQuotaCounterService>();
 
     [Fact]
-    public async Task GetAccountContext_PlatformAdmin_ShouldKeepExternalSsoEnabledEvenWithoutLinks()
+    public async Task GetAccountContext_PlatformUser_ShouldKeepExternalSsoEnabledEvenWithoutLinks()
     {
-        var adminId = Guid.NewGuid();
-        var admin = CreateAdmin(adminId, tenantId: null, isSuperAdmin: true);
-        SetupContextMocks(adminId, admin, idps: []);
+        var userId = Guid.NewGuid();
+        var user = CreateUser(userId, tenantId: null, isSuperUser: true);
+        SetupContextMocks(userId, user, idps: []);
 
         var handler = CreateContextHandler();
         var withoutIdps = await handler.Handle(
@@ -41,16 +41,16 @@ public sealed class AccountFeatureQuotaTests
         Assert.NotNull(withoutIdps.Value.FeatureFlags);
         Assert.True(withoutIdps.Value.FeatureFlags!.IntegrationsEnabled);
         Assert.True(withoutIdps.Value.FeatureFlags.TwoFactorEnabled);
-        // Catch-22 fix: Platform Admin never hides the Enterprise SSO capability just because\n        // zero providers are linked yet — the Account Console renders real DB providers or an empty state.\n        Assert.True(withoutIdps.Value.FeatureFlags.ExternalSsoEnabled);
+        // Catch-22 fix: Platform User never hides the Enterprise SSO capability just because\n        // zero providers are linked yet — the Account Console renders real DB providers or an empty state.\n        Assert.True(withoutIdps.Value.FeatureFlags.ExternalSsoEnabled);
         Assert.True(withoutIdps.Value.FeatureFlags.VacationDelegationEnabled);
         Assert.False(withoutIdps.Value.FeatureFlags.PlanAndQuotasEnabled);
 
         SetupContextMocks(
-            adminId,
-            admin,
+            userId,
+            user,
             idps:
             [
-                new AdminIdentityProviderLinkReadModel(
+                new UserIdentityProviderLinkReadModel(
                     Guid.NewGuid(),
                     "Azure AD",
                     "azure-ad",
@@ -72,7 +72,7 @@ public sealed class AccountFeatureQuotaTests
     [InlineData(false, false, false, false, false)] // Starter
     [InlineData(true, true, true, false, false)] // Pro (delegation locked)
     [InlineData(true, true, true, true, true)] // Enterprise
-    public async Task GetAccountContext_TenantAdmin_ShouldComputeAccurateEditionFlags(
+    public async Task GetAccountContext_TenantUser_ShouldComputeAccurateEditionFlags(
         bool integrationsOn,
         bool twoFactorOn,
         bool ssoOn,
@@ -80,10 +80,10 @@ public sealed class AccountFeatureQuotaTests
         bool expectedDelegation
     )
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = CreateAdmin(adminId, tenantId, isSuperAdmin: false);
-        SetupContextMocks(adminId, admin, idps: []);
+        var user = CreateUser(userId, tenantId, isSuperUser: false);
+        SetupContextMocks(userId, user, idps: []);
 
         _featureChecker
             .IsEnabledAsync(tenantId, "Integrations.Access", Arg.Any<CancellationToken>())
@@ -130,13 +130,13 @@ public sealed class AccountFeatureQuotaTests
     [Fact]
     public async Task TwoFactorQueryAndCommands_ShouldFailClosedWhenTenant2FaDisabled()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = CreateAdmin(adminId, tenantId, isSuperAdmin: false);
-        _ctx.CurrentUser.Id.Returns(adminId);
+        var user = CreateUser(userId, tenantId, isSuperUser: false);
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
-        _ctx.AdminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _ctx.PasskeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
+        _ctx.UserRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _ctx.PasskeyRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns([]);
 
         _featureChecker
             .IsEnabledAsync(tenantId, "Identity.2FA.Enabled", Arg.Any<CancellationToken>())
@@ -161,7 +161,7 @@ public sealed class AccountFeatureQuotaTests
 
         var secHandler = new GetAccountSecurityQueryHandler(
             _ctx.CurrentUser,
-            _ctx.AdminRepo,
+            _ctx.UserRepo,
             _ctx.PasskeyRepo,
             _ctx.SovereignRepo,
             new SovereignAccountSecurityEvaluator(_ctx.SovereignRepo),
@@ -181,7 +181,7 @@ public sealed class AccountFeatureQuotaTests
 
         var tfa = Substitute.For<ITfaService>();
         var enableHandler = new Enable2FACommandHandler(
-            _ctx.AdminRepo,
+            _ctx.UserRepo,
             tfa,
             _ctx.UnitOfWork,
             _ctx.AuditService,
@@ -189,7 +189,7 @@ public sealed class AccountFeatureQuotaTests
             _featureChecker
         );
         var confirmHandler = new Confirm2FACommandHandler(
-            _ctx.AdminRepo,
+            _ctx.UserRepo,
             tfa,
             _ctx.UnitOfWork,
             _ctx.AuditService,
@@ -199,11 +199,11 @@ public sealed class AccountFeatureQuotaTests
         );
 
         var enableRes = await enableHandler.Handle(
-            new Enable2FACommand(adminId),
+            new Enable2FACommand(userId),
             CancellationToken.None
         );
         var confirmRes = await confirmHandler.Handle(
-            new Confirm2FACommand(adminId, "123456"),
+            new Confirm2FACommand(userId, "123456"),
             CancellationToken.None
         );
 
@@ -217,10 +217,10 @@ public sealed class AccountFeatureQuotaTests
     [Fact]
     public async Task IntegrationsQuery_And_CreateCommand_ShouldFilterDisabledModuleScopes()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = CreateAdmin(adminId, tenantId, isSuperAdmin: false);
-        SetupIntegrationsActor(adminId, tenantId, admin);
+        var user = CreateUser(userId, tenantId, isSuperUser: false);
+        SetupIntegrationsActor(userId, tenantId, user);
 
         _featureChecker
             .IsEnabledAsync(tenantId, "Integrations.Access", Arg.Any<CancellationToken>())
@@ -247,7 +247,7 @@ public sealed class AccountFeatureQuotaTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(5);
-        _ctx.SovereignRepo.GetPersonalAccessTokensAsync(adminId, Arg.Any<CancellationToken>())
+        _ctx.SovereignRepo.GetPersonalAccessTokensAsync(userId, Arg.Any<CancellationToken>())
             .Returns([]);
 
         var queryHandler = CreateIntegrationsHandler();
@@ -278,10 +278,10 @@ public sealed class AccountFeatureQuotaTests
     [Fact]
     public async Task CreateAndDeletePat_ShouldEnforceFeatureGate_QuotaLimit_AndSyncCounter()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        var admin = CreateAdmin(adminId, tenantId, isSuperAdmin: false);
-        SetupIntegrationsActor(adminId, tenantId, admin);
+        var user = CreateUser(userId, tenantId, isSuperUser: false);
+        SetupIntegrationsActor(userId, tenantId, user);
 
         var createHandler = CreateCreatePatHandler();
         var deleteHandler = new DeleteAccountIntegrationItemCommandHandler(
@@ -333,7 +333,7 @@ public sealed class AccountFeatureQuotaTests
             new()
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = userId,
                 TenantId = tenantId,
                 Name = "P1",
                 TokenPrefix = "scr_pat_1",
@@ -343,7 +343,7 @@ public sealed class AccountFeatureQuotaTests
             new()
             {
                 Id = Guid.NewGuid(),
-                AdminId = adminId,
+                UserId = userId,
                 TenantId = tenantId,
                 Name = "P2",
                 TokenPrefix = "scr_pat_2",
@@ -351,7 +351,7 @@ public sealed class AccountFeatureQuotaTests
                 ExpiresAtUtc = DateTime.UtcNow.AddDays(30),
             },
         };
-        _ctx.SovereignRepo.GetPersonalAccessTokensAsync(adminId, Arg.Any<CancellationToken>())
+        _ctx.SovereignRepo.GetPersonalAccessTokensAsync(userId, Arg.Any<CancellationToken>())
             .Returns(activePats);
 
         var quotaFull = await createHandler.Handle(
@@ -364,7 +364,7 @@ public sealed class AccountFeatureQuotaTests
         Assert.Equal(ErrorCodes.QuotaExceeded, quotaFull.Error.Code);
 
         // 3. Under limit (1/2) -> succeeds and increments counter; revoke decrements counter
-        _ctx.SovereignRepo.GetPersonalAccessTokensAsync(adminId, Arg.Any<CancellationToken>())
+        _ctx.SovereignRepo.GetPersonalAccessTokensAsync(userId, Arg.Any<CancellationToken>())
             .Returns([activePats[0]]);
         var created = await createHandler.Handle(
             new CreateAccountIntegrationItemCommand(
@@ -383,7 +383,7 @@ public sealed class AccountFeatureQuotaTests
             )
             .Returns(activePats[0]);
         _ctx.SovereignRepo.RevokePersonalAccessTokenAsync(
-                adminId,
+                userId,
                 activePats[0].Id,
                 Arg.Any<CancellationToken>()
             )
@@ -402,26 +402,30 @@ public sealed class AccountFeatureQuotaTests
     }
 
     private void SetupContextMocks(
-        Guid adminId,
-        Admin admin,
-        IReadOnlyList<AdminIdentityProviderLinkReadModel> idps
+        Guid userId,
+        global::Identity.Domain.Entities.User user,
+        IReadOnlyList<UserIdentityProviderLinkReadModel> idps
     )
     {
-        _ctx.CurrentUser.Id.Returns(adminId);
-        _ctx.CurrentUser.TenantId.Returns(admin.TenantId);
-        _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _ctx.RefreshTokenRepo.GetActiveByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
+        _ctx.CurrentUser.Id.Returns(userId);
+        _ctx.CurrentUser.TenantId.Returns(user.TenantId);
+        _ctx.UserRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
+        _ctx.RefreshTokenRepo.GetActiveByUserIdAsync(userId, Arg.Any<CancellationToken>())
             .Returns([]);
-        _ctx.PasskeyRepo.GetByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns([]);
+        _ctx.PasskeyRepo.GetByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns([]);
         _ctx.SovereignRepo.GetIdentityProvidersWithLinksAsync(
-                adminId,
+                userId,
                 null,
                 Arg.Any<CancellationToken>()
             )
             .Returns(idps);
     }
 
-    private void SetupIntegrationsActor(Guid adminId, Guid tenantId, Admin admin)
+    private void SetupIntegrationsActor(
+        Guid userId,
+        Guid tenantId,
+        global::Identity.Domain.Entities.User user
+    )
     {
         var crmPerm = new Permission
         {
@@ -479,11 +483,11 @@ public sealed class AccountFeatureQuotaTests
                 },
             ],
         };
-        admin.AdminRoles =
+        user.UserRoles =
         [
-            new AdminRole
+            new UserRole
             {
-                AdminId = adminId,
+                UserId = userId,
                 RoleId = roleId,
                 TenantId = tenantId,
                 IsActive = true,
@@ -491,16 +495,16 @@ public sealed class AccountFeatureQuotaTests
             },
         ];
 
-        _ctx.CurrentUser.Id.Returns(adminId);
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
         _ctx.CurrentUser.Permissions.Returns([
             "crm.leads.write",
             "venue.bookings.read",
             "analytics.read",
         ]);
-        _ctx.AdminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _ctx.UserRepo.GetWithRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
         _ctx.SovereignRepo.GetIdentityProvidersWithLinksAsync(
-                adminId,
+                userId,
                 tenantId,
                 Arg.Any<CancellationToken>()
             )
@@ -517,7 +521,7 @@ public sealed class AccountFeatureQuotaTests
     private GetAccountContextQueryHandler CreateContextHandler() =>
         new(
             _ctx.CurrentUser,
-            _ctx.AdminRepo,
+            _ctx.UserRepo,
             _ctx.RefreshTokenRepo,
             _ctx.PasskeyRepo,
             _ctx.SovereignRepo,
@@ -533,7 +537,7 @@ public sealed class AccountFeatureQuotaTests
             _ctx.SovereignRepo,
             _ctx.IdEncryption,
             _ctx.Localizer,
-            _ctx.AdminRepo,
+            _ctx.UserRepo,
             _ctx.PermissionRepo,
             _ctx.TenantPermissionRepo,
             featureChecker: _featureChecker,
@@ -549,20 +553,24 @@ public sealed class AccountFeatureQuotaTests
             _ctx.AuditService,
             _ctx.Localizer,
             _ctx.NotificationService,
-            _ctx.AdminRepo,
+            _ctx.UserRepo,
             _ctx.PermissionRepo,
             _ctx.TenantPermissionRepo,
             _featureChecker,
             _quotaCounter
         );
 
-    private static Admin CreateAdmin(Guid id, Guid? tenantId, bool isSuperAdmin) =>
+    private static global::Identity.Domain.Entities.User CreateUser(
+        Guid id,
+        Guid? tenantId,
+        bool isSuperUser
+    ) =>
         new()
         {
             Id = id,
             TenantId = tenantId,
-            IsSuperAdmin = isSuperAdmin,
-            Username = "admin",
+            IsSuperUser = isSuperUser,
+            Username = "user",
             Email = "admin@scripe.org",
             PasswordHash = "hash",
         };

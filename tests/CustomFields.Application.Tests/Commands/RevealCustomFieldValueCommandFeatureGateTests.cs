@@ -9,7 +9,7 @@ public sealed class RevealCustomFieldValueCommandFeatureGateTests
     [Fact]
     public void RevealSensitiveValue_RequiresCustomFieldsEnabledFeature()
     {
-        var command = new RevealCustomFieldValueCommand("party", "opaque-owner-id", "tax-id");
+        var command = new RevealCustomFieldValueCommand("contact", "opaque-owner-id", "tax-id");
 
         command.Should().BeAssignableTo<IRequireFeature>();
         ((IRequireFeature)command).RequiredFeatureName.Should().Be("CustomFields.Enabled");

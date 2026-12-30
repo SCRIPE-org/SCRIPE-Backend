@@ -24,7 +24,7 @@ namespace API.UnitTests.Extensions;
 /// <summary>
 /// Verifies that the Academy module composes, resolves all enrollment/group/session/receivables
 /// handlers and controllers cleanly in split-host deployments without Hrms, CatalogPricing,
-/// Finance, Venue, or CRM loaded, falling back transparently to PartyKernel personnel lookup.
+/// Finance, Venue, or CRM loaded, falling back transparently to Contacts personnel lookup.
 /// </summary>
 public sealed class AcademySplitHostCompositionTests : IDisposable
 {
@@ -46,7 +46,7 @@ public sealed class AcademySplitHostCompositionTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "SportsCore",
                 "Academy",
@@ -59,7 +59,7 @@ public sealed class AcademySplitHostCompositionTests : IDisposable
     }
 
     [Fact]
-    public void RegisterModules_AcademyWithoutHrmsCatalogPricingFinance_ResolvesDiCleanlyAndUsesPartyKernelFallback()
+    public void RegisterModules_AcademyWithoutHrmsCatalogPricingFinance_ResolvesDiCleanlyAndUsesContactsFallback()
     {
         using var sp = BuildSplitHostProvider(
             "Academy",
@@ -69,7 +69,7 @@ public sealed class AcademySplitHostCompositionTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "SportsCore",
                 "Academy",
@@ -82,7 +82,7 @@ public sealed class AcademySplitHostCompositionTests : IDisposable
         personnelReader.Should().BeOfType<CompositePersonnelDirectoryReader>();
 
         var sources = provider.GetServices<IPersonnelDirectorySource>().ToList();
-        sources.Should().ContainSingle(s => s.Source == PersonnelSource.PartyKernel);
+        sources.Should().ContainSingle(s => s.Source == PersonnelSource.Contacts);
         sources.Should().NotContain(s => s.Source == PersonnelSource.Hrms);
 
         provider.GetService<IStaffReader>().Should().BeNull();
@@ -149,7 +149,7 @@ public sealed class AcademySplitHostCompositionTests : IDisposable
     }
 
     [Fact]
-    public void RegisterModules_AcademyWithHrmsAndPartyKernel_RegistersBothPersonnelSources()
+    public void RegisterModules_AcademyWithHrmsAndContacts_RegistersBothPersonnelSources()
     {
         using var sp = BuildSplitHostProvider(
             "AcademyFull",
@@ -159,7 +159,7 @@ public sealed class AcademySplitHostCompositionTests : IDisposable
                 "CustomFields",
                 "Media",
                 "Communication",
-                "PartyKernel",
+                "Contacts",
                 "OrganizationCore",
                 "SportsCore",
                 "Hrms",
@@ -171,7 +171,7 @@ public sealed class AcademySplitHostCompositionTests : IDisposable
 
         var sources = provider.GetServices<IPersonnelDirectorySource>().ToList();
         sources.Should().Contain(s => s.Source == PersonnelSource.Hrms);
-        sources.Should().Contain(s => s.Source == PersonnelSource.PartyKernel);
+        sources.Should().Contain(s => s.Source == PersonnelSource.Contacts);
 
         var reader = provider.GetRequiredService<IPersonnelDirectoryReader>();
         reader.Should().BeOfType<CompositePersonnelDirectoryReader>();

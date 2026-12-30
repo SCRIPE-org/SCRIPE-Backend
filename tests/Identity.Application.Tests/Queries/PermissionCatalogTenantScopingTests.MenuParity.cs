@@ -12,7 +12,7 @@ namespace Identity.Application.Tests.Queries;
 public sealed partial class PermissionCatalogTenantScopingTests
 {
     [Fact]
-    public async Task IdentityMenuProvider_ExposesAuditSecurityAndAlignedPayoutsForAuthorizedTenantAdmins()
+    public async Task IdentityMenuProvider_ExposesAuditSecurityAndAlignedPayoutsForAuthorizedTenantUsers()
     {
         var items = new IdentityMenuProvider()
             .GetMenuItems()
@@ -61,9 +61,9 @@ public sealed partial class PermissionCatalogTenantScopingTests
             .FeatureFlag.Should()
             .Be("Entitlements.TenantPlans.Enabled");
         items
-            .Single(i => i.Slug == "user-subscriptions")
+            .Single(i => i.Slug == "customer-account-subscriptions")
             .FeatureFlag.Should()
-            .Be("Entitlements.UserSubscriptions.Enabled");
+            .Be("Entitlements.CustomerAccountSubscriptions.Enabled");
         items
             .Single(i => i.Slug == "tenant-feature-definitions")
             .FeatureFlag.Should()
@@ -73,15 +73,15 @@ public sealed partial class PermissionCatalogTenantScopingTests
             .FeatureFlag.Should()
             .Be("Tenancy.Settings.Enabled");
 
-        // Evaluate through MenuAccessEvaluator as a tenant admin holding aligned permissions and live enabled features
+        // Evaluate through MenuAccessEvaluator as a tenant user holding aligned permissions and live enabled features
         var tenantId = Guid.NewGuid();
-        var adminWs = new Workspace
+        var userWs = new Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Administration",
+            Key = "user",
+            NameEn = "Management",
             NameAr = "الإدارة",
-            Type = WorkspaceType.Admin,
+            Type = WorkspaceType.User,
             ContextScope = WorkspaceContextScope.Both,
             IsEnabled = true,
         };
@@ -98,7 +98,7 @@ public sealed partial class PermissionCatalogTenantScopingTests
             .Select(def => new MenuItem
             {
                 Id = Guid.NewGuid(),
-                WorkspaceId = adminWs.Id,
+                WorkspaceId = userWs.Id,
                 Slug = def.Slug,
                 NameEn = def.NameEn,
                 NameAr = def.NameAr,
@@ -119,14 +119,14 @@ public sealed partial class PermissionCatalogTenantScopingTests
 
         var eval = await new MenuAccessEvaluator().EvaluateAsync(
             new MenuAccessEvaluationContext(
-                AdminId: Guid.NewGuid(),
+                UserId: Guid.NewGuid(),
                 EffectiveTenantId: tenantId,
                 ClaimTenantId: tenantId,
-                IsSuperAdmin: false,
-                IsSystemProtectedAdmin: false,
-                EnabledWorkspaces: [adminWs],
+                IsSuperUser: false,
+                IsSystemProtectedUser: false,
+                EnabledWorkspaces: [userWs],
                 ActiveMenuItems: activeItems,
-                AdminPermissions: new HashSet<string>(
+                UserPermissions: new HashSet<string>(
                     [
                         "audit.view",
                         "security.view",
@@ -160,7 +160,7 @@ public sealed partial class PermissionCatalogTenantScopingTests
                 "/settings/oauth-apps",
             ]);
 
-        // Commercial tenant IsSuperAdmin with disabled edition flags must see FeatureDisabled (never Authorized)
+        // Commercial tenant IsSuperUser with disabled edition flags must see FeatureDisabled (never Authorized)
         var disabledFeatureChecker = Substitute.For<IFeatureChecker>();
         disabledFeatureChecker
             .IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -168,14 +168,14 @@ public sealed partial class PermissionCatalogTenantScopingTests
 
         var disabledEval = await new MenuAccessEvaluator().EvaluateAsync(
             new MenuAccessEvaluationContext(
-                AdminId: Guid.NewGuid(),
+                UserId: Guid.NewGuid(),
                 EffectiveTenantId: tenantId,
                 ClaimTenantId: tenantId,
-                IsSuperAdmin: true,
-                IsSystemProtectedAdmin: false,
-                EnabledWorkspaces: [adminWs],
+                IsSuperUser: true,
+                IsSystemProtectedUser: false,
+                EnabledWorkspaces: [userWs],
                 ActiveMenuItems: activeItems,
-                AdminPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                UserPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
                 PlatformOnlyPermissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
                 ExplicitlyHiddenByRole: new HashSet<Guid>(),
                 FeatureChecker: disabledFeatureChecker

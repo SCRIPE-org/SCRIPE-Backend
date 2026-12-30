@@ -1,5 +1,8 @@
 using Compliance.Domain.Interfaces;
+using Core.Application.RowLevelSecurity;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.Extensions.Logging;
 
 namespace Compliance.Infrastructure.BackgroundJobs;
@@ -12,7 +15,8 @@ public class RetentionEnforcementJob(
     IRetentionExecutionRepository executionRepo,
     IEnumerable<Core.Application.Abstractions.Compliance.IUserDataAnonymizer> anonymizers,
     IComplianceUnitOfWork uow,
-    ILogger<RetentionEnforcementJob> logger
+    ILogger<RetentionEnforcementJob> logger,
+    IRlsElevationScope? rlsElevation = null
 ) : IAutoRegisteredJob
 {
     public string JobId => "compliance-retention-enforcement";
@@ -20,6 +24,16 @@ public class RetentionEnforcementJob(
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
+        using var rlsScope =
+            rlsElevation?.Begin(
+                RlsElevationReason.BackgroundJob,
+                "RetentionEnforcementJob.Execute cross-tenant retention enforcement"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.BackgroundJob,
+                "RetentionEnforcementJob.Execute cross-tenant retention enforcement",
+                logger
+            );
         var policies = await policyRepo.GetDueForEvaluationAsync(batchSize: 500, ct);
 
         foreach (var policy in policies)

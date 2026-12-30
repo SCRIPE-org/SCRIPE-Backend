@@ -23,12 +23,12 @@ public sealed class RbacMatrixCompositionAndFlsTests
             ["crm.opportunities.export"] = "crm.opportunities",
             ["employment-records.view"] = "employment-records",
             ["finance.payments.view"] = "finance.payments",
-            ["admins.view"] = "admins",
-            ["parties.view"] = "parties",
+            ["users.view"] = "users",
+            ["contacts.view"] = "contacts",
         };
 
     private static readonly IReadOnlySet<string> KnownResources = new HashSet<string>(
-        ["crm.opportunities", "employment-records", "finance.payments", "admins", "parties"],
+        ["crm.opportunities", "employment-records", "finance.payments", "users", "contacts"],
         StringComparer.OrdinalIgnoreCase
     );
 
@@ -90,8 +90,8 @@ public sealed class RbacMatrixCompositionAndFlsTests
                 "crm.opportunities",
                 "[\"estimatedAmount\",\"directCreateRationale\",\"closeNotes\",\"approvalEvidenceRef\"]"
             ),
-            new("admins", "[\"phoneNumber\",\"email\",\"notes\",\"lastLoginAt\"]"),
-            new("parties", "[\"linkedAdminId\",\"linkedUserId\"]"),
+            new("users", "[\"phoneNumber\",\"email\",\"notes\",\"lastLoginAt\"]"),
+            new("contacts", "[\"linkedUserId\",\"linkedCustomerAccountId\"]"),
             new("finance.payments", "[\"externalReference\",\"reason\"]"),
             new("employment-records", "[\"startDate\",\"endDate\",\"employmentType\"]"),
         };
@@ -110,8 +110,8 @@ public sealed class RbacMatrixCompositionAndFlsTests
                 "closeNotes",
                 "approvalEvidenceRef",
             ]);
-        mr05["admins"].Should().BeEquivalentTo(["phoneNumber", "email", "notes", "lastLoginAt"]);
-        mr05["parties"].Should().BeEquivalentTo(["linkedAdminId", "linkedUserId"]);
+        mr05["users"].Should().BeEquivalentTo(["phoneNumber", "email", "notes", "lastLoginAt"]);
+        mr05["contacts"].Should().BeEquivalentTo(["linkedUserId", "linkedCustomerAccountId"]);
         mr05["finance.payments"].Should().BeEquivalentTo(["externalReference", "reason"]);
         mr05["employment-records"]
             .Should()
@@ -133,13 +133,13 @@ public sealed class RbacMatrixCompositionAndFlsTests
             Action = "read",
             IsActive = true,
         };
-        var admin = new Admin
+        var user = new global::Identity.Domain.Entities.User
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
-            AdminRoles =
+            UserRoles =
             [
-                new AdminRole
+                new UserRole
                 {
                     IsActive = true,
                     Role = new Role
@@ -170,7 +170,7 @@ public sealed class RbacMatrixCompositionAndFlsTests
         currentUser.RestrictedFields.Returns(new Dictionary<string, List<string>>());
 
         var caps = await AccountScopePolicyHelper.ResolveCallerCapabilitiesAsync(
-            admin,
+            user,
             currentUser,
             permRepo,
             tenantPermRepo,

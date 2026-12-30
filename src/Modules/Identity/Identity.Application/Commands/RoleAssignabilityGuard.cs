@@ -12,22 +12,22 @@ using RoleEntity = Identity.Domain.Entities.Role;
 namespace Identity.Application.Commands;
 
 /// <summary>
-/// Shared guard for every path that links a Role (directly or via a UserGroup) to an admin
-/// without going through the fully-vetted AssignRoleToAdminCommandHandler: UserGroup
-/// Create/CreateCurrentTenantUserGroup/Update/SetGroupRoles, and CreateAdminCommandHandler's own inline
+/// Shared guard for every path that links a Role (directly or via a UserGroup) to a user
+/// without going through the fully-vetted AssignRoleToUserCommandHandler: UserGroup
+/// Create/CreateCurrentTenantUserGroup/Update/SetGroupRoles, and CreateUserCommandHandler's own inline
 /// RoleIds/UserGroupIds. None of these validate the ids they're given on their own -- and any
-/// admin linked (directly, or via group membership) to a role gets that role's full permission
-/// set (see Identity.Infrastructure AdminRepository's AdminRoles/GroupRoles projections) -- so
+/// user linked (directly, or via group membership) to a role gets that role's full permission
+/// set (see Identity.Infrastructure UserRepository's UserRoles/GroupRoles projections) -- so
 /// this must run before every one of those writes.
 /// </summary>
 public static partial class RoleAssignabilityGuard
 {
     /// <summary>
-    /// Validates role IDs for existence, tenant compatibility, SYSTEM_SUPER_ADMIN exclusivity, and caller privilege bounds.
+    /// Validates role IDs for existence, tenant compatibility, SYSTEM_SUPER_USER exclusivity, and caller privilege bounds.
     /// </summary>
     public static async Task<Result> ValidateRoleIdsAsync(
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         ICurrentUser currentUser,
         IReadOnlyCollection<Guid> roleIds,
         Guid? targetTenantId,
@@ -45,10 +45,10 @@ public static partial class RoleAssignabilityGuard
 
         foreach (var role in roles)
         {
-            // SYSTEM_SUPER_ADMIN is exclusive to the protected system admin (see
-            // AssignRoleToAdminCommandHandler) -- never assignable through group membership or
+            // SYSTEM_SUPER_USER is exclusive to the protected system user (see
+            // AssignRoleToUserCommandHandler) -- never assignable through group membership or
             // direct creation.
-            if (role.Code == "SYSTEM_SUPER_ADMIN")
+            if (role.Code == "SYSTEM_SUPER_USER")
                 return Error.Forbidden(ErrorCodes.Forbidden, l["role.protectedRoleExclusive"]);
 
             // Tenant-specific roles can only be linked within their own tenant; global roles
@@ -62,7 +62,7 @@ public static partial class RoleAssignabilityGuard
 
         return await ValidateAgainstCallerPrivilegeAsync(
             roleRepository,
-            adminRepository,
+            userRepository,
             currentUser,
             roles,
             l,
@@ -76,7 +76,7 @@ public static partial class RoleAssignabilityGuard
     public static async Task<Result> ValidateUserGroupIdsAsync(
         IUserGroupRepository userGroupRepository,
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         ICurrentUser currentUser,
         IReadOnlyCollection<Guid> groupIds,
         Guid? targetTenantId,
@@ -109,15 +109,15 @@ public static partial class RoleAssignabilityGuard
         }
 
         // SECURITY: privilege escalation prevention. A group's linked roles grant their full
-        // permission set to every member (AdminRepository's GroupRoles projection) -- without
-        // this, a caller holding only admins.create (not the dedicated admins.assign_roles
-        // that gates direct assignment) could attach a brand-new admin straight to a
+        // permission set to every member (UserRepository's GroupRoles projection) -- without
+        // this, a caller holding only users.create (not the dedicated users.assign_roles
+        // that gates direct assignment) could attach a brand-new user straight to a
         // pre-existing, more-privileged group and have it inherit those roles' permissions
         // indirectly, bypassing the same boundary ValidateRoleIdsAsync enforces for direct
         // role ids.
         return await ValidateAgainstCallerPrivilegeAsync(
             roleRepository,
-            adminRepository,
+            userRepository,
             currentUser,
             groupRoles.DistinctBy(r => r.Id).ToList(),
             l,
@@ -126,27 +126,27 @@ public static partial class RoleAssignabilityGuard
     }
 
     /// <summary>
-    /// The identical check AssignRoleToAdminCommandHandler already applies when assigning a
-    /// role directly to an existing admin: the caller can't link a role of equal-or-higher
+    /// The identical check AssignRoleToUserCommandHandler already applies when assigning a
+    /// role directly to an existing user: the caller can't link a role of equal-or-higher
     /// priority than their own best active role, nor a role granting a permission they don't
-    /// already hold. System Protected Admin bypasses this, exactly like the vetted handler.
+    /// already hold. System Protected User bypasses this, exactly like the vetted handler.
     /// Shared by both id-list checks above since a role reached via group membership grants the
     /// identical effective permissions as one assigned directly. Public so any OTHER path that
-    /// links roles to an admin outside the two id-list shapes above (e.g. a bulk "nuke &amp; pave"
-    /// sync that already resolved its own SYSTEM_SUPER_ADMIN/tenant-compatibility checks and
+    /// links roles to a user outside the two id-list shapes above (e.g. a bulk "nuke &amp; pave"
+    /// sync that already resolved its own SYSTEM_SUPER_USER/tenant-compatibility checks and
     /// only needs the priority/permission-subset half) can reuse this exact vetted logic
     /// instead of growing its own drifted copy.
     /// </summary>
     public static async Task<Result> ValidateAgainstCallerPrivilegeAsync(
         IRoleRepository roleRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         ICurrentUser currentUser,
         IReadOnlyCollection<RoleEntity> roles,
         ILocalizer l,
         CancellationToken ct
     )
     {
-        if (roles.Count == 0 || AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
+        if (roles.Count == 0 || AccountScopePolicyHelper.IsSystemProtectedUser(currentUser))
             return Result.Success();
 
         var now = DateTime.UtcNow;
@@ -191,22 +191,22 @@ public static partial class RoleAssignabilityGuard
         }
         else
         {
-            var callerAdminId = currentUser.Id;
-            var currentAdminWithRoles = callerAdminId.HasValue
-                ? await adminRepository.GetWithRolesAsync(callerAdminId.Value, ct)
+            var callerUserId = currentUser.Id;
+            var currentUserWithRoles = callerUserId.HasValue
+                ? await userRepository.GetWithRolesAsync(callerUserId.Value, ct)
                 : null;
 
             // Priority-based check: Can't link roles with equal or higher priority than the
             // caller's own best (lowest-number) active role priority within the active tenant scope.
             // Lower Priority number = higher privilege (0 is highest)
             var activeTenantId = currentUser.EffectiveTenantId ?? currentUser.TenantId;
-            var activeAssignments = currentAdminWithRoles is not null
+            var activeAssignments = currentUserWithRoles is not null
                 ? RolePriorityPolicyHelper
-                    .FilterScopedActiveAdminRoles(
-                        currentAdminWithRoles,
+                    .FilterScopedActiveUserRoles(
+                        currentUserWithRoles,
                         now,
                         activeTenantId,
-                        isSystemProtectedAdmin: false
+                        isSystemProtectedUser: false
                     )
                     .ToList()
                 : [];

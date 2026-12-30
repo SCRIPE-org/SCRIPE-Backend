@@ -30,16 +30,16 @@ internal static class RlsCommercialAndFinanceManifest
         // CRM (19 domain entities + 3 shared = 22)
         builder.Strict(
             "CRM",
-            "CrmAccountPartyRef",
+            "CrmAccountContactRef",
             "CrmApprovalDecision",
-            "CrmContactPartyRef",
+            "CrmPersonContactRef",
             "CrmDealContactRole",
             "CrmIdempotencyReceipt",
             "CrmLead",
             "CrmLegacyOrigin",
             "CrmOpportunity",
             "CrmOpportunityStageHistory",
-            "CrmPartyOperationCorrelation",
+            "CrmContactOperationCorrelation",
             "CrmPipeline",
             "CrmPipelineAccess",
             "CrmPipelineRule",
@@ -75,7 +75,7 @@ internal static class RlsCommercialAndFinanceManifest
             "TenantSubscription",
             "TrialNotification",
             "TrialSnapshot",
-            "UserSubscription"
+            "CustomerAccountSubscription"
         );
         builder.Hybrid("Entitlements", "QuotaReservationLease");
         builder.Child(

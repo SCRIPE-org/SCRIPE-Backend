@@ -77,7 +77,7 @@ public static class DataExchangeSecurityPolicy
         "MagicLinkTokenHash",
         "BackupCodesJson",
         "IsProtected",
-        "IsSystemProtectedAdmin",
+        "IsSystemProtectedUser",
         "RowVersion",
         "DeletedAt",
         "DeletedBy",

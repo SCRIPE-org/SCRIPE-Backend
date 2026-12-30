@@ -12,8 +12,8 @@ namespace Finance.Application.Commands;
 /// Represents the IssueCustomerInvoiceCommand type.
 /// </summary>
 public sealed record IssueCustomerInvoiceCommand(
-    string CustomerPartyId,
-    string PayerPartyId,
+    string CustomerContactId,
+    string PayerContactId,
     string? ReservationId,
     string? PriceSnapshotId,
     string? SchedulableResourceId,
@@ -42,7 +42,7 @@ public sealed record IssueCustomerInvoiceCommand(
 /// Represents the RecordExternalPaymentCommand type.
 /// </summary>
 public sealed record RecordExternalPaymentCommand(
-    string PayerPartyId,
+    string PayerContactId,
     string? ReservationId,
     string? SchedulableResourceId,
     string? FacilityResourceProfileId,
@@ -61,7 +61,7 @@ public sealed record RecordExternalPaymentCommand(
 ) : ICommand<RecordedPaymentResponse>, IRequireFeature, IInvalidatesCache, IIdempotentCommand
 {
     public RecordExternalPaymentCommand(
-        string payerPartyId,
+        string payerContactId,
         string? reservationId,
         string? schedulableResourceId,
         string? facilityResourceProfileId,
@@ -72,7 +72,7 @@ public sealed record RecordExternalPaymentCommand(
         string? reason
     )
         : this(
-            payerPartyId,
+            payerContactId,
             reservationId,
             schedulableResourceId,
             facilityResourceProfileId,

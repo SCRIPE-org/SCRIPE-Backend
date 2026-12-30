@@ -110,7 +110,7 @@ internal static class AttendanceWriteRestrictionGuard
         CancellationToken ct
     )
     {
-        if (currentUser.IsSystemProtectedAdmin)
+        if (currentUser.IsSystemProtectedUser)
         {
             return null;
         }

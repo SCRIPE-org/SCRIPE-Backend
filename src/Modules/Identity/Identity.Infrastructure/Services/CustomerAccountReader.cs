@@ -8,7 +8,7 @@ namespace Identity.Infrastructure.Services;
 /// <summary>
 /// Default <see cref="ICustomerAccountReader"/>: delegates to <see cref="ICustomerAccountRepository"/>,
 /// which is already tenant-filtered at the DbContext level. The explicit
-/// <c>user.TenantId != tenantId</c> check below is defense in depth — the loaded row's
+/// <c>account.TenantId != tenantId</c> check below is defense in depth — the loaded row's
 /// tenant is verified rather than trusted as the only authorization, so a caller-supplied
 /// <paramref name="tenantId"/>/<c>userId</c> mismatch can never appear valid even if the
 /// ambient query filter were ever bypassed.
@@ -28,19 +28,22 @@ public sealed class CustomerAccountReader : ICustomerAccountReader
     /// <inheritdoc />
     public async Task<Result<CustomerAccountSummary>> GetByIdAsync(
         Guid tenantId,
-        Guid userId,
+        Guid customerAccountId,
         CancellationToken ct = default
     )
     {
-        var user = await _repository.GetByIdAsync(userId, ct);
+        var account = await _repository.GetByIdAsync(customerAccountId, ct);
 
         // Identical outcome for "does not exist" and "exists in a different tenant" —
         // never let a foreign reference be distinguishable from an absent one.
-        if (user is null || user.TenantId != tenantId)
+        if (account is null || account.TenantId != tenantId)
         {
-            return Error.NotFound(ErrorCodes.NotFound, "The referenced user was not found.");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                "The referenced customer account was not found."
+            );
         }
 
-        return new CustomerAccountSummary(user.Id, tenantId, user.Username, user.Email);
+        return new CustomerAccountSummary(account.Id, tenantId, account.Username, account.Email);
     }
 }

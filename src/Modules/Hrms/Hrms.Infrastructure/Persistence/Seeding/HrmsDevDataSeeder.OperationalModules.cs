@@ -85,7 +85,7 @@ public partial class HrmsDevDataSeeder
                 Idx: 4,
                 Code: "HR-SPEC",
                 Title: "HR & People Operations Lead",
-                Desc: "Administers contracts, attendance governance, leaves, and payroll coordination."
+                Desc: "Manages contracts, attendance policies, leave, and payroll coordination."
             ),
             (
                 Idx: 5,
@@ -620,7 +620,7 @@ public partial class HrmsDevDataSeeder
                 RecordedOvertimeMinutes = 120,
                 ApprovedOvertimeMinutes = 120,
                 IsOvertimeApproved = true,
-                OvertimeApprovedByUserId = DevSeedConstants.AhlySuperAdminId,
+                OvertimeApprovedByUserId = DevSeedConstants.AhlySuperUserId,
                 OvertimeApprovedAt = DateTimeOffset.UtcNow.AddHours(-6),
                 Source = AttendanceSource.Import,
                 Status = AttendanceStatus.Present,
@@ -700,8 +700,8 @@ public partial class HrmsDevDataSeeder
                     PreviousWorkedHours = 7.75m,
                     NewWorkedHours = 8m,
                     Reason = "Verified biometric turnstile sync delay",
-                    CorrectedByUserId = DevSeedConstants.AhlySuperAdminId,
-                    CorrectedByUserName = "ahlyadmin",
+                    CorrectedByUserId = DevSeedConstants.AhlySuperUserId,
+                    CorrectedByUserName = "ahlyuser",
                 },
                 ct
             );
@@ -939,7 +939,7 @@ public partial class HrmsDevDataSeeder
                 TotalDays = 4m,
                 Status = LeaveRequestStatus.Approved,
                 Reason = "Approved mid-season rest period",
-                DecisionByUserId = DevSeedConstants.AhlySuperAdminId.ToString("D"),
+                DecisionByUserId = DevSeedConstants.AhlySuperUserId.ToString("D"),
                 DecisionAt = DateTime.UtcNow.AddDays(-15),
                 DecisionReason = "Covered by assistant coach",
             },
@@ -954,7 +954,7 @@ public partial class HrmsDevDataSeeder
                 TotalDays = 2m,
                 Status = LeaveRequestStatus.Rejected,
                 Reason = "Last-minute tournament day leave request",
-                DecisionByUserId = DevSeedConstants.AhlySuperAdminId.ToString("D"),
+                DecisionByUserId = DevSeedConstants.AhlySuperUserId.ToString("D"),
                 DecisionAt = DateTime.UtcNow.AddDays(-7),
                 DecisionReason = "Matchday coverage required at Nasr City",
             },
@@ -1542,8 +1542,8 @@ public partial class HrmsDevDataSeeder
                     NewStatus = CandidateStatus.Accepted,
                     Summary = "Candidate accepted physiotherapy lead offer",
                     Details = "Ready for HR conversion into StaffMember profile",
-                    PerformedByUserId = DevSeedConstants.AhlySuperAdminId,
-                    PerformedByName = "ahlyadmin",
+                    PerformedByUserId = DevSeedConstants.AhlySuperUserId,
+                    PerformedByName = "ahlyuser",
                     OccurredAtUtc = DateTime.UtcNow.AddDays(-9),
                 },
                 ct

@@ -30,7 +30,7 @@ public sealed class GetEmployeeAdvancesQueryHandler(
         var staffId = !string.IsNullOrWhiteSpace(query.StaffMemberId) ? enc.TryDecrypt(query.StaffMemberId) : null;
         var list = await repo.ListAsync(staffId, query.Status, ct);
         bool canView =
-            currentUser.IsSuperAdmin
+            currentUser.IsSuperUser
             || currentUser.HasPermission("payroll.view-sensitive")
             || currentUser.HasPermission("employee-advances.approve");
         return list.Select(a => EmployeeOperationsMapper.ToDto(a, enc, canView)).ToList();
@@ -61,7 +61,7 @@ public sealed class GetEmployeePenaltiesQueryHandler(
         var staffId = !string.IsNullOrWhiteSpace(query.StaffMemberId) ? enc.TryDecrypt(query.StaffMemberId) : null;
         var list = await repo.ListAsync(staffId, query.Status, query.ApplyYear, query.ApplyMonth, ct);
         bool canView =
-            currentUser.IsSuperAdmin
+            currentUser.IsSuperUser
             || currentUser.HasPermission("payroll.view-sensitive")
             || currentUser.HasPermission("employee-penalties.approve");
         return list.Select(p => EmployeeOperationsMapper.ToDto(p, enc, canView)).ToList();

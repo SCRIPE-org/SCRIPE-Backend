@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using Core.Application.Authorization;
 using Identity.Application.Abstractions;
 using Identity.Infrastructure.Security;
 using Microsoft.AspNetCore.Http;
@@ -54,17 +55,17 @@ public sealed class JwtService : IJwtService
     }
 
     /// <summary>
-    /// Generate a lean admin token with only identity + scoping claims.
+    /// Generate a lean operational user token with only identity + scoping claims.
     /// Authorization data (permissions, roles, FLS, scopes) lives in the server-side cache.
     /// Token size: ~300-400 bytes (vs ~4000+ bytes before).
     /// </summary>
-    public string GenerateAdminToken(
-        Guid adminId,
+    public string GenerateUserToken(
+        Guid userId,
         string username,
         Guid? tenantId,
         string? hierarchyPath = null,
         bool mustChangePassword = false,
-        Guid? impersonatorAdminId = null,
+        Guid? impersonatorUserId = null,
         bool requireMfaEnrollment = false,
         DateTimeOffset? issuedAtUtc = null,
         int? expiryMinutesOverride = null
@@ -73,15 +74,15 @@ public sealed class JwtService : IJwtService
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")), // Per-token unique ID for CSRF binding
-            new(ClaimTypes.NameIdentifier, adminId.ToString()),
+            new(ClaimTypes.NameIdentifier, userId.ToString()),
             new(ClaimTypes.Name, username),
-            new(AccountPrincipalClaims.ClaimName, AccountPrincipalClaims.Admin),
-            new("admin", "true"),
+            new(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.User),
+            new("operational_user", "true"),
         };
 
-        if (impersonatorAdminId.HasValue && impersonatorAdminId.Value != Guid.Empty)
+        if (impersonatorUserId.HasValue && impersonatorUserId.Value != Guid.Empty)
         {
-            claims.Add(new Claim("imp", impersonatorAdminId.Value.ToString("D")));
+            claims.Add(new Claim("imp", impersonatorUserId.Value.ToString("D")));
         }
 
         if (tenantId.HasValue)
@@ -108,7 +109,7 @@ public sealed class JwtService : IJwtService
 
         // NOTE: Roles, permissions, restricted_fields, and permission_scopes
         // are NO LONGER in the JWT token. They are resolved from the
-        // IAdminPermissionCache on each request. This keeps the token lean
+        // IUserPermissionCache on each request. This keeps the token lean
         // and allows instant permission changes without re-login.
 
         return GenerateToken(claims, issuedAtUtc, expiryMinutesOverride);
@@ -140,8 +141,8 @@ public sealed class JwtService : IJwtService
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")), // Per-token unique ID for CSRF binding
             new(ClaimTypes.NameIdentifier, customerAccountId.ToString()),
             new(ClaimTypes.Name, username),
-            new(AccountPrincipalClaims.ClaimName, AccountPrincipalClaims.CustomerAccount),
-            new("admin", "false"),
+            new(AccountPrincipalTypes.ClaimName, AccountPrincipalTypes.CustomerAccount),
+            new("operational_user", "false"),
         };
 
         if (tenantId.HasValue)
@@ -224,14 +225,14 @@ public sealed class JwtService : IJwtService
             var username = principal.FindFirst(ClaimTypes.Name)?.Value;
 
             if (
-                AccountPrincipalClaims.TryRead(principal, out var isAdmin)
+                AccountPrincipalClaims.TryRead(principal, out var isOperationalUser)
                 && Guid.TryParse(userIdClaim, out var userId)
                 && userId != Guid.Empty
             )
             {
-                family = isAdmin
-                    ? AccountPrincipalClaims.Admin
-                    : AccountPrincipalClaims.CustomerAccount;
+                family = isOperationalUser
+                    ? AccountPrincipalTypes.User
+                    : AccountPrincipalTypes.CustomerAccount;
                 return (true, userId, username);
             }
 

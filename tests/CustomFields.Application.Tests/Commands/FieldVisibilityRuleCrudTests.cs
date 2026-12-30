@@ -18,7 +18,7 @@ namespace CustomFields.Application.Tests.Commands;
 ///
 /// The semantic guards live in <c>FieldVisibilityRuleValidator</c> and are tested there; these cover
 /// what only the handlers can do: resolving the field's Published version, tenant ownership, soft
-/// deletion, and the shape the administration read returns.
+/// deletion, and the shape the management read returns.
 /// </summary>
 public sealed class FieldVisibilityRuleCrudTests
 {
@@ -107,7 +107,7 @@ public sealed class FieldVisibilityRuleCrudTests
         {
             Id = FieldId,
             TenantId = tenantId,
-            EntityTypeKey = "party.person",
+            EntityTypeKey = "contacts.person",
             Key = "reason",
             LabelEn = "Reason",
             ValueType = CustomFieldValueType.Text,
@@ -239,7 +239,7 @@ public sealed class FieldVisibilityRuleCrudTests
         // The validator is satisfied here on purpose. Ruling R1 already refuses non-Context types there,
         // so this asserts the SECOND line of defence: even with validation passed, the handler stores
         // only what this build can actually evaluate. A stored Permission row would hide its field at
-        // runtime with no way for an administrator to see why from the rule list.
+        // runtime with no way for an operator to see why from the rule list.
         _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns(Field());
         PublishedVersionExists();
         FieldVisibilityRule? saved = null;
@@ -503,14 +503,14 @@ public sealed class FieldVisibilityRuleCrudTests
     }
 
     [Fact]
-    public async Task Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task Update_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         // The gap this closes: TenantId.HasValue is false for a platform-context caller, so the old
         // `_currentUser.TenantId.HasValue && rule.TenantId != _currentUser.TenantId` check short-circuited
-        // to false and let ANY platform-context caller through unconditionally -- not just a Super Admin.
+        // to false and let ANY platform-context caller through unconditionally -- not just a Super User.
         // A null TenantId means "no tenant claim", not "trusted".
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         var rule = StoredRule(tenantId: null);
         _rules.GetByIdAsync(RuleId, Arg.Any<CancellationToken>()).Returns(rule);
         PublishedVersionExists();
@@ -529,10 +529,10 @@ public sealed class FieldVisibilityRuleCrudTests
     }
 
     [Fact]
-    public async Task Update_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task Update_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         var rule = StoredRule(tenantId: null);
         _rules.GetByIdAsync(RuleId, Arg.Any<CancellationToken>()).Returns(rule);
         _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns(Field());
@@ -606,13 +606,13 @@ public sealed class FieldVisibilityRuleCrudTests
     }
 
     [Fact]
-    public async Task Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin()
+    public async Task Delete_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperUser()
     {
         // Same gap as Update's identical test: a platform-context caller (no TenantId) used to bypass
-        // the ownership check entirely instead of being held to the same IsSuperAdmin bar every other
+        // the ownership check entirely instead of being held to the same IsSuperUser bar every other
         // platform-row path in this module requires.
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(false);
+        _currentUser.IsSuperUser.Returns(false);
         var rule = StoredRule(tenantId: null);
         _rules.GetByIdAsync(RuleId, Arg.Any<CancellationToken>()).Returns(rule);
 
@@ -628,10 +628,10 @@ public sealed class FieldVisibilityRuleCrudTests
     }
 
     [Fact]
-    public async Task Delete_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperAdmin()
+    public async Task Delete_ShouldAllow_WhenCallerHasNoTenantClaimButIsSuperUser()
     {
         _currentUser.TenantId.Returns((Guid?)null);
-        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSuperUser.Returns(true);
         var rule = StoredRule(tenantId: null);
         _rules.GetByIdAsync(RuleId, Arg.Any<CancellationToken>()).Returns(rule);
 
@@ -644,7 +644,7 @@ public sealed class FieldVisibilityRuleCrudTests
         rule.IsDeleted.Should().BeTrue();
     }
 
-    // ── Administration read ─────────────────────────────────────────────────────────────────────
+    // ── Management read ─────────────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task Query_ShouldProjectTheOperandAndOperatorForDisplay()
@@ -671,7 +671,7 @@ public sealed class FieldVisibilityRuleCrudTests
     [Fact]
     public async Task Query_ShouldFlagAnUnreadableRule()
     {
-        // Such a rule HIDES its field at runtime, so an administrator hunting a missing field has to be
+        // Such a rule HIDES its field at runtime, so an operator hunting a missing field has to be
         // able to see it here rather than having it listed as if it were ordinary.
         _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns(Field());
         PublishedVersionExists();

@@ -27,7 +27,7 @@ public sealed record UpdateUserGroupCommand(
 
     /// <summary>Gets the cache key prefixes invalidated when a user group is updated.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["UserGroup:", "Admin:", "AuthorizedNavigation:", "Permissions:", "Roles:"];
+        ["UserGroup:", "User:", "AuthorizedNavigation:", "Permissions:", "Roles:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "user_group.updated";

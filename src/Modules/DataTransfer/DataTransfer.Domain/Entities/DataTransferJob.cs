@@ -97,6 +97,7 @@ public class DataTransferJob : AggregateRoot<Guid>, ITenantAwareEntity, IConcurr
     public string? ExportBlobKey { get; set; }
 
     /// <summary>Gets or sets the serialized actor/tenant snapshot used for background execution.</summary>
+    [AuditRedacted]
     public string? ActorSnapshotJson { get; set; }
 
     /// <summary>Gets or sets the serialized single-entity mapping or export request payload.</summary>

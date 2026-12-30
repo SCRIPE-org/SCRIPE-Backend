@@ -23,7 +23,7 @@ using Xunit;
 namespace Identity.Application.Tests.Account;
 
 /// <summary>
-/// TDD verification for Task 5: clean Workspace("admin") MyAccountGroup boundary,
+/// TDD verification for Task 5: clean Workspace("user") MyAccountGroup boundary,
 /// impersonation write blocks, context-keyed StartupPreferencesJson, LRU-50 cap, and UTF-8 4000-byte limit.
 /// </summary>
 public sealed class AccountStartupPreferencesTests
@@ -116,11 +116,11 @@ public sealed class AccountStartupPreferencesTests
     }
 
     [Fact]
-    public async Task UpdateAccountPreferences_RejectsImpersonatingAdmin_WithForbidden()
+    public async Task UpdateAccountPreferences_RejectsImpersonatingUser_WithForbidden()
     {
         _ctx.CurrentUser.Id.Returns(Guid.NewGuid());
         _ctx.CurrentUser.IsImpersonating.Returns(true);
-        _ctx.CurrentUser.ImpersonatorAdminId.Returns(Guid.NewGuid());
+        _ctx.CurrentUser.ImpersonatorUserId.Returns(Guid.NewGuid());
 
         var handler = new UpdateAccountPreferencesCommandHandler(
             _ctx.CurrentUser,
@@ -151,15 +151,15 @@ public sealed class AccountStartupPreferencesTests
     }
 
     [Fact]
-    public async Task ToggleWorkspacePin_RejectsImpersonatingAdmin_WithForbidden()
+    public async Task ToggleWorkspacePin_RejectsImpersonatingUser_WithForbidden()
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns((Guid?)Guid.NewGuid());
         currentUser.IsImpersonating.Returns(true);
-        currentUser.ImpersonatorAdminId.Returns((Guid?)Guid.NewGuid());
+        currentUser.ImpersonatorUserId.Returns((Guid?)Guid.NewGuid());
 
         var wsRepo = Substitute.For<IWorkspaceRepository>();
-        var pinRepo = Substitute.For<IAdminWorkspacePinRepository>();
+        var pinRepo = Substitute.For<IUserWorkspacePinRepository>();
         var menuRepo = Substitute.For<IMenuItemRepository>();
         var uow = Substitute.For<IIdentityUnitOfWork>();
         var featureChecker = Substitute.For<IFeatureChecker>();
@@ -206,16 +206,16 @@ public sealed class AccountStartupPreferencesTests
     public async Task MenuItemSeeder_RetiresLegacySubscriptionAndPlanItems_AndMigratesRoleTargets()
     {
         await using var db = IdentityTestDbContextFactory.Create(tenantId: null);
-        var adminWs = new Workspace
+        var userWs = new Workspace
         {
             Id = Guid.NewGuid(),
-            Key = "admin",
-            NameEn = "Administration",
+            Key = "user",
+            NameEn = "Management",
             NameAr = "الإدارة",
             IsEnabled = true,
             IsSystem = true,
         };
-        await db.Workspaces.AddAsync(adminWs);
+        await db.Workspaces.AddAsync(userWs);
         await db.MenuItems.AddRangeAsync(
             new MenuItem
             {
@@ -224,7 +224,7 @@ public sealed class AccountStartupPreferencesTests
                 NameEn = "My Subscription",
                 NameAr = "اشتراكي",
                 Href = "/my-subscription",
-                WorkspaceId = adminWs.Id,
+                WorkspaceId = userWs.Id,
                 IsSystem = true,
                 IsActive = true,
             },
@@ -235,7 +235,7 @@ public sealed class AccountStartupPreferencesTests
                 NameEn = "My Plan",
                 NameAr = "خطتي",
                 Href = "/my-plan",
-                WorkspaceId = adminWs.Id,
+                WorkspaceId = userWs.Id,
                 IsSystem = true,
                 IsActive = true,
             }
@@ -278,7 +278,7 @@ public sealed class AccountStartupPreferencesTests
     [Fact]
     public async Task UpdateAndGetPreferences_IsolateStartupTargetsByServerDerivedContext_AndInvalidateCaches()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
 
@@ -286,21 +286,21 @@ public sealed class AccountStartupPreferencesTests
         cmd.CachePrefixesToInvalidate.Should().NotContain("AuthorizedNavigation:");
         cmd.CachePrefixesToInvalidate.Should().Contain("AccountPreferences:");
 
-        var pref = new AdminPreference
+        var pref = new UserPreference
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = userId,
             TenantId = tenantA,
             SchemaVersion = 4,
         };
 
         _ctx.SovereignRepo.GetOrCreatePreferenceAsync(
-                adminId,
+                userId,
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(pref);
-        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns(pref);
 
         var evaluation = BuildSampleEvaluation(out _, out _);
@@ -333,7 +333,7 @@ public sealed class AccountStartupPreferencesTests
         );
 
         // Save in Tenant A
-        _ctx.CurrentUser.Id.Returns(adminId);
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.TenantId.Returns(tenantA);
         var resA = await updateHandler.Handle(
             new UpdateAccountPreferencesCommand(
@@ -360,7 +360,7 @@ public sealed class AccountStartupPreferencesTests
         resB.Value.ActiveContextKey.Should().Be(tenantB.ToString("D"));
         resB.Value.ActiveStartupTarget.Should().Be("menu:crm-leads");
 
-        await navStampService.Received(2).BumpUserAsync(adminId, Arg.Any<CancellationToken>());
+        await navStampService.Received(2).BumpUserAsync(userId, Arg.Any<CancellationToken>());
         await navStampService.DidNotReceive().BumpGlobalAsync(Arg.Any<CancellationToken>());
         await navStampService
             .DidNotReceive()
@@ -404,25 +404,25 @@ public sealed class AccountStartupPreferencesTests
     [Fact]
     public async Task UpdateAccountPreferences_RejectsLockedOrInvalidStartupTarget_AndEnforcesLruAndByteLimit()
     {
-        var adminId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
-        _ctx.CurrentUser.Id.Returns(adminId);
+        _ctx.CurrentUser.Id.Returns(userId);
         _ctx.CurrentUser.TenantId.Returns(tenantId);
 
-        var pref = new AdminPreference
+        var pref = new UserPreference
         {
             Id = Guid.NewGuid(),
-            AdminId = adminId,
+            UserId = userId,
             TenantId = tenantId,
             SchemaVersion = 5,
         };
         _ctx.SovereignRepo.GetOrCreatePreferenceAsync(
-                adminId,
+                userId,
                 Arg.Any<Guid?>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(pref);
-        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(adminId, Arg.Any<CancellationToken>())
+        _ctx.SovereignRepo.GetPreferenceReadOnlyAsync(userId, Arg.Any<CancellationToken>())
             .Returns(pref);
 
         var evaluation = BuildSampleEvaluation(out _, out _);

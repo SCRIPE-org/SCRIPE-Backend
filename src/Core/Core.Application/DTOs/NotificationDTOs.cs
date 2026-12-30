@@ -73,14 +73,14 @@ public sealed record NotificationPreferenceResponse(
 // ─── Requests ────────────────────────────────────────────────
 
 /// <summary>
-/// Request to send a notification (admin/system use).
+/// Request to send a notification (user/system use).
 /// </summary>
 public sealed record SendNotificationRequest(
     string Title,
     string Body,
     NotificationTarget Target,
     string? UserId,
-    Guid? TenantId,
+    string? TenantId,
     NotificationType Type = NotificationType.Info,
     NotificationCategory Category = NotificationCategory.General,
     string? ActionUrl = null,

@@ -20,7 +20,7 @@ namespace Identity.Application.Commands.QrLogin;
 /// <para>
 /// <b>Exactly-once collection.</b> When the session is <c>Approved</c> and unexpired the handler flips it to
 /// <c>Consumed</c> with ONE conditional UPDATE. Only the winner of that update mints the initiating device's
-/// access + refresh tokens (for the approving admin, through the same issuer used by magic link / phone OTP);
+/// access + refresh tokens (for the approving user, through the same issuer used by magic link / phone OTP);
 /// concurrent or later polls see <c>consumed</c> and get nothing. Because tokens are minted at this moment —
 /// never stored on the session — an abandoned or expired approval leaves no secret behind and no refresh
 /// token to revoke. An <c>Approved</c> session past <c>ExpiresAt</c> is never collectable (it is moved to
@@ -42,7 +42,7 @@ public sealed class CheckQrSessionStatusCommandHandler
     : IRequestHandler<CheckQrSessionStatusCommand, Result<QrSessionStatusResponse>>
 {
     private readonly IQrLoginSessionRepository _sessionRepository;
-    private readonly IAdminRepository _adminRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IIdEncryptionService _idEncryptionService;
     private readonly ILocalizer _l;
     private readonly ILogger<CheckQrSessionStatusCommandHandler> _logger;
@@ -54,12 +54,12 @@ public sealed class CheckQrSessionStatusCommandHandler
     /// </summary>
     public CheckQrSessionStatusCommandHandler(
         IQrLoginSessionRepository sessionRepository,
-        IAdminRepository adminRepository,
+        IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IIdentityUnitOfWork unitOfWork,
         IJwtService jwtService,
-        IAdminSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
+        IUserSecurityService userSecurityService,
+        IUserPermissionCache permissionCache,
         ITwoFactorPendingTicketService twoFactorTickets,
         IIdEncryptionService idEncryptionService,
         IMapper mapper,
@@ -71,17 +71,17 @@ public sealed class CheckQrSessionStatusCommandHandler
     )
     {
         _sessionRepository = sessionRepository;
-        _adminRepository = adminRepository;
+        _userRepository = userRepository;
         _idEncryptionService = idEncryptionService;
         _l = localizer;
         _logger = logger;
         _auditService = auditService;
         _sessionIssuer = new PasswordlessSessionIssuer(
-            adminRepository,
+            userRepository,
             refreshTokenRepository,
             jwtService,
             unitOfWork,
-            adminSecurityService,
+            userSecurityService,
             permissionCache,
             mapper,
             twoFactorTickets,
@@ -139,32 +139,32 @@ public sealed class CheckQrSessionStatusCommandHandler
             QrSessionStatus.Consumed,
             ct
         );
-        if (!won || session.ApprovedByAdminId is not { } approverId)
+        if (!won || session.ApprovedByUserId is not { } approverId)
             return StatusOnly("consumed");
 
-        // Re-validate the approving admin at the moment of delivery.
-        var admin = await _adminRepository.GetWithRolesAsync(approverId, ct);
-        if (admin is null || admin.IsDeleted)
+        // Re-validate the approving user at the moment of delivery.
+        var user = await _userRepository.GetWithRolesAsync(approverId, ct);
+        if (user is null || user.IsDeleted)
             return Error.Unauthorized(ErrorCodes.NotFound, _l["qrLogin.approverUnavailable"]);
 
-        if (admin.Tenant is { IsActive: false })
+        if (user.Tenant is { IsActive: false })
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
 
-        if (admin.Tenant?.IsSuspended == true)
+        if (user.Tenant?.IsSuspended == true)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
 
-        if (!admin.IsActive || !admin.IsAccountActivated)
+        if (!user.IsActive || !user.IsAccountActivated)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
 
-        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
             );
         }
 
-        if (session.TenantId != admin.TenantId)
+        if (session.TenantId != user.TenantId)
             return Error.Forbidden(ErrorCodes.Forbidden, _l["qrLogin.tenantMismatch"]);
 
         // Keep QR's plain-text device description within the refresh-token metadata column.
@@ -173,14 +173,14 @@ public sealed class CheckQrSessionStatusCommandHandler
             deviceInfo = deviceInfo[..RefreshToken.MaxDeviceInfoLength];
 
         var issued = await _sessionIssuer.IssueAsync(
-            admin,
+            user,
             twoFactorSource: "qr-login",
             staySignedIn: false,
             deviceInfo: deviceInfo,
             ipAddress: session.InitiatorIp,
             ct: ct,
             secondFactorSatisfied: true, // approval was performed from a signed-in (2FA-completed) session
-            preloadedAdminWithRoles: admin
+            preloadedUserWithRoles: user
         );
         if (!issued.IsSuccess)
             return Result.Failure<QrSessionStatusResponse>(issued.Error);
@@ -192,7 +192,7 @@ public sealed class CheckQrSessionStatusCommandHandler
             try
             {
                 await _auditService.LogLoginAttemptAsync(
-                    admin.Username,
+                    user.Username,
                     true,
                     true,
                     "QR login",
@@ -211,7 +211,7 @@ public sealed class CheckQrSessionStatusCommandHandler
             Status: "approved",
             AccessToken: tokens.AccessToken,
             ExpiresAt: tokens.ExpiresAt,
-            ApproverName: $"{admin.FirstName} {admin.LastName}".Trim(),
+            ApproverName: $"{user.FirstName} {user.LastName}".Trim(),
             UserProfile: tokens.UserProfile,
             DefaultRedirectPath: tokens.DefaultRedirectPath,
             RefreshToken: tokens.RefreshToken,

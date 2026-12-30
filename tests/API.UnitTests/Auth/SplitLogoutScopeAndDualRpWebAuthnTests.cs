@@ -28,7 +28,7 @@ namespace API.UnitTests.Auth;
 /// </summary>
 public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
 {
-    private static AdminAuthController CreateAdminController(
+    private static UserAuthController CreateUserController(
         ISender sender,
         bool centralFederationEnabled
     ) =>
@@ -46,7 +46,7 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
                     {
                         Headers =
                         {
-                            Cookie = "scr_refresh_token=rt-admin; scr.oidc.session=oidc-1",
+                            Cookie = "scr_refresh_token=rt-user; scr.oidc.session=oidc-1",
                         },
                     },
                 },
@@ -54,7 +54,7 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
         };
 
     [Fact]
-    public async Task AdminAndUserLogout_AppScopePreservesOidcCookie_CentralScopeClearsAll()
+    public async Task UserAndUserLogout_AppScopePreservesOidcCookie_CentralScopeClearsAll()
     {
         var sender = Substitute.For<ISender>();
         sender
@@ -62,9 +62,9 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
             .Returns(Result.Success(true));
 
         // 1. Central federation enabled + default/app logoutScope => preserves scr.oidc.session
-        var adminAppCtrl = CreateAdminController(sender, centralFederationEnabled: true);
-        await adminAppCtrl.Logout(new LogoutRequest("rt-admin", "app"));
-        var appHeaders = adminAppCtrl.HttpContext.Response.Headers.SetCookie.ToString();
+        var userAppCtrl = CreateUserController(sender, centralFederationEnabled: true);
+        await userAppCtrl.Logout(new LogoutRequest("rt-user", "app"));
+        var appHeaders = userAppCtrl.HttpContext.Response.Headers.SetCookie.ToString();
         appHeaders.Should().Contain("scr_refresh_token=;");
         appHeaders.Should().Contain("scripe_sudo_token=;");
         appHeaders.Should().NotContain("scr.oidc.session");
@@ -90,9 +90,9 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
         userDefaultHeaders.Should().NotContain("scr.oidc.session");
 
         // 3. Explicit central logoutScope => clears scr.oidc.session as well
-        var adminCentralCtrl = CreateAdminController(sender, centralFederationEnabled: true);
-        await adminCentralCtrl.Logout(new LogoutRequest("rt-admin", "central"));
-        var centralHeaders = adminCentralCtrl.HttpContext.Response.Headers.SetCookie.ToString();
+        var userCentralCtrl = CreateUserController(sender, centralFederationEnabled: true);
+        await userCentralCtrl.Logout(new LogoutRequest("rt-user", "central"));
+        var centralHeaders = userCentralCtrl.HttpContext.Response.Headers.SetCookie.ToString();
         centralHeaders.Should().Contain("scr_refresh_token=;");
         centralHeaders.Should().Contain("scr.oidc.session=;");
     }
@@ -123,7 +123,7 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
 
         var context = new DefaultHttpContext();
         context.Request.Method = HttpMethods.Post;
-        context.Request.Path = "/api/v1/auth/admin/logout";
+        context.Request.Path = "/api/v1/auth/user/logout";
         context.Request.ContentType = "application/json";
         context.Request.Body = new MemoryStream(
             Encoding.UTF8.GetBytes($$$"""{"logoutScope":"{{{logoutScope}}}"}""")
@@ -141,7 +141,7 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
     }
 
     [Fact]
-    public async Task DualRpWebAuthnConfig_PreservesAdminScripeOrg_SupportsAuthScripeOrg_AndKeepsMigrationDisabled()
+    public async Task DualRpWebAuthnConfig_PreservesUserScripeOrg_SupportsAuthScripeOrg_AndKeepsMigrationDisabled()
     {
         var apiDir = FindHostApiDirectory();
         apiDir.Should().NotBeNull();
@@ -203,26 +203,26 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
             ],
         };
 
-        var adminBegin = await CreatePasskeyService("https://ahly.admin.scripe.org", dualRpOptions)
-            .BeginRegistrationWithModeAsync(Guid.NewGuid(), "admin1", "Admin One", []);
-        adminBegin.Options.RpId.Should().Be("admin.scripe.org");
+        var userBegin = await CreatePasskeyService("https://ahly.admin.scripe.org", dualRpOptions)
+            .BeginRegistrationWithModeAsync(Guid.NewGuid(), "user1", "User One", []);
+        userBegin.Options.RpId.Should().Be("admin.scripe.org");
 
         var centralBegin = await CreatePasskeyService("https://auth.scripe.org", dualRpOptions)
-            .BeginRegistrationWithModeAsync(Guid.NewGuid(), "admin1", "Admin One", []);
+            .BeginRegistrationWithModeAsync(Guid.NewGuid(), "user1", "User One", []);
         centralBegin.Options.RpId.Should().Be("scripe.org");
 
         Func<Task> customDomainAct = () =>
             CreatePasskeyService("https://portal.custom-club.com", dualRpOptions)
-                .BeginRegistrationWithModeAsync(Guid.NewGuid(), "admin1", "Admin One", []);
+                .BeginRegistrationWithModeAsync(Guid.NewGuid(), "user1", "User One", []);
         await customDomainAct.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Theory]
-    [InlineData("/api/v1/auth/admin/refresh", false, false)]
+    [InlineData("/api/v1/auth/user/refresh", false, false)]
     [InlineData("/api/v1/auth/customer-account/refresh", false, false)]
     [InlineData("/api/v1/auth/sso/handoff", false, true)]
     [InlineData("/api/v1/auth/oidc/complete-workspace-selection", false, true)]
-    [InlineData("/api/v1/auth/admin/login", true, true)]
+    [InlineData("/api/v1/auth/user/login", true, true)]
     public async Task CookieAuthMiddleware_PreservesOidcSession_OnRefreshAndFederatedHandoff_WhileClearingOnLogin(
         string requestPath,
         bool expectOidcDeleted,

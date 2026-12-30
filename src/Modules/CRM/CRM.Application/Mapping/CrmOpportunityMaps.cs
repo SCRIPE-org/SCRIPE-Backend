@@ -6,7 +6,7 @@ using CRM.Domain.Entities;
 namespace CRM.Application.Mapping;
 
 /// <summary>
-/// Compile-time source-generated mapping definitions for CRM Opportunity models using AstraFlow 2.4.7 Roslyn generator.
+/// Compile-time source-generated mapping definitions for CRM Opportunity models using AstraFlow Roslyn generator.
 /// Emits zero-reflection direct scalar property assignments with zero runtime allocation overhead.
 /// </summary>
 public static partial class CrmOpportunityMaps
@@ -47,8 +47,8 @@ public static partial class CrmOpportunityMaps
             AccountId = opportunity.AccountId.HasValue
                 ? idEncryption.Encrypt(opportunity.AccountId.Value)
                 : null,
-            PartyId = opportunity.PartyId.HasValue
-                ? idEncryption.Encrypt(opportunity.PartyId.Value)
+            CanonicalContactId = opportunity.CanonicalContactId.HasValue
+                ? idEncryption.Encrypt(opportunity.CanonicalContactId.Value)
                 : null,
             PipelineId = idEncryption.Encrypt(opportunity.PipelineId),
             StageId = idEncryption.Encrypt(opportunity.StageId),

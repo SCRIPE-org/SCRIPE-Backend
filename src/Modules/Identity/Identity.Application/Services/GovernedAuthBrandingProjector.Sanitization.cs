@@ -105,10 +105,12 @@ internal static partial class GovernedAuthBrandingProjector
     }
 
     private static string ExtractGovernedThemeMode(
+        string? typedDefaultThemeMode,
         string? dashboardThemeJson,
         string? loginBrandingJson
     ) =>
-        TryExtractAllowedThemeMode(dashboardThemeJson, "theme", "themeMode")
+        TenantDisplayDefaultsHelper.NormalizeThemeMode(typedDefaultThemeMode)
+        ?? TryExtractAllowedThemeMode(dashboardThemeJson, "theme", "themeMode")
         ?? TryExtractAllowedThemeMode(loginBrandingJson, "themeMode", "defaultThemeMode")
         ?? "system";
 

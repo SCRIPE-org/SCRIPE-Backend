@@ -11,7 +11,7 @@ public partial class IdentityDevDataSeeder
 {
     /// <summary>
     /// Soft-deletes legacy synthetic passkeys, orphaned QA/UAT passkeys on seeded development
-    /// administrators, and invalid non-BreakGlass self-delegations so login and Sudo flows stay clean.
+    /// operators, and invalid non-BreakGlass self-delegations so login and Sudo flows stay clean.
     /// </summary>
     private static async Task PurgeStaleSovereignArtifactsAsync(
         IdentityDbContext context,
@@ -19,16 +19,16 @@ public partial class IdentityDevDataSeeder
         CancellationToken ct
     )
     {
-        var platformSuperAdminId = await ResolvePlatformSuperAdminIdAsync(context, ct);
-        var devAdminIds = await context
-            .Admins.IgnoreQueryFilters()
+        var platformSuperUserId = await ResolvePlatformSuperUserIdAsync(context, ct);
+        var devUserIds = await context
+            .Users.IgnoreQueryFilters()
             .Where(a =>
                 !a.IsDeleted
                 && (
-                    (platformSuperAdminId != Guid.Empty && a.Id == platformSuperAdminId)
-                    || a.Id == DevSeedConstants.AhlySuperAdminId
-                    || a.Id == DevSeedConstants.CitySuperAdminId
-                    || a.Id == DevSeedConstants.FalconSuperAdminId
+                    (platformSuperUserId != Guid.Empty && a.Id == platformSuperUserId)
+                    || a.Id == DevSeedConstants.AhlySuperUserId
+                    || a.Id == DevSeedConstants.CitySuperUserId
+                    || a.Id == DevSeedConstants.FalconSuperUserId
                     || (
                         a.Email != null
                         && (
@@ -43,30 +43,30 @@ public partial class IdentityDevDataSeeder
 
         var knownIds = new List<Guid>
         {
-            DevSeedConstants.AhlySuperAdminId,
-            DevSeedConstants.CitySuperAdminId,
-            DevSeedConstants.FalconSuperAdminId,
+            DevSeedConstants.AhlySuperUserId,
+            DevSeedConstants.CitySuperUserId,
+            DevSeedConstants.FalconSuperUserId,
         };
-        if (platformSuperAdminId != Guid.Empty)
+        if (platformSuperUserId != Guid.Empty)
         {
-            knownIds.Insert(0, platformSuperAdminId);
+            knownIds.Insert(0, platformSuperUserId);
         }
 
         foreach (var knownId in knownIds)
         {
-            if (!devAdminIds.Contains(knownId))
-                devAdminIds.Add(knownId);
+            if (!devUserIds.Contains(knownId))
+                devUserIds.Add(knownId);
         }
 
         var staleFakePasskeys = await context
-            .AdminPasskeys.IgnoreQueryFilters()
+            .UserPasskeys.IgnoreQueryFilters()
             .Where(p =>
                 !p.IsDeleted
                 && (
                     p.CredentialId.StartsWith("cred_apple_")
                     || p.CredentialId.StartsWith("cred_yubi_")
                     || (
-                        devAdminIds.Contains(p.AdminId)
+                        devUserIds.Contains(p.UserId)
                         && (p.DeviceName.StartsWith("QA ") || p.DeviceName.StartsWith("UAT "))
                     )
                 )
@@ -82,16 +82,16 @@ public partial class IdentityDevDataSeeder
         if (staleFakePasskeys.Count > 0)
         {
             logger.LogInformation(
-                "Soft-deleted {Count} stale/QA passkey(s) across dev seed administrators",
+                "Soft-deleted {Count} stale/QA passkey(s) across dev seed operators",
                 staleFakePasskeys.Count
             );
         }
 
         var staleSelfDelegations = await context
-            .AdminDelegations.IgnoreQueryFilters()
+            .UserDelegations.IgnoreQueryFilters()
             .Where(d =>
                 !d.IsDeleted
-                && d.PrincipalAdminId == d.DelegateAdminId
+                && d.PrincipalUserId == d.DelegateUserId
                 && d.DelegationType != "BreakGlass"
             )
             .ToListAsync(ct);

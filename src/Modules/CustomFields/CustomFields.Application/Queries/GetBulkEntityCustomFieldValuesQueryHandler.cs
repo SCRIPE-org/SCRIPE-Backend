@@ -151,7 +151,7 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
         // enforcement lives in the handlers for both. See ICustomFieldRestrictionResolver.
         var restrictedKeys = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
         var canViewSensitive =
-            _currentUser.IsSystemProtectedAdmin
+            _currentUser.IsSystemProtectedUser
             || _currentUser.HasPermission("custom-fields.view-sensitive");
         IReadOnlyList<CustomField> definitions = allDefinitions
             .Where(d =>

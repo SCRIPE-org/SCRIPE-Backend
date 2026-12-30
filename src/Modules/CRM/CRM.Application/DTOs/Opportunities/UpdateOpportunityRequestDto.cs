@@ -12,6 +12,6 @@ public sealed record UpdateOpportunityRequestDto(
     DateTime? TargetCloseDate = null,
     DealKind? DealKind = null,
     string? AccountId = null,
-    string? PartyId = null,
+    string? CanonicalContactId = null,
     string ExpectedRowVersion = ""
 );

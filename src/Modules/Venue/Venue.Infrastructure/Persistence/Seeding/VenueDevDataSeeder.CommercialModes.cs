@@ -44,9 +44,9 @@ public partial class VenueDevDataSeeder
             extResource.Id,
             today.AddDays(20).AddHours(10),
             today.AddDays(20).AddHours(12),
-            DevSeedConstants.AthleteOmarPartyId,
-            DevSeedConstants.ParentFaroukPartyId,
-            DevSeedConstants.ParentFaroukPartyId,
+            DevSeedConstants.AthleteOmarContactId,
+            DevSeedConstants.ParentFaroukContactId,
+            DevSeedConstants.ParentFaroukContactId,
             CommercialSettlementMode.ExternalSettlement,
             ExternalSettlementStatus.ExternallyConfirmed,
             ExternalSettlementDevReference,
@@ -61,9 +61,9 @@ public partial class VenueDevDataSeeder
             freeResource.Id,
             today.AddDays(21).AddHours(10),
             today.AddDays(21).AddHours(12),
-            DevSeedConstants.CoachTarekPartyId,
-            DevSeedConstants.CoachTarekPartyId,
-            DevSeedConstants.CoachTarekPartyId,
+            DevSeedConstants.CoachTarekContactId,
+            DevSeedConstants.CoachTarekContactId,
+            DevSeedConstants.CoachTarekContactId,
             CommercialSettlementMode.FreeNonCommercial,
             ExternalSettlementStatus.NotApplicable,
             externalReference: null,
@@ -86,9 +86,9 @@ public partial class VenueDevDataSeeder
         Guid resourceId,
         DateTime startUtc,
         DateTime endUtc,
-        Guid customerPartyId,
-        Guid bookerPartyId,
-        Guid payerPartyId,
+        Guid customerContactId,
+        Guid bookerContactId,
+        Guid payerContactId,
         CommercialSettlementMode settlementMode,
         ExternalSettlementStatus externalStatus,
         string? externalReference,
@@ -122,7 +122,7 @@ public partial class VenueDevDataSeeder
                 externalStatus == ExternalSettlementStatus.ExternallyConfirmed
                     ? (
                         existing.ExternalSettlementConfirmedByActorId
-                        ?? DevSeedConstants.AhlyFrontDeskAdminId
+                        ?? DevSeedConstants.AhlyFrontDeskUserId
                     )
                     : null;
             existing.PriceSnapshotId = null;
@@ -138,9 +138,9 @@ public partial class VenueDevDataSeeder
             RequestedStartUtc = startUtc,
             RequestedEndUtc = endUtc,
             Quantity = 1,
-            CustomerPartyId = customerPartyId,
-            BookerPartyId = bookerPartyId,
-            PayerPartyId = payerPartyId,
+            CustomerContactId = customerContactId,
+            BookerContactId = bookerContactId,
+            PayerContactId = payerContactId,
             PriceSnapshotId = null,
             CreatedAt = now.AddDays(-2),
         };
@@ -156,7 +156,7 @@ public partial class VenueDevDataSeeder
             totalAmount: totalAmount,
             idempotencyKey: $"dev-seed-{reservationNumber.ToLowerInvariant()}",
             inlineExternalReference: externalReference,
-            confirmedByActorId: DevSeedConstants.AhlyFrontDeskAdminId,
+            confirmedByActorId: DevSeedConstants.AhlyFrontDeskUserId,
             utcNow: now
         );
         res.ClearDomainEvents();

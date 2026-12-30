@@ -146,14 +146,14 @@ public sealed class MediaDownloadAuthorizationRefusalTests
     }
 
     [Fact]
-    public async Task Download_ShouldStillRefuseAProtectedPath_ForASuperAdminWithoutMediasView()
+    public async Task Download_ShouldStillRefuseAProtectedPath_ForASuperUserWithoutMediasView()
     {
-        // The Super Admin role confers no permissions in production: HasPermission is a plain
+        // The Super User role confers no permissions in production: HasPermission is a plain
         // lookup in the permission set. A fake that conflated the two would let this pass and hide
         // the gate entirely for the most privileged caller in the system.
-        var caller = FakeCurrentUser.SuperAdmin().ForTenant(TenantA);
+        var caller = FakeCurrentUser.SuperUser().ForTenant(TenantA);
 
-        caller.IsSuperAdmin.Should().BeTrue();
+        caller.IsSuperUser.Should().BeTrue();
 
         var result = await BuildController(caller).Download(ProtectedPath, CancellationToken.None);
 
