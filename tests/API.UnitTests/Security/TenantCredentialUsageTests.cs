@@ -1,11 +1,19 @@
 using System.Net;
 using System.Text;
+using API.Controllers;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Features;
 using Core.Infrastructure.Locking;
 using Core.Infrastructure.Services;
+using Entitlements.Domain.Entities;
+using Entitlements.Domain.Interfaces;
+using Entitlements.Infrastructure.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;
@@ -20,6 +28,76 @@ namespace API.UnitTests.Security;
 
 public sealed class TenantCredentialUsageTests
 {
+    [Theory]
+    [InlineData("0", 0)]
+    [InlineData("1", 1)]
+    [InlineData("-1", -1)]
+    [InlineData("invalid", null)]
+    public async Task InternalCredentialLimitUsesCurrentOwnerGrantInsteadOfCachedLimit(
+        string raw,
+        int? expected
+    )
+    {
+        var tenant = Guid.NewGuid();
+        const string name = ITenantCredentialLimitSource.FeatureName;
+        using var memory = new MemoryCache(new MemoryCacheOptions());
+        var cache = new FeatureCache(memory, NullLogger<FeatureCache>.Instance);
+        cache.Set(tenant, new() { [name] = "5" });
+        var feature = new Feature
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            ValueType = FeatureValueType.Numeric,
+        };
+        var catalog = Substitute.For<IFeatureRepository>();
+        catalog.GetByNameAsync(name, default).Returns(feature);
+        var overrides = Substitute.For<IFeatureOverrideRepository>();
+        overrides.GetByTenantAndFeatureAsync(tenant, feature.Id, false, default)
+            .Returns(new TenantFeatureOverride { TenantId = tenant, FeatureId = feature.Id, Value = raw });
+        using var provider = new ServiceCollection()
+            .AddSingleton(catalog)
+            .AddSingleton(overrides)
+            .BuildServiceProvider();
+        var owner = new FeatureChecker(cache, provider, NullLogger<FeatureChecker>.Instance);
+        var controller = new FeaturesController(Substitute.For<ISender>(), owner);
+
+        var response = await controller.GetLimit(tenant, name, default);
+
+        if (expected.HasValue)
+            Assert.Equal(expected.Value, Assert.IsType<OkObjectResult>(response).Value);
+        else
+            Assert.Equal(503, Assert.IsType<StatusCodeResult>(response).StatusCode);
+
+        feature.IsActive = false;
+        var inactive = await controller.GetLimit(tenant, name, default);
+        Assert.Equal(503, Assert.IsType<StatusCodeResult>(inactive).StatusCode);
+    }
+
+    [Fact]
+    public async Task InternalCredentialLimitRequiresLocalAuthorityWithoutChangingOtherLimits()
+    {
+        var tenant = Guid.NewGuid();
+        const string name = ITenantCredentialLimitSource.FeatureName;
+        using var http = new HttpClient(new LimitTransport("5"))
+        {
+            BaseAddress = new Uri("https://entitlements.invalid/"),
+        };
+        IFeatureChecker[] checks = [new NoOpFeatureChecker(), new HttpFeatureChecker(http)];
+        foreach (var checker in checks)
+        {
+            var controller = new FeaturesController(Substitute.For<ISender>(), checker);
+            var denied = await controller.GetLimit(tenant, name, default);
+            Assert.Equal(503, Assert.IsType<StatusCodeResult>(denied).StatusCode);
+        }
+
+        var other = Substitute.For<IFeatureChecker>();
+        other.GetLimitAsync(tenant, "Other.Limit", default).Returns(9);
+        var fallback = new FeaturesController(Substitute.For<ISender>(), other);
+        var result = await fallback.GetLimit(tenant, "Other.Limit", default);
+        Assert.Equal(9, Assert.IsType<OkObjectResult>(result).Value);
+    }
+
+
     [Theory]
     [InlineData("0", "ApiKey.QuotaExceeded")]
     [InlineData("2", null)]

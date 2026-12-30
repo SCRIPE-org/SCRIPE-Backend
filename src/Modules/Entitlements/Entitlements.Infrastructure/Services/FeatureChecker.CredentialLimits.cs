@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Infrastructure.Services;
 
-public sealed partial class FeatureChecker : ITenantCredentialLimitSource
+public sealed partial class FeatureChecker : ILocalTenantCredentialLimitSource
 {
     /// <inheritdoc />
     public async Task<int?> GetCredentialLimitAsync(Guid tenantId, CancellationToken ct)
@@ -22,7 +22,7 @@ public sealed partial class FeatureChecker : ITenantCredentialLimitSource
         try
         {
             // The general feature cache is already merged and loses the source of -1.
-            // Only issuance needs the raw values and a check for in-flight invalidation.
+            // Credential limits need the raw values and a check for in-flight invalidation.
             using var scope = _serviceProvider.CreateScope();
             var services = scope.ServiceProvider;
             var elevation = services.GetService<IRlsElevationScope>();
@@ -50,7 +50,15 @@ public sealed partial class FeatureChecker : ITenantCredentialLimitSource
     {
         var feature = await services.GetRequiredService<IFeatureRepository>()
             .GetByNameAsync(ITenantCredentialLimitSource.FeatureName, ct);
-        if (feature is not { IsDeleted: false, IsMarketingOnly: false, ValueType: FeatureValueType.Numeric })
+        if (
+            feature is not
+            {
+                IsActive: true,
+                IsDeleted: false,
+                IsMarketingOnly: false,
+                ValueType: FeatureValueType.Numeric,
+            }
+        )
             return null;
 
         var custom = await services.GetRequiredService<IFeatureOverrideRepository>()

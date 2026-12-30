@@ -225,6 +225,18 @@ public class FeaturesController : ControllerBase
         CancellationToken ct
     )
     {
+        // A previously cached grant can outlive a downgrade on a separate host.
+        if (featureName == ITenantCredentialLimitSource.FeatureName)
+        {
+            if (_featureChecker is not ILocalTenantCredentialLimitSource owner)
+                return StatusCode(StatusCodes.Status503ServiceUnavailable);
+
+            var current = await owner.GetCredentialLimitAsync(tenantId, ct);
+            return current is int value
+                ? Ok(value)
+                : StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
         var limit = await _featureChecker.GetLimitAsync(tenantId, featureName, ct);
         return Ok(limit);
     }
