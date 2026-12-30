@@ -100,6 +100,14 @@ public sealed class RecordPayrollPaymentReferenceCommandHandler
             );
         }
 
+        if (run.PaymentStatus == PayrollPaymentStatus.Reconciled)
+        {
+            return Error.Conflict(
+                "PayrollAlreadyReconciled",
+                "Payroll run payment has already been reconciled by Finance and cannot be modified."
+            );
+        }
+
         if (string.IsNullOrWhiteSpace(command.Request.ReferenceNumber))
         {
             return Error.Validation(
@@ -108,24 +116,51 @@ public sealed class RecordPayrollPaymentReferenceCommandHandler
             );
         }
 
-        // Stamped as Unverified / PaymentReported until reconciled by Finance
-        run.PaymentStatus = PayrollPaymentStatus.PaymentReported;
-        run.PaymentReference = command.Request.ReferenceNumber.Trim();
-        run.PaymentMethod = command.Request.PaymentMethod.Trim();
-        run.PaymentReportedAtUtc = DateTimeOffset.UtcNow;
-        run.PaymentReportedBy = _currentUser.Username
-            ?? _currentUser.Id?.ToString()
-            ?? "Authorized Operator";
-
-        if (!string.IsNullOrWhiteSpace(command.Request.Notes))
+        if (string.IsNullOrWhiteSpace(command.Request.PaymentMethod))
         {
-            run.Notes = string.IsNullOrWhiteSpace(run.Notes)
-                ? $"Payment: {command.Request.Notes}"
-                : $"{run.Notes} | Payment: {command.Request.Notes}";
+            return Error.Validation(
+                "EmptyPaymentMethod",
+                "Payment method cannot be empty."
+            );
         }
 
-        await _runRepository.UpdateRunAsync(run, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        var trimmedRef = command.Request.ReferenceNumber.Trim();
+        var trimmedMethod = command.Request.PaymentMethod.Trim();
+        var trimmedNote = command.Request.Notes?.Trim();
+        var noteEntry = string.IsNullOrWhiteSpace(trimmedNote) ? null : $"Payment: {trimmedNote}";
+        var isDuplicateRetry =
+            run.PaymentStatus == PayrollPaymentStatus.PaymentReported
+            && string.Equals(run.PaymentReference, trimmedRef, StringComparison.Ordinal)
+            && string.Equals(run.PaymentMethod, trimmedMethod, StringComparison.Ordinal)
+            && (
+                noteEntry is null
+                || (run.Notes?.Contains(noteEntry, StringComparison.Ordinal) == true)
+            );
+
+        if (!isDuplicateRetry)
+        {
+            // Stamped as Unverified / PaymentReported until reconciled by Finance
+            run.PaymentStatus = PayrollPaymentStatus.PaymentReported;
+            run.PaymentReference = trimmedRef;
+            run.PaymentMethod = trimmedMethod;
+            run.PaymentReportedAtUtc = DateTimeOffset.UtcNow;
+            run.PaymentReportedBy = _currentUser.Username
+                ?? _currentUser.Id?.ToString()
+                ?? "Authorized Operator";
+
+            if (
+                noteEntry is not null
+                && run.Notes?.Contains(noteEntry, StringComparison.Ordinal) != true
+            )
+            {
+                run.Notes = string.IsNullOrWhiteSpace(run.Notes)
+                    ? noteEntry
+                    : $"{run.Notes} | {noteEntry}";
+            }
+
+            await _runRepository.UpdateRunAsync(run, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
 
         bool canViewSensitive =
             _currentUser.HasPermission("payroll.view-sensitive")

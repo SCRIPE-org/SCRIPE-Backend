@@ -1,4 +1,6 @@
 using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Idempotency;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands.Payroll;
 using Hrms.Application.DTOs;
@@ -6,7 +8,9 @@ using Hrms.Application.Queries.Payroll;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Xunit;
 
 namespace Hrms.Application.Tests.Payroll;
@@ -222,6 +226,232 @@ public class PayrollFinalizationTests
         Assert.Equal("payroll.admin@scripe.internal", finalizedRun.PaymentReportedBy);
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordPaymentReference_RepeatedUpdateOnPaymentReported_UpdatesReferenceWithoutRegressing()
+    {
+        var runId = Guid.NewGuid();
+        var encRunId = "enc-run-repeat";
+        _idEncryption.TryDecrypt(encRunId).Returns(runId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-guid");
+
+        var reportedRun = new PayrollRun
+        {
+            Id = runId,
+            TenantId = _tenantId,
+            Status = PayrollRunStatus.Finalized,
+            RunNumber = "PR-2026-10-06",
+            PaymentStatus = PayrollPaymentStatus.PaymentReported,
+            PaymentReference = "OLD-REF-001",
+            PaymentMethod = "BankTransfer",
+            Notes = "Payment: initial batch",
+        };
+        _runRepository.GetByIdAsync(runId, Arg.Any<CancellationToken>()).Returns(reportedRun);
+        _runRepository
+            .GetEmployeeResultsByRunIdAsync(runId, Arg.Any<CancellationToken>())
+            .Returns(new List<PayrollEmployeeResult>());
+
+        var result = await _paymentHandler.Handle(
+            new RecordPayrollPaymentReferenceCommand(
+                encRunId,
+                new RecordPayrollPaymentReferenceRequest("NEW-REF-002", "Cheque", "reissued cheque")
+            ),
+            CancellationToken.None
+        );
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(PayrollPaymentStatus.PaymentReported, reportedRun.PaymentStatus);
+        Assert.Equal("NEW-REF-002", reportedRun.PaymentReference);
+        Assert.Equal("Cheque", reportedRun.PaymentMethod);
+        Assert.Contains("Payment: reissued cheque", reportedRun.Notes);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordPaymentReference_DuplicateIdenticalRetry_IsIdempotentWithoutDuplicatingNotes()
+    {
+        var runId = Guid.NewGuid();
+        var encRunId = "enc-run-dup";
+        _idEncryption.TryDecrypt(encRunId).Returns(runId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-guid");
+
+        var originalTimestamp = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+        var reportedRun = new PayrollRun
+        {
+            Id = runId,
+            TenantId = _tenantId,
+            Status = PayrollRunStatus.Finalized,
+            RunNumber = "PR-2026-10-07",
+            PaymentStatus = PayrollPaymentStatus.PaymentReported,
+            PaymentReference = "REF-DUP-100",
+            PaymentMethod = "BankTransfer",
+            PaymentReportedAtUtc = originalTimestamp,
+            PaymentReportedBy = "operator.a",
+            Notes = "Payment: batch confirmed",
+        };
+        _runRepository.GetByIdAsync(runId, Arg.Any<CancellationToken>()).Returns(reportedRun);
+        _runRepository
+            .GetEmployeeResultsByRunIdAsync(runId, Arg.Any<CancellationToken>())
+            .Returns(new List<PayrollEmployeeResult>());
+
+        var result = await _paymentHandler.Handle(
+            new RecordPayrollPaymentReferenceCommand(
+                encRunId,
+                new RecordPayrollPaymentReferenceRequest("  REF-DUP-100  ", "  BankTransfer  ", "batch confirmed")
+            ),
+            CancellationToken.None
+        );
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(PayrollPaymentStatus.PaymentReported, reportedRun.PaymentStatus);
+        Assert.Equal("Payment: batch confirmed", reportedRun.Notes);
+        Assert.Equal(originalTimestamp, reportedRun.PaymentReportedAtUtc);
+        await _runRepository.DidNotReceive().UpdateRunAsync(Arg.Any<PayrollRun>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordPaymentReference_ReconciledRun_ReturnsConflictAndPreservesExistingData()
+    {
+        var runId = Guid.NewGuid();
+        var encRunId = "enc-run-reconciled";
+        _idEncryption.TryDecrypt(encRunId).Returns(runId);
+
+        var reconciledAt = new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
+        var reconciledRun = new PayrollRun
+        {
+            Id = runId,
+            TenantId = _tenantId,
+            Status = PayrollRunStatus.Finalized,
+            RunNumber = "PR-2026-10-08",
+            PaymentStatus = PayrollPaymentStatus.Reconciled,
+            PaymentReference = "FIN-WIRE-777",
+            PaymentMethod = "BankTransfer",
+            PaymentReportedAtUtc = reconciledAt,
+            PaymentReportedBy = "Finance",
+            Notes = "Reconciled in GL",
+        };
+        _runRepository.GetByIdAsync(runId, Arg.Any<CancellationToken>()).Returns(reconciledRun);
+
+        var result = await _paymentHandler.Handle(
+            new RecordPayrollPaymentReferenceCommand(
+                encRunId,
+                new RecordPayrollPaymentReferenceRequest("OVERWRITE-999", "Cash", "Should fail")
+            ),
+            CancellationToken.None
+        );
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("PayrollAlreadyReconciled", result.Error.Code);
+        Assert.Equal(ErrorType.Conflict, result.Error.Type);
+        Assert.Equal(PayrollPaymentStatus.Reconciled, reconciledRun.PaymentStatus);
+        Assert.Equal("FIN-WIRE-777", reconciledRun.PaymentReference);
+        Assert.Equal("BankTransfer", reconciledRun.PaymentMethod);
+        Assert.Equal(reconciledAt, reconciledRun.PaymentReportedAtUtc);
+        Assert.Equal("Finance", reconciledRun.PaymentReportedBy);
+        Assert.Equal("Reconciled in GL", reconciledRun.Notes);
+        await _runRepository.DidNotReceive().UpdateRunAsync(Arg.Any<PayrollRun>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(PayrollRunStatus.Draft)]
+    [InlineData(PayrollRunStatus.NeedsReview)]
+    [InlineData(PayrollRunStatus.ReadyForApproval)]
+    public async Task RecordPaymentReference_InvalidRunStatuses_FailWithRunNotFinalized(
+        PayrollRunStatus status
+    )
+    {
+        var runId = Guid.NewGuid();
+        var encRunId = $"enc-run-{status}";
+        _idEncryption.TryDecrypt(encRunId).Returns(runId);
+
+        _runRepository
+            .GetByIdAsync(runId, Arg.Any<CancellationToken>())
+            .Returns(new PayrollRun { Id = runId, TenantId = _tenantId, Status = status });
+
+        var result = await _paymentHandler.Handle(
+            new RecordPayrollPaymentReferenceCommand(
+                encRunId,
+                new RecordPayrollPaymentReferenceRequest("TX-001", "BankTransfer")
+            ),
+            CancellationToken.None
+        );
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("RunNotFinalized", result.Error.Code);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("", "BankTransfer", "EmptyReferenceNumber")]
+    [InlineData("   ", "BankTransfer", "EmptyReferenceNumber")]
+    [InlineData("TX-001", "", "EmptyPaymentMethod")]
+    [InlineData("TX-001", "   ", "EmptyPaymentMethod")]
+    public async Task RecordPaymentReference_BlankRequiredFields_FailValidation(
+        string referenceNumber,
+        string paymentMethod,
+        string expectedCode
+    )
+    {
+        var runId = Guid.NewGuid();
+        var encRunId = "enc-run-blank";
+        _idEncryption.TryDecrypt(encRunId).Returns(runId);
+
+        _runRepository
+            .GetByIdAsync(runId, Arg.Any<CancellationToken>())
+            .Returns(
+                new PayrollRun
+                {
+                    Id = runId,
+                    TenantId = _tenantId,
+                    Status = PayrollRunStatus.Finalized,
+                    PaymentStatus = PayrollPaymentStatus.NotReported,
+                }
+            );
+
+        var result = await _paymentHandler.Handle(
+            new RecordPayrollPaymentReferenceCommand(
+                encRunId,
+                new RecordPayrollPaymentReferenceRequest(referenceNumber, paymentMethod)
+            ),
+            CancellationToken.None
+        );
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(expectedCode, result.Error.Code);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordPaymentReference_ConcurrentUpdateException_PropagatesWithoutFalseSuccess()
+    {
+        var runId = Guid.NewGuid();
+        var encRunId = "enc-run-conc";
+        _idEncryption.TryDecrypt(encRunId).Returns(runId);
+
+        var finalizedRun = new PayrollRun
+        {
+            Id = runId,
+            TenantId = _tenantId,
+            Status = PayrollRunStatus.Finalized,
+            PaymentStatus = PayrollPaymentStatus.NotReported,
+        };
+        _runRepository.GetByIdAsync(runId, Arg.Any<CancellationToken>()).Returns(finalizedRun);
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .ThrowsAsync(new DbUpdateConcurrencyException("Concurrent payroll payment update."));
+
+        var command = new RecordPayrollPaymentReferenceCommand(
+            encRunId,
+            new RecordPayrollPaymentReferenceRequest("TX-CONC-1", "BankTransfer")
+        );
+
+        Assert.IsAssignableFrom<IIdempotentCommand>(command);
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
+            _paymentHandler.Handle(command, CancellationToken.None)
+        );
     }
 
     [Fact]
