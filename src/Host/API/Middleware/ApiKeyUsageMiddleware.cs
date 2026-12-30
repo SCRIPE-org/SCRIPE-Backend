@@ -523,19 +523,13 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         try
         {
             var currentStr = await cache.GetAsync<string>(key, ct);
-            if (currentStr == null)
-            {
-                var defaultValue = await defaultValueFactory();
-                var currentVal = defaultValue + 1;
-                await cache.SetAsync(key, currentVal.ToString(), expiry, ct);
-                return currentVal;
-            }
-            else
-            {
-                var current = long.Parse(currentStr) + 1;
-                await cache.SetAsync(key, current.ToString(), expiry, ct);
-                return current;
-            }
+            var previous =
+                long.TryParse(currentStr, out var parsed) && parsed >= 0
+                    ? parsed
+                    : await defaultValueFactory();
+            var current = previous == long.MaxValue ? long.MaxValue : previous + 1;
+            await cache.SetAsync(key, current.ToString(), expiry, ct);
+            return current;
         }
         finally
         {

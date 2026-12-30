@@ -33,18 +33,21 @@ namespace API.UnitTests.Security;
 public sealed class ApiKeyLifecycleTests
 {
     [Theory]
-    [InlineData(100, 2, true, 3, "X-Quota-Limit")]
-    [InlineData(100, 2, false, 3, "X-Quota-Limit")]
-    [InlineData(0, 2, false, 3, "X-RateLimit-Limit")]
-    [InlineData(0, 2, true, 3, "X-RateLimit-Limit")]
-    [InlineData(0, null, false, 0, "X-RateLimit-Limit")]
-    [InlineData(100, 2, false, 3, "X-Quota-Limit", 15, 1382401)]
-    [InlineData(0, 2, false, 3, "X-RateLimit-Limit", 15, 1)]
+    [InlineData(100, 2, "4", 5L, "X-Quota-Limit")]
+    [InlineData(100, 2, null, 3L, "X-Quota-Limit")]
+    [InlineData(0, 2, null, 3L, "X-RateLimit-Limit")]
+    [InlineData(0, 2, "4", 5L, "X-RateLimit-Limit")]
+    [InlineData(0, null, null, 0L, "X-RateLimit-Limit")]
+    [InlineData(100, 2, null, 3L, "X-Quota-Limit", 15, 1382401)]
+    [InlineData(0, 2, null, 3L, "X-RateLimit-Limit", 15, 1)]
+    [InlineData(0, 2, "invalid", 3L, "X-RateLimit-Limit")]
+    [InlineData(100, 2, "-1", 3L, "X-Quota-Limit")]
+    [InlineData(100, 2, "9223372036854775807", long.MaxValue, "X-Quota-Limit")]
     public async Task BlockedAttemptCountsOnceAgainstConfiguredMonthlyQuota(
         int minuteLimit,
         int? quota,
-        bool warm,
-        int expected,
+        string? cachedMonthHits,
+        long expected,
         string limitHeader,
         int day = 31,
         int retrySeconds = 1
@@ -88,8 +91,8 @@ public sealed class ApiKeyLifecycleTests
 
         var month = $"quota:apikey:{key.Id}:{now.Year}:{now.Month}";
         var counters = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (warm)
-            counters[month] = "2";
+        if (cachedMonthHits is not null)
+            counters[month] = cachedMonthHits;
         var cache = services.GetRequiredService<ICacheService>();
         cache.GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => counters.GetValueOrDefault(call.Arg<string>()));
