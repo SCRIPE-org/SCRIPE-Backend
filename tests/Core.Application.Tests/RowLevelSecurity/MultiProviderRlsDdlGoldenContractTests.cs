@@ -1233,6 +1233,16 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             StringComparison.Ordinal
         );
         Assert.Contains("public.\"__EFMigrationsHistory\"", pgGrantsSql, StringComparison.Ordinal);
+        Assert.Contains(
+            "ALTER TABLE public.\"__EFMigrationsHistory\" OWNER TO %I",
+            pgGrantsSql,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "GRANT ALL ON TABLE public.\"__EFMigrationsHistory\" TO %I",
+            pgGrantsSql,
+            StringComparison.Ordinal
+        );
 
         // SQL Server --grants-only omits CREATE LOGIN while keeping database roles and __EFMigrationsHistory DENY
         var mssqlStmts = provisioner.BuildDevRoleSetupSql(

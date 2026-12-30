@@ -226,8 +226,12 @@ internal static class PostgresRlsDevRoleBuilder
                 EXECUTE pg_catalog.format('ALTER DEFAULT PRIVILEGES IN SCHEMA "core" GRANT EXECUTE ON FUNCTIONS TO %I', '{safeAppLit}');
 
                 IF pg_catalog.to_regclass('public."__EFMigrationsHistory"') IS NOT NULL THEN
+                    IF v_caller_is_super THEN
+                        EXECUTE pg_catalog.format('ALTER TABLE public."__EFMigrationsHistory" OWNER TO %I', '{safeMigratorLit}');
+                    END IF;
                     REVOKE ALL ON TABLE public."__EFMigrationsHistory" FROM PUBLIC;
                     EXECUTE pg_catalog.format('REVOKE ALL ON TABLE public."__EFMigrationsHistory" FROM %I', '{safeAppLit}');
+                    EXECUTE pg_catalog.format('GRANT ALL ON TABLE public."__EFMigrationsHistory" TO %I', '{safeMigratorLit}');
                     ALTER TABLE public."__EFMigrationsHistory" ENABLE ROW LEVEL SECURITY;
                 END IF;
             END
