@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
@@ -54,6 +55,7 @@ public static class DependencyInjection
         services.AddScoped<IIntegrationsUnitOfWork, IntegrationsUnitOfWork>();
 
         // Register repositories
+        services.AddScoped<IActiveApiKeyCountReader, ActiveApiKeyCountReader>();
         services.AddScoped<IIntegrationRepository, IntegrationRepository>();
         services.AddScoped<
             Core.Domain.Abstractions.IWebhookRepository,

@@ -67,18 +67,24 @@ public sealed class CreateApiKeyCommandHandler
     private readonly IIntegrationsUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IFeatureChecker _featureChecker;
+    private readonly TenantCredentialUsage? _usage;
+    private readonly IQuotaCounterService? _counters;
 
     public CreateApiKeyCommandHandler(
         IRepository<ApiKey, Guid> repository,
         IIntegrationsUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
-        IFeatureChecker featureChecker
+        IFeatureChecker featureChecker,
+        TenantCredentialUsage? usage = null,
+        IQuotaCounterService? counters = null
     )
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _featureChecker = featureChecker;
+        _usage = usage;
+        _counters = counters;
     }
 
     public async Task<Result<CreateApiKeyResult>> Handle(
@@ -86,39 +92,18 @@ public sealed class CreateApiKeyCommandHandler
         CancellationToken ct
     )
     {
-        // 0. Quota check
-        var maxApiKeys = await _featureChecker.GetLimitAsync(
+        await using var admission = new TenantCredentialAdmission(_unitOfWork);
+        var denial = await admission.CheckAdditionalAsync(
             request.TenantId,
-            "Integrations.ApiKeys.MaxPerTenant",
+            _featureChecker,
+            _usage,
+            _counters,
+            "ApiKey.QuotaExceeded",
+            previousExpiryUtc: null,
             ct
         );
-        // Only -1 represents unlimited in the Integrations feature catalog.
-        if (maxApiKeys < -1)
-        {
-            return Result.Failure<CreateApiKeyResult>(
-                Error.ServiceUnavailable(
-                    "ApiKey.QuotaUnavailable",
-                    "The API key limit could not be verified."
-                )
-            );
-        }
-
-        if (maxApiKeys >= 0)
-        {
-            var currentCount = await _repository.CountAsync(
-                key => key.TenantId == request.TenantId,
-                ct
-            );
-            if (currentCount >= maxApiKeys)
-            {
-                return Result.Failure<CreateApiKeyResult>(
-                    Error.Validation(
-                        "ApiKey.QuotaExceeded",
-                        $"Maximum API keys limit reached ({maxApiKeys})."
-                    )
-                );
-            }
-        }
+        if (denial is not null)
+            return Result.Failure<CreateApiKeyResult>(denial);
 
         var issuedAt = DateTime.UtcNow;
         if (

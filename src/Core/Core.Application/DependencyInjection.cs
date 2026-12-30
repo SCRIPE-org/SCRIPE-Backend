@@ -299,6 +299,7 @@ public static class ApplicationServiceExtensions
         // type registry, the caller's permissions and the existence registry, so
         // a module holding a reference to another module's record can enforce that
         // record's own read rules without depending on the owning module.
+        services.AddScoped<TenantCredentialUsage>();
         services.AddScoped<IEntityReadAuthorizer, EntityReadAuthorizer>();
 
         // ── Domain Event Publisher ─────────────────────────────────────────────

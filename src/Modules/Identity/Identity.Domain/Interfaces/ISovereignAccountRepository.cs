@@ -62,6 +62,14 @@ public interface ISovereignAccountRepository
         CancellationToken ct = default
     );
 
+    /// <summary>Counts the operator's active tenant tokens independently of the recent page.</summary>
+    Task<int> CountActivePersonalAccessTokensAsync(
+        Guid userId,
+        Guid tenantId,
+        DateTime nowUtc,
+        CancellationToken ct = default
+    );
+
     /// <summary>Lists personal access tokens owned by the operator.</summary>
     Task<IReadOnlyList<PersonalAccessToken>> GetPersonalAccessTokensAsync(
         Guid userId,
