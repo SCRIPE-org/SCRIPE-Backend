@@ -33,6 +33,85 @@ namespace API.UnitTests.Security;
 public sealed class ApiKeyLifecycleTests
 {
     [Theory]
+    [InlineData(100, 2, true, 3, "X-Quota-Limit")]
+    [InlineData(100, 2, false, 3, "X-Quota-Limit")]
+    [InlineData(0, 2, false, 3, "X-RateLimit-Limit")]
+    [InlineData(0, 2, true, 3, "X-RateLimit-Limit")]
+    [InlineData(0, null, false, 0, "X-RateLimit-Limit")]
+    public async Task BlockedAttemptCountsOnceAgainstConfiguredMonthlyQuota(
+        int minuteLimit,
+        int? quota,
+        bool warm,
+        int expected,
+        string limitHeader
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        // One quarter second before rollover. Both kinds of 429 must advertise a positive wait.
+        var now = new DateTime(2025, 12, 31, 23, 59, 59, 750, DateTimeKind.Utc);
+        var clock = Substitute.For<TimeProvider>();
+        clock.GetUtcNow().Returns(new DateTimeOffset(now));
+        await using var services = BuildProvider(tenantId, configure: s => s.AddSingleton(clock));
+        var credential = await CreateRestrictedKeyAsync(services, tenantId);
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
+        var key = await db.ApiKeys.SingleAsync();
+        key.RateLimitPerMinute = minuteLimit;
+        key.MonthlyQuota = quota;
+        key.ExpiresAt = now.AddDays(1);
+        foreach (var at in new[] { now, now, now.AddMonths(-1) })
+        {
+            db.ApiKeyUsageLogs.Add(new ApiKeyUsageLog
+            {
+                Id = Guid.NewGuid(),
+                ApiKeyId = key.Id,
+                TenantId = tenantId,
+                RequestedAt = at,
+                StatusCode = 200,
+                Method = "GET",
+                Endpoint = "/test",
+            });
+        }
+        await db.SaveChangesAsync();
+
+        var month = $"quota:apikey:{key.Id}:{now.Year}:{now.Month}";
+        var counters = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (warm)
+            counters[month] = "2";
+        var cache = services.GetRequiredService<ICacheService>();
+        cache.GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => counters.GetValueOrDefault(call.Arg<string>()));
+        cache.SetAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(call =>
+            {
+                counters[call.ArgAt<string>(0)] = call.ArgAt<string>(1);
+                return Task.CompletedTask;
+            });
+
+        var context = CreateRequest(scope.ServiceProvider, credential);
+        var middleware = new ApiKeyUsageMiddleware(_ => throw new InvalidOperationException(), services);
+        await middleware.InvokeAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
+        context.Response.Headers.ContainsKey(limitHeader).Should().BeTrue();
+        context.Response.Headers.RetryAfter.ToString().Should().Be("1");
+        counters.GetValueOrDefault(month, "0")
+            .Should()
+            .Be(expected.ToString(CultureInfo.InvariantCulture));
+        await cache.Received(quota.HasValue ? 1 : 0).SetAsync(
+            Arg.Is<string>(k => k.StartsWith("quota:apikey:", StringComparison.Ordinal)),
+            Arg.Any<string>(),
+            Arg.Any<TimeSpan?>(),
+            Arg.Any<CancellationToken>()
+        );
+    }
+
+    [Theory]
     [InlineData(11, 15, 12L, true)]
     [InlineData(11, 15, 13L, false)]
     [InlineData(int.MaxValue, 100, 4294967294L, true)]
