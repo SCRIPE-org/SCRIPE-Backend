@@ -161,6 +161,21 @@ public sealed class UpdateApiKeyFieldRestrictionTests
     }
 
     [Theory]
+    [InlineData(",")]
+    [InlineData(" , , ")]
+    public async Task RepeatedEmptyScopeEditsDoNotCreateHistory(string proposed)
+    {
+        SetRestrictedFields("integrations");
+        _entity.Scopes = string.Empty;
+
+        var result = await RunThroughBehavior(WithTenant(BaseCommand(scopes: proposed)));
+
+        result.IsSuccess.Should().BeTrue();
+        _entity.Scopes.Should().BeEmpty();
+        _scopeLogRepo.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("APIKEYS.VIEW")]
     [InlineData(" apikeys.create, apikeys.view ")]
