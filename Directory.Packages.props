@@ -96,7 +96,7 @@
       Include="OpenTelemetry.Instrumentation.EntityFrameworkCore"
       Version="1.10.0-beta.1"
     />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.18.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.18.0" />
     <PackageVersion Include="Oracle.EntityFrameworkCore" Version="10.23.26301" />
     <PackageVersion Include="Otp.NET" Version="1.4.1" />
