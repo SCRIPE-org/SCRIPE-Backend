@@ -259,7 +259,13 @@ public sealed class AccountFeatureQuotaTests
         _ctx.SovereignRepo.GetPersonalAccessTokensAsync(userId, Arg.Any<CancellationToken>())
             .Returns([]);
 
-        var queryHandler = CreateIntegrationsHandler();
+        var features = Substitute.For<IFeatureChecker, ITenantCredentialLimitSource>();
+        features.IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => _featureChecker.IsEnabledAsync(tenantId, call.Arg<string>(), call.Arg<CancellationToken>()));
+        ((ITenantCredentialLimitSource)features)
+            .GetCredentialLimitAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(5);
+        var queryHandler = CreateIntegrationsHandler(features);
         var queryRes = await queryHandler.Handle(
             new GetAccountIntegrationsQuery(),
             CancellationToken.None
@@ -634,7 +640,116 @@ public sealed class AccountFeatureQuotaTests
             featureChecker: _featureChecker
         );
 
-    private GetAccountIntegrationsQueryHandler CreateIntegrationsHandler() =>
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(5, true)]
+    [InlineData(-2, false)]
+    public async Task IntegrationsQuery_OmitsUnverifiedOrScopedQuota(int? limit, bool scoped)
+    {
+        var userId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        SetupIntegrationsActor(userId, tenantId, CreateUser(userId, tenantId, false));
+        _ctx.CurrentUser.IsMembershipContext.Returns(scoped);
+        var features = Substitute.For<IFeatureChecker, ITenantCredentialLimitSource>();
+        features.IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        ((ITenantCredentialLimitSource)features)
+            .GetCredentialLimitAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(limit);
+
+        var result = await CreateIntegrationsHandler(features)
+            .Handle(new GetAccountIntegrationsQuery(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.IntegrationsFeatureEnabled);
+        Assert.Null(result.Value.PatQuota);
+        await _keys.DidNotReceiveWithAnyArgs().CountActiveAsync(default, default, default);
+    }
+
+    [Fact]
+    public async Task IntegrationsQuery_SeparatesPersonalCountFromSharedCapacity()
+    {
+        var userId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        SetupIntegrationsActor(userId, tenantId, CreateUser(userId, tenantId, false));
+        var features = Substitute.For<IFeatureChecker, ITenantCredentialLimitSource>();
+        features.IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        ((ITenantCredentialLimitSource)features)
+            .GetCredentialLimitAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(5);
+        _quotaCounter.GetQuotaStatusAsync(tenantId, QuotaResourceTypes.ApiKey, Arg.Any<CancellationToken>())
+            .Returns(new QuotaStatusSnapshot(true, 9, 1, 5, 0));
+        _keys.CountActiveAsync(tenantId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(1);
+        _tokens.CountActiveAsync(tenantId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(2);
+
+        _ctx.SovereignRepo.CountActivePersonalAccessTokensAsync(
+                userId,
+                tenantId,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(1);
+        var result = await CreateIntegrationsHandler(features)
+            .Handle(new GetAccountIntegrationsQuery(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(new AccountPatQuotaDto(1, 5, false, 1, true), result.Value.PatQuota);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(-1, null)]
+    public async Task IntegrationsQuery_DistinguishesZeroAndUnlimitedFromStoreFailures(
+        int limit,
+        int? remaining
+    )
+    {
+        var userId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        SetupIntegrationsActor(userId, tenantId, CreateUser(userId, tenantId, false));
+        var features = Substitute.For<IFeatureChecker, ITenantCredentialLimitSource>();
+        features.IsEnabledAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        ((ITenantCredentialLimitSource)features)
+            .GetCredentialLimitAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(limit);
+        var handler = CreateIntegrationsHandler(features);
+        var query = new GetAccountIntegrationsQuery();
+
+        var verified = await handler.Handle(query, CancellationToken.None);
+        Assert.Equal(new AccountPatQuotaDto(0, limit, limit == -1, remaining, true), verified.Value.PatQuota);
+
+        _keys.CountActiveAsync(tenantId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<int>(new TimeoutException()));
+        var unavailable = await handler.Handle(query, CancellationToken.None);
+        Assert.True(unavailable.IsSuccess);
+        Assert.Null(unavailable.Value.PatQuota);
+
+        _keys.CountActiveAsync(tenantId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromCanceled<int>(new CancellationToken(true)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await handler.Handle(query, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task IntegrationsQuery_DisabledFeatureKeepsOnlyThePersonalCount()
+    {
+        var userId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        SetupIntegrationsActor(userId, tenantId, CreateUser(userId, tenantId, false));
+        _ctx.SovereignRepo.CountActivePersonalAccessTokensAsync(
+                userId,
+                tenantId,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(2);
+
+        var result = await CreateIntegrationsHandler(_featureChecker)
+            .Handle(new GetAccountIntegrationsQuery(), CancellationToken.None);
+
+        Assert.Equal(new AccountPatQuotaDto(2, 0, false, 0, false), result.Value.PatQuota);
+        await _keys.DidNotReceiveWithAnyArgs().CountActiveAsync(default, default, default);
+    }
+
+    private GetAccountIntegrationsQueryHandler CreateIntegrationsHandler(IFeatureChecker features) =>
         new(
             _ctx.CurrentUser,
             _ctx.SovereignRepo,
@@ -643,8 +758,9 @@ public sealed class AccountFeatureQuotaTests
             _ctx.UserRepo,
             _ctx.PermissionRepo,
             _ctx.TenantPermissionRepo,
-            featureChecker: _featureChecker,
-            quotaCounterService: _quotaCounter
+            featureChecker: features,
+            quotaCounterService: _quotaCounter,
+            credentialUsage: new TenantCredentialUsage(_ctx.CurrentUser, _keys, _tokens)
         );
 
     private CreateAccountIntegrationItemCommandHandler CreateCreatePatHandler() =>

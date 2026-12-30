@@ -17,6 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;
+using Identity.Infrastructure.Persistence.Repositories;
 using Identity.Infrastructure.Services;
 using Integrations.Domain.Entities;
 using Integrations.Infrastructure.Persistence;
@@ -214,6 +215,65 @@ public sealed class TenantCredentialUsageTests
         }
 
         Assert.Equal(commit ? "full" : null, await extension);
+    }
+
+    [Fact]
+    public async Task PersonalTokenCountIncludesOlderLiveTokenOutsideTheRecentPageForThisOwnerAndTenant()
+    {
+        var tenant = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        var user = Substitute.For<ICurrentUser>();
+        user.TenantId.Returns(tenant);
+        var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
+            .Options;
+        await using var db = new SqlServerIdentityDbContext(options, new DatabaseOptions(), user);
+        var now = DateTime.UtcNow;
+        var later = now.AddHours(1);
+
+        PersonalAccessToken Token(Guid userId, Guid? tenantId, DateTime expiry) =>
+            new()
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                TenantId = tenantId,
+                Name = "Fixture",
+                TokenHash = Guid.NewGuid().ToString("N"),
+                TokenPrefix = "test",
+                ExpiresAtUtc = expiry,
+            };
+
+        var live = Token(owner, tenant, later);
+        var revoked = Token(owner, tenant, later);
+        revoked.RevokedAtUtc = now;
+        var deleted = Token(owner, tenant, later);
+        deleted.IsDeleted = true;
+        db.PersonalAccessTokens.AddRange(
+            live,
+            revoked,
+            deleted,
+            Token(owner, tenant, now),
+            Token(owner, Guid.NewGuid(), later),
+            Token(owner, null, later),
+            Token(Guid.NewGuid(), tenant, later)
+        );
+        await db.SaveChangesAsync();
+
+        // The audit hook stamps CreatedAt on insert. Backdate the first batch afterwards.
+        foreach (var token in db.PersonalAccessTokens.Local)
+            token.CreatedAt = now.AddDays(-2);
+        for (var i = 0; i < 50; i++)
+            db.PersonalAccessTokens.Add(Token(owner, tenant, now.AddMinutes(-1)));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var repository = new SovereignAccountRepository(db);
+        var page = await repository.GetPersonalAccessTokensAsync(owner, default);
+        Assert.Equal(50, page.Count);
+        Assert.All(page, token => Assert.True(token.ExpiresAtUtc < now));
+        Assert.Equal(1, await repository.CountActivePersonalAccessTokensAsync(owner, tenant, now, default));
+        Assert.Equal(0, await repository.CountActivePersonalAccessTokensAsync(owner, tenant, later, default));
+        Assert.Empty(db.ChangeTracker.Entries());
     }
 
     [Fact]

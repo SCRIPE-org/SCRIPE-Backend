@@ -208,6 +208,23 @@ public sealed partial class SovereignAccountRepository : ISovereignAccountReposi
     }
 
     /// <inheritdoc />
+    public Task<int> CountActivePersonalAccessTokensAsync(
+        Guid userId,
+        Guid tenantId,
+        DateTime nowUtc,
+        CancellationToken ct = default
+    ) =>
+        _db.PersonalAccessTokens.AsNoTracking()
+            .CountAsync(
+                x => x.UserId == userId
+                    && x.TenantId == tenantId
+                    && !x.IsDeleted
+                    && x.RevokedAtUtc == null
+                    && x.ExpiresAtUtc > nowUtc,
+                ct
+            );
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<PersonalAccessToken>> GetPersonalAccessTokensAsync(
         Guid userId,
         CancellationToken ct = default
