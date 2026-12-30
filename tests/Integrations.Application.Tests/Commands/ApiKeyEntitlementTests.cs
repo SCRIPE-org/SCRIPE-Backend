@@ -50,6 +50,26 @@ public sealed class ApiKeyEntitlementTests
         await AssertNoIssuanceAsync();
     }
 
+    [Theory]
+    [InlineData(-2)]
+    [InlineData(int.MinValue)]
+    public async Task InvalidNegativeLimitStopsBeforeReadingOrIssuingAKey(int limit)
+    {
+        EnableIntegrations(limit, used: 0);
+
+        var result = await CreateAsync();
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.ServiceUnavailable);
+        result.Error.Code.Should().Be("ApiKey.QuotaUnavailable");
+        ErrorResponse.FromError(result.Error).StatusCode.Should().Be(503);
+        await _features
+            .Received(1)
+            .GetLimitAsync(_tenantId, "Integrations.ApiKeys.MaxPerTenant", default);
+        _keys.ReceivedCalls().Should().BeEmpty();
+        await AssertNoIssuanceAsync();
+    }
+
     [Fact]
     public async Task AnotherTenantsKeyDoesNotConsumeTheLastAvailableSlot()
     {

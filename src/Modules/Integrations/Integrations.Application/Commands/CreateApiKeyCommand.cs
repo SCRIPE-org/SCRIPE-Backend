@@ -92,7 +92,18 @@ public sealed class CreateApiKeyCommandHandler
             "Integrations.ApiKeys.MaxPerTenant",
             ct
         );
-        if (maxApiKeys >= 0) // -1 = unlimited
+        // Only -1 represents unlimited in the Integrations feature catalog.
+        if (maxApiKeys < -1)
+        {
+            return Result.Failure<CreateApiKeyResult>(
+                Error.ServiceUnavailable(
+                    "ApiKey.QuotaUnavailable",
+                    "The API key limit could not be verified."
+                )
+            );
+        }
+
+        if (maxApiKeys >= 0)
         {
             var currentCount = await _repository.CountAsync(
                 key => key.TenantId == request.TenantId,
