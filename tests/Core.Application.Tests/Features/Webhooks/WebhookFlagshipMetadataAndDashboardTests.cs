@@ -95,6 +95,18 @@ public sealed class WebhookFlagshipMetadataAndDashboardTests
         bad.Errors.Select(e => e.PropertyName)
             .Should()
             .Contain(["Name", "Environment", "UseCase", "IconKey", "IconColor"]);
+
+        var blankEnv = validator.Validate(
+            new CreateWebhookSubscriptionCommand(
+                Url: "https://hooks.example.com/events",
+                Description: "desc",
+                Events: ["user.created"],
+                Scope: "tenant_only",
+                Environment: ""
+            )
+        );
+        blankEnv.IsValid.Should().BeFalse();
+        blankEnv.Errors.Select(e => e.PropertyName).Should().Contain("Environment");
     }
 
     [Fact]
@@ -182,6 +194,38 @@ public sealed class WebhookFlagshipMetadataAndDashboardTests
         ok.Value.OwnerEmail.Should().Be("mona@club.test");
         ok.Value.OwnerInitials.Should().Be("MA");
         ok.Value.OwnerUserId.Should().Be(idEnc.Encrypt(OwnerId));
+
+        // Platform admin drilled into TenantA omitting OwnerUserId must not self-assign as tenant steward.
+        var drilledAdmin = Substitute.For<ICurrentUser>();
+        drilledAdmin.Id.Returns(ActorId);
+        drilledAdmin.IsSystemProtectedUser.Returns(true);
+        drilledAdmin.ContextTenantId.Returns(TenantA);
+        drilledAdmin.ClaimTenantId.Returns((Guid?)null);
+        drilledAdmin.EffectiveTenantId.Returns(TenantA);
+        drilledAdmin.TenantId.Returns(TenantA);
+        drilledAdmin.RestrictedFields.Returns(new Dictionary<string, List<string>>());
+        saved = null;
+        var adminHandler = new CreateWebhookSubscriptionCommandHandler(
+            repo,
+            uow,
+            drilledAdmin,
+            idEnc,
+            features,
+            protector,
+            NullLogger<CreateWebhookSubscriptionCommandHandler>.Instance,
+            eventRegistry: null,
+            userReader
+        );
+        var adminCreated = await adminHandler.Handle(
+            new CreateWebhookSubscriptionCommand(
+                Url: "https://hooks.example.com/admin",
+                Description: "Admin created",
+                Events: ["user.created"]
+            ),
+            CancellationToken.None
+        );
+        adminCreated.IsSuccess.Should().BeTrue();
+        saved!.OwnerUserId.Should().BeNull();
     }
 
     [Fact]
@@ -425,13 +469,15 @@ public sealed class WebhookFlagshipMetadataAndDashboardTests
     [Fact]
     public void HostEnvironmentResolver_EnforcesProductionOverrideLockAndFailClosedUnknownHosts()
     {
+        typeof(WebhookRuntimeOptions).GetProperty("EnforceEnvironmentMatch").Should().BeNull();
+        typeof(IWebhookHostEnvironmentResolver).GetProperty("ShouldEnforceMatch").Should().BeNull();
+
         var prodResolver = new WebhookHostEnvironmentResolver(
-            MsOptions.Create(new WebhookRuntimeOptions { HostEnvironment = "Development", EnforceEnvironmentMatch = false }),
+            MsOptions.Create(new WebhookRuntimeOptions { HostEnvironment = "Development" }),
             new FakeHostEnvironment(Environments.Production)
         );
         prodResolver.CurrentEnvironment.Should().Be(WebhookEnvironment.Production);
         prodResolver.IsConfigurationValid.Should().BeTrue();
-        prodResolver.ShouldEnforceMatch.Should().BeTrue();
 
         var invalidResolver = new WebhookHostEnvironmentResolver(
             MsOptions.Create(new WebhookRuntimeOptions { HostEnvironment = "0" }),
@@ -560,6 +606,12 @@ public sealed class WebhookFlagshipMetadataAndDashboardTests
             Secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
             IsActive = true,
         };
+        var originalNextRetryAt = DateTime.UtcNow.AddSeconds(-10);
+        // Truncate to whole milliseconds to match SQLite/Oracle round-trip precision cleanly.
+        originalNextRetryAt = new DateTime(
+            originalNextRetryAt.Ticks - (originalNextRetryAt.Ticks % TimeSpan.TicksPerMillisecond),
+            DateTimeKind.Utc
+        );
         var log = new WebhookDeliveryLog
         {
             Id = Guid.NewGuid(),
@@ -570,7 +622,7 @@ public sealed class WebhookFlagshipMetadataAndDashboardTests
             PayloadJson = "{}",
             RequestUrl = sub.Url,
             Status = DeliveryStatus.Retrying,
-            NextRetryAt = DateTime.UtcNow.AddSeconds(-10),
+            NextRetryAt = originalNextRetryAt,
             AttemptNumber = 1,
             MaxAttempts = 4,
             CreatedAt = DateTime.UtcNow.AddMinutes(-1),
@@ -608,6 +660,8 @@ public sealed class WebhookFlagshipMetadataAndDashboardTests
             .AsNoTracking()
             .SingleAsync(l => l.Id == log.Id);
         persisted.Status.Should().Be(DeliveryStatus.Retrying);
+        // Lease starvation guard: mismatched host MUST NOT stamp a claim lease onto NextRetryAt.
+        persisted.NextRetryAt.Should().Be(originalNextRetryAt);
     }
 
     [Fact]
@@ -845,6 +899,99 @@ public sealed class WebhookFlagshipMetadataAndDashboardTests
             .Returns(Result.Success<IReadOnlyList<WebhookOwnerOptionDto>>([]));
         var okOwners = await new WebhookDashboardController(mediator, creator).GetOwnerOptions();
         okOwners.Should().BeOfType<OkObjectResult>();
+    }
+
+    [Fact]
+    public async Task WebhookRepository_GlobalQueries_FailClosedWithoutGlobalSystemUser_AndUseNoTracking()
+    {
+        await using var harness = await SqliteIntegrationsHarness.CreateAsync();
+        var subA = new WebhookSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantA,
+            Scope = WebhookScope.TenantOnly,
+            Environment = WebhookEnvironment.Production,
+            Url = "https://tenanta.example.com/hook",
+            Events = ["invoice.paid"],
+            Secret = "enc:SECRET_A",
+            IsActive = true,
+        };
+        var subB = new WebhookSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantB,
+            Scope = WebhookScope.TenantOnly,
+            Environment = WebhookEnvironment.Production,
+            Url = "https://tenantb.example.com/hook",
+            Events = ["invoice.paid"],
+            Secret = "enc:SECRET_B",
+            IsActive = true,
+        };
+        var now = DateTime.UtcNow;
+        await harness.SeedAsync(
+            [subA, subB],
+            [
+                new WebhookDeliveryLog
+                {
+                    Id = Guid.NewGuid(),
+                    SubscriptionId = subA.Id,
+                    TenantId = TenantA,
+                    EventDeliveryId = Guid.NewGuid(),
+                    EventType = "invoice.paid",
+                    PayloadJson = "{}",
+                    RequestUrl = subA.Url,
+                    HttpStatusCode = 200,
+                    IsSuccess = true,
+                    Status = DeliveryStatus.Delivered,
+                    LatencyMs = 15,
+                    CreatedAt = now.AddMinutes(-5),
+                },
+                new WebhookDeliveryLog
+                {
+                    Id = Guid.NewGuid(),
+                    SubscriptionId = subB.Id,
+                    TenantId = TenantB,
+                    EventDeliveryId = Guid.NewGuid(),
+                    EventType = "invoice.paid",
+                    PayloadJson = "{}",
+                    RequestUrl = subB.Url,
+                    HttpStatusCode = 200,
+                    IsSuccess = true,
+                    Status = DeliveryStatus.Delivered,
+                    LatencyMs = 20,
+                    CreatedAt = now.AddMinutes(-2),
+                },
+            ]
+        );
+
+        var subIds = new[] { subA.Id, subB.Id };
+        await using var db = harness.CreateDb(tenantId: null);
+
+        // Null currentUser must fail closed on global (scopeTenantId == null) queries.
+        var nullCallerRepo = new WebhookRepository(db, Substitute.For<ITenantHierarchyService>(), currentUser: null);
+        (await nullCallerRepo.GetAllByTenantAsync(null, CancellationToken.None)).Should().BeEmpty();
+        (await nullCallerRepo.GetDashboardLogMetricsAsync(null, now.AddHours(-1), now, subIds)).Should().BeEmpty();
+
+        // Non-platform tenant caller must fail closed on global (scopeTenantId == null) queries.
+        var tenantCallerRepo = new WebhookRepository(
+            db,
+            Substitute.For<ITenantHierarchyService>(),
+            currentUser: FakeCurrentUser.Authenticated().ForTenant(TenantA)
+        );
+        (await tenantCallerRepo.GetAllByTenantAsync(null, CancellationToken.None)).Should().BeEmpty();
+        (await tenantCallerRepo.GetDashboardLogMetricsAsync(null, now.AddHours(-1), now, subIds)).Should().BeEmpty();
+
+        // Un-drilled SystemProtectedUser succeeds globally and leaves ChangeTracker empty (AsNoTracking).
+        var globalRepo = new WebhookRepository(
+            db,
+            Substitute.For<ITenantHierarchyService>(),
+            currentUser: FakeCurrentUser.SystemProtectedUser()
+        );
+        var globalSubs = await globalRepo.GetAllByTenantAsync(null, CancellationToken.None);
+        var globalLogs = await globalRepo.GetDashboardLogMetricsAsync(null, now.AddHours(-1), now, subIds);
+        globalSubs.Should().HaveCount(2);
+        globalLogs.Should().HaveCount(2);
+        db.ChangeTracker.Entries().Should().BeEmpty();
     }
 
     private static IIdEncryptionService CreateStubIdEncryption()

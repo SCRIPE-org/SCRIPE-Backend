@@ -405,6 +405,7 @@ public sealed class WebhookDeliveryAndRedactionTests
         var scopeFactory = sp.GetRequiredService<IServiceScopeFactory>();
         var engine = Substitute.For<IWebhookDeliveryEngine>();
         var env = Substitute.For<IHostEnvironment>();
+        env.EnvironmentName.Returns(Environments.Production);
         var logger = new RecordingLogger<WebhookService>();
         var service = new WebhookService(
             scopeFactory,
@@ -586,10 +587,12 @@ public sealed class WebhookDeliveryAndRedactionTests
         var tenantCaller = FakeCurrentUser.Authenticated().ForTenant(childTenantId);
         using (var sp = BuildSqliteRlsServiceProvider(connection, tenantCaller, hierarchy))
         {
+            var env1 = Substitute.For<IHostEnvironment>();
+            env1.EnvironmentName.Returns(Environments.Production);
             var service = new WebhookService(
                 sp.GetRequiredService<IServiceScopeFactory>(),
                 Substitute.For<IWebhookDeliveryEngine>(),
-                Substitute.For<IHostEnvironment>(),
+                env1,
                 NullLogger<WebhookService>.Instance,
                 MsOptions.Create(
                     new WebhookDispatchOptions { DeferCommandDeliveryToBackground = true }
@@ -610,10 +613,12 @@ public sealed class WebhookDeliveryAndRedactionTests
         var anonCaller = FakeCurrentUser.Anonymous();
         using (var sp = BuildSqliteRlsServiceProvider(connection, anonCaller, hierarchy))
         {
+            var env1 = Substitute.For<IHostEnvironment>();
+            env1.EnvironmentName.Returns(Environments.Production);
             var service = new WebhookService(
                 sp.GetRequiredService<IServiceScopeFactory>(),
                 Substitute.For<IWebhookDeliveryEngine>(),
-                Substitute.For<IHostEnvironment>(),
+                env1,
                 NullLogger<WebhookService>.Instance,
                 MsOptions.Create(
                     new WebhookDispatchOptions { DeferCommandDeliveryToBackground = true }
@@ -710,10 +715,12 @@ public sealed class WebhookDeliveryAndRedactionTests
                 return sc;
             });
 
+        var isolatedEnv = Substitute.For<IHostEnvironment>();
+        isolatedEnv.EnvironmentName.Returns(Environments.Production);
         var isolatedService = new WebhookService(
             scopeFactory,
             Substitute.For<IWebhookDeliveryEngine>(),
-            Substitute.For<IHostEnvironment>(),
+            isolatedEnv,
             new RecordingLogger<WebhookService>(),
             MsOptions.Create(
                 new WebhookDispatchOptions { DeferCommandDeliveryToBackground = true }
@@ -840,10 +847,12 @@ public sealed class WebhookDeliveryAndRedactionTests
             .AddSingleton<IRlsElevationScope, RlsElevationScope>()
             .BuildServiceProvider();
 
+        var syncEnv = Substitute.For<IHostEnvironment>();
+        syncEnv.EnvironmentName.Returns(Environments.Production);
         var service = new WebhookService(
             sp.GetRequiredService<IServiceScopeFactory>(),
             engine,
-            Substitute.For<IHostEnvironment>(),
+            syncEnv,
             NullLogger<WebhookService>.Instance,
             MsOptions.Create(
                 new WebhookDispatchOptions { DeferCommandDeliveryToBackground = false }

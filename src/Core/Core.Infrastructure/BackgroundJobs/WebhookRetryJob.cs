@@ -30,6 +30,13 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
     protected override async Task ExecuteJobAsync(CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
+        var envResolver = scope.ServiceProvider.GetService<IWebhookHostEnvironmentResolver>();
+        if (envResolver is not null && !envResolver.IsConfigurationValid)
+        {
+            LogRetryInvalidHostEnvironment(Logger, JobId);
+            return;
+        }
+
         var distributedLock = scope.ServiceProvider.GetService<IDistributedLock>();
         await using var lockHandle =
             distributedLock is not null
@@ -67,6 +74,24 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
                 var itemEnvResolver =
                     itemScope.ServiceProvider.GetService<IWebhookHostEnvironmentResolver>();
 
+                if (itemEnvResolver is not null && !itemEnvResolver.IsConfigurationValid)
+                {
+                    LogRetryInvalidHostEnvironment(Logger, JobId);
+                    return;
+                }
+
+                // Check subscription environment BEFORE claiming so mismatched rows are never lease-starved.
+                var precheckSub = await itemRepo.GetByIdIgnoreFiltersAsync(log.SubscriptionId, ct);
+                if (
+                    itemEnvResolver is not null
+                    && precheckSub is not null
+                    && precheckSub.Environment != itemEnvResolver.CurrentEnvironment
+                )
+                {
+                    LogRetryEnvironmentMismatch(Logger, JobId, log.Id, precheckSub.Environment);
+                    continue;
+                }
+
                 // Truncate claimUtc to whole milliseconds so Oracle TIMESTAMP columns compare bit-exact.
                 var utcTicks = DateTime.UtcNow.Ticks;
                 var claimUtc = new DateTime(
@@ -89,7 +114,7 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
                 var outcome = await ProcessSingleRetryAsync(
                     itemRepo,
                     itemEngine,
-                    itemEnvResolver,
+                    precheckSub,
                     log,
                     leaseUntilUtc,
                     ct
@@ -116,7 +141,7 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
     private async Task<DeliveryStatus?> ProcessSingleRetryAsync(
         IWebhookRepository repo,
         IWebhookDeliveryEngine engine,
-        IWebhookHostEnvironmentResolver? envResolver,
+        Core.Domain.Entities.WebhookSubscription? sub,
         Core.Domain.Entities.WebhookDeliveryLog log,
         DateTime leaseUntilUtc,
         CancellationToken ct
@@ -126,7 +151,6 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
         // ordinary filtered GetByIdAsync would collapse to "TenantId == null" and silently
         // dead-letter every real tenant's webhook retry on first attempt. See
         // SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-4.
-        var sub = await repo.GetByIdIgnoreFiltersAsync(log.SubscriptionId, ct);
         if (sub is null)
         {
             log.Status = DeliveryStatus.DeadLettered;
@@ -153,22 +177,6 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
                 return null;
             }
             return log.Status;
-        }
-
-        if (envResolver is not null)
-        {
-            if (
-                !envResolver.IsConfigurationValid
-                || (
-                    envResolver.ShouldEnforceMatch
-                    && sub.Environment != envResolver.CurrentEnvironment
-                )
-            )
-            {
-                // Leave row in Retrying until lease expires so the matching environment host can process it.
-                LogRetryEnvironmentMismatch(Logger, JobId, log.Id, sub.Environment);
-                return null;
-            }
         }
 
         var nextAttempt = log.AttemptNumber + 1;
@@ -379,6 +387,12 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
         int max,
         DateTime? nextRetry
     );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[{JobId}] Skipping webhook retry processing: Webhooks:HostEnvironment configuration is invalid"
+    )]
+    private static partial void LogRetryInvalidHostEnvironment(ILogger logger, string jobId);
 
     #endregion
 }

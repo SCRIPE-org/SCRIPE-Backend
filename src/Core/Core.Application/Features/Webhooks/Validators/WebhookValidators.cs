@@ -37,7 +37,7 @@ public sealed class CreateWebhookSubscriptionCommandValidator
         RuleFor(v => v.Environment)
             .Must(env => WebhookEnvironmentExtensions.TryParseStrict(env, out _))
             .WithMessage("Environment must be Production, Staging, or Development.")
-            .When(v => !string.IsNullOrWhiteSpace(v.Environment));
+            .When(v => v.Environment is not null);
         RuleFor(v => v.UseCase)
             .Must(v => WebhookMetadataAllowlist.IsValidUseCase(WebhookMetadataAllowlist.NormalizeOptional(v)))
             .WithMessage("Invalid webhook use case.")

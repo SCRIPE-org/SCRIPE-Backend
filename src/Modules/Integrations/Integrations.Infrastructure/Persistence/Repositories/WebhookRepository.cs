@@ -137,17 +137,36 @@ public sealed class WebhookRepository : IWebhookRepository
         return Task.CompletedTask;
     }
 
+    private bool IsAuthorizedPlatformGlobal() =>
+        _currentUser is { IsSystemProtectedUser: true }
+        && !_currentUser.ClaimTenantId.HasValue
+        && !_currentUser.EffectiveTenantId.HasValue;
+
     public async Task<List<WebhookSubscription>> GetAllByTenantAsync(
         Guid? scopeTenantId,
         CancellationToken ct
     )
     {
-        var query = _db.WebhookSubscriptions.Where(s => !s.IsDeleted);
+        if (!scopeTenantId.HasValue)
+        {
+            if (!IsAuthorizedPlatformGlobal())
+                return [];
 
-        if (scopeTenantId.HasValue)
-            query = query.Where(s => s.TenantId == scopeTenantId.Value);
+            using var globalRlsScope = BeginElevation(
+                RlsElevationReason.PlatformCrossTenant,
+                "WebhookRepository.GetAllByTenant"
+            );
+            return await _db
+                .WebhookSubscriptions.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(s => !s.IsDeleted)
+                .ToListAsync(ct);
+        }
 
-        return await query.ToListAsync(ct);
+        return await _db
+            .WebhookSubscriptions.AsNoTracking()
+            .Where(s => !s.IsDeleted && s.TenantId == scopeTenantId.Value)
+            .ToListAsync(ct);
     }
 
     /// <summary>
@@ -587,36 +606,42 @@ public sealed class WebhookRepository : IWebhookRepository
         if (subscriptionIds.Count == 0)
             return [];
 
-        var isAuthorizedPlatformGlobal =
-            !scopeTenantId.HasValue
-            && (
-                _currentUser is null
-                || (
-                    _currentUser.IsSystemProtectedUser
-                    && !_currentUser.ClaimTenantId.HasValue
-                    && !_currentUser.EffectiveTenantId.HasValue
-                )
-            );
-        using var rlsScope = isAuthorizedPlatformGlobal
-            ? BeginElevation(
+        if (!scopeTenantId.HasValue)
+        {
+            if (!IsAuthorizedPlatformGlobal())
+                return [];
+
+            using var globalRlsScope = BeginElevation(
                 RlsElevationReason.PlatformCrossTenant,
                 "WebhookRepository.GetDashboardLogMetrics"
-            )
-            : null;
+            );
+            return await _db
+                .WebhookDeliveryLogs.AsNoTracking()
+                .IgnoreQueryFilters()
+                .Where(l =>
+                    subscriptionIds.Contains(l.SubscriptionId)
+                    && l.CreatedAt >= fromUtc
+                    && l.CreatedAt <= toUtc
+                )
+                .Select(l => new WebhookDashboardLogRow(
+                    l.SubscriptionId,
+                    l.CreatedAt,
+                    l.IsSuccess,
+                    l.Status,
+                    l.LatencyMs
+                ))
+                .ToListAsync(ct);
+        }
 
-        var query = _db
+        return await _db
             .WebhookDeliveryLogs.AsNoTracking()
             .IgnoreQueryFilters()
             .Where(l =>
                 subscriptionIds.Contains(l.SubscriptionId)
+                && l.TenantId == scopeTenantId.Value
                 && l.CreatedAt >= fromUtc
                 && l.CreatedAt <= toUtc
-            );
-
-        if (scopeTenantId.HasValue)
-            query = query.Where(l => l.TenantId == scopeTenantId.Value);
-
-        return await query
+            )
             .Select(l => new WebhookDashboardLogRow(
                 l.SubscriptionId,
                 l.CreatedAt,

@@ -14,12 +14,7 @@ public interface IWebhookHostEnvironmentResolver
     /// <summary>
     /// <see langword="false"/> when a non-Development host carries an invalid or missing
     /// <c>Webhooks:HostEnvironment</c> setting. Callers MUST fail closed when <see langword="false"/>.
+    /// Environment matching against <see cref="CurrentEnvironment"/> is unconditionally enforced.
     /// </summary>
     bool IsConfigurationValid { get; }
-
-    /// <summary>
-    /// Indicates whether <c>WebhookSubscription.Environment</c> matching is enforced on dispatch.
-    /// Always <see langword="true"/> in Production; defaults to <see langword="true"/> elsewhere.
-    /// </summary>
-    bool ShouldEnforceMatch { get; }
 }

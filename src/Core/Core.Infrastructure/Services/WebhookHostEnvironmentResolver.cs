@@ -15,14 +15,9 @@ public sealed class WebhookRuntimeOptions
     /// <summary>
     /// Explicit host webhook environment (<c>Production</c>, <c>Staging</c>, or <c>Development</c>).
     /// Ignored in Production where <see cref="WebhookEnvironment.Production"/> is non-overridable.
+    /// Matching against this environment is unconditionally enforced across all hosts.
     /// </summary>
     public string? HostEnvironment { get; set; }
-
-    /// <summary>
-    /// Enforces matching <c>WebhookSubscription.Environment</c> against the host environment.
-    /// Defaults to <see langword="true"/> and is forced <see langword="true"/> in Production.
-    /// </summary>
-    public bool EnforceEnvironmentMatch { get; set; } = true;
 }
 
 /// <summary>
@@ -33,7 +28,6 @@ public sealed class WebhookHostEnvironmentResolver : IWebhookHostEnvironmentReso
 {
     public WebhookEnvironment CurrentEnvironment { get; }
     public bool IsConfigurationValid { get; }
-    public bool ShouldEnforceMatch { get; }
 
     public WebhookHostEnvironmentResolver(
         IOptions<WebhookRuntimeOptions>? options = null,
@@ -47,7 +41,6 @@ public sealed class WebhookHostEnvironmentResolver : IWebhookHostEnvironmentReso
         {
             CurrentEnvironment = WebhookEnvironment.Production;
             IsConfigurationValid = true;
-            ShouldEnforceMatch = true;
             return;
         }
 
@@ -62,13 +55,11 @@ public sealed class WebhookHostEnvironmentResolver : IWebhookHostEnvironmentReso
             {
                 CurrentEnvironment = configured;
                 IsConfigurationValid = true;
-                ShouldEnforceMatch = opts.EnforceEnvironmentMatch;
                 return;
             }
 
             CurrentEnvironment = WebhookEnvironment.Production;
             IsConfigurationValid = false;
-            ShouldEnforceMatch = true;
             return;
         }
 
@@ -77,7 +68,6 @@ public sealed class WebhookHostEnvironmentResolver : IWebhookHostEnvironmentReso
             // Isolated unit tests without an IHostEnvironment default safely to Production.
             CurrentEnvironment = WebhookEnvironment.Production;
             IsConfigurationValid = true;
-            ShouldEnforceMatch = opts.EnforceEnvironmentMatch;
             return;
         }
 
@@ -85,7 +75,6 @@ public sealed class WebhookHostEnvironmentResolver : IWebhookHostEnvironmentReso
         {
             CurrentEnvironment = WebhookEnvironment.Staging;
             IsConfigurationValid = true;
-            ShouldEnforceMatch = opts.EnforceEnvironmentMatch;
             return;
         }
 
@@ -93,13 +82,11 @@ public sealed class WebhookHostEnvironmentResolver : IWebhookHostEnvironmentReso
         {
             CurrentEnvironment = WebhookEnvironment.Development;
             IsConfigurationValid = true;
-            ShouldEnforceMatch = opts.EnforceEnvironmentMatch;
             return;
         }
 
         // Any other unconfigured non-Development host (e.g. UAT/QA/PreProd) fails closed.
         CurrentEnvironment = WebhookEnvironment.Production;
         IsConfigurationValid = false;
-        ShouldEnforceMatch = true;
     }
 }

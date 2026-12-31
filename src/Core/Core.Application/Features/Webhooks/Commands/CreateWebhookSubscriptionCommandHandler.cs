@@ -196,9 +196,14 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             ownerUserId = ownerValidation.Value.UserId;
             ownerSummary = ownerValidation.Value;
         }
-        else if (resolvedTenantId.HasValue)
+        else if (
+            resolvedTenantId.HasValue
+            && _currentUser.Id is { } actorId
+            && actorId != Guid.Empty
+            && _currentUser.ClaimTenantId == resolvedTenantId
+        )
         {
-            ownerUserId = _currentUser.Id;
+            ownerUserId = actorId;
         }
 
         // Quota check (only for tenant-scoped subscriptions)

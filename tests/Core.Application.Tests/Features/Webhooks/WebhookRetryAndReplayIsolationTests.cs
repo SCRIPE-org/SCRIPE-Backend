@@ -940,10 +940,12 @@ public sealed class WebhookRetryAndReplayIsolationTests
             .AddScoped(_ => svcRepo)
             .AddScoped(_ => Substitute.For<IWebhookUnitOfWork>())
             .BuildServiceProvider();
+        var env = Substitute.For<IHostEnvironment>();
+        env.EnvironmentName.Returns(Microsoft.Extensions.Hosting.Environments.Production);
         var svc = new WebhookService(
             svcProvider.GetRequiredService<IServiceScopeFactory>(),
             svcEngine,
-            Substitute.For<IHostEnvironment>(),
+            env,
             NullLogger<WebhookService>.Instance,
             Microsoft.Extensions.Options.Options.Create(
                 new WebhookDispatchOptions { DeferCommandDeliveryToBackground = false }
