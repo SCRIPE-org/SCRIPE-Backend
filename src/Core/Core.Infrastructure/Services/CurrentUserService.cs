@@ -245,12 +245,15 @@ public class CurrentUserService : ICurrentUser
     private ApiKeyEffectiveSecurityContext? ApiKeyContext =>
         IsApiKeyAuthenticated
         && Id.HasValue
+        && ClaimTenantId.HasValue
         && _httpContextAccessor.HttpContext?.Items.TryGetValue(
             ApiKeyRequestItemKeys.EffectiveSecurityContext,
             out var obj
         ) == true
         && obj is ApiKeyEffectiveSecurityContext ctx
         && ctx.ApiKeyId == Id.Value
+        && ctx.TenantId != Guid.Empty
+        && ctx.TenantId == ClaimTenantId.Value
             ? ctx
             : null;
 
@@ -327,7 +330,7 @@ public class CurrentUserService : ICurrentUser
                     : null;
             }
 
-            if (!IsOperationalUser)
+            if (!IsOperationalUser || IsApiKeyAuthenticated)
                 return null;
 
             var context = _httpContextAccessor.HttpContext;

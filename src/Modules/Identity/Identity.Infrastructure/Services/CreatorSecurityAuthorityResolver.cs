@@ -13,15 +13,41 @@ namespace Identity.Infrastructure.Services;
 /// platform-only permissions, and fails closed (<see cref="CreatorAuthorityStatus.Unavailable"/>)
 /// on any dependency outage.
 /// </summary>
-public sealed class CreatorSecurityAuthorityResolver(
-    IUserRepository userRepository,
-    ITenantRepository tenantRepository,
-    ITenantMembershipRepository tenantMembershipRepository,
-    IUserSecurityService securityService,
-    IUserPermissionCache permissionCache,
-    IRlsElevationScope? rlsElevation = null
-) : ILocalCreatorSecurityAuthorityResolver
+public sealed class CreatorSecurityAuthorityResolver : ILocalCreatorSecurityAuthorityResolver
 {
+    private static readonly HashSet<string> ExcludedProtectedRoles = new(
+        StringComparer.OrdinalIgnoreCase
+    )
+    {
+        "SUPER_USER",
+        "SYSTEM_SUPER_USER",
+        "PLATFORM_SUPER_USER",
+    };
+
+    private readonly IUserRepository userRepository;
+    private readonly ITenantRepository tenantRepository;
+    private readonly ITenantMembershipContextResolver membershipContextResolver;
+    private readonly IPermissionRepository permissionRepository;
+    private readonly IUserSecurityService securityService;
+    private readonly IRlsElevationScope? rlsElevation;
+
+    public CreatorSecurityAuthorityResolver(
+        IUserRepository userRepository,
+        ITenantRepository tenantRepository,
+        ITenantMembershipContextResolver membershipContextResolver,
+        IPermissionRepository permissionRepository,
+        IUserSecurityService securityService,
+        IRlsElevationScope? rlsElevation = null
+    )
+    {
+        this.userRepository = userRepository;
+        this.tenantRepository = tenantRepository;
+        this.membershipContextResolver = membershipContextResolver;
+        this.permissionRepository = permissionRepository;
+        this.securityService = securityService;
+        this.rlsElevation = rlsElevation;
+    }
+
     /// <inheritdoc />
     public async Task<CreatorAuthorityResult> ResolveForApiKeyAsync(
         Guid tenantId,
@@ -52,6 +78,24 @@ public sealed class CreatorSecurityAuthorityResolver(
                 return CreatorAuthorityResult.CreatorInactive();
             }
 
+            // Query IPermissionRepository directly (never IUserPermissionCache, which swallows
+            // exceptions and returns an empty set) so DB outages fail closed with Unavailable (503).
+            var rawPlatformOnlyCodes = await permissionRepository.GetPlatformOnlyCodesAsync(ct);
+            if (rawPlatformOnlyCodes is null)
+            {
+                return CreatorAuthorityResult.Unavailable();
+            }
+
+            var platformOnlyCodes = new HashSet<string>(
+                rawPlatformOnlyCodes,
+                StringComparer.OrdinalIgnoreCase
+            );
+
+            IReadOnlyList<string> sourceRoles;
+            IEnumerable<string> sourcePermissions;
+            IReadOnlyDictionary<string, List<string>> sourceRestrictedFields;
+            IReadOnlyDictionary<string, string> sourcePermissionScopes;
+
             if (creator.TenantId.HasValue)
             {
                 if (creator.TenantId.Value != tenantId)
@@ -66,35 +110,45 @@ public sealed class CreatorSecurityAuthorityResolver(
                 {
                     return CreatorAuthorityResult.TenantInactive();
                 }
+
+                var tokenData = securityService.ExtractTokenData(creator);
+                sourceRoles = tokenData.Roles;
+                sourcePermissions = tokenData.Permissions;
+                sourceRestrictedFields = tokenData.RestrictedFields;
+                sourcePermissionScopes = tokenData.PermissionScopes;
             }
             else
             {
-                // Tenantless platform creators must hold an active standing membership for tenantId;
-                // never authorize an unbound tenantless creator silently.
-                if (!await tenantMembershipRepository.ExistsActiveAsync(creatorId, tenantId, ct))
+                // Tenantless platform creators MUST resolve through ITenantMembershipContextResolver
+                // so EffectiveRoleCode, target-tenant TenantPermissions, and group FLS apply — never
+                // granting global platform UserRoles inside tenantId.
+                var membershipCtx = await membershipContextResolver.ResolveAsync(
+                    creatorId,
+                    tenantId,
+                    ct
+                );
+                if (membershipCtx is null)
                 {
                     return CreatorAuthorityResult.TenantMismatch();
                 }
+
+                sourceRoles = membershipCtx.Roles;
+                sourcePermissions = membershipCtx.Permissions;
+                sourceRestrictedFields =
+                    membershipCtx.RestrictedFields
+                    ?? new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+                sourcePermissionScopes =
+                    membershipCtx.PermissionScopes
+                    ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             }
 
-            var platformOnlyCodes = await permissionCache.GetPlatformOnlyPermissionCodesAsync(ct);
-            if (platformOnlyCodes is null)
-            {
-                return CreatorAuthorityResult.Unavailable();
-            }
-
-            var tokenData = securityService.ExtractTokenData(creator);
-            var roles = tokenData
-                .Roles.Where(r =>
-                    !string.IsNullOrWhiteSpace(r)
-                    && !string.Equals(r, "SUPER_USER", StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(r, "SYSTEM_SUPER_USER", StringComparison.OrdinalIgnoreCase)
-                )
+            var roles = sourceRoles
+                .Where(r => !string.IsNullOrWhiteSpace(r) && !ExcludedProtectedRoles.Contains(r))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
-            var permissions = tokenData
-                .Permissions.Where(p => !platformOnlyCodes.Contains(p))
+            var permissions = sourcePermissions
+                .Where(p => !platformOnlyCodes.Contains(p))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
@@ -102,12 +156,12 @@ public sealed class CreatorSecurityAuthorityResolver(
                 CreatorAuthorityStatus.Authorized,
                 roles,
                 permissions,
-                tokenData.RestrictedFields.ToDictionary(
+                sourceRestrictedFields.ToDictionary(
                     kvp => kvp.Key,
                     kvp => new List<string>(kvp.Value),
                     StringComparer.OrdinalIgnoreCase
                 ),
-                tokenData.PermissionScopes.ToDictionary(
+                sourcePermissionScopes.ToDictionary(
                     kvp => kvp.Key,
                     kvp => kvp.Value,
                     StringComparer.OrdinalIgnoreCase

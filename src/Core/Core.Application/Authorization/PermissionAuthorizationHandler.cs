@@ -106,7 +106,9 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
                 ) != true
                 || apiKeyCtxObj is not ApiKeyEffectiveSecurityContext apiKeyCtx
                 || apiKeyCtx.ApiKeyId != userId
-                || (claimTenantId.HasValue && apiKeyCtx.TenantId != claimTenantId.Value)
+                || !claimTenantId.HasValue
+                || apiKeyCtx.TenantId == Guid.Empty
+                || apiKeyCtx.TenantId != claimTenantId.Value
                 || !apiKeyCtx.Permissions.Contains(requirement.Permission)
                 || _permissionCatalog?.IsPlatformOnly(requirement.Permission) == true
             )

@@ -1078,9 +1078,12 @@ public sealed class ApiKeyLifecycleTests
             creator.Id,
             registrations =>
             {
+                var permRepo = Substitute.For<IPermissionRepository>();
+                permRepo.GetPlatformOnlyCodesAsync(Arg.Any<CancellationToken>()).Returns([]);
                 registrations.AddSingleton(users);
                 registrations.AddSingleton(tenants);
-                registrations.AddSingleton(Substitute.For<ITenantMembershipRepository>());
+                registrations.AddSingleton(Substitute.For<ITenantMembershipContextResolver>());
+                registrations.AddSingleton(permRepo);
                 registrations.AddSingleton<IUserSecurityService, UserSecurityService>();
                 registrations.AddScoped<ICreatorSecurityAuthorityResolver, CreatorSecurityAuthorityResolver>();
             }

@@ -185,37 +185,25 @@ public sealed class ApiKeySplitHostAuthorityTests
         var creatorId = Guid.NewGuid();
         var users = Substitute.For<IUserRepository>();
         var tenants = Substitute.For<ITenantRepository>();
-        var memberships = Substitute.For<ITenantMembershipRepository>();
+        var membershipResolver = Substitute.For<ITenantMembershipContextResolver>();
+        var permissionRepo = Substitute.For<IPermissionRepository>();
         var security = Substitute.For<IUserSecurityService>();
-        var cache = Substitute.For<IUserPermissionCache>();
 
         tenants.IsActiveTenantAsync(tenantId, default).Returns(true);
         users
             .GetWithRolesAsync(creatorId, default)
             .Returns(new User { Id = creatorId, TenantId = null, IsActive = true });
-        memberships.ExistsActiveAsync(creatorId, tenantId, default).Returns(false);
-        cache.GetPlatformOnlyPermissionCodesAsync(default).Returns(new HashSet<string> { "platform.all" });
+        membershipResolver.ResolveAsync(creatorId, tenantId, default).Returns((TenantMembershipSecurityContext?)null);
+        permissionRepo.GetPlatformOnlyCodesAsync(default).Returns(["platform.all"]);
 
-        var resolver = new CreatorSecurityAuthorityResolver(
-            users,
-            tenants,
-            memberships,
-            security,
-            cache
-        );
-
-        var denied = await resolver.ResolveForApiKeyAsync(tenantId, creatorId);
-        Assert.Equal(CreatorAuthorityStatus.TenantMismatch, denied.Status);
-
-        // With active standing membership, allow — stripping SUPER_USER & platform-only codes.
-        memberships.ExistsActiveAsync(creatorId, tenantId, default).Returns(true);
+        // Global admin role MUST NOT leak when resolving a tenantless creator's membership.
         security
             .ExtractTokenData(Arg.Any<User>())
             .Returns(
                 new TokenGenerationModel(
-                    ["SUPER_USER", "SYSTEM_SUPER_USER", "MEMBER"],
-                    ["apikeys.view", "platform.all"],
-                    tenantId,
+                    ["GLOBAL_ADMIN", "SUPER_USER"],
+                    ["finance.invoices.delete", "apikeys.view", "platform.all"],
+                    null,
                     null,
                     new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase),
                     new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
@@ -223,10 +211,145 @@ public sealed class ApiKeySplitHostAuthorityTests
                 )
             );
 
+        var resolver = new CreatorSecurityAuthorityResolver(
+            users,
+            tenants,
+            membershipResolver,
+            permissionRepo,
+            security
+        );
+
+        var denied = await resolver.ResolveForApiKeyAsync(tenantId, creatorId);
+        Assert.Equal(CreatorAuthorityStatus.TenantMismatch, denied.Status);
+
+        // With active standing membership, return ONLY membership-scoped permissions/FLS and strip protected roles.
+        membershipResolver
+            .ResolveAsync(creatorId, tenantId, default)
+            .Returns(
+                new TenantMembershipSecurityContext(
+                    ["SUPER_USER", "SYSTEM_SUPER_USER", "PLATFORM_SUPER_USER", "VIEWER"],
+                    new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        "apikeys.view",
+                        "platform.all",
+                    },
+                    new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["apikeys.view"] = "own_tenant",
+                    },
+                    new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["apikeys"] = ["description"],
+                    }
+                )
+            );
+
         var allowed = await resolver.ResolveForApiKeyAsync(tenantId, creatorId);
         Assert.Equal(CreatorAuthorityStatus.Authorized, allowed.Status);
-        Assert.Equal(["MEMBER"], allowed.Roles);
+        Assert.Equal(["VIEWER"], allowed.Roles);
         Assert.Equal(["apikeys.view"], allowed.Permissions);
+        Assert.DoesNotContain("finance.invoices.delete", allowed.Permissions);
+        Assert.Contains("description", allowed.RestrictedFields["apikeys"]);
+        Assert.Equal("own_tenant", allowed.PermissionScopes["apikeys.view"]);
+        security.DidNotReceiveWithAnyArgs().ExtractTokenData(default!);
+    }
+
+    [Fact]
+    public async Task PlatformOnlyLookupFailureFailsClosedWithUnavailable()
+    {
+        var tenantId = Guid.NewGuid();
+        var creatorId = Guid.NewGuid();
+        var users = Substitute.For<IUserRepository>();
+        var tenants = Substitute.For<ITenantRepository>();
+        var membershipResolver = Substitute.For<ITenantMembershipContextResolver>();
+        var permissionRepo = Substitute.For<IPermissionRepository>();
+        var security = Substitute.For<IUserSecurityService>();
+
+        tenants.IsActiveTenantAsync(tenantId, default).Returns(true);
+        users
+            .GetWithRolesAsync(creatorId, default)
+            .Returns(new User { Id = creatorId, TenantId = tenantId, IsActive = true });
+        permissionRepo
+            .GetPlatformOnlyCodesAsync(default)
+            .Returns<IReadOnlyList<string>>(_ => throw new InvalidOperationException("DB down"));
+
+        var resolver = new CreatorSecurityAuthorityResolver(
+            users,
+            tenants,
+            membershipResolver,
+            permissionRepo,
+            security
+        );
+
+        var result = await resolver.ResolveForApiKeyAsync(tenantId, creatorId);
+        Assert.Equal(CreatorAuthorityStatus.Unavailable, result.Status);
+        Assert.Empty(result.Permissions);
+    }
+
+    [Fact]
+    public async Task ApiKeyWithDrillDownCannotSwitchTenantContext()
+    {
+        var keyId = Guid.NewGuid();
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Headers["X-Tenant-Context"] = "opaque-tenant-b";
+        httpContext.User = new ClaimsPrincipal(
+            new ClaimsIdentity(
+                [
+                    new Claim(ClaimTypes.NameIdentifier, keyId.ToString()),
+                    new Claim("operational_user", "true"),
+                    new Claim("auth_method", "api_key"),
+                    new Claim("tenantId", tenantA.ToString()),
+                ],
+                "ApiKeyAuthentication"
+            )
+        );
+        httpContext.Items[ApiKeyRequestItemKeys.EffectiveSecurityContext] =
+            new ApiKeyEffectiveSecurityContext(
+                keyId,
+                tenantA,
+                ["ADMIN"],
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tenants.drill_down" },
+                new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase),
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            );
+        httpContext.Items[Core.Application.Constants.TenantContextRequestItemKeys.ValidatedTenantId] = tenantB;
+        httpContext.Response.Body = new MemoryStream();
+
+        var currentUser = new CurrentUserService(
+            new HttpContextAccessor { HttpContext = httpContext },
+            NullLogger<CurrentUserService>.Instance,
+            Substitute.For<IIdEncryptionService>(),
+            Substitute.For<IUserPermissionCache>()
+        );
+        Assert.Null(currentUser.ContextTenantId);
+
+        var nextCalled = false;
+        var middleware = new TenantContextMiddleware(
+            _ =>
+            {
+                nextCalled = true;
+                return Task.CompletedTask;
+            },
+            NullLogger<TenantContextMiddleware>.Instance
+        );
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.TryDecrypt("opaque-tenant-b").Returns(tenantB);
+
+        await middleware.InvokeAsync(
+            httpContext,
+            currentUser,
+            idEncryption,
+            Substitute.For<ITenantHierarchyService>(),
+            Substitute.For<ITenantContextGrantVerifier>()
+        );
+
+        Assert.False(nextCalled);
+        Assert.Equal(StatusCodes.Status403Forbidden, httpContext.Response.StatusCode);
+        httpContext.Response.Body.Position = 0;
+        var body = await new StreamReader(httpContext.Response.Body).ReadToEndAsync();
+        Assert.Contains("TENANT_CONTEXT_FORBIDDEN", body, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -393,6 +393,7 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                 !string.IsNullOrWhiteSpace(r)
                 && !string.Equals(r, "SUPER_USER", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(r, "SYSTEM_SUPER_USER", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(r, "PLATFORM_SUPER_USER", StringComparison.OrdinalIgnoreCase)
             )
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();

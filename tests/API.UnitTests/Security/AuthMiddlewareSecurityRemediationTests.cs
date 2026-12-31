@@ -425,6 +425,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
 
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo.IsActiveTenantAsync(keyTenantId, Arg.Any<CancellationToken>()).Returns(true);
+        var permRepo = Substitute.For<IPermissionRepository>();
+        permRepo.GetPlatformOnlyCodesAsync(Arg.Any<CancellationToken>()).Returns([]);
         var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: keyTenantId,
             createdBy: creatorId,
@@ -434,7 +436,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             {
                 sc.AddSingleton(userRepo);
                 sc.AddSingleton(tenantRepo);
-                sc.AddSingleton(Substitute.For<ITenantMembershipRepository>());
+                sc.AddSingleton(Substitute.For<ITenantMembershipContextResolver>());
+                sc.AddSingleton(permRepo);
                 sc.AddSingleton<IUserSecurityService>(new UserSecurityService());
                 sc.AddScoped<ICreatorSecurityAuthorityResolver, CreatorSecurityAuthorityResolver>();
             }
@@ -568,6 +571,10 @@ public sealed class AuthMiddlewareSecurityRemediationTests
 
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true);
+        var permRepo = Substitute.For<IPermissionRepository>();
+        permRepo
+            .GetPlatformOnlyCodesAsync(Arg.Any<CancellationToken>())
+            .Returns(["system.manage_settings"]);
         var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: tenantId,
             createdBy: creatorId,
@@ -578,17 +585,12 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             {
                 sc.AddSingleton(userRepo);
                 sc.AddSingleton(tenantRepo);
-                sc.AddSingleton(Substitute.For<ITenantMembershipRepository>());
+                sc.AddSingleton(Substitute.For<ITenantMembershipContextResolver>());
+                sc.AddSingleton(permRepo);
                 sc.AddSingleton<IUserSecurityService>(new UserSecurityService());
                 sc.AddScoped<ICreatorSecurityAuthorityResolver, CreatorSecurityAuthorityResolver>();
             }
         );
-
-        permCache
-            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
-            .Returns(
-                new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "system.manage_settings" }
-            );
 
         await using (db)
         {
@@ -695,6 +697,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
 
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true);
+        var permRepo = Substitute.For<IPermissionRepository>();
+        permRepo.GetPlatformOnlyCodesAsync(Arg.Any<CancellationToken>()).Returns([]);
         var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: tenantId,
             createdBy: creatorId,
@@ -704,14 +708,12 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             {
                 sc.AddSingleton(userRepo);
                 sc.AddSingleton(tenantRepo);
-                sc.AddSingleton(Substitute.For<ITenantMembershipRepository>());
+                sc.AddSingleton(Substitute.For<ITenantMembershipContextResolver>());
+                sc.AddSingleton(permRepo);
                 sc.AddSingleton<IUserSecurityService>(new UserSecurityService());
                 sc.AddScoped<ICreatorSecurityAuthorityResolver, CreatorSecurityAuthorityResolver>();
             }
         );
-        permCache
-            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
-            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
         await using (db)
         {
@@ -828,6 +830,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         userRepo.GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>()).Returns(creator);
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true);
+        var permRepo = Substitute.For<IPermissionRepository>();
+        permRepo.GetPlatformOnlyCodesAsync(Arg.Any<CancellationToken>()).Returns([]);
 
         var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: tenantId,
@@ -839,15 +843,12 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 sc.AddSingleton(elevation);
                 sc.AddSingleton(userRepo);
                 sc.AddSingleton(tenantRepo);
-                sc.AddSingleton(Substitute.For<ITenantMembershipRepository>());
+                sc.AddSingleton(Substitute.For<ITenantMembershipContextResolver>());
+                sc.AddSingleton(permRepo);
                 sc.AddSingleton<IUserSecurityService>(new UserSecurityService());
                 sc.AddScoped<ICreatorSecurityAuthorityResolver, CreatorSecurityAuthorityResolver>();
             }
         );
-
-        permCache
-            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
-            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
         await using (db)
         {
