@@ -52,8 +52,16 @@ public static class DependencyInjection
         // Register Integrations context for durable idempotency receipts
         services.AddModuleReceiptContext<IntegrationsDbContext>("Integrations");
 
-        // Register UnitOfWork for Integrations context
-        services.AddScoped<IIntegrationsUnitOfWork, IntegrationsUnitOfWork>();
+        // Register UnitOfWork for Integrations context and bind IWebhookUnitOfWork unconditionally
+        // so ambient IUnitOfWork registrations from other modules (e.g., Identity) never hijack webhooks.
+        services.AddScoped<IntegrationsUnitOfWork>();
+        services.AddScoped<IIntegrationsUnitOfWork>(sp =>
+            sp.GetRequiredService<IntegrationsUnitOfWork>()
+        );
+        services.RemoveAll<IWebhookUnitOfWork>();
+        services.AddScoped<IWebhookUnitOfWork>(sp =>
+            sp.GetRequiredService<IntegrationsUnitOfWork>()
+        );
 
         // Register repositories
         services.AddScoped<IActiveApiKeyCountReader, ActiveApiKeyCountReader>();

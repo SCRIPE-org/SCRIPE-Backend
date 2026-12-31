@@ -211,7 +211,16 @@ public sealed partial class InboxIdempotencyGuard : IInboxIdempotencyGuard
         }
         catch (Exception ex) when (IsInboxUniqueConstraintViolation(ex, dbContext))
         {
-            dbContext.ChangeTracker.Clear();
+            if (dbContext.Database.CurrentTransaction is not null)
+            {
+                // Preserve caller-owned tracked changes inside an ambient transaction; detach only the failed receipt.
+                dbContext.Entry(receipt).State = EntityState.Detached;
+            }
+            else
+            {
+                dbContext.ChangeTracker.Clear();
+            }
+
             LogDuplicateRaceSuppressed(_logger, eventId, handlerName);
             return InboxExecutionOutcome.SkippedDuplicate;
         }

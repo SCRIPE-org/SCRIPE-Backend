@@ -24,7 +24,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
     : IRequestHandler<CreateWebhookSubscriptionCommand, Result<WebhookSubscriptionResponse>>
 {
     private readonly IWebhookRepository _repo;
-    private readonly IUnitOfWork _uow;
+    private readonly IWebhookUnitOfWork _uow;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IFeatureChecker _featureChecker;
@@ -34,7 +34,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
 
     public CreateWebhookSubscriptionCommandHandler(
         IWebhookRepository repo,
-        IUnitOfWork uow,
+        IWebhookUnitOfWork uow,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IFeatureChecker featureChecker,

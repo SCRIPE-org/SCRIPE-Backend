@@ -6,6 +6,7 @@ using Core.Domain.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Core.Infrastructure.Services;
 
@@ -30,6 +31,7 @@ public sealed class WebhookService : IWebhookService
     private readonly IWebhookDeliveryEngine _engine;
     private readonly IHostEnvironment _env;
     private readonly ILogger<WebhookService> _logger;
+    private readonly bool _deferCommandDeliveryToBackground;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -54,13 +56,16 @@ public sealed class WebhookService : IWebhookService
         IServiceScopeFactory scopeFactory,
         IWebhookDeliveryEngine engine,
         IHostEnvironment env,
-        ILogger<WebhookService> logger
+        ILogger<WebhookService> logger,
+        IOptions<WebhookDispatchOptions>? dispatchOptions = null
     )
     {
         _scopeFactory = scopeFactory;
         _engine = engine;
         _env = env;
         _logger = logger;
+        _deferCommandDeliveryToBackground =
+            dispatchOptions?.Value.DeferCommandDeliveryToBackground ?? false;
     }
 
     /// <inheritdoc />
@@ -73,7 +78,9 @@ public sealed class WebhookService : IWebhookService
     {
         using var scope = _scopeFactory.CreateScope();
         var repo = scope.ServiceProvider.GetRequiredService<IWebhookRepository>();
-        var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var uow =
+            (IUnitOfWork?)scope.ServiceProvider.GetService<IWebhookUnitOfWork>()
+            ?? scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
         var subs = await repo.GetActiveByEventAsync(eventType, ct);
 
@@ -200,6 +207,45 @@ public sealed class WebhookService : IWebhookService
             ct
         );
 
+        if (_deferCommandDeliveryToBackground)
+        {
+            var utcNow = DateTime.UtcNow;
+            var boundedPayload = WebhookDeliveryEngine.TruncatePayload(payloadJson);
+            var queuedLog = new WebhookDeliveryLog
+            {
+                Id = Guid.NewGuid(),
+                SubscriptionId = sub.Id,
+                TenantId = sub.TenantId,
+                EventDeliveryId = eventDeliveryId,
+                EventTenantId = eventTenantId,
+                EventType = eventType,
+                PayloadJson = boundedPayload,
+                RequestUrl = sub.Url,
+                RequestHeaders = null,
+                HttpStatusCode = 0,
+                ResponseBody = null,
+                AttemptNumber = 0,
+                LatencyMs = 0,
+                IsSuccess = false,
+                ErrorMessage = null,
+                Status = DeliveryStatus.Retrying,
+                NextRetryAt = utcNow,
+                MaxAttempts = maxAttempts,
+                CreatedAt = utcNow,
+            };
+
+            await repo.AddDeliveryLogAsync(queuedLog, ct);
+            await uow.SaveChangesAsync(ct);
+
+            _logger.LogInformation(
+                "Webhook queued for background delivery: {SubId} -> host {Host} ({EventType})",
+                sub.Id,
+                GetSafeHost(sub.Url),
+                eventType
+            );
+            return;
+        }
+
         // ─── First attempt (synchronous) ────────────────────────────
         var log = await _engine.DeliverAsync(
             sub,
@@ -236,9 +282,9 @@ public sealed class WebhookService : IWebhookService
             await uow.SaveChangesAsync(ct);
 
             _logger.LogInformation(
-                "Webhook delivered: {SubId} → {Url} ({EventType}) in {LatencyMs}ms",
+                "Webhook delivered: {SubId} -> host {Host} ({EventType}) in {LatencyMs}ms",
                 sub.Id,
-                sub.Url,
+                GetSafeHost(sub.Url),
                 eventType,
                 Math.Round(log.LatencyMs)
             );
@@ -279,10 +325,10 @@ public sealed class WebhookService : IWebhookService
             await uow.SaveChangesAsync(ct);
 
             _logger.LogWarning(
-                "Webhook delivery failed (attempt 1/{Max}): {SubId} → {Url} = {Status}",
+                "Webhook delivery failed (attempt 1/{Max}): {SubId} -> host {Host} = {Status}",
                 maxAttempts,
                 sub.Id,
-                sub.Url,
+                GetSafeHost(sub.Url),
                 log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}" : log.ErrorMessage
             );
         }
@@ -293,7 +339,9 @@ public sealed class WebhookService : IWebhookService
     {
         using var scope = _scopeFactory.CreateScope();
         var repo = scope.ServiceProvider.GetRequiredService<IWebhookRepository>();
-        var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var uow =
+            (IUnitOfWork?)scope.ServiceProvider.GetService<IWebhookUnitOfWork>()
+            ?? scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
         var sub = await repo.GetByIdAsync(subscriptionId, ct);
         if (sub is null)
@@ -383,6 +431,11 @@ public sealed class WebhookService : IWebhookService
             );
         }
     }
+
+    private static string GetSafeHost(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host)
+            ? uri.Host
+            : "invalid-host";
 
     private static async Task<bool> IsDescendantTenantAsync(
         IServiceProvider sp,

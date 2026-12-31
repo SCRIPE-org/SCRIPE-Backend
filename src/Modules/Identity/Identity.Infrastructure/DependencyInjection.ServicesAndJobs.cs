@@ -104,6 +104,9 @@ public static partial class DependencyInjection
 
     internal static void AddIdentityWebhooks(this IServiceCollection services)
     {
+        services.Configure<Core.Infrastructure.Services.WebhookDispatchOptions>(opts =>
+            opts.DeferCommandDeliveryToBackground = true
+        );
         services.AddScoped<IWebhookDeliveryEngine, WebhookDeliveryEngine>();
         services.AddScoped<IWebhookService, WebhookService>();
         services

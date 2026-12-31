@@ -247,7 +247,7 @@ public sealed class WebhookSecretCustodyAndAdmissionTests
             )
             .Returns((Array.Empty<WebhookSubscription>(), 0));
 
-        var uow = Substitute.For<IUnitOfWork>();
+        var uow = Substitute.For<IWebhookUnitOfWork>();
         var features = Substitute.For<IFeatureChecker>();
         features
             .GetLimitAsync(TenantA, "Integrations.Webhooks.MaxPerTenant", Arg.Any<CancellationToken>())
@@ -337,7 +337,7 @@ public sealed class WebhookSecretCustodyAndAdmissionTests
     public async Task HandlersRejectUnknownScopeTenantWildcardUnregisteredEventsAndCorruptQuota()
     {
         var repo = Substitute.For<IWebhookRepository>();
-        var uow = Substitute.For<IUnitOfWork>();
+        var uow = Substitute.For<IWebhookUnitOfWork>();
         var features = Substitute.For<IFeatureChecker>();
         features
             .GetLimitAsync(TenantA, "Integrations.Webhooks.MaxPerTenant", Arg.Any<CancellationToken>())

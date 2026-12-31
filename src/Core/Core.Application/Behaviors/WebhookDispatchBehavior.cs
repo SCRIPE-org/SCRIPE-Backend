@@ -1,6 +1,10 @@
+using System.Collections;
+using System.Reflection;
+using System.Text.Json.Serialization;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Domain.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -117,10 +121,11 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
     }
 
     /// <summary>
-    /// Build a serializable payload from the command and its result.
-    /// Includes all public properties of the command + the result value if applicable.
+    /// Build a sanitized serializable payload from the command and a safe identifier projection
+    /// from its result, stripping all <c>[AuditRedacted]</c>, <c>[AstraSensitive]</c>,
+    /// <c>[AstraRedact]</c>, and secret-bearing fields recursively.
     /// </summary>
-    private static Dictionary<string, object?> BuildPayload(
+    internal static Dictionary<string, object?> BuildPayload(
         TRequest request,
         TResponse response,
         string eventType
@@ -132,42 +137,20 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
             ["timestamp"] = DateTimeOffset.UtcNow,
         };
 
-        // Add command properties (excluding sensitive fields)
-        var sensitiveFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        foreach (
+            var prop in typeof(TRequest).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+        )
         {
-            "Password",
-            "PasswordHash",
-            "Secret",
-            "Token",
-            "CurrentPassword",
-            "NewPassword",
-            "TwoFactorCode",
-            "OtpCode",
-        };
-
-        foreach (var prop in typeof(TRequest).GetProperties())
-        {
-            if (sensitiveFields.Contains(prop.Name))
+            if (ShouldSkipProperty(prop))
+            {
                 continue;
-
-            // Skip interface implementation properties
-            if (
-                prop.Name
-                is "WebhookEventType"
-                    or "CachePrefixesToInvalidate"
-                    or "RequiredFeatureName"
-                    or "FeatureName"
-                    or "CheckType"
-                    or "IdempotencyKey"
-                    or "UsesModuleReceiptStore"
-                    or "AllowNonceFallback"
-                    or "OperationKey"
-            )
-                continue;
+            }
 
             try
             {
-                payload[ToCamelCase(prop.Name)] = prop.GetValue(request);
+                var rawValue = prop.GetValue(request);
+                payload[ToCamelCase(prop.Name)] = SanitizeValue(rawValue, depth: 0, visited);
             }
             catch
             {
@@ -175,7 +158,7 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
             }
         }
 
-        // Add result value if it's a Result<T>
+        // Add only a safe scalar or object Id projection for Result<T> — never dump full DTOs.
         var responseType = typeof(TResponse);
         if (
             responseType.IsGenericType
@@ -183,11 +166,15 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
         )
         {
             var valueProp = responseType.GetProperty("Value");
-            if (valueProp != null)
+            if (valueProp is not null)
             {
                 try
                 {
-                    payload["resultId"] = valueProp.GetValue(response);
+                    var resultValue = valueProp.GetValue(response);
+                    if (TryExtractSafeResultId(resultValue, out var safeResultId))
+                    {
+                        payload["resultId"] = safeResultId;
+                    }
                 }
                 catch
                 {
@@ -197,6 +184,233 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
         }
 
         return payload;
+    }
+
+    private static bool TryExtractSafeResultId(object? value, out object? safeId)
+    {
+        safeId = null;
+        if (value is null)
+        {
+            return false;
+        }
+
+        if (value is string or Guid or int or long)
+        {
+            safeId = value;
+            return true;
+        }
+
+        var idProp = value.GetType().GetProperty("Id", BindingFlags.Public | BindingFlags.Instance);
+        if (idProp is null || ShouldSkipProperty(idProp))
+        {
+            return false;
+        }
+
+        var candidate = idProp.GetValue(value);
+        if (candidate is string or Guid or int or long)
+        {
+            safeId = candidate;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static object? SanitizeValue(
+        object? value,
+        int depth,
+        HashSet<object> visited
+    )
+    {
+        if (value is null)
+        {
+            return null;
+        }
+
+        if (
+            value is string
+            || value is bool
+            || value is Guid
+            || value is DateTime
+            || value is DateTimeOffset
+            || value is DateOnly
+            || value is TimeOnly
+            || value is decimal
+            || value.GetType().IsPrimitive
+            || value.GetType().IsEnum
+        )
+        {
+            return value;
+        }
+
+        if (depth >= 4)
+        {
+            return null;
+        }
+
+        if (!visited.Add(value))
+        {
+            return null;
+        }
+
+        try
+        {
+            if (value is IDictionary dictionary)
+            {
+                var dictResult = new Dictionary<string, object?>(StringComparer.Ordinal);
+                foreach (DictionaryEntry entry in dictionary)
+                {
+                    var key = entry.Key?.ToString();
+                    if (string.IsNullOrWhiteSpace(key) || IsSensitiveFieldName(key))
+                    {
+                        continue;
+                    }
+
+                    dictResult[ToCamelCase(key)] = SanitizeValue(entry.Value, depth + 1, visited);
+                }
+
+                return dictResult;
+            }
+
+            if (value is IEnumerable enumerable)
+            {
+                var listResult = new List<object?>();
+                var count = 0;
+                foreach (var item in enumerable)
+                {
+                    if (count++ >= 100)
+                    {
+                        break;
+                    }
+
+                    listResult.Add(SanitizeValue(item, depth + 1, visited));
+                }
+
+                return listResult;
+            }
+
+            var objResult = new Dictionary<string, object?>(StringComparer.Ordinal);
+            foreach (
+                var prop in value.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            )
+            {
+                if (ShouldSkipProperty(prop))
+                {
+                    continue;
+                }
+
+                object? propValue;
+                try
+                {
+                    propValue = prop.GetValue(value);
+                }
+                catch
+                {
+                    continue;
+                }
+
+                objResult[ToCamelCase(prop.Name)] = SanitizeValue(propValue, depth + 1, visited);
+            }
+
+            return objResult;
+        }
+        finally
+        {
+            visited.Remove(value);
+        }
+    }
+
+    private static bool ShouldSkipProperty(PropertyInfo prop)
+    {
+        if (prop.GetMethod is null || !prop.GetMethod.IsPublic || prop.GetIndexParameters().Length > 0)
+        {
+            return true;
+        }
+
+        if (
+            prop.Name
+            is "WebhookEventType"
+                or "CachePrefixesToInvalidate"
+                or "RequiredFeatureName"
+                or "RequiredFeatureNames"
+                or "FeatureName"
+                or "CheckType"
+                or "IdempotencyKey"
+                or "UsesModuleReceiptStore"
+                or "AllowNonceFallback"
+                or "OperationKey"
+                or "RestrictableResources"
+                or "Operation"
+                or "ActorKey"
+        )
+        {
+            return true;
+        }
+
+        if (prop.IsDefined(typeof(JsonIgnoreAttribute), inherit: true))
+        {
+            return true;
+        }
+
+        foreach (var attr in prop.GetCustomAttributes(inherit: true))
+        {
+            var attrName = attr.GetType().Name;
+            if (
+                attrName
+                is nameof(AuditRedactedAttribute)
+                    or "AstraSensitiveAttribute"
+                    or "AstraRedactAttribute"
+            )
+            {
+                return true;
+            }
+        }
+
+        return IsSensitiveFieldName(prop.Name);
+    }
+
+    private static bool IsSensitiveFieldName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return true;
+        }
+
+        var lower = name.Trim().ToLowerInvariant();
+        string[] blockedSubstrings =
+        [
+            "password",
+            "secret",
+            "token",
+            "apikey",
+            "rawkey",
+            "keyhash",
+            "privatekey",
+            "signingkey",
+            "encryptionkey",
+            "salt",
+            "pin",
+            "otp",
+            "cvv",
+            "iban",
+            "securitystamp",
+            "totp",
+            "recoverycode",
+            "backupcode",
+            "connectionstring",
+            "authorization",
+            "credential",
+        ];
+
+        foreach (var marker in blockedSubstrings)
+        {
+            if (lower.Contains(marker, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string ToCamelCase(string name) =>

@@ -19,7 +19,7 @@ public sealed class WebhookAdmissionTests
     private const string Limit = "Integrations.Webhooks.MaxPerTenant";
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly IWebhookRepository _repository = Substitute.For<IWebhookRepository>();
-    private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly IWebhookUnitOfWork _unitOfWork = Substitute.For<IWebhookUnitOfWork>();
     private readonly IFeatureChecker _features = Substitute.For<IFeatureChecker>();
     private readonly IWebhookSecretProtector _secretProtector =
         Substitute.For<IWebhookSecretProtector>();

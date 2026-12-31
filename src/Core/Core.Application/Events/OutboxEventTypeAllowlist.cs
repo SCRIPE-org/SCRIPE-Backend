@@ -40,6 +40,8 @@ public sealed class OutboxEventTypeAllowlist : IOutboxEventTypeAllowlist
         "Subscription.",
         "Organizations.",
         "OrganizationCore.",
+        "CatalogPricing.",
+        "Contacts.",
     ];
 
     private static readonly string[] DisallowedAssemblyPrefixes =

@@ -247,13 +247,12 @@ public sealed class AesGcmWebhookSecretProtector : IWebhookSecretProtector
                 enforceStrictKey,
                 "Webhooks:SecretEncryptionKey"
             );
+            AddConfiguredKeyList(
+                derivedKeys,
+                "Webhooks:PreviousSecretEncryptionKeys",
+                enforceStrictKey
+            );
         }
-
-        AddConfiguredKeyList(
-            derivedKeys,
-            "Webhooks:PreviousSecretEncryptionKeys",
-            enforceStrictKey
-        );
 
         if (_keyMaterial is not null)
         {
@@ -275,36 +274,49 @@ public sealed class AesGcmWebhookSecretProtector : IWebhookSecretProtector
                 }
             }
         }
-        else if (string.IsNullOrWhiteSpace(explicitWebhookKey))
+
+        if (string.IsNullOrWhiteSpace(explicitWebhookKey))
         {
-            var dataProtectionKey = ResolveConfiguredSecretString("DataProtection:EncryptionKey");
-            if (!string.IsNullOrWhiteSpace(dataProtectionKey))
+            // Keep active _keyMaterial keys ahead of previous webhook keys during migration.
+            AddConfiguredKeyList(
+                derivedKeys,
+                "Webhooks:PreviousSecretEncryptionKeys",
+                enforceStrictKey
+            );
+
+            if (_keyMaterial is null)
             {
-                TryAddConfiguredDerivedKey(
-                    derivedKeys,
-                    dataProtectionKey,
-                    enforceStrictKey,
+                var dataProtectionKey = ResolveConfiguredSecretString(
                     "DataProtection:EncryptionKey"
                 );
-                AddConfiguredKeyList(
-                    derivedKeys,
-                    "DataProtection:PreviousEncryptionKeys",
-                    enforceStrictKey
-                );
-            }
-            else
-            {
-                var fallbackIdKey =
-                    ResolveConfiguredSecretString("IdEncryption:Key")
-                    ?? ResolveConfiguredSecretString("IdEncryption:SecretKey");
-                if (!string.IsNullOrWhiteSpace(fallbackIdKey))
+                if (!string.IsNullOrWhiteSpace(dataProtectionKey))
                 {
                     TryAddConfiguredDerivedKey(
                         derivedKeys,
-                        fallbackIdKey,
+                        dataProtectionKey,
                         enforceStrictKey,
-                        "IdEncryption:Key"
+                        "DataProtection:EncryptionKey"
                     );
+                    AddConfiguredKeyList(
+                        derivedKeys,
+                        "DataProtection:PreviousEncryptionKeys",
+                        enforceStrictKey
+                    );
+                }
+                else
+                {
+                    var fallbackIdKey =
+                        ResolveConfiguredSecretString("IdEncryption:Key")
+                        ?? ResolveConfiguredSecretString("IdEncryption:SecretKey");
+                    if (!string.IsNullOrWhiteSpace(fallbackIdKey))
+                    {
+                        TryAddConfiguredDerivedKey(
+                            derivedKeys,
+                            fallbackIdKey,
+                            enforceStrictKey,
+                            "IdEncryption:Key"
+                        );
+                    }
                 }
             }
         }

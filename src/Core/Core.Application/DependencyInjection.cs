@@ -12,11 +12,13 @@ using Core.Application.Abstractions.Personnel;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Diagnostics;
+using Core.Application.Features.Webhooks;
 using Core.Application.Idempotency;
 using Core.Application.Mapping.Resolvers;
 using Core.Application.Security;
 using Core.Application.Services;
 using Core.Application.Services.Connections;
+using Core.Domain.Abstractions;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -317,6 +319,9 @@ public static class ApplicationServiceExtensions
         services.TryAddScoped<IConnectionBindingResolver, FailClosedConnectionBindingResolver>();
         services.TryAddScoped<IConnectorCredentialVault, FailClosedConnectorCredentialVault>();
         services.TryAddScoped<IConnectorPreCallGate, ConnectorPreCallGate>();
+
+        // ── Webhook UnitOfWork Fallback (fail-closed until Integrations overrides) ──
+        services.TryAddScoped<IWebhookUnitOfWork, FailClosedWebhookUnitOfWork>();
 
         // ── Memory Cache & Static Nav / Permission Catalogs ────────────────────
         services.AddMemoryCache();

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using Core.Domain.Enums;
 
 namespace Core.Domain.Entities;
@@ -131,6 +132,13 @@ public class WebhookDeliveryLog
     /// When this delivery attempt was made.
     /// </summary>
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>
+    /// Optional retry delay hint parsed from an HTTP 429 <c>Retry-After</c> response header.
+    /// Not persisted to the database schema.
+    /// </summary>
+    [NotMapped]
+    public TimeSpan? RetryAfterHint { get; set; }
 
     // ─── Navigation ───────────────────────────────────────────────────
 

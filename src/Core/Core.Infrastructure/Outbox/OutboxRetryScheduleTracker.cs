@@ -8,10 +8,13 @@ namespace Core.Infrastructure.Outbox;
 /// </summary>
 public sealed class OutboxRetryScheduleTracker
 {
+    internal const int DefaultMaxTrackedEntries = 10_000;
+
     private readonly ConcurrentDictionary<Guid, DateTime> _nextEligibleUtcByMessage = new();
     private readonly TimeSpan _baseDelay;
     private readonly TimeSpan _maxDelay;
     private readonly double _maxJitterRatio;
+    private readonly int _maxTrackedEntries;
 
     /// <summary>
     /// Initializes an outbox retry schedule tracker with bounded exponential backoff.
@@ -19,7 +22,8 @@ public sealed class OutboxRetryScheduleTracker
     public OutboxRetryScheduleTracker(
         TimeSpan? baseDelay = null,
         TimeSpan? maxDelay = null,
-        double maxJitterRatio = 0.2d
+        double maxJitterRatio = 0.2d,
+        int maxTrackedEntries = DefaultMaxTrackedEntries
     )
     {
         var resolvedBase = baseDelay ?? TimeSpan.FromSeconds(15);
@@ -28,7 +32,10 @@ public sealed class OutboxRetryScheduleTracker
         _baseDelay = resolvedBase < TimeSpan.Zero ? TimeSpan.Zero : resolvedBase;
         _maxDelay = resolvedMax < _baseDelay ? _baseDelay : resolvedMax;
         _maxJitterRatio = Math.Clamp(maxJitterRatio, 0d, 1d);
+        _maxTrackedEntries = Math.Max(1, maxTrackedEntries);
     }
+
+    internal int TrackedCount => _nextEligibleUtcByMessage.Count;
 
     /// <summary>
     /// Computes bounded exponential backoff delay for a 1-based <paramref name="retryCount"/> with
@@ -94,8 +101,44 @@ public sealed class OutboxRetryScheduleTracker
             jitterSample
         );
 
+        if (
+            !_nextEligibleUtcByMessage.ContainsKey(messageId)
+            && _nextEligibleUtcByMessage.Count >= _maxTrackedEntries
+        )
+        {
+            PruneStaleEntries(utcNow);
+        }
+
         _nextEligibleUtcByMessage[messageId] = utcNow.Add(delay);
         return delay;
+    }
+
+    private void PruneStaleEntries(DateTime utcNow)
+    {
+        foreach (var pair in _nextEligibleUtcByMessage)
+        {
+            if (utcNow >= pair.Value)
+            {
+                _nextEligibleUtcByMessage.TryRemove(pair.Key, out _);
+            }
+        }
+
+        if (_nextEligibleUtcByMessage.Count < _maxTrackedEntries)
+        {
+            return;
+        }
+
+        var overflow = _nextEligibleUtcByMessage.Count - _maxTrackedEntries + 1;
+        foreach (
+            var oldest in _nextEligibleUtcByMessage
+                .OrderBy(static kvp => kvp.Value)
+                .Take(overflow)
+                .Select(static kvp => kvp.Key)
+                .ToArray()
+        )
+        {
+            _nextEligibleUtcByMessage.TryRemove(oldest, out _);
+        }
     }
 
     /// <summary>

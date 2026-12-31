@@ -20,7 +20,7 @@ public sealed class WebhookSubscriptionUrlValidationTests
     public async Task UpdateWebhookSubscriptionCommandHandler_RejectsUnsafeUrls(string unsafeUrl)
     {
         var repo = Substitute.For<IWebhookRepository>();
-        var uow = Substitute.For<IUnitOfWork>();
+        var uow = Substitute.For<IWebhookUnitOfWork>();
         var idEnc = Substitute.For<IIdEncryptionService>();
         var subId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
