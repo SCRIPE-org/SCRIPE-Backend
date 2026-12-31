@@ -1,5 +1,4 @@
-using AstraFlow.Mediator;
-using Core.Application.Common;
+using Core.Application.Abstractions;
 using Identity.Application.Abstractions;
 
 namespace Identity.Application.Commands.Auth;
@@ -14,4 +13,4 @@ public sealed record EnsureOidcPermanentAuthorizationCommand(
     string PrincipalFamily,
     Guid? TenantId,
     IReadOnlyCollection<string> RequestedScopes
-) : IRequest<Result<string>>, IPreAuthRlsRequest;
+) : ICommand<string>, IPreAuthRlsRequest;
