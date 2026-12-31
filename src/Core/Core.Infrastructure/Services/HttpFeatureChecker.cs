@@ -70,12 +70,26 @@ public class HttpFeatureChecker : IFeatureChecker, ITenantCredentialLimitSource
 
         try
         {
-            // This internal endpoint returns a bare integer. It cannot attest unlimited grants.
-            var value = await _httpClient.GetFromJsonAsync<int?>(
-                $"api/v1/Features/internal/limit?tenantId={tenantId}&featureName={ITenantCredentialLimitSource.FeatureName}",
+            using var response = await _httpClient.GetAsync(
+                $"api/v1/Features/internal/tenant/{tenantId:D}/credential-limit",
                 ct
             );
-            return value is >= 0 ? value : null;
+            if (!response.IsSuccessStatusCode)
+                return null;
+
+            var payload = await response.Content.ReadFromJsonAsync<TenantCredentialLimitResponse>(
+                cancellationToken: ct
+            );
+            if (payload is null)
+                return null;
+
+            return payload.Status switch
+            {
+                TenantCredentialLimitResponse.UnlimitedStatus when payload.Limit == -1 => -1,
+                TenantCredentialLimitResponse.FiniteStatus when payload.Limit is >= 0 =>
+                    payload.Limit.Value,
+                _ => null,
+            };
         }
         catch (Exception ex)
             when (ex
