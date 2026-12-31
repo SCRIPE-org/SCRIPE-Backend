@@ -43,6 +43,23 @@ public sealed class UpdateApiKeyCommandValidator : AbstractValidator<UpdateApiKe
         RuleFor(v => v.AllowedOrigins)
             .MaximumLength(ApiKeyAllowedOrigins.MaxStoredLength)
             .When(v => v.AllowedOrigins != null);
+        RuleFor(v => v)
+            .Must(v => !(v.ExpiresAt.HasValue && v.ClearExpiration))
+            .WithErrorCode("ApiKey.ConflictingExpiration")
+            .WithMessage("Cannot specify both ExpiresAt and ClearExpiration.");
+        RuleFor(v => v.ExpiresAt)
+            .Cascade(CascadeMode.Stop)
+            .Must(v => v!.Value.Kind != DateTimeKind.Unspecified)
+            .WithErrorCode("ApiKey.InvalidExpiration")
+            .WithMessage("Expiration timestamp must include an explicit UTC offset.")
+            .Must(v =>
+            {
+                var utc = v!.Value.ToUniversalTime();
+                return utc > DateTime.UtcNow && utc < DateTime.MaxValue.Date;
+            })
+            .WithErrorCode("ApiKey.InvalidExpiration")
+            .WithMessage("Expiration date must be a valid future UTC timestamp.")
+            .When(v => v.ExpiresAt.HasValue);
         RuleFor(v => v.ChangedByUserId).NotEmpty();
         RuleFor(v => v.ChangedByUserName).NotEmpty().MaximumLength(200);
     }

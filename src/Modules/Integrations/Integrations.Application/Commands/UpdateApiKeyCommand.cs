@@ -35,7 +35,9 @@ public record UpdateApiKeyCommand(
     string? AllowedOrigins = null,
     string? OwnerUserId = null,
     bool? NotifyOnExpiry = null,
-    bool? NotifyOnUnusualActivity = null
+    bool? NotifyOnUnusualActivity = null,
+    DateTime? ExpiresAt = null,
+    [property: RestrictableFieldAlias("expiresAt")] bool ClearExpiration = false
 ) : ICommand, IRequireFeature, IHasRestrictableFields, IInvalidatesCache, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -71,7 +73,7 @@ public record UpdateApiKeyCommand(
 /// <summary>
 /// Represents the UpdateApiKeyCommandHandler type.
 /// </summary>
-public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCommand, Result>
+public sealed partial class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCommand, Result>
 {
     private readonly IRepository<ApiKey, Guid> _repository;
     private readonly IRepository<ApiKeyScopeChangeLog, Guid> _scopeLogRepo;
@@ -111,6 +113,11 @@ public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCom
             return Result.Failure(Error.Validation("Cannot update a revoked API key."));
         if (key.IsExpired)
             return Result.Failure(Error.Validation("Cannot update an expired API key."));
+
+        var expiration = TryResolveExpiration(key, request.ExpiresAt, request.ClearExpiration);
+        if (expiration.IsFailure)
+            return Result.Failure(expiration.Error);
+        var (expirationChanged, previousExpiresAt, targetExpiresAt) = expiration.Value;
 
         // Omission leaves the grant alone. Separator-only input represents an empty
         // grant, so repeating a clear must not create another history entry.
@@ -263,8 +270,13 @@ public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCom
             key.NotifyOnExpiry = request.NotifyOnExpiry.Value;
         if (request.NotifyOnUnusualActivity.HasValue)
             key.NotifyOnUnusualActivity = request.NotifyOnUnusualActivity.Value;
+        if (expirationChanged)
+            key.ExpiresAt = targetExpiresAt;
 
         await _unitOfWork.SaveChangesAsync(ct);
+
+        if (expirationChanged && _auditService is not null)
+            await LogExpirationUpdatedAsync(key.Id, previousExpiresAt, key.ExpiresAt, ct);
 
         if (ownerChanged && _auditService is not null)
         {
