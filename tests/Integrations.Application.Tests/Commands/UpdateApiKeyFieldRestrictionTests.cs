@@ -260,6 +260,24 @@ public sealed class UpdateApiKeyFieldRestrictionTests
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task RestrictedScopesRejectExplicitClearAndAllowedRenameTogether()
+    {
+        SetRestrictedFields("integrations", "Scopes");
+        var command = WithTenant(BaseCommand(name: "New Name", scopes: string.Empty));
+
+        var result = await RunThroughBehavior(command);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.FieldRestricted);
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+        _entity.Name.Should().Be(OriginalName);
+        _entity.Scopes.Should().Be(OriginalScopes);
+        _repository.ReceivedCalls().Should().BeEmpty();
+        _scopeLogRepo.ReceivedCalls().Should().BeEmpty();
+        _unitOfWork.ReceivedCalls().Should().BeEmpty();
+    }
+
     // (a) IpWhitelist restricted, real value sent -> Forbidden, entity unchanged.
     [Fact]
     public async Task Handle_IpWhitelistRestricted_RealValueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
@@ -342,6 +360,7 @@ public sealed class UpdateApiKeyFieldRestrictionTests
         var result = await RunThroughBehavior(command);
 
         result.IsSuccess.Should().BeTrue();
+        _entity.Name.Should().Be("New Name");
         _entity.Scopes.Should().Be(OriginalScopes);
         await _scopeLogRepo
             .DidNotReceive()

@@ -843,6 +843,67 @@ public sealed class ApiKeyCommandsAndQueriesTests
     }
 
     [Fact]
+    public async Task GetApiKeyByIdHidesForeignKeyAndScopeHistoryLikeAMissingKey()
+    {
+        var keyId = Guid.NewGuid();
+        var missingId = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        var change = new ApiKeyScopeChangeLog
+        {
+            Id = Guid.NewGuid(),
+            ApiKeyId = keyId,
+            TenantId = owner,
+            PreviousScopes = "apikeys.view,apikeys.create",
+            NewScopes = "apikeys.view",
+            ChangedByUserId = "owner-user",
+            ChangedByUserName = "Owner Admin",
+        };
+        var key = new ApiKey
+        {
+            Id = keyId,
+            TenantId = owner,
+            Name = "Owner Key",
+            Scopes = change.NewScopes,
+            Prefix = "owner_",
+            KeyHash = "hash",
+            ScopeChangeLogs = [change],
+        };
+        _apiKeyReadRepo
+            .GetByIdWithScopeChangesAsync(keyId, Arg.Any<CancellationToken>())
+            .Returns(key);
+        _apiKeyReadRepo
+            .GetByIdWithScopeChangesAsync(missingId, Arg.Any<CancellationToken>())
+            .Returns((ApiKey?)null);
+        var handler = new GetApiKeyByIdQueryHandler(_apiKeyReadRepo, _idEncryption);
+        var query = new GetApiKeyByIdQuery(keyId.ToString(), _issuerTenant);
+
+        var foreign = await handler.Handle(query, CancellationToken.None);
+        var missing = await handler.Handle(
+            query with
+            {
+                KeyId = missingId.ToString(),
+            },
+            CancellationToken.None
+        );
+
+        missing.IsFailure.Should().BeTrue();
+        missing.Error.Type.Should().Be(ErrorType.NotFound);
+        missing.ValueOrDefault.Should().BeNull();
+        foreign.IsFailure.Should().BeTrue();
+        foreign.Error.Should().Be(missing.Error);
+        foreign.ValueOrDefault.Should().BeNull();
+
+        var owned = await handler.Handle(query with { TenantId = owner }, CancellationToken.None);
+
+        owned.IsSuccess.Should().BeTrue();
+        owned.Value.Name.Should().Be(key.Name);
+        var entry = owned.Value.ScopeChanges.Single();
+        entry.PreviousScopes.Should().Be(change.PreviousScopes);
+        entry.NewScopes.Should().Be(change.NewScopes);
+        entry.ChangedByUserName.Should().Be(change.ChangedByUserName);
+    }
+
+    [Fact]
     public async Task Handle_GetApiKeyById_ShouldExposeComputedActiveStatus_ReflectingExpiry()
     {
         // Arrange — expired (not revoked) key: the raw Entity<TId>.IsActive column stays
