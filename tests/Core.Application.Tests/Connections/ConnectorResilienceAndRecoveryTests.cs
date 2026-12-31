@@ -1,0 +1,779 @@
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Connections;
+using Core.Application.Services.Connections;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Core.Application.Tests.Connections;
+
+public sealed class ConnectorResilienceAndRecoveryTests
+{
+    private static readonly Guid TenantA = Guid.Parse("11111111-aaaa-1111-aaaa-111111111111");
+    private static readonly Guid TenantB = Guid.Parse("22222222-bbbb-2222-bbbb-222222222222");
+    private static readonly Guid Conn1 = Guid.Parse("aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa");
+    private static readonly Guid Conn2 = Guid.Parse("bbbbbbbb-2222-2222-2222-bbbbbbbbbbbb");
+    private static readonly Guid ActorId = Guid.Parse("cccccccc-3333-3333-3333-cccccccccccc");
+    private static readonly DateTimeOffset BaseNow = new(2026, 12, 31, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task ExecuteAsyncIdempotentWriteRetriesTransientFailuresUpToUnifiedMaxAttempts()
+    {
+        var timeProvider = new MutableTimeProvider(BaseNow);
+        var delayProvider = new RecordingDelayProvider();
+        var journal = new InMemoryConnectorOperationJournal(timeProvider);
+        var sut = CreateExecutor(
+            Conn1,
+            TenantA,
+            "acct_1",
+            timeProvider,
+            journal,
+            delayProvider: delayProvider
+        );
+
+        var attempts = 0;
+        var result = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_1", "payments.charge"),
+            Snapshot(TenantA, Conn1, "acct_1"),
+            "op-charge-1",
+            "idemp-charge-1",
+            ConnectorOperationSafety.IdempotentWrite,
+            (_, attempt, _) =>
+            {
+                attempts++;
+                return Task.FromResult(
+                    attempt < 3
+                        ? new ConnectorRemoteCallResponse(
+                            ConnectorRemoteCallOutcomeKind.TransientRetryable,
+                            HttpStatusCode: 503,
+                            FailureCategory: ConnectionHealthFailureCategory.ProviderUnavailable,
+                            SanitizedDiagnosticCode: "Stripe.503"
+                        )
+                        : new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded, 200)
+                );
+            },
+            new ConnectorExecutionPolicyOptions { MaxAttempts = 3, BaseDelay = TimeSpan.FromMilliseconds(100) }
+        );
+
+        Assert.True(result.IsSucceeded);
+        Assert.Equal(3, attempts);
+        Assert.Equal(3, result.AttemptsUsed);
+        Assert.Equal(2, delayProvider.RecordedDelays.Count);
+        Assert.True(delayProvider.RecordedDelays[1] >= delayProvider.RecordedDelays[0]);
+        Assert.Equal(ConnectorOperationExecutionStatus.Succeeded, result.OperationRecord!.Status);
+        Assert.Equal("idemp-charge-1", result.OperationRecord.IdempotencyKey);
+    }
+
+    [Fact]
+    public async Task ExecuteAsyncClampsExcessiveRetryAfterHeaderToPolicyCeiling()
+    {
+        var timeProvider = new MutableTimeProvider(BaseNow);
+        var delayProvider = new RecordingDelayProvider();
+        var sut = CreateExecutor(Conn1, TenantA, "acct_1", timeProvider, delayProvider: delayProvider);
+
+        var result = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_1", "payments.charge"),
+            Snapshot(TenantA, Conn1, "acct_1"),
+            "op-rate-limited",
+            "idemp-rate-limited",
+            ConnectorOperationSafety.IdempotentWrite,
+            (_, attempt, _) =>
+                Task.FromResult(
+                    attempt == 1
+                        ? new ConnectorRemoteCallResponse(
+                            ConnectorRemoteCallOutcomeKind.TransientRetryable,
+                            HttpStatusCode: 429,
+                            RetryAfter: TimeSpan.FromHours(12),
+                            FailureCategory: ConnectionHealthFailureCategory.RateLimited
+                        )
+                        : new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded, 200)
+                ),
+            new ConnectorExecutionPolicyOptions
+            {
+                MaxAttempts = 2,
+                BaseDelay = TimeSpan.FromMilliseconds(50),
+                MaxRetryAfter = TimeSpan.FromSeconds(15),
+            }
+        );
+
+        Assert.True(result.IsSucceeded);
+        Assert.Single(delayProvider.RecordedDelays);
+        Assert.Equal(TimeSpan.FromSeconds(15), delayProvider.RecordedDelays[0]);
+    }
+
+    [Fact]
+    public async Task ExecuteAsyncUnknownEffectSensitiveWriteStopsImmediatelyAndReconcilesSamePinnedAccountEvenWhenPaused()
+    {
+        var timeProvider = new MutableTimeProvider(BaseNow);
+        var journal = new InMemoryConnectorOperationJournal(timeProvider);
+        var delayProvider = new RecordingDelayProvider();
+        var sut = CreateExecutor(
+            Conn1,
+            TenantA,
+            "acct_pinned",
+            timeProvider,
+            journal,
+            delayProvider: delayProvider
+        );
+
+        var sendCount = 0;
+        var initial = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_pinned", "payments.charge"),
+            Snapshot(TenantA, Conn1, "acct_pinned"),
+            "op-sensitive-1",
+            "idemp-sensitive-1",
+            ConnectorOperationSafety.UnknownEffectSensitiveWrite,
+            (_, _, _) =>
+            {
+                sendCount++;
+                throw new TimeoutException("Socket read timed out after sending body");
+            },
+            new ConnectorExecutionPolicyOptions { MaxAttempts = 5 }
+        );
+
+        Assert.False(initial.IsSucceeded);
+        Assert.Equal(ConnectorOperationOutcome.UnknownOutcome, initial.Outcome);
+        Assert.Equal(1, sendCount);
+        Assert.Empty(delayProvider.RecordedDelays);
+        Assert.Equal(
+            ConnectorOperationExecutionStatus.UnknownOutcomeRequiresReconciliation,
+            initial.OperationRecord!.Status
+        );
+
+        // Blind re-execution must NOT trigger a second write attempt
+        var blindRetry = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_pinned", "payments.charge"),
+            Snapshot(TenantA, Conn1, "acct_pinned"),
+            "op-sensitive-1",
+            "idemp-sensitive-1",
+            ConnectorOperationSafety.UnknownEffectSensitiveWrite,
+            (_, _, _) =>
+            {
+                sendCount++;
+                return Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded));
+            }
+        );
+
+        Assert.Equal(ConnectorOperationOutcome.UnknownOutcome, blindRetry.Outcome);
+        Assert.Equal("Connector.UnknownOutcomePendingReconciliation", blindRetry.DiagnosticCode);
+        Assert.Equal(1, sendCount);
+
+        // Reconcile against wrong account fails closed
+        var wrongSnapshot = Snapshot(TenantA, Conn1, "acct_other_merchant");
+        var wrongReconcile = await sut.ReconcileAsync(
+            new TestAdapter(),
+            TenantA,
+            ActorId,
+            "op-sensitive-1",
+            "1.0.0",
+            "payments.reconcile",
+            "payments.reconcile",
+            "corr-rec-wrong",
+            wrongSnapshot,
+            (_, _, _) => Task.FromResult(ConnectorReconciliationStatus.ConfirmedSucceeded)
+        );
+        Assert.Equal(ConnectorReconciliationStatus.FailedPermanent, wrongReconcile.Status);
+        Assert.Equal("Connector.ReconcilePinnedIdentityMismatch", wrongReconcile.DiagnosticCode);
+
+        // Reconcile against exact pinned account succeeds EVEN WHILE connection is Paused
+        var pausedPinnedSnapshot = Snapshot(
+            TenantA,
+            Conn1,
+            "acct_pinned",
+            lifecycle: ConnectionLifecycleState.Paused
+        );
+        string? observedPinnedAccount = null;
+        string? observedIdempKey = null;
+        var reconciled = await sut.ReconcileAsync(
+            new TestAdapter(),
+            TenantA,
+            ActorId,
+            "op-sensitive-1",
+            "1.0.0",
+            "payments.reconcile",
+            "payments.reconcile",
+            "corr-rec-ok",
+            pausedPinnedSnapshot,
+            (record, handle, _) =>
+            {
+                observedPinnedAccount = handle.ExternalAccountId;
+                observedIdempKey = record.IdempotencyKey;
+                return Task.FromResult(ConnectorReconciliationStatus.ConfirmedSucceeded);
+            }
+        );
+
+        Assert.Equal(ConnectorReconciliationStatus.ConfirmedSucceeded, reconciled.Status);
+        Assert.Equal("acct_pinned", observedPinnedAccount);
+        Assert.Equal("idemp-sensitive-1", observedIdempKey);
+        Assert.Equal(ConnectorOperationExecutionStatus.Succeeded, reconciled.OperationRecord!.Status);
+        Assert.Equal(1, sendCount);
+    }
+
+    [Fact]
+    public async Task ExecuteAsyncIdempotentWriteWithUncertainPostSendStopsForReconciliation()
+    {
+        var timeProvider = new MutableTimeProvider(BaseNow);
+        var journal = new InMemoryConnectorOperationJournal(timeProvider);
+        var sut = CreateExecutor(Conn1, TenantA, "acct_1", timeProvider, journal);
+
+        var attempts = 0;
+        var uncertain = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_1", "payments.charge"),
+            Snapshot(TenantA, Conn1, "acct_1"),
+            "op-uncertain-idemp",
+            "idemp-uncertain",
+            ConnectorOperationSafety.IdempotentWrite,
+            (_, _, _) =>
+            {
+                attempts++;
+                return Task.FromResult(
+                    new ConnectorRemoteCallResponse(
+                        ConnectorRemoteCallOutcomeKind.UncertainPostSendFailure,
+                        FailureCategory: ConnectionHealthFailureCategory.NetworkError
+                    )
+                );
+            },
+            new ConnectorExecutionPolicyOptions { MaxAttempts = 4 }
+        );
+
+        Assert.Equal(ConnectorOperationOutcome.UnknownOutcome, uncertain.Outcome);
+        Assert.Equal(1, attempts);
+
+        var notApplied = await sut.ReconcileAsync(
+            new TestAdapter(),
+            TenantA,
+            ActorId,
+            "op-uncertain-idemp",
+            "1.0.0",
+            "payments.reconcile",
+            "payments.reconcile",
+            "corr-rec-2",
+            Snapshot(TenantA, Conn1, "acct_1"),
+            (_, _, _) => Task.FromResult(ConnectorReconciliationStatus.ConfirmedNotApplied)
+        );
+
+        Assert.Equal(ConnectorReconciliationStatus.ConfirmedNotApplied, notApplied.Status);
+        Assert.Equal(
+            ConnectorOperationExecutionStatus.ReconciledNotApplied,
+            notApplied.OperationRecord!.Status
+        );
+    }
+
+    [Fact]
+    public async Task ExecuteAsyncIdempotentWriteWithoutIdempotencyKeyFailsClosed()
+    {
+        var sut = CreateExecutor(Conn1, TenantA, "acct_1", new MutableTimeProvider(BaseNow));
+        var called = false;
+
+        var result = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_1", "payments.charge"),
+            Snapshot(TenantA, Conn1, "acct_1"),
+            "op-no-idemp",
+            idempotencyKey: " ",
+            ConnectorOperationSafety.IdempotentWrite,
+            (_, _, _) =>
+            {
+                called = true;
+                return Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded));
+            }
+        );
+
+        Assert.False(result.IsSucceeded);
+        Assert.False(called);
+        Assert.Equal(ConnectorOperationOutcome.UnauthorizedBinding, result.Outcome);
+        Assert.Equal("Connector.IdempotencyKeyRequired", result.DiagnosticCode);
+    }
+
+    [Fact]
+    public async Task ExecuteAsyncPermanent4xxOrAuthFailureStopsImmediatelyWithZeroRetries()
+    {
+        var delayProvider = new RecordingDelayProvider();
+        var journal = new InMemoryConnectorOperationJournal();
+        var sut = CreateExecutor(Conn1, TenantA, "acct_1", new MutableTimeProvider(BaseNow), journal, delayProvider: delayProvider);
+
+        var attempts = 0;
+        var result = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_1", "payments.charge"),
+            Snapshot(TenantA, Conn1, "acct_1"),
+            "op-perm-401",
+            "idemp-401",
+            ConnectorOperationSafety.IdempotentWrite,
+            (_, _, _) =>
+            {
+                attempts++;
+                return Task.FromResult(
+                    new ConnectorRemoteCallResponse(
+                        ConnectorRemoteCallOutcomeKind.PermanentFailure,
+                        HttpStatusCode: 401,
+                        FailureCategory: ConnectionHealthFailureCategory.AuthRejected,
+                        SanitizedDiagnosticCode: "Stripe.AuthRejected"
+                    )
+                );
+            },
+            new ConnectorExecutionPolicyOptions { MaxAttempts = 5 }
+        );
+
+        Assert.False(result.IsSucceeded);
+        Assert.Equal(1, attempts);
+        Assert.Empty(delayProvider.RecordedDelays);
+        Assert.Equal(ConnectorOperationOutcome.UnauthorizedBinding, result.Outcome);
+        Assert.Equal(ConnectorOperationExecutionStatus.FailedPermanent, result.OperationRecord!.Status);
+    }
+
+    [Fact]
+    public async Task ExecuteAsyncCircuitBreakerIsolatesPerTenantConnectionAndRecoversHalfOpen()
+    {
+        var timeProvider = new MutableTimeProvider(BaseNow);
+        var breaker = new InMemoryConnectorCircuitBreakerRegistry();
+        var journal = new InMemoryConnectorOperationJournal(timeProvider);
+        var sut = CreateMultiConnectionExecutor(
+            [
+                Binding(Conn1, TenantA, "acct_a1"),
+                Binding(Conn2, TenantA, "acct_a2"),
+                Binding(Conn1, TenantB, "acct_b1"),
+            ],
+            timeProvider,
+            journal,
+            breaker
+        );
+        var policy = new ConnectorExecutionPolicyOptions
+        {
+            MaxAttempts = 1,
+            CircuitFailureThreshold = 2,
+            CircuitOpenDuration = TimeSpan.FromSeconds(30),
+        };
+
+        // Two consecutive transient failures trip ONLY (TenantA, Conn1)
+        await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_a1", "payments.read"),
+            Snapshot(TenantA, Conn1, "acct_a1"),
+            "op-cb-1",
+            null,
+            ConnectorOperationSafety.SafeRead,
+            (_, _, _) => Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.TransientRetryable, 503)),
+            policy
+        );
+        var trip = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_a1", "payments.read"),
+            Snapshot(TenantA, Conn1, "acct_a1"),
+            "op-cb-2",
+            null,
+            ConnectorOperationSafety.SafeRead,
+            (_, _, _) => Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.TransientRetryable, 503)),
+            policy
+        );
+        Assert.True(trip.CircuitBreakerTripped);
+
+        // Next call on (TenantA, Conn1) fails fast before hitting remote call
+        var blockedCalls = 0;
+        var fastFail = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_a1", "payments.read"),
+            Snapshot(TenantA, Conn1, "acct_a1"),
+            "op-cb-3",
+            null,
+            ConnectorOperationSafety.SafeRead,
+            (_, _, _) =>
+            {
+                blockedCalls++;
+                return Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded));
+            },
+            policy
+        );
+        Assert.Equal(0, blockedCalls);
+        Assert.True(fastFail.CircuitBreakerTripped);
+        Assert.Equal("Connector.CircuitBreakerOpen", fastFail.DiagnosticCode);
+
+        // Sibling (TenantA, Conn2) and (TenantB, Conn1) stay open for business
+        var siblingResult = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn2, "acct_a2", "payments.read"),
+            Snapshot(TenantA, Conn2, "acct_a2"),
+            "op-cb-sibling",
+            null,
+            ConnectorOperationSafety.SafeRead,
+            (_, _, _) => Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded)),
+            policy
+        );
+        var crossTenantResult = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantB, Conn1, "acct_b1", "payments.read"),
+            Snapshot(TenantB, Conn1, "acct_b1"),
+            "op-cb-tenantb",
+            null,
+            ConnectorOperationSafety.SafeRead,
+            (_, _, _) => Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded)),
+            policy
+        );
+        Assert.True(siblingResult.IsSucceeded);
+        Assert.True(crossTenantResult.IsSucceeded);
+
+        // Advance past cooldown -> half-open probe succeeds and closes circuit
+        timeProvider.Advance(TimeSpan.FromSeconds(31));
+        var recovered = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_a1", "payments.read"),
+            Snapshot(TenantA, Conn1, "acct_a1"),
+            "op-cb-4",
+            null,
+            ConnectorOperationSafety.SafeRead,
+            (_, _, _) => Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded)),
+            policy
+        );
+        Assert.True(recovered.IsSucceeded);
+    }
+
+    [Fact]
+    public async Task ExecuteAsyncPersistsIntentBeforeRemoteCallAndRedactsSecretDiagnostics()
+    {
+        var timeProvider = new MutableTimeProvider(BaseNow);
+        var journal = new InMemoryConnectorOperationJournal(timeProvider);
+        var sut = CreateExecutor(Conn1, TenantA, "acct_1", timeProvider, journal);
+
+        ConnectorOperationRecord? preCallObserved = null;
+        var result = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_1", "payments.charge"),
+            Snapshot(TenantA, Conn1, "acct_1"),
+            "op-intent-check",
+            "idemp-intent-check",
+            ConnectorOperationSafety.IdempotentWrite,
+            async (_, _, ct) =>
+            {
+                preCallObserved = await journal.GetAsync(TenantA, "op-intent-check", ct);
+                return new ConnectorRemoteCallResponse(
+                    ConnectorRemoteCallOutcomeKind.PermanentFailure,
+                    HttpStatusCode: 400,
+                    SanitizedDiagnosticCode: "Bearer sk_live_12345?token=abc"
+                );
+            }
+        );
+
+        Assert.NotNull(preCallObserved);
+        Assert.Equal(ConnectorOperationExecutionStatus.PendingIntent, preCallObserved.Status);
+        Assert.Equal(0, preCallObserved.AttemptCount);
+        Assert.Equal(Conn1, preCallObserved.ConnectionId);
+        Assert.Equal("acct_1", preCallObserved.ExternalAccountId);
+
+        Assert.Equal("Connector.RedactedDiagnosticCode", result.DiagnosticCode);
+        Assert.Equal("Connector.RedactedDiagnosticCode", result.OperationRecord!.SanitizedDiagnosticCode);
+        Assert.DoesNotContain("sk_live_", result.OperationRecord.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExecuteAsyncPausedOrReauthRequiredBlocksNewOutboundBeforeGateOrRemoteCall()
+    {
+        var sut = CreateExecutor(Conn1, TenantA, "acct_1", new MutableTimeProvider(BaseNow));
+        var called = false;
+
+        var pausedResult = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_1", "payments.charge"),
+            Snapshot(TenantA, Conn1, "acct_1", lifecycle: ConnectionLifecycleState.Paused),
+            "op-paused",
+            "idemp-paused",
+            ConnectorOperationSafety.IdempotentWrite,
+            (_, _, _) =>
+            {
+                called = true;
+                return Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded));
+            }
+        );
+
+        var reauthResult = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_1", "payments.charge"),
+            Snapshot(TenantA, Conn1, "acct_1", auth: ConnectionAuthState.ReauthRequired),
+            "op-reauth",
+            "idemp-reauth",
+            ConnectorOperationSafety.IdempotentWrite,
+            (_, _, _) =>
+            {
+                called = true;
+                return Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded));
+            }
+        );
+
+        Assert.False(called);
+        Assert.Equal(ConnectorOperationOutcome.UnauthorizedBinding, pausedResult.Outcome);
+        Assert.Equal("Connector.ConnectionPaused", pausedResult.DiagnosticCode);
+        Assert.Equal(ConnectorOperationOutcome.UnauthorizedBinding, reauthResult.Outcome);
+        Assert.Equal("Connector.ReauthRequired", reauthResult.DiagnosticCode);
+    }
+
+    [Fact]
+    public void AddCoreApplicationResolvesAllConnectionLifecycleContractsWithValidation()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddCoreApplication();
+
+        using var provider = services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = false }
+        );
+        using var scope = provider.CreateScope();
+        var sp = scope.ServiceProvider;
+
+        Assert.NotNull(sp.GetRequiredService<IOperationConnectionPinStore>());
+        Assert.NotNull(sp.GetRequiredService<IConnectionQuarantineStore>());
+        Assert.IsType<FailClosedConnectionBindingCatalog>(
+            sp.GetRequiredService<IConnectionBindingCatalog>()
+        );
+        Assert.NotNull(sp.GetRequiredService<IDeterministicConnectionResolver>());
+        Assert.NotNull(sp.GetRequiredService<IConnectionLifecycleCoordinator>());
+        Assert.NotNull(sp.GetRequiredService<IConnectorEgressPolicy>());
+        Assert.NotNull(sp.GetRequiredService<IConnectorOperationJournal>());
+        Assert.NotNull(sp.GetRequiredService<IConnectorCircuitBreakerRegistry>());
+        Assert.NotNull(sp.GetRequiredService<IConnectorDelayProvider>());
+        Assert.NotNull(sp.GetRequiredService<IConnectorResilientExecutor>());
+    }
+
+    private static ConnectorResilientExecutor CreateExecutor(
+        Guid connectionId,
+        Guid tenantId,
+        string externalAccountId,
+        MutableTimeProvider timeProvider,
+        IConnectorOperationJournal? journal = null,
+        IConnectorCircuitBreakerRegistry? breaker = null,
+        IConnectorDelayProvider? delayProvider = null
+    ) =>
+        CreateMultiConnectionExecutor(
+            [Binding(connectionId, tenantId, externalAccountId)],
+            timeProvider,
+            journal,
+            breaker,
+            delayProvider
+        );
+
+    private static ConnectorResilientExecutor CreateMultiConnectionExecutor(
+        IReadOnlyList<ConnectionBindingDescriptor> bindings,
+        MutableTimeProvider timeProvider,
+        IConnectorOperationJournal? journal = null,
+        IConnectorCircuitBreakerRegistry? breaker = null,
+        IConnectorDelayProvider? delayProvider = null
+    )
+    {
+        var resolver = new StubBindingResolver(bindings);
+        var vault = new StubCredentialVault(bindings, timeProvider);
+        var gate = new ConnectorPreCallGate(
+            resolver,
+            vault,
+            new ConnectorRefreshCoordinator(),
+            new StubDateTimeProvider(timeProvider),
+            NullLogger<ConnectorPreCallGate>.Instance
+        );
+
+        return new ConnectorResilientExecutor(
+            gate,
+            new ConnectionLifecycleCoordinator(timeProvider),
+            journal ?? new InMemoryConnectorOperationJournal(timeProvider),
+            breaker ?? new InMemoryConnectorCircuitBreakerRegistry(),
+            delayProvider ?? new RecordingDelayProvider(),
+            NullLogger<ConnectorResilientExecutor>.Instance,
+            timeProvider,
+            jitterSampler: () => 0.0
+        );
+    }
+
+    private static ConnectionBindingDescriptor Binding(
+        Guid connectionId,
+        Guid tenantId,
+        string externalAccountId
+    ) =>
+        new(
+            connectionId,
+            tenantId,
+            "stripe",
+            externalAccountId,
+            "Tenant",
+            IsActive: true,
+            IsVerified: true,
+            AllowsUse: true,
+            AllowsAdministration: false,
+            AllowedPurposes: new HashSet<string>(
+                ["payments.charge", "payments.read", "payments.reconcile"],
+                StringComparer.OrdinalIgnoreCase
+            ),
+            ObservedAtUtc: BaseNow
+        );
+
+    private static ConnectorOperationContext Context(
+        Guid tenantId,
+        Guid connectionId,
+        string externalAccountId,
+        string purpose
+    ) =>
+        new(
+            tenantId,
+            connectionId,
+            "stripe",
+            externalAccountId,
+            "1.0.0",
+            purpose,
+            purpose,
+            ActorId,
+            "corr-1",
+            externalAccountId
+        );
+
+    private static ConnectionStateSnapshot Snapshot(
+        Guid tenantId,
+        Guid connectionId,
+        string externalAccountId,
+        ConnectionLifecycleState lifecycle = ConnectionLifecycleState.Active,
+        ConnectionAuthState auth = ConnectionAuthState.Authorized
+    ) =>
+        new(
+            connectionId,
+            tenantId,
+            "stripe",
+            externalAccountId,
+            lifecycle,
+            auth,
+            new ConnectionHealthObservation(ConnectionHealthStatus.Healthy, BaseNow, TimeSpan.FromMinutes(5)),
+            BaseNow
+        );
+
+    private sealed class TestAdapter : IConnectorAdapter
+    {
+        public string ProviderKey => "stripe";
+        public string ContractVersion => "1.0.0";
+        public IReadOnlySet<string> SupportedCapabilities { get; } =
+            new HashSet<string>(
+                ["payments.charge", "payments.read", "payments.reconcile"],
+                StringComparer.OrdinalIgnoreCase
+            );
+
+        public bool Supports(string capability) => SupportedCapabilities.Contains(capability);
+    }
+
+    private sealed class StubBindingResolver(IReadOnlyList<ConnectionBindingDescriptor> bindings)
+        : IConnectionBindingResolver
+    {
+        public Task<ConnectionBindingResolution> ResolveUseBindingAsync(
+            Guid tenantId,
+            string providerKey,
+            Guid? explicitConnectionId,
+            string externalAccountId,
+            string purpose,
+            Guid actorPrincipalId,
+            CancellationToken ct = default
+        )
+        {
+            var match = bindings.FirstOrDefault(b =>
+                b.TenantId == tenantId
+                && string.Equals(b.ProviderKey, providerKey, StringComparison.OrdinalIgnoreCase)
+                && (explicitConnectionId is null || b.ConnectionId == explicitConnectionId.Value)
+                && (
+                    string.IsNullOrWhiteSpace(externalAccountId)
+                    || string.Equals(b.ExternalAccountId, externalAccountId, StringComparison.OrdinalIgnoreCase)
+                )
+            );
+            return Task.FromResult(
+                match is null
+                    ? new ConnectionBindingResolution(ConnectionBindingResolutionStatus.NotFound)
+                    : new ConnectionBindingResolution(ConnectionBindingResolutionStatus.Resolved, match)
+            );
+        }
+    }
+
+    private sealed class StubCredentialVault(
+        IReadOnlyList<ConnectionBindingDescriptor> bindings,
+        MutableTimeProvider timeProvider
+    ) : IConnectorCredentialVault
+    {
+        public Task<ConnectorCredentialAcquireResult> AcquireUseOnlyHandleAsync(
+            ConnectorOperationContext context,
+            CancellationToken ct = default
+        )
+        {
+            var binding = bindings.FirstOrDefault(b =>
+                b.TenantId == context.TenantId && b.ConnectionId == context.ConnectionId
+            );
+            if (binding is null)
+            {
+                return Task.FromResult(
+                    new ConnectorCredentialAcquireResult(ConnectorCredentialAcquireStatus.NotFound)
+                );
+            }
+
+            return Task.FromResult(
+                new ConnectorCredentialAcquireResult(
+                    ConnectorCredentialAcquireStatus.Acquired,
+                    new StubVaultHandle(
+                        binding.ConnectionId,
+                        binding.TenantId,
+                        binding.ProviderKey,
+                        context.ContractVersion,
+                        binding.ExternalAccountId,
+                        timeProvider.GetUtcNow().AddHours(1),
+                        binding.AllowedPurposes
+                    )
+                )
+            );
+        }
+
+        public Task<ConnectorCredentialAcquireResult> RefreshUseOnlyHandleAsync(
+            ConnectorOperationContext context,
+            IConnectorCredentialVaultHandle staleHandle,
+            CancellationToken ct = default
+        ) => AcquireUseOnlyHandleAsync(context, ct);
+    }
+
+    private sealed class StubVaultHandle(
+        Guid connectionId,
+        Guid tenantId,
+        string providerKey,
+        string contractVersion,
+        string externalAccountId,
+        DateTimeOffset expiresAtUtc,
+        IReadOnlySet<string> allowedPurposes
+    ) : IConnectorCredentialVaultHandle
+    {
+        public Guid ConnectionId => connectionId;
+        public Guid TenantId => tenantId;
+        public string ProviderKey => providerKey;
+        public string ContractVersion => contractVersion;
+        public string ExternalAccountId => externalAccountId;
+        public DateTimeOffset? ExpiresAtUtc => expiresAtUtc;
+        public bool IsUseOnly => true;
+        public IReadOnlySet<string> AllowedCapabilities => allowedPurposes;
+        public IReadOnlySet<string> AllowedPurposes => allowedPurposes;
+
+        public bool IsExpiredAt(DateTimeOffset utcNow) => utcNow >= expiresAtUtc;
+    }
+
+    private sealed class RecordingDelayProvider : IConnectorDelayProvider
+    {
+        public List<TimeSpan> RecordedDelays { get; } = [];
+
+        public Task DelayAsync(TimeSpan delay, CancellationToken ct = default)
+        {
+            RecordedDelays.Add(delay);
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class MutableTimeProvider(DateTimeOffset initialUtcNow) : TimeProvider
+    {
+        private DateTimeOffset _utcNow = initialUtcNow;
+
+        public void Advance(TimeSpan delta) => _utcNow = _utcNow.Add(delta);
+
+        public override DateTimeOffset GetUtcNow() => _utcNow;
+    }
+
+    private sealed class StubDateTimeProvider(MutableTimeProvider inner) : IDateTimeProvider
+    {
+        public DateTime UtcNow => inner.GetUtcNow().UtcDateTime;
+        public DateTime Now => UtcNow;
+    }
+}
