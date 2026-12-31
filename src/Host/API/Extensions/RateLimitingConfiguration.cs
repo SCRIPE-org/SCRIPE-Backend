@@ -2,6 +2,8 @@ using System.Net;
 using System.Threading.RateLimiting;
 using API.Middleware;
 using API.Security;
+using Core.Application.Abstractions;
+using Core.Infrastructure.Services;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -47,6 +49,18 @@ public static partial class RateLimitingConfiguration
                     settings.FailClosedWhenStoreUnavailable,
                     cacheSettings?.Value?.InstanceName ?? "app:"
                 );
+            }
+
+            var env = sp.GetService<IHostEnvironment>();
+            if (env?.IsProduction() == true && settings.FailClosedWhenStoreUnavailable)
+            {
+                var logger = loggerFactory.CreateLogger(
+                    typeof(RateLimitingConfiguration).FullName!
+                );
+                logger.LogError(
+                    "RateLimiting: IConnectionMultiplexer is not registered in Production with FailClosedWhenStoreUnavailable=true; registering FailClosedApiKeyCounterStore."
+                );
+                return new FailClosedApiKeyCounterStore();
             }
 
             return new InMemoryApiKeyCounterStore(timeProvider);

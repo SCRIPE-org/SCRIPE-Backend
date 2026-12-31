@@ -1,4 +1,3 @@
-using System.Globalization;
 using Core.Application.Abstractions;
 using Core.Application.RowLevelSecurity;
 using Core.Domain.RowLevelSecurity;
@@ -18,7 +17,7 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 [JobOwnership("Integrations")]
 public class ApiKeyStatsAggregatorJob(
     IntegrationsDbContext db,
-    ICacheService cache,
+    IApiKeyCounterStore counterStore,
     ILogger<ApiKeyStatsAggregatorJob> logger,
     IRlsElevationScope? rlsElevation = null
 ) : IAutoRegisteredJob
@@ -56,19 +55,23 @@ public class ApiKeyStatsAggregatorJob(
                 var id = keyRef.Id;
                 var now = DateTime.UtcNow;
 
-                // Read Redis counters
+                // Read counters from the single authoritative IApiKeyCounterStore (never IDistributedCache).
                 var totalHitsKey = $"hits:apikey:{id}:total";
                 var successHitsKey = $"hits:apikey:{id}:success";
                 var failureHitsKey = $"hits:apikey:{id}:failure";
 
-                // cache.GetAsync accepts `where T : class`. Since long is not a class, we fetch as string and parse.
-                var totalHitsStr = await cache.GetAsync<string>(totalHitsKey, ct);
-                var successHitsStr = await cache.GetAsync<string>(successHitsKey, ct);
-                var failureHitsStr = await cache.GetAsync<string>(failureHitsKey, ct);
-
-                var totalHits = ParseCounter(totalHitsStr, keyRef.TotalHits);
-                var successHits = ParseCounter(successHitsStr, keyRef.TotalSuccessHits);
-                var failureHits = ParseCounter(failureHitsStr, keyRef.TotalFailureHits);
+                var totalHits =
+                    await counterStore.GetAsync(totalHitsKey, ct) is long th && th >= 0
+                        ? th
+                        : keyRef.TotalHits;
+                var successHits =
+                    await counterStore.GetAsync(successHitsKey, ct) is long sh && sh >= 0
+                        ? sh
+                        : keyRef.TotalSuccessHits;
+                var failureHits =
+                    await counterStore.GetAsync(failureHitsKey, ct) is long fh && fh >= 0
+                        ? fh
+                        : keyRef.TotalFailureHits;
 
                 if (totalHits == 0)
                     continue;
@@ -156,10 +159,4 @@ public class ApiKeyStatsAggregatorJob(
             }
         }
     }
-
-    private static long ParseCounter(string? value, long fallback) =>
-        long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
-        && parsed >= 0
-            ? parsed
-            : fallback;
 }

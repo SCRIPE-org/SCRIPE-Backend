@@ -1,4 +1,3 @@
-using System.Globalization;
 using Core.Application.Abstractions;
 using Core.Application.RowLevelSecurity;
 using Core.Domain.RowLevelSecurity;
@@ -21,8 +20,10 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 public class ApiKeyQuotaAlertJob(
     IntegrationsDbContext db,
     ICacheService cache,
+    IApiKeyCounterStore counterStore,
     ILogger<ApiKeyQuotaAlertJob> logger,
-    IRlsElevationScope? rlsElevation = null
+    IRlsElevationScope? rlsElevation = null,
+    TimeProvider? clock = null
 ) : IAutoRegisteredJob
 {
     public string JobId => "integrations-quota-alert";
@@ -40,7 +41,7 @@ public class ApiKeyQuotaAlertJob(
                 "ApiKeyQuotaAlertJob cross-tenant API key quota alerts",
                 logger
             );
-        var now = DateTime.UtcNow;
+        var now = (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
 
         // IgnoreQueryFilters: this job runs with no HttpContext. Once IntegrationsDbContext
         // applies the tenant global filter, this would otherwise only match TenantId == null
@@ -70,29 +71,11 @@ public class ApiKeyQuotaAlertJob(
                 var window = ApiKeyQuotaWindow.Resolve(now, key.QuotaResetDay);
                 var monthKey = window.CacheKey(key.Id);
 
-                var cachedLong = await cache.GetLongAsync(monthKey, ct);
-                long currentHits;
-                if (cachedLong is >= 0)
-                {
-                    currentHits = cachedLong.Value;
-                }
-                else
-                {
-                    var currentHitsStr = await cache.GetAsync<string>(monthKey, ct);
-                    if (
-                        long.TryParse(
-                            currentHitsStr,
-                            NumberStyles.Integer,
-                            CultureInfo.InvariantCulture,
-                            out var parsed
-                        ) && parsed >= 0
-                    )
-                    {
-                        currentHits = parsed;
-                    }
-                    else
-                    {
-                        currentHits = await db.Set<ApiKeyUsageLog>()
+                var cachedHits = await counterStore.GetAsync(monthKey, ct);
+                long currentHits =
+                    cachedHits is >= 0
+                        ? cachedHits.Value
+                        : await db.Set<ApiKeyUsageLog>()
                             .IgnoreQueryFilters()
                             .AsNoTracking()
                             .Where(l =>
@@ -103,8 +86,6 @@ public class ApiKeyQuotaAlertJob(
                                 && l.StatusCode != 429
                             )
                             .CountAsync(ct);
-                    }
-                }
 
                 var usedPercent = (double)currentHits / key.MonthlyQuota.Value * 100;
 

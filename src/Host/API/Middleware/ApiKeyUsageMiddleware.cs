@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Claims;
-using API.Security;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.RowLevelSecurity;

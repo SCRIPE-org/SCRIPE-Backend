@@ -1,4 +1,3 @@
-using System.Globalization;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -27,27 +26,23 @@ public sealed class GetApiKeyStatsQueryHandler
     : IRequestHandler<GetApiKeyStatsQuery, Result<ApiKeyStatsResponse>>
 {
     private readonly IApiKeyReadRepository _repository;
-    private readonly ICacheService _cache;
+    private readonly IApiKeyCounterStore _counterStore;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly TimeProvider _clock;
     private const int PlatformDefaultRateLimit = 100;
 
     public GetApiKeyStatsQueryHandler(
         IApiKeyReadRepository repository,
-        ICacheService cache,
-        IIdEncryptionService idEncryption
+        IApiKeyCounterStore counterStore,
+        IIdEncryptionService idEncryption,
+        TimeProvider? clock = null
     )
     {
         _repository = repository;
-        _cache = cache;
+        _counterStore = counterStore;
         _idEncryption = idEncryption;
+        _clock = clock ?? TimeProvider.System;
     }
-
-    // Invalid cache entries use the same fallback as a miss. A real zero is authoritative.
-    private static long? ParseCounter(string? value) =>
-        long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var count)
-        && count >= 0
-            ? count
-            : null;
 
     public async Task<Result<ApiKeyStatsResponse>> Handle(
         GetApiKeyStatsQuery request,
@@ -64,49 +59,43 @@ public sealed class GetApiKeyStatsQueryHandler
         if (key == null || key.TenantId != request.TenantId)
             return Result.Failure<ApiKeyStatsResponse>(Error.NotFound("API key not found."));
 
-        // Read each counter independently after checking tenant ownership.
-        var now = DateTime.UtcNow;
+        // Read each counter from the single authoritative IApiKeyCounterStore (never IDistributedCache).
+        var now = _clock.GetUtcNow().UtcDateTime;
         var window = Integrations.Domain.Services.ApiKeyQuotaWindow.Resolve(now, key.QuotaResetDay);
         var monthKey = window.CacheKey(keyId);
         var minuteKey = $"ratelimit:apikey:{keyId}:{now:yyyyMMddHHmm}";
 
-        var cachedMonthLong = await _cache.GetLongAsync(monthKey, ct);
-        long currentMonthHits;
-        if (cachedMonthLong is >= 0)
-        {
-            currentMonthHits = cachedMonthLong.Value;
-        }
-        else if (ParseCounter(await _cache.GetAsync<string>(monthKey, ct)) is long cachedMonthHits)
-        {
-            currentMonthHits = cachedMonthHits;
-        }
-        else
-        {
-            currentMonthHits = await _repository.CountNonBlockedUsageInRangeAsync(
-                keyId,
-                window.CycleStartUtc,
-                window.CycleEndUtc,
-                ct
-            );
-        }
+        var currentMonthHits =
+            await _counterStore.GetAsync(monthKey, ct) is long cachedMonthHits && cachedMonthHits >= 0
+                ? cachedMonthHits
+                : await _repository.CountNonBlockedUsageInRangeAsync(
+                    keyId,
+                    window.CycleStartUtc,
+                    window.CycleEndUtc,
+                    ct
+                );
 
         var currentMinuteHits =
-            await _cache.GetLongAsync(minuteKey, ct) is long minuteLong && minuteLong >= 0
+            await _counterStore.GetAsync(minuteKey, ct) is long minuteLong && minuteLong >= 0
                 ? minuteLong
-                : ParseCounter(await _cache.GetAsync<string>(minuteKey, ct)) ?? 0L;
+                : 0L;
 
-        var totalHitsKey = $"hits:apikey:{keyId}:total";
-        var successHitsKey = $"hits:apikey:{keyId}:success";
-        var failureHitsKey = $"hits:apikey:{keyId}:failure";
-
-        var totalHits = ParseCounter(await _cache.GetAsync<string>(totalHitsKey, ct)) ?? key.TotalHits;
+        var totalHits =
+            await _counterStore.GetAsync($"hits:apikey:{keyId}:total", ct) is long th && th >= 0
+                ? th
+                : key.TotalHits;
         var successHits =
-            ParseCounter(await _cache.GetAsync<string>(successHitsKey, ct)) ?? key.TotalSuccessHits;
+            await _counterStore.GetAsync($"hits:apikey:{keyId}:success", ct) is long sh && sh >= 0
+                ? sh
+                : key.TotalSuccessHits;
         var failureHits =
-            ParseCounter(await _cache.GetAsync<string>(failureHitsKey, ct)) ?? key.TotalFailureHits;
+            await _counterStore.GetAsync($"hits:apikey:{keyId}:failure", ct) is long fh && fh >= 0
+                ? fh
+                : key.TotalFailureHits;
         var blockedHits =
-            ParseCounter(await _cache.GetAsync<string>($"hits:apikey:{keyId}:blocked", ct))
-            ?? await _repository.CountBlockedUsageAsync(keyId, ct);
+            await _counterStore.GetAsync($"hits:apikey:{keyId}:blocked", ct) is long bh && bh >= 0
+                ? bh
+                : await _repository.CountBlockedUsageAsync(keyId, ct);
 
         var effectiveRateLimit = key.RateLimitPerMinute ?? PlatformDefaultRateLimit;
         var successRate = totalHits > 0 ? (double)successHits / totalHits * 100 : 0;

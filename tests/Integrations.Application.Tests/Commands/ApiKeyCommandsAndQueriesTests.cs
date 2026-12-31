@@ -26,7 +26,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
     >();
     private readonly IIntegrationsUnitOfWork _unitOfWork =
         Substitute.For<IIntegrationsUnitOfWork>();
-    private readonly ICacheService _cache = Substitute.For<ICacheService>();
+    private readonly IApiKeyCounterStore _counterStore = Substitute.For<IApiKeyCounterStore>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly Guid _issuerTenant = Guid.NewGuid();
     private readonly IFeatureChecker _featureChecker =
@@ -626,22 +626,21 @@ public sealed class ApiKeyCommandsAndQueriesTests
         _apiKeyReadRepo
             .GetByIdWithDailyStatsAsync(keyId, Arg.Any<CancellationToken>())
             .Returns(existingKey);
-        // NSubstitute defaults unconfigured Task<string> calls to "", not null — stub every key to null
-        // first so hits:*:total/success/failure/blocked miss cache and fall back to the DB-persisted
-        // ApiKey counters (TotalHits=100, etc.), then override just the quota/rate-limit keys.
-        _cache
-            .GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns((string?)null);
-        _cache
-            .GetAsync<string>(
+        // NSubstitute defaults unconfigured Task<long?> calls to null — stub quota/rate-limit keys
+        // while leaving hits:*:total/success/failure/blocked missing so they fall back to DB counts.
+        _counterStore
+            .GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns((long?)null);
+        _counterStore
+            .GetAsync(
                 Arg.Is<string>(k =>
                     k.StartsWith("quota:apikey:") || k.StartsWith("ratelimit:apikey:")
                 ),
                 Arg.Any<CancellationToken>()
             )
-            .Returns("1500");
+            .Returns(1500L);
 
-        var handler = new GetApiKeyStatsQueryHandler(_apiKeyReadRepo, _cache, _idEncryption);
+        var handler = new GetApiKeyStatsQueryHandler(_apiKeyReadRepo, _counterStore, _idEncryption);
         var query = new GetApiKeyStatsQuery(keyId.ToString(), tenantId);
 
         // Act
@@ -656,18 +655,18 @@ public sealed class ApiKeyCommandsAndQueriesTests
         result.Value.CurrentMinuteHits.Should().Be(1500);
     }
 
-    public static TheoryData<string, string> InvalidUsageCounters()
+    public static TheoryData<string, long?> InvalidUsageCounters()
     {
-        var cases = new TheoryData<string, string>();
+        var cases = new TheoryData<string, long?>();
         foreach (var counter in new[] { "month", "minute", "total", "success", "failure", "blocked" })
-        foreach (var invalid in new[] { "", "invalid", "9223372036854775808", "-1" })
+        foreach (var invalid in new long?[] { null, -1L })
             cases.Add(counter, invalid);
         return cases;
     }
 
     [Theory]
     [MemberData(nameof(InvalidUsageCounters))]
-    public async Task GetApiKeyStatsQueryRecoversOnlyTheInvalidCounter(string counter, string invalid)
+    public async Task GetApiKeyStatsQueryRecoversOnlyTheInvalidCounter(string counter, long? invalid)
     {
         var key = new ApiKey
         {
@@ -690,18 +689,18 @@ public sealed class ApiKeyCommandsAndQueriesTests
             )
             .Returns(25L);
         _apiKeyReadRepo.CountBlockedUsageAsync(key.Id).Returns(6L);
-        var cached = new Dictionary<string, string>
+        var cached = new Dictionary<string, long?>
         {
-            ["month"] = "50",
-            ["minute"] = "5",
-            ["total"] = "200",
-            ["success"] = "100",
-            ["failure"] = "100",
-            ["blocked"] = "12",
+            ["month"] = 50L,
+            ["minute"] = 5L,
+            ["total"] = 200L,
+            ["success"] = 100L,
+            ["failure"] = 100L,
+            ["blocked"] = 12L,
         };
         cached[counter] = invalid;
-        _cache
-            .GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _counterStore
+            .GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 var name = call.Arg<string>();
@@ -711,7 +710,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
                     return cached["minute"];
                 return cached[name.Split(':')[^1]];
             });
-        var handler = new GetApiKeyStatsQueryHandler(_apiKeyReadRepo, _cache, _idEncryption);
+        var handler = new GetApiKeyStatsQueryHandler(_apiKeyReadRepo, _counterStore, _idEncryption);
         var query = new GetApiKeyStatsQuery(key.Id.ToString(), key.TenantId);
 
         var before = DateTime.UtcNow;
@@ -760,8 +759,8 @@ public sealed class ApiKeyCommandsAndQueriesTests
             TotalFailureHits = 20,
         };
         _apiKeyReadRepo.GetByIdWithDailyStatsAsync(key.Id).Returns(key);
-        _cache.GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns("0");
-        var handler = new GetApiKeyStatsQueryHandler(_apiKeyReadRepo, _cache, _idEncryption);
+        _counterStore.GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(0L);
+        var handler = new GetApiKeyStatsQueryHandler(_apiKeyReadRepo, _counterStore, _idEncryption);
         var query = new GetApiKeyStatsQuery(
             key.Id.ToString(),
             foreignTenant ? Guid.NewGuid() : key.TenantId
@@ -777,7 +776,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
         {
             result.IsFailure.Should().BeTrue();
             result.Error.Type.Should().Be(ErrorType.NotFound);
-            _cache.ReceivedCalls().Should().BeEmpty();
+            _counterStore.ReceivedCalls().Should().BeEmpty();
             return;
         }
         result.IsSuccess.Should().BeTrue();

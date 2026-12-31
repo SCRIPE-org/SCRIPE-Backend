@@ -18,7 +18,7 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 [JobOwnership("Integrations")]
 public class ApiKeyQuotaResetJob(
     IntegrationsDbContext db,
-    ICacheService cache,
+    IApiKeyCounterStore counterStore,
     ILogger<ApiKeyQuotaResetJob> logger,
     IRlsElevationScope? rlsElevation = null,
     TimeProvider? clock = null
@@ -51,7 +51,11 @@ public class ApiKeyQuotaResetJob(
                 !k.IsDeleted
                 && k.RevokedAt == null
                 && k.MonthlyQuota != null
-                && k.QuotaResetDay == today
+                && (
+                    k.QuotaResetDay == today
+                    || (today == 1 && k.QuotaResetDay < 1)
+                    || (today == 28 && k.QuotaResetDay > 28)
+                )
             )
             .AsNoTracking()
             .Select(k => new { k.Id, k.QuotaResetDay })
@@ -61,7 +65,7 @@ public class ApiKeyQuotaResetJob(
         {
             // Clear only the superseded cycle key. The active cycle uses a distinct CycleStartUtc bucket.
             var window = ApiKeyQuotaWindow.Resolve(now, key.QuotaResetDay);
-            await cache.RemoveAsync(window.PreviousCycleCacheKey(key.Id), ct);
+            await counterStore.RemoveAsync(window.PreviousCycleCacheKey(key.Id), ct);
         }
 
         logger.LogInformation(

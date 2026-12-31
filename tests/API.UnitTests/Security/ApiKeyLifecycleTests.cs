@@ -64,7 +64,7 @@ public sealed class ApiKeyLifecycleTests
             configure: s =>
             {
                 s.AddSingleton(clock);
-                s.AddSingleton<API.Security.IApiKeyCounterStore>(counterStore);
+                s.AddSingleton<IApiKeyCounterStore>(counterStore);
             }
         );
         var credential = await CreateRestrictedKeyAsync(services, tenantId);
@@ -171,7 +171,7 @@ public sealed class ApiKeyLifecycleTests
     private sealed class SeededApiKeyCounterStore(
         TimeProvider clock,
         long defaultFixedWindowStart = 0
-    ) : API.Security.IApiKeyCounterStore
+    ) : IApiKeyCounterStore
     {
         private readonly Dictionary<string, long> _values = new(StringComparer.Ordinal);
         private readonly Lock _gate = new();
@@ -246,6 +246,21 @@ public sealed class ApiKeyLifecycleTests
             TimeSpan? ttl = null,
             CancellationToken ct = default
         ) => IncrementMonthlyQuotaAsync(key, ttl ?? TimeSpan.FromDays(30), baselineFactory, ct);
+
+        public Task<long?> GetAsync(string key, CancellationToken ct = default)
+        {
+            lock (_gate)
+                return Task.FromResult(
+                    _values.TryGetValue(key, out var val) && val >= 0 ? (long?)val : null
+                );
+        }
+
+        public Task RemoveAsync(string key, CancellationToken ct = default)
+        {
+            lock (_gate)
+                _values.Remove(key);
+            return Task.CompletedTask;
+        }
     }
 
     [Theory]
@@ -1121,7 +1136,7 @@ public sealed class ApiKeyLifecycleTests
         Guid tenantId,
         Guid creatorId,
         HttpClient client,
-        API.Security.IApiKeyCounterStore? counterStore = null
+        IApiKeyCounterStore? counterStore = null
     ) =>
         BuildProvider(
             tenantId,
@@ -1423,8 +1438,8 @@ public sealed class ApiKeyLifecycleTests
                 )
             );
         services.AddSingleton(defaultAuthority);
-        services.AddSingleton<API.Security.IApiKeyCounterStore>(sp =>
-            new API.Security.InMemoryApiKeyCounterStore(sp.GetService<TimeProvider>())
+        services.AddSingleton<IApiKeyCounterStore>(sp =>
+            new InMemoryApiKeyCounterStore(sp.GetService<TimeProvider>())
         );
         configure?.Invoke(services);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });

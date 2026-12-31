@@ -1,18 +1,33 @@
-using System.Collections.Concurrent;
+using System.Globalization;
+using Core.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 
-namespace API.Security;
+namespace Core.Infrastructure.Services;
 
 /// <summary>
-/// Atomic Redis-backed <see cref="IApiKeyCounterStore"/> using Lua scripts so multiple API
-/// replicas enforce one shared per-minute protective budget and rolling monthly quota ceiling.
-/// Fails closed with <see cref="ApiKeyCounterUnavailableException"/> when Redis is unavailable
-/// and <c>failClosedOnError</c> is enabled (never silently falling back to unsafe local memory).
+/// Atomic Redis-backed <see cref="IApiKeyCounterStore"/> using Lua scripts and raw Redis STRING
+/// operations so multiple API replicas enforce one shared per-minute protective budget, rolling
+/// monthly quota ceiling, and consistent telemetry counters (never mixing <c>IDistributedCache</c>
+/// hash reads with raw Lua counters).
+/// Uses a bounded 256-stripe lock pool and fails closed with
+/// <see cref="ApiKeyCounterUnavailableException"/> when Redis is unavailable and
+/// <c>failClosedOnError</c> is enabled.
 /// </summary>
 public sealed class RedisApiKeyCounterStore : IApiKeyCounterStore
 {
+    private const int LockStripeCount = 256;
+    private const string MaxInt64Text = "9223372036854775807";
+
     private const string FixedWindowIncrLua = """
+        local raw = redis.call('GET', KEYS[1])
+        local existing = tonumber(raw)
+        if existing and existing >= tonumber(ARGV[2]) then
+          if redis.call('PTTL', KEYS[1]) < 0 then
+            redis.call('PEXPIRE', KEYS[1], ARGV[1])
+          end
+          return existing
+        end
         local current = redis.call('INCR', KEYS[1])
         if current == 1 or redis.call('PTTL', KEYS[1]) < 0 then
           redis.call('PEXPIRE', KEYS[1], ARGV[1])
@@ -21,18 +36,33 @@ public sealed class RedisApiKeyCounterStore : IApiKeyCounterStore
         """;
 
     private const string IncrIfExistsLua = """
-        if redis.call('EXISTS', KEYS[1]) == 1 then
-          local current = redis.call('INCR', KEYS[1])
+        local raw = redis.call('GET', KEYS[1])
+        if not raw then
+          return -1
+        end
+        local existing = tonumber(raw)
+        if existing and existing >= tonumber(ARGV[2]) then
           if redis.call('PTTL', KEYS[1]) < 0 then
             redis.call('PEXPIRE', KEYS[1], ARGV[1])
           end
-          return current
+          return existing
         end
-        return -1
+        local current = redis.call('INCR', KEYS[1])
+        if redis.call('PTTL', KEYS[1]) < 0 then
+          redis.call('PEXPIRE', KEYS[1], ARGV[1])
+        end
+        return current
         """;
 
     private const string SeedNxAndIncrLua = """
         redis.call('SET', KEYS[1], ARGV[1], 'NX', 'PX', ARGV[2])
+        local existing = tonumber(redis.call('GET', KEYS[1]))
+        if existing and existing >= tonumber(ARGV[3]) then
+          if redis.call('PTTL', KEYS[1]) < 0 then
+            redis.call('PEXPIRE', KEYS[1], ARGV[2])
+          end
+          return existing
+        end
         local current = redis.call('INCR', KEYS[1])
         if redis.call('PTTL', KEYS[1]) < 0 then
           redis.call('PEXPIRE', KEYS[1], ARGV[2])
@@ -40,13 +70,15 @@ public sealed class RedisApiKeyCounterStore : IApiKeyCounterStore
         return current
         """;
 
+    private static readonly SemaphoreSlim[] InitLockStripes = Enumerable
+        .Range(0, LockStripeCount)
+        .Select(static _ => new SemaphoreSlim(1, 1))
+        .ToArray();
+
     private readonly IConnectionMultiplexer _redis;
     private readonly ILogger<RedisApiKeyCounterStore> _logger;
     private readonly bool _failClosedOnError;
     private readonly string _keyPrefix;
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> _initLocks = new(
-        StringComparer.Ordinal
-    );
 
     public RedisApiKeyCounterStore(
         IConnectionMultiplexer redis,
@@ -60,6 +92,9 @@ public sealed class RedisApiKeyCounterStore : IApiKeyCounterStore
         _failClosedOnError = failClosedOnError;
         _keyPrefix = keyPrefix;
     }
+
+    private static SemaphoreSlim GetStripe(string key) =>
+        InitLockStripes[(StringComparer.Ordinal.GetHashCode(key) & int.MaxValue) % LockStripeCount];
 
     private RedisKey Qualify(string key) =>
         string.IsNullOrEmpty(_keyPrefix) ? key : $"{_keyPrefix}{key}";
@@ -78,7 +113,7 @@ public sealed class RedisApiKeyCounterStore : IApiKeyCounterStore
             var result = await db.ScriptEvaluateAsync(
                 FixedWindowIncrLua,
                 [Qualify(key)],
-                [ttlMs]
+                [ttlMs, MaxInt64Text]
             );
             return (long)result;
         }
@@ -102,18 +137,23 @@ public sealed class RedisApiKeyCounterStore : IApiKeyCounterStore
         try
         {
             var db = _redis.GetDatabase();
-            var fast = (long)await db.ScriptEvaluateAsync(IncrIfExistsLua, [redisKey], [ttlMs]);
+            var fast = (long)
+                await db.ScriptEvaluateAsync(IncrIfExistsLua, [redisKey], [ttlMs, MaxInt64Text]);
             if (fast >= 0)
             {
                 return fast;
             }
 
-            var keyLock = _initLocks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+            var keyLock = GetStripe(key);
             await keyLock.WaitAsync(ct);
             try
             {
                 var recheck = (long)
-                    await db.ScriptEvaluateAsync(IncrIfExistsLua, [redisKey], [ttlMs]);
+                    await db.ScriptEvaluateAsync(
+                        IncrIfExistsLua,
+                        [redisKey],
+                        [ttlMs, MaxInt64Text]
+                    );
                 if (recheck >= 0)
                 {
                     return recheck;
@@ -122,7 +162,11 @@ public sealed class RedisApiKeyCounterStore : IApiKeyCounterStore
                 var baseline = Math.Max(0L, await baselineFactory(ct));
                 ct.ThrowIfCancellationRequested();
                 var seeded = (long)
-                    await db.ScriptEvaluateAsync(SeedNxAndIncrLua, [redisKey], [baseline, ttlMs]);
+                    await db.ScriptEvaluateAsync(
+                        SeedNxAndIncrLua,
+                        [redisKey],
+                        [baseline, ttlMs, MaxInt64Text]
+                    );
                 return seeded;
             }
             finally
@@ -155,6 +199,49 @@ public sealed class RedisApiKeyCounterStore : IApiKeyCounterStore
         TimeSpan? ttl = null,
         CancellationToken ct = default
     ) => IncrementMonthlyQuotaAsync(key, ttl ?? TimeSpan.FromDays(30), baselineFactory, ct);
+
+    public async Task<long?> GetAsync(string key, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            var db = _redis.GetDatabase();
+            var value = await db.StringGetAsync(Qualify(key));
+            if (!value.HasValue)
+            {
+                return null;
+            }
+
+            return long.TryParse(
+                value.ToString(),
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out var parsed
+            ) && parsed >= 0
+                ? parsed
+                : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Read/telemetry failures fall back gracefully to authoritative DB counts instead of
+            // returning HTTP 500 on stats endpoints or aborting background jobs.
+            _logger.LogError(ex, "Redis API key counter read failure.");
+            return null;
+        }
+    }
+
+    public async Task RemoveAsync(string key, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            await _redis.GetDatabase().KeyDeleteAsync(Qualify(key));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            HandleStoreFailure(ex, "remove");
+        }
+    }
 
     private long HandleStoreFailure(Exception ex, string counterKind)
     {
