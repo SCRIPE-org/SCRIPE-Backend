@@ -195,13 +195,18 @@ public sealed partial class WebhookDeliveryEngine : IWebhookDeliveryEngine
             JsonOptions
         );
 
-        // ─── 3. Send with 30s timeout ───
+        // ─── 3. Send with per-subscription bounded timeout (1..60s) ───
+        var timeoutSeconds = Math.Clamp(
+            subscription.TimeoutSeconds,
+            WebhookSubscriptionPolicy.MinTimeoutSeconds,
+            WebhookSubscriptionPolicy.MaxTimeoutSeconds
+        );
         var sw = Stopwatch.StartNew();
         try
         {
             var client = _httpClientFactory.CreateClient("WebhookDelivery");
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            cts.CancelAfter(TimeSpan.FromSeconds(30));
+            cts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
             using var response = await client.SendAsync(
                 request,
                 HttpCompletionOption.ResponseHeadersRead,
@@ -258,7 +263,7 @@ public sealed partial class WebhookDeliveryEngine : IWebhookDeliveryEngine
                 attemptNumber,
                 sw.Elapsed.TotalMilliseconds,
                 false,
-                "Request timed out (30s)",
+                $"Request timed out ({timeoutSeconds}s)",
                 DeliveryStatus.Pending,
                 eventTenantId
             );

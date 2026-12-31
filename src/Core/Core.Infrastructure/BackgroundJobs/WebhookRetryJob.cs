@@ -222,7 +222,9 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
             || nextAttempt >= log.MaxAttempts
         )
         {
-            log.Status = DeliveryStatus.DeadLettered;
+            log.Status = sub.DeadLetterEnabled
+                ? DeliveryStatus.DeadLettered
+                : DeliveryStatus.Failed;
             log.NextRetryAt = null;
 
             sub.ConsecutiveFailures++;
@@ -233,7 +235,7 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
                     : result.ErrorMessage ?? "Unknown error"
             );
             incrementFailed = true;
-            deadLettered = true;
+            deadLettered = sub.DeadLetterEnabled;
 
             if (sub.ConsecutiveFailures >= sub.MaxConsecutiveFailures)
             {
@@ -248,6 +250,7 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
             log.NextRetryAt =
                 DateTime.UtcNow
                 + WebhookRetryPolicy.ComputeNextRetryDelay(
+                    sub,
                     nextAttempt,
                     result.HttpStatusCode,
                     result.RetryAfterHint,
@@ -289,6 +292,8 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
 
         if (deadLettered)
             LogDeadLettered(Logger, sub.Id, safeHost, log.EventType, nextAttempt);
+        else if (log.Status == DeliveryStatus.Failed)
+            LogDeliveryFailed(Logger, sub.Id, safeHost, log.EventType, nextAttempt);
         else if (log.Status == DeliveryStatus.Retrying)
             LogRetryScheduled(Logger, sub.Id, nextAttempt, log.MaxAttempts, log.NextRetryAt);
 
@@ -369,6 +374,18 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
         Message = "Webhook delivery dead-lettered: {SubId} to {Host} ({EventType}) after {Attempts} attempts"
     )]
     private static partial void LogDeadLettered(
+        ILogger logger,
+        Guid subId,
+        string host,
+        string eventType,
+        int attempts
+    );
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Webhook delivery permanently failed (DLQ disabled): {SubId} to {Host} ({EventType}) after {Attempts} attempts"
+    )]
+    private static partial void LogDeliveryFailed(
         ILogger logger,
         Guid subId,
         string host,

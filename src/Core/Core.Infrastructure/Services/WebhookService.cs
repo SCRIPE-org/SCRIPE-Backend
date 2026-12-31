@@ -335,13 +335,21 @@ public sealed class WebhookService : IWebhookService
             if (!deadLetterImmediately)
             {
                 log.Status = DeliveryStatus.Retrying;
-                log.NextRetryAt ??= log.RetryAfterHint.HasValue
-                    ? DateTime.UtcNow + log.RetryAfterHint.Value
-                    : DateTime.UtcNow + GetRetryDelay(1);
+                log.NextRetryAt ??=
+                    DateTime.UtcNow
+                    + WebhookRetryPolicy.ComputeNextRetryDelay(
+                        sub,
+                        attemptNumber: 1,
+                        log.HttpStatusCode,
+                        log.RetryAfterHint,
+                        jitterFactor: 0.0
+                    );
             }
             else
             {
-                log.Status = DeliveryStatus.DeadLettered;
+                log.Status = sub.DeadLetterEnabled
+                    ? DeliveryStatus.DeadLettered
+                    : DeliveryStatus.Failed;
                 log.NextRetryAt = null;
             }
 

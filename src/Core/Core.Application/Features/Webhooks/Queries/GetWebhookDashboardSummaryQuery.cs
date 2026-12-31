@@ -160,7 +160,7 @@ public sealed class GetWebhookDashboardSummaryQueryHandler
         var totalDeliveriesPeriod = currentLogs.Count;
         var deliveredPeriod = currentLogs.Count(l => l.IsSuccess);
         var failedPeriod = currentLogs.Count(l =>
-            l.Status == DeliveryStatus.Retrying || l.Status == DeliveryStatus.DeadLettered
+            l.Status is DeliveryStatus.Retrying or DeliveryStatus.DeadLettered or DeliveryStatus.Failed
         );
         var deadLetteredTotal = currentLogs.Count(l => l.Status == DeliveryStatus.DeadLettered);
         var retryingTotal = currentLogs.Count(l => l.Status == DeliveryStatus.Retrying);
@@ -195,7 +195,7 @@ public sealed class GetWebhookDashboardSummaryQueryHandler
             {
                 var dayDelivered = dayRows.Count(r => r.IsSuccess);
                 var dayFailed = dayRows.Count(r =>
-                    r.Status == DeliveryStatus.Retrying || r.Status == DeliveryStatus.DeadLettered
+                    r.Status is DeliveryStatus.Retrying or DeliveryStatus.DeadLettered or DeliveryStatus.Failed
                 );
                 dailyTrend.Add(
                     new WebhookDailyTrendPoint(
@@ -241,7 +241,7 @@ public sealed class GetWebhookDashboardSummaryQueryHandler
                 subTotal = subRows.Count;
                 subDelivered = subRows.Count(r => r.IsSuccess);
                 subFailed = subRows.Count(r =>
-                    r.Status == DeliveryStatus.Retrying || r.Status == DeliveryStatus.DeadLettered
+                    r.Status is DeliveryStatus.Retrying or DeliveryStatus.DeadLettered or DeliveryStatus.Failed
                 );
             }
 

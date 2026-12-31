@@ -75,8 +75,17 @@ public sealed class WebhookRepository : IWebhookRepository
 
         return allActive
             .Where(s =>
-                s.Events.Contains(eventType, StringComparer.OrdinalIgnoreCase)
-                || s.Events.Contains("*")
+                (
+                    s.Events.Contains(eventType, StringComparer.OrdinalIgnoreCase)
+                    && (
+                        s.IsSystemScope
+                        || !s.SubscribeAllEvents
+                        || !Core.Application.Features.Webhooks.WebhookSubscriptionPolicy.IsPlatformOnlyEvent(
+                            eventType
+                        )
+                    )
+                )
+                || (s.IsSystemScope && s.Events.Contains("*"))
             )
             .ToList();
     }
@@ -470,9 +479,10 @@ public sealed class WebhookRepository : IWebhookRepository
         var delivered = await logs.CountAsync(l => l.Status == DeliveryStatus.Delivered, ct);
         var deadLettered = await logs.CountAsync(l => l.Status == DeliveryStatus.DeadLettered, ct);
         var retrying = await logs.CountAsync(l => l.Status == DeliveryStatus.Retrying, ct);
-        // Count every unsuccessful attempted delivery (Retrying + DeadLettered) rather than
+        var terminalFailed = await logs.CountAsync(l => l.Status == DeliveryStatus.Failed, ct);
+        // Count every unsuccessful attempted delivery (Retrying + DeadLettered + Failed) rather than
         // duplicating DeadLetteredCount; DeadLetteredCount and RetryingCount break it down.
-        var failed = retrying + deadLettered;
+        var failed = retrying + deadLettered + terminalFailed;
         var avgLatency = totalEvents > 0 ? await logs.AverageAsync(l => l.LatencyMs, ct) : 0;
 
         // P95 latency — approximate by sorting and taking 95th percentile position
