@@ -459,13 +459,228 @@ public sealed class ConnectorResilienceAndRecoveryTests
 
         Assert.NotNull(preCallObserved);
         Assert.Equal(ConnectorOperationExecutionStatus.PendingIntent, preCallObserved.Status);
-        Assert.Equal(0, preCallObserved.AttemptCount);
+        Assert.Equal(1, preCallObserved.AttemptCount);
         Assert.Equal(Conn1, preCallObserved.ConnectionId);
         Assert.Equal("acct_1", preCallObserved.ExternalAccountId);
 
         Assert.Equal("Connector.RedactedDiagnosticCode", result.DiagnosticCode);
         Assert.Equal("Connector.RedactedDiagnosticCode", result.OperationRecord!.SanitizedDiagnosticCode);
         Assert.DoesNotContain("sk_live_", result.OperationRecord.ToString(), StringComparison.Ordinal);
+
+        var sanitizedJournal = new InMemoryConnectorOperationJournal(timeProvider);
+        var recordWithScripeSecret = await sanitizedJournal.RecordIntentBeforeCallAsync(
+            new ConnectorOperationRecord(
+                TenantA,
+                "stripe",
+                Conn1,
+                "acct_1",
+                "op-secret-diag",
+                null,
+                ConnectorOperationSafety.SafeRead,
+                ConnectorOperationExecutionStatus.PendingIntent,
+                0,
+                BaseNow,
+                BaseNow,
+                SanitizedDiagnosticCode: "sc_live_forbidden_key"
+            )
+        );
+        Assert.True(recordWithScripeSecret.IsSuccess);
+        Assert.Equal("Connector.RedactedDiagnosticCode", recordWithScripeSecret.Value.SanitizedDiagnosticCode);
+    }
+
+    [Fact]
+    public async Task ExecuteAsyncHalfOpenProbePermanentOrCancelledFailureReleasesProbeSlotWithoutDeadlock()
+    {
+        var timeProvider = new MutableTimeProvider(BaseNow);
+        var breaker = new InMemoryConnectorCircuitBreakerRegistry();
+        var sut = CreateMultiConnectionExecutor(
+            [Binding(Conn1, TenantA, "acct_a1")],
+            timeProvider,
+            breaker: breaker
+        );
+        var policy = new ConnectorExecutionPolicyOptions
+        {
+            MaxAttempts = 1,
+            CircuitFailureThreshold = 1,
+            CircuitOpenDuration = TimeSpan.FromSeconds(30),
+        };
+
+        // Trip breaker
+        var tripped = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_a1", "payments.read"),
+            Snapshot(TenantA, Conn1, "acct_a1"),
+            "op-ho-trip",
+            null,
+            ConnectorOperationSafety.SafeRead,
+            (_, _, _) => Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.TransientRetryable, 503)),
+            policy
+        );
+        Assert.True(tripped.CircuitBreakerTripped);
+
+        // Advance past cooldown: half-open probe fails permanently (HTTP 400) -> slot MUST release
+        timeProvider.Advance(TimeSpan.FromSeconds(31));
+        var permanentProbe = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_a1", "payments.read"),
+            Snapshot(TenantA, Conn1, "acct_a1"),
+            "op-ho-perm",
+            null,
+            ConnectorOperationSafety.SafeRead,
+            (_, _, _) => Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.PermanentFailure, 400)),
+            policy
+        );
+        Assert.Equal(ConnectorOperationOutcome.UnsupportedCapability, permanentProbe.Outcome);
+
+        // Half-open probe canceled by caller -> slot MUST also release
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            sut.ExecuteAsync(
+                new TestAdapter(),
+                Context(TenantA, Conn1, "acct_a1", "payments.read"),
+                Snapshot(TenantA, Conn1, "acct_a1"),
+                "op-ho-cancel",
+                null,
+                ConnectorOperationSafety.SafeRead,
+                (_, _, _) => Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded)),
+                policy,
+                cts.Token
+            )
+        );
+
+        // Next valid caller acquires half-open slot and recovers circuit cleanly
+        var recovered = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_a1", "payments.read"),
+            Snapshot(TenantA, Conn1, "acct_a1"),
+            "op-ho-recover",
+            null,
+            ConnectorOperationSafety.SafeRead,
+            (_, _, _) => Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded)),
+            policy
+        );
+        Assert.True(recovered.IsSucceeded);
+    }
+
+    [Fact]
+    public async Task ExecuteAsyncHttpClientTaskCanceledTimeoutAndInterruptedAttempt1TriggerSensitiveReconciliation()
+    {
+        var timeProvider = new MutableTimeProvider(BaseNow);
+        var journal = new InMemoryConnectorOperationJournal(timeProvider);
+        var sut = CreateExecutor(Conn1, TenantA, "acct_1", timeProvider, journal);
+
+        // 1. HttpClient timeout throws TaskCanceledException when caller ct is NOT cancelled
+        var timeoutCalls = 0;
+        var timedOut = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_1", "payments.charge"),
+            Snapshot(TenantA, Conn1, "acct_1"),
+            "op-httpclient-timeout",
+            "idemp-tce",
+            ConnectorOperationSafety.UnknownEffectSensitiveWrite,
+            (_, _, _) =>
+            {
+                timeoutCalls++;
+                throw new TaskCanceledException("HttpClient.Timeout elapsed");
+            },
+            new ConnectorExecutionPolicyOptions { MaxAttempts = 4 },
+            CancellationToken.None
+        );
+
+        Assert.Equal(1, timeoutCalls);
+        Assert.Equal(ConnectorOperationOutcome.UnknownOutcome, timedOut.Outcome);
+        Assert.Equal(
+            ConnectorOperationExecutionStatus.UnknownOutcomeRequiresReconciliation,
+            timedOut.OperationRecord!.Status
+        );
+
+        // 2. Crash/interruption mid-attempt 1 leaves AttemptCount=1 in journal before dispatch
+        var sensitiveCalls = 0;
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            sut.ExecuteAsync(
+                new TestAdapter(),
+                Context(TenantA, Conn1, "acct_1", "payments.charge"),
+                Snapshot(TenantA, Conn1, "acct_1"),
+                "op-crash-mid-call",
+                "idemp-crash",
+                ConnectorOperationSafety.UnknownEffectSensitiveWrite,
+                (_, _, _) =>
+                {
+                    sensitiveCalls++;
+                    throw new InvalidOperationException("Worker crashed after sending TCP frame");
+                }
+            )
+        );
+
+        var replayAfterCrash = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_1", "payments.charge"),
+            Snapshot(TenantA, Conn1, "acct_1"),
+            "op-crash-mid-call",
+            "idemp-crash",
+            ConnectorOperationSafety.UnknownEffectSensitiveWrite,
+            (_, _, _) =>
+            {
+                sensitiveCalls++;
+                return Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded));
+            }
+        );
+
+        Assert.Equal(1, sensitiveCalls);
+        Assert.Equal(ConnectorOperationOutcome.UnknownOutcome, replayAfterCrash.Outcome);
+        Assert.Equal("Connector.InterruptedSensitiveWriteNeedsReconciliation", replayAfterCrash.DiagnosticCode);
+        Assert.Equal(
+            ConnectorOperationExecutionStatus.UnknownOutcomeRequiresReconciliation,
+            replayAfterCrash.OperationRecord!.Status
+        );
+
+        // 3. Operation safety downgrade on replay is rejected fail-closed
+        var safetyDowngrade = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_1", "payments.charge"),
+            Snapshot(TenantA, Conn1, "acct_1"),
+            "op-crash-mid-call",
+            "idemp-crash",
+            ConnectorOperationSafety.SafeRead,
+            (_, _, _) =>
+            {
+                sensitiveCalls++;
+                return Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded));
+            }
+        );
+        Assert.Equal(1, sensitiveCalls);
+        Assert.Equal(ConnectorOperationOutcome.AccountMismatch, safetyDowngrade.Outcome);
+        Assert.Equal("Connector.OperationIdentityMismatch", safetyDowngrade.DiagnosticCode);
+    }
+
+    [Fact]
+    public async Task ExecuteAsyncRetryReauthorizesAfterBackoffAndBlocksIfBindingRevokedMidDelay()
+    {
+        var timeProvider = new MutableTimeProvider(BaseNow);
+        var bindings = new List<ConnectionBindingDescriptor> { Binding(Conn1, TenantA, "acct_1") };
+        var delayProvider = new AdvancingDelayProvider(timeProvider, bindings, revokeDuringDelay: true);
+        var sut = CreateMultiConnectionExecutor(bindings, timeProvider, delayProvider: delayProvider);
+
+        var attempts = 0;
+        var result = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_1", "payments.charge"),
+            Snapshot(TenantA, Conn1, "acct_1"),
+            "op-revoke-mid-backoff",
+            "idemp-revoke-mid-backoff",
+            ConnectorOperationSafety.IdempotentWrite,
+            (_, _, _) =>
+            {
+                attempts++;
+                return Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.TransientRetryable, 503));
+            },
+            new ConnectorExecutionPolicyOptions { MaxAttempts = 3, BaseDelay = TimeSpan.FromSeconds(5) }
+        );
+
+        Assert.Equal(1, attempts);
+        Assert.Equal(ConnectorOperationOutcome.UnauthorizedBinding, result.Outcome);
+        Assert.Equal(ConnectorOperationExecutionStatus.BlockedByPolicy, result.OperationRecord!.Status);
     }
 
     [Fact]
@@ -680,7 +895,9 @@ public sealed class ConnectorResilienceAndRecoveryTests
             return Task.FromResult(
                 match is null
                     ? new ConnectionBindingResolution(ConnectionBindingResolutionStatus.NotFound)
-                    : new ConnectionBindingResolution(ConnectionBindingResolutionStatus.Resolved, match)
+                    : !match.IsActive || !match.AllowsUse
+                        ? new ConnectionBindingResolution(ConnectionBindingResolutionStatus.Revoked)
+                        : new ConnectionBindingResolution(ConnectionBindingResolutionStatus.Resolved, match)
             );
         }
     }
@@ -758,6 +975,24 @@ public sealed class ConnectorResilienceAndRecoveryTests
         public Task DelayAsync(TimeSpan delay, CancellationToken ct = default)
         {
             RecordedDelays.Add(delay);
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class AdvancingDelayProvider(
+        MutableTimeProvider timeProvider,
+        List<ConnectionBindingDescriptor> bindings,
+        bool revokeDuringDelay = false
+    ) : IConnectorDelayProvider
+    {
+        public Task DelayAsync(TimeSpan delay, CancellationToken ct = default)
+        {
+            timeProvider.Advance(delay);
+            if (revokeDuringDelay && bindings.Count > 0)
+            {
+                bindings[0] = bindings[0] with { IsActive = false, AllowsUse = false };
+            }
+
             return Task.CompletedTask;
         }
     }
