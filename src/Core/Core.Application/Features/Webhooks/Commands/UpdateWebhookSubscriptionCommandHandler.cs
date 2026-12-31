@@ -26,6 +26,8 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly IWebhookEventRegistry? _eventRegistry;
+    private readonly IUserReader? _userReader;
+    private readonly IAuditService? _auditService;
 
     public UpdateWebhookSubscriptionCommandHandler(
         IWebhookRepository repo,
@@ -33,7 +35,9 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        IWebhookEventRegistry? eventRegistry = null
+        IWebhookEventRegistry? eventRegistry = null,
+        IUserReader? userReader = null,
+        IAuditService? auditService = null
     )
     {
         _repo = repo;
@@ -42,6 +46,8 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
         _currentUser = currentUser;
         _l = localizer;
         _eventRegistry = eventRegistry;
+        _userReader = userReader;
+        _auditService = auditService;
     }
 
     public async Task<Result> Handle(
@@ -155,11 +161,64 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
             }
         }
 
+        // Validate optional flagship metadata before mutating tracked entity.
+        var metadataValidation = CreateWebhookSubscriptionCommandHandler.ValidateMetadata(
+            request.Name,
+            request.UseCase,
+            request.IconKey,
+            request.IconColor
+        );
+        if (metadataValidation.IsFailure)
+        {
+            return Result.Failure(metadataValidation.Error);
+        }
+
+        var (normalizedName, normalizedUseCase, normalizedIconKey, normalizedIconColor) =
+            metadataValidation.Value;
+
+        Guid? newOwnerUserId = sub.OwnerUserId;
+        var ownerSupplied = request.OwnerUserId is not null;
+        if (ownerSupplied)
+        {
+            if (string.IsNullOrWhiteSpace(request.OwnerUserId))
+            {
+                newOwnerUserId = null;
+            }
+            else
+            {
+                var ownerValidation =
+                    await CreateWebhookSubscriptionCommandHandler.ValidateOwnerAsync(
+                        request.OwnerUserId,
+                        ownerTenantId,
+                        _idEncryption,
+                        _userReader,
+                        cancellationToken
+                    );
+                if (ownerValidation.IsFailure)
+                    return Result.Failure(ownerValidation.Error);
+
+                newOwnerUserId = ownerValidation.Value.UserId;
+            }
+        }
+
+        var previousOwnerUserId = sub.OwnerUserId;
+        var ownerChanged = ownerSupplied && newOwnerUserId != previousOwnerUserId;
+
         // Apply mutations only after all validations succeed to avoid dirtying EF-tracked entities.
         if (request.Url is not null)
             sub.Url = request.Url.Trim();
         if (request.Description is not null)
             sub.Description = request.Description.Trim();
+        if (request.Name is not null)
+            sub.Name = normalizedName;
+        if (request.UseCase is not null)
+            sub.UseCase = normalizedUseCase;
+        if (request.IconKey is not null)
+            sub.IconKey = normalizedIconKey;
+        if (request.IconColor is not null)
+            sub.IconColor = normalizedIconColor;
+        if (ownerSupplied)
+            sub.OwnerUserId = newOwnerUserId;
         if (request.MaxRetries.HasValue)
             sub.MaxRetries = request.MaxRetries.Value;
         if (request.MaxConsecutiveFailures.HasValue)
@@ -171,6 +230,24 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
 
         await _repo.UpdateAsync(sub, cancellationToken);
         await _uow.SaveChangesAsync(cancellationToken);
+
+        if (ownerChanged && _auditService is not null)
+        {
+            await _auditService.LogEntityChangeAsync(
+                eventType: "Webhook.OwnerTransferred",
+                entityType: nameof(WebhookSubscription),
+                entityId: sub.Id.ToString("D"),
+                oldValues: previousOwnerUserId.HasValue
+                    ? _idEncryption.Encrypt(previousOwnerUserId.Value)
+                    : null,
+                newValues: newOwnerUserId.HasValue
+                    ? _idEncryption.Encrypt(newOwnerUserId.Value)
+                    : null,
+                changedProperties: nameof(WebhookSubscription.OwnerUserId),
+                ct: cancellationToken
+            );
+        }
+
         return Result.Success();
     }
 }

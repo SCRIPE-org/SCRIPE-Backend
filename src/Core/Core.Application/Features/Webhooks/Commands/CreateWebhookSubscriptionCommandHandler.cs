@@ -30,6 +30,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
     private readonly IFeatureChecker _featureChecker;
     private readonly IWebhookSecretProtector _secretProtector;
     private readonly IWebhookEventRegistry? _eventRegistry;
+    private readonly IUserReader? _userReader;
     private readonly ILogger<CreateWebhookSubscriptionCommandHandler> _logger;
 
     public CreateWebhookSubscriptionCommandHandler(
@@ -40,7 +41,8 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         IFeatureChecker featureChecker,
         IWebhookSecretProtector secretProtector,
         ILogger<CreateWebhookSubscriptionCommandHandler> logger,
-        IWebhookEventRegistry? eventRegistry = null
+        IWebhookEventRegistry? eventRegistry = null,
+        IUserReader? userReader = null
     )
     {
         _repo = repo;
@@ -52,6 +54,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             secretProtector ?? throw new ArgumentNullException(nameof(secretProtector));
         _logger = logger;
         _eventRegistry = eventRegistry;
+        _userReader = userReader;
     }
 
     public async Task<Result<WebhookSubscriptionResponse>> Handle(
@@ -141,6 +144,63 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             return Result.Failure<WebhookSubscriptionResponse>(eventValidation.Error);
         }
 
+        // Strict Environment parsing (immutable after creation; defaults to Production when omitted).
+        var environment = Core.Domain.Enums.WebhookEnvironment.Production;
+        if (request.Environment is not null)
+        {
+            if (
+                !Core.Domain.Enums.WebhookEnvironmentExtensions.TryParseStrict(
+                    request.Environment,
+                    out environment
+                )
+            )
+            {
+                return Result.Failure<WebhookSubscriptionResponse>(
+                    Error.Validation(
+                        "Webhook.InvalidEnvironment",
+                        "Environment must be Production, Staging, or Development."
+                    )
+                );
+            }
+        }
+
+        var metadataValidation = ValidateMetadata(
+            request.Name,
+            request.UseCase,
+            request.IconKey,
+            request.IconColor
+        );
+        if (metadataValidation.IsFailure)
+        {
+            return Result.Failure<WebhookSubscriptionResponse>(metadataValidation.Error);
+        }
+
+        var (normalizedName, normalizedUseCase, normalizedIconKey, normalizedIconColor) =
+            metadataValidation.Value;
+
+        // OwnerUserId is operational steward metadata only (never grants runtime authority).
+        Guid? ownerUserId = null;
+        UserSummary? ownerSummary = null;
+        if (!string.IsNullOrWhiteSpace(request.OwnerUserId))
+        {
+            var ownerValidation = await ValidateOwnerAsync(
+                request.OwnerUserId,
+                resolvedTenantId,
+                _idEncryption,
+                _userReader,
+                cancellationToken
+            );
+            if (ownerValidation.IsFailure)
+                return Result.Failure<WebhookSubscriptionResponse>(ownerValidation.Error);
+
+            ownerUserId = ownerValidation.Value.UserId;
+            ownerSummary = ownerValidation.Value;
+        }
+        else if (resolvedTenantId.HasValue)
+        {
+            ownerUserId = _currentUser.Id;
+        }
+
         // Quota check (only for tenant-scoped subscriptions)
         if (resolvedTenantId is not null)
         {
@@ -190,6 +250,12 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             Id = Guid.NewGuid(),
             TenantId = resolvedTenantId, // null = System, Guid = Tenant
             Scope = scope,
+            Environment = environment,
+            Name = normalizedName,
+            UseCase = normalizedUseCase,
+            IconKey = normalizedIconKey,
+            IconColor = normalizedIconColor,
+            OwnerUserId = ownerUserId,
             Url = request.Url.Trim(),
             Description = request.Description?.Trim(),
             Events = eventValidation.Value,
@@ -209,8 +275,25 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             subscription.Events.Length
         );
 
+        var ownerName = ownerSummary?.Username;
+        var ownerEmail =
+            ownerSummary is not null && !IsOwnerEmailRestricted(_currentUser)
+                ? ownerSummary.Email
+                : null;
+        var ownerInitials = ownerSummary is not null
+            ? WebhookMetadataAllowlist.BuildInitials(ownerSummary.Username)
+            : null;
+
         return Result.Success(
-            MapToResponseWithSecret(subscription, _idEncryption, plaintextSecret)
+            MapToResponseWithSecret(
+                subscription,
+                _idEncryption,
+                plaintextSecret,
+                tenantName: null,
+                ownerName,
+                ownerEmail,
+                ownerInitials
+            )
         );
     }
 
@@ -332,6 +415,100 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         return Result.Success(normalized.ToArray());
     }
 
+    internal static Result<(string? Name, string? UseCase, string? IconKey, string? IconColor)> ValidateMetadata(
+        string? name,
+        string? useCase,
+        string? iconKey,
+        string? iconColor
+    )
+    {
+        var normalizedName = WebhookMetadataAllowlist.NormalizeOptional(name);
+        if (normalizedName is not null && normalizedName.Length > 100)
+        {
+            return Result.Failure<(string?, string?, string?, string?)>(
+                Error.Validation("Webhook.InvalidMetadata", "Webhook name must be at most 100 characters.")
+            );
+        }
+
+        var normalizedUseCase = WebhookMetadataAllowlist.NormalizeOptional(useCase);
+        if (!WebhookMetadataAllowlist.IsValidUseCase(normalizedUseCase))
+        {
+            return Result.Failure<(string?, string?, string?, string?)>(
+                Error.Validation("Webhook.InvalidMetadata", "Invalid webhook use case.")
+            );
+        }
+
+        var normalizedIconKey = WebhookMetadataAllowlist.NormalizeOptional(iconKey);
+        if (!WebhookMetadataAllowlist.IsValidIconKey(normalizedIconKey))
+        {
+            return Result.Failure<(string?, string?, string?, string?)>(
+                Error.Validation("Webhook.InvalidMetadata", "Invalid webhook icon key.")
+            );
+        }
+
+        var normalizedIconColor = WebhookMetadataAllowlist.NormalizeOptional(iconColor);
+        if (!WebhookMetadataAllowlist.IsValidIconColor(normalizedIconColor))
+        {
+            return Result.Failure<(string?, string?, string?, string?)>(
+                Error.Validation("Webhook.InvalidMetadata", "Invalid webhook icon color.")
+            );
+        }
+
+        return Result.Success((normalizedName, normalizedUseCase, normalizedIconKey, normalizedIconColor));
+    }
+
+    internal static async Task<Result<UserSummary>> ValidateOwnerAsync(
+        string encryptedOwnerId,
+        Guid? ownerTenantId,
+        IIdEncryptionService idEncryption,
+        IUserReader? userReader,
+        CancellationToken ct
+    )
+    {
+        if (!ownerTenantId.HasValue || ownerTenantId.Value == Guid.Empty)
+        {
+            return Result.Failure<UserSummary>(
+                Error.Validation(
+                    "Webhook.InvalidOwner",
+                    "Owner assignment requires a tenant-scoped webhook subscription."
+                )
+            );
+        }
+
+        var ownerGuid = idEncryption.TryDecrypt(encryptedOwnerId);
+        if (!ownerGuid.HasValue || ownerGuid.Value == Guid.Empty || userReader is null)
+        {
+            return Result.Failure<UserSummary>(
+                Error.Validation("Webhook.InvalidOwner", "Selected owner is not valid for this tenant.")
+            );
+        }
+
+        var ownerResult = await userReader.GetByIdAsync(ownerTenantId.Value, ownerGuid.Value, ct);
+        if (!ownerResult.IsSuccess || ownerResult.Value.TenantId != ownerTenantId.Value)
+        {
+            return Result.Failure<UserSummary>(
+                Error.Validation("Webhook.InvalidOwner", "Selected owner is not valid for this tenant.")
+            );
+        }
+
+        return ownerResult;
+    }
+
+    internal static bool IsOwnerEmailRestricted(ICurrentUser currentUser) =>
+        currentUser.RestrictedFields is not null
+        && currentUser.RestrictedFields.Any(kvp =>
+            (
+                string.Equals(kvp.Key, "webhooks", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(kvp.Key, "integrations", StringComparison.OrdinalIgnoreCase)
+            )
+            && kvp.Value is not null
+            && kvp.Value.Any(f =>
+                string.Equals(f, "ownerEmail", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(f, "email", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(f, "*", StringComparison.Ordinal)
+            )
+        );
+
     internal static string GetSafeHost(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host)
             ? uri.Host
@@ -353,8 +530,20 @@ public sealed class CreateWebhookSubscriptionCommandHandler
     internal static WebhookSubscriptionResponse MapToResponse(
         WebhookSubscription sub,
         IIdEncryptionService enc,
-        string? tenantName = null
-    ) => MapToResponseInternal(sub, enc, WebhookSecretMask.RedactedSentinel, tenantName);
+        string? tenantName = null,
+        string? ownerName = null,
+        string? ownerEmail = null,
+        string? ownerInitials = null
+    ) =>
+        MapToResponseInternal(
+            sub,
+            enc,
+            WebhookSecretMask.RedactedSentinel,
+            tenantName,
+            ownerName,
+            ownerEmail,
+            ownerInitials
+        );
 
     /// <summary>
     /// Maps subscription to response with ONE-TIME PLAINTEXT SECRET visible.
@@ -364,14 +553,29 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         WebhookSubscription sub,
         IIdEncryptionService enc,
         string plaintextSecret,
-        string? tenantName = null
-    ) => MapToResponseInternal(sub, enc, plaintextSecret, tenantName);
+        string? tenantName = null,
+        string? ownerName = null,
+        string? ownerEmail = null,
+        string? ownerInitials = null
+    ) =>
+        MapToResponseInternal(
+            sub,
+            enc,
+            plaintextSecret,
+            tenantName,
+            ownerName,
+            ownerEmail,
+            ownerInitials
+        );
 
     private static WebhookSubscriptionResponse MapToResponseInternal(
         WebhookSubscription sub,
         IIdEncryptionService enc,
         string secretForResponse,
-        string? tenantName = null
+        string? tenantName = null,
+        string? ownerName = null,
+        string? ownerEmail = null,
+        string? ownerInitials = null
     ) =>
         new(
             Id: enc.Encrypt(sub.Id),
@@ -398,7 +602,16 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                 ? Math.Round((double)sub.SuccessfulDeliveries / sub.TotalDeliveries * 100, 1)
                 : 0,
             CreatedAt: sub.CreatedAt,
-            ModifiedAt: sub.ModifiedAt
+            ModifiedAt: sub.ModifiedAt,
+            Name: sub.Name,
+            Environment: sub.Environment.ToString(),
+            UseCase: sub.UseCase,
+            IconKey: sub.IconKey,
+            IconColor: sub.IconColor,
+            OwnerUserId: sub.OwnerUserId.HasValue ? enc.Encrypt(sub.OwnerUserId.Value) : null,
+            OwnerName: ownerName,
+            OwnerEmail: ownerEmail,
+            OwnerInitials: ownerInitials
         );
 
     /// <summary>

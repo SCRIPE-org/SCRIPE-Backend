@@ -16,7 +16,13 @@ public sealed record CreateWebhookSubscriptionCommand(
     string[] Events,
     string Scope = "tenant_only",
     int MaxRetries = 3,
-    int MaxConsecutiveFailures = 10
+    int MaxConsecutiveFailures = 10,
+    string? Name = null,
+    string? Environment = null,
+    string? UseCase = null,
+    string? IconKey = null,
+    string? IconColor = null,
+    string? OwnerUserId = null
 )
     : ICommand<WebhookSubscriptionResponse>,
         IRequireFeature,
@@ -39,7 +45,12 @@ public sealed record UpdateWebhookSubscriptionCommand(
     string[]? Events,
     string? Scope,
     int? MaxRetries,
-    int? MaxConsecutiveFailures
+    int? MaxConsecutiveFailures,
+    string? Name = null,
+    string? UseCase = null,
+    string? IconKey = null,
+    string? IconColor = null,
+    string? OwnerUserId = null
 ) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
     public byte[]? RowVersion { get; set; }

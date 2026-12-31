@@ -29,7 +29,16 @@ public sealed record WebhookSubscriptionResponse(
     long FailedDeliveries,
     double SuccessRate,
     DateTime CreatedAt,
-    DateTime? ModifiedAt
+    DateTime? ModifiedAt,
+    string? Name = null,
+    string Environment = "Production",
+    string? UseCase = null,
+    string? IconKey = null,
+    string? IconColor = null,
+    string? OwnerUserId = null,
+    string? OwnerName = null,
+    string? OwnerEmail = null,
+    string? OwnerInitials = null
 );
 
 /// <summary>
@@ -48,7 +57,15 @@ public sealed record WebhookSubscriptionListItem(
     long TotalDeliveries,
     long SuccessfulDeliveries,
     long FailedDeliveries,
-    double SuccessRate
+    double SuccessRate,
+    string? Name = null,
+    string Environment = "Production",
+    string? UseCase = null,
+    string? IconKey = null,
+    string? IconColor = null,
+    string? OwnerUserId = null,
+    string? OwnerName = null,
+    string? OwnerInitials = null
 );
 
 /// <summary>
@@ -188,11 +205,18 @@ public sealed record CreateWebhookRequest(
     string[] Events,
     string Scope = "tenant_only",
     int MaxRetries = 3,
-    int MaxConsecutiveFailures = 10
+    int MaxConsecutiveFailures = 10,
+    string? Name = null,
+    string? Environment = null,
+    string? UseCase = null,
+    string? IconKey = null,
+    string? IconColor = null,
+    string? OwnerUserId = null
 );
 
 /// <summary>
 /// Update an existing webhook subscription.
+/// Environment is immutable after creation and intentionally omitted.
 /// </summary>
 public sealed record UpdateWebhookRequest(
     string? Url,
@@ -200,10 +224,87 @@ public sealed record UpdateWebhookRequest(
     string[]? Events,
     string? Scope,
     int? MaxRetries,
-    int? MaxConsecutiveFailures
+    int? MaxConsecutiveFailures,
+    string? Name = null,
+    string? UseCase = null,
+    string? IconKey = null,
+    string? IconColor = null,
+    string? OwnerUserId = null
 );
 
 /// <summary>
 /// Request body for bulk toggle operations.
 /// </summary>
 public sealed record BulkToggleWebhookRequest(bool IsActive);
+
+// ═══════════════════════════════════════════════════════════════
+//  WEBHOOK FLAGSHIP DASHBOARD & OWNER OPTIONS
+// ═══════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Non-PII operational steward option eligible for webhook ownership assignment.
+/// Intentionally omits email addresses.
+/// </summary>
+public sealed record WebhookOwnerOptionDto(string UserId, string DisplayName, string Initials);
+
+/// <summary>
+/// Aggregated zero-secret webhook dashboard summary scoped to the caller's tenant boundary.
+/// Field names match the frontend <c>WebhookDashboardMapper</c> contract 1:1.
+/// </summary>
+public sealed record WebhookDashboardSummaryResponse(
+    int Days,
+    int TotalEndpoints,
+    int ActiveEndpoints,
+    int DisabledEndpoints,
+    int AutoDisabledEndpoints,
+    long TotalDeliveriesPeriod,
+    long PreviousPeriodDeliveries,
+    double? DeltaPct,
+    long DeliveredCount,
+    long FailedCount,
+    int DeadLetteredCount,
+    int RetryingCount,
+    double SuccessRatePct,
+    double AvgLatencyMs,
+    IReadOnlyList<WebhookDailyTrendPoint> DailyTrend,
+    IReadOnlyList<WebhookTopEndpointItem> TopEndpoints,
+    IReadOnlyList<WebhookEndpointUsageItem> PerEndpointUsage,
+    IReadOnlyList<string> AutoDisabledIds
+);
+
+/// <summary>Daily gap-filled delivery trend bucket.</summary>
+public sealed record WebhookDailyTrendPoint(
+    string Date,
+    long Total,
+    long Delivered,
+    long Failed,
+    double AvgLatencyMs
+);
+
+/// <summary>Ranked webhook endpoint usage item exposing canonical scheme://host[:port] only.</summary>
+public sealed record WebhookTopEndpointItem(
+    string Id,
+    string? Name,
+    string UrlHost,
+    string? Description,
+    string Environment,
+    string? UseCase,
+    string? IconKey,
+    string? IconColor,
+    long DeliveriesInPeriod,
+    long DeliveredCount,
+    long FailedCount,
+    double SuccessRatePct,
+    double SharePct,
+    bool IsAutoDisabled
+);
+
+/// <summary>Per-endpoint delivery summary row used by list table meters.</summary>
+public sealed record WebhookEndpointUsageItem(
+    string SubscriptionId,
+    long DeliveriesInPeriod,
+    double SuccessRatePct,
+    long FailedCount,
+    int ConsecutiveFailures,
+    bool IsAutoDisabled
+);

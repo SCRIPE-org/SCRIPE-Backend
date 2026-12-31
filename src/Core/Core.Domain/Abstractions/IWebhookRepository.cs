@@ -33,7 +33,7 @@ public interface IWebhookRepository
     );
 
     /// <summary>
-    /// Get a paginated list of subscriptions with optional search, status filter, and tenant scope.
+    /// Get a paginated list of subscriptions with optional search, status, environment filter, and tenant scope.
     /// Pass scopeTenantId=null for Super User (see all), or a specific Guid for tenant visibility.
     /// </summary>
     Task<(IReadOnlyList<WebhookSubscription> Items, int Total)> GetPagedAsync(
@@ -42,7 +42,8 @@ public interface IWebhookRepository
         string? search = null,
         bool? isActive = null,
         Guid? scopeTenantId = null,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        WebhookEnvironment? environment = null
     );
 
     /// <summary>
@@ -206,6 +207,18 @@ public interface IWebhookRepository
         CancellationToken ct = default
     );
 
+    /// <summary>
+    /// Projects lightweight delivery telemetry rows strictly excluding payload, headers,
+    /// response body, and request URL for dashboard aggregation.
+    /// </summary>
+    Task<IReadOnlyList<WebhookDashboardLogRow>> GetDashboardLogMetricsAsync(
+        Guid? scopeTenantId,
+        DateTime fromUtc,
+        DateTime toUtc,
+        IReadOnlyCollection<Guid> subscriptionIds,
+        CancellationToken ct = default
+    );
+
     // ─── Cleanup ─────────────────────────────────────────────────────
 
     /// <summary>
@@ -270,6 +283,18 @@ public record WebhookAnalyticsSummary(
     int RetryingCount,
     double AvgLatencyMs,
     double P95LatencyMs
+);
+
+/// <summary>
+/// Lightweight non-sensitive delivery metric projection for dashboard summaries.
+/// Excludes payload JSON, request headers, response body, and URL query data.
+/// </summary>
+public record WebhookDashboardLogRow(
+    Guid SubscriptionId,
+    DateTime CreatedAt,
+    bool IsSuccess,
+    DeliveryStatus Status,
+    double LatencyMs
 );
 
 /// <summary>

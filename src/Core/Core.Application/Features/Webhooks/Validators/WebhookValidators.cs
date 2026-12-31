@@ -1,4 +1,5 @@
 using Core.Application.Features.Webhooks.Commands;
+using Core.Domain.Enums;
 using FluentValidation;
 
 namespace Core.Application.Features.Webhooks.Validators;
@@ -32,6 +33,23 @@ public sealed class CreateWebhookSubscriptionCommandValidator
             );
         RuleFor(v => v.MaxRetries).InclusiveBetween(0, 10);
         RuleFor(v => v.MaxConsecutiveFailures).InclusiveBetween(0, 100);
+        RuleFor(v => v.Name).MaximumLength(100).When(v => v.Name != null);
+        RuleFor(v => v.Environment)
+            .Must(env => WebhookEnvironmentExtensions.TryParseStrict(env, out _))
+            .WithMessage("Environment must be Production, Staging, or Development.")
+            .When(v => !string.IsNullOrWhiteSpace(v.Environment));
+        RuleFor(v => v.UseCase)
+            .Must(v => WebhookMetadataAllowlist.IsValidUseCase(WebhookMetadataAllowlist.NormalizeOptional(v)))
+            .WithMessage("Invalid webhook use case.")
+            .When(v => v.UseCase != null);
+        RuleFor(v => v.IconKey)
+            .Must(v => WebhookMetadataAllowlist.IsValidIconKey(WebhookMetadataAllowlist.NormalizeOptional(v)))
+            .WithMessage("Invalid webhook icon key.")
+            .When(v => v.IconKey != null);
+        RuleFor(v => v.IconColor)
+            .Must(v => WebhookMetadataAllowlist.IsValidIconColor(WebhookMetadataAllowlist.NormalizeOptional(v)))
+            .WithMessage("Invalid webhook icon color.")
+            .When(v => v.IconColor != null);
     }
 }
 
@@ -68,5 +86,18 @@ public sealed class UpdateWebhookSubscriptionCommandValidator
         RuleFor(v => v.MaxConsecutiveFailures)
             .InclusiveBetween(0, 100)
             .When(v => v.MaxConsecutiveFailures.HasValue);
+        RuleFor(v => v.Name).MaximumLength(100).When(v => v.Name != null);
+        RuleFor(v => v.UseCase)
+            .Must(v => WebhookMetadataAllowlist.IsValidUseCase(WebhookMetadataAllowlist.NormalizeOptional(v)))
+            .WithMessage("Invalid webhook use case.")
+            .When(v => v.UseCase != null);
+        RuleFor(v => v.IconKey)
+            .Must(v => WebhookMetadataAllowlist.IsValidIconKey(WebhookMetadataAllowlist.NormalizeOptional(v)))
+            .WithMessage("Invalid webhook icon key.")
+            .When(v => v.IconKey != null);
+        RuleFor(v => v.IconColor)
+            .Must(v => WebhookMetadataAllowlist.IsValidIconColor(WebhookMetadataAllowlist.NormalizeOptional(v)))
+            .WithMessage("Invalid webhook icon color.")
+            .When(v => v.IconColor != null);
     }
 }

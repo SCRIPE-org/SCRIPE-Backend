@@ -64,6 +64,8 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
                 var itemRepo = itemScope.ServiceProvider.GetRequiredService<IWebhookRepository>();
                 var itemEngine =
                     itemScope.ServiceProvider.GetRequiredService<IWebhookDeliveryEngine>();
+                var itemEnvResolver =
+                    itemScope.ServiceProvider.GetService<IWebhookHostEnvironmentResolver>();
 
                 // Truncate claimUtc to whole milliseconds so Oracle TIMESTAMP columns compare bit-exact.
                 var utcTicks = DateTime.UtcNow.Ticks;
@@ -87,6 +89,7 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
                 var outcome = await ProcessSingleRetryAsync(
                     itemRepo,
                     itemEngine,
+                    itemEnvResolver,
                     log,
                     leaseUntilUtc,
                     ct
@@ -113,6 +116,7 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
     private async Task<DeliveryStatus?> ProcessSingleRetryAsync(
         IWebhookRepository repo,
         IWebhookDeliveryEngine engine,
+        IWebhookHostEnvironmentResolver? envResolver,
         Core.Domain.Entities.WebhookDeliveryLog log,
         DateTime leaseUntilUtc,
         CancellationToken ct
@@ -149,6 +153,22 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
                 return null;
             }
             return log.Status;
+        }
+
+        if (envResolver is not null)
+        {
+            if (
+                !envResolver.IsConfigurationValid
+                || (
+                    envResolver.ShouldEnforceMatch
+                    && sub.Environment != envResolver.CurrentEnvironment
+                )
+            )
+            {
+                // Leave row in Retrying until lease expires so the matching environment host can process it.
+                LogRetryEnvironmentMismatch(Logger, JobId, log.Id, sub.Environment);
+                return null;
+            }
         }
 
         var nextAttempt = log.AttemptNumber + 1;
@@ -289,6 +309,17 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
         Message = "[{JobId}] Skipping completion for delivery log {LogId}; claim lease expired or was reclaimed"
     )]
     private static partial void LogRetryLeaseLost(ILogger logger, string jobId, Guid logId);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[{JobId}] Skipping delivery log {LogId}; subscription environment {Environment} does not match host environment"
+    )]
+    private static partial void LogRetryEnvironmentMismatch(
+        ILogger logger,
+        string jobId,
+        Guid logId,
+        WebhookEnvironment environment
+    );
 
     [LoggerMessage(
         Level = LogLevel.Information,

@@ -36,6 +36,7 @@ public sealed class WebhookService : IWebhookService
     private readonly IHostEnvironment _env;
     private readonly ILogger<WebhookService> _logger;
     private readonly bool _deferCommandDeliveryToBackground;
+    private readonly IWebhookHostEnvironmentResolver? _hostEnvironmentResolver;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -61,7 +62,8 @@ public sealed class WebhookService : IWebhookService
         IWebhookDeliveryEngine engine,
         IHostEnvironment env,
         ILogger<WebhookService> logger,
-        IOptions<WebhookDispatchOptions>? dispatchOptions = null
+        IOptions<WebhookDispatchOptions>? dispatchOptions = null,
+        IWebhookHostEnvironmentResolver? hostEnvironmentResolver = null
     )
     {
         _scopeFactory = scopeFactory;
@@ -70,6 +72,7 @@ public sealed class WebhookService : IWebhookService
         _logger = logger;
         _deferCommandDeliveryToBackground =
             dispatchOptions?.Value.DeferCommandDeliveryToBackground ?? false;
+        _hostEnvironmentResolver = hostEnvironmentResolver;
     }
 
     /// <inheritdoc />
@@ -84,6 +87,29 @@ public sealed class WebhookService : IWebhookService
         var repo = scope.ServiceProvider.GetRequiredService<IWebhookRepository>();
 
         var subs = await repo.GetActiveByEventAsync(eventType, ct);
+
+        // Enforce host environment isolation strictly from persisted WebhookSubscription.Environment.
+        var envResolver =
+            _hostEnvironmentResolver
+            ?? scope.ServiceProvider.GetService<IWebhookHostEnvironmentResolver>();
+        if (envResolver is not null)
+        {
+            if (!envResolver.IsConfigurationValid)
+            {
+                _logger.LogWarning(
+                    "Skipping webhook dispatch for '{EventType}': Webhooks:HostEnvironment configuration is invalid.",
+                    eventType
+                );
+                return;
+            }
+
+            if (envResolver.ShouldEnforceMatch)
+            {
+                subs = subs
+                    .Where(sub => sub.Environment == envResolver.CurrentEnvironment)
+                    .ToList();
+            }
+        }
 
         // ─── Scope matching ──────────────────────────────────────────
         subs = subs.Where(sub =>
@@ -376,6 +402,37 @@ public sealed class WebhookService : IWebhookService
         var sub = await repo.GetByIdAsync(subscriptionId, ct);
         if (sub is null)
             return new WebhookTestResult(false, 0, 0, null, "Subscription not found.");
+
+        var envResolver =
+            _hostEnvironmentResolver
+            ?? scope.ServiceProvider.GetService<IWebhookHostEnvironmentResolver>();
+        if (envResolver is not null)
+        {
+            if (!envResolver.IsConfigurationValid)
+            {
+                return new WebhookTestResult(
+                    false,
+                    0,
+                    0,
+                    null,
+                    "Host webhook environment configuration is invalid."
+                );
+            }
+
+            if (
+                envResolver.ShouldEnforceMatch
+                && sub.Environment != envResolver.CurrentEnvironment
+            )
+            {
+                return new WebhookTestResult(
+                    false,
+                    0,
+                    0,
+                    null,
+                    "Webhook environment does not match this host environment."
+                );
+            }
+        }
 
         var testPayload = JsonSerializer.Serialize(
             new

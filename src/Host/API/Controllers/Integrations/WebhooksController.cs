@@ -41,12 +41,13 @@ public class WebhooksController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        [FromQuery] bool? isActive = null
+        [FromQuery] bool? isActive = null,
+        [FromQuery] string? environment = null
     )
     {
         pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
-            new GetWebhookSubscriptionsQuery(page, pageSize, search, isActive)
+            new GetWebhookSubscriptionsQuery(page, pageSize, search, isActive, environment)
         );
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -116,7 +117,13 @@ public class WebhooksController : ControllerBase
                 request.Events,
                 request.Scope,
                 request.MaxRetries,
-                request.MaxConsecutiveFailures
+                request.MaxConsecutiveFailures,
+                request.Name,
+                request.Environment,
+                request.UseCase,
+                request.IconKey,
+                request.IconColor,
+                request.OwnerUserId
             )
         );
 
@@ -143,7 +150,12 @@ public class WebhooksController : ControllerBase
                 request.Events,
                 request.Scope,
                 request.MaxRetries,
-                request.MaxConsecutiveFailures
+                request.MaxConsecutiveFailures,
+                request.Name,
+                request.UseCase,
+                request.IconKey,
+                request.IconColor,
+                request.OwnerUserId
             )
         );
 

@@ -87,19 +87,24 @@ public sealed class WebhookRepository : IWebhookRepository
         string? search,
         bool? isActive,
         Guid? scopeTenantId,
-        CancellationToken ct
+        CancellationToken ct,
+        WebhookEnvironment? environment = null
     )
     {
-        var query = _db.WebhookSubscriptions.Where(s => !s.IsDeleted);
+        var query = _db.WebhookSubscriptions.AsNoTracking().Where(s => !s.IsDeleted);
 
         if (scopeTenantId.HasValue)
             query = query.Where(s => s.TenantId == scopeTenantId.Value);
+
+        if (environment.HasValue)
+            query = query.Where(s => s.Environment == environment.Value);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
             query = query.Where(s =>
                 s.Url.ToLower().Contains(term)
+                || (s.Name != null && s.Name.ToLower().Contains(term))
                 || (s.Description != null && s.Description.ToLower().Contains(term))
             );
         }
@@ -569,6 +574,57 @@ public sealed class WebhookRepository : IWebhookRepository
             totalRetrying,
             Math.Round(avgLatency, 1)
         );
+    }
+
+    public async Task<IReadOnlyList<WebhookDashboardLogRow>> GetDashboardLogMetricsAsync(
+        Guid? scopeTenantId,
+        DateTime fromUtc,
+        DateTime toUtc,
+        IReadOnlyCollection<Guid> subscriptionIds,
+        CancellationToken ct = default
+    )
+    {
+        if (subscriptionIds.Count == 0)
+            return [];
+
+        var isAuthorizedPlatformGlobal =
+            !scopeTenantId.HasValue
+            && (
+                _currentUser is null
+                || (
+                    _currentUser.IsSystemProtectedUser
+                    && !_currentUser.ClaimTenantId.HasValue
+                    && !_currentUser.EffectiveTenantId.HasValue
+                )
+            );
+        using var rlsScope = isAuthorizedPlatformGlobal
+            ? BeginElevation(
+                RlsElevationReason.PlatformCrossTenant,
+                "WebhookRepository.GetDashboardLogMetrics"
+            )
+            : null;
+
+        var query = _db
+            .WebhookDeliveryLogs.AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(l =>
+                subscriptionIds.Contains(l.SubscriptionId)
+                && l.CreatedAt >= fromUtc
+                && l.CreatedAt <= toUtc
+            );
+
+        if (scopeTenantId.HasValue)
+            query = query.Where(l => l.TenantId == scopeTenantId.Value);
+
+        return await query
+            .Select(l => new WebhookDashboardLogRow(
+                l.SubscriptionId,
+                l.CreatedAt,
+                l.IsSuccess,
+                l.Status,
+                l.LatencyMs
+            ))
+            .ToListAsync(ct);
     }
 
     // ─── Cleanup ─────────────────────────────────────────────────────
