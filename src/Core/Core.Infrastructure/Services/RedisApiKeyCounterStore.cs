@@ -21,12 +21,11 @@ public sealed class RedisApiKeyCounterStore : IApiKeyCounterStore
 
     private const string FixedWindowIncrLua = """
         local raw = redis.call('GET', KEYS[1])
-        local existing = tonumber(raw)
-        if existing and existing >= tonumber(ARGV[2]) then
+        if raw and (raw == ARGV[2] or (tonumber(raw) and tonumber(raw) >= tonumber(ARGV[2]))) then
           if redis.call('PTTL', KEYS[1]) < 0 then
             redis.call('PEXPIRE', KEYS[1], ARGV[1])
           end
-          return existing
+          return ARGV[2]
         end
         local current = redis.call('INCR', KEYS[1])
         if current == 1 or redis.call('PTTL', KEYS[1]) < 0 then
@@ -40,12 +39,11 @@ public sealed class RedisApiKeyCounterStore : IApiKeyCounterStore
         if not raw then
           return -1
         end
-        local existing = tonumber(raw)
-        if existing and existing >= tonumber(ARGV[2]) then
+        if raw == ARGV[2] or (tonumber(raw) and tonumber(raw) >= tonumber(ARGV[2])) then
           if redis.call('PTTL', KEYS[1]) < 0 then
             redis.call('PEXPIRE', KEYS[1], ARGV[1])
           end
-          return existing
+          return ARGV[2]
         end
         local current = redis.call('INCR', KEYS[1])
         if redis.call('PTTL', KEYS[1]) < 0 then
@@ -56,12 +54,12 @@ public sealed class RedisApiKeyCounterStore : IApiKeyCounterStore
 
     private const string SeedNxAndIncrLua = """
         redis.call('SET', KEYS[1], ARGV[1], 'NX', 'PX', ARGV[2])
-        local existing = tonumber(redis.call('GET', KEYS[1]))
-        if existing and existing >= tonumber(ARGV[3]) then
+        local raw = redis.call('GET', KEYS[1])
+        if raw and (raw == ARGV[3] or (tonumber(raw) and tonumber(raw) >= tonumber(ARGV[3]))) then
           if redis.call('PTTL', KEYS[1]) < 0 then
             redis.call('PEXPIRE', KEYS[1], ARGV[2])
           end
-          return existing
+          return ARGV[3]
         end
         local current = redis.call('INCR', KEYS[1])
         if redis.call('PTTL', KEYS[1]) < 0 then

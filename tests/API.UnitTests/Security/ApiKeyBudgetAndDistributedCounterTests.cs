@@ -435,10 +435,11 @@ public sealed class ApiKeyBudgetAndDistributedCounterTests
         var db = Substitute.For<IDatabase>();
         redis.GetDatabase(Arg.Any<int>(), Arg.Any<object>()).Returns(db);
 
+        string? capturedScript = null;
         RedisKey[]? capturedKeys = null;
         RedisValue[]? capturedValues = null;
         db.ScriptEvaluateAsync(
-                Arg.Any<string>(),
+                Arg.Do<string>(s => capturedScript = s),
                 Arg.Do<RedisKey[]>(k => capturedKeys = k),
                 Arg.Do<RedisValue[]>(v => capturedValues = v),
                 Arg.Any<CommandFlags>()
@@ -454,10 +455,26 @@ public sealed class ApiKeyBudgetAndDistributedCounterTests
 
         var hits = await store.IncrementFixedWindowAsync("ratelimit:apikey:k1:m1", TimeSpan.FromMinutes(2));
         Assert.Equal(5L, hits);
+        Assert.NotNull(capturedScript);
+        Assert.Contains("raw == ARGV[2]", capturedScript, StringComparison.Ordinal);
+        Assert.Contains("return ARGV[2]", capturedScript, StringComparison.Ordinal);
         Assert.NotNull(capturedKeys);
         Assert.Equal("scripe:ratelimit:apikey:k1:m1", (string)capturedKeys![0]!);
         Assert.NotNull(capturedValues);
         Assert.Equal("9223372036854775807", (string)capturedValues![1]!);
+
+        // Verify bulk-string max-int64 return converts without IEEE-754 double wraparound.
+        db.ScriptEvaluateAsync(
+                Arg.Any<string>(),
+                Arg.Any<RedisKey[]>(),
+                Arg.Any<RedisValue[]>(),
+                Arg.Any<CommandFlags>()
+            )
+            .Returns(RedisResult.Create((RedisValue)"9223372036854775807"));
+        Assert.Equal(
+            long.MaxValue,
+            await store.IncrementFixedWindowAsync("ratelimit:apikey:k1:m1", TimeSpan.FromMinutes(2))
+        );
 
         // Raw unquoted integer reads succeed; corrupt/negative values return null (never throw).
         db.StringGetAsync("scripe:hits:apikey:k1:total", Arg.Any<CommandFlags>()).Returns((RedisValue)"42");
