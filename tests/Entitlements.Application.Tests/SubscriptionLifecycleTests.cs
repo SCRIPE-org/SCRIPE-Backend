@@ -1,6 +1,7 @@
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
 using Entitlements.Application.Abstractions;
@@ -179,6 +180,57 @@ public sealed class SubscriptionLifecycleTests
         _existing.Status.Should().Be(status);
         _existing.ExpiresAt.Should().Be(Started.AddMonths(1));
         AssertPurchaseUnchanged();
+        await AssertNoWrites();
+    }
+
+    [Theory]
+    [InlineData(CustomerAccountSubscriptionStatus.Expired)]
+    [InlineData(CustomerAccountSubscriptionStatus.Cancelled)]
+    public async Task ChangePlanCannotMutateOrReplaceClosedPurchase(
+        CustomerAccountSubscriptionStatus status
+    )
+    {
+        var originalExpiry = Started.AddMonths(1);
+        DateTime? originalCancelledAt =
+            status == CustomerAccountSubscriptionStatus.Cancelled
+                ? Started.AddDays(10)
+                : null;
+        var originalModifiedAt = Started.AddDays(10);
+        const string originalNotes = "Closed subscription history";
+
+        _existing.Status = status;
+        _existing.ExpiresAt = originalExpiry;
+        _existing.CancelledAt = originalCancelledAt;
+        _existing.ModifiedAt = originalModifiedAt;
+        _existing.Notes = originalNotes;
+
+        var result = await ChangePlan()
+            .Handle(
+                new("current", "tenant", "lower", "Monthly", "Attempted change after close"),
+                default
+            );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.Conflict);
+        result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
+        result
+            .Error.Message.Should()
+            .Be(
+                status == CustomerAccountSubscriptionStatus.Cancelled
+                    ? "subscription.alreadyCanceled"
+                    : "subscription.expired"
+            );
+        _existing.Status.Should().Be(status);
+        _existing.ExpiresAt.Should().Be(originalExpiry);
+        _existing.CancelledAt.Should().Be(originalCancelledAt);
+        _existing.ModifiedAt.Should().Be(originalModifiedAt);
+        _existing.Notes.Should().Be(originalNotes);
+        _existing.IsAutoRenew.Should().BeFalse();
+        AssertPurchaseUnchanged();
+        await _plans.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _subscriptions
+            .DidNotReceive()
+            .CountActiveByPlanAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await AssertNoWrites();
     }
 
