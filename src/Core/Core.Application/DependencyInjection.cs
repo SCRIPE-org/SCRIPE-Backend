@@ -304,8 +304,9 @@ public static class ApplicationServiceExtensions
         services.AddScoped<TenantCredentialUsage>();
         services.AddScoped<IEntityReadAuthorizer, EntityReadAuthorizer>();
 
-        // ── Domain Event Publisher ─────────────────────────────────────────────
+        // ── Domain Event Publisher & Safe Outbox Type Allowlist ────────────────
         services.AddScoped<Events.IDomainEventPublisher, Events.ScripeDomainEventPublisher>();
+        services.TryAddSingleton<Events.IOutboxEventTypeAllowlist, Events.OutboxEventTypeAllowlist>();
 
         // ── Composable Personnel & Commercial Capability Contracts ─────────────
         services.TryAddScoped<IPersonnelDirectoryReader, CompositePersonnelDirectoryReader>();

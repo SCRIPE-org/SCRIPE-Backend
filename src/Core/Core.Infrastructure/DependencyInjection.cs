@@ -661,6 +661,9 @@ public static class DependencyInjection
         // OutboxTableInitializer runs canonically once during PostBuildInitialization.InitializeDatabaseSchemasAsync().
         services.AddSingleton<OutboxContextRegistry>();
         services.AddSingleton<OutboxTableInitializer>();
+        services.TryAddSingleton<IOutboxEventTypeAllowlist, OutboxEventTypeAllowlist>();
+        services.TryAddSingleton<OutboxRetryScheduleTracker>(_ => new OutboxRetryScheduleTracker());
+        services.TryAddSingleton<IInboxIdempotencyGuard, InboxIdempotencyGuard>();
         services.AddScoped<OutboxProcessorJob>();
         services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<OutboxProcessorJob>());
         services.AddScoped<OutboxCleanupJob>();
