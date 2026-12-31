@@ -85,7 +85,18 @@ public sealed class WebhookRepository : IWebhookRepository
                         )
                     )
                 )
-                || (s.IsSystemScope && s.Events.Contains("*"))
+                || (
+                    s.Events.Contains("*")
+                    && (
+                        s.IsSystemScope
+                        || (
+                            !s.SubscribeAllEvents
+                            && !Core.Application.Features.Webhooks.WebhookSubscriptionPolicy.IsPlatformOnlyEvent(
+                                eventType
+                            )
+                        )
+                    )
+                )
             )
             .ToList();
     }
