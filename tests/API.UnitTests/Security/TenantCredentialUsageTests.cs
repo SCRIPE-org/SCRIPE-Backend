@@ -100,8 +100,14 @@ public sealed class TenantCredentialUsageTests
 
 
     [Theory]
-    [InlineData("0", "ApiKey.QuotaExceeded")]
-    [InlineData("2", null)]
+    [InlineData("{\"status\":\"Finite\",\"limit\":0}", "ApiKey.QuotaExceeded")]
+    [InlineData("{\"status\":\"Finite\",\"limit\":2}", null)]
+    [InlineData("{\"status\":\"Unlimited\",\"limit\":-1}", null)]
+    [InlineData("{\"status\":\"Unlimited\",\"limit\":0}", "ApiKey.QuotaUnavailable")]
+    [InlineData("{\"status\":\"Finite\",\"limit\":-1}", "ApiKey.QuotaUnavailable")]
+    [InlineData("{\"status\":\"Unavailable\",\"limit\":null}", "ApiKey.QuotaUnavailable")]
+    [InlineData("{\"status\":\"Unknown\",\"limit\":5}", "ApiKey.QuotaUnavailable")]
+    [InlineData("0", "ApiKey.QuotaUnavailable")]
     [InlineData("-1", "ApiKey.QuotaUnavailable")]
     [InlineData("-2", "ApiKey.QuotaUnavailable")]
     [InlineData("null", "ApiKey.QuotaUnavailable")]
@@ -111,7 +117,7 @@ public sealed class TenantCredentialUsageTests
     [InlineData("unreachable", "ApiKey.QuotaUnavailable")]
     [InlineData("timeout", "ApiKey.QuotaUnavailable")]
     [InlineData("rejected", "ApiKey.QuotaUnavailable")]
-    public async Task RemoteLimitsDistinguishAnExplicitZeroFromUnavailable(
+    public async Task RemoteLimitsDistinguishProvenanceUnlimitedAndZeroFromUnavailable(
         string reply,
         string? expected
     )
@@ -136,11 +142,76 @@ public sealed class TenantCredentialUsageTests
         );
 
         Assert.Equal(expected, error?.Code);
-        if (expected is not null)
+        if (expected is not null || reply.Contains("\"Unlimited\"", StringComparison.Ordinal))
         {
             Assert.Empty(keys.ReceivedCalls());
             Assert.Empty(tokens.ReceivedCalls());
         }
+    }
+
+    [Theory]
+    [InlineData("0", 200, "Finite", 0)]
+    [InlineData("5", 200, "Finite", 5)]
+    [InlineData("-1", 200, "Unlimited", -1)]
+    [InlineData("invalid", 503, "Unavailable", null)]
+    public async Task InternalProvenanceCredentialLimitEndpointReturnsTypedStatus(
+        string raw,
+        int expectedStatus,
+        string expectedState,
+        int? expectedLimit
+    )
+    {
+        var tenant = Guid.NewGuid();
+        const string name = ITenantCredentialLimitSource.FeatureName;
+        using var memory = new MemoryCache(new MemoryCacheOptions());
+        var cache = new FeatureCache(memory, NullLogger<FeatureCache>.Instance);
+        var feature = new Feature
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            ValueType = FeatureValueType.Numeric,
+        };
+        var catalog = Substitute.For<IFeatureRepository>();
+        catalog.GetByNameAsync(name, default).Returns(feature);
+        var overrides = Substitute.For<IFeatureOverrideRepository>();
+        overrides
+            .GetByTenantAndFeatureAsync(tenant, feature.Id, false, default)
+            .Returns(
+                new TenantFeatureOverride
+                {
+                    TenantId = tenant,
+                    FeatureId = feature.Id,
+                    Value = raw,
+                }
+            );
+        using var provider = new ServiceCollection()
+            .AddSingleton(catalog)
+            .AddSingleton(overrides)
+            .BuildServiceProvider();
+        var owner = new FeatureChecker(cache, provider, NullLogger<FeatureChecker>.Instance);
+        var controller = new FeaturesController(Substitute.For<ISender>(), owner);
+
+        var response = await controller.GetCredentialLimit(tenant, default);
+        var objectResult = Assert.IsAssignableFrom<ObjectResult>(response);
+        Assert.Equal(expectedStatus, objectResult.StatusCode ?? 200);
+        var payload = Assert.IsType<TenantCredentialLimitResponse>(objectResult.Value);
+        Assert.Equal(expectedState, payload.Status);
+        Assert.Equal(expectedLimit, payload.Limit);
+
+        // Forwarding or empty tenant must always fail closed with 503 Unavailable.
+        var emptyResult = Assert.IsAssignableFrom<ObjectResult>(
+            await controller.GetCredentialLimit(Guid.Empty, default)
+        );
+        Assert.Equal(503, emptyResult.StatusCode);
+
+        var proxyController = new FeaturesController(
+            Substitute.For<ISender>(),
+            new NoOpFeatureChecker()
+        );
+        var proxyResult = Assert.IsAssignableFrom<ObjectResult>(
+            await proxyController.GetCredentialLimit(tenant, default)
+        );
+        Assert.Equal(503, proxyResult.StatusCode);
     }
 
     private sealed class LimitTransport(string reply) : HttpMessageHandler

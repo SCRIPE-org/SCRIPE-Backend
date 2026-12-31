@@ -4,6 +4,7 @@ using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.RowLevelSecurity;
 using Integrations.Domain.Entities;
+using Integrations.Domain.Services;
 using Integrations.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -19,8 +20,10 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 public class ApiKeyQuotaAlertJob(
     IntegrationsDbContext db,
     ICacheService cache,
+    IApiKeyCounterStore counterStore,
     ILogger<ApiKeyQuotaAlertJob> logger,
-    IRlsElevationScope? rlsElevation = null
+    IRlsElevationScope? rlsElevation = null,
+    TimeProvider? clock = null
 ) : IAutoRegisteredJob
 {
     public string JobId => "integrations-quota-alert";
@@ -38,7 +41,7 @@ public class ApiKeyQuotaAlertJob(
                 "ApiKeyQuotaAlertJob cross-tenant API key quota alerts",
                 logger
             );
-        var now = DateTime.UtcNow;
+        var now = (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
 
         // IgnoreQueryFilters: this job runs with no HttpContext. Once IntegrationsDbContext
         // applies the tenant global filter, this would otherwise only match TenantId == null
@@ -53,6 +56,7 @@ public class ApiKeyQuotaAlertJob(
                 k.Name,
                 k.TenantId,
                 k.MonthlyQuota,
+                k.QuotaResetDay,
                 k.AlertThresholdPercent,
             })
             .ToListAsync(ct);
@@ -61,12 +65,29 @@ public class ApiKeyQuotaAlertJob(
         {
             try
             {
-                var monthKey = $"quota:apikey:{key.Id}:{now.Year}:{now.Month}";
+                if (key.MonthlyQuota is not > 0)
+                    continue;
 
-                var currentHitsStr = await cache.GetAsync<string>(monthKey, ct);
-                var currentHits = currentHitsStr != null ? long.Parse(currentHitsStr) : 0L;
+                var window = ApiKeyQuotaWindow.Resolve(now, key.QuotaResetDay);
+                var monthKey = window.CacheKey(key.Id);
 
-                var usedPercent = (double)currentHits / key.MonthlyQuota!.Value * 100;
+                var cachedHits = await counterStore.GetAsync(monthKey, ct);
+                long currentHits =
+                    cachedHits is >= 0
+                        ? cachedHits.Value
+                        : await db.Set<ApiKeyUsageLog>()
+                            .IgnoreQueryFilters()
+                            .AsNoTracking()
+                            .Where(l =>
+                                l.ApiKeyId == key.Id
+                                && l.TenantId == key.TenantId
+                                && l.RequestedAt >= window.CycleStartUtc
+                                && l.RequestedAt < window.CycleEndUtc
+                                && l.StatusCode != 429
+                            )
+                            .CountAsync(ct);
+
+                var usedPercent = (double)currentHits / key.MonthlyQuota.Value * 100;
 
                 if (usedPercent < key.AlertThresholdPercent)
                     continue;

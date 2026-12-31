@@ -2,6 +2,8 @@ using System.Net;
 using System.Threading.RateLimiting;
 using API.Middleware;
 using API.Security;
+using Core.Application.Abstractions;
+using Core.Infrastructure.Services;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -29,12 +31,45 @@ public static partial class RateLimitingConfiguration
         var settings = rateLimitingSection.Get<RateLimitingSettings>()
             ?? new RateLimitingSettings();
 
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<IApiKeyCounterStore>(sp =>
+        {
+            var timeProvider = sp.GetService<TimeProvider>() ?? TimeProvider.System;
+            var multiplexer = sp.GetService<IConnectionMultiplexer>();
+            var loggerFactory = sp.GetService<ILoggerFactory>() ?? NullLoggerFactory.Instance;
+            var cacheSettings = sp.GetService<
+                Microsoft.Extensions.Options.IOptions<Core.Infrastructure.Settings.CacheSettings>
+            >();
+
+            if (multiplexer is not null)
+            {
+                return new RedisApiKeyCounterStore(
+                    multiplexer,
+                    loggerFactory.CreateLogger<RedisApiKeyCounterStore>(),
+                    settings.FailClosedWhenStoreUnavailable,
+                    cacheSettings?.Value?.InstanceName ?? "app:"
+                );
+            }
+
+            var env = sp.GetService<IHostEnvironment>();
+            if (env?.IsProduction() == true && settings.FailClosedWhenStoreUnavailable)
+            {
+                var logger = loggerFactory.CreateLogger(
+                    typeof(RateLimitingConfiguration).FullName!
+                );
+                logger.LogError(
+                    "RateLimiting: IConnectionMultiplexer is not registered in Production with FailClosedWhenStoreUnavailable=true; registering FailClosedApiKeyCounterStore."
+                );
+                return new FailClosedApiKeyCounterStore();
+            }
+
+            return new InMemoryApiKeyCounterStore(timeProvider);
+        });
+
         if (!settings.Enabled)
         {
             return services;
         }
-
-        services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IRateLimitCounterStore>(sp =>
         {
             var timeProvider = sp.GetService<TimeProvider>() ?? TimeProvider.System;

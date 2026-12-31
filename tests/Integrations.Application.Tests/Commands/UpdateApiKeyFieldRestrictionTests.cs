@@ -63,6 +63,12 @@ public sealed class UpdateApiKeyFieldRestrictionTests
         _localizer[Arg.Any<string>(), Arg.Any<object>()]
             .Returns("Field is restricted for this resource");
         _idEncryption.TryDecrypt(EncryptedKeyId).Returns(_keyId);
+        // Default both unioned FLS resources to empty so tests only need to specify the active policy.
+        _restrictedFieldsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+                Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase))
+            );
 
         _entity = new ApiKey
         {
@@ -381,5 +387,36 @@ public sealed class UpdateApiKeyFieldRestrictionTests
         result.IsSuccess.Should().BeTrue();
         _entity.IpWhitelist.Should().Be(OriginalIpWhitelist);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("apikeys")]
+    [InlineData("integrations")]
+    public async Task RestrictionOnEitherApiKeysOrIntegrationsBlocksDirectWrite(string resource)
+    {
+        SetRestrictedFields(resource, "IpWhitelist");
+        _localizer["field.restrictedWrite", Arg.Any<object>()]
+            .Returns(ci =>
+            {
+                var args = ci.Arg<object>();
+                var named = args?.GetType().GetProperty("resource")?.GetValue(args);
+                return $"restricted:{named}";
+            });
+
+        var result = await RunThroughBehavior(
+            WithTenant(BaseCommand(name: "Renamed", ipWhitelist: "198.51.100.5"))
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.FieldRestricted);
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+        result.Error.Message.Should().Be($"restricted:{resource}");
+        Assert.DoesNotContain("IpWhitelist", result.Error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("198.51.100.5", result.Error.Message, StringComparison.OrdinalIgnoreCase);
+        _entity.Name.Should().Be(OriginalName);
+        _entity.IpWhitelist.Should().Be(OriginalIpWhitelist);
+        _repository.ReceivedCalls().Should().BeEmpty();
+        _scopeLogRepo.ReceivedCalls().Should().BeEmpty();
+        _unitOfWork.ReceivedCalls().Should().BeEmpty();
     }
 }

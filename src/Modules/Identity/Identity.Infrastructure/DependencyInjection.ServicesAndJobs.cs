@@ -90,6 +90,7 @@ public static partial class DependencyInjection
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();
 
         services.AddScoped<IUserSecurityService, UserSecurityService>();
+        services.AddScoped<ICreatorSecurityAuthorityResolver, CreatorSecurityAuthorityResolver>();
         services.AddSingleton<IUserPermissionCache, UserPermissionCache>();
         services.AddSingleton<IAccountRevocationCache, AccountRevocationCache>();
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();
