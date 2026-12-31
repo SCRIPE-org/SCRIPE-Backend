@@ -1,9 +1,12 @@
 using System.Text.Json;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
+using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.DTOs;
+using Core.Application.Features.Webhooks.Commands;
 using Core.Application.Features.Webhooks.Queries;
+using Core.Application.Localization;
 using Core.Application.Services;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -429,7 +432,18 @@ public sealed class WebhookDashboardObservabilityTests
             IsActive = true,
             Environment = WebhookEnvironment.Production,
         };
-        db.WebhookSubscriptions.AddRange(subA, subB);
+        var deletedSubA = new WebhookSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantA,
+            Name = "Deleted Tenant A Hook",
+            Url = "https://deleted.example.invalid/hook",
+            Events = ["invoice.paid"],
+            IsActive = false,
+            IsDeleted = true,
+            Environment = WebhookEnvironment.Production,
+        };
+        db.WebhookSubscriptions.AddRange(subA, subB, deletedSubA);
         db.WebhookDeliveryLogs.AddRange(
             new WebhookDeliveryLog
             {
@@ -481,6 +495,23 @@ public sealed class WebhookDashboardObservabilityTests
                 IsSuccess = false,
                 LatencyMs = 220,
                 CreatedAt = DateTime.UtcNow.AddMinutes(-1),
+            },
+            new WebhookDeliveryLog
+            {
+                Id = Guid.NewGuid(),
+                SubscriptionId = deletedSubA.Id,
+                TenantId = TenantA,
+                EventDeliveryId = Guid.NewGuid(),
+                EventType = "invoice.failed",
+                PayloadJson = "{}",
+                RequestUrl = deletedSubA.Url,
+                Status = DeliveryStatus.Failed,
+                HttpStatusCode = 500,
+                AttemptNumber = 3,
+                MaxAttempts = 3,
+                IsSuccess = false,
+                LatencyMs = 310,
+                CreatedAt = DateTime.UtcNow,
             }
         );
         await db.SaveChangesAsync();
@@ -505,6 +536,423 @@ public sealed class WebhookDashboardObservabilityTests
         var (deniedRows, deniedTotal) = await repo.GetRecentDeliveriesAsync(null, "all", 20);
         deniedTotal.Should().Be(0);
         deniedRows.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RecentDeliveriesEnforcesFlsUnionFallbackAndWildcard()
+    {
+        var repo = Substitute.For<IWebhookRepository>();
+        var subId = Guid.NewGuid();
+        var row = new WebhookRecentDeliveryRow(
+            Guid.NewGuid(),
+            subId,
+            "Billing Hook",
+            "https://hooks.example.invalid/v1/cb",
+            "invoice.failed",
+            DeliveryStatus.Failed,
+            502,
+            2,
+            3,
+            95.4,
+            false,
+            "Remote endpoint rejected request",
+            DateTime.UtcNow
+        );
+        repo.GetRecentDeliveriesAsync(
+                TenantA,
+                "all",
+                20,
+                null,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(([row], 1));
+
+        var resolver = Substitute.For<IRestrictedFieldsResolver>();
+        resolver
+            .GetRestrictedFieldsAsync("webhooks", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(["name", "events"], StringComparer.OrdinalIgnoreCase));
+        resolver
+            .GetRestrictedFieldsAsync("integrations", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(["url"], StringComparer.OrdinalIgnoreCase));
+
+        var enc = BuildIdEncryption();
+        var unionResult = await new GetRecentWebhookDeliveriesQueryHandler(
+            repo,
+            enc,
+            BuildTenantCaller(TenantA),
+            restrictedFieldsResolver: resolver
+        ).Handle(new GetRecentWebhookDeliveriesQuery(), CancellationToken.None);
+
+        unionResult.IsSuccess.Should().BeTrue();
+        var masked = unionResult.Value.Items[0];
+        masked.EndpointName.Should().BeNull();
+        masked.EndpointUrlHost.Should().BeEmpty();
+        masked.ErrorMessage.Should().BeNull();
+        masked.EventType.Should().BeEmpty();
+
+        // Fallback to ICurrentUser.RestrictedFields when resolver is null.
+        var restrictedCaller = BuildTenantCaller(TenantA);
+        restrictedCaller.RestrictedFields.Returns(
+            new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["webhooks"] = ["totalDeliveries"],
+            }
+        );
+        var fallbackResult = await new GetRecentWebhookDeliveriesQueryHandler(
+            repo,
+            enc,
+            restrictedCaller
+        ).Handle(new GetRecentWebhookDeliveriesQuery(), CancellationToken.None);
+
+        fallbackResult.IsSuccess.Should().BeTrue();
+        fallbackResult.Value.TotalCount.Should().Be(0);
+        fallbackResult.Value.Items.Should().BeEmpty();
+
+        // Empty resolver result still falls back to ICurrentUser.RestrictedFields for non-system callers.
+        var emptyResolver = Substitute.For<IRestrictedFieldsResolver>();
+        emptyResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        var wildcardCaller = BuildTenantCaller(TenantA);
+        wildcardCaller.RestrictedFields.Returns(
+            new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["integrations"] = ["*"],
+            }
+        );
+        var wildcardResult = await new GetRecentWebhookDeliveriesQueryHandler(
+            repo,
+            enc,
+            wildcardCaller,
+            restrictedFieldsResolver: emptyResolver
+        ).Handle(new GetRecentWebhookDeliveriesQuery(), CancellationToken.None);
+
+        wildcardResult.IsSuccess.Should().BeTrue();
+        wildcardResult.Value.TotalCount.Should().Be(0);
+        wildcardResult.Value.Items.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DashboardSummaryEnforcesFlsMaskingAndPreventsVolumeOrderingLeak()
+    {
+        var repo = Substitute.For<IWebhookRepository>();
+        var quietSub = new WebhookSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantA,
+            Name = "Alpha Quiet",
+            Description = "Low volume",
+            Url = "https://alpha.example.invalid/hook",
+            Events = ["invoice.created"],
+            IsActive = true,
+        };
+        var busySub = new WebhookSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantA,
+            Name = "Zeta Busy",
+            Description = "High volume",
+            Url = "https://zeta.example.invalid/hook",
+            Events = ["invoice.paid", "payment.failed"],
+            IsActive = true,
+        };
+        repo.GetAllByTenantAsync(TenantA, Arg.Any<CancellationToken>())
+            .Returns([busySub, quietSub]);
+
+        var utcNow = DateTime.UtcNow;
+        repo.GetDashboardLogMetricsAsync(
+                TenantA,
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([
+                new WebhookDashboardLogRow(
+                    busySub.Id,
+                    utcNow.AddHours(-1),
+                    true,
+                    DeliveryStatus.Delivered,
+                    120
+                ),
+                new WebhookDashboardLogRow(
+                    busySub.Id,
+                    utcNow.AddHours(-2),
+                    false,
+                    DeliveryStatus.Failed,
+                    480
+                ),
+                new WebhookDashboardLogRow(
+                    quietSub.Id,
+                    utcNow.AddHours(-3),
+                    true,
+                    DeliveryStatus.Delivered,
+                    60
+                ),
+            ]);
+
+        var resolver = Substitute.For<IRestrictedFieldsResolver>();
+        resolver
+            .GetRestrictedFieldsAsync("webhooks", Arg.Any<CancellationToken>())
+            .Returns(
+                new HashSet<string>(
+                    ["description", "events", "totalDeliveries", "p95LatencyMs"],
+                    StringComparer.OrdinalIgnoreCase
+                )
+            );
+        resolver
+            .GetRestrictedFieldsAsync("integrations", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(["url"], StringComparer.OrdinalIgnoreCase));
+
+        var result = await new GetWebhookDashboardSummaryQueryHandler(
+            repo,
+            BuildIdEncryption(),
+            BuildTenantCaller(TenantA),
+            restrictedFieldsResolver: resolver
+        ).Handle(new GetWebhookDashboardSummaryQuery(Days: 30), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        var dto = result.Value;
+        dto.TotalEventSubscriptions.Should().Be(0);
+        dto.TotalDeliveriesPeriod.Should().Be(0);
+        dto.PreviousPeriodDeliveries.Should().Be(0);
+        dto.DeltaPct.Should().BeNull();
+        dto.DeliveredCount.Should().Be(0);
+        dto.FailedCount.Should().Be(0);
+        dto.DeadLetteredCount.Should().Be(0);
+        dto.RetryingCount.Should().Be(0);
+        dto.SuccessRatePct.Should().Be(0.0);
+        dto.AvgLatencyMs.Should().Be(0.0);
+        dto.P95LatencyMs.Should().Be(0.0);
+        dto.SuccessRateDeltaPp.Should().BeNull();
+        dto.FailedDeltaPct.Should().BeNull();
+        dto.DailyTrend.Should().BeEmpty();
+        // Ordered alphabetically by Name when volume is hidden (no ranking leak).
+        dto.TopEndpoints[0].Name.Should().Be("Alpha Quiet");
+        dto.TopEndpoints[0].Description.Should().BeNull();
+        dto.TopEndpoints[0].UrlHost.Should().BeEmpty();
+        dto.TopEndpoints[0].DeliveriesInPeriod.Should().Be(0);
+        dto.TopEndpoints[0].SharePct.Should().Be(0.0);
+        dto.TopEndpoints[0].SuccessRatePct.Should().Be(0.0);
+        dto.TopEndpoints[1].Name.Should().Be("Zeta Busy");
+
+        // Field-level "name" + "successRate" restrictions also clear top endpoint name and rate.
+        resolver
+            .GetRestrictedFieldsAsync("webhooks", Arg.Any<CancellationToken>())
+            .Returns(
+                new HashSet<string>(["name", "successRate"], StringComparer.OrdinalIgnoreCase)
+            );
+        resolver
+            .GetRestrictedFieldsAsync("integrations", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        var partialResult = await new GetWebhookDashboardSummaryQueryHandler(
+            repo,
+            BuildIdEncryption(),
+            BuildTenantCaller(TenantA),
+            restrictedFieldsResolver: resolver
+        ).Handle(new GetWebhookDashboardSummaryQuery(Days: 30), CancellationToken.None);
+
+        partialResult.IsSuccess.Should().BeTrue();
+        partialResult.Value.SuccessRatePct.Should().Be(0.0);
+        partialResult.Value.SuccessRateDeltaPp.Should().BeNull();
+        partialResult.Value.TopEndpoints[0].Name.Should().BeNull();
+        partialResult.Value.TopEndpoints[0].SuccessRatePct.Should().Be(0.0);
+    }
+
+    [Fact]
+    public async Task AuditTimelineFiltersRestrictedChangedFieldsAndMasksEmailActor()
+    {
+        var repo = Substitute.For<IWebhookRepository>();
+        var auditRepo = Substitute.For<IAuditLogRepository>();
+        var subId = Guid.NewGuid();
+        repo.GetByIdAsync(subId, Arg.Any<CancellationToken>())
+            .Returns(
+                new WebhookSubscription
+                {
+                    Id = subId,
+                    TenantId = TenantA,
+                    Scope = WebhookScope.TenantOnly,
+                    Url = "https://hooks.example.invalid/a",
+                }
+            );
+        auditRepo
+            .GetPagedAsync(
+                Arg.Any<AuditLogFilter>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new PagedResult<AuditLog>(
+                    [
+                        new AuditLog
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = TenantA,
+                            EventType = "Webhook.Updated",
+                            Username = "private@example.invalid",
+                            ChangedProperties = "TimeoutSeconds, MaxRetries, Description",
+                            Timestamp = DateTime.UtcNow,
+                        },
+                    ],
+                    1,
+                    1,
+                    20
+                )
+            );
+
+        var resolver = Substitute.For<IRestrictedFieldsResolver>();
+        resolver
+            .GetRestrictedFieldsAsync("webhooks", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(["timeoutSeconds"], StringComparer.OrdinalIgnoreCase));
+        resolver
+            .GetRestrictedFieldsAsync("integrations", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(["email"], StringComparer.OrdinalIgnoreCase));
+
+        var result = await new GetWebhookAuditTimelineQueryHandler(
+            repo,
+            BuildIdEncryption(),
+            BuildTenantCaller(TenantA),
+            auditRepo,
+            restrictedFieldsResolver: resolver
+        ).Handle(new GetWebhookAuditTimelineQuery(subId.ToString("D")), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        var item = result.Value[0];
+        item.ActorName.Should().Be("User");
+        item.ActorInitials.Should().Be("US");
+        item.Details.Should().Be("MaxRetries, Description");
+        item.Summary.Should().NotContain("TimeoutSeconds");
+        item.Summary.Should().NotContain("private@example.invalid");
+    }
+
+    [Fact]
+    public void UpdateWebhookSubscriptionCommandEnforcesFlsWriteRestrictionsSafely()
+    {
+        typeof(IHasRestrictableFields)
+            .IsAssignableFrom(typeof(UpdateWebhookSubscriptionCommand))
+            .Should()
+            .BeTrue();
+
+        var omittedCmd = new UpdateWebhookSubscriptionCommand(
+            Id: "enc-id",
+            Url: null,
+            Description: null,
+            Events: null,
+            Scope: null,
+            MaxRetries: null,
+            MaxConsecutiveFailures: null
+        );
+        omittedCmd.RestrictableResource.Should().Be("webhooks");
+        omittedCmd.RestrictableResources.Should().BeEquivalentTo(["webhooks", "integrations"]);
+
+        var restricted = new HashSet<string>(
+            ["url", "timeoutSeconds", "deadLetterEnabled", "tags"],
+            StringComparer.OrdinalIgnoreCase
+        );
+
+        // Omitted nullable fields remain patch-safe.
+        FieldRestrictionWriteValidator
+            .HasRestrictedWriteViolation(omittedCmd, restricted)
+            .Should()
+            .BeFalse();
+
+        // Explicit unrestricted edit passes.
+        var allowedEdit = omittedCmd with { Description = "Updated desc", MaxRetries = 5 };
+        FieldRestrictionWriteValidator
+            .HasRestrictedWriteViolation(allowedEdit, restricted)
+            .Should()
+            .BeFalse();
+
+        // Explicit restricted writes (including false, 0, and empty array) fail closed.
+        FieldRestrictionWriteValidator
+            .HasRestrictedWriteViolation(
+                omittedCmd with { Url = "https://evil.example.invalid" },
+                restricted
+            )
+            .Should()
+            .BeTrue();
+        FieldRestrictionWriteValidator
+            .HasRestrictedWriteViolation(omittedCmd with { TimeoutSeconds = 0 }, restricted)
+            .Should()
+            .BeTrue();
+        FieldRestrictionWriteValidator
+            .HasRestrictedWriteViolation(omittedCmd with { DeadLetterEnabled = false }, restricted)
+            .Should()
+            .BeTrue();
+        FieldRestrictionWriteValidator
+            .HasRestrictedWriteViolation(omittedCmd with { Tags = [] }, restricted)
+            .Should()
+            .BeTrue();
+    }
+
+    [Fact]
+    public async Task FieldRestrictionEnforcementBehaviorBlocksWebhookAndIntegrationsRestrictedWrites()
+    {
+        var resolver = Substitute.For<IRestrictedFieldsResolver>();
+        resolver
+            .GetRestrictedFieldsAsync("webhooks", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(["timeoutSeconds"], StringComparer.OrdinalIgnoreCase));
+        resolver
+            .GetRestrictedFieldsAsync("integrations", Arg.Any<CancellationToken>())
+            .Returns(new HashSet<string>(["url"], StringComparer.OrdinalIgnoreCase));
+
+        var localizer = Substitute.For<ILocalizer>();
+        localizer[Arg.Any<string>(), Arg.Any<object>()].Returns("Field restricted");
+
+        var behavior = new FieldRestrictionEnforcementBehavior<
+            UpdateWebhookSubscriptionCommand,
+            Result
+        >(resolver, localizer);
+
+        var baseCmd = new UpdateWebhookSubscriptionCommand(
+            Id: "enc-id",
+            Url: null,
+            Description: null,
+            Events: null,
+            Scope: null,
+            MaxRetries: null,
+            MaxConsecutiveFailures: null
+        );
+
+        var nextCalled = false;
+        var webhooksBlocked = await behavior.Handle(
+            baseCmd with { TimeoutSeconds = 15 },
+            () =>
+            {
+                nextCalled = true;
+                return Task.FromResult(Result.Success());
+            },
+            CancellationToken.None
+        );
+        webhooksBlocked.IsSuccess.Should().BeFalse();
+        webhooksBlocked.Error.Code.Should().Be(ErrorCodes.FieldRestricted);
+        nextCalled.Should().BeFalse();
+
+        var integrationsBlocked = await behavior.Handle(
+            baseCmd with { Url = "https://other.example.invalid" },
+            () =>
+            {
+                nextCalled = true;
+                return Task.FromResult(Result.Success());
+            },
+            CancellationToken.None
+        );
+        integrationsBlocked.IsSuccess.Should().BeFalse();
+        integrationsBlocked.Error.Code.Should().Be(ErrorCodes.FieldRestricted);
+        nextCalled.Should().BeFalse();
+
+        var allowed = await behavior.Handle(
+            baseCmd with { Description = "Safe edit", MaxRetries = 4 },
+            () =>
+            {
+                nextCalled = true;
+                return Task.FromResult(Result.Success());
+            },
+            CancellationToken.None
+        );
+        allowed.IsSuccess.Should().BeTrue();
+        nextCalled.Should().BeTrue();
     }
 
     private sealed class TestIntegrationsDbContext(
