@@ -43,8 +43,6 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
         }
 
         var repo = scope.ServiceProvider.GetRequiredService<IWebhookRepository>();
-        var engine = scope.ServiceProvider.GetRequiredService<IWebhookDeliveryEngine>();
-        var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
         var dueRetries = await repo.GetDueRetriesAsync(RetryBatchSize, ct);
 
@@ -61,11 +59,18 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
         {
             try
             {
+                // Isolate each item in its own DI scope so a failure never poisons later items.
+                using var itemScope = _scopeFactory.CreateScope();
+                var itemRepo = itemScope.ServiceProvider.GetRequiredService<IWebhookRepository>();
+                var itemEngine =
+                    itemScope.ServiceProvider.GetRequiredService<IWebhookDeliveryEngine>();
+
                 var claimUtc = DateTime.UtcNow;
-                var claimed = await repo.TryClaimRetryAsync(
+                var leaseUntilUtc = claimUtc + WebhookRetryPolicy.ClaimLeaseDuration;
+                var claimed = await itemRepo.TryClaimRetryAsync(
                     log.Id,
                     claimUtc,
-                    claimUtc + WebhookRetryPolicy.ClaimLeaseDuration,
+                    leaseUntilUtc,
                     ct
                 );
                 if (!claimed)
@@ -74,12 +79,21 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
                     continue;
                 }
 
-                await ProcessSingleRetryAsync(repo, engine, uow, log, ct);
+                var outcome = await ProcessSingleRetryAsync(
+                    itemRepo,
+                    itemEngine,
+                    log,
+                    leaseUntilUtc,
+                    ct
+                );
+                if (outcome is null)
+                    continue;
+
                 processedCount++;
 
-                if (log.Status == DeliveryStatus.Delivered)
+                if (outcome == DeliveryStatus.Delivered)
                     successCount++;
-                else if (log.Status == DeliveryStatus.DeadLettered)
+                else if (outcome == DeliveryStatus.DeadLettered)
                     deadLetteredCount++;
             }
             catch (Exception ex)
@@ -91,11 +105,11 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
         LogRetrySummary(Logger, JobId, processedCount, successCount, deadLetteredCount);
     }
 
-    private async Task ProcessSingleRetryAsync(
+    private async Task<DeliveryStatus?> ProcessSingleRetryAsync(
         IWebhookRepository repo,
         IWebhookDeliveryEngine engine,
-        IUnitOfWork uow,
         Core.Domain.Entities.WebhookDeliveryLog log,
+        DateTime leaseUntilUtc,
         CancellationToken ct
     )
     {
@@ -109,9 +123,13 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
             log.Status = DeliveryStatus.DeadLettered;
             log.NextRetryAt = null;
             log.ErrorMessage = "Subscription deleted; retry discarded.";
-            await repo.UpdateDeliveryLogAsync(log, ct);
-            await uow.SaveChangesAsync(ct);
-            return;
+            var discarded = await repo.TryCompleteRetryAsync(log, leaseUntilUtc, ct);
+            if (!discarded)
+            {
+                LogRetryLeaseLost(Logger, JobId, log.Id);
+                return null;
+            }
+            return log.Status;
         }
 
         if (!sub.IsActive)
@@ -119,9 +137,13 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
             log.Status = DeliveryStatus.DeadLettered;
             log.NextRetryAt = null;
             log.ErrorMessage = "Subscription disabled; retry discarded.";
-            await repo.UpdateDeliveryLogAsync(log, ct);
-            await uow.SaveChangesAsync(ct);
-            return;
+            var discarded = await repo.TryCompleteRetryAsync(log, leaseUntilUtc, ct);
+            if (!discarded)
+            {
+                LogRetryLeaseLost(Logger, JobId, log.Id);
+                return null;
+            }
+            return log.Status;
         }
 
         var nextAttempt = log.AttemptNumber + 1;
@@ -144,6 +166,10 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
         log.RequestHeaders = result.RequestHeaders;
 
         var safeHost = WebhookRetryPolicy.GetSafeLogHost(sub.Url);
+        var incrementSuccess = false;
+        var incrementFailed = false;
+        var deadLettered = false;
+        var autoDisabled = false;
 
         if (result.IsSuccess)
         {
@@ -153,14 +179,7 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
             sub.ConsecutiveFailures = 0;
             sub.LastDeliveryAt = DateTime.UtcNow;
             sub.LastDeliveryStatus = $"{result.HttpStatusCode} OK";
-
-            await repo.IncrementStatsAtomicAsync(
-                sub.Id,
-                incrementTotal: false,
-                incrementSuccess: true,
-                incrementFailed: false,
-                ct
-            );
+            incrementSuccess = true;
         }
         else if (
             WebhookRetryPolicy.ShouldDeadLetterImmediately(
@@ -180,23 +199,15 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
                     ? $"HTTP {result.HttpStatusCode}"
                     : result.ErrorMessage ?? "Unknown error"
             );
-
-            await repo.IncrementStatsAtomicAsync(
-                sub.Id,
-                incrementTotal: false,
-                incrementSuccess: false,
-                incrementFailed: true,
-                ct
-            );
+            incrementFailed = true;
+            deadLettered = true;
 
             if (sub.ConsecutiveFailures >= sub.MaxConsecutiveFailures)
             {
                 sub.IsActive = false;
                 sub.LastDeliveryStatus = "Auto-disabled";
-                LogAutoDisabled(Logger, sub.Id, sub.ConsecutiveFailures);
+                autoDisabled = true;
             }
-
-            LogDeadLettered(Logger, sub.Id, safeHost, log.EventType, nextAttempt);
         }
         else
         {
@@ -216,13 +227,39 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
                     ? $"HTTP {result.HttpStatusCode} (retrying)"
                     : $"{result.ErrorMessage ?? "Error"} (retrying)"
             );
-
-            LogRetryScheduled(Logger, sub.Id, nextAttempt, log.MaxAttempts, log.NextRetryAt);
         }
 
-        await repo.UpdateDeliveryLogAsync(log, ct);
+        // Commit the fenced delivery-log transition BEFORE touching subscription counters so a
+        // stalled worker whose lease was reclaimed never overwrites finalized state or double-counts.
+        var completed = await repo.TryCompleteRetryAsync(log, leaseUntilUtc, ct);
+        if (!completed)
+        {
+            LogRetryLeaseLost(Logger, JobId, log.Id);
+            return null;
+        }
+
+        if (incrementSuccess || incrementFailed)
+        {
+            await repo.IncrementStatsAtomicAsync(
+                sub.Id,
+                incrementTotal: false,
+                incrementSuccess: incrementSuccess,
+                incrementFailed: incrementFailed,
+                ct
+            );
+        }
+
         await repo.UpdateSubscriptionStatusAsync(sub, ct);
-        await uow.SaveChangesAsync(ct);
+
+        if (autoDisabled)
+            LogAutoDisabled(Logger, sub.Id, sub.ConsecutiveFailures);
+
+        if (deadLettered)
+            LogDeadLettered(Logger, sub.Id, safeHost, log.EventType, nextAttempt);
+        else if (log.Status == DeliveryStatus.Retrying)
+            LogRetryScheduled(Logger, sub.Id, nextAttempt, log.MaxAttempts, log.NextRetryAt);
+
+        return log.Status;
     }
 
     private static string TruncateStatus(string value) =>
@@ -241,6 +278,12 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
         Message = "[{JobId}] Skipping delivery log {LogId}; already claimed by another worker"
     )]
     private static partial void LogRetryClaimSkipped(ILogger logger, string jobId, Guid logId);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "[{JobId}] Skipping completion for delivery log {LogId}; claim lease expired or was reclaimed"
+    )]
+    private static partial void LogRetryLeaseLost(ILogger logger, string jobId, Guid logId);
 
     [LoggerMessage(
         Level = LogLevel.Information,

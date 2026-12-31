@@ -52,6 +52,7 @@ public sealed class WebhookRepository : IWebhookRepository
         );
         return await _db
             .WebhookSubscriptions.IgnoreQueryFilters()
+            .AsNoTracking()
             .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct);
     }
 
@@ -160,7 +161,7 @@ public sealed class WebhookRepository : IWebhookRepository
         );
         await _db
             .WebhookSubscriptions.IgnoreQueryFilters()
-            .Where(s => s.Id == subscription.Id)
+            .Where(s => s.Id == subscription.Id && !s.IsDeleted)
             .ExecuteUpdateAsync(
                 setter =>
                     setter
@@ -194,7 +195,7 @@ public sealed class WebhookRepository : IWebhookRepository
         );
         await _db
             .WebhookSubscriptions.IgnoreQueryFilters()
-            .Where(s => s.Id == subscriptionId)
+            .Where(s => s.Id == subscriptionId && !s.IsDeleted)
             .ExecuteUpdateAsync(
                 setter =>
                     setter
@@ -318,6 +319,41 @@ public sealed class WebhookRepository : IWebhookRepository
         return affected == 1;
     }
 
+    public async Task<bool> TryCompleteRetryAsync(
+        WebhookDeliveryLog log,
+        DateTime expectedLeaseUntilUtc,
+        CancellationToken ct = default
+    )
+    {
+        using var rlsScope = BeginElevation(
+            RlsElevationReason.BackgroundJob,
+            "WebhookRepository.TryCompleteRetry"
+        );
+        var affected = await _db
+            .WebhookDeliveryLogs.IgnoreQueryFilters()
+            .Where(l =>
+                l.Id == log.Id
+                && l.Status == DeliveryStatus.Retrying
+                && l.NextRetryAt == expectedLeaseUntilUtc
+            )
+            .ExecuteUpdateAsync(
+                setter =>
+                    setter
+                        .SetProperty(l => l.AttemptNumber, log.AttemptNumber)
+                        .SetProperty(l => l.HttpStatusCode, log.HttpStatusCode)
+                        .SetProperty(l => l.ResponseBody, log.ResponseBody)
+                        .SetProperty(l => l.ErrorMessage, log.ErrorMessage)
+                        .SetProperty(l => l.LatencyMs, log.LatencyMs)
+                        .SetProperty(l => l.IsSuccess, log.IsSuccess)
+                        .SetProperty(l => l.RequestHeaders, log.RequestHeaders)
+                        .SetProperty(l => l.Status, log.Status)
+                        .SetProperty(l => l.NextRetryAt, log.NextRetryAt),
+                ct
+            );
+
+        return affected == 1;
+    }
+
     // ─── Dead Letter Queue ───────────────────────────────────────────
 
     public async Task<(IReadOnlyList<WebhookDeliveryLog> Items, int Total)> GetDeadLettersAsync(
@@ -341,6 +377,8 @@ public sealed class WebhookRepository : IWebhookRepository
         return (items, total);
     }
 
+    private const int MaxDeadLetterReplayBatchSize = 100;
+
     public async Task<List<WebhookDeliveryLog>> GetAllDeadLettersAsync(
         Guid subscriptionId,
         CancellationToken ct
@@ -350,6 +388,8 @@ public sealed class WebhookRepository : IWebhookRepository
             .WebhookDeliveryLogs.Where(l =>
                 l.SubscriptionId == subscriptionId && l.Status == DeliveryStatus.DeadLettered
             )
+            .OrderBy(l => l.CreatedAt)
+            .Take(MaxDeadLetterReplayBatchSize)
             .ToListAsync(ct);
     }
 

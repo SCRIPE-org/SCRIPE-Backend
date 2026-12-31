@@ -144,6 +144,18 @@ public interface IWebhookRepository
         CancellationToken ct = default
     );
 
+    /// <summary>
+    /// Atomically persists the outcome of a claimed retry attempt under background-job RLS
+    /// elevation only when the row is still <see cref="DeliveryStatus.Retrying"/> and fenced to
+    /// <paramref name="expectedLeaseUntilUtc"/>. Returns <see langword="false"/> if the lease was
+    /// reclaimed or finalized by another worker.
+    /// </summary>
+    Task<bool> TryCompleteRetryAsync(
+        WebhookDeliveryLog log,
+        DateTime expectedLeaseUntilUtc,
+        CancellationToken ct = default
+    );
+
     // ─── Dead Letter Queue ───────────────────────────────────────────
 
     /// <summary>
@@ -157,7 +169,7 @@ public interface IWebhookRepository
     );
 
     /// <summary>
-    /// Get all dead-lettered delivery logs for a subscription (for replay-all).
+    /// Get up to the oldest 100 dead-lettered delivery logs for a subscription (for bounded replay-all).
     /// </summary>
     Task<List<WebhookDeliveryLog>> GetAllDeadLettersAsync(
         Guid subscriptionId,
