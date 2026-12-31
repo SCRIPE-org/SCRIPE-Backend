@@ -14,11 +14,13 @@ public sealed class CustomerAccountRouteContractTests
         string[] expected =
         [
             "DELETE /api/v1/auth/customer-account/external-logins/{externalLoginId}",
+            "DELETE /api/v1/customer-accounts/current/app-grants/{authorizationId}",
             "DELETE /api/v1/customer-accounts/{id}",
             "GET /api/v1/auth/customer-account/external-logins",
             "GET /api/v1/auth/customer-account/password-policy",
             "GET /api/v1/customer-accounts",
             "GET /api/v1/customer-accounts/current",
+            "GET /api/v1/customer-accounts/current/app-grants",
             "GET /api/v1/customer-accounts/{id}",
             "PATCH /api/v1/customer-accounts/{id}/active",
             "POST /api/v1/auth/customer-account/2fa/confirm",
