@@ -12,9 +12,11 @@ using Core.Application.RowLevelSecurity;
 using Core.Application.Settings;
 using Core.Infrastructure.Database;
 using Identity.Application.Commands.Account;
+using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Account;
 using Identity.Application.Queries.Account;
 using Identity.Application.Queries.GetOidcIdentity;
+using Identity.Application.Queries.GetOidcPermanentAuthorization;
 using Identity.Application.Queries.GetOidcProfileClaims;
 using Identity.Application.Queries.OAuthApplication;
 using Identity.Application.Services;
@@ -50,26 +52,93 @@ namespace API.UnitTests.Security;
 public sealed class OidcGrantWithdrawalDownstreamTests
 {
     [Fact]
-    public void OidcGrantConstants_ValidationSchemeAndRouting_MatchesOpenIddictContract()
+    public void OidcGrantConstants_ValidationSchemeAndAuthMethod_MatchesOpenIddictContract()
     {
         OidcGrantConstants
             .ValidationScheme.Should()
             .Be(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
+        OidcGrantConstants.DelegatedAuthMethod.Should().Be("oidc_delegated");
+    }
 
-        OidcGrantConstants.IsPotentialOpenIddictBearerToken("scr_pat_abc123").Should().BeFalse();
-        OidcGrantConstants
-            .IsPotentialOpenIddictBearerToken("header.payload.signature")
+    [Fact]
+    public async Task UserInfo_ReturnsStrictlyGrantedScopeClaims_AndRejectsNonUserPrincipals()
+    {
+        await using var harness = await OidcGrantHarness.CreateAsync();
+        var userId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+
+        var openIdOnly = await harness.CallUserInfoAsync(
+            userId,
+            "user.scope",
+            AccountPrincipalTypes.User,
+            isOperationalUser: true,
+            tenantId,
+            scopes: [OpenIddictConstants.Scopes.OpenId]
+        );
+        var openIdPayload = openIdOnly
             .Should()
-            .BeFalse();
-        OidcGrantConstants
-            .IsPotentialOpenIddictBearerToken("hdr.encKey.iv.ciphertext.tag")
+            .BeOfTypeAndWhich<OkObjectResult>()
+            .Subject.Value.Should()
+            .BeOfTypeAndWhich<Dictionary<string, object>>()
+            .Subject;
+        openIdPayload.Keys.Should().Equal([OpenIddictConstants.Claims.Subject]);
+
+        var emailProfile = await harness.CallUserInfoAsync(
+            userId,
+            "user.scope",
+            AccountPrincipalTypes.User,
+            isOperationalUser: true,
+            tenantId,
+            scopes:
+            [
+                OpenIddictConstants.Scopes.OpenId,
+                OpenIddictConstants.Scopes.Email,
+                OpenIddictConstants.Scopes.Profile,
+            ]
+        );
+        var epPayload = emailProfile
             .Should()
-            .BeTrue();
-        OidcGrantConstants
-            .IsPotentialOpenIddictBearerToken("opaque-reference-access-token")
+            .BeOfTypeAndWhich<OkObjectResult>()
+            .Subject.Value.Should()
+            .BeOfTypeAndWhich<Dictionary<string, object>>()
+            .Subject;
+        epPayload.Should().ContainKey(OpenIddictConstants.Claims.Email);
+        epPayload[OpenIddictConstants.Claims.EmailVerified].Should().Be(true);
+        epPayload.Should().ContainKey(OpenIddictConstants.Claims.GivenName);
+        epPayload.Should().NotContainKey(OpenIddictConstants.Claims.Role);
+        epPayload.Should().NotContainKey("tenantId");
+
+        var withRoles = await harness.CallUserInfoAsync(
+            userId,
+            "user.roles",
+            AccountPrincipalTypes.CustomerAccount,
+            isOperationalUser: false,
+            tenantId,
+            scopes: [OpenIddictConstants.Scopes.OpenId, OpenIddictConstants.Scopes.Roles]
+        );
+        var rolePayload = withRoles
             .Should()
-            .BeTrue();
-        OidcGrantConstants.IsPotentialOpenIddictBearerToken(" ").Should().BeFalse();
+            .BeOfTypeAndWhich<OkObjectResult>()
+            .Subject.Value.Should()
+            .BeOfTypeAndWhich<Dictionary<string, object>>()
+            .Subject;
+        rolePayload[OpenIddictConstants.Claims.Role]
+            .Should()
+            .Be(AccountPrincipalTypes.CustomerAccount);
+
+        var serviceAccount = await harness.CallUserInfoAsync(
+            subjectRaw: "service-client",
+            "Service",
+            principalType: null,
+            isOperationalUser: null,
+            tenantId: null,
+            scopes: [OpenIddictConstants.Scopes.OpenId]
+        );
+        serviceAccount
+            .Should()
+            .BeOfTypeAndWhich<ChallengeResult>()
+            .Subject.AuthenticationSchemes.Should()
+            .Contain(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
     }
 
     [Fact]
@@ -247,6 +316,10 @@ public sealed class OidcGrantWithdrawalDownstreamTests
             .AccessTokenPrincipal!.FindFirst(ClaimTypes.NameIdentifier)
             ?.Value.Should()
             .Be(userA.Id.ToString("D"));
+        userATokenCtx
+            .AccessTokenPrincipal!.FindFirst("auth_method")
+            ?.Value.Should()
+            .Be(OidcGrantConstants.DelegatedAuthMethod);
 
         var userBTokenBefore = await harness.ValidateDownstreamTokenAsync(
             userB.Id,
@@ -384,6 +457,20 @@ public sealed class OidcGrantWithdrawalDownstreamTests
         missingAuthCtx.IsRejected.Should().BeTrue();
         missingAuthCtx.Error.Should().Be(OpenIddictConstants.Errors.InvalidToken);
 
+        // Missing oi_au_id AND missing principal_type, with operational_user="true" -> fail closed
+        var operationalOnlyClaims = new ClaimsPrincipal(
+            new ClaimsIdentity(
+                [
+                    new Claim(OpenIddictConstants.Claims.Subject, user.Id.ToString("D")),
+                    new Claim("operational_user", "true"),
+                ],
+                "OpenIddict"
+            )
+        );
+        var operationalOnlyCtx = await harness.ValidateDownstreamPrincipalAsync(operationalOnlyClaims);
+        operationalOnlyCtx.IsRejected.Should().BeTrue();
+        operationalOnlyCtx.Error.Should().Be(OpenIddictConstants.Errors.InvalidToken);
+
         // Cache outage during validation -> fail closed
         harness.ThrowOnCacheRead = true;
         var cacheOutageCtx = await harness.ValidateDownstreamTokenAsync(
@@ -434,8 +521,9 @@ public sealed class OidcGrantWithdrawalDownstreamTests
     [Theory]
     [InlineData("auth_method", "pat")]
     [InlineData("auth_method", "api_key")]
+    [InlineData("auth_method", "oidc_delegated")]
     [InlineData("oi_au_id", "delegated-auth-123")]
-    public async Task AppGrantControllers_RejectPat_ApiKey_AndDelegatedOAuthTokens_With403(
+    public async Task AppGrantControllers_RejectPat_ApiKey_AndDelegatedOAuthTokens_With403ErrorResponse(
         string claimType,
         string claimValue
     )
@@ -464,16 +552,19 @@ public sealed class OidcGrantWithdrawalDownstreamTests
             ControllerContext = new ControllerContext { HttpContext = userHttp },
         };
 
-        (await accountController.GetAppGrants(CancellationToken.None))
+        var userGet = (await accountController.GetAppGrants(CancellationToken.None))
             .Should()
             .BeOfTypeAndWhich<ObjectResult>()
-            .Subject.StatusCode.Should()
-            .Be(StatusCodes.Status403Forbidden);
-        (await accountController.WithdrawAppGrant("auth-1", CancellationToken.None))
+            .Subject;
+        userGet.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        userGet.Value.Should().BeOfType<ErrorResponse>();
+
+        var userDel = (await accountController.WithdrawAppGrant("auth-1", CancellationToken.None))
             .Should()
             .BeOfTypeAndWhich<ObjectResult>()
-            .Subject.StatusCode.Should()
-            .Be(StatusCodes.Status403Forbidden);
+            .Subject;
+        userDel.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        userDel.Value.Should().BeOfType<ErrorResponse>();
 
         var customerHttp = new DefaultHttpContext
         {
@@ -501,16 +592,21 @@ public sealed class OidcGrantWithdrawalDownstreamTests
             ControllerContext = new ControllerContext { HttpContext = customerHttp },
         };
 
-        (await customerController.GetCurrentAppGrants(CancellationToken.None))
+        var custGet = (await customerController.GetCurrentAppGrants(CancellationToken.None))
             .Should()
             .BeOfTypeAndWhich<ObjectResult>()
-            .Subject.StatusCode.Should()
-            .Be(StatusCodes.Status403Forbidden);
-        (await customerController.WithdrawCurrentAppGrant("auth-1", CancellationToken.None))
+            .Subject;
+        custGet.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        custGet.Value.Should().BeOfType<ErrorResponse>();
+
+        var custDel = (
+            await customerController.WithdrawCurrentAppGrant("auth-1", CancellationToken.None)
+        )
             .Should()
             .BeOfTypeAndWhich<ObjectResult>()
-            .Subject.StatusCode.Should()
-            .Be(StatusCodes.Status403Forbidden);
+            .Subject;
+        custDel.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        custDel.Value.Should().BeOfType<ErrorResponse>();
 
         await sender.DidNotReceiveWithAnyArgs().Send(default(IRequest<Result>)!, default);
     }
@@ -858,6 +954,13 @@ public sealed class OidcGrantWithdrawalDownstreamTests
             if (!string.IsNullOrWhiteSpace(authorizationId))
                 principal.SetAuthorizationId(authorizationId);
 
+            return await ValidateDownstreamPrincipalAsync(principal);
+        }
+
+        public async Task<OpenIddictValidationEvents.ProcessAuthenticationContext> ValidateDownstreamPrincipalAsync(
+            ClaimsPrincipal principal
+        )
+        {
             var transaction = new OpenIddictValidationTransaction();
             var context = new OpenIddictValidationEvents.ProcessAuthenticationContext(transaction)
             {
@@ -872,6 +975,85 @@ public sealed class OidcGrantWithdrawalDownstreamTests
             );
             await handler.HandleAsync(context);
             return context;
+        }
+
+        public Task<IActionResult> CallUserInfoAsync(
+            Guid subjectId,
+            string username,
+            string principalType,
+            bool isOperationalUser,
+            Guid tenantId,
+            IEnumerable<string> scopes
+        ) =>
+            CallUserInfoAsync(
+                subjectId.ToString("D"),
+                username,
+                principalType,
+                isOperationalUser,
+                tenantId,
+                scopes
+            );
+
+        public async Task<IActionResult> CallUserInfoAsync(
+            string subjectRaw,
+            string username,
+            string? principalType,
+            bool? isOperationalUser,
+            Guid? tenantId,
+            IEnumerable<string> scopes
+        )
+        {
+            var mediator = Substitute.For<ISender>();
+            mediator
+                .Send(Arg.Any<GetOidcProfileClaimsQuery>(), Arg.Any<CancellationToken>())
+                .Returns(
+                    Result.Success(
+                        new OidcProfileDto(
+                            $"{username}@scripe.test",
+                            "Test",
+                            "User",
+                            null,
+                            null,
+                            true
+                        )
+                    )
+                );
+
+            var claims = new List<Claim>
+            {
+                new(OpenIddictConstants.Claims.Subject, subjectRaw),
+                new(OpenIddictConstants.Claims.Name, username),
+                new("auth_method", OidcGrantConstants.DelegatedAuthMethod),
+            };
+            if (!string.IsNullOrEmpty(principalType))
+                claims.Add(new Claim(AccountPrincipalTypes.ClaimName, principalType));
+            if (isOperationalUser.HasValue)
+                claims.Add(
+                    new Claim("operational_user", isOperationalUser.Value ? "true" : "false")
+                );
+            if (tenantId.HasValue)
+                claims.Add(new Claim("tenantId", tenantId.Value.ToString("D")));
+
+            var principal = new ClaimsPrincipal(
+                new ClaimsIdentity(claims, OidcGrantConstants.ValidationScheme)
+            );
+            principal.SetScopes(scopes);
+
+            var controller = new OidcServerController(
+                _appManager,
+                _config,
+                _dataProtection,
+                NullLogger<OidcServerController>.Instance,
+                mediator
+            )
+            {
+                ControllerContext = new ControllerContext
+                {
+                    HttpContext = new DefaultHttpContext { User = principal },
+                },
+            };
+
+            return await controller.UserInfo();
         }
 
         public bool RevocationStampExists(string authorizationId) =>
@@ -958,9 +1140,27 @@ public sealed class OidcGrantWithdrawalDownstreamTests
                     )
                 );
 
+            var statusHandler = new GetOidcPermanentAuthorizationQueryHandler(_authManager);
+            var ensureHandler = new EnsureOidcPermanentAuthorizationCommandHandler(_authManager);
+            mediator
+                .Send(Arg.Any<GetOidcPermanentAuthorizationQuery>(), Arg.Any<CancellationToken>())
+                .Returns(callInfo =>
+                    statusHandler.Handle(
+                        callInfo.Arg<GetOidcPermanentAuthorizationQuery>(),
+                        callInfo.Arg<CancellationToken>()
+                    )
+                );
+            mediator
+                .Send(Arg.Any<EnsureOidcPermanentAuthorizationCommand>(), Arg.Any<CancellationToken>())
+                .Returns(callInfo =>
+                    ensureHandler.Handle(
+                        callInfo.Arg<EnsureOidcPermanentAuthorizationCommand>(),
+                        callInfo.Arg<CancellationToken>()
+                    )
+                );
+
             var reqServices = new ServiceCollection();
             reqServices.AddSingleton(authService);
-            reqServices.AddSingleton(_authManager);
             var httpContext = new DefaultHttpContext
             {
                 RequestServices = reqServices.BuildServiceProvider(),
@@ -994,8 +1194,7 @@ public sealed class OidcGrantWithdrawalDownstreamTests
                 _config,
                 _dataProtection,
                 NullLogger<OidcServerController>.Instance,
-                mediator,
-                authorizationManager: _authManager
+                mediator
             )
             {
                 ControllerContext = new ControllerContext { HttpContext = httpContext },
