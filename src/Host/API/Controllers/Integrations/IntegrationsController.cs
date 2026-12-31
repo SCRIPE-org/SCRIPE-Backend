@@ -363,7 +363,9 @@ public class IntegrationsController : ControllerBase
             request.AllowedOrigins,
             request.OwnerUserId,
             request.NotifyOnExpiry,
-            request.NotifyOnUnusualActivity
+            request.NotifyOnUnusualActivity,
+            request.ExpiresAt,
+            request.ClearExpiration
         );
 
         var result = await _mediator.Send(command, ct);
@@ -541,5 +543,7 @@ public sealed record UpdateApiKeyRequest(
     string? AllowedOrigins = null,
     string? OwnerUserId = null,
     bool? NotifyOnExpiry = null,
-    bool? NotifyOnUnusualActivity = null
+    bool? NotifyOnUnusualActivity = null,
+    DateTime? ExpiresAt = null,
+    bool ClearExpiration = false
 );

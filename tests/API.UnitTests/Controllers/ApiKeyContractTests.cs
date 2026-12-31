@@ -335,4 +335,40 @@ public sealed class ApiKeyContractTests
         Assert.InRange(query.EndDate, before, DateTime.UtcNow);
         Assert.Equal(TimeSpan.FromHours(24), query.EndDate - query.StartDate);
     }
+
+    [Fact]
+    public async Task PutPreservesExpirationPolicyAndClearFlag()
+    {
+        var userId = Guid.NewGuid();
+        _user.Id.Returns(userId);
+        _user.Username.Returns("operator");
+        _sender
+            .Send(Arg.Any<UpdateApiKeyCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+
+        var futureIso = "2028-06-15T12:00:00Z";
+        var setRequest = JsonSerializer.Deserialize<UpdateApiKeyRequest>(
+            $$$"""{"expiresAt":"{{{futureIso}}}"}""",
+            JsonSerializerOptions.Web
+        )!;
+        var clearRequest = JsonSerializer.Deserialize<UpdateApiKeyRequest>(
+            """{"clearExpiration":true}""",
+            JsonSerializerOptions.Web
+        )!;
+
+        Assert.IsType<NoContentResult>(await _controller.UpdateApiKey("opaque", setRequest));
+        Assert.IsType<NoContentResult>(await _controller.UpdateApiKey("opaque", clearRequest));
+
+        var commands = _sender
+            .ReceivedCalls()
+            .Select(call => Assert.IsType<UpdateApiKeyCommand>(call.GetArguments()[0]))
+            .ToArray();
+        Assert.Equal(
+            new DateTime(2028, 6, 15, 12, 0, 0, DateTimeKind.Utc),
+            commands[0].ExpiresAt?.ToUniversalTime()
+        );
+        Assert.False(commands[0].ClearExpiration);
+        Assert.Null(commands[1].ExpiresAt);
+        Assert.True(commands[1].ClearExpiration);
+    }
 }

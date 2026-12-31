@@ -1,11 +1,11 @@
-﻿using System.Text.Json;
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
+using Integrations.Application.Services;
 using Integrations.Domain.Entities;
 using Integrations.Domain.Services;
 
@@ -35,7 +35,9 @@ public record UpdateApiKeyCommand(
     string? AllowedOrigins = null,
     string? OwnerUserId = null,
     bool? NotifyOnExpiry = null,
-    bool? NotifyOnUnusualActivity = null
+    bool? NotifyOnUnusualActivity = null,
+    DateTime? ExpiresAt = null,
+    [property: RestrictableFieldAlias("expiresAt")] bool ClearExpiration = false
 ) : ICommand, IRequireFeature, IHasRestrictableFields, IInvalidatesCache, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -111,6 +113,15 @@ public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCom
             return Result.Failure(Error.Validation("Cannot update a revoked API key."));
         if (key.IsExpired)
             return Result.Failure(Error.Validation("Cannot update an expired API key."));
+
+        var expiration = ApiKeyUpdatePolicyHelper.TryResolveExpiration(
+            key,
+            request.ExpiresAt,
+            request.ClearExpiration
+        );
+        if (expiration.IsFailure)
+            return Result.Failure(expiration.Error);
+        var (expirationChanged, previousExpiresAt, targetExpiresAt) = expiration.Value;
 
         // Omission leaves the grant alone. Separator-only input represents an empty
         // grant, so repeating a clear must not create another history entry.
@@ -263,27 +274,23 @@ public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCom
             key.NotifyOnExpiry = request.NotifyOnExpiry.Value;
         if (request.NotifyOnUnusualActivity.HasValue)
             key.NotifyOnUnusualActivity = request.NotifyOnUnusualActivity.Value;
+        if (expirationChanged)
+            key.ExpiresAt = targetExpiresAt;
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        if (ownerChanged && _auditService is not null)
-        {
-            var prevEnc = previousOwnerId is { } prev
-                ? _idEncryption.Encrypt(prev)
-                : null;
-            var nextEnc = key.OwnerUserId is { } next
-                ? _idEncryption.Encrypt(next)
-                : null;
-            await _auditService.LogEntityChangeAsync(
-                eventType: "ApiKey.OwnerTransferred",
-                entityType: "ApiKey",
-                entityId: key.Id.ToString("D"),
-                oldValues: JsonSerializer.Serialize(new { ownerUserId = prevEnc }),
-                newValues: JsonSerializer.Serialize(new { ownerUserId = nextEnc }),
-                changedProperties: "OwnerUserId",
-                ct: ct
-            );
-        }
+        await ApiKeyUpdatePolicyHelper.LogChangesAsync(
+            _auditService,
+            _idEncryption,
+            key.Id,
+            expirationChanged,
+            previousExpiresAt,
+            key.ExpiresAt,
+            ownerChanged,
+            previousOwnerId,
+            key.OwnerUserId,
+            ct
+        );
 
         return Result.Success();
     }

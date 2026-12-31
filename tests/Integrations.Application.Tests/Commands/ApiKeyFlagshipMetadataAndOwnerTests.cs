@@ -1,5 +1,6 @@
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
+using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
@@ -418,4 +419,274 @@ public sealed class ApiKeyFlagshipMetadataAndOwnerTests
         cleared.IsSuccess.Should().BeTrue();
         key.AllowedOrigins.Should().BeNull();
     }
+
+    [Fact]
+    public async Task UpdateApiKeyUpdatesAndClearsExpirationWithAuditTrail()
+    {
+        var keyId = Guid.NewGuid();
+        var initialExpiry = DateTime.UtcNow.AddDays(30);
+        var updatedExpiry = DateTime.UtcNow.AddDays(90);
+        var key = new ApiKey
+        {
+            Id = keyId,
+            TenantId = _tenantId,
+            Name = "Expiry Key",
+            Prefix = "abcd1234",
+            KeyHash = "hash",
+            Scopes = "apikeys.view",
+            Environment = ApiKeyEnvironment.Production,
+            ExpiresAt = initialExpiry,
+        };
+        _apiKeyRepo.GetByIdAsync(keyId, Arg.Any<CancellationToken>()).Returns(key);
+
+        var handler = new UpdateApiKeyCommandHandler(
+            _apiKeyRepo,
+            _scopeLogRepo,
+            _unitOfWork,
+            _idEncryption,
+            _userReader,
+            _auditService
+        );
+
+        var localOffsetExpiry = updatedExpiry.ToLocalTime();
+        var updated = await handler.Handle(
+            BuildExpirationUpdate(keyId, expiresAt: localOffsetExpiry),
+            CancellationToken.None
+        );
+        updated.IsSuccess.Should().BeTrue();
+        key.ExpiresAt.Should().Be(updatedExpiry);
+        await _auditService
+            .Received(1)
+            .LogEntityChangeAsync(
+                eventType: "ApiKey.ExpirationUpdated",
+                entityType: "ApiKey",
+                entityId: keyId.ToString("D"),
+                oldValues: Arg.Is<string>(s =>
+                    s.Contains(initialExpiry.ToString("O"), StringComparison.Ordinal)
+                ),
+                newValues: Arg.Is<string>(s =>
+                    s.Contains(updatedExpiry.ToString("O"), StringComparison.Ordinal)
+                ),
+                changedProperties: "ExpiresAt",
+                ct: Arg.Any<CancellationToken>()
+            );
+
+        // Sending unchanged expiration emits no duplicate audit entry.
+        var unchanged = await handler.Handle(
+            BuildExpirationUpdate(keyId, expiresAt: updatedExpiry),
+            CancellationToken.None
+        );
+        unchanged.IsSuccess.Should().BeTrue();
+        await _auditService
+            .Received(1)
+            .LogEntityChangeAsync(
+                eventType: "ApiKey.ExpirationUpdated",
+                entityType: Arg.Any<string>(),
+                entityId: Arg.Any<string>(),
+                oldValues: Arg.Any<string>(),
+                newValues: Arg.Any<string>(),
+                changedProperties: Arg.Any<string>(),
+                ct: Arg.Any<CancellationToken>()
+            );
+
+        // ClearExpiration nulls ExpiresAt and emits a second audit entry.
+        var cleared = await handler.Handle(
+            BuildExpirationUpdate(keyId, clearExpiration: true),
+            CancellationToken.None
+        );
+        cleared.IsSuccess.Should().BeTrue();
+        key.ExpiresAt.Should().BeNull();
+        await _auditService
+            .Received(1)
+            .LogEntityChangeAsync(
+                eventType: "ApiKey.ExpirationUpdated",
+                entityType: "ApiKey",
+                entityId: keyId.ToString("D"),
+                oldValues: Arg.Is<string>(s =>
+                    s.Contains(updatedExpiry.ToString("O"), StringComparison.Ordinal)
+                ),
+                newValues: Arg.Is<string>(s => s.Contains("null", StringComparison.Ordinal)),
+                changedProperties: "ExpiresAt",
+                ct: Arg.Any<CancellationToken>()
+            );
+
+        // Repeating ClearExpiration when already null emits no duplicate audit entry.
+        var repeatClear = await handler.Handle(
+            BuildExpirationUpdate(keyId, clearExpiration: true),
+            CancellationToken.None
+        );
+        repeatClear.IsSuccess.Should().BeTrue();
+        await _auditService
+            .Received(2)
+            .LogEntityChangeAsync(
+                eventType: "ApiKey.ExpirationUpdated",
+                entityType: Arg.Any<string>(),
+                entityId: Arg.Any<string>(),
+                oldValues: Arg.Any<string>(),
+                newValues: Arg.Any<string>(),
+                changedProperties: Arg.Any<string>(),
+                ct: Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Fact]
+    public async Task UpdateApiKeyRejectsConflictingPastUnspecifiedAndOverflowExpiration()
+    {
+        var keyId = Guid.NewGuid();
+        var key = new ApiKey
+        {
+            Id = keyId,
+            TenantId = _tenantId,
+            Name = "Expiry Key",
+            Prefix = "abcd1234",
+            KeyHash = "hash",
+            Scopes = "apikeys.view,apikeys.create",
+            Environment = ApiKeyEnvironment.Production,
+            ExpiresAt = DateTime.UtcNow.AddDays(30),
+        };
+        _apiKeyRepo.GetByIdAsync(keyId, Arg.Any<CancellationToken>()).Returns(key);
+
+        var handler = new UpdateApiKeyCommandHandler(
+            _apiKeyRepo,
+            _scopeLogRepo,
+            _unitOfWork,
+            _idEncryption
+        );
+        var validator = new UpdateApiKeyCommandValidator();
+        var futureUtc = DateTime.UtcNow.AddDays(60);
+        var pastUtc = DateTime.UtcNow.AddMinutes(-5);
+        var unspecified = DateTime.SpecifyKind(futureUtc, DateTimeKind.Unspecified);
+
+        var conflictingCmd = BuildExpirationUpdate(
+            keyId,
+            expiresAt: futureUtc,
+            clearExpiration: true,
+            scopes: "apikeys.view"
+        );
+        var conflicting = await handler.Handle(conflictingCmd, CancellationToken.None);
+        conflicting.IsFailure.Should().BeTrue();
+        conflicting.Error.Code.Should().Be("ApiKey.ConflictingExpiration");
+        validator.Validate(conflictingCmd).IsValid.Should().BeFalse();
+
+        var unspecifiedCmd = BuildExpirationUpdate(
+            keyId,
+            expiresAt: unspecified,
+            scopes: "apikeys.view"
+        );
+        var unspecResult = await handler.Handle(unspecifiedCmd, CancellationToken.None);
+        unspecResult.IsFailure.Should().BeTrue();
+        unspecResult.Error.Code.Should().Be("ApiKey.InvalidExpiration");
+        validator.Validate(unspecifiedCmd).IsValid.Should().BeFalse();
+
+        var pastCmd = BuildExpirationUpdate(keyId, expiresAt: pastUtc, scopes: "apikeys.view");
+        var pastResult = await handler.Handle(pastCmd, CancellationToken.None);
+        pastResult.IsFailure.Should().BeTrue();
+        pastResult.Error.Code.Should().Be("ApiKey.InvalidExpiration");
+        validator.Validate(pastCmd).IsValid.Should().BeFalse();
+
+        var overflowCmd = BuildExpirationUpdate(
+            keyId,
+            expiresAt: DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Utc)
+        );
+        var overflowResult = await handler.Handle(overflowCmd, CancellationToken.None);
+        overflowResult.IsFailure.Should().BeTrue();
+        overflowResult.Error.Code.Should().Be("ApiKey.InvalidExpiration");
+        validator.Validate(overflowCmd).IsValid.Should().BeFalse();
+
+        var expiredKeyId = Guid.NewGuid();
+        _apiKeyRepo
+            .GetByIdAsync(expiredKeyId, Arg.Any<CancellationToken>())
+            .Returns(
+                new ApiKey
+                {
+                    Id = expiredKeyId,
+                    TenantId = _tenantId,
+                    Name = "Expired Key",
+                    Prefix = "abcd1234",
+                    KeyHash = "hash",
+                    Scopes = "apikeys.view",
+                    Environment = ApiKeyEnvironment.Production,
+                    ExpiresAt = DateTime.UtcNow.AddDays(-1),
+                }
+            );
+        var expiredResult = await handler.Handle(
+            BuildExpirationUpdate(expiredKeyId, clearExpiration: true),
+            CancellationToken.None
+        );
+        expiredResult.IsFailure.Should().BeTrue();
+
+        var revokedKeyId = Guid.NewGuid();
+        _apiKeyRepo
+            .GetByIdAsync(revokedKeyId, Arg.Any<CancellationToken>())
+            .Returns(
+                new ApiKey
+                {
+                    Id = revokedKeyId,
+                    TenantId = _tenantId,
+                    Name = "Revoked Key",
+                    Prefix = "abcd1234",
+                    KeyHash = "hash",
+                    Scopes = "apikeys.view",
+                    Environment = ApiKeyEnvironment.Production,
+                    RevokedAt = DateTime.UtcNow.AddDays(-1),
+                }
+            );
+        var revokedResult = await handler.Handle(
+            BuildExpirationUpdate(revokedKeyId, expiresAt: futureUtc),
+            CancellationToken.None
+        );
+        revokedResult.IsFailure.Should().BeTrue();
+
+        // Scope mutation must not fire when expiration validation fails.
+        key.Scopes.Should().Be("apikeys.view,apikeys.create");
+        await _scopeLogRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<ApiKeyScopeChangeLog>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void UpdateApiKeyExpirationEnforcesFieldLevelSecurityAliasAndOmissionSafety()
+    {
+        var keyId = Guid.NewGuid();
+        var restricted = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "expiresAt" };
+
+        var omitted = BuildExpirationUpdate(keyId);
+        var setExpiry = BuildExpirationUpdate(keyId, expiresAt: DateTime.UtcNow.AddDays(30));
+        var clearExpiry = BuildExpirationUpdate(keyId, clearExpiration: true);
+
+        FieldRestrictionWriteValidator.HasRestrictedWriteViolation(omitted, restricted)
+            .Should()
+            .BeFalse();
+        FieldRestrictionWriteValidator.HasRestrictedWriteViolation(setExpiry, restricted)
+            .Should()
+            .BeTrue();
+        FieldRestrictionWriteValidator.HasRestrictedWriteViolation(clearExpiry, restricted)
+            .Should()
+            .BeTrue();
+    }
+
+    private UpdateApiKeyCommand BuildExpirationUpdate(
+        Guid keyId,
+        DateTime? expiresAt = null,
+        bool clearExpiration = false,
+        string? scopes = null
+    ) =>
+        new(
+            keyId.ToString("D"),
+            _tenantId,
+            null,
+            null,
+            scopes,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            "actor",
+            "Actor",
+            ExpiresAt: expiresAt,
+            ClearExpiration: clearExpiration
+        );
 }
