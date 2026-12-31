@@ -28,6 +28,8 @@ public sealed class CreateWebhookSubscriptionCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IWebhookEventRegistry? _eventRegistry;
+    private readonly IWebhookSecretProtector? _secretProtector;
     private readonly ILogger<CreateWebhookSubscriptionCommandHandler> _logger;
 
     public CreateWebhookSubscriptionCommandHandler(
@@ -36,7 +38,9 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IFeatureChecker featureChecker,
-        ILogger<CreateWebhookSubscriptionCommandHandler> logger
+        ILogger<CreateWebhookSubscriptionCommandHandler> logger,
+        IWebhookEventRegistry? eventRegistry = null,
+        IWebhookSecretProtector? secretProtector = null
     )
     {
         _repo = repo;
@@ -45,6 +49,8 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         _idEncryption = idEncryption;
         _featureChecker = featureChecker;
         _logger = logger;
+        _eventRegistry = eventRegistry;
+        _secretProtector = secretProtector;
     }
 
     public async Task<Result<WebhookSubscriptionResponse>> Handle(
@@ -87,14 +93,16 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                 )
             );
 
-        // Parse scope
-        var scope = request.Scope.ToLowerInvariant() switch
+        // Parse scope strictly — never silently downgrade unknown scopes.
+        if (!TryParseScope(request.Scope, out var scope))
         {
-            "platform_only" => Core.Domain.Enums.WebhookScope.PlatformOnly,
-            "all_tenants" => Core.Domain.Enums.WebhookScope.AllTenants,
-            "tenant_with_children" => Core.Domain.Enums.WebhookScope.TenantWithChildren,
-            _ => Core.Domain.Enums.WebhookScope.TenantOnly,
-        };
+            return Result.Failure<WebhookSubscriptionResponse>(
+                Error.Validation(
+                    "Webhook.InvalidScope",
+                    "Invalid webhook scope. Allowed values: tenant_only, tenant_with_children, platform_only, all_tenants."
+                )
+            );
+        }
 
         // Validate scope permissions
         if (
@@ -117,9 +125,20 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             return Result.Failure<WebhookSubscriptionResponse>(
                 Error.Validation(
                     "Webhook.InvalidScope",
-                    "Tenant users can only create tenant-scoped webhooks."
+                "Tenant users can only create tenant-scoped webhooks."
                 )
             );
+
+        var eventValidation = ValidateAndNormalizeEvents(
+            request.Events,
+            resolvedTenantId,
+            scope,
+            _eventRegistry
+        );
+        if (eventValidation.IsFailure)
+        {
+            return Result.Failure<WebhookSubscriptionResponse>(eventValidation.Error);
+        }
 
         // Quota check (only for tenant-scoped subscriptions)
         if (resolvedTenantId is not null)
@@ -129,6 +148,16 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                 "Integrations.Webhooks.MaxPerTenant",
                 cancellationToken
             );
+            if (maxWebhooks < -1)
+            {
+                return Result.Failure<WebhookSubscriptionResponse>(
+                    Error.Validation(
+                        "Webhook.QuotaUnavailable",
+                        "Unable to verify webhook subscription quota."
+                    )
+                );
+            }
+
             if (maxWebhooks >= 0) // -1 = unlimited
             {
                 var (_, currentCount) = await _repo.GetPagedAsync(
@@ -150,9 +179,13 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             }
         }
 
-        // Auto-generate 64-char hex secret
+        // Auto-generate 64-char hex secret (32 raw bytes); protect at rest before persistence.
         var secretBytes = RandomNumberGenerator.GetBytes(32);
-        var secret = Convert.ToHexString(secretBytes).ToLowerInvariant();
+        var plaintextSecret = Convert.ToHexStringLower(secretBytes);
+        var storedSecret =
+            _secretProtector is not null
+                ? _secretProtector.Protect(plaintextSecret, resolvedTenantId)
+                : plaintextSecret;
 
         var subscription = new WebhookSubscription
         {
@@ -161,8 +194,8 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             Scope = scope,
             Url = request.Url.Trim(),
             Description = request.Description?.Trim(),
-            Events = request.Events,
-            Secret = secret,
+            Events = eventValidation.Value,
+            Secret = storedSecret,
             MaxRetries = request.MaxRetries,
             MaxConsecutiveFailures = request.MaxConsecutiveFailures,
             IsActive = true,
@@ -172,14 +205,134 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         await _uow.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
-            "Webhook subscription created: {Id} â†’ {Url} ({EventCount} events)",
+            "Webhook subscription created: {Id} -> host {Host} ({EventCount} events)",
             subscription.Id,
-            subscription.Url,
+            GetSafeHost(subscription.Url),
             subscription.Events.Length
         );
 
-        return Result.Success(MapToResponseWithSecret(subscription, _idEncryption));
+        return Result.Success(
+            MapToResponseWithSecret(subscription, _idEncryption, plaintextSecret)
+        );
     }
+
+    internal static bool TryParseScope(
+        string? rawScope,
+        out Core.Domain.Enums.WebhookScope scope
+    )
+    {
+        switch (rawScope?.Trim().ToLowerInvariant())
+        {
+            case "platform_only":
+                scope = Core.Domain.Enums.WebhookScope.PlatformOnly;
+                return true;
+            case "all_tenants":
+                scope = Core.Domain.Enums.WebhookScope.AllTenants;
+                return true;
+            case "tenant_with_children":
+                scope = Core.Domain.Enums.WebhookScope.TenantWithChildren;
+                return true;
+            case "tenant_only":
+                scope = Core.Domain.Enums.WebhookScope.TenantOnly;
+                return true;
+            default:
+                scope = default;
+                return false;
+        }
+    }
+
+    internal static Result<string[]> ValidateAndNormalizeEvents(
+        string[] events,
+        Guid? resolvedTenantId,
+        Core.Domain.Enums.WebhookScope scope,
+        IWebhookEventRegistry? eventRegistry
+    )
+    {
+        if (events.Length == 0 || events.Length > 50)
+        {
+            return Result.Failure<string[]>(
+                Error.Validation(
+                    "Webhook.InvalidEvent",
+                    "Between 1 and 50 webhook event types must be specified."
+                )
+            );
+        }
+
+        var normalized = new List<string>(events.Length);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var raw in events)
+        {
+            var trimmed = raw?.Trim();
+            if (string.IsNullOrEmpty(trimmed) || trimmed.Length > 200)
+            {
+                return Result.Failure<string[]>(
+                    Error.Validation(
+                        "Webhook.InvalidEvent",
+                        "Each webhook event type must be non-empty and at most 200 characters."
+                    )
+                );
+            }
+
+            if (string.Equals(trimmed, "*", StringComparison.Ordinal))
+            {
+                var isPlatformScope =
+                    resolvedTenantId is null
+                    && (
+                        scope == Core.Domain.Enums.WebhookScope.PlatformOnly
+                        || scope == Core.Domain.Enums.WebhookScope.AllTenants
+                    );
+                if (!isPlatformScope)
+                {
+                    return Result.Failure<string[]>(
+                        Error.Validation(
+                            "Webhook.WildcardForbidden",
+                            "Wildcard '*' webhook subscriptions are restricted to platform administrators on platform/all-tenants scopes."
+                        )
+                    );
+                }
+            }
+
+            if (seen.Add(trimmed))
+            {
+                normalized.Add(trimmed);
+            }
+        }
+
+        if (eventRegistry is not null)
+        {
+            var catalog = eventRegistry.GetAll();
+            if (catalog.Count > 0)
+            {
+                var allowed = catalog
+                    .Select(item => item.Key)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var evt in normalized)
+                {
+                    if (
+                        !string.Equals(evt, "*", StringComparison.Ordinal)
+                        && !allowed.Contains(evt)
+                    )
+                    {
+                        return Result.Failure<string[]>(
+                            Error.Validation(
+                                "Webhook.InvalidEvent",
+                                $"Unknown webhook event type '{evt}'."
+                            )
+                        );
+                    }
+                }
+            }
+        }
+
+        return Result.Success(normalized.ToArray());
+    }
+
+    internal static string GetSafeHost(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host)
+            ? uri.Host
+            : "invalid-host";
 
     internal static string GetScope(WebhookSubscription sub) =>
         sub.Scope switch
@@ -191,29 +344,30 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         };
 
     /// <summary>
-    /// Maps subscription to response with SECRET MASKED.
-    /// Use for GET/detail endpoints where secret should not be visible.
+    /// Maps subscription to response with SECRET REDACTED to a fixed sentinel without reading ciphertext.
+    /// Use for GET/list/update/toggle endpoints where the secret must never be exposed.
     /// </summary>
     internal static WebhookSubscriptionResponse MapToResponse(
         WebhookSubscription sub,
         IIdEncryptionService enc,
         string? tenantName = null
-    ) => MapToResponseInternal(sub, enc, maskSecret: true, tenantName);
+    ) => MapToResponseInternal(sub, enc, WebhookSecretMask.RedactedSentinel, tenantName);
 
     /// <summary>
-    /// Maps subscription to response with FULL SECRET visible.
-    /// Use ONLY for Create and RotateSecret responses.
+    /// Maps subscription to response with ONE-TIME PLAINTEXT SECRET visible.
+    /// Use ONLY for Create and RotateSecret responses immediately from in-memory generation.
     /// </summary>
     internal static WebhookSubscriptionResponse MapToResponseWithSecret(
         WebhookSubscription sub,
         IIdEncryptionService enc,
+        string plaintextSecret,
         string? tenantName = null
-    ) => MapToResponseInternal(sub, enc, maskSecret: false, tenantName);
+    ) => MapToResponseInternal(sub, enc, plaintextSecret, tenantName);
 
     private static WebhookSubscriptionResponse MapToResponseInternal(
         WebhookSubscription sub,
         IIdEncryptionService enc,
-        bool maskSecret,
+        string secretForResponse,
         string? tenantName = null
     ) =>
         new(
@@ -225,9 +379,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             Description: sub.Description,
             Events: sub.Events,
             IsActive: sub.IsActive,
-            Secret: maskSecret
-                ? $"****{sub.Secret[Math.Max(0, sub.Secret.Length - 8)..]}" // Last 8 chars only
-                : sub.Secret,
+            Secret: secretForResponse,
             HasPreviousSecret: sub.PreviousSecret is not null
                 && sub.PreviousSecretExpiresAt > DateTime.UtcNow,
             PreviousSecretExpiresAt: sub.PreviousSecretExpiresAt,

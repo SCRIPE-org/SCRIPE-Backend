@@ -16,6 +16,7 @@ using Integrations.Infrastructure.Persistence.Repositories;
 using Integrations.Infrastructure.Providers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Integrations.Infrastructure;
 
@@ -60,6 +61,10 @@ public static class DependencyInjection
         services.AddScoped<
             Core.Domain.Abstractions.IWebhookRepository,
             Integrations.Infrastructure.Persistence.Repositories.WebhookRepository
+        >();
+        services.TryAddSingleton<
+            Core.Application.Abstractions.IWebhookSecretProtector,
+            Core.Infrastructure.Security.AesGcmWebhookSecretProtector
         >();
         services.AddScoped<IRepository<ApiKey, Guid>>(sp => new Repository<ApiKey, Guid>(
             sp.GetRequiredService<IntegrationsDbContext>()

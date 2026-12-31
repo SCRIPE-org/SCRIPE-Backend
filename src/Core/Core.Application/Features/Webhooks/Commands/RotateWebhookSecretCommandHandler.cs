@@ -25,6 +25,7 @@ public sealed class RotateWebhookSecretCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IWebhookSecretProtector? _secretProtector;
     private readonly ILogger<RotateWebhookSecretCommandHandler> _logger;
 
     public RotateWebhookSecretCommandHandler(
@@ -33,7 +34,8 @@ public sealed class RotateWebhookSecretCommandHandler
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        ILogger<RotateWebhookSecretCommandHandler> logger
+        ILogger<RotateWebhookSecretCommandHandler> logger,
+        IWebhookSecretProtector? secretProtector = null
     )
     {
         _repo = repo;
@@ -42,6 +44,7 @@ public sealed class RotateWebhookSecretCommandHandler
         _currentUser = currentUser;
         _l = localizer;
         _logger = logger;
+        _secretProtector = secretProtector;
     }
 
     public async Task<Result<WebhookSubscriptionResponse>> Handle(
@@ -68,9 +71,13 @@ public sealed class RotateWebhookSecretCommandHandler
         sub.PreviousSecret = sub.Secret;
         sub.PreviousSecretExpiresAt = DateTime.UtcNow.AddHours(24);
 
-        // Generate new 64-char hex secret
+        // Generate new 64-char hex secret (32 raw bytes); protect at rest before persistence.
         var newSecretBytes = RandomNumberGenerator.GetBytes(32);
-        sub.Secret = Convert.ToHexString(newSecretBytes).ToLowerInvariant();
+        var newPlaintextSecret = Convert.ToHexStringLower(newSecretBytes);
+        sub.Secret =
+            _secretProtector is not null
+                ? _secretProtector.Protect(newPlaintextSecret, sub.TenantId)
+                : newPlaintextSecret;
 
         await _repo.UpdateAsync(sub, cancellationToken);
         await _uow.SaveChangesAsync(cancellationToken);
@@ -81,9 +88,13 @@ public sealed class RotateWebhookSecretCommandHandler
             sub.PreviousSecretExpiresAt
         );
 
-        // Return with FULL secret visible (user needs the new secret)
+        // Return with ONE-TIME plaintext secret visible from in-memory generation.
         return Result.Success(
-            CreateWebhookSubscriptionCommandHandler.MapToResponseWithSecret(sub, _idEncryption)
+            CreateWebhookSubscriptionCommandHandler.MapToResponseWithSecret(
+                sub,
+                _idEncryption,
+                newPlaintextSecret
+            )
         );
     }
 }

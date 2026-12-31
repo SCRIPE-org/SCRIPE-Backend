@@ -71,7 +71,8 @@ public sealed class WebhookSubscriptionUrlValidationTests
     [InlineData("https://localhost:8443/callback")]
     public void Validators_RejectUnsafeUrlsOnCreateAndUpdate(string unsafeUrl)
     {
-        var cmdValidator = new UpdateWebhookSubscriptionCommandValidator();
+        var cmdValidator =
+            new Core.Application.Features.Webhooks.Validators.UpdateWebhookSubscriptionCommandValidator();
         var v1 = cmdValidator.Validate(
             new UpdateWebhookSubscriptionCommand(
                 "enc_sub",
@@ -109,7 +110,8 @@ public sealed class WebhookSubscriptionUrlValidationTests
     [Fact]
     public void Validators_AllowValidHttpsUrl()
     {
-        var v1 = new UpdateWebhookSubscriptionCommandValidator().Validate(
+        var v1 =
+            new Core.Application.Features.Webhooks.Validators.UpdateWebhookSubscriptionCommandValidator().Validate(
             new UpdateWebhookSubscriptionCommand(
                 "enc_sub",
                 Url: "https://webhooks.partner.com/events",

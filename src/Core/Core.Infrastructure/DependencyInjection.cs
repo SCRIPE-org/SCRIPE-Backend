@@ -141,6 +141,7 @@ public static class DependencyInjection
         services.Configure<IdEncryptionOptions>(
             configuration.GetSection(IdEncryptionOptions.SectionName)
         );
+        services.TryAddSingleton<IWebhookSecretProtector, Security.AesGcmWebhookSecretProtector>();
         services.AddSingleton<IIdEncryptionService, IdEncryptionService>();
 
         // Preserve full multi-module DatabaseOptions (including Mode & Modules map) before registering CoreDbContext

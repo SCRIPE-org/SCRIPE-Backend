@@ -25,13 +25,15 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IWebhookEventRegistry? _eventRegistry;
 
     public UpdateWebhookSubscriptionCommandHandler(
         IWebhookRepository repo,
         IUnitOfWork uow,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IWebhookEventRegistry? eventRegistry = null
     )
     {
         _repo = repo;
@@ -39,6 +41,7 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _l = localizer;
+        _eventRegistry = eventRegistry;
     }
 
     public async Task<Result> Handle(
@@ -71,25 +74,31 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
         }
         if (request.Description is not null)
             sub.Description = request.Description.Trim();
-        if (request.Events is not null)
-            sub.Events = request.Events;
         if (request.MaxRetries.HasValue)
             sub.MaxRetries = request.MaxRetries.Value;
         if (request.MaxConsecutiveFailures.HasValue)
             sub.MaxConsecutiveFailures = request.MaxConsecutiveFailures.Value;
 
+        Guid? resolvedTenantId =
+            CreateWebhookSubscriptionCommandHandler.ResolveEffectiveTenantId(_currentUser);
+        var effectiveScope = sub.Scope;
+
         if (request.Scope is not null)
         {
-            var scope = request.Scope.ToLowerInvariant() switch
+            if (
+                !CreateWebhookSubscriptionCommandHandler.TryParseScope(
+                    request.Scope,
+                    out var scope
+                )
+            )
             {
-                "platform_only" => Core.Domain.Enums.WebhookScope.PlatformOnly,
-                "all_tenants" => Core.Domain.Enums.WebhookScope.AllTenants,
-                "tenant_with_children" => Core.Domain.Enums.WebhookScope.TenantWithChildren,
-                _ => Core.Domain.Enums.WebhookScope.TenantOnly,
-            };
-
-            Guid? resolvedTenantId =
-                CreateWebhookSubscriptionCommandHandler.ResolveEffectiveTenantId(_currentUser);
+                return Result.Failure(
+                    Error.Validation(
+                        "Webhook.InvalidScope",
+                        "Invalid webhook scope. Allowed values: tenant_only, tenant_with_children, platform_only, all_tenants."
+                    )
+                );
+            }
 
             // Validate scope permissions
             if (
@@ -116,7 +125,43 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
                     )
                 );
 
-            sub.Scope = scope;
+            effectiveScope = scope;
+        }
+
+        if (request.Events is not null)
+        {
+            var eventValidation =
+                CreateWebhookSubscriptionCommandHandler.ValidateAndNormalizeEvents(
+                    request.Events,
+                    resolvedTenantId,
+                    effectiveScope,
+                    _eventRegistry
+                );
+            if (eventValidation.IsFailure)
+            {
+                return Result.Failure(eventValidation.Error);
+            }
+
+            sub.Events = eventValidation.Value;
+        }
+        else if (request.Scope is not null)
+        {
+            var existingEventValidation =
+                CreateWebhookSubscriptionCommandHandler.ValidateAndNormalizeEvents(
+                    sub.Events,
+                    resolvedTenantId,
+                    effectiveScope,
+                    eventRegistry: null
+                );
+            if (existingEventValidation.IsFailure)
+            {
+                return Result.Failure(existingEventValidation.Error);
+            }
+        }
+
+        if (request.Scope is not null)
+        {
+            sub.Scope = effectiveScope;
         }
 
         await _repo.UpdateAsync(sub, cancellationToken);

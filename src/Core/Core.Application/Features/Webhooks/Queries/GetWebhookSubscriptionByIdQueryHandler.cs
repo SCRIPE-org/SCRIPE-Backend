@@ -57,7 +57,7 @@ public sealed class GetWebhookSubscriptionByIdQueryHandler
             );
 
         return Result.Success(
-            Commands.CreateWebhookSubscriptionCommandHandler.MapToResponseWithSecret(
+            Commands.CreateWebhookSubscriptionCommandHandler.MapToResponse(
                 sub,
                 _idEncryption
             )
