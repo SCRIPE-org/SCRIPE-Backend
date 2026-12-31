@@ -1,4 +1,4 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 using AstraFlow.Assertions;
 
 namespace Core.Application.Tests;
@@ -41,9 +41,11 @@ public sealed partial class AllControllersPermissionEnforcementCatalogParityTest
     /// Matches a PermissionDefinition catalog entry in EITHER style found across this
     /// codebase's provider files: named arguments
     /// (<c>new(Resource: "x", Action: "y", ...)</c>, e.g.
-    /// FacilityOperationsPermissionProvider.cs) or positional
+    /// FacilityOperationsPermissionProvider.cs), positional
     /// (<c>new PermissionDefinition("x", "y", ...)</c>, e.g. IdentityPermissionProvider.cs,
-    /// which is the CTOR's own declared parameter order: Resource then Action). The optional
+    /// which is the CTOR's own declared parameter order: Resource then Action), or the
+    /// local <c>Perm("x", "y", ...)</c> helper used in partial provider files such as
+    /// HrmsPermissionProvider.Contracting.cs. The optional
     /// "Resource:"/"Action:" label groups simply match zero characters in the positional
     /// case, landing both styles' captures on the same two string literals either way. A
     /// first version of this regex only matched the named style and produced a false
@@ -172,7 +174,7 @@ public sealed partial class AllControllersPermissionEnforcementCatalogParityTest
     private static partial Regex MyRegex1();
 
     [GeneratedRegex(
-        @"new(?:\s+PermissionDefinition)?\s*\(\s*(?:Resource:\s*)?""([^""]+)""\s*,\s*(?:Action:\s*)?""([^""]+)""",
+        @"(?:new(?:\s+PermissionDefinition)?|Perm)\s*\(\s*(?:Resource:\s*)?""([^""]+)""\s*,\s*(?:Action:\s*)?""([^""]+)""",
         RegexOptions.Compiled
     )]
     private static partial Regex MyRegex2();
