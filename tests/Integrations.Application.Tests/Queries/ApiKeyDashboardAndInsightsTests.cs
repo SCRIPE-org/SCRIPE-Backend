@@ -374,8 +374,8 @@ public sealed class ApiKeyDashboardAndInsightsTests
 
         result.Value.RecentActivity.Single().IpAddress.Should().BeNull();
         result.Value.Owner!.Email.Should().BeNull();
-        result.Value.SecurityPosture.Checks.First(c => c.Code == "ip_allowlist").Status.Should().Be("restricted");
-        result.Value.SecurityPosture.Checks.First(c => c.Code == "allowed_origins").Status.Should().Be("restricted");
+        result.Value.SecurityPosture.Checks.First(c => c.Id == "ip_allowlist").Status.Should().Be("restricted");
+        result.Value.SecurityPosture.Checks.First(c => c.Id == "allowed_origins").Status.Should().Be("restricted");
         result.Value.SecurityPosture.MaxScore.Should().Be(80);
     }
 
@@ -407,6 +407,7 @@ public sealed class ApiKeyDashboardAndInsightsTests
             Name = "Bare",
             Scopes = "*",
             ExpiresAt = null,
+            RevokedAt = _now.AddDays(-1),
             IpWhitelist = null,
             RateLimitPerMinute = null,
             MonthlyQuota = null,
@@ -417,12 +418,158 @@ public sealed class ApiKeyDashboardAndInsightsTests
         var p1 = ApiKeySecurityPostureEvaluator.Evaluate(hardened, restricted, _now);
         var p2 = ApiKeySecurityPostureEvaluator.Evaluate(bare, restricted, _now);
 
+        // expiresAt restricts both active_lifecycle (15) and expiration_bounded (20), leaving rotation_freshness (10).
         p1.Score.Should().Be(p2.Score);
         p1.MaxScore.Should().Be(p2.MaxScore);
-        p1.MaxScore.Should().Be(25); // active_lifecycle (15) + rotation_freshness (10)
+        p1.MaxScore.Should().Be(10);
         p1.Grade.Should().Be(p2.Grade);
-        p1.Checks.Select(c => (c.Code, c.Status)).ToArray().Should().Equal(p2.Checks.Select(c => (c.Code, c.Status)).ToArray());
+        p1.Checks.First(c => c.Id == "active_lifecycle").Status.Should().Be("restricted");
+        p2.Checks.First(c => c.Id == "active_lifecycle").Status.Should().Be("restricted");
+        p1.Checks.Select(c => (c.Id, c.Status)).ToArray().Should().Equal(p2.Checks.Select(c => (c.Id, c.Status)).ToArray());
         p1.Recommendations.Should().BeEmpty();
         p2.Recommendations.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SecurityPostureMatchesFrontendWireContractAndRecommendationCodes()
+    {
+        var expiredMobileKey = new ApiKey
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            Name = "Expired Mobile Key",
+            Scopes = "venue*",
+            UseCase = "mobile_app",
+            ExpiresAt = _now.AddDays(-2),
+            IpWhitelist = null,
+            RateLimitPerMinute = null,
+            MonthlyQuota = null,
+            AllowedOrigins = null,
+            CreatedAt = _now.AddDays(-200),
+        };
+
+        var posture = ApiKeySecurityPostureEvaluator.Evaluate(
+            expiredMobileKey,
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            _now
+        );
+
+        posture.Score.Should().Be(0);
+        posture.MaxScore.Should().Be(100);
+        posture.Grade.Should().Be("weak");
+
+        var expCheck = posture.Checks.First(c => c.Id == "expiration_bounded");
+        expCheck.Status.Should().Be("fail");
+        expCheck.EarnedPoints.Should().Be(0);
+        expCheck.DetailValue.Should().Be(0);
+
+        var originsCheck = posture.Checks.First(c => c.Id == "allowed_origins");
+        originsCheck.Status.Should().Be("info");
+        originsCheck.DetailValue.Should().Be("not_configured");
+
+        posture.Recommendations.Select(r => (r.Code, r.ActionTarget)).ToArray().Should().Equal(
+            [
+                ("KEY_INACTIVE", "lifecycle"),
+                ("SET_EXPIRATION", "expiration"),
+                ("ADD_IP_ALLOWLIST", "ip_allowlist"),
+                ("TIGHTEN_SCOPES", "scopes"),
+                ("SET_RATE_LIMIT", "limits"),
+                ("SET_MONTHLY_QUOTA", "limits"),
+                ("ROTATE_KEY", "lifecycle"),
+                ("SET_ALLOWED_ORIGINS", "allowed_origins"),
+            ]
+        );
+
+        // Verify camelCase wire JSON emits "id" & "detailValue" (never legacy "code").
+        var json = System.Text.Json.JsonSerializer.Serialize(
+            posture,
+            System.Text.Json.JsonSerializerOptions.Web
+        );
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var firstCheck = doc.RootElement.GetProperty("checks")[0];
+        firstCheck.TryGetProperty("id", out _).Should().BeTrue();
+        firstCheck.TryGetProperty("code", out _).Should().BeFalse();
+        typeof(Integrations.Application.Abstractions.ApiKeyRuntimeOptions)
+            .GetProperty("EnforceEnvironmentMatch")
+            .Should()
+            .BeNull();
+    }
+
+    [Fact]
+    public async Task ResolvePrincipalDoesNotLeakRestrictedEmailWhenUsernameIsBlank()
+    {
+        var userId = Guid.NewGuid();
+        _userReader
+            .GetByIdAsync(_tenantId, userId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new UserSummary(userId, _tenantId, "   ", "secret@club.eg")));
+
+        var restricted = new HashSet<string>(["ownerEmail"], StringComparer.OrdinalIgnoreCase);
+        var principal = await ApiKeyReadSecurityHelper.ResolvePrincipalAsync(
+            _tenantId,
+            userId,
+            _userReader,
+            _idEncryption,
+            restricted,
+            CancellationToken.None
+        );
+
+        principal.Should().NotBeNull();
+        principal!.DisplayName.Should().Be("User");
+        principal.Email.Should().BeNull();
+        principal.DisplayName.Should().NotContain("secret@club.eg");
+    }
+
+    [Theory]
+    [InlineData(80, 100, "strong")]
+    [InlineData(60, 100, "good")]
+    [InlineData(40, 100, "fair")]
+    [InlineData(39, 100, "weak")]
+    public void SecurityPostureGradeThresholdsMatchFrontendRubric(
+        int targetScore,
+        int expectedMax,
+        string expectedGrade
+    )
+    {
+        // Build exact score profiles against active key (15) + rotation_freshness (10) = 25 base.
+        // 80 = active(15)+exp(20)+ip(20)+scopes(15)+rate(10) | 60 = active(15)+exp(20)+scopes(15)+rate(10)
+        // 40 = active(15)+scopes(15)+rot(10) | 39 -> 35 = active(15)+rate(10)+rot(10)
+        var key = targetScore switch
+        {
+            80 => new ApiKey
+            {
+                Scopes = "a.read",
+                ExpiresAt = _now.AddDays(30),
+                IpWhitelist = "192.0.2.1",
+                RateLimitPerMinute = 100,
+                CreatedAt = _now.AddDays(-200), // rot = 0
+            },
+            60 => new ApiKey
+            {
+                Scopes = "a.read",
+                ExpiresAt = _now.AddDays(30),
+                RateLimitPerMinute = 100,
+                CreatedAt = _now.AddDays(-200), // rot = 0
+            },
+            40 => new ApiKey
+            {
+                Scopes = "a.read",
+                CreatedAt = _now.AddDays(-5), // rot = 10
+            },
+            _ => new ApiKey
+            {
+                Scopes = "*",
+                RateLimitPerMinute = 100,
+                CreatedAt = _now.AddDays(-5), // rot = 10 -> total 35
+            },
+        };
+
+        var posture = ApiKeySecurityPostureEvaluator.Evaluate(
+            key,
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            _now
+        );
+
+        posture.MaxScore.Should().Be(expectedMax);
+        posture.Grade.Should().Be(expectedGrade);
     }
 }

@@ -79,13 +79,13 @@ public sealed record ApiKeyAuditTimelineEntry(
     IReadOnlyList<string> ChangedFieldNames
 );
 
-/// <summary>Single deterministic security posture control evaluation.</summary>
+/// <summary>Single deterministic security posture control evaluation aligned 1:1 with frontend mapper contract.</summary>
 public sealed record ApiKeySecurityPostureCheck(
-    string Code,
+    string Id,
     string Status,
     int EarnedPoints,
     int Weight,
-    bool IsInformational = false
+    object? DetailValue = null
 );
 
 /// <summary>Code-localized security posture remediation suggestion.</summary>

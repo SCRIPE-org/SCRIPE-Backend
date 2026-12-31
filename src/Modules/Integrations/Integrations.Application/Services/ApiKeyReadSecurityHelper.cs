@@ -54,11 +54,13 @@ public static class ApiKeyReadSecurityHelper
             return null;
 
         var summary = result.Value;
-        var displayName = !string.IsNullOrWhiteSpace(summary.Username)
-            ? summary.Username
-            : summary.Email;
         var hideEmail =
             restrictedFields.Contains("ownerEmail") || restrictedFields.Contains("email");
+        var displayName = !string.IsNullOrWhiteSpace(summary.Username)
+            ? summary.Username
+            : hideEmail
+                ? "User"
+                : summary.Email;
 
         return new ApiKeyPrincipalSummary(
             UserId: idEncryption.Encrypt(summary.UserId),

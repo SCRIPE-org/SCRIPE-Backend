@@ -12,14 +12,9 @@ public sealed class ApiKeyRuntimeOptions
     /// <summary>
     /// Optional explicit environment label (<c>Production</c>, <c>Staging</c>, or <c>Development</c>).
     /// Ignored when <c>IHostEnvironment.IsProduction()</c> is true (Production is non-overridable).
+    /// Environment enforcement is unconditionally fail-closed.
     /// </summary>
     public string? HostEnvironment { get; set; }
-
-    /// <summary>
-    /// When true (default), requests fail closed on environment mismatch or invalid host config.
-    /// Production hosts always enforce strict matching regardless of this flag.
-    /// </summary>
-    public bool EnforceEnvironmentMatch { get; set; } = true;
 }
 
 /// <summary>

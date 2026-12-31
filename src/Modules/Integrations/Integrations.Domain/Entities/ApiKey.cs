@@ -87,6 +87,7 @@ public class ApiKey : AuditableEntity<Guid>
     /// Optional comma-separated list of canonical absolute browser origins enforced on requests.
     /// Null disables origin checks for server-to-server keys.
     /// </summary>
+    [AuditRedacted]
     [MaxLength(2000)]
     public string? AllowedOrigins { get; set; }
 
