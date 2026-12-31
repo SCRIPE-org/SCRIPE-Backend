@@ -732,15 +732,29 @@ public static class DependencyInjection
                 options.ForwardDefaultSelector = context =>
                 {
                     var auth = context.Request.Headers.Authorization.FirstOrDefault();
-                    if (
-                        !string.IsNullOrEmpty(auth)
-                        && auth.StartsWith(
-                            "Bearer " + PersonalAccessTokenDefaults.TokenPrefix,
-                            StringComparison.Ordinal
-                        )
-                    )
+                    if (!string.IsNullOrEmpty(auth))
                     {
-                        return PersonalAccessTokenDefaults.AuthenticationScheme;
+                        if (
+                            auth.StartsWith(
+                                "Bearer " + PersonalAccessTokenDefaults.TokenPrefix,
+                                StringComparison.Ordinal
+                            )
+                        )
+                        {
+                            return PersonalAccessTokenDefaults.AuthenticationScheme;
+                        }
+
+                        if (
+                            auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+                            && context.RequestServices.GetService<IOidcValidationSchemeMarker>()
+                                is not null
+                            && OidcGrantConstants.IsPotentialOpenIddictBearerToken(
+                                auth["Bearer ".Length..]
+                            )
+                        )
+                        {
+                            return OidcGrantConstants.ValidationScheme;
+                        }
                     }
 
                     return JwtBearerDefaults.AuthenticationScheme;

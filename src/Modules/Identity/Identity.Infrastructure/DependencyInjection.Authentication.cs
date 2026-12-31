@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Infrastructure.Security;
 using Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -75,6 +76,7 @@ public static partial class DependencyInjection
             );
 
         services.AddIdentityFallbackAuthorization();
+        services.AddSingleton<IOidcValidationSchemeMarker, OidcValidationSchemeMarker>();
         services.AddTransient<IStartupFilter, Security.OpenIddictRlsStartupFilter>();
 
         services
@@ -159,6 +161,7 @@ public static partial class DependencyInjection
             {
                 options.UseLocalServer();
                 options.UseAspNetCore();
+                options.AddEventHandler(Services.OpenIddictAuthorizationValidationHandler.Descriptor);
             });
     }
 
