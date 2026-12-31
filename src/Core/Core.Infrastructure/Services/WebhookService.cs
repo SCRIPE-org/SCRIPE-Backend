@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
+using Core.Application.Features.Webhooks;
 using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -81,9 +82,6 @@ public sealed class WebhookService : IWebhookService
     {
         using var scope = _scopeFactory.CreateScope();
         var repo = scope.ServiceProvider.GetRequiredService<IWebhookRepository>();
-        var uow =
-            (IUnitOfWork?)scope.ServiceProvider.GetService<IWebhookUnitOfWork>()
-            ?? scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
         var subs = await repo.GetActiveByEventAsync(eventType, ct);
 
@@ -346,10 +344,11 @@ public sealed class WebhookService : IWebhookService
                 }
 
                 sub.LastDeliveryAt = log.CreatedAt;
-                sub.LastDeliveryStatus =
+                sub.LastDeliveryStatus = TruncateStatus(
                     log.HttpStatusCode > 0
                         ? $"HTTP {log.HttpStatusCode}"
-                        : log.ErrorMessage ?? "Unknown error";
+                        : log.ErrorMessage ?? "Unknown error"
+                );
 
                 // Update ONLY non-stats fields to avoid overwriting atomic increments.
                 await repo.UpdateSubscriptionStatusAsync(sub, ct);
@@ -422,14 +421,11 @@ public sealed class WebhookService : IWebhookService
 
             // Update last delivery status only
             sub.LastDeliveryAt = log.CreatedAt;
-            sub.LastDeliveryStatus =
-                log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}"
-                : log.IsSuccess ? $"{log.HttpStatusCode} OK"
-                : log.ErrorMessage ?? "Unknown error";
-            if (log.IsSuccess)
-            {
-                sub.LastDeliveryStatus = $"{log.HttpStatusCode} OK";
-            }
+            sub.LastDeliveryStatus = TruncateStatus(
+                log.IsSuccess ? $"{log.HttpStatusCode} OK"
+                : log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}"
+                : log.ErrorMessage ?? "Unknown error"
+            );
 
             await repo.UpdateSubscriptionStatusAsync(sub, ct);
         }
@@ -484,31 +480,18 @@ public sealed class WebhookService : IWebhookService
             );
     }
 
-    private static bool ShouldDeadLetterImmediately(WebhookDeliveryLog log)
-    {
-        if (
+    private static bool ShouldDeadLetterImmediately(WebhookDeliveryLog log) =>
+        WebhookRetryPolicy.ShouldDeadLetterImmediately(log.HttpStatusCode, log.ErrorMessage)
+        || (
             !string.IsNullOrEmpty(log.ErrorMessage)
-            && (
-                log.ErrorMessage.StartsWith("URL blocked", StringComparison.OrdinalIgnoreCase)
-                || log.ErrorMessage.StartsWith(
-                    "Signing secret unavailable",
-                    StringComparison.OrdinalIgnoreCase
-                )
+            && log.ErrorMessage.StartsWith(
+                "Signing secret unavailable",
+                StringComparison.OrdinalIgnoreCase
             )
-        )
-        {
-            return true;
-        }
+        );
 
-        if (log.HttpStatusCode is >= 300 and < 400)
-        {
-            return true;
-        }
-
-        return log.HttpStatusCode is >= 400 and < 500
-            && log.HttpStatusCode != 408
-            && log.HttpStatusCode != 429;
-    }
+    private static string TruncateStatus(string value) =>
+        value.Length <= 200 ? value : value[..200];
 
     private static async Task<bool> IsDescendantTenantAsync(
         IServiceProvider sp,

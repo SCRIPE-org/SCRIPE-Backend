@@ -14,11 +14,13 @@ using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.RowLevelSecurity;
+using Core.Infrastructure.Services;
 using Integrations.Infrastructure.Persistence;
 using Integrations.Infrastructure.Persistence.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -502,7 +504,7 @@ public sealed class WebhookRetryAndReplayIsolationTests
         repo.GetByIdAsync(inactiveSub.Id, Arg.Any<CancellationToken>()).Returns(inactiveSub);
         repo.GetDeliveryLogByIdAsync(log.Id, Arg.Any<CancellationToken>()).Returns(log);
 
-        var uow = Substitute.For<IUnitOfWork>();
+        var uow = Substitute.For<IWebhookUnitOfWork>();
         var idEnc = Substitute.For<IIdEncryptionService>();
         idEnc.TryDecrypt("enc_log").Returns(log.Id);
         idEnc.TryDecrypt("enc_sub").Returns(inactiveSub.Id);
@@ -566,7 +568,7 @@ public sealed class WebhookRetryAndReplayIsolationTests
         repo.GetAllDeadLettersAsync(activeSub.Id, Arg.Any<CancellationToken>())
             .Returns([activeLog]);
 
-        var uow = Substitute.For<IUnitOfWork>();
+        var uow = Substitute.For<IWebhookUnitOfWork>();
         var idEnc = Substitute.For<IIdEncryptionService>();
         idEnc.TryDecrypt("enc_unsafe_log").Returns(unsafeLog.Id);
         idEnc.TryDecrypt("enc_unsafe_sub").Returns(unsafeSub.Id);
@@ -860,6 +862,104 @@ public sealed class WebhookRetryAndReplayIsolationTests
         matches[0].Id.Should().Be(mixedCaseSub.Id);
     }
 
+    [Fact]
+    public async Task WebhookRetryJobNormalizesClaimUtcToWholeMillisecondsAndWebhookServiceClampsLongLastDeliveryStatus()
+    {
+        var sub = CreateSubscription(TenantA);
+        var dueLog = CreateDeliveryLog(
+            sub,
+            DeliveryStatus.Retrying,
+            DateTime.UtcNow.AddSeconds(-5),
+            1,
+            3
+        );
+
+        DateTime? observedClaimUtc = null;
+        DateTime? observedLeaseUntilUtc = null;
+        var repo = Substitute.For<IWebhookRepository>();
+        repo.GetDueRetriesAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([dueLog]);
+        repo.TryClaimRetryAsync(
+                dueLog.Id,
+                Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+            {
+                observedClaimUtc = ci.ArgAt<DateTime>(1);
+                observedLeaseUntilUtc = ci.ArgAt<DateTime>(2);
+                return false;
+            });
+
+        var services = new ServiceCollection()
+            .AddScoped(_ => repo)
+            .AddScoped(_ => Substitute.For<IWebhookDeliveryEngine>());
+        using var sp = services.BuildServiceProvider();
+
+        var job = new WebhookRetryJob(
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<WebhookRetryJob>.Instance
+        );
+        await job.ExecuteAsync(CancellationToken.None);
+
+        observedClaimUtc.Should().NotBeNull();
+        observedLeaseUntilUtc.Should().NotBeNull();
+        (observedClaimUtc!.Value.Ticks % TimeSpan.TicksPerMillisecond).Should().Be(0);
+        (observedLeaseUntilUtc!.Value.Ticks % TimeSpan.TicksPerMillisecond).Should().Be(0);
+
+        // WebhookService sync fallback clamps long LastDeliveryStatus <= 200 chars (WebhookSubscriptionConfiguration MaxLength).
+        var longError = new string('e', 500);
+        var svcRepo = Substitute.For<IWebhookRepository>();
+        svcRepo.GetActiveByEventAsync("customer_account.created", Arg.Any<CancellationToken>())
+            .Returns([sub]);
+        var svcEngine = Substitute.For<IWebhookDeliveryEngine>();
+        svcEngine
+            .DeliverAsync(
+                sub,
+                "customer_account.created",
+                Arg.Any<string>(),
+                Arg.Any<Guid>(),
+                1,
+                TenantA,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new WebhookDeliveryLog
+                {
+                    Id = Guid.NewGuid(),
+                    SubscriptionId = sub.Id,
+                    TenantId = sub.TenantId,
+                    EventType = "customer_account.created",
+                    IsSuccess = false,
+                    HttpStatusCode = 0,
+                    ErrorMessage = longError,
+                    CreatedAt = DateTime.UtcNow,
+                }
+            );
+        var svcProvider = new ServiceCollection()
+            .AddScoped(_ => svcRepo)
+            .AddScoped(_ => Substitute.For<IWebhookUnitOfWork>())
+            .BuildServiceProvider();
+        var svc = new WebhookService(
+            svcProvider.GetRequiredService<IServiceScopeFactory>(),
+            svcEngine,
+            Substitute.For<IHostEnvironment>(),
+            NullLogger<WebhookService>.Instance,
+            Microsoft.Extensions.Options.Options.Create(
+                new WebhookDispatchOptions { DeferCommandDeliveryToBackground = false }
+            )
+        );
+        await svc.DispatchAsync(
+            "customer_account.created",
+            new { id = "c_1" },
+            TenantA,
+            CancellationToken.None
+        );
+
+        sub.LastDeliveryStatus.Should().NotBeNull();
+        sub.LastDeliveryStatus!.Length.Should().Be(200);
+    }
+
     private static WebhookSubscription CreateSubscription(
         Guid tenantId,
         string url = "https://hooks.example.com/events",
@@ -1011,8 +1111,14 @@ public sealed class WebhookRetryAndReplayIsolationTests
                 sp.GetRequiredService<ITenantHierarchyService>(),
                 sp.GetRequiredService<IRlsElevationScope>()
             ));
-            services.AddScoped<IUnitOfWork>(sp =>
+            services.AddScoped<IntegrationsUnitOfWork>(sp =>
                 new IntegrationsUnitOfWork(sp.GetRequiredService<IntegrationsDbContext>())
+            );
+            services.AddScoped<IWebhookUnitOfWork>(sp =>
+                sp.GetRequiredService<IntegrationsUnitOfWork>()
+            );
+            services.AddScoped<IUnitOfWork>(sp =>
+                sp.GetRequiredService<IntegrationsUnitOfWork>()
             );
             services.AddSingleton(engine);
             if (distributedLock is not null)

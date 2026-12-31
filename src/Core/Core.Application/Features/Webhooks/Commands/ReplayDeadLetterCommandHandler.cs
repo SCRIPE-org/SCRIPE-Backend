@@ -21,7 +21,7 @@ public sealed class ReplayDeadLetterCommandHandler
     : IRequestHandler<ReplayDeadLetterCommand, Result>
 {
     private readonly IWebhookRepository _repo;
-    private readonly IUnitOfWork _uow;
+    private readonly IWebhookUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -29,7 +29,7 @@ public sealed class ReplayDeadLetterCommandHandler
 
     public ReplayDeadLetterCommandHandler(
         IWebhookRepository repo,
-        IUnitOfWork uow,
+        IWebhookUnitOfWork uow,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         ILocalizer localizer,

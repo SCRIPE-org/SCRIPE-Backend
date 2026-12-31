@@ -65,7 +65,12 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
                 var itemEngine =
                     itemScope.ServiceProvider.GetRequiredService<IWebhookDeliveryEngine>();
 
-                var claimUtc = DateTime.UtcNow;
+                // Truncate claimUtc to whole milliseconds so Oracle TIMESTAMP columns compare bit-exact.
+                var utcTicks = DateTime.UtcNow.Ticks;
+                var claimUtc = new DateTime(
+                    utcTicks - (utcTicks % TimeSpan.TicksPerMillisecond),
+                    DateTimeKind.Utc
+                );
                 var leaseUntilUtc = claimUtc + WebhookRetryPolicy.ClaimLeaseDuration;
                 var claimed = await itemRepo.TryClaimRetryAsync(
                     log.Id,
