@@ -1,11 +1,11 @@
-﻿using System.Text.Json;
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
+using Integrations.Application.Services;
 using Integrations.Domain.Entities;
 using Integrations.Domain.Services;
 
@@ -73,7 +73,7 @@ public record UpdateApiKeyCommand(
 /// <summary>
 /// Represents the UpdateApiKeyCommandHandler type.
 /// </summary>
-public sealed partial class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCommand, Result>
+public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCommand, Result>
 {
     private readonly IRepository<ApiKey, Guid> _repository;
     private readonly IRepository<ApiKeyScopeChangeLog, Guid> _scopeLogRepo;
@@ -114,7 +114,11 @@ public sealed partial class UpdateApiKeyCommandHandler : IRequestHandler<UpdateA
         if (key.IsExpired)
             return Result.Failure(Error.Validation("Cannot update an expired API key."));
 
-        var expiration = TryResolveExpiration(key, request.ExpiresAt, request.ClearExpiration);
+        var expiration = ApiKeyUpdatePolicyHelper.TryResolveExpiration(
+            key,
+            request.ExpiresAt,
+            request.ClearExpiration
+        );
         if (expiration.IsFailure)
             return Result.Failure(expiration.Error);
         var (expirationChanged, previousExpiresAt, targetExpiresAt) = expiration.Value;
@@ -275,27 +279,18 @@ public sealed partial class UpdateApiKeyCommandHandler : IRequestHandler<UpdateA
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        if (expirationChanged && _auditService is not null)
-            await LogExpirationUpdatedAsync(key.Id, previousExpiresAt, key.ExpiresAt, ct);
-
-        if (ownerChanged && _auditService is not null)
-        {
-            var prevEnc = previousOwnerId is { } prev
-                ? _idEncryption.Encrypt(prev)
-                : null;
-            var nextEnc = key.OwnerUserId is { } next
-                ? _idEncryption.Encrypt(next)
-                : null;
-            await _auditService.LogEntityChangeAsync(
-                eventType: "ApiKey.OwnerTransferred",
-                entityType: "ApiKey",
-                entityId: key.Id.ToString("D"),
-                oldValues: JsonSerializer.Serialize(new { ownerUserId = prevEnc }),
-                newValues: JsonSerializer.Serialize(new { ownerUserId = nextEnc }),
-                changedProperties: "OwnerUserId",
-                ct: ct
-            );
-        }
+        await ApiKeyUpdatePolicyHelper.LogChangesAsync(
+            _auditService,
+            _idEncryption,
+            key.Id,
+            expirationChanged,
+            previousExpiresAt,
+            key.ExpiresAt,
+            ownerChanged,
+            previousOwnerId,
+            key.OwnerUserId,
+            ct
+        );
 
         return Result.Success();
     }
