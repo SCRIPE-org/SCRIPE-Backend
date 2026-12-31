@@ -76,7 +76,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                 )
             );
 
-        if (request.Events.Length == 0)
+        if (!request.SubscribeAllEvents && (request.Events is null || request.Events.Length == 0))
             return Result.Failure<WebhookSubscriptionResponse>(
                 Error.Validation(
                     "Webhook.EventsRequired",
@@ -133,15 +133,61 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                 )
             );
 
-        var eventValidation = ValidateAndNormalizeEvents(
-            request.Events,
-            resolvedTenantId,
-            scope,
-            _eventRegistry
-        );
+        var eventValidation = request.SubscribeAllEvents
+            ? WebhookSubscriptionPolicy.ResolveSubscribeAllEvents(
+                resolvedTenantId,
+                scope,
+                _eventRegistry
+            )
+            : ValidateAndNormalizeEvents(
+                request.Events ?? [],
+                resolvedTenantId,
+                scope,
+                _eventRegistry
+            );
         if (eventValidation.IsFailure)
         {
             return Result.Failure<WebhookSubscriptionResponse>(eventValidation.Error);
+        }
+
+        if (
+            !Core.Domain.Enums.WebhookRetryBackoffStrategyExtensions.TryParseStrict(
+                request.RetryBackoffStrategy,
+                out var backoffStrategy
+            )
+        )
+        {
+            return Result.Failure<WebhookSubscriptionResponse>(
+                Error.Validation(
+                    "Webhook.InvalidRetryPolicy",
+                    "RetryBackoffStrategy must be Exponential, Linear, or Fixed."
+                )
+            );
+        }
+
+        var policyValidation = WebhookSubscriptionPolicy.ValidateDeliveryAndAlertingPolicy(
+            request.TimeoutSeconds,
+            request.InitialRetryDelaySeconds,
+            request.MaxRetryDelaySeconds,
+            request.AlertFailureRatePercent,
+            request.AlertWindowMinutes
+        );
+        if (policyValidation.IsFailure)
+        {
+            return Result.Failure<WebhookSubscriptionResponse>(policyValidation.Error);
+        }
+
+        if (
+            !WebhookMetadataAllowlist.TryNormalizeTags(
+                request.Tags,
+                out var normalizedTags,
+                out var tagError
+            )
+        )
+        {
+            return Result.Failure<WebhookSubscriptionResponse>(
+                Error.Validation("Webhook.InvalidTags", tagError ?? "Invalid webhook tags.")
+            );
         }
 
         // Strict Environment parsing (immutable after creation; defaults to Production when omitted).
@@ -264,7 +310,17 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             Url = request.Url.Trim(),
             Description = request.Description?.Trim(),
             Events = eventValidation.Value,
+            SubscribeAllEvents = request.SubscribeAllEvents,
+            Tags = normalizedTags,
             Secret = storedSecret,
+            TimeoutSeconds = request.TimeoutSeconds,
+            RetryBackoffStrategy = backoffStrategy,
+            InitialRetryDelaySeconds = request.InitialRetryDelaySeconds,
+            MaxRetryDelaySeconds = request.MaxRetryDelaySeconds,
+            DeadLetterEnabled = request.DeadLetterEnabled,
+            AlertingEnabled = request.AlertingEnabled,
+            AlertFailureRatePercent = request.AlertFailureRatePercent,
+            AlertWindowMinutes = request.AlertWindowMinutes,
             MaxRetries = request.MaxRetries,
             MaxConsecutiveFailures = request.MaxConsecutiveFailures,
             IsActive = true,
@@ -616,7 +672,17 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             OwnerUserId: sub.OwnerUserId.HasValue ? enc.Encrypt(sub.OwnerUserId.Value) : null,
             OwnerName: ownerName,
             OwnerEmail: ownerEmail,
-            OwnerInitials: ownerInitials
+            OwnerInitials: ownerInitials,
+            TimeoutSeconds: sub.TimeoutSeconds,
+            RetryBackoffStrategy: sub.RetryBackoffStrategy.ToString(),
+            InitialRetryDelaySeconds: sub.InitialRetryDelaySeconds,
+            MaxRetryDelaySeconds: sub.MaxRetryDelaySeconds,
+            DeadLetterEnabled: sub.DeadLetterEnabled,
+            SubscribeAllEvents: sub.SubscribeAllEvents,
+            Tags: sub.Tags ?? [],
+            AlertingEnabled: sub.AlertingEnabled,
+            AlertFailureRatePercent: sub.AlertFailureRatePercent,
+            AlertWindowMinutes: sub.AlertWindowMinutes
         );
 
     /// <summary>

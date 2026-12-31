@@ -125,7 +125,17 @@ public sealed class GetWebhookSubscriptionsQueryHandler
                     OwnerName: owner?.Username,
                     OwnerInitials: owner is not null
                         ? WebhookMetadataAllowlist.BuildInitials(owner.Username)
-                        : null
+                        : null,
+                    TimeoutSeconds: sub.TimeoutSeconds,
+                    RetryBackoffStrategy: sub.RetryBackoffStrategy.ToString(),
+                    InitialRetryDelaySeconds: sub.InitialRetryDelaySeconds,
+                    MaxRetryDelaySeconds: sub.MaxRetryDelaySeconds,
+                    DeadLetterEnabled: sub.DeadLetterEnabled,
+                    SubscribeAllEvents: sub.SubscribeAllEvents,
+                    Tags: sub.Tags ?? [],
+                    AlertingEnabled: sub.AlertingEnabled,
+                    AlertFailureRatePercent: sub.AlertFailureRatePercent,
+                    AlertWindowMinutes: sub.AlertWindowMinutes
                 );
             })
             .ToList();

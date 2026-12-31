@@ -110,22 +110,7 @@ public class WebhooksController : ControllerBase
     [ProducesResponseType(typeof(WebhookSubscriptionResponse), StatusCodes.Status201Created)]
     public async Task<IActionResult> CreateSubscription([FromBody] CreateWebhookRequest request)
     {
-        var result = await _mediator.Send(
-            new CreateWebhookSubscriptionCommand(
-                request.Url,
-                request.Description,
-                request.Events,
-                request.Scope,
-                request.MaxRetries,
-                request.MaxConsecutiveFailures,
-                request.Name,
-                request.Environment,
-                request.UseCase,
-                request.IconKey,
-                request.IconColor,
-                request.OwnerUserId
-            )
-        );
+        var result = await _mediator.Send(WebhookCommandMapper.ToCreateCommand(request));
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetSubscription), new { id = result.Value.Id }, result.Value)
@@ -142,22 +127,7 @@ public class WebhooksController : ControllerBase
         [FromBody] UpdateWebhookRequest request
     )
     {
-        var result = await _mediator.Send(
-            new UpdateWebhookSubscriptionCommand(
-                id,
-                request.Url,
-                request.Description,
-                request.Events,
-                request.Scope,
-                request.MaxRetries,
-                request.MaxConsecutiveFailures,
-                request.Name,
-                request.UseCase,
-                request.IconKey,
-                request.IconColor,
-                request.OwnerUserId
-            )
-        );
+        var result = await _mediator.Send(WebhookCommandMapper.ToUpdateCommand(id, request));
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }

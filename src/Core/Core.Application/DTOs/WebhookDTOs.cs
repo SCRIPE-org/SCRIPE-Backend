@@ -38,7 +38,17 @@ public sealed record WebhookSubscriptionResponse(
     string? OwnerUserId = null,
     string? OwnerName = null,
     string? OwnerEmail = null,
-    string? OwnerInitials = null
+    string? OwnerInitials = null,
+    int TimeoutSeconds = 30,
+    string RetryBackoffStrategy = "Exponential",
+    int InitialRetryDelaySeconds = 10,
+    int MaxRetryDelaySeconds = 1800,
+    bool DeadLetterEnabled = true,
+    bool SubscribeAllEvents = false,
+    string[]? Tags = null,
+    bool AlertingEnabled = false,
+    int AlertFailureRatePercent = 5,
+    int AlertWindowMinutes = 15
 );
 
 /// <summary>
@@ -65,7 +75,17 @@ public sealed record WebhookSubscriptionListItem(
     string? IconColor = null,
     string? OwnerUserId = null,
     string? OwnerName = null,
-    string? OwnerInitials = null
+    string? OwnerInitials = null,
+    int TimeoutSeconds = 30,
+    string RetryBackoffStrategy = "Exponential",
+    int InitialRetryDelaySeconds = 10,
+    int MaxRetryDelaySeconds = 1800,
+    bool DeadLetterEnabled = true,
+    bool SubscribeAllEvents = false,
+    string[]? Tags = null,
+    bool AlertingEnabled = false,
+    int AlertFailureRatePercent = 5,
+    int AlertWindowMinutes = 15
 );
 
 /// <summary>
@@ -211,7 +231,17 @@ public sealed record CreateWebhookRequest(
     string? UseCase = null,
     string? IconKey = null,
     string? IconColor = null,
-    string? OwnerUserId = null
+    string? OwnerUserId = null,
+    int TimeoutSeconds = 30,
+    string RetryBackoffStrategy = "Exponential",
+    int InitialRetryDelaySeconds = 10,
+    int MaxRetryDelaySeconds = 1800,
+    bool DeadLetterEnabled = true,
+    bool SubscribeAllEvents = false,
+    string[]? Tags = null,
+    bool AlertingEnabled = false,
+    int AlertFailureRatePercent = 5,
+    int AlertWindowMinutes = 15
 );
 
 /// <summary>
@@ -229,7 +259,17 @@ public sealed record UpdateWebhookRequest(
     string? UseCase = null,
     string? IconKey = null,
     string? IconColor = null,
-    string? OwnerUserId = null
+    string? OwnerUserId = null,
+    int? TimeoutSeconds = null,
+    string? RetryBackoffStrategy = null,
+    int? InitialRetryDelaySeconds = null,
+    int? MaxRetryDelaySeconds = null,
+    bool? DeadLetterEnabled = null,
+    bool? SubscribeAllEvents = null,
+    string[]? Tags = null,
+    bool? AlertingEnabled = null,
+    int? AlertFailureRatePercent = null,
+    int? AlertWindowMinutes = null
 );
 
 /// <summary>

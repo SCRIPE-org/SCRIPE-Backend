@@ -129,8 +129,21 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
             effectiveScope = scope;
         }
 
+        var effectiveSubscribeAllEvents = request.SubscribeAllEvents ?? sub.SubscribeAllEvents;
         string[]? validatedEvents = null;
-        if (request.Events is not null)
+        if (request.SubscribeAllEvents == true)
+        {
+            var catalogValidation = WebhookSubscriptionPolicy.ResolveSubscribeAllEvents(
+                ownerTenantId,
+                effectiveScope,
+                _eventRegistry
+            );
+            if (catalogValidation.IsFailure)
+                return Result.Failure(catalogValidation.Error);
+
+            validatedEvents = catalogValidation.Value;
+        }
+        else if (request.Events is not null)
         {
             var eventValidation =
                 CreateWebhookSubscriptionCommandHandler.ValidateAndNormalizeEvents(
@@ -140,24 +153,93 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
                     _eventRegistry
                 );
             if (eventValidation.IsFailure)
-            {
                 return Result.Failure(eventValidation.Error);
-            }
 
             validatedEvents = eventValidation.Value;
         }
         else if (request.Scope is not null)
         {
-            var existingEventValidation =
-                CreateWebhookSubscriptionCommandHandler.ValidateAndNormalizeEvents(
-                    sub.Events,
+            if (effectiveSubscribeAllEvents)
+            {
+                var catalogValidation = WebhookSubscriptionPolicy.ResolveSubscribeAllEvents(
                     ownerTenantId,
                     effectiveScope,
-                    eventRegistry: null
+                    _eventRegistry
                 );
-            if (existingEventValidation.IsFailure)
+                if (catalogValidation.IsFailure)
+                    return Result.Failure(catalogValidation.Error);
+
+                validatedEvents = catalogValidation.Value;
+            }
+            else
             {
-                return Result.Failure(existingEventValidation.Error);
+                var existingEventValidation =
+                    CreateWebhookSubscriptionCommandHandler.ValidateAndNormalizeEvents(
+                        sub.Events,
+                        ownerTenantId,
+                        effectiveScope,
+                        eventRegistry: null
+                    );
+                if (existingEventValidation.IsFailure)
+                    return Result.Failure(existingEventValidation.Error);
+            }
+        }
+
+        // Validate delivery policy, retry backoff, alerting, and tags before mutating tracked entity.
+        var nextBackoffStrategy = sub.RetryBackoffStrategy;
+        if (request.RetryBackoffStrategy is not null)
+        {
+            if (
+                !Core.Domain.Enums.WebhookRetryBackoffStrategyExtensions.TryParseStrict(
+                    request.RetryBackoffStrategy,
+                    out nextBackoffStrategy
+                )
+            )
+            {
+                return Result.Failure(
+                    Error.Validation(
+                        "Webhook.InvalidRetryPolicy",
+                        "RetryBackoffStrategy must be Exponential, Linear, or Fixed."
+                    )
+                );
+            }
+        }
+
+        var nextTimeoutSeconds = request.TimeoutSeconds ?? sub.TimeoutSeconds;
+        var nextInitialDelay = request.InitialRetryDelaySeconds ?? sub.InitialRetryDelaySeconds;
+        var nextMaxDelay = request.MaxRetryDelaySeconds ?? sub.MaxRetryDelaySeconds;
+        var nextDeadLetterEnabled = request.DeadLetterEnabled ?? sub.DeadLetterEnabled;
+        var nextMaxRetries = request.MaxRetries ?? sub.MaxRetries;
+        var nextMaxConsecutiveFailures =
+            request.MaxConsecutiveFailures ?? sub.MaxConsecutiveFailures;
+        var nextAlertingEnabled = request.AlertingEnabled ?? sub.AlertingEnabled;
+        var nextAlertFailureRate = request.AlertFailureRatePercent ?? sub.AlertFailureRatePercent;
+        var nextAlertWindow = request.AlertWindowMinutes ?? sub.AlertWindowMinutes;
+
+        var policyValidation = WebhookSubscriptionPolicy.ValidateDeliveryAndAlertingPolicy(
+            nextTimeoutSeconds,
+            nextInitialDelay,
+            nextMaxDelay,
+            nextAlertFailureRate,
+            nextAlertWindow
+        );
+        if (policyValidation.IsFailure)
+            return Result.Failure(policyValidation.Error);
+
+        string[]? normalizedTags = null;
+        if (request.Tags is not null)
+        {
+            if (
+                !WebhookMetadataAllowlist.TryNormalizeTags(
+                    request.Tags,
+                    out normalizedTags,
+                    out var tagError
+                )
+            )
+            {
+                return Result.Failure(
+                    Error.Validation("Webhook.InvalidTags", tagError ?? "Invalid webhook tags.")
+                );
             }
         }
 
@@ -204,6 +286,26 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
         var previousOwnerUserId = sub.OwnerUserId;
         var ownerChanged = ownerSupplied && newOwnerUserId != previousOwnerUserId;
 
+        var changedPolicyProps = new List<string>();
+        if (nextTimeoutSeconds != sub.TimeoutSeconds)
+            changedPolicyProps.Add(nameof(WebhookSubscription.TimeoutSeconds));
+        if (nextBackoffStrategy != sub.RetryBackoffStrategy)
+            changedPolicyProps.Add(nameof(WebhookSubscription.RetryBackoffStrategy));
+        if (nextInitialDelay != sub.InitialRetryDelaySeconds)
+            changedPolicyProps.Add(nameof(WebhookSubscription.InitialRetryDelaySeconds));
+        if (nextMaxDelay != sub.MaxRetryDelaySeconds)
+            changedPolicyProps.Add(nameof(WebhookSubscription.MaxRetryDelaySeconds));
+        if (nextDeadLetterEnabled != sub.DeadLetterEnabled)
+            changedPolicyProps.Add(nameof(WebhookSubscription.DeadLetterEnabled));
+        if (nextMaxRetries != sub.MaxRetries)
+            changedPolicyProps.Add(nameof(WebhookSubscription.MaxRetries));
+        if (nextMaxConsecutiveFailures != sub.MaxConsecutiveFailures)
+            changedPolicyProps.Add(nameof(WebhookSubscription.MaxConsecutiveFailures));
+        var previousRetrySnapshot =
+            changedPolicyProps.Count > 0
+                ? WebhookSubscriptionPolicy.FormatRetryPolicySnapshot(sub)
+                : null;
+
         // Apply mutations only after all validations succeed to avoid dirtying EF-tracked entities.
         if (request.Url is not null)
             sub.Url = request.Url.Trim();
@@ -220,9 +322,29 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
         if (ownerSupplied)
             sub.OwnerUserId = newOwnerUserId;
         if (request.MaxRetries.HasValue)
-            sub.MaxRetries = request.MaxRetries.Value;
+            sub.MaxRetries = nextMaxRetries;
         if (request.MaxConsecutiveFailures.HasValue)
-            sub.MaxConsecutiveFailures = request.MaxConsecutiveFailures.Value;
+            sub.MaxConsecutiveFailures = nextMaxConsecutiveFailures;
+        if (request.TimeoutSeconds.HasValue)
+            sub.TimeoutSeconds = nextTimeoutSeconds;
+        if (request.RetryBackoffStrategy is not null)
+            sub.RetryBackoffStrategy = nextBackoffStrategy;
+        if (request.InitialRetryDelaySeconds.HasValue)
+            sub.InitialRetryDelaySeconds = nextInitialDelay;
+        if (request.MaxRetryDelaySeconds.HasValue)
+            sub.MaxRetryDelaySeconds = nextMaxDelay;
+        if (request.DeadLetterEnabled.HasValue)
+            sub.DeadLetterEnabled = nextDeadLetterEnabled;
+        if (request.SubscribeAllEvents.HasValue)
+            sub.SubscribeAllEvents = effectiveSubscribeAllEvents;
+        if (normalizedTags is not null)
+            sub.Tags = normalizedTags;
+        if (request.AlertingEnabled.HasValue)
+            sub.AlertingEnabled = nextAlertingEnabled;
+        if (request.AlertFailureRatePercent.HasValue)
+            sub.AlertFailureRatePercent = nextAlertFailureRate;
+        if (request.AlertWindowMinutes.HasValue)
+            sub.AlertWindowMinutes = nextAlertWindow;
         if (validatedEvents is not null)
             sub.Events = validatedEvents;
         if (request.Scope is not null)
@@ -230,6 +352,19 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
 
         await _repo.UpdateAsync(sub, cancellationToken);
         await _uow.SaveChangesAsync(cancellationToken);
+
+        if (changedPolicyProps.Count > 0 && _auditService is not null)
+        {
+            await _auditService.LogEntityChangeAsync(
+                eventType: "Webhook.RetryPolicyUpdated",
+                entityType: nameof(WebhookSubscription),
+                entityId: sub.Id.ToString("D"),
+                oldValues: previousRetrySnapshot,
+                newValues: WebhookSubscriptionPolicy.FormatRetryPolicySnapshot(sub),
+                changedProperties: string.Join(',', changedPolicyProps),
+                ct: cancellationToken
+            );
+        }
 
         if (ownerChanged && _auditService is not null)
         {

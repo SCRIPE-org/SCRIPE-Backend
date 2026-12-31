@@ -115,7 +115,7 @@ public static class WebhookSubscriptionPolicy
         }
 
         var resolved = catalog
-            .Select(item => item.Key?.Trim())
+            .Select(item => item.Key?.Trim() ?? string.Empty)
             .Where(key =>
                 !string.IsNullOrEmpty(key)
                 && !string.Equals(key, "*", StringComparison.Ordinal)
@@ -135,7 +135,7 @@ public static class WebhookSubscriptionPolicy
             );
         }
 
-        return Result.Success(resolved!);
+        return Result.Success(resolved);
     }
 
     /// <summary>
