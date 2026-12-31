@@ -93,16 +93,130 @@ public sealed class WebhookSecretCustodyAndAdmissionTests
 
         rotatedProtector.TryUnprotect(oldCipher, TenantA, out var rotatedDecrypted).Should().BeTrue();
         rotatedDecrypted.Should().Be(legacyHex);
+
+        // Realistic DI path with populated IConfiguration (DataProtection:EncryptionKey + PreviousEncryptionKeys)
+        // must NOT mix raw DataProtection:EncryptionKey UTF-8 ahead of DataProtectionKeyMaterial.
+        var configBefore = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["DataProtection:EncryptionKey"] = "legacy-key-1-must-be-at-least-32-characters-long!",
+                }
+            )
+            .Build();
+        var prodEnv = Substitute.For<IHostEnvironment>();
+        prodEnv.EnvironmentName.Returns(Environments.Production);
+        var diMaterialBefore = DataProtectionKeyMaterial.Create(
+            new DataProtectionSettings
+            {
+                ApplicationName = "SCRIPE",
+                EncryptionKey = configBefore["DataProtection:EncryptionKey"],
+            },
+            null,
+            false
+        );
+        var diProtectorBefore = new AesGcmWebhookSecretProtector(
+            configBefore,
+            prodEnv,
+            diMaterialBefore
+        );
+        var cipherUnderDiBefore = diProtectorBefore.Protect(legacyHex, TenantA);
+
+        var configAfter = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["DataProtection:EncryptionKey"] = "rotated-key-2-must-be-at-least-32-characters-long",
+                    ["DataProtection:PreviousEncryptionKeys:0"] =
+                        "legacy-key-1-must-be-at-least-32-characters-long!",
+                }
+            )
+            .Build();
+        var diMaterialAfter = DataProtectionKeyMaterial.Create(
+            new DataProtectionSettings
+            {
+                ApplicationName = "SCRIPE",
+                EncryptionKey = configAfter["DataProtection:EncryptionKey"],
+                PreviousEncryptionKeys =
+                [
+                    configAfter["DataProtection:PreviousEncryptionKeys:0"]!,
+                ],
+            },
+            null,
+            false
+        );
+        var diProtectorAfter = new AesGcmWebhookSecretProtector(
+            configAfter,
+            prodEnv,
+            diMaterialAfter
+        );
+
+        diProtectorAfter
+            .TryUnprotect(cipherUnderDiBefore, TenantA, out var diRotatedDecrypted)
+            .Should()
+            .BeTrue();
+        diRotatedDecrypted.Should().Be(legacyHex);
+
+        // Dedicated Webhooks:SecretEncryptionKey + PreviousSecretEncryptionKeys rotation also decrypts prior ciphertext.
+        var webhookRotatedConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Webhooks:SecretEncryptionKey"] = "rotated-webhook-master-key-32-chars-minimum!",
+                    ["Webhooks:PreviousSecretEncryptionKeys:0"] = ValidMasterKey,
+                }
+            )
+            .Build();
+        var webhookPriorCipher = protector.Protect(legacyHex, TenantA);
+        var webhookRotatedProtector = new AesGcmWebhookSecretProtector(
+            webhookRotatedConfig,
+            prodEnv
+        );
+        webhookRotatedProtector
+            .TryUnprotect(webhookPriorCipher, TenantA, out var whRotatedPlain)
+            .Should()
+            .BeTrue();
+        whRotatedPlain.Should().Be(legacyHex);
+    }
+
+    [Fact]
+    public void DevEphemeralKeyProtectorSurvivesRepeatedProtectAndUnprotectCalls()
+    {
+        var devProtector = new AesGcmWebhookSecretProtector();
+        var secret1 = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+        var secret2 = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+
+        var cipher1 = devProtector.Protect(secret1, TenantA);
+        devProtector.TryUnprotect(cipher1, TenantA, out var plain1First).Should().BeTrue();
+        plain1First.Should().Be(secret1);
+
+        var cipher2 = devProtector.Protect(secret2, TenantA);
+        devProtector.TryUnprotect(cipher2, TenantA, out var plain2).Should().BeTrue();
+        plain2.Should().Be(secret2);
+
+        // First ciphertext must still decrypt after later Protect/TryUnprotect calls.
+        devProtector.TryUnprotect(cipher1, TenantA, out var plain1Second).Should().BeTrue();
+        plain1Second.Should().Be(secret1);
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("short-key")]
-    [InlineData("change-this-placeholder-encryption-key-32-chars")]
-    public void AesGcmProtectorFailsClosedInProductionWhenKeyIsMissingOrWeak(string? badKey)
+    [InlineData("Production", null)]
+    [InlineData("Staging", "short-key")]
+    [InlineData("UAT", null)]
+    [InlineData("QA", "   ")]
+    [InlineData("PreProd", "your-32-character-secret-key-here")]
+    [InlineData("Production", "replace_with_32_character_production_key")]
+    [InlineData("Production", "scripe_dev_123456789012345678901234")]
+    [InlineData("Production", "custom-not_for_production-secret-32chars")]
+    [InlineData("Production", "prefix-change-this-midstring-32-chars!!")]
+    [InlineData("Production", "my-placeholder-encryption-key-32-chars!")]
+    [InlineData("Production", "some-change_me-key-material-32-chars-!!")]
+    public void AesGcmProtectorFailsClosedOutsideDevAndTestingWhenKeyIsMissingOrPlaceholder(
+        string environmentName,
+        string? badKey
+    )
     {
-        var protector = CreateProtector(badKey, Environments.Production);
+        var protector = CreateProtector(badKey, environmentName);
         var rawSecret = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
 
         Assert.Throws<InvalidOperationException>(() => protector.ValidateConfiguration());
@@ -156,9 +270,9 @@ public sealed class WebhookSecretCustodyAndAdmissionTests
             caller,
             idEnc,
             features,
+            protector,
             createLogger,
-            registry,
-            protector
+            registry
         );
 
         var created = await createHandler.Handle(
@@ -200,8 +314,8 @@ public sealed class WebhookSecretCustodyAndAdmissionTests
             idEnc,
             caller,
             localizer,
-            Substitute.For<ILogger<RotateWebhookSecretCommandHandler>>(),
-            protector
+            protector,
+            Substitute.For<ILogger<RotateWebhookSecretCommandHandler>>()
         );
         var previousCipher = persisted.Secret;
         var rotated = await rotateHandler.Handle(
@@ -248,6 +362,7 @@ public sealed class WebhookSecretCustodyAndAdmissionTests
         var registry = new WebhookEventRegistry();
         registry.Register("user.created", "User", "User created");
 
+        var protector = CreateProtector(ValidMasterKey, Environments.Production);
         var tenantCaller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
         var createHandler = new CreateWebhookSubscriptionCommandHandler(
             repo,
@@ -255,6 +370,7 @@ public sealed class WebhookSecretCustodyAndAdmissionTests
             tenantCaller,
             idEnc,
             features,
+            protector,
             Substitute.For<ILogger<CreateWebhookSubscriptionCommandHandler>>(),
             registry
         );
@@ -337,14 +453,152 @@ public sealed class WebhookSecretCustodyAndAdmissionTests
         corruptQuota.IsFailure.Should().BeTrue();
         corruptQuota.Error.Code.Should().Be("Webhook.QuotaUnavailable");
 
-        // Platform protected user on platform_only CAN subscribe to '*'.
+        var createLogger = Substitute.For<ILogger<CreateWebhookSubscriptionCommandHandler>>();
+        var rotateLogger = Substitute.For<ILogger<RotateWebhookSecretCommandHandler>>();
+        Assert.Throws<ArgumentNullException>(() =>
+            new CreateWebhookSubscriptionCommandHandler(
+                repo,
+                uow,
+                tenantCaller,
+                idEnc,
+                features,
+                null!,
+                createLogger,
+                registry
+            )
+        );
+        Assert.Throws<ArgumentNullException>(() =>
+            new RotateWebhookSecretCommandHandler(
+                repo,
+                uow,
+                idEnc,
+                tenantCaller,
+                localizer,
+                null!,
+                rotateLogger
+            )
+        );
+
+        // Mixed-case registered event canonicalizes to exact catalog key for case-sensitive dispatch matching.
+        features
+            .GetLimitAsync(TenantA, "Integrations.Webhooks.MaxPerTenant", Arg.Any<CancellationToken>())
+            .Returns(5);
+        WebhookSubscription? createdSub = null;
+        repo.AddAsync(Arg.Any<WebhookSubscription>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                createdSub = ci.Arg<WebhookSubscription>();
+                return Task.FromResult(createdSub);
+            });
+        repo.GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((Array.Empty<WebhookSubscription>(), 0));
+
+        var canonicalCreated = await createHandler.Handle(
+            new CreateWebhookSubscriptionCommand(
+                "https://hooks.partner.example/canonical",
+                null,
+                ["User.Created"],
+                Scope: "tenant_only"
+            ),
+            CancellationToken.None
+        );
+        canonicalCreated.IsSuccess.Should().BeTrue();
+        canonicalCreated.Value!.Events.Should().ContainSingle().Which.Should().Be("user.created");
+        createdSub!.Events.Should().ContainSingle().Which.Should().Be("user.created");
+
+        // System Protected User CANNOT escalate a tenant-owned webhook to platform/all-tenants/wildcard,
+        // and failed Update must not mutate URL/Scope/Events/MaxRetries on the EF-tracked entity.
+        var tenantSub = new WebhookSubscription
+        {
+            Id = subId,
+            TenantId = TenantA,
+            Scope = WebhookScope.TenantOnly,
+            Url = "https://hooks.partner.example/original",
+            Description = "Initial",
+            Events = ["user.created"],
+            Secret = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32)),
+            MaxRetries = 3,
+            MaxConsecutiveFailures = 10,
+        };
+        repo.GetByIdAsync(subId, Arg.Any<CancellationToken>()).Returns(tenantSub);
+
         var platformCaller = FakeCurrentUser.SystemProtectedUser();
+        var platformUpdateHandler = new UpdateWebhookSubscriptionCommandHandler(
+            repo,
+            uow,
+            idEnc,
+            platformCaller,
+            localizer,
+            registry
+        );
+
+        var escalateScope = await platformUpdateHandler.Handle(
+            new UpdateWebhookSubscriptionCommand(
+                "enc_sub",
+                Url: "https://hooks.partner.example/changed-before-fail",
+                Description: "Should not persist",
+                Events: ["user.created"],
+                Scope: "platform_only",
+                MaxRetries: 8,
+                MaxConsecutiveFailures: 20
+            ),
+            CancellationToken.None
+        );
+        escalateScope.IsFailure.Should().BeTrue();
+        escalateScope.Error.Code.Should().Be("Webhook.InvalidScope");
+        tenantSub.Url.Should().Be("https://hooks.partner.example/original");
+        tenantSub.Description.Should().Be("Initial");
+        tenantSub.Scope.Should().Be(WebhookScope.TenantOnly);
+        tenantSub.MaxRetries.Should().Be(3);
+
+        var escalateWildcard = await platformUpdateHandler.Handle(
+            new UpdateWebhookSubscriptionCommand(
+                "enc_sub",
+                Url: null,
+                Description: null,
+                Events: ["*"],
+                Scope: "tenant_with_children",
+                MaxRetries: null,
+                MaxConsecutiveFailures: null
+            ),
+            CancellationToken.None
+        );
+        escalateWildcard.IsFailure.Should().BeTrue();
+        escalateWildcard.Error.Code.Should().Be("Webhook.WildcardForbidden");
+        tenantSub.Scope.Should().Be(WebhookScope.TenantOnly);
+        tenantSub.Events.Should().ContainSingle().Which.Should().Be("user.created");
+
+        var validSystemUpdate = await platformUpdateHandler.Handle(
+            new UpdateWebhookSubscriptionCommand(
+                "enc_sub",
+                Url: null,
+                Description: null,
+                Events: ["User.Created"],
+                Scope: "tenant_with_children",
+                MaxRetries: null,
+                MaxConsecutiveFailures: null
+            ),
+            CancellationToken.None
+        );
+        validSystemUpdate.IsSuccess.Should().BeTrue();
+        tenantSub.Scope.Should().Be(WebhookScope.TenantWithChildren);
+        tenantSub.Events.Should().ContainSingle().Which.Should().Be("user.created");
+
+        // Platform protected user on platform_only CAN subscribe to '*'.
         var platformCreate = new CreateWebhookSubscriptionCommandHandler(
             repo,
             uow,
             platformCaller,
             idEnc,
             features,
+            protector,
             Substitute.For<ILogger<CreateWebhookSubscriptionCommandHandler>>(),
             registry
         );

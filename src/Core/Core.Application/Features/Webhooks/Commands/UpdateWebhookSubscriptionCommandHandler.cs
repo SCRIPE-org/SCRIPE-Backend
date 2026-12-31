@@ -60,27 +60,19 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
         )
             return Result.Failure(Error.NotFound("Webhook.NotFound", _l.NotFound("webhook")));
 
-        if (request.Url is not null)
+        if (request.Url is not null && !WebhookUrlPolicy.IsStructurallyValid(request.Url))
         {
-            if (!WebhookUrlPolicy.IsStructurallyValid(request.Url))
-                return Result.Failure(
-                    Error.Validation(
-                        "Webhook.InvalidUrl",
-                        "Webhook URL must be a valid HTTPS URL (localhost and loopback addresses are not allowed)."
-                    )
-                );
-
-            sub.Url = request.Url.Trim();
+            return Result.Failure(
+                Error.Validation(
+                    "Webhook.InvalidUrl",
+                    "Webhook URL must be a valid HTTPS URL (localhost and loopback addresses are not allowed)."
+                )
+            );
         }
-        if (request.Description is not null)
-            sub.Description = request.Description.Trim();
-        if (request.MaxRetries.HasValue)
-            sub.MaxRetries = request.MaxRetries.Value;
-        if (request.MaxConsecutiveFailures.HasValue)
-            sub.MaxConsecutiveFailures = request.MaxConsecutiveFailures.Value;
 
-        Guid? resolvedTenantId =
-            CreateWebhookSubscriptionCommandHandler.ResolveEffectiveTenantId(_currentUser);
+        // Bind scope and wildcard permissions strictly to the subscription's owning tenant boundary,
+        // never to the caller's resolved tenant (so a System Protected User cannot escalate a tenant row).
+        Guid? ownerTenantId = sub.TenantId;
         var effectiveScope = sub.Scope;
 
         if (request.Scope is not null)
@@ -100,40 +92,44 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
                 );
             }
 
-            // Validate scope permissions
             if (
-                resolvedTenantId is null
+                ownerTenantId is null
                 && scope != Core.Domain.Enums.WebhookScope.PlatformOnly
                 && scope != Core.Domain.Enums.WebhookScope.AllTenants
             )
+            {
                 return Result.Failure(
                     Error.Validation(
                         "Webhook.InvalidScope",
-                        "System users can only update to platform or all-tenants webhooks."
+                        "Platform webhook subscriptions can only use platform_only or all_tenants scope."
                     )
                 );
+            }
 
             if (
-                resolvedTenantId is not null
+                ownerTenantId is not null
                 && scope != Core.Domain.Enums.WebhookScope.TenantOnly
                 && scope != Core.Domain.Enums.WebhookScope.TenantWithChildren
             )
+            {
                 return Result.Failure(
                     Error.Validation(
                         "Webhook.InvalidScope",
-                        "Tenant users can only update to tenant-scoped webhooks."
+                        "Tenant webhook subscriptions can only use tenant_only or tenant_with_children scope."
                     )
                 );
+            }
 
             effectiveScope = scope;
         }
 
+        string[]? validatedEvents = null;
         if (request.Events is not null)
         {
             var eventValidation =
                 CreateWebhookSubscriptionCommandHandler.ValidateAndNormalizeEvents(
                     request.Events,
-                    resolvedTenantId,
+                    ownerTenantId,
                     effectiveScope,
                     _eventRegistry
                 );
@@ -142,14 +138,14 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
                 return Result.Failure(eventValidation.Error);
             }
 
-            sub.Events = eventValidation.Value;
+            validatedEvents = eventValidation.Value;
         }
         else if (request.Scope is not null)
         {
             var existingEventValidation =
                 CreateWebhookSubscriptionCommandHandler.ValidateAndNormalizeEvents(
                     sub.Events,
-                    resolvedTenantId,
+                    ownerTenantId,
                     effectiveScope,
                     eventRegistry: null
                 );
@@ -159,10 +155,19 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
             }
         }
 
+        // Apply mutations only after all validations succeed to avoid dirtying EF-tracked entities.
+        if (request.Url is not null)
+            sub.Url = request.Url.Trim();
+        if (request.Description is not null)
+            sub.Description = request.Description.Trim();
+        if (request.MaxRetries.HasValue)
+            sub.MaxRetries = request.MaxRetries.Value;
+        if (request.MaxConsecutiveFailures.HasValue)
+            sub.MaxConsecutiveFailures = request.MaxConsecutiveFailures.Value;
+        if (validatedEvents is not null)
+            sub.Events = validatedEvents;
         if (request.Scope is not null)
-        {
             sub.Scope = effectiveScope;
-        }
 
         await _repo.UpdateAsync(sub, cancellationToken);
         await _uow.SaveChangesAsync(cancellationToken);

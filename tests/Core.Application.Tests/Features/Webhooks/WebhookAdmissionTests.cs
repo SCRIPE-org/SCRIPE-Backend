@@ -21,6 +21,8 @@ public sealed class WebhookAdmissionTests
     private readonly IWebhookRepository _repository = Substitute.For<IWebhookRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IFeatureChecker _features = Substitute.For<IFeatureChecker>();
+    private readonly IWebhookSecretProtector _secretProtector =
+        Substitute.For<IWebhookSecretProtector>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private int _handlerCalls;
 
@@ -78,6 +80,7 @@ public sealed class WebhookAdmissionTests
             caller,
             _ids,
             _features,
+            _secretProtector,
             NullLogger<CreateWebhookSubscriptionCommandHandler>.Instance
         );
         var command = new CreateWebhookSubscriptionCommand(

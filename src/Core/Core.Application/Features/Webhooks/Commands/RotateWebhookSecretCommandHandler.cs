@@ -25,7 +25,7 @@ public sealed class RotateWebhookSecretCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
-    private readonly IWebhookSecretProtector? _secretProtector;
+    private readonly IWebhookSecretProtector _secretProtector;
     private readonly ILogger<RotateWebhookSecretCommandHandler> _logger;
 
     public RotateWebhookSecretCommandHandler(
@@ -34,8 +34,8 @@ public sealed class RotateWebhookSecretCommandHandler
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        ILogger<RotateWebhookSecretCommandHandler> logger,
-        IWebhookSecretProtector? secretProtector = null
+        IWebhookSecretProtector secretProtector,
+        ILogger<RotateWebhookSecretCommandHandler> logger
     )
     {
         _repo = repo;
@@ -43,8 +43,9 @@ public sealed class RotateWebhookSecretCommandHandler
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _l = localizer;
+        _secretProtector =
+            secretProtector ?? throw new ArgumentNullException(nameof(secretProtector));
         _logger = logger;
-        _secretProtector = secretProtector;
     }
 
     public async Task<Result<WebhookSubscriptionResponse>> Handle(
@@ -71,13 +72,10 @@ public sealed class RotateWebhookSecretCommandHandler
         sub.PreviousSecret = sub.Secret;
         sub.PreviousSecretExpiresAt = DateTime.UtcNow.AddHours(24);
 
-        // Generate new 64-char hex secret (32 raw bytes); protect at rest before persistence.
+        // Generate new 64-char hex secret (32 raw bytes); protect at rest before persistence (fail closed).
         var newSecretBytes = RandomNumberGenerator.GetBytes(32);
         var newPlaintextSecret = Convert.ToHexStringLower(newSecretBytes);
-        sub.Secret =
-            _secretProtector is not null
-                ? _secretProtector.Protect(newPlaintextSecret, sub.TenantId)
-                : newPlaintextSecret;
+        sub.Secret = _secretProtector.Protect(newPlaintextSecret, sub.TenantId);
 
         await _repo.UpdateAsync(sub, cancellationToken);
         await _uow.SaveChangesAsync(cancellationToken);

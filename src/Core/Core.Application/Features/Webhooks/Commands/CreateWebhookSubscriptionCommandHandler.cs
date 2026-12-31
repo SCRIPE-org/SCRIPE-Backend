@@ -28,8 +28,8 @@ public sealed class CreateWebhookSubscriptionCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IWebhookSecretProtector _secretProtector;
     private readonly IWebhookEventRegistry? _eventRegistry;
-    private readonly IWebhookSecretProtector? _secretProtector;
     private readonly ILogger<CreateWebhookSubscriptionCommandHandler> _logger;
 
     public CreateWebhookSubscriptionCommandHandler(
@@ -38,9 +38,9 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IFeatureChecker featureChecker,
+        IWebhookSecretProtector secretProtector,
         ILogger<CreateWebhookSubscriptionCommandHandler> logger,
-        IWebhookEventRegistry? eventRegistry = null,
-        IWebhookSecretProtector? secretProtector = null
+        IWebhookEventRegistry? eventRegistry = null
     )
     {
         _repo = repo;
@@ -48,9 +48,10 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _featureChecker = featureChecker;
+        _secretProtector =
+            secretProtector ?? throw new ArgumentNullException(nameof(secretProtector));
         _logger = logger;
         _eventRegistry = eventRegistry;
-        _secretProtector = secretProtector;
     }
 
     public async Task<Result<WebhookSubscriptionResponse>> Handle(
@@ -179,13 +180,10 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             }
         }
 
-        // Auto-generate 64-char hex secret (32 raw bytes); protect at rest before persistence.
+        // Auto-generate 64-char hex secret (32 raw bytes); protect at rest before persistence (fail closed).
         var secretBytes = RandomNumberGenerator.GetBytes(32);
         var plaintextSecret = Convert.ToHexStringLower(secretBytes);
-        var storedSecret =
-            _secretProtector is not null
-                ? _secretProtector.Protect(plaintextSecret, resolvedTenantId)
-                : plaintextSecret;
+        var storedSecret = _secretProtector.Protect(plaintextSecret, resolvedTenantId);
 
         var subscription = new WebhookSubscription
         {
@@ -258,6 +256,23 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             );
         }
 
+        Dictionary<string, string>? canonicalCatalog = null;
+        if (eventRegistry is not null)
+        {
+            var catalog = eventRegistry.GetAll();
+            if (catalog.Count > 0)
+            {
+                canonicalCatalog = new Dictionary<string, string>(
+                    catalog.Count,
+                    StringComparer.OrdinalIgnoreCase
+                );
+                foreach (var item in catalog)
+                {
+                    canonicalCatalog.TryAdd(item.Key, item.Key);
+                }
+            }
+        }
+
         var normalized = new List<string>(events.Length);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -292,37 +307,25 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                     );
                 }
             }
+            else if (canonicalCatalog is not null)
+            {
+                if (!canonicalCatalog.TryGetValue(trimmed, out var canonicalKey))
+                {
+                    return Result.Failure<string[]>(
+                        Error.Validation(
+                            "Webhook.InvalidEvent",
+                            $"Unknown webhook event type '{trimmed}'."
+                        )
+                    );
+                }
+
+                // Canonicalize to exact catalog casing so WebhookRepository's case-sensitive Contains matches.
+                trimmed = canonicalKey;
+            }
 
             if (seen.Add(trimmed))
             {
                 normalized.Add(trimmed);
-            }
-        }
-
-        if (eventRegistry is not null)
-        {
-            var catalog = eventRegistry.GetAll();
-            if (catalog.Count > 0)
-            {
-                var allowed = catalog
-                    .Select(item => item.Key)
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-                foreach (var evt in normalized)
-                {
-                    if (
-                        !string.Equals(evt, "*", StringComparison.Ordinal)
-                        && !allowed.Contains(evt)
-                    )
-                    {
-                        return Result.Failure<string[]>(
-                            Error.Validation(
-                                "Webhook.InvalidEvent",
-                                $"Unknown webhook event type '{evt}'."
-                            )
-                        );
-                    }
-                }
             }
         }
 

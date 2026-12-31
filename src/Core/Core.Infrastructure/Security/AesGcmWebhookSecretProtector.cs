@@ -238,32 +238,27 @@ public sealed class AesGcmWebhookSecretProtector : IWebhookSecretProtector
         var enforceStrictKey = IsStrictEnvironment();
         var derivedKeys = new List<byte[]>();
 
-        var configuredKey = ResolveConfiguredSecretString();
-        if (!string.IsNullOrWhiteSpace(configuredKey))
+        var explicitWebhookKey = ResolveConfiguredSecretString("Webhooks:SecretEncryptionKey");
+        if (!string.IsNullOrWhiteSpace(explicitWebhookKey))
         {
-            if (enforceStrictKey && IsWeakOrPlaceholderKey(configuredKey))
-            {
-                throw new InvalidOperationException(
-                    "Webhook secret encryption requires a strong non-placeholder key of at least 32 characters outside Development and Testing environments."
-                );
-            }
-
-            if (!enforceStrictKey && IsWeakOrPlaceholderKey(configuredKey))
-            {
-                // Still allow HKDF derivation in non-prod only if length >= 32, otherwise fall back below.
-                if (configuredKey.Length >= MinimumKeyLengthChars)
-                {
-                    derivedKeys.Add(DeriveSubkey(Encoding.UTF8.GetBytes(configuredKey)));
-                }
-            }
-            else
-            {
-                derivedKeys.Add(DeriveSubkey(Encoding.UTF8.GetBytes(configuredKey)));
-            }
+            TryAddConfiguredDerivedKey(
+                derivedKeys,
+                explicitWebhookKey,
+                enforceStrictKey,
+                "Webhooks:SecretEncryptionKey"
+            );
         }
+
+        AddConfiguredKeyList(
+            derivedKeys,
+            "Webhooks:PreviousSecretEncryptionKeys",
+            enforceStrictKey
+        );
 
         if (_keyMaterial is not null)
         {
+            // Derive consistently from DataProtectionKeyMaterial (index 0 = active key, 1..N = rotated previous keys)
+            // without mixing raw DataProtection:EncryptionKey UTF-8 ahead of it.
             var rawMaterialKeys = _keyMaterial.CopyDecryptionKeys();
             try
             {
@@ -277,6 +272,39 @@ public sealed class AesGcmWebhookSecretProtector : IWebhookSecretProtector
                 foreach (var materialKey in rawMaterialKeys)
                 {
                     CryptographicOperations.ZeroMemory(materialKey);
+                }
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(explicitWebhookKey))
+        {
+            var dataProtectionKey = ResolveConfiguredSecretString("DataProtection:EncryptionKey");
+            if (!string.IsNullOrWhiteSpace(dataProtectionKey))
+            {
+                TryAddConfiguredDerivedKey(
+                    derivedKeys,
+                    dataProtectionKey,
+                    enforceStrictKey,
+                    "DataProtection:EncryptionKey"
+                );
+                AddConfiguredKeyList(
+                    derivedKeys,
+                    "DataProtection:PreviousEncryptionKeys",
+                    enforceStrictKey
+                );
+            }
+            else
+            {
+                var fallbackIdKey =
+                    ResolveConfiguredSecretString("IdEncryption:Key")
+                    ?? ResolveConfiguredSecretString("IdEncryption:SecretKey");
+                if (!string.IsNullOrWhiteSpace(fallbackIdKey))
+                {
+                    TryAddConfiguredDerivedKey(
+                        derivedKeys,
+                        fallbackIdKey,
+                        enforceStrictKey,
+                        "IdEncryption:Key"
+                    );
                 }
             }
         }
@@ -297,67 +325,115 @@ public sealed class AesGcmWebhookSecretProtector : IWebhookSecretProtector
         return derivedKeys;
     }
 
-    private string? ResolveConfiguredSecretString()
+    private string? ResolveConfiguredSecretString(string keyPath)
     {
         if (_configuration is null)
         {
             return null;
         }
 
-        string?[] candidates =
-        [
-            _configuration["Webhooks:SecretEncryptionKey"],
-            _configuration["DataProtection:EncryptionKey"],
-            _configuration["IdEncryption:Key"],
-            _configuration["IdEncryption:SecretKey"],
-        ];
+        var candidate = _configuration[keyPath];
+        return string.IsNullOrWhiteSpace(candidate) ? null : candidate;
+    }
 
-        foreach (var candidate in candidates)
+    private void AddConfiguredKeyList(
+        List<byte[]> derivedKeys,
+        string sectionPath,
+        bool enforceStrictKey
+    )
+    {
+        if (_configuration is null)
         {
-            if (!string.IsNullOrWhiteSpace(candidate))
+            return;
+        }
+
+        var section = _configuration.GetSection(sectionPath);
+        foreach (var child in section.GetChildren())
+        {
+            if (!string.IsNullOrWhiteSpace(child.Value))
             {
-                return candidate;
+                TryAddConfiguredDerivedKey(derivedKeys, child.Value, enforceStrictKey, sectionPath);
             }
         }
 
-        return null;
+        if (!string.IsNullOrWhiteSpace(section.Value))
+        {
+            foreach (
+                var entry in section.Value.Split(
+                    ',',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                )
+            )
+            {
+                TryAddConfiguredDerivedKey(derivedKeys, entry, enforceStrictKey, sectionPath);
+            }
+        }
+    }
+
+    private static void TryAddConfiguredDerivedKey(
+        List<byte[]> derivedKeys,
+        string rawKey,
+        bool enforceStrictKey,
+        string sourceName
+    )
+    {
+        var trimmed = rawKey.Trim();
+        if (enforceStrictKey && IsWeakOrPlaceholderKey(trimmed))
+        {
+            throw new InvalidOperationException(
+                $"{sourceName} requires a strong non-placeholder key of at least {MinimumKeyLengthChars} characters outside Development and Testing environments."
+            );
+        }
+
+        if (trimmed.Length < MinimumKeyLengthChars)
+        {
+            return;
+        }
+
+        var utf8Bytes = Encoding.UTF8.GetBytes(trimmed);
+        try
+        {
+            derivedKeys.Add(DeriveSubkey(utf8Bytes));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(utf8Bytes);
+        }
     }
 
     private bool IsStrictEnvironment()
     {
         if (_environment is not null)
         {
-            return _environment.IsProduction() || _environment.IsStaging();
+            return !_environment.IsDevelopment() && !_environment.IsEnvironment("Testing");
         }
 
         var envName =
             Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
             ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
-        return string.Equals(envName, "Production", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(envName, "Staging", StringComparison.OrdinalIgnoreCase);
+        return !string.IsNullOrWhiteSpace(envName)
+            && !envName.Equals("Development", StringComparison.OrdinalIgnoreCase)
+            && !envName.Equals("Testing", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool IsWeakOrPlaceholderKey(string key) =>
-        key.Length < MinimumKeyLengthChars
-        || key.StartsWith("change-this", StringComparison.OrdinalIgnoreCase)
-        || InternalApiKeyProvider.IsKnownDevelopmentOrPlaceholderKey(key);
-
-    private static byte[] DeriveSubkey(byte[] masterBytes)
+    private static bool IsWeakOrPlaceholderKey(string key)
     {
-        try
-        {
-            return HKDF.DeriveKey(
-                HashAlgorithmName.SHA256,
-                masterBytes,
-                RawSecretByteLength,
-                salt: default,
-                info: HkdfInfo
-            );
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(masterBytes);
-        }
+        var trimmed = key.Trim();
+        return trimmed.Length < MinimumKeyLengthChars
+            || DataProtectionKeyMaterial.IsKnownPlaceholderOrDevKey(trimmed);
+    }
+
+    private static byte[] DeriveSubkey(ReadOnlySpan<byte> masterBytes)
+    {
+        var output = new byte[RawSecretByteLength];
+        HKDF.DeriveKey(
+            HashAlgorithmName.SHA256,
+            masterBytes,
+            output,
+            salt: default,
+            info: HkdfInfo
+        );
+        return output;
     }
 
     private static byte[] BuildAssociatedData(Guid? tenantId) =>
