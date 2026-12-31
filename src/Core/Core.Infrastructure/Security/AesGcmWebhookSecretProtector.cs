@@ -277,13 +277,6 @@ public sealed class AesGcmWebhookSecretProtector : IWebhookSecretProtector
 
         if (string.IsNullOrWhiteSpace(explicitWebhookKey))
         {
-            // Keep active _keyMaterial keys ahead of previous webhook keys during migration.
-            AddConfiguredKeyList(
-                derivedKeys,
-                "Webhooks:PreviousSecretEncryptionKeys",
-                enforceStrictKey
-            );
-
             if (_keyMaterial is null)
             {
                 var dataProtectionKey = ResolveConfiguredSecretString(
@@ -319,6 +312,13 @@ public sealed class AesGcmWebhookSecretProtector : IWebhookSecretProtector
                     }
                 }
             }
+
+            // Keep active _keyMaterial and DataProtection/IdEncryption keys ahead of previous webhook keys.
+            AddConfiguredKeyList(
+                derivedKeys,
+                "Webhooks:PreviousSecretEncryptionKeys",
+                enforceStrictKey
+            );
         }
 
         if (derivedKeys.Count > 0)
@@ -453,7 +453,7 @@ public sealed class AesGcmWebhookSecretProtector : IWebhookSecretProtector
             $"SCRIPE.WebhookSecret.v1:{tenantId?.ToString("N", CultureInfo.InvariantCulture) ?? "platform"}"
         );
 
-    private static bool IsSixtyFourCharHex(string value)
+    internal static bool IsSixtyFourCharHex(string value)
     {
         if (value.Length != LegacyHexLength)
         {

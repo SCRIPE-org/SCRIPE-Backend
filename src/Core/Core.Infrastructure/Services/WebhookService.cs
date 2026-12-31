@@ -1,8 +1,11 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
+using Core.Domain.RowLevelSecurity;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -155,14 +158,21 @@ public sealed class WebhookService : IWebhookService
             subs.Count
         );
 
-        // ─── Persistent dispatch: first attempt per subscriber ────────
+        // ─── Persistent dispatch: isolated per-subscriber scope ─────
         foreach (var sub in subs)
         {
             try
             {
+                using var subScope = _scopeFactory.CreateScope();
+                var subRepo = subScope.ServiceProvider.GetRequiredService<IWebhookRepository>();
+                var subUow =
+                    (IUnitOfWork?)subScope.ServiceProvider.GetService<IWebhookUnitOfWork>()
+                    ?? subScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
                 await DispatchToSubscriberAsync(
-                    repo,
-                    uow,
+                    subScope.ServiceProvider,
+                    subRepo,
+                    subUow,
                     sub,
                     eventType,
                     payloadJson,
@@ -170,12 +180,16 @@ public sealed class WebhookService : IWebhookService
                     ct
                 );
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 _logger.LogWarning(
                     "Error dispatching webhook to {SubId}: {Reason}",
                     sub.Id,
-                    ex.Message
+                    WebhookDeliveryEngine.SanitizeErrorText(ex.Message, sub.Url)
                 );
             }
         }
@@ -183,9 +197,11 @@ public sealed class WebhookService : IWebhookService
 
     /// <summary>
     /// Dispatch a single event to one subscriber.
-    /// First attempt is immediate. On failure, queues for persistent retry.
+    /// When deferred dispatch is enabled, queues a pending retry row; otherwise performs
+    /// unelevated first attempt and persists under an audited RLS elevation scope.
     /// </summary>
     private async Task DispatchToSubscriberAsync(
+        IServiceProvider serviceProvider,
         IWebhookRepository repo,
         IUnitOfWork uow,
         WebhookSubscription sub,
@@ -197,15 +213,6 @@ public sealed class WebhookService : IWebhookService
     {
         var eventDeliveryId = Guid.NewGuid();
         var maxAttempts = sub.MaxRetries + 1; // 1 initial + N retries
-
-        // Increment TotalDeliveries atomically (counts EVENTS, not attempts)
-        await repo.IncrementStatsAtomicAsync(
-            sub.Id,
-            incrementTotal: true,
-            incrementSuccess: false,
-            incrementFailed: false,
-            ct
-        );
 
         if (_deferCommandDeliveryToBackground)
         {
@@ -234,19 +241,31 @@ public sealed class WebhookService : IWebhookService
                 CreatedAt = utcNow,
             };
 
-            await repo.AddDeliveryLogAsync(queuedLog, ct);
-            await uow.SaveChangesAsync(ct);
+            using (BeginSubscriberElevation(serviceProvider))
+            {
+                await repo.AddDeliveryLogAsync(queuedLog, ct);
+                await uow.SaveChangesAsync(ct);
+
+                // Increment TotalDeliveries atomically ONLY after delivery log commits.
+                await repo.IncrementStatsAtomicAsync(
+                    sub.Id,
+                    incrementTotal: true,
+                    incrementSuccess: false,
+                    incrementFailed: false,
+                    ct
+                );
+            }
 
             _logger.LogInformation(
                 "Webhook queued for background delivery: {SubId} -> host {Host} ({EventType})",
                 sub.Id,
-                GetSafeHost(sub.Url),
+                WebhookDeliveryEngine.GetSafeHost(sub.Url),
                 eventType
             );
             return;
         }
 
-        // ─── First attempt (synchronous) ────────────────────────────
+        // ─── First attempt (unelevated outbound HTTP) ───────────────
         var log = await _engine.DeliverAsync(
             sub,
             eventType,
@@ -261,74 +280,86 @@ public sealed class WebhookService : IWebhookService
         if (log.IsSuccess)
         {
             log.Status = DeliveryStatus.Delivered;
-            await repo.AddDeliveryLogAsync(log, ct);
 
-            // Increment success atomically
-            await repo.IncrementStatsAtomicAsync(
-                sub.Id,
-                incrementTotal: false,
-                incrementSuccess: true,
-                incrementFailed: false,
-                ct
-            );
+            using (BeginSubscriberElevation(serviceProvider))
+            {
+                await repo.AddDeliveryLogAsync(log, ct);
+                await uow.SaveChangesAsync(ct);
 
-            // Update ONLY non-stats fields to avoid overwriting atomic increments.
-            // The sub entity in memory has stale stats (pre-increment values),
-            // so we must NOT let EF write those back to DB.
-            sub.ConsecutiveFailures = 0;
-            sub.LastDeliveryAt = log.CreatedAt;
-            sub.LastDeliveryStatus = $"{log.HttpStatusCode} OK";
-            await repo.UpdateSubscriptionStatusAsync(sub, ct);
-            await uow.SaveChangesAsync(ct);
+                // Increment TotalDeliveries + SuccessfulDeliveries after persistence succeeds.
+                await repo.IncrementStatsAtomicAsync(
+                    sub.Id,
+                    incrementTotal: true,
+                    incrementSuccess: true,
+                    incrementFailed: false,
+                    ct
+                );
+
+                // Update ONLY non-stats fields to avoid overwriting atomic increments.
+                sub.ConsecutiveFailures = 0;
+                sub.LastDeliveryAt = log.CreatedAt;
+                sub.LastDeliveryStatus = $"{log.HttpStatusCode} OK";
+                await repo.UpdateSubscriptionStatusAsync(sub, ct);
+            }
 
             _logger.LogInformation(
                 "Webhook delivered: {SubId} -> host {Host} ({EventType}) in {LatencyMs}ms",
                 sub.Id,
-                GetSafeHost(sub.Url),
+                WebhookDeliveryEngine.GetSafeHost(sub.Url),
                 eventType,
                 Math.Round(log.LatencyMs)
             );
         }
         else
         {
-            // First attempt failed — queue for persistent retry
-            if (maxAttempts > 1)
+            var deadLetterImmediately = maxAttempts <= 1 || ShouldDeadLetterImmediately(log);
+            if (!deadLetterImmediately)
             {
                 log.Status = DeliveryStatus.Retrying;
-                log.NextRetryAt = DateTime.UtcNow + GetRetryDelay(1);
+                log.NextRetryAt ??= log.RetryAfterHint.HasValue
+                    ? DateTime.UtcNow + log.RetryAfterHint.Value
+                    : DateTime.UtcNow + GetRetryDelay(1);
             }
             else
             {
-                // No retries configured — dead letter immediately
                 log.Status = DeliveryStatus.DeadLettered;
-                await repo.IncrementStatsAtomicAsync(
-                    sub.Id,
-                    incrementTotal: false,
-                    incrementSuccess: false,
-                    incrementFailed: true,
-                    ct
-                );
-                sub.ConsecutiveFailures++;
-                CheckAutoDisable(sub);
+                log.NextRetryAt = null;
             }
 
-            await repo.AddDeliveryLogAsync(log, ct);
+            using (BeginSubscriberElevation(serviceProvider))
+            {
+                await repo.AddDeliveryLogAsync(log, ct);
+                await uow.SaveChangesAsync(ct);
 
-            sub.LastDeliveryAt = log.CreatedAt;
-            sub.LastDeliveryStatus =
-                log.HttpStatusCode > 0
-                    ? $"HTTP {log.HttpStatusCode}"
-                    : log.ErrorMessage ?? "Unknown error";
+                await repo.IncrementStatsAtomicAsync(
+                    sub.Id,
+                    incrementTotal: true,
+                    incrementSuccess: false,
+                    incrementFailed: deadLetterImmediately,
+                    ct
+                );
 
-            // Update ONLY non-stats fields to avoid overwriting atomic increments
-            await repo.UpdateSubscriptionStatusAsync(sub, ct);
-            await uow.SaveChangesAsync(ct);
+                if (deadLetterImmediately)
+                {
+                    sub.ConsecutiveFailures++;
+                    CheckAutoDisable(sub);
+                }
+
+                sub.LastDeliveryAt = log.CreatedAt;
+                sub.LastDeliveryStatus =
+                    log.HttpStatusCode > 0
+                        ? $"HTTP {log.HttpStatusCode}"
+                        : log.ErrorMessage ?? "Unknown error";
+
+                // Update ONLY non-stats fields to avoid overwriting atomic increments.
+                await repo.UpdateSubscriptionStatusAsync(sub, ct);
+            }
 
             _logger.LogWarning(
                 "Webhook delivery failed (attempt 1/{Max}): {SubId} -> host {Host} = {Status}",
                 maxAttempts,
                 sub.Id,
-                GetSafeHost(sub.Url),
+                WebhookDeliveryEngine.GetSafeHost(sub.Url),
                 log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}" : log.ErrorMessage
             );
         }
@@ -371,29 +402,37 @@ public sealed class WebhookService : IWebhookService
         log.Status = log.IsSuccess ? DeliveryStatus.Delivered : DeliveryStatus.DeadLettered;
         log.MaxAttempts = 1; // Test pings don't retry
 
-        await repo.AddDeliveryLogAsync(log, ct);
-
-        // Development: count test pings in stats for full visibility during testing
-        // Production: test pings create delivery logs only — stats reserved for real events
-        if (_env.IsDevelopment())
+        using (BeginSubscriberElevation(scope.ServiceProvider))
         {
-            await repo.IncrementStatsAtomicAsync(
-                sub.Id,
-                incrementTotal: true,
-                incrementSuccess: log.IsSuccess,
-                incrementFailed: !log.IsSuccess,
-                ct
-            );
-        }
+            await repo.AddDeliveryLogAsync(log, ct);
+            await uow.SaveChangesAsync(ct);
 
-        // Update last delivery status only
-        sub.LastDeliveryAt = log.CreatedAt;
-        sub.LastDeliveryStatus =
-            log.IsSuccess ? $"{log.HttpStatusCode} OK"
-            : log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}"
-            : log.ErrorMessage ?? "Unknown error";
-        await repo.UpdateSubscriptionStatusAsync(sub, ct);
-        await uow.SaveChangesAsync(ct);
+            // Development: count test pings in stats for full visibility during testing
+            // Production: test pings create delivery logs only — stats reserved for real events
+            if (_env.IsDevelopment())
+            {
+                await repo.IncrementStatsAtomicAsync(
+                    sub.Id,
+                    incrementTotal: true,
+                    incrementSuccess: log.IsSuccess,
+                    incrementFailed: !log.IsSuccess,
+                    ct
+                );
+            }
+
+            // Update last delivery status only
+            sub.LastDeliveryAt = log.CreatedAt;
+            sub.LastDeliveryStatus =
+                log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}"
+                : log.IsSuccess ? $"{log.HttpStatusCode} OK"
+                : log.ErrorMessage ?? "Unknown error";
+            if (log.IsSuccess)
+            {
+                sub.LastDeliveryStatus = $"{log.HttpStatusCode} OK";
+            }
+
+            await repo.UpdateSubscriptionStatusAsync(sub, ct);
+        }
 
         return new WebhookTestResult(
             log.IsSuccess,
@@ -432,10 +471,44 @@ public sealed class WebhookService : IWebhookService
         }
     }
 
-    private static string GetSafeHost(string? url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host)
-            ? uri.Host
-            : "invalid-host";
+    private static IDisposable BeginSubscriberElevation(IServiceProvider sp)
+    {
+        var rlsElevation = sp.GetService<IRlsElevationScope>();
+        return rlsElevation?.Begin(
+                RlsElevationReason.BackgroundJob,
+                "WebhookService.DispatchToSubscriber"
+            )
+            ?? RlsElevationScope.BeginAmbient(
+                RlsElevationReason.BackgroundJob,
+                "WebhookService.DispatchToSubscriber"
+            );
+    }
+
+    private static bool ShouldDeadLetterImmediately(WebhookDeliveryLog log)
+    {
+        if (
+            !string.IsNullOrEmpty(log.ErrorMessage)
+            && (
+                log.ErrorMessage.StartsWith("URL blocked", StringComparison.OrdinalIgnoreCase)
+                || log.ErrorMessage.StartsWith(
+                    "Signing secret unavailable",
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+        )
+        {
+            return true;
+        }
+
+        if (log.HttpStatusCode is >= 300 and < 400)
+        {
+            return true;
+        }
+
+        return log.HttpStatusCode is >= 400 and < 500
+            && log.HttpStatusCode != 408
+            && log.HttpStatusCode != 429;
+    }
 
     private static async Task<bool> IsDescendantTenantAsync(
         IServiceProvider sp,

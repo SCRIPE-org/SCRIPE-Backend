@@ -269,7 +269,7 @@ public sealed class ModuleSecurityRefusalTests
     public async Task BulkToggleWebhooks_ShouldRefuse_TenantlessNonProtectedUser()
     {
         var repo = Substitute.For<IWebhookRepository>();
-        var uow = Substitute.For<IUnitOfWork>();
+        var uow = Substitute.For<IWebhookUnitOfWork>();
         var logger = Substitute.For<ILogger<BulkToggleWebhooksCommandHandler>>();
         var caller = FakeCurrentUser.Authenticated().WithId(CallerId);
         var handler = new BulkToggleWebhooksCommandHandler(repo, uow, caller, logger);

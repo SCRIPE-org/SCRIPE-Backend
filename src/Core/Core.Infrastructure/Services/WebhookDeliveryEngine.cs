@@ -5,11 +5,13 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Core.Application.Abstractions;
 using Core.Application.Features.Webhooks;
 using Core.Application.Settings;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
+using Core.Infrastructure.Security;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -25,7 +27,7 @@ namespace Core.Infrastructure.Services;
 ///
 /// Does NOT persist the log or manage state transitions — that's the caller's responsibility.
 /// </summary>
-public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
+public sealed partial class WebhookDeliveryEngine : IWebhookDeliveryEngine
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<WebhookDeliveryEngine> _logger;
@@ -239,7 +241,7 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
 
             return deliveryLog;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             sw.Stop();
             return CreateLog(
@@ -261,14 +263,10 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
                 eventTenantId
             );
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             sw.Stop();
-            var errorMessage =
-                ex is HttpRequestException
-                && ex.Message.Contains("blocked by SSRF policy", StringComparison.OrdinalIgnoreCase)
-                    ? "URL blocked: private/internal addresses are not allowed."
-                    : ex.Message;
+            var errorMessage = FormatDeliveryExceptionMessage(ex, subscription.Url);
 
             return CreateLog(
                 logId,
@@ -499,8 +497,11 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
             return false;
         }
 
-        // Fail closed when ciphertext is present without a configured secret protector.
-        if (storedSecret.StartsWith("enc:", StringComparison.Ordinal))
+        // Without a secret protector, fail closed on ciphertext ("enc:") and accept only 64-hex legacy secrets.
+        if (
+            storedSecret.StartsWith("enc:", StringComparison.Ordinal)
+            || !AesGcmWebhookSecretProtector.IsSixtyFourCharHex(storedSecret)
+        )
         {
             plaintextSecret = string.Empty;
             return false;
@@ -524,10 +525,67 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
         }
     }
 
-    private static string GetSafeHost(string? url) =>
+    internal static string GetSafeHost(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host)
             ? uri.Host
             : "invalid-host";
+
+    internal static string SanitizeErrorText(string? message, string? subscriptionUrl)
+    {
+        var sanitized = string.IsNullOrWhiteSpace(message) ? "Webhook delivery failed." : message;
+        if (!string.IsNullOrWhiteSpace(subscriptionUrl))
+        {
+            var safeHost = GetSafeHost(subscriptionUrl);
+            sanitized = sanitized.Replace(
+                subscriptionUrl,
+                safeHost,
+                StringComparison.OrdinalIgnoreCase
+            );
+
+            if (Uri.TryCreate(subscriptionUrl, UriKind.Absolute, out var subUri))
+            {
+                if (!string.IsNullOrEmpty(subUri.Query))
+                {
+                    sanitized = sanitized.Replace(
+                        subUri.Query,
+                        string.Empty,
+                        StringComparison.OrdinalIgnoreCase
+                    );
+                }
+
+                if (!string.IsNullOrEmpty(subUri.UserInfo))
+                {
+                    sanitized = sanitized.Replace(
+                        subUri.UserInfo,
+                        "[redacted]",
+                        StringComparison.OrdinalIgnoreCase
+                    );
+                }
+            }
+        }
+
+        sanitized = HttpUrlPattern().Replace(sanitized, static m => GetSafeHost(m.Value));
+        const int maxErrorLength = 2_000;
+        return sanitized.Length > maxErrorLength ? sanitized[..maxErrorLength] : sanitized;
+    }
+
+    private static string FormatDeliveryExceptionMessage(Exception ex, string? subscriptionUrl)
+    {
+        for (Exception? cur = ex; cur is not null; cur = cur.InnerException)
+        {
+            if (
+                cur.Message.Contains("blocked by SSRF policy", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                return "URL blocked: private/internal addresses are not allowed.";
+            }
+        }
+
+        return SanitizeErrorText(ex.Message, subscriptionUrl);
+    }
+
+    [GeneratedRegex(@"https?://[^\s'""<>]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HttpUrlPattern();
 
     /// <summary>
     /// Hostnames that map to cloud metadata services.

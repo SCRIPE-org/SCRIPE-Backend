@@ -2,29 +2,40 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AstraFlow.Assertions;
 using AstraFlow.Security;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Features.Webhooks;
+using Core.Application.Idempotency;
+using Core.Application.RowLevelSecurity;
 using Core.Application.Security;
 using Core.Application.Settings;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Outbox;
+using Core.Infrastructure.RowLevelSecurity;
 using Core.Infrastructure.Security;
 using Core.Infrastructure.Services;
+using Identity.Application.Commands.User;
+using Identity.Application.DTOs.Auth;
 using Integrations.Infrastructure;
 using Integrations.Infrastructure.Persistence;
+using Integrations.Infrastructure.Persistence.Repositories;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using TestCommon.Authorization;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace Core.Application.Tests.Services;
@@ -509,6 +520,754 @@ public sealed class WebhookDeliveryAndRedactionTests
         tracker.IsDue(id3, start.AddSeconds(2)).Should().BeFalse();
     }
 
+    [Fact]
+    public async Task DispatchAsyncUnderEnforcedSqliteRlsPersistsCrossTenantAndPreAuthAndIsolatesFailures()
+    {
+        var parentTenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var childTenantId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+
+        var hierarchy = Substitute.For<ITenantHierarchyService>();
+        hierarchy
+            .IsDescendantOrSameAsync(parentTenantId, childTenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var parentSubId = Guid.NewGuid();
+        var allTenantsSubId = Guid.NewGuid();
+        var platformSubId = Guid.NewGuid();
+
+        var seedUser = FakeCurrentUser.SystemProtectedUser();
+        await using (
+            var seedDb = CreateSqliteRlsDbContext(connection, seedUser, RlsEnforcementMode.Off)
+        )
+        {
+            await seedDb.Database.EnsureCreatedAsync();
+            seedDb.WebhookSubscriptions.AddRange(
+                new WebhookSubscription
+                {
+                    Id = parentSubId,
+                    TenantId = parentTenantId,
+                    Scope = WebhookScope.TenantWithChildren,
+                    Url = "https://1.1.1.1/parent-hook",
+                    Secret = new string('a', 64),
+                    Events = ["order.created"],
+                    IsActive = true,
+                    MaxRetries = 3,
+                },
+                new WebhookSubscription
+                {
+                    Id = allTenantsSubId,
+                    TenantId = null,
+                    Scope = WebhookScope.AllTenants,
+                    Url = "https://1.1.1.1/global-hook",
+                    Secret = new string('b', 64),
+                    Events = ["order.created", "account.registered"],
+                    IsActive = true,
+                    MaxRetries = 3,
+                },
+                new WebhookSubscription
+                {
+                    Id = platformSubId,
+                    TenantId = null,
+                    Scope = WebhookScope.PlatformOnly,
+                    Url = "https://1.1.1.1/platform-hook",
+                    Secret = new string('c', 64),
+                    Events = ["account.registered"],
+                    IsActive = true,
+                    MaxRetries = 3,
+                }
+            );
+            await seedDb.SaveChangesAsync();
+        }
+
+        // 1. Authenticated child tenant command writes Hybrid DeliveryLogs for Parent (TenantWithChildren) and Platform (AllTenants) subs under Enforce.
+        var tenantCaller = FakeCurrentUser.Authenticated().ForTenant(childTenantId);
+        using (var sp = BuildSqliteRlsServiceProvider(connection, tenantCaller, hierarchy))
+        {
+            var service = new WebhookService(
+                sp.GetRequiredService<IServiceScopeFactory>(),
+                Substitute.For<IWebhookDeliveryEngine>(),
+                Substitute.For<IHostEnvironment>(),
+                NullLogger<WebhookService>.Instance,
+                MsOptions.Create(
+                    new WebhookDispatchOptions { DeferCommandDeliveryToBackground = true }
+                )
+            );
+
+            await service.DispatchAsync(
+                "order.created",
+                new { orderId = "ord_1" },
+                childTenantId,
+                CancellationToken.None
+            );
+        }
+
+        RlsElevationScope.AmbientReason.Should().Be(RlsElevationReason.None);
+
+        // 2. Unauthenticated pre-auth dispatch (tenantId == null) writes PlatformOnly + AllTenants DeliveryLogs under Enforce.
+        var anonCaller = FakeCurrentUser.Anonymous();
+        using (var sp = BuildSqliteRlsServiceProvider(connection, anonCaller, hierarchy))
+        {
+            var service = new WebhookService(
+                sp.GetRequiredService<IServiceScopeFactory>(),
+                Substitute.For<IWebhookDeliveryEngine>(),
+                Substitute.For<IHostEnvironment>(),
+                NullLogger<WebhookService>.Instance,
+                MsOptions.Create(
+                    new WebhookDispatchOptions { DeferCommandDeliveryToBackground = true }
+                )
+            );
+
+            await service.DispatchAsync(
+                "account.registered",
+                new { accountId = "acc_1" },
+                tenantId: null,
+                CancellationToken.None
+            );
+        }
+
+        RlsElevationScope.AmbientReason.Should().Be(RlsElevationReason.None);
+
+        await using (
+            var verifyDb = CreateSqliteRlsDbContext(connection, seedUser, RlsEnforcementMode.Off)
+        )
+        {
+            var logs = await verifyDb
+                .WebhookDeliveryLogs.IgnoreQueryFilters()
+                .OrderBy(l => l.CreatedAt)
+                .ToListAsync();
+            logs.Should().HaveCount(4);
+            logs.Any(l => l.SubscriptionId == parentSubId && l.TenantId == parentTenantId && l.EventTenantId == childTenantId)
+                .Should()
+                .BeTrue();
+            logs.Any(l => l.SubscriptionId == allTenantsSubId && l.TenantId == null && l.EventTenantId == childTenantId)
+                .Should()
+                .BeTrue();
+            logs.Any(l => l.SubscriptionId == allTenantsSubId && l.TenantId == null && l.EventTenantId == null)
+                .Should()
+                .BeTrue();
+            logs.Any(l => l.SubscriptionId == platformSubId && l.TenantId == null && l.EventTenantId == null)
+                .Should()
+                .BeTrue();
+        }
+
+        // 3. Per-subscriber failure isolation: failing UoW on subscriber 1 must never poison subscriber 2 or increment failing sub stats.
+        var failingSub = new WebhookSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            Scope = WebhookScope.TenantOnly,
+            Url = "https://1.1.1.1/sub1",
+            Events = ["user.created"],
+            MaxRetries = 2,
+            IsActive = true,
+        };
+        var healthySub = new WebhookSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            Scope = WebhookScope.TenantOnly,
+            Url = "https://1.1.1.1/sub2",
+            Events = ["user.created"],
+            MaxRetries = 2,
+            IsActive = true,
+        };
+
+        var scopeNum = 0;
+        var failingRepo = Substitute.For<IWebhookRepository>();
+        failingRepo
+            .GetActiveByEventAsync("user.created", Arg.Any<CancellationToken>())
+            .Returns([failingSub, healthySub]);
+        var healthyRepo = Substitute.For<IWebhookRepository>();
+        var failingUow = Substitute.For<IWebhookUnitOfWork>();
+        failingUow
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns<Task<int>>(_ => throw new InvalidOperationException("Simulated DB write failure."));
+        var healthyUow = Substitute.For<IWebhookUnitOfWork>();
+
+        var scopeFactory = Substitute.For<IServiceScopeFactory>();
+        scopeFactory
+            .CreateScope()
+            .Returns(_ =>
+            {
+                var call = Interlocked.Increment(ref scopeNum);
+                // Scope 1: initial GetActiveByEventAsync; Scope 2: failingSub; Scope 3: healthySub
+                var repoForScope = call == 2 ? failingRepo : healthyRepo;
+                if (call == 1)
+                {
+                    repoForScope = failingRepo;
+                }
+
+                var uowForScope = call == 2 ? failingUow : healthyUow;
+                var sc = Substitute.For<IServiceScope>();
+                var p = Substitute.For<IServiceProvider>();
+                p.GetService(typeof(IWebhookRepository)).Returns(repoForScope);
+                p.GetService(typeof(IWebhookUnitOfWork)).Returns(uowForScope);
+                p.GetService(typeof(IRlsElevationScope)).Returns(new RlsElevationScope());
+                sc.ServiceProvider.Returns(p);
+                return sc;
+            });
+
+        var isolatedService = new WebhookService(
+            scopeFactory,
+            Substitute.For<IWebhookDeliveryEngine>(),
+            Substitute.For<IHostEnvironment>(),
+            new RecordingLogger<WebhookService>(),
+            MsOptions.Create(
+                new WebhookDispatchOptions { DeferCommandDeliveryToBackground = true }
+            )
+        );
+
+        await isolatedService.DispatchAsync(
+            "user.created",
+            new { id = "u_99" },
+            TenantId,
+            CancellationToken.None
+        );
+
+        await failingRepo
+            .DidNotReceiveWithAnyArgs()
+            .IncrementStatsAtomicAsync(default, default, default, default, default);
+        await healthyRepo
+            .Received(1)
+            .AddDeliveryLogAsync(
+                Arg.Is<WebhookDeliveryLog>(l => l.SubscriptionId == healthySub.Id),
+                Arg.Any<CancellationToken>()
+            );
+        await healthyUow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await healthyRepo
+            .Received(1)
+            .IncrementStatsAtomicAsync(
+                healthySub.Id,
+                incrementTotal: true,
+                incrementSuccess: false,
+                incrementFailed: false,
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Fact]
+    public async Task WebhookServiceSyncFallbackPreservesRetryAfterAndDeadLettersPermanentFailures()
+    {
+        var protector = CreateProtector(MasterKey);
+        var validSecret = protector.Protect(
+            Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32)),
+            TenantId
+        );
+
+        var throttledSub = new WebhookSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            Scope = WebhookScope.TenantOnly,
+            Url = "https://1.1.1.1/rate-limited",
+            Secret = validSecret,
+            Events = ["invoice.paid"],
+            MaxRetries = 3,
+            IsActive = true,
+        };
+        var clientErrSub = new WebhookSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            Scope = WebhookScope.TenantOnly,
+            Url = "https://1.1.1.1/bad-request",
+            Secret = validSecret,
+            Events = ["invoice.paid"],
+            MaxRetries = 3,
+            IsActive = true,
+        };
+        var blockedSub = new WebhookSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            Scope = WebhookScope.TenantOnly,
+            Url = "https://127.0.0.1/internal",
+            Secret = validSecret,
+            Events = ["invoice.paid"],
+            MaxRetries = 3,
+            IsActive = true,
+        };
+
+        var httpFactory = Substitute.For<IHttpClientFactory>();
+        httpFactory
+            .CreateClient("WebhookDelivery")
+            .Returns(ci => new HttpClient(
+                new RecordingHttpHandler(req =>
+                {
+                    if (req.RequestUri?.AbsolutePath.Contains("rate-limited") == true)
+                    {
+                        var r = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+                        r.Headers.RetryAfter =
+                            new System.Net.Http.Headers.RetryConditionHeaderValue(
+                                TimeSpan.FromSeconds(120)
+                            );
+                        return r;
+                    }
+
+                    return new HttpResponseMessage(HttpStatusCode.BadRequest)
+                    {
+                        Content = new StringContent("bad payload", Encoding.UTF8, "text/plain"),
+                    };
+                }),
+                disposeHandler: false
+            ));
+
+        var engine = new WebhookDeliveryEngine(
+            httpFactory,
+            NullLogger<WebhookDeliveryEngine>.Instance,
+            MsOptions.Create(new BrandingSettings()),
+            protector
+        );
+
+        var logs = new List<WebhookDeliveryLog>();
+        var repo = Substitute.For<IWebhookRepository>();
+        repo.GetActiveByEventAsync("invoice.paid", Arg.Any<CancellationToken>())
+            .Returns([throttledSub, clientErrSub, blockedSub]);
+        repo.AddDeliveryLogAsync(Arg.Any<WebhookDeliveryLog>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                logs.Add(ci.Arg<WebhookDeliveryLog>());
+                return Task.CompletedTask;
+            });
+
+        var uow = Substitute.For<IWebhookUnitOfWork>();
+        using var sp = new ServiceCollection()
+            .AddScoped(_ => repo)
+            .AddScoped<IWebhookUnitOfWork>(_ => uow)
+            .AddSingleton<IRlsElevationScope, RlsElevationScope>()
+            .BuildServiceProvider();
+
+        var service = new WebhookService(
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            engine,
+            Substitute.For<IHostEnvironment>(),
+            NullLogger<WebhookService>.Instance,
+            MsOptions.Create(
+                new WebhookDispatchOptions { DeferCommandDeliveryToBackground = false }
+            )
+        );
+
+        var beforeUtc = DateTime.UtcNow;
+        await service.DispatchAsync(
+            "invoice.paid",
+            new { invoiceId = "inv_1" },
+            TenantId,
+            CancellationToken.None
+        );
+
+        logs.Should().HaveCount(3);
+        var throttledLog = logs.Single(l => l.SubscriptionId == throttledSub.Id);
+        throttledLog.Status.Should().Be(DeliveryStatus.Retrying);
+        throttledLog.NextRetryAt.Should().NotBeNull();
+        throttledLog.NextRetryAt!.Value.Should().BeAfter(beforeUtc.AddSeconds(100));
+
+        var badRequestLog = logs.Single(l => l.SubscriptionId == clientErrSub.Id);
+        badRequestLog.Status.Should().Be(DeliveryStatus.DeadLettered);
+        badRequestLog.NextRetryAt.Should().BeNull();
+
+        var ssrfBlockedLog = logs.Single(l => l.SubscriptionId == blockedSub.Id);
+        ssrfBlockedLog.Status.Should().Be(DeliveryStatus.DeadLettered);
+        ssrfBlockedLog.NextRetryAt.Should().BeNull();
+
+        await repo
+            .Received(1)
+            .IncrementStatsAtomicAsync(clientErrSub.Id, true, false, true, Arg.Any<CancellationToken>());
+        await repo
+            .Received(1)
+            .IncrementStatsAtomicAsync(blockedSub.Id, true, false, true, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task DispatchBehaviorBlocksTwoFactorSnakeCaseJsonElementAndSecretScalarResultsWhileKeepingMappingFields()
+    {
+        var webhookService = Substitute.For<IWebhookService>();
+        var capturedPayloads = new List<object>();
+        webhookService
+            .DispatchAsync(
+                Arg.Any<string>(),
+                Arg.Any<object>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+            {
+                capturedPayloads.Add(ci.ArgAt<object>(1));
+                return Task.CompletedTask;
+            });
+
+        using var sp = new ServiceCollection().AddSingleton(webhookService).BuildServiceProvider();
+        var currentUser = FakeCurrentUser.Authenticated().WithId(Guid.NewGuid()).ForTenant(TenantId);
+
+        // 1. Live ChangeUserPasswordCommand: TwoFactorCode, CurrentPassword, NewPassword, StepUpToken, EnforceStrictStepUp all scrubbed.
+        var pwdCommand = new ChangeUserPasswordCommand(
+            UserId: "usr_42",
+            CurrentPassword: "OldPassword!123",
+            NewPassword: "NewPassword!456",
+            TwoFactorCode: "991827",
+            RefreshToken: "rt_secret_refresh",
+            DeviceInfo: "Chrome/Win11",
+            IpAddress: "198.51.100.10"
+        )
+        {
+            StepUpToken = "sudo_step_secret",
+        };
+        var pwdBehavior = new WebhookDispatchBehavior<
+            ChangeUserPasswordCommand,
+            Result<TokenResponse>
+        >(
+            sp,
+            currentUser,
+            Substitute.For<IIdEncryptionService>(),
+            NullLogger<WebhookDispatchBehavior<ChangeUserPasswordCommand, Result<TokenResponse>>>.Instance
+        );
+        await pwdBehavior.Handle(
+            pwdCommand,
+            () =>
+                Task.FromResult(
+                    Result.Success(
+                        new TokenResponse("jwt_access", "rt_new", DateTime.UtcNow.AddHours(1))
+                    )
+                ),
+            CancellationToken.None
+        );
+
+        var pwdJson = JsonSerializer.Serialize(capturedPayloads[0]);
+        pwdJson.Should().Contain("usr_42");
+        pwdJson.Should().Contain("Chrome/Win11");
+        pwdJson.Should().NotContain("991827");
+        pwdJson.Should().NotContain("OldPassword!123");
+        pwdJson.Should().NotContain("NewPassword!456");
+        pwdJson.Should().NotContain("rt_secret_refresh");
+        pwdJson.Should().NotContain("sudo_step_secret");
+        pwdJson.Should().NotContain("enforceStrictStepUp");
+        pwdJson.Should().NotContain("jwt_access");
+
+        // 2. JsonElement, JsonObject, IEnumerable<KeyValuePair>, snake/kebab keys, whole-token Pin, IContainsSecretsInResponse scalar, and leaf values.
+        using var jsonDoc = JsonDocument.Parse(
+            """
+            {
+              "api_key": "secret_json_api",
+              "nested": { "private_key": "secret_priv", "region": "eu-west-1" },
+              "items": [ { "bearerNote": "Bearer eyJ_hidden_jwt", "label": "safe-item" } ]
+            }
+            """
+        );
+        var jsonNode = JsonNode.Parse(
+            """{"signing_key":"wh_node_secret","webhook_mode":"strict"}"""
+        );
+        var complexCommand = new RichSanitizationCommand(
+            ClaimMappingJson: "{\"email\":\"mail\"}",
+            ShippingAddress: "100 Stadium Way",
+            Grouping: "SeniorSquad",
+            PinCode: "4321",
+            UserCustomFieldValues: new Dictionary<string, object?>
+            {
+                ["api_key"] = "raw_dict_api_secret",
+                ["x-api-key"] = "raw_header_api_secret",
+                ["two_factor_code"] = "654321",
+                ["connection_string"] = "Server=prod;Password=supersecret;",
+                ["allowedNote"] = "sc_live_embedded_key_value",
+                ["safeLabel"] = "Coach Portal",
+                ["rawElement"] = jsonDoc.RootElement.Clone(),
+                ["rawNode"] = jsonNode,
+            },
+            KeyValuePairs:
+            [
+                new KeyValuePair<string, object?>("recovery_code", "rec_hidden_01"),
+                new KeyValuePair<string, object?>("tier", "enterprise"),
+            ]
+        );
+
+        var complexBehavior = new WebhookDispatchBehavior<
+            RichSanitizationCommand,
+            Result<string>
+        >(
+            sp,
+            currentUser,
+            Substitute.For<IIdEncryptionService>(),
+            NullLogger<WebhookDispatchBehavior<RichSanitizationCommand, Result<string>>>.Instance
+        );
+        await complexBehavior.Handle(
+            complexCommand,
+            () => Task.FromResult(Result.Success("sc_live_scalar_secret_do_not_emit")),
+            CancellationToken.None
+        );
+
+        var payload2 = (Dictionary<string, object?>)capturedPayloads[1];
+        payload2.ContainsKey("resultId").Should().BeFalse();
+        payload2.ContainsKey("restrictableResource").Should().BeFalse();
+        var json2 = JsonSerializer.Serialize(payload2);
+        json2.Should().Contain("claimMappingJson");
+        json2.Should().Contain("shippingAddress");
+        json2.Should().Contain("SeniorSquad");
+        json2.Should().Contain("Coach Portal");
+        json2.Should().Contain("eu-west-1");
+        json2.Should().Contain("safe-item");
+        json2.Should().Contain("strict");
+        json2.Should().Contain("enterprise");
+        json2.Should().NotContain("4321");
+        json2.Should().NotContain("secret_json_api");
+        json2.Should().NotContain("secret_priv");
+        json2.Should().NotContain("eyJ_hidden_jwt");
+        json2.Should().NotContain("wh_node_secret");
+        json2.Should().NotContain("raw_dict_api_secret");
+        json2.Should().NotContain("raw_header_api_secret");
+        json2.Should().NotContain("654321");
+        json2.Should().NotContain("supersecret");
+        json2.Should().NotContain("sc_live_embedded_key_value");
+        json2.Should().NotContain("rec_hidden_01");
+        json2.Should().NotContain("sc_live_scalar_secret_do_not_emit");
+    }
+
+    [Fact]
+    public void SecretProtectorWithNullKeyMaterialEncryptsWithActiveDataProtectionKeyAheadOfPreviousKeys()
+    {
+        const string activeDpKey = "active-dp-key-must-be-at-least-32-characters-long!";
+        const string retiredWhKey = "retired-wh-key-must-be-at-least-32-characters-long!";
+
+        var env = Substitute.For<IHostEnvironment>();
+        env.EnvironmentName.Returns(Environments.Production);
+
+        var protectorConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["DataProtection:EncryptionKey"] = activeDpKey,
+                    ["Webhooks:PreviousSecretEncryptionKeys"] = retiredWhKey,
+                }
+            )
+            .Build();
+        var protector = new AesGcmWebhookSecretProtector(
+            protectorConfig,
+            env,
+            keyMaterial: null
+        );
+
+        var activeOnlyConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?> { ["DataProtection:EncryptionKey"] = activeDpKey }
+            )
+            .Build();
+        var activeOnlyProtector = new AesGcmWebhookSecretProtector(
+            activeOnlyConfig,
+            env,
+            keyMaterial: null
+        );
+
+        var retiredProtector = CreateProtector(retiredWhKey);
+
+        var freshSecret = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+        var protectedWithActive = protector.Protect(freshSecret, TenantId);
+
+        // New ciphertexts must decrypt using active DataProtection:EncryptionKey alone (retired key is NOT primary).
+        activeOnlyProtector.Unprotect(protectedWithActive, TenantId).Should().Be(freshSecret);
+        retiredProtector.TryUnprotect(protectedWithActive, TenantId, out _).Should().BeFalse();
+
+        // Historical ciphertexts encrypted under PreviousSecretEncryptionKeys still decrypt during rotation grace.
+        var oldSecret = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+        var legacyCiphertext = retiredProtector.Protect(oldSecret, TenantId);
+        protector.Unprotect(legacyCiphertext, TenantId).Should().Be(oldSecret);
+    }
+
+    [Fact]
+    public async Task DeliverAsyncPropagatesExternalCancelScrubsUrlsWalksInnerSsrfAndRejectsNonHexWithoutProtector()
+    {
+        var protector = CreateProtector(MasterKey);
+        var validHex = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+        var encrypted = protector.Protect(validHex, TenantId);
+
+        var validSub = new WebhookSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            Url = "https://1.1.1.1/hook?token=secret_query_leak",
+            Secret = encrypted,
+        };
+
+        // 1. External caller cancellation propagates OperationCanceledException cleanly.
+        var cts = new CancellationTokenSource();
+        var cancelFactory = Substitute.For<IHttpClientFactory>();
+        cancelFactory
+            .CreateClient("WebhookDelivery")
+            .Returns(_ => new HttpClient(
+                new RecordingHttpHandler(_ =>
+                {
+                    cts.Cancel();
+                    throw new OperationCanceledException(cts.Token);
+                }),
+                disposeHandler: false
+            ));
+        var cancelEngine = new WebhookDeliveryEngine(
+            cancelFactory,
+            NullLogger<WebhookDeliveryEngine>.Instance,
+            MsOptions.Create(new BrandingSettings()),
+            protector
+        );
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            cancelEngine.DeliverAsync(
+                validSub,
+                "user.created",
+                "{}",
+                Guid.NewGuid(),
+                1,
+                TenantId,
+                cts.Token
+            )
+        );
+
+        // 2. Wrapped InnerException SSRF normalizes cleanly.
+        var innerSsrfFactory = Substitute.For<IHttpClientFactory>();
+        innerSsrfFactory
+            .CreateClient("WebhookDelivery")
+            .Returns(_ => new HttpClient(
+                new RecordingHttpHandler(_ =>
+                    throw new InvalidOperationException(
+                        "Outer socket failure",
+                        new HttpRequestException("blocked by SSRF policy on target IP")
+                    )
+                ),
+                disposeHandler: false
+            ));
+        var innerSsrfEngine = new WebhookDeliveryEngine(
+            innerSsrfFactory,
+            NullLogger<WebhookDeliveryEngine>.Instance,
+            MsOptions.Create(new BrandingSettings()),
+            protector
+        );
+        var ssrfResult = await innerSsrfEngine.DeliverAsync(
+            validSub,
+            "user.created",
+            "{}",
+            Guid.NewGuid(),
+            1,
+            TenantId,
+            CancellationToken.None
+        );
+        ssrfResult.ErrorMessage.Should().Be("URL blocked: private/internal addresses are not allowed.");
+
+        // 3. Transport exception strips query/userinfo secrets from ErrorMessage and caps length <= 2000.
+        var noisyUrlFactory = Substitute.For<IHttpClientFactory>();
+        noisyUrlFactory
+            .CreateClient("WebhookDelivery")
+            .Returns(_ => new HttpClient(
+                new RecordingHttpHandler(_ =>
+                    throw new HttpRequestException(
+                        $"Connection reset to https://user:pw@1.1.1.1/hook?token=secret_query_leak ({new string('z', 3000)})"
+                    )
+                ),
+                disposeHandler: false
+            ));
+        var noisyEngine = new WebhookDeliveryEngine(
+            noisyUrlFactory,
+            NullLogger<WebhookDeliveryEngine>.Instance,
+            MsOptions.Create(new BrandingSettings()),
+            protector
+        );
+        var noisyResult = await noisyEngine.DeliverAsync(
+            validSub,
+            "user.created",
+            "{}",
+            Guid.NewGuid(),
+            1,
+            TenantId,
+            CancellationToken.None
+        );
+        var errorText = noisyResult.ErrorMessage ?? string.Empty;
+        errorText.Should().NotBeEmpty();
+        errorText.Should().NotContain("secret_query_leak");
+        errorText.Should().NotContain("user:pw");
+        errorText.Length.Should().BeLessThanOrEqualTo(2_000);
+
+        // 4. Null secret protector rejects non-64-hex arbitrary secrets fail-closed.
+        var noProtectorEngine = new WebhookDeliveryEngine(
+            noisyUrlFactory,
+            NullLogger<WebhookDeliveryEngine>.Instance,
+            MsOptions.Create(new BrandingSettings()),
+            secretProtector: null
+        );
+        var nonHexSub = new WebhookSubscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            Url = "https://1.1.1.1/hook",
+            Secret = "plain-non-hex-secret",
+        };
+        var rejected = await noProtectorEngine.DeliverAsync(
+            nonHexSub,
+            "user.created",
+            "{}",
+            Guid.NewGuid(),
+            1,
+            TenantId,
+            CancellationToken.None
+        );
+        rejected.IsSuccess.Should().BeFalse();
+        rejected.ErrorMessage.Should().Contain("custody");
+    }
+
+    private static SqliteWebhookRlsDbContext CreateSqliteRlsDbContext(
+        SqliteConnection connection,
+        ICurrentUser currentUser,
+        RlsEnforcementMode mode
+    )
+    {
+        var rlsElevation = new RlsElevationScope();
+        var accessor = new RlsSessionContextAccessor(currentUser, rlsElevation);
+        var interceptor = new TenantWriteGuardInterceptor(
+            accessor,
+            MsOptions.Create(new RowLevelSecurityOptions { Enabled = true, EnforcementMode = mode }),
+            NullLogger<TenantWriteGuardInterceptor>.Instance
+        );
+        var efOptions = new DbContextOptionsBuilder<SqliteWebhookRlsDbContext>()
+            .UseSqlite(connection)
+            .AddInterceptors(interceptor)
+            .Options;
+
+        return new SqliteWebhookRlsDbContext(efOptions, new DatabaseOptions(), currentUser);
+    }
+
+    private static ServiceProvider BuildSqliteRlsServiceProvider(
+        SqliteConnection connection,
+        ICurrentUser currentUser,
+        ITenantHierarchyService hierarchy
+    )
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(currentUser);
+        services.AddSingleton(hierarchy);
+        services.AddSingleton<IRlsElevationScope, RlsElevationScope>();
+        services.AddScoped<IntegrationsDbContext>(_ =>
+            CreateSqliteRlsDbContext(connection, currentUser, RlsEnforcementMode.Enforce)
+        );
+        services.AddScoped<IWebhookRepository, WebhookRepository>();
+        services.AddScoped<IntegrationsUnitOfWork>();
+        services.AddScoped<IWebhookUnitOfWork>(sp =>
+            sp.GetRequiredService<IntegrationsUnitOfWork>()
+        );
+        return services.BuildServiceProvider();
+    }
+
+    private sealed class SqliteWebhookRlsDbContext(
+        DbContextOptions<SqliteWebhookRlsDbContext> options,
+        DatabaseOptions databaseOptions,
+        ICurrentUser? currentUser = null
+    ) : IntegrationsDbContext(options, databaseOptions, currentUser)
+    {
+        protected override string? Schema => null;
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+            foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+            {
+                entityType.SetSchema(null);
+            }
+        }
+    }
+
     private static AesGcmWebhookSecretProtector CreateProtector(string key)
     {
         var config = new ConfigurationBuilder()
@@ -532,6 +1291,19 @@ public sealed class WebhookDeliveryAndRedactionTests
     ) : IWebhookEmitter
     {
         public string WebhookEventType => "integration.updated";
+    }
+
+    public sealed record RichSanitizationCommand(
+        string ClaimMappingJson,
+        string ShippingAddress,
+        string Grouping,
+        string PinCode,
+        Dictionary<string, object?> UserCustomFieldValues,
+        List<KeyValuePair<string, object?>> KeyValuePairs
+    ) : IWebhookEmitter, IContainsSecretsInResponse
+    {
+        public string WebhookEventType => "settings.updated";
+        public string RestrictableResource { get; init; } = "WebhookSettings";
     }
 
     public sealed record CreatedDtoWithSecret(string Id, [property: AstraSensitive] string Secret);
