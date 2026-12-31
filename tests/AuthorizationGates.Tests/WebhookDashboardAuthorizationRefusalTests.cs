@@ -94,4 +94,35 @@ public sealed class WebhookDashboardAuthorizationRefusalTests
             .DidNotReceive()
             .GetAllByTenantAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(GetRecentWebhookDeliveriesQueryHandler),
+        "Refuses cross-endpoint recent webhook deliveries for tenantless non-system callers"
+    )]
+    public async Task GetRecentDeliveries_WhenCallerIsTenantlessNonSystem_ShouldRefuseForbidden()
+    {
+        var repo = Substitute.For<IWebhookRepository>();
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        var tenantless = FakeCurrentUser.Authenticated().WithPermissions("webhooks.view");
+        var handler = new GetRecentWebhookDeliveriesQueryHandler(repo, idEncryption, tenantless);
+
+        var result = await handler.Handle(
+            new GetRecentWebhookDeliveriesQuery(Status: "all", Limit: 20),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Type.Should().Be(ErrorType.Forbidden);
+        result.Error.Code.Should().Be("Webhook.Unauthorized");
+        await repo
+            .DidNotReceive()
+            .GetRecentDeliveriesAsync(
+                Arg.Any<Guid?>(),
+                Arg.Any<string>(),
+                Arg.Any<int>(),
+                Arg.Any<Core.Domain.Enums.WebhookEnvironment?>(),
+                Arg.Any<CancellationToken>()
+            );
+    }
 }
