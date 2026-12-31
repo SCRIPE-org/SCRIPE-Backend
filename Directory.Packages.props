@@ -100,7 +100,7 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
     <PackageVersion Include="Oracle.EntityFrameworkCore" Version="10.23.26301" />
     <PackageVersion Include="Otp.NET" Version="1.4.1" />
-    <PackageVersion Include="QRCoder" Version="1.8.0" />
+    <PackageVersion Include="QRCoder" Version="1.10.0" />
     <PackageVersion Include="Quartz" Version="4.1.0" />
     <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.1.0" />
     <PackageVersion Include="QuestPDF" Version="2026.8.0" />
