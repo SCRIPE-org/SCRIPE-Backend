@@ -32,6 +32,17 @@ public static partial class RateLimitingConfiguration
             ?? new RateLimitingSettings();
 
         services.TryAddSingleton(TimeProvider.System);
+        services.Configure<Integrations.Application.Abstractions.ApiKeyRuntimeOptions>(
+            configuration.GetSection(Integrations.Application.Abstractions.ApiKeyRuntimeOptions.SectionName)
+        );
+        services.TryAddSingleton<Integrations.Application.Abstractions.IApiKeyHostEnvironmentResolver>(
+            sp => new ApiKeyHostEnvironmentResolver(
+                sp.GetService<IHostEnvironment>(),
+                sp.GetService<
+                    Microsoft.Extensions.Options.IOptions<Integrations.Application.Abstractions.ApiKeyRuntimeOptions>
+                >()
+            )
+        );
         services.TryAddSingleton<IApiKeyCounterStore>(sp =>
         {
             var timeProvider = sp.GetService<TimeProvider>() ?? TimeProvider.System;

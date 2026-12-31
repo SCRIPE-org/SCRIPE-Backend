@@ -1,4 +1,5 @@
 using FluentValidation;
+using Integrations.Domain.Services;
 
 namespace Integrations.Application.Commands;
 
@@ -23,5 +24,29 @@ public sealed class CreateApiKeyCommandValidator : AbstractValidator<CreateApiKe
             .MaximumLength(200)
             .Must(ApiKeyAddressList.IsValid)
             .WithMessage(ApiKeyAddressList.InvalidMessage);
+        RuleFor(v => v.Environment)
+            .IsInEnum()
+            .WithMessage("Environment must be Production, Staging, or Development.");
+        RuleFor(v => v.UseCase)
+            .MaximumLength(50)
+            .Must(v => ApiKeyMetadataAllowlist.IsValidUseCase(ApiKeyMetadataAllowlist.NormalizeOptional(v)))
+            .WithMessage("Unsupported API key use case.")
+            .When(v => v.UseCase != null);
+        RuleFor(v => v.IconKey)
+            .MaximumLength(50)
+            .Must(v => ApiKeyMetadataAllowlist.IsValidIconKey(ApiKeyMetadataAllowlist.NormalizeOptional(v)))
+            .WithMessage("Unsupported API key icon key.")
+            .When(v => v.IconKey != null);
+        RuleFor(v => v.IconColor)
+            .MaximumLength(32)
+            .Must(v => ApiKeyMetadataAllowlist.IsValidIconColor(ApiKeyMetadataAllowlist.NormalizeOptional(v)))
+            .WithMessage("Unsupported API key icon color.")
+            .When(v => v.IconColor != null);
+        RuleFor(v => v.AllowedOrigins)
+            .Cascade(CascadeMode.Stop)
+            .MaximumLength(ApiKeyAllowedOrigins.MaxStoredLength)
+            .Must((cmd, origins) => ApiKeyAllowedOrigins.TryNormalize(origins, cmd.Environment, out _, out _))
+            .WithMessage(ApiKeyAllowedOrigins.InvalidMessage)
+            .When(v => v.AllowedOrigins != null);
     }
 }

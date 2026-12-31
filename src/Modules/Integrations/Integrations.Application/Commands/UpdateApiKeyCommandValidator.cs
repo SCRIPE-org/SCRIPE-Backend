@@ -1,4 +1,5 @@
 using FluentValidation;
+using Integrations.Domain.Services;
 
 namespace Integrations.Application.Commands;
 
@@ -24,6 +25,24 @@ public sealed class UpdateApiKeyCommandValidator : AbstractValidator<UpdateApiKe
             .MaximumLength(200)
             .Must(ApiKeyAddressList.IsValid)
             .WithMessage(ApiKeyAddressList.InvalidMessage);
+        RuleFor(v => v.UseCase)
+            .MaximumLength(50)
+            .Must(v => ApiKeyMetadataAllowlist.IsValidUseCase(ApiKeyMetadataAllowlist.NormalizeOptional(v)))
+            .WithMessage("Unsupported API key use case.")
+            .When(v => v.UseCase != null);
+        RuleFor(v => v.IconKey)
+            .MaximumLength(50)
+            .Must(v => ApiKeyMetadataAllowlist.IsValidIconKey(ApiKeyMetadataAllowlist.NormalizeOptional(v)))
+            .WithMessage("Unsupported API key icon key.")
+            .When(v => v.IconKey != null);
+        RuleFor(v => v.IconColor)
+            .MaximumLength(32)
+            .Must(v => ApiKeyMetadataAllowlist.IsValidIconColor(ApiKeyMetadataAllowlist.NormalizeOptional(v)))
+            .WithMessage("Unsupported API key icon color.")
+            .When(v => v.IconColor != null);
+        RuleFor(v => v.AllowedOrigins)
+            .MaximumLength(ApiKeyAllowedOrigins.MaxStoredLength)
+            .When(v => v.AllowedOrigins != null);
         RuleFor(v => v.ChangedByUserId).NotEmpty();
         RuleFor(v => v.ChangedByUserName).NotEmpty().MaximumLength(200);
     }

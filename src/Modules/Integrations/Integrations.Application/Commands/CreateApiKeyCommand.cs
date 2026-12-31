@@ -7,6 +7,7 @@ using Core.Application.Idempotency;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Domain.Entities;
+using Integrations.Domain.Services;
 
 namespace Integrations.Application.Commands;
 
@@ -21,7 +22,15 @@ public record CreateApiKeyCommand(
     string? Description = null,
     int? RateLimitPerMinute = null,
     int? MonthlyQuota = null,
-    string? IpWhitelist = null
+    string? IpWhitelist = null,
+    ApiKeyEnvironment Environment = ApiKeyEnvironment.Production,
+    string? UseCase = null,
+    string? IconKey = null,
+    string? IconColor = null,
+    string? AllowedOrigins = null,
+    string? OwnerUserId = null,
+    bool NotifyOnExpiry = true,
+    bool NotifyOnUnusualActivity = false
 ) : ICommand<CreateApiKeyResult>, IRequireFeature, IIdempotentCommand, IContainsSecretsInResponse
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -71,6 +80,8 @@ public sealed class CreateApiKeyCommandHandler
     private readonly IFeatureChecker _featureChecker;
     private readonly TenantCredentialUsage? _usage;
     private readonly IQuotaCounterService? _counters;
+    private readonly IUserReader? _userReader;
+    private readonly ICurrentUser? _currentUser;
 
     public CreateApiKeyCommandHandler(
         IRepository<ApiKey, Guid> repository,
@@ -78,7 +89,9 @@ public sealed class CreateApiKeyCommandHandler
         IIdEncryptionService idEncryption,
         IFeatureChecker featureChecker,
         TenantCredentialUsage? usage = null,
-        IQuotaCounterService? counters = null
+        IQuotaCounterService? counters = null,
+        IUserReader? userReader = null,
+        ICurrentUser? currentUser = null
     )
     {
         _repository = repository;
@@ -87,6 +100,8 @@ public sealed class CreateApiKeyCommandHandler
         _featureChecker = featureChecker;
         _usage = usage;
         _counters = counters;
+        _userReader = userReader;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<CreateApiKeyResult>> Handle(
@@ -117,6 +132,94 @@ public sealed class CreateApiKeyCommandHandler
             );
         }
 
+        if (!Enum.IsDefined(request.Environment))
+        {
+            return Result.Failure<CreateApiKeyResult>(
+                Error.Validation(
+                    "ApiKey.InvalidEnvironment",
+                    "Environment must be Production, Staging, or Development."
+                )
+            );
+        }
+
+        var useCase = ApiKeyMetadataAllowlist.NormalizeOptional(request.UseCase);
+        var iconKey = ApiKeyMetadataAllowlist.NormalizeOptional(request.IconKey);
+        var iconColor = ApiKeyMetadataAllowlist.NormalizeOptional(request.IconColor);
+
+        if (!ApiKeyMetadataAllowlist.IsValidUseCase(useCase))
+        {
+            return Result.Failure<CreateApiKeyResult>(
+                Error.Validation("ApiKey.InvalidUseCase", "Unsupported API key use case.")
+            );
+        }
+
+        if (!ApiKeyMetadataAllowlist.IsValidIconKey(iconKey))
+        {
+            return Result.Failure<CreateApiKeyResult>(
+                Error.Validation("ApiKey.InvalidIconKey", "Unsupported API key icon key.")
+            );
+        }
+
+        if (!ApiKeyMetadataAllowlist.IsValidIconColor(iconColor))
+        {
+            return Result.Failure<CreateApiKeyResult>(
+                Error.Validation("ApiKey.InvalidIconColor", "Unsupported API key icon color.")
+            );
+        }
+
+        if (
+            !ApiKeyAllowedOrigins.TryNormalize(
+                request.AllowedOrigins,
+                request.Environment,
+                out var normalizedOrigins,
+                out var originsError
+            )
+        )
+        {
+            return Result.Failure<CreateApiKeyResult>(
+                Error.Validation(
+                    "ApiKey.InvalidAllowedOrigins",
+                    originsError ?? ApiKeyAllowedOrigins.InvalidMessage
+                )
+            );
+        }
+
+        Guid? ownerUserId = null;
+        if (!string.IsNullOrWhiteSpace(request.OwnerUserId))
+        {
+            var decryptedOwner = _idEncryption.TryDecrypt(request.OwnerUserId.Trim());
+            if (decryptedOwner is null || decryptedOwner == Guid.Empty || _userReader is null)
+            {
+                return Result.Failure<CreateApiKeyResult>(
+                    Error.Validation(
+                        "ApiKey.InvalidOwner",
+                        "Owner must be an active member of the current tenant."
+                    )
+                );
+            }
+
+            var ownerCheck = await _userReader.GetByIdAsync(
+                request.TenantId,
+                decryptedOwner.Value,
+                ct
+            );
+            if (!ownerCheck.IsSuccess)
+            {
+                return Result.Failure<CreateApiKeyResult>(
+                    Error.Validation(
+                        "ApiKey.InvalidOwner",
+                        "Owner must be an active member of the current tenant."
+                    )
+                );
+            }
+
+            ownerUserId = decryptedOwner.Value;
+        }
+        else if (_currentUser?.Id is { } actorId && actorId != Guid.Empty)
+        {
+            ownerUserId = actorId;
+        }
+
         // 1. Generate secure random bytes
         var randomBytes = new byte[32];
         using (var rng = RandomNumberGenerator.Create())
@@ -131,8 +234,8 @@ public sealed class CreateApiKeyCommandHandler
             .Replace("=", "")
             .Substring(0, 32);
 
-        // Plain text: sc_live_[secret]
-        var plainTextKey = $"sc_live_{secretPart}";
+        // Plain text wire prefix matches persisted Environment (never overrides auth lookup).
+        var plainTextKey = $"{request.Environment.GetWirePrefix()}{secretPart}";
         var prefix = secretPart.Substring(0, 8);
 
         // 2. Hash the key securely using SHA256
@@ -154,6 +257,14 @@ public sealed class CreateApiKeyCommandHandler
             RateLimitPerMinute = request.RateLimitPerMinute,
             MonthlyQuota = request.MonthlyQuota,
             IpWhitelist = request.IpWhitelist,
+            Environment = request.Environment,
+            UseCase = useCase,
+            IconKey = iconKey,
+            IconColor = iconColor,
+            AllowedOrigins = normalizedOrigins,
+            OwnerUserId = ownerUserId,
+            NotifyOnExpiry = request.NotifyOnExpiry,
+            NotifyOnUnusualActivity = request.NotifyOnUnusualActivity,
         };
 
         await _repository.AddAsync(apiKey, ct);
