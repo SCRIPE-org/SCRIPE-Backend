@@ -237,6 +237,12 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("description");
 
+                    b.Property<int>("Environment")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("environment");
+
                     b.Property<string>("Events")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -246,6 +252,16 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.Property<long>("FailedDeliveries")
                         .HasColumnType("bigint")
                         .HasColumnName("failed_deliveries");
+
+                    b.Property<string>("IconColor")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("icon_color");
+
+                    b.Property<string>("IconKey")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("icon_key");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
@@ -280,10 +296,19 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("modified_by");
 
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
+
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_user_id");
 
                     b.Property<string>("PreviousSecret")
                         .HasMaxLength(128)
@@ -322,6 +347,11 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(2048)")
                         .HasColumnName("url");
 
+                    b.Property<string>("UseCase")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("use_case");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IsActive");
@@ -329,6 +359,8 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId");
 
                     b.HasIndex("IsActive", "TenantId");
+
+                    b.HasIndex("TenantId", "OwnerUserId");
 
                     b.ToTable("webhook_subscriptions", "integrations");
                 });

@@ -237,6 +237,12 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Description");
 
+                    b.Property<int>("Environment")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("Environment");
+
                     b.Property<string>("Events")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -246,6 +252,16 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     b.Property<long>("FailedDeliveries")
                         .HasColumnType("bigint")
                         .HasColumnName("FailedDeliveries");
+
+                    b.Property<string>("IconColor")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasColumnName("IconColor");
+
+                    b.Property<string>("IconKey")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("IconKey");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
@@ -280,10 +296,19 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("ModifiedBy");
 
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("Name");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
+
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("OwnerUserId");
 
                     b.Property<string>("PreviousSecret")
                         .HasMaxLength(128)
@@ -322,6 +347,11 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(2048)")
                         .HasColumnName("Url");
 
+                    b.Property<string>("UseCase")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("UseCase");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IsActive");
@@ -329,6 +359,8 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId");
 
                     b.HasIndex("IsActive", "TenantId");
+
+                    b.HasIndex("TenantId", "OwnerUserId");
 
                     b.ToTable("WebhookSubscriptions", "integrations");
                 });

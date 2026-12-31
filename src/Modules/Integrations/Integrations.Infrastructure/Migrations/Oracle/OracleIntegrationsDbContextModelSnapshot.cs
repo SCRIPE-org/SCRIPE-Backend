@@ -237,6 +237,12 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("DESCRIPTION");
 
+                    b.Property<int>("Environment")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(0)
+                        .HasColumnName("ENVIRONMENT");
+
                     b.Property<string>("Events")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -246,6 +252,16 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                     b.Property<long>("FailedDeliveries")
                         .HasColumnType("NUMBER(19)")
                         .HasColumnName("FAILED_DELIVERIES");
+
+                    b.Property<string>("IconColor")
+                        .HasMaxLength(32)
+                        .HasColumnType("VARCHAR2(32)")
+                        .HasColumnName("ICON_COLOR");
+
+                    b.Property<string>("IconKey")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("ICON_KEY");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
@@ -280,10 +296,19 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("MODIFIED_BY");
 
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("NAME");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
+
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OWNER_USER_ID");
 
                     b.Property<string>("PreviousSecret")
                         .HasMaxLength(128)
@@ -322,6 +347,11 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(2048)")
                         .HasColumnName("URL");
 
+                    b.Property<string>("UseCase")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("USE_CASE");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IsActive");
@@ -329,6 +359,8 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                     b.HasIndex("TenantId");
 
                     b.HasIndex("IsActive", "TenantId");
+
+                    b.HasIndex("TenantId", "OwnerUserId");
 
                     b.ToTable("WEBHOOK_SUBSCRIPTIONS", "INTEGRATIONS");
                 });

@@ -14,6 +14,14 @@ public class WebhookSubscriptionConfiguration : IEntityTypeConfiguration<Webhook
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Url).HasMaxLength(2048).IsRequired();
+        builder
+            .Property(x => x.Environment)
+            .HasDefaultValue(Core.Domain.Enums.WebhookEnvironment.Production)
+            .IsRequired();
+        builder.Property(x => x.Name).HasMaxLength(100);
+        builder.Property(x => x.UseCase).HasMaxLength(50);
+        builder.Property(x => x.IconKey).HasMaxLength(50);
+        builder.Property(x => x.IconColor).HasMaxLength(32);
         builder.Property(x => x.Description).HasMaxLength(500);
         builder.Property(x => x.Secret).HasMaxLength(128).IsRequired();
         builder.Property(x => x.PreviousSecret).HasMaxLength(128);
@@ -56,5 +64,6 @@ public class WebhookSubscriptionConfiguration : IEntityTypeConfiguration<Webhook
         builder.HasIndex(x => x.TenantId);
         builder.HasIndex(x => x.IsActive);
         builder.HasIndex(x => new { x.IsActive, x.TenantId });
+        builder.HasIndex(x => new { x.TenantId, x.OwnerUserId });
     }
 }

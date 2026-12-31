@@ -50,6 +50,43 @@ public class WebhookSubscription : AuditableEntity<Guid>
     public string Url { get; set; } = string.Empty;
 
     /// <summary>
+    /// Immutable execution environment bound at subscription creation time.
+    /// Defaults to <see cref="Core.Domain.Enums.WebhookEnvironment.Production"/> for legacy rows.
+    /// </summary>
+    public Core.Domain.Enums.WebhookEnvironment Environment { get; set; } =
+        Core.Domain.Enums.WebhookEnvironment.Production;
+
+    /// <summary>
+    /// Optional human-friendly display name for this webhook endpoint.
+    /// </summary>
+    [MaxLength(100)]
+    public string? Name { get; set; }
+
+    /// <summary>
+    /// Optional closed-allowlist use-case identifier for dashboard categorization.
+    /// </summary>
+    [MaxLength(50)]
+    public string? UseCase { get; set; }
+
+    /// <summary>
+    /// Optional closed-allowlist Lucide icon identifier (ASCII only, never SVG/HTML/URL).
+    /// </summary>
+    [MaxLength(50)]
+    public string? IconKey { get; set; }
+
+    /// <summary>
+    /// Optional closed-allowlist Nexus semantic color token (ASCII only, never raw hex/CSS).
+    /// </summary>
+    [MaxLength(32)]
+    public string? IconColor { get; set; }
+
+    /// <summary>
+    /// Optional operational steward user ID within the owning tenant.
+    /// Steward-only metadata — never grants runtime elevation during dispatch or retry.
+    /// </summary>
+    public Guid? OwnerUserId { get; set; }
+
+    /// <summary>
     /// Human-readable label for this subscription.
     /// </summary>
     [MaxLength(500)]

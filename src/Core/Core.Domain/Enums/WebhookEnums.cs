@@ -35,3 +35,52 @@ public enum DeliveryStatus
     /// <summary>All retries exhausted — permanently failed, awaiting manual replay or dismiss.</summary>
     DeadLettered = 3,
 }
+
+/// <summary>
+/// Execution environment bound to a <c>WebhookSubscription</c> at creation time.
+/// Persisted as an integer defaulting to <see cref="Production"/> for backward compatibility
+/// with existing subscriptions, and immutable after creation.
+/// </summary>
+public enum WebhookEnvironment
+{
+    /// <summary>Production host webhooks.</summary>
+    Production = 0,
+
+    /// <summary>Staging host webhooks.</summary>
+    Staging = 1,
+
+    /// <summary>Development host webhooks.</summary>
+    Development = 2,
+}
+
+/// <summary>
+/// Strict parsing helpers for <see cref="WebhookEnvironment"/>.
+/// Host matching always compares the persisted column against host runtime configuration,
+/// never deriving environment from URL, name, or description.
+/// </summary>
+public static class WebhookEnvironmentExtensions
+{
+    /// <summary>
+    /// Parses a named environment value strictly, rejecting numeric strings (such as <c>"0"</c>
+    /// or <c>"99"</c>) and undefined values so configuration and query filters always fail closed.
+    /// </summary>
+    public static bool TryParseStrict(string? raw, out WebhookEnvironment environment)
+    {
+        environment = default;
+        if (string.IsNullOrWhiteSpace(raw))
+            return false;
+
+        var trimmed = raw.Trim();
+        if (trimmed.All(c => char.IsAsciiDigit(c) || c == '-' || c == '+'))
+            return false;
+
+        if (!Enum.TryParse<WebhookEnvironment>(trimmed, ignoreCase: true, out var parsed))
+            return false;
+
+        if (!Enum.IsDefined(parsed))
+            return false;
+
+        environment = parsed;
+        return true;
+    }
+}
