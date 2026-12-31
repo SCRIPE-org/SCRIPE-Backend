@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using API.Security;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -114,25 +113,7 @@ public sealed partial class OidcServerController : ControllerBase
 
         if (!sessionValid)
         {
-            if (result is { Succeeded: true })
-            {
-                await HttpContext.SignOutAsync("OidcSession");
-            }
-
-            var returnUrl =
-                Request.PathBase
-                + Request.Path
-                + QueryString.Create(
-                    Request.HasFormContentType
-                        ? Request.Form.Select(x =>
-                            KeyValuePair.Create<string, string?>(x.Key, x.Value.ToString())
-                        )
-                        : Request.Query.Select(x =>
-                            KeyValuePair.Create<string, string?>(x.Key, x.Value.ToString())
-                        )
-                );
-
-            return Redirect($"/oidc/login?returnUrl={Uri.EscapeDataString(returnUrl)}");
+            return await RedirectToLoginForAuthorizeAsync(result);
         }
 
         // Step 2: User IS authenticated — look up the OAuth app
@@ -251,75 +232,20 @@ public sealed partial class OidcServerController : ControllerBase
         {
             if (needsConsentPrompt)
             {
-                // CSRF PROTECTION: Generate a secure consent_ticket
-                var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                var ticketData = $"{userId}|{clientId}|{request.Scope}|{timestamp}";
-                var consentTicket = _protector.Protect(ticketData);
-
-                var decoupleInteractive =
-                    _federationOptions?.Value is
-                    { Enabled: true, DecoupleIdpInteractiveFrontendUrl: true };
-                var frontendUrl =
-                    !decoupleInteractive
-                    && oauthApp.TenantId.HasValue
-                    && _tenantUrlResolver is not null
-                        ? (
-                            await _tenantUrlResolver.GetFrontendBaseUrlAsync(
-                                oauthApp.TenantId.Value,
-                                ct
-                            )
-                        ).TrimEnd('/')
-                        : OidcInteractiveUrlResolver.ResolveInteractiveFrontendBaseUrl(
-                            _configuration,
-                            _tenantUrlResolver,
-                            _federationOptions,
-                            _tenancyOptions
-                        );
-                var oidcQueryString = BuildOidcQueryString(request);
-                var displayName = oauthApp.DisplayName ?? clientId;
-
-                var consentUrl =
-                    $"{frontendUrl}/authorize?{oidcQueryString}&display_name={Uri.EscapeDataString(displayName ?? "")}&consent_ticket={Uri.EscapeDataString(consentTicket)}";
-
-                return Redirect(consentUrl);
+                return await RedirectToConsentAsync(request, oauthApp, userId, clientId, ct);
             }
         }
         else if (HttpMethods.IsPost(Request.Method))
         {
-            if (!Request.HasFormContentType)
-            {
-                return Forbid("OidcSession");
-            }
-
-            if (
+            var deniedOrInvalid = ValidateAuthorizePostConsent(
+                request,
+                userId,
+                clientId,
                 mustValidateConsentTicket
-                && !ValidateConsentTicket(
-                    Request.Form["consent_ticket"].ToString(),
-                    userId,
-                    clientId,
-                    request.Scope
-                )
-            )
+            );
+            if (deniedOrInvalid is not null)
             {
-                return Forbid("OidcSession");
-            }
-
-            // Explicit Deny: let OpenIddict redirect ONLY to the pre-registered redirect_uri
-            // with error=access_denied (blocks client-side open redirect and javascript: XSS).
-            if (IsConsentDenied(Request.Form))
-            {
-                return Forbid(
-                    properties: new AuthenticationProperties(
-                        new Dictionary<string, string?>
-                        {
-                            [OpenIddictServerAspNetCoreConstants.Properties.Error] =
-                                OpenIddictConstants.Errors.AccessDenied,
-                            [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] =
-                                "The user denied access to this application.",
-                        }
-                    ),
-                    authenticationSchemes: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme
-                );
+                return deniedOrInvalid;
             }
         }
 
