@@ -673,6 +673,107 @@ public sealed class WebhookRepository : IWebhookRepository
             .ToListAsync(ct);
     }
 
+    public async Task<(
+        IReadOnlyList<WebhookRecentDeliveryRow> Items,
+        int TotalCount
+    )> GetRecentDeliveriesAsync(
+        Guid? scopeTenantId,
+        string statusFilter,
+        int limit,
+        WebhookEnvironment? environment = null,
+        CancellationToken ct = default
+    )
+    {
+        if (!scopeTenantId.HasValue && !IsAuthorizedPlatformGlobal())
+            return ([], 0);
+
+        using var globalRlsScope = scopeTenantId.HasValue
+            ? null
+            : BeginElevation(
+                RlsElevationReason.PlatformCrossTenant,
+                "WebhookRepository.GetRecentDeliveries"
+            );
+
+        var subsQuery = _db.WebhookSubscriptions.AsNoTracking().IgnoreQueryFilters();
+        subsQuery = scopeTenantId.HasValue
+            ? subsQuery.Where(s => s.TenantId == scopeTenantId.Value)
+            : subsQuery;
+        if (environment.HasValue)
+        {
+            subsQuery = subsQuery.Where(s => s.Environment == environment.Value);
+        }
+
+        var subMetadata = await subsQuery
+            .Select(s => new { s.Id, s.Name })
+            .ToListAsync(ct);
+        if (subMetadata.Count == 0)
+            return ([], 0);
+
+        var subIds = subMetadata.Select(static s => s.Id).ToList();
+        var subNames = subMetadata.ToDictionary(static s => s.Id, static s => s.Name);
+
+        var logsQuery = _db
+            .WebhookDeliveryLogs.AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(l => subIds.Contains(l.SubscriptionId));
+        if (scopeTenantId.HasValue)
+        {
+            logsQuery = logsQuery.Where(l => l.TenantId == scopeTenantId.Value);
+        }
+
+        logsQuery = statusFilter switch
+        {
+            "failed" => logsQuery.Where(l =>
+                l.Status == DeliveryStatus.Retrying
+                || l.Status == DeliveryStatus.DeadLettered
+                || l.Status == DeliveryStatus.Failed
+            ),
+            "retrying" => logsQuery.Where(l => l.Status == DeliveryStatus.Retrying),
+            _ => logsQuery,
+        };
+
+        var totalCount = await logsQuery.CountAsync(ct);
+        var rawRows = await logsQuery
+            .OrderByDescending(l => l.CreatedAt)
+            .Take(Math.Clamp(limit, 1, 100))
+            .Select(l => new
+            {
+                l.Id,
+                l.SubscriptionId,
+                l.RequestUrl,
+                l.EventType,
+                l.Status,
+                l.HttpStatusCode,
+                l.AttemptNumber,
+                l.MaxAttempts,
+                l.LatencyMs,
+                l.IsSuccess,
+                l.ErrorMessage,
+                l.CreatedAt,
+            })
+            .ToListAsync(ct);
+
+        var items = rawRows
+            .Select(l => new WebhookRecentDeliveryRow(
+                l.Id,
+                l.SubscriptionId,
+                subNames.GetValueOrDefault(l.SubscriptionId),
+                l.RequestUrl,
+                l.EventType,
+                l.Status,
+                l.HttpStatusCode,
+                l.AttemptNumber,
+                l.MaxAttempts,
+                l.LatencyMs,
+                l.IsSuccess,
+                l.ErrorMessage,
+                l.CreatedAt
+            ))
+            .ToList();
+
+        return (items, totalCount);
+    }
+
     // ─── Cleanup ─────────────────────────────────────────────────────
 
     public async Task<int> CleanupOldLogsAsync(

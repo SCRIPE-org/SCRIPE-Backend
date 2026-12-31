@@ -34,7 +34,6 @@ public sealed class GetWebhookDashboardSummaryQueryHandler
 {
     private const int MinDays = 1;
     private const int MaxDays = 90;
-    private const int MaxTopEndpoints = 5;
 
     private readonly IWebhookRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
@@ -125,8 +124,9 @@ public sealed class GetWebhookDashboardSummaryQueryHandler
 
         var totalEndpoints = subs.Count;
         var activeEndpoints = subs.Count(s => s.IsActive);
+        var totalEventSubscriptions = subs.Sum(static s => s.Events.Length);
         var autoDisabledList = subs
-            .Where(s => !s.IsActive && IsAutoDisabled(s))
+            .Where(s => !s.IsActive && WebhookDashboardMetricsHelper.IsAutoDisabled(s))
             .ToList();
         var autoDisabledEndpoints = autoDisabledList.Count;
         var inactiveEndpoints = totalEndpoints - activeEndpoints;
@@ -154,8 +154,13 @@ public sealed class GetWebhookDashboardSummaryQueryHandler
                 : [];
 
         var currentLogs = allLogs.Where(l => l.CreatedAt >= currentFromUtc).ToList();
-        var previousDeliveries = allLogs.Count(l =>
-            l.CreatedAt >= previousFromUtc && l.CreatedAt <= previousToUtc
+        var previousLogs = allLogs
+            .Where(l => l.CreatedAt >= previousFromUtc && l.CreatedAt <= previousToUtc)
+            .ToList();
+        var previousDeliveries = previousLogs.Count;
+        var previousDelivered = previousLogs.Count(l => l.IsSuccess);
+        var previousFailed = previousLogs.Count(l =>
+            l.Status is DeliveryStatus.Retrying or DeliveryStatus.DeadLettered or DeliveryStatus.Failed
         );
         var totalDeliveriesPeriod = currentLogs.Count;
         var deliveredPeriod = currentLogs.Count(l => l.IsSuccess);
@@ -172,6 +177,18 @@ public sealed class GetWebhookDashboardSummaryQueryHandler
             totalDeliveriesPeriod > 0
                 ? Math.Round(currentLogs.Average(l => l.LatencyMs), 1)
                 : 0.0;
+        var p95LatencyMs = WebhookDashboardMetricsHelper.ComputeP95LatencyMs(currentLogs);
+        double? successRateDeltaPp =
+            previousDeliveries > 0
+                ? Math.Round(
+                    successRatePct - Math.Round((double)previousDelivered / previousDeliveries * 100.0, 1),
+                    1
+                )
+                : null;
+        double? failedDeltaPct =
+            previousFailed > 0
+                ? Math.Round((double)(failedPeriod - previousFailed) / previousFailed * 100.0, 1)
+                : null;
         double? deltaPct =
             previousDeliveries > 0
                 ? Math.Round(
@@ -182,112 +199,19 @@ public sealed class GetWebhookDashboardSummaryQueryHandler
                 )
                 : null;
 
-        // Build gap-filled daily delivery trend across the exact requested day window.
-        var logsByDay = currentLogs
-            .GroupBy(l => DateOnly.FromDateTime(l.CreatedAt))
-            .ToDictionary(g => g.Key, g => g.ToList());
-
-        var dailyTrend = new List<WebhookDailyTrendPoint>(days);
-        for (var i = 0; i < days; i++)
-        {
-            var day = periodStartDate.AddDays(i);
-            if (logsByDay.TryGetValue(day, out var dayRows) && dayRows.Count > 0)
-            {
-                var dayDelivered = dayRows.Count(r => r.IsSuccess);
-                var dayFailed = dayRows.Count(r =>
-                    r.Status is DeliveryStatus.Retrying or DeliveryStatus.DeadLettered or DeliveryStatus.Failed
-                );
-                dailyTrend.Add(
-                    new WebhookDailyTrendPoint(
-                        Date: day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-                        Total: dayRows.Count,
-                        Delivered: dayDelivered,
-                        Failed: dayFailed,
-                        AvgLatencyMs: Math.Round(dayRows.Average(r => r.LatencyMs), 1)
-                    )
-                );
-            }
-            else
-            {
-                dailyTrend.Add(
-                    new WebhookDailyTrendPoint(
-                        Date: day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-                        Total: 0,
-                        Delivered: 0,
-                        Failed: 0,
-                        AvgLatencyMs: 0
-                    )
-                );
-            }
-        }
-
-        var logsBySub = currentLogs
-            .GroupBy(l => l.SubscriptionId)
-            .ToDictionary(g => g.Key, g => g.ToList());
-
-        var perEndpointUsage = new List<WebhookEndpointUsageItem>(subs.Count);
-        var topCandidates = new List<WebhookTopEndpointItem>(subs.Count);
-
-        foreach (var sub in subs)
-        {
-            var encryptedId = _idEncryption.Encrypt(sub.Id);
-            var isAutoDisabled = !sub.IsActive && IsAutoDisabled(sub);
-
-            long subTotal = 0;
-            long subDelivered = 0;
-            long subFailed = 0;
-            if (logsBySub.TryGetValue(sub.Id, out var subRows))
-            {
-                subTotal = subRows.Count;
-                subDelivered = subRows.Count(r => r.IsSuccess);
-                subFailed = subRows.Count(r =>
-                    r.Status is DeliveryStatus.Retrying or DeliveryStatus.DeadLettered or DeliveryStatus.Failed
-                );
-            }
-
-            var subSuccessRate =
-                subTotal > 0 ? Math.Round((double)subDelivered / subTotal * 100.0, 1) : 0.0;
-            var sharePct =
-                totalDeliveriesPeriod > 0
-                    ? Math.Round((double)subTotal / totalDeliveriesPeriod * 100.0, 1)
-                    : 0.0;
-
-            perEndpointUsage.Add(
-                new WebhookEndpointUsageItem(
-                    SubscriptionId: encryptedId,
-                    DeliveriesInPeriod: subTotal,
-                    SuccessRatePct: subSuccessRate,
-                    FailedCount: subFailed,
-                    ConsecutiveFailures: sub.ConsecutiveFailures,
-                    IsAutoDisabled: isAutoDisabled
-                )
+        // Build gap-filled daily delivery trend and per-endpoint rankings.
+        var dailyTrend = WebhookDashboardMetricsHelper.BuildDailyTrend(
+            periodStartDate,
+            days,
+            currentLogs
+        );
+        var (topEndpoints, perEndpointUsage) =
+            WebhookDashboardMetricsHelper.BuildEndpointBreakdowns(
+                subs,
+                currentLogs,
+                totalDeliveriesPeriod,
+                _idEncryption
             );
-
-            topCandidates.Add(
-                new WebhookTopEndpointItem(
-                    Id: encryptedId,
-                    Name: sub.Name,
-                    UrlHost: BuildSafeOrigin(sub.Url),
-                    Description: sub.Description,
-                    Environment: sub.Environment.ToString(),
-                    UseCase: sub.UseCase,
-                    IconKey: sub.IconKey,
-                    IconColor: sub.IconColor,
-                    DeliveriesInPeriod: subTotal,
-                    DeliveredCount: subDelivered,
-                    FailedCount: subFailed,
-                    SuccessRatePct: subSuccessRate,
-                    SharePct: sharePct,
-                    IsAutoDisabled: isAutoDisabled
-                )
-            );
-        }
-
-        var topEndpoints = topCandidates
-            .OrderByDescending(e => e.DeliveriesInPeriod)
-            .ThenBy(e => e.Name ?? e.UrlHost, StringComparer.OrdinalIgnoreCase)
-            .Take(MaxTopEndpoints)
-            .ToList();
 
         return Result.Success(
             new WebhookDashboardSummaryResponse(
@@ -308,31 +232,13 @@ public sealed class GetWebhookDashboardSummaryQueryHandler
                 DailyTrend: dailyTrend,
                 TopEndpoints: topEndpoints,
                 PerEndpointUsage: perEndpointUsage,
-                AutoDisabledIds: autoDisabledIds
+                AutoDisabledIds: autoDisabledIds,
+                TotalEventSubscriptions: totalEventSubscriptions,
+                P95LatencyMs: p95LatencyMs,
+                SuccessRateDeltaPp: successRateDeltaPp,
+                FailedDeltaPct: failedDeltaPct,
+                ActiveEndpointsDelta: null
             )
         );
     }
-
-    private static string BuildSafeOrigin(string? url)
-    {
-        if (
-            string.IsNullOrWhiteSpace(url)
-            || !Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
-            || string.IsNullOrEmpty(uri.Host)
-        )
-        {
-            return string.Empty;
-        }
-
-        var scheme = uri.Scheme.ToLowerInvariant();
-        if (scheme != "https" && scheme != "http")
-            return string.Empty;
-
-        var host = uri.Host.ToLowerInvariant();
-        return uri.IsDefaultPort ? $"{scheme}://{host}" : $"{scheme}://{host}:{uri.Port}";
-    }
-
-    private static bool IsAutoDisabled(Core.Domain.Entities.WebhookSubscription sub) =>
-        string.Equals(sub.LastDeliveryStatus, "Auto-disabled", StringComparison.OrdinalIgnoreCase)
-        || (sub.MaxConsecutiveFailures > 0 && sub.ConsecutiveFailures >= sub.MaxConsecutiveFailures);
 }

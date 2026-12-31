@@ -157,11 +157,20 @@ public sealed class WebhookEventTypeItem
     [System.Text.Json.Serialization.JsonPropertyName("description")]
     public string Description { get; init; }
 
-    public WebhookEventTypeItem(string key, string category, string description)
+    [System.Text.Json.Serialization.JsonPropertyName("samplePayloadJson")]
+    public string? SamplePayloadJson { get; init; }
+
+    public WebhookEventTypeItem(
+        string key,
+        string category,
+        string description,
+        string? samplePayloadJson = null
+    )
     {
         Key = key;
         Category = category;
         Description = description;
+        SamplePayloadJson = samplePayloadJson;
     }
 }
 
@@ -309,7 +318,12 @@ public sealed record WebhookDashboardSummaryResponse(
     IReadOnlyList<WebhookDailyTrendPoint> DailyTrend,
     IReadOnlyList<WebhookTopEndpointItem> TopEndpoints,
     IReadOnlyList<WebhookEndpointUsageItem> PerEndpointUsage,
-    IReadOnlyList<string> AutoDisabledIds
+    IReadOnlyList<string> AutoDisabledIds,
+    int TotalEventSubscriptions = 0,
+    double P95LatencyMs = 0.0,
+    double? SuccessRateDeltaPp = null,
+    double? FailedDeltaPct = null,
+    int? ActiveEndpointsDelta = null
 );
 
 /// <summary>Daily gap-filled delivery trend bucket.</summary>

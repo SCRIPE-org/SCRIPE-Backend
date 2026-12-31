@@ -63,6 +63,59 @@ public sealed class WebhookDashboardController(ISender mediator, ICurrentUser cu
     }
 
     /// <summary>
+    /// Alias route for <see cref="GetDashboardSummary"/> matching the command center <c>/summary</c> path.
+    /// </summary>
+    [HttpGet("summary")]
+    [PermissionRequired("webhooks.view")]
+    [ProducesResponseType(typeof(WebhookDashboardSummaryResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public Task<IActionResult> GetSummary(
+        [FromQuery] int days = 30,
+        [FromQuery] string? environment = null,
+        CancellationToken ct = default
+    ) => GetDashboardSummary(days, environment, ct);
+
+    /// <summary>
+    /// Returns cross-endpoint recent webhook delivery attempts scoped to the caller's tenant boundary.
+    /// Strictly omits payloads, headers, response bodies, and raw URL query strings.
+    /// </summary>
+    [HttpGet("deliveries/recent")]
+    [PermissionRequired("webhooks.view")]
+    [ProducesResponseType(typeof(WebhookRecentDeliveryListResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> GetRecentDeliveries(
+        [FromQuery] string status = "all",
+        [FromQuery] int limit = 20,
+        [FromQuery] string? environment = null,
+        CancellationToken ct = default
+    )
+    {
+        var result = await mediator.Send(
+            new GetRecentWebhookDeliveriesQuery(status, limit, environment),
+            ct
+        );
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Returns redacted lifecycle audit events for a single webhook subscription.
+    /// </summary>
+    [HttpGet("{id}/audit")]
+    [PermissionRequired("webhooks.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<WebhookAuditEventDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAuditTimeline(
+        string id,
+        [FromQuery] int limit = 20,
+        CancellationToken ct = default
+    )
+    {
+        var result = await mediator.Send(new GetWebhookAuditTimelineQuery(id, limit), ct);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// Lists active same-tenant members eligible for assignment as a webhook's operational owner.
     /// Requires <c>webhooks.create</c> or <c>webhooks.update</c>; intentionally omits email addresses.
     /// </summary>

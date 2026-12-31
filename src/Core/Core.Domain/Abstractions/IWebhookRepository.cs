@@ -219,6 +219,18 @@ public interface IWebhookRepository
         CancellationToken ct = default
     );
 
+    /// <summary>
+    /// Returns cross-endpoint recent delivery rows scoped to the caller's tenant boundary,
+    /// strictly excluding payloads, headers, and response bodies.
+    /// </summary>
+    Task<(IReadOnlyList<WebhookRecentDeliveryRow> Items, int TotalCount)> GetRecentDeliveriesAsync(
+        Guid? scopeTenantId,
+        string statusFilter,
+        int limit,
+        WebhookEnvironment? environment = null,
+        CancellationToken ct = default
+    );
+
     // ─── Cleanup ─────────────────────────────────────────────────────
 
     /// <summary>
