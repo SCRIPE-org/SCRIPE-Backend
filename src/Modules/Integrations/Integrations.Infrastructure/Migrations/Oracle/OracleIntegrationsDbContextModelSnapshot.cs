@@ -18,7 +18,7 @@ namespace Integrations.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("INTEGRATIONS")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -409,6 +409,11 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("ALERT_THRESHOLD_PERCENT");
 
+                    b.Property<string>("AllowedOrigins")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("ALLOWED_ORIGINS");
+
                     b.Property<int?>("BurstAllowancePercent")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("BURST_ALLOWANCE_PERCENT");
@@ -435,9 +440,25 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("DESCRIPTION");
 
+                    b.Property<int>("Environment")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(0)
+                        .HasColumnName("ENVIRONMENT");
+
                     b.Property<DateTime?>("ExpiresAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("EXPIRES_AT");
+
+                    b.Property<string>("IconColor")
+                        .HasMaxLength(32)
+                        .HasColumnType("VARCHAR2(32)")
+                        .HasColumnName("ICON_COLOR");
+
+                    b.Property<string>("IconKey")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("ICON_KEY");
 
                     b.Property<string>("IpWhitelist")
                         .HasColumnType("CLOB")
@@ -448,10 +469,12 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnName("IS_ACTIVE");
 
                     b.Property<bool>("IsDeleted")
+                        .IsConcurrencyToken()
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_DELETED");
 
                     b.Property<string>("KeyHash")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("VARCHAR2(100)")
@@ -489,6 +512,22 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
+                    b.Property<bool>("NotifyOnExpiry")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(true)
+                        .HasColumnName("NOTIFY_ON_EXPIRY");
+
+                    b.Property<bool>("NotifyOnUnusualActivity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("NOTIFY_ON_UNUSUAL_ACTIVITY");
+
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("OWNER_USER_ID");
+
                     b.Property<string>("Prefix")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -504,10 +543,12 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnName("RATE_LIMIT_PER_MINUTE");
 
                     b.Property<DateTime?>("RevokedAt")
+                        .IsConcurrencyToken()
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("REVOKED_AT");
 
                     b.Property<string>("Scopes")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(2000)
                         .HasColumnType("VARCHAR2(2000)")
@@ -529,12 +570,19 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("NUMBER(19)")
                         .HasColumnName("TOTAL_SUCCESS_HITS");
 
+                    b.Property<string>("UseCase")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("USE_CASE");
+
                     b.HasKey("Id");
 
                     b.HasIndex("KeyHash")
                         .IsUnique();
 
                     b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "OwnerUserId");
 
                     b.HasIndex("TenantId", "Prefix");
 
