@@ -94,6 +94,38 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             return;
         }
 
+        // Host-to-key Environment enforcement (never derived from key prefix or name).
+        var hostEnvResolver =
+            services.GetService<Integrations.Application.Abstractions.IApiKeyHostEnvironmentResolver>()
+            ?? new API.Security.ApiKeyHostEnvironmentResolver(
+                services.GetService<Microsoft.Extensions.Hosting.IHostEnvironment>(),
+                services.GetService<
+                    Microsoft.Extensions.Options.IOptions<Integrations.Application.Abstractions.ApiKeyRuntimeOptions>
+                >()
+            );
+        var hostEnv = hostEnvResolver.Resolve();
+        if (!hostEnv.IsValid)
+        {
+            await WriteErrorResponseAsync(
+                context,
+                StatusCodes.Status503ServiceUnavailable,
+                hostEnv.ErrorCode ?? Core.Application.Localization.ErrorCodes.ServiceUnavailable,
+                hostEnv.ErrorMessage ?? "API key host environment is unavailable."
+            );
+            return;
+        }
+
+        if (apiKey.Environment != hostEnv.Environment)
+        {
+            await WriteErrorResponseAsync(
+                context,
+                StatusCodes.Status403Forbidden,
+                "ENVIRONMENT_MISMATCH",
+                "API key environment does not match this host environment."
+            );
+            return;
+        }
+
         // IP Whitelist check
         var callerIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         if (!ApiKeyAddressList.Allows(apiKey.IpWhitelist, context.Connection.RemoteIpAddress))
@@ -103,6 +135,24 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                 StatusCodes.Status403Forbidden,
                 "Forbidden",
                 "Client IP is not whitelisted."
+            );
+            return;
+        }
+
+        // AllowedOrigins browser defense-in-depth enforcement (null = server-to-server key).
+        if (
+            !ApiKeyAllowedOrigins.AllowsRequestOrigins(
+                apiKey.AllowedOrigins,
+                context.Request.Headers.Origin.ToArray(),
+                apiKey.Environment
+            )
+        )
+        {
+            await WriteErrorResponseAsync(
+                context,
+                StatusCodes.Status403Forbidden,
+                "ORIGIN_NOT_ALLOWED",
+                "Request origin is not allowed for this API key."
             );
             return;
         }

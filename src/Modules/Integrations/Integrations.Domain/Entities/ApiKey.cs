@@ -53,9 +53,43 @@ public class ApiKey : AuditableEntity<Guid>
     [MaxLength(50)]
     public string? LastUsedFromIp { get; set; }
 
+    // --- Environment & Presentation Metadata ---
+    /// <summary>
+    /// Host environment bound at issuance time. Defaults to <see cref="ApiKeyEnvironment.Production"/>
+    /// for backward compatibility and is immutable after creation.
+    /// </summary>
+    public ApiKeyEnvironment Environment { get; set; } = ApiKeyEnvironment.Production;
+
+    [MaxLength(50)]
+    public string? UseCase { get; set; }
+
+    [MaxLength(50)]
+    public string? IconKey { get; set; }
+
+    [MaxLength(32)]
+    public string? IconColor { get; set; }
+
+    // --- Operational Steward & Notification Preferences ---
+    /// <summary>
+    /// Optional operational steward / alert contact. Runtime execution authority always stays
+    /// bound strictly to immutable <see cref="AuditableEntity{TId}.CreatedBy"/>.
+    /// </summary>
+    public Guid? OwnerUserId { get; set; }
+
+    public bool NotifyOnExpiry { get; set; } = true;
+    public bool NotifyOnUnusualActivity { get; set; }
+
     // --- Security ---
     [AuditRedacted]
     public string? IpWhitelist { get; set; } // Comma-separated IPs/CIDRs; null = allow all
+
+    /// <summary>
+    /// Optional comma-separated list of canonical absolute browser origins enforced on requests.
+    /// Null disables origin checks for server-to-server keys.
+    /// </summary>
+    [AuditRedacted]
+    [MaxLength(2000)]
+    public string? AllowedOrigins { get; set; }
 
     // --- Computed ---
     public bool IsExpired => IsExpiredAt(DateTime.UtcNow);

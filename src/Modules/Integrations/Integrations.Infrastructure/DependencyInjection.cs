@@ -80,6 +80,7 @@ public static class DependencyInjection
             Guid
         >(sp.GetRequiredService<IntegrationsDbContext>()));
         services.AddScoped<IApiKeyReadRepository, ApiKeyReadRepository>();
+        services.AddScoped<IApiKeyInsightsRepository, ApiKeyInsightsRepository>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<IntegrationsSoftDeleteCleanupJob>();

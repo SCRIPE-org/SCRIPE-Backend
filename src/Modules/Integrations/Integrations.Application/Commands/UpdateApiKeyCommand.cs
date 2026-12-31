@@ -1,4 +1,5 @@
-﻿using AstraFlow.Mediator;
+﻿using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
@@ -6,11 +7,13 @@ using Core.Application.Idempotency;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Domain.Entities;
+using Integrations.Domain.Services;
 
 namespace Integrations.Application.Commands;
 
 /// <summary>
 /// Command to update an API key configuration and metadata.
+/// <para><see cref="ApiKey.Environment"/> is intentionally omitted and immutable after creation.</para>
 /// </summary>
 public record UpdateApiKeyCommand(
     string KeyId,
@@ -25,7 +28,14 @@ public record UpdateApiKeyCommand(
     int? AlertThresholdPercent,
     string? IpWhitelist,
     string ChangedByUserId,
-    string ChangedByUserName
+    string ChangedByUserName,
+    string? UseCase = null,
+    string? IconKey = null,
+    string? IconColor = null,
+    string? AllowedOrigins = null,
+    string? OwnerUserId = null,
+    bool? NotifyOnExpiry = null,
+    bool? NotifyOnUnusualActivity = null
 ) : ICommand, IRequireFeature, IHasRestrictableFields, IInvalidatesCache, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -67,18 +77,24 @@ public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCom
     private readonly IRepository<ApiKeyScopeChangeLog, Guid> _scopeLogRepo;
     private readonly IIntegrationsUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IUserReader? _userReader;
+    private readonly IAuditService? _auditService;
 
     public UpdateApiKeyCommandHandler(
         IRepository<ApiKey, Guid> repository,
         IRepository<ApiKeyScopeChangeLog, Guid> scopeLogRepo,
         IIntegrationsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IUserReader? userReader = null,
+        IAuditService? auditService = null
     )
     {
         _repository = repository;
         _scopeLogRepo = scopeLogRepo;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
+        _userReader = userReader;
+        _auditService = auditService;
     }
 
     public async Task<Result> Handle(UpdateApiKeyCommand request, CancellationToken ct)
@@ -147,7 +163,127 @@ public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCom
         if (request.IpWhitelist != null)
             key.IpWhitelist = request.IpWhitelist;
 
+        if (request.UseCase != null)
+        {
+            var normalizedUseCase = ApiKeyMetadataAllowlist.NormalizeOptional(request.UseCase);
+            if (!ApiKeyMetadataAllowlist.IsValidUseCase(normalizedUseCase))
+                return Result.Failure(
+                    Error.Validation("ApiKey.InvalidUseCase", "Unsupported API key use case.")
+                );
+            key.UseCase = normalizedUseCase;
+        }
+
+        if (request.IconKey != null)
+        {
+            var normalizedIconKey = ApiKeyMetadataAllowlist.NormalizeOptional(request.IconKey);
+            if (!ApiKeyMetadataAllowlist.IsValidIconKey(normalizedIconKey))
+                return Result.Failure(
+                    Error.Validation("ApiKey.InvalidIconKey", "Unsupported API key icon key.")
+                );
+            key.IconKey = normalizedIconKey;
+        }
+
+        if (request.IconColor != null)
+        {
+            var normalizedIconColor = ApiKeyMetadataAllowlist.NormalizeOptional(request.IconColor);
+            if (!ApiKeyMetadataAllowlist.IsValidIconColor(normalizedIconColor))
+                return Result.Failure(
+                    Error.Validation("ApiKey.InvalidIconColor", "Unsupported API key icon color.")
+                );
+            key.IconColor = normalizedIconColor;
+        }
+
+        if (request.AllowedOrigins != null)
+        {
+            if (
+                !ApiKeyAllowedOrigins.TryNormalize(
+                    request.AllowedOrigins,
+                    key.Environment,
+                    out var normalizedOrigins,
+                    out var originsError
+                )
+            )
+            {
+                return Result.Failure(
+                    Error.Validation(
+                        "ApiKey.InvalidAllowedOrigins",
+                        originsError ?? ApiKeyAllowedOrigins.InvalidMessage
+                    )
+                );
+            }
+            key.AllowedOrigins = normalizedOrigins;
+        }
+
+        Guid? previousOwnerId = key.OwnerUserId;
+        var ownerChanged = false;
+        if (request.OwnerUserId != null)
+        {
+            if (string.IsNullOrWhiteSpace(request.OwnerUserId))
+            {
+                ownerChanged = key.OwnerUserId.HasValue;
+                key.OwnerUserId = null;
+            }
+            else
+            {
+                var decryptedOwner = _idEncryption.TryDecrypt(request.OwnerUserId.Trim());
+                if (decryptedOwner is null || decryptedOwner == Guid.Empty || _userReader is null)
+                {
+                    return Result.Failure(
+                        Error.Validation(
+                            "ApiKey.InvalidOwner",
+                            "Owner must be an active member of the current tenant."
+                        )
+                    );
+                }
+
+                if (decryptedOwner.Value != key.OwnerUserId)
+                {
+                    var ownerCheck = await _userReader.GetByIdAsync(
+                        request.TenantId,
+                        decryptedOwner.Value,
+                        ct
+                    );
+                    if (!ownerCheck.IsSuccess)
+                    {
+                        return Result.Failure(
+                            Error.Validation(
+                                "ApiKey.InvalidOwner",
+                                "Owner must be an active member of the current tenant."
+                            )
+                        );
+                    }
+
+                    key.OwnerUserId = decryptedOwner.Value;
+                    ownerChanged = true;
+                }
+            }
+        }
+
+        if (request.NotifyOnExpiry.HasValue)
+            key.NotifyOnExpiry = request.NotifyOnExpiry.Value;
+        if (request.NotifyOnUnusualActivity.HasValue)
+            key.NotifyOnUnusualActivity = request.NotifyOnUnusualActivity.Value;
+
         await _unitOfWork.SaveChangesAsync(ct);
+
+        if (ownerChanged && _auditService is not null)
+        {
+            var prevEnc = previousOwnerId is { } prev
+                ? _idEncryption.Encrypt(prev)
+                : null;
+            var nextEnc = key.OwnerUserId is { } next
+                ? _idEncryption.Encrypt(next)
+                : null;
+            await _auditService.LogEntityChangeAsync(
+                eventType: "ApiKey.OwnerTransferred",
+                entityType: "ApiKey",
+                entityId: key.Id.ToString("D"),
+                oldValues: JsonSerializer.Serialize(new { ownerUserId = prevEnc }),
+                newValues: JsonSerializer.Serialize(new { ownerUserId = nextEnc }),
+                changedProperties: "OwnerUserId",
+                ct: ct
+            );
+        }
 
         return Result.Success();
     }

@@ -81,7 +81,7 @@ public sealed class RotateApiKeyCommandHandler
             .Replace("=", "")
             .Substring(0, 32);
 
-        var plainTextKey = $"sc_live_{secretPart}";
+        var plainTextKey = $"{key.Environment.GetWirePrefix()}{secretPart}";
         var newPrefix = secretPart.Substring(0, 8);
 
         using var sha256 = SHA256.Create();
