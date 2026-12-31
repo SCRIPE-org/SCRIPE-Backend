@@ -212,6 +212,24 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("ID");
 
+                    b.Property<int>("AlertFailureRatePercent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(5)
+                        .HasColumnName("ALERT_FAILURE_RATE_PERCENT");
+
+                    b.Property<int>("AlertWindowMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(15)
+                        .HasColumnName("ALERT_WINDOW_MINUTES");
+
+                    b.Property<bool>("AlertingEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("ALERTING_ENABLED");
+
                     b.Property<int>("ConsecutiveFailures")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("CONSECUTIVE_FAILURES");
@@ -223,6 +241,12 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("CREATED_BY");
+
+                    b.Property<bool>("DeadLetterEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(true)
+                        .HasColumnName("DEAD_LETTER_ENABLED");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TIMESTAMP")
@@ -263,6 +287,12 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(50)")
                         .HasColumnName("ICON_KEY");
 
+                    b.Property<int>("InitialRetryDelaySeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(10)
+                        .HasColumnName("INITIAL_RETRY_DELAY_SECONDS");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_ACTIVE");
@@ -287,6 +317,12 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                     b.Property<int>("MaxRetries")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("MAX_RETRIES");
+
+                    b.Property<int>("MaxRetryDelaySeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(1800)
+                        .HasColumnName("MAX_RETRY_DELAY_SECONDS");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
@@ -319,6 +355,12 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("PREVIOUS_SECRET_EXPIRES_AT");
 
+                    b.Property<int>("RetryBackoffStrategy")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(0)
+                        .HasColumnName("RETRY_BACKOFF_STRATEGY");
+
                     b.Property<int>("Scope")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("SCOPE");
@@ -329,13 +371,33 @@ namespace Integrations.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(128)")
                         .HasColumnName("SECRET");
 
+                    b.Property<bool>("SubscribeAllEvents")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("SUBSCRIBE_ALL_EVENTS");
+
                     b.Property<long>("SuccessfulDeliveries")
                         .HasColumnType("NUMBER(19)")
                         .HasColumnName("SUCCESSFUL_DELIVERIES");
 
+                    b.Property<string>("Tags")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1000)
+                        .HasColumnType("NVARCHAR2(1000)")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("TAGS");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
+
+                    b.Property<int>("TimeoutSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)")
+                        .HasDefaultValue(30)
+                        .HasColumnName("TIMEOUT_SECONDS");
 
                     b.Property<long>("TotalDeliveries")
                         .HasColumnType("NUMBER(19)")

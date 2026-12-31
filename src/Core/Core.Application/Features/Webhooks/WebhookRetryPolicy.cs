@@ -1,4 +1,6 @@
 using System.Globalization;
+using Core.Domain.Entities;
+using Core.Domain.Enums;
 
 namespace Core.Application.Features.Webhooks;
 
@@ -159,6 +161,52 @@ public static class WebhookRetryPolicy
         var jitteredSeconds = baseDelay.TotalSeconds * (1.0 + (clampedJitter * MaxJitterFraction));
         var delay = TimeSpan.FromSeconds(jitteredSeconds);
         return delay > MaxRetryDelay ? MaxRetryDelay : delay;
+    }
+
+    /// <summary>
+    /// Computes the next retry delay honoring a subscription's persisted
+    /// <see cref="WebhookSubscription.RetryBackoffStrategy"/>,
+    /// <see cref="WebhookSubscription.InitialRetryDelaySeconds"/>, and
+    /// <see cref="WebhookSubscription.MaxRetryDelaySeconds"/> settings.
+    /// HTTP <c>429</c> responses with a <paramref name="retryAfterHeader"/> continue to honor
+    /// the server hint clamped to <c>[MinRetryAfterDelay, MaxRetryDelay]</c>.
+    /// </summary>
+    public static TimeSpan ComputeNextRetryDelay(
+        WebhookSubscription subscription,
+        int attemptNumber,
+        int httpStatusCode,
+        TimeSpan? retryAfterHeader = null,
+        double jitterFactor = 0.0
+    )
+    {
+        if (httpStatusCode == 429 && retryAfterHeader.HasValue)
+            return ClampRetryAfter(retryAfterHeader.Value);
+
+        var maxDelaySeconds = Math.Clamp(subscription.MaxRetryDelaySeconds, 10, 86_400);
+        var initialDelaySeconds = Math.Clamp(
+            subscription.InitialRetryDelaySeconds,
+            1,
+            Math.Min(300, maxDelaySeconds)
+        );
+        var attempt = Math.Max(1, attemptNumber);
+
+        double baseSeconds = subscription.RetryBackoffStrategy switch
+        {
+            WebhookRetryBackoffStrategy.Fixed => initialDelaySeconds,
+            WebhookRetryBackoffStrategy.Linear => Math.Min(
+                (double)initialDelaySeconds * attempt,
+                maxDelaySeconds
+            ),
+            _ => Math.Min(
+                initialDelaySeconds * Math.Pow(2.0, Math.Clamp(attempt - 1, 0, 20)),
+                maxDelaySeconds
+            ),
+        };
+
+        var clampedJitter = Math.Clamp(jitterFactor, 0.0, 1.0);
+        var jitteredSeconds = baseSeconds * (1.0 + (clampedJitter * MaxJitterFraction));
+        var boundedSeconds = Math.Clamp(jitteredSeconds, initialDelaySeconds, maxDelaySeconds);
+        return TimeSpan.FromSeconds(boundedSeconds);
     }
 
     /// <summary>

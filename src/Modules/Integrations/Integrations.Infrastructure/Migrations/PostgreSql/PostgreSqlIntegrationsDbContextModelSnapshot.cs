@@ -212,6 +212,24 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int>("AlertFailureRatePercent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(5)
+                        .HasColumnName("alert_failure_rate_percent");
+
+                    b.Property<int>("AlertWindowMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(15)
+                        .HasColumnName("alert_window_minutes");
+
+                    b.Property<bool>("AlertingEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("alerting_enabled");
+
                     b.Property<int>("ConsecutiveFailures")
                         .HasColumnType("integer")
                         .HasColumnName("consecutive_failures");
@@ -223,6 +241,12 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
+
+                    b.Property<bool>("DeadLetterEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("dead_letter_enabled");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
@@ -263,6 +287,12 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(50)")
                         .HasColumnName("icon_key");
 
+                    b.Property<int>("InitialRetryDelaySeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(10)
+                        .HasColumnName("initial_retry_delay_seconds");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -287,6 +317,12 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                     b.Property<int>("MaxRetries")
                         .HasColumnType("integer")
                         .HasColumnName("max_retries");
+
+                    b.Property<int>("MaxRetryDelaySeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1800)
+                        .HasColumnName("max_retry_delay_seconds");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone")
@@ -319,6 +355,12 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("previous_secret_expires_at");
 
+                    b.Property<int>("RetryBackoffStrategy")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("retry_backoff_strategy");
+
                     b.Property<int>("Scope")
                         .HasColumnType("integer")
                         .HasColumnName("scope");
@@ -329,13 +371,33 @@ namespace Integrations.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(128)")
                         .HasColumnName("secret");
 
+                    b.Property<bool>("SubscribeAllEvents")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("subscribe_all_events");
+
                     b.Property<long>("SuccessfulDeliveries")
                         .HasColumnType("bigint")
                         .HasColumnName("successful_deliveries");
 
+                    b.Property<string>("Tags")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("tags");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
+
+                    b.Property<int>("TimeoutSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(30)
+                        .HasColumnName("timeout_seconds");
 
                     b.Property<long>("TotalDeliveries")
                         .HasColumnType("bigint")

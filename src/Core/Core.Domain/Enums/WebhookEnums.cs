@@ -34,6 +34,53 @@ public enum DeliveryStatus
 
     /// <summary>All retries exhausted — permanently failed, awaiting manual replay or dismiss.</summary>
     DeadLettered = 3,
+
+    /// <summary>Retries exhausted with dead-lettering disabled — permanently failed and excluded from dead-letter replay.</summary>
+    Failed = 4,
+}
+
+/// <summary>
+/// Retry backoff strategy governing <c>NextRetryAt</c> spacing for retryable delivery failures.
+/// </summary>
+public enum WebhookRetryBackoffStrategy
+{
+    /// <summary>Exponential doubling: <c>initial * 2^(attempt - 1)</c> capped at max delay.</summary>
+    Exponential = 0,
+
+    /// <summary>Linear scaling: <c>initial * attempt</c> capped at max delay.</summary>
+    Linear = 1,
+
+    /// <summary>Constant spacing: <c>initial</c> capped at max delay.</summary>
+    Fixed = 2,
+}
+
+/// <summary>
+/// Strict parsing helpers for <see cref="WebhookRetryBackoffStrategy"/>.
+/// </summary>
+public static class WebhookRetryBackoffStrategyExtensions
+{
+    /// <summary>
+    /// Parses a named retry backoff strategy strictly, rejecting numeric strings and undefined values.
+    /// </summary>
+    public static bool TryParseStrict(string? raw, out WebhookRetryBackoffStrategy strategy)
+    {
+        strategy = default;
+        if (string.IsNullOrWhiteSpace(raw))
+            return false;
+
+        var trimmed = raw.Trim();
+        if (trimmed.All(c => char.IsAsciiDigit(c) || c == '-' || c == '+'))
+            return false;
+
+        if (!Enum.TryParse<WebhookRetryBackoffStrategy>(trimmed, ignoreCase: true, out var parsed))
+            return false;
+
+        if (!Enum.IsDefined(parsed))
+            return false;
+
+        strategy = parsed;
+        return true;
+    }
 }
 
 /// <summary>

@@ -212,6 +212,24 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("Id");
 
+                    b.Property<int>("AlertFailureRatePercent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(5)
+                        .HasColumnName("AlertFailureRatePercent");
+
+                    b.Property<int>("AlertWindowMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(15)
+                        .HasColumnName("AlertWindowMinutes");
+
+                    b.Property<bool>("AlertingEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("AlertingEnabled");
+
                     b.Property<int>("ConsecutiveFailures")
                         .HasColumnType("int")
                         .HasColumnName("ConsecutiveFailures");
@@ -223,6 +241,12 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("CreatedBy");
+
+                    b.Property<bool>("DeadLetterEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true)
+                        .HasColumnName("DeadLetterEnabled");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
@@ -263,6 +287,12 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(50)")
                         .HasColumnName("IconKey");
 
+                    b.Property<int>("InitialRetryDelaySeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(10)
+                        .HasColumnName("InitialRetryDelaySeconds");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
                         .HasColumnName("IsActive");
@@ -287,6 +317,12 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     b.Property<int>("MaxRetries")
                         .HasColumnType("int")
                         .HasColumnName("MaxRetries");
+
+                    b.Property<int>("MaxRetryDelaySeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1800)
+                        .HasColumnName("MaxRetryDelaySeconds");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2")
@@ -319,6 +355,12 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("datetime2")
                         .HasColumnName("PreviousSecretExpiresAt");
 
+                    b.Property<int>("RetryBackoffStrategy")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("RetryBackoffStrategy");
+
                     b.Property<int>("Scope")
                         .HasColumnType("int")
                         .HasColumnName("Scope");
@@ -329,13 +371,33 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(128)")
                         .HasColumnName("Secret");
 
+                    b.Property<bool>("SubscribeAllEvents")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("SubscribeAllEvents");
+
                     b.Property<long>("SuccessfulDeliveries")
                         .HasColumnType("bigint")
                         .HasColumnName("SuccessfulDeliveries");
 
+                    b.Property<string>("Tags")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("Tags");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
+
+                    b.Property<int>("TimeoutSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(30)
+                        .HasColumnName("TimeoutSeconds");
 
                     b.Property<long>("TotalDeliveries")
                         .HasColumnType("bigint")

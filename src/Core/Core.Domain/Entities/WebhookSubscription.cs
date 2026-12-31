@@ -98,6 +98,17 @@ public class WebhookSubscription : AuditableEntity<Guid>
     /// </summary>
     public string[] Events { get; set; } = [];
 
+    /// <summary>
+    /// When true, materializes all scope-authorized event keys from the server event catalog.
+    /// Never bypasses scope or module/feature entitlements and never grants wildcard '*' to tenants.
+    /// </summary>
+    public bool SubscribeAllEvents { get; set; }
+
+    /// <summary>
+    /// Optional normalized lowercase ASCII tags for grouping and filtering subscriptions (max 10).
+    /// </summary>
+    public string[] Tags { get; set; } = [];
+
     // ─── Signing / Security ───────────────────────────────────────────
 
     /// <summary>
@@ -123,11 +134,54 @@ public class WebhookSubscription : AuditableEntity<Guid>
     /// </summary>
     public DateTime? PreviousSecretExpiresAt { get; set; }
 
-    // ─── Retry / Circuit Breaker ──────────────────────────────────────
+    // ─── Delivery Policy / Retry / Alerting / Circuit Breaker ─────────
+
+    /// <summary>
+    /// Per-request outbound HTTP timeout in seconds (1..60, default: 30).
+    /// </summary>
+    public int TimeoutSeconds { get; set; } = 30;
+
+    /// <summary>
+    /// Backoff strategy applied between retryable delivery failures (default: Exponential).
+    /// </summary>
+    public Core.Domain.Enums.WebhookRetryBackoffStrategy RetryBackoffStrategy { get; set; } =
+        Core.Domain.Enums.WebhookRetryBackoffStrategy.Exponential;
+
+    /// <summary>
+    /// Initial retry backoff delay in seconds (1..300, default: 10).
+    /// </summary>
+    public int InitialRetryDelaySeconds { get; set; } = 10;
+
+    /// <summary>
+    /// Maximum retry backoff delay cap in seconds (10..86400, default: 1800).
+    /// </summary>
+    public int MaxRetryDelaySeconds { get; set; } = 1800;
+
+    /// <summary>
+    /// When true, exhausted deliveries enter DeadLettered status for manual replay.
+    /// When false, exhausted deliveries terminate as Failed and are excluded from replay.
+    /// </summary>
+    public bool DeadLetterEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Enables threshold-based failure-rate alerting metadata for this subscription.
+    /// </summary>
+    public bool AlertingEnabled { get; set; }
+
+    /// <summary>
+    /// Failure-rate percentage threshold for alerting (1..100, default: 5).
+    /// </summary>
+    public int AlertFailureRatePercent { get; set; } = 5;
+
+    /// <summary>
+    /// Rolling evaluation window in minutes for alerting (5..1440, default: 15).
+    /// </summary>
+    public int AlertWindowMinutes { get; set; } = 15;
 
     /// <summary>
     /// Maximum number of retry attempts per delivery (default: 3).
-    /// Exponential backoff: 5s → 30s → 5min.
+    /// Backoff spacing is governed by <see cref="RetryBackoffStrategy"/>,
+    /// <see cref="InitialRetryDelaySeconds"/>, and <see cref="MaxRetryDelaySeconds"/>.
     /// </summary>
     public int MaxRetries { get; set; } = 3;
 

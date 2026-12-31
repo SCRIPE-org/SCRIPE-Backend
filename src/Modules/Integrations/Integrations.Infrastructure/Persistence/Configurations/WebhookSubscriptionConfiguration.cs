@@ -61,6 +61,26 @@ public class WebhookSubscriptionConfiguration : IEntityTypeConfiguration<Webhook
             .HasMaxLength(4000)
             .HasConversion(eventsConverter, eventsComparer);
 
+        builder
+            .Property(x => x.Tags)
+            .HasMaxLength(1000)
+            .HasConversion(eventsConverter, eventsComparer)
+            .HasDefaultValue(Array.Empty<string>())
+            .IsRequired();
+
+        builder.Property(x => x.SubscribeAllEvents).HasDefaultValue(false).IsRequired();
+        builder.Property(x => x.TimeoutSeconds).HasDefaultValue(30).IsRequired();
+        builder
+            .Property(x => x.RetryBackoffStrategy)
+            .HasDefaultValue(Core.Domain.Enums.WebhookRetryBackoffStrategy.Exponential)
+            .IsRequired();
+        builder.Property(x => x.InitialRetryDelaySeconds).HasDefaultValue(10).IsRequired();
+        builder.Property(x => x.MaxRetryDelaySeconds).HasDefaultValue(1800).IsRequired();
+        builder.Property(x => x.DeadLetterEnabled).HasDefaultValue(true).IsRequired();
+        builder.Property(x => x.AlertingEnabled).HasDefaultValue(false).IsRequired();
+        builder.Property(x => x.AlertFailureRatePercent).HasDefaultValue(5).IsRequired();
+        builder.Property(x => x.AlertWindowMinutes).HasDefaultValue(15).IsRequired();
+
         builder.HasIndex(x => x.TenantId);
         builder.HasIndex(x => x.IsActive);
         builder.HasIndex(x => new { x.IsActive, x.TenantId });
