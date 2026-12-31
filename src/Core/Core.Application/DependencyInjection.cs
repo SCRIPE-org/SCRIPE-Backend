@@ -7,6 +7,7 @@ using AstraFlow.Mediator;
 using AstraFlow.Security;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Commercial;
+using Core.Application.Abstractions.Connections;
 using Core.Application.Abstractions.Personnel;
 using Core.Application.Behaviors;
 using Core.Application.Common;
@@ -15,6 +16,7 @@ using Core.Application.Idempotency;
 using Core.Application.Mapping.Resolvers;
 using Core.Application.Security;
 using Core.Application.Services;
+using Core.Application.Services.Connections;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -308,6 +310,12 @@ public static class ApplicationServiceExtensions
         // ── Composable Personnel & Commercial Capability Contracts ─────────────
         services.TryAddScoped<IPersonnelDirectoryReader, CompositePersonnelDirectoryReader>();
         services.TryAddScoped<ICommercialCapabilityResolver, CommercialCapabilityResolver>();
+
+        // ── Typed Connector Adapter Pre-Call Gate Contracts (CN-C01) ─────────
+        services.TryAddSingleton<ConnectorRefreshCoordinator>();
+        services.TryAddScoped<IConnectionBindingResolver, FailClosedConnectionBindingResolver>();
+        services.TryAddScoped<IConnectorCredentialVault, FailClosedConnectorCredentialVault>();
+        services.TryAddScoped<IConnectorPreCallGate, ConnectorPreCallGate>();
 
         // ── Memory Cache & Static Nav / Permission Catalogs ────────────────────
         services.AddMemoryCache();
