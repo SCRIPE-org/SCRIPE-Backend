@@ -66,30 +66,34 @@ public sealed class GetApiKeyStatsQueryHandler
 
         // Read each counter independently after checking tenant ownership.
         var now = DateTime.UtcNow;
-        var monthKey = $"quota:apikey:{keyId}:{now.Year}:{now.Month}";
+        var window = Integrations.Domain.Services.ApiKeyQuotaWindow.Resolve(now, key.QuotaResetDay);
+        var monthKey = window.CacheKey(keyId);
         var minuteKey = $"ratelimit:apikey:{keyId}:{now:yyyyMMddHHmm}";
 
-        var currentMonthHitsStr = await _cache.GetAsync<string>(monthKey, ct);
-        var currentMinuteHitsStr = await _cache.GetAsync<string>(minuteKey, ct);
-
+        var cachedMonthLong = await _cache.GetLongAsync(monthKey, ct);
         long currentMonthHits;
-        if (ParseCounter(currentMonthHitsStr) is long cachedMonthHits)
+        if (cachedMonthLong is >= 0)
+        {
+            currentMonthHits = cachedMonthLong.Value;
+        }
+        else if (ParseCounter(await _cache.GetAsync<string>(monthKey, ct)) is long cachedMonthHits)
         {
             currentMonthHits = cachedMonthHits;
         }
         else
         {
-            var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-            var monthEnd = monthStart.AddMonths(1);
-            currentMonthHits = await _repository.CountUsageInRangeAsync(
+            currentMonthHits = await _repository.CountNonBlockedUsageInRangeAsync(
                 keyId,
-                monthStart,
-                monthEnd,
+                window.CycleStartUtc,
+                window.CycleEndUtc,
                 ct
             );
         }
 
-        var currentMinuteHits = ParseCounter(currentMinuteHitsStr) ?? 0L;
+        var currentMinuteHits =
+            await _cache.GetLongAsync(minuteKey, ct) is long minuteLong && minuteLong >= 0
+                ? minuteLong
+                : ParseCounter(await _cache.GetAsync<string>(minuteKey, ct)) ?? 0L;
 
         var totalHitsKey = $"hits:apikey:{keyId}:total";
         var successHitsKey = $"hits:apikey:{keyId}:success";

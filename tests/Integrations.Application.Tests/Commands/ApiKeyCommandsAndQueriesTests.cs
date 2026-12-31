@@ -683,7 +683,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
         DateTime start = default;
         DateTime end = default;
         _apiKeyReadRepo
-            .CountUsageInRangeAsync(
+            .CountNonBlockedUsageInRangeAsync(
                 key.Id,
                 Arg.Do<DateTime>(value => start = value),
                 Arg.Do<DateTime>(value => end = value)
@@ -734,7 +734,7 @@ public sealed class ApiKeyCommandsAndQueriesTests
             .CountBlockedUsageAsync(key.Id);
         await _apiKeyReadRepo
             .Received(counter == "month" ? 1 : 0)
-            .CountUsageInRangeAsync(key.Id, Arg.Any<DateTime>(), Arg.Any<DateTime>());
+            .CountNonBlockedUsageInRangeAsync(key.Id, Arg.Any<DateTime>(), Arg.Any<DateTime>());
         if (counter == "month")
         {
             start.Kind.Should().Be(DateTimeKind.Utc);

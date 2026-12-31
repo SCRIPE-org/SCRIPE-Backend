@@ -34,21 +34,19 @@ namespace API.UnitTests.Security;
 public sealed class ApiKeyLifecycleTests
 {
     [Theory]
-    [InlineData(100, 2, "4", 5L, "X-Quota-Limit")]
+    [InlineData(100, 2, 4L, 5L, "X-Quota-Limit")]
     [InlineData(100, 2, null, 3L, "X-Quota-Limit")]
-    [InlineData(0, 2, null, 3L, "X-RateLimit-Limit")]
-    [InlineData(0, 2, "4", 5L, "X-RateLimit-Limit")]
+    [InlineData(0, 2, null, 0L, "X-RateLimit-Limit")]
+    [InlineData(0, 2, 4L, 4L, "X-RateLimit-Limit")]
     [InlineData(0, null, null, 0L, "X-RateLimit-Limit")]
     [InlineData(100, 2, null, 3L, "X-Quota-Limit", 15, 1382401)]
-    [InlineData(0, 2, null, 3L, "X-RateLimit-Limit", 15, 1)]
-    [InlineData(0, 2, "invalid", 3L, "X-RateLimit-Limit")]
-    [InlineData(100, 2, "-1", 3L, "X-Quota-Limit")]
-    [InlineData(100, 2, "9223372036854775807", long.MaxValue, "X-Quota-Limit")]
-    public async Task BlockedAttemptCountsOnceAgainstConfiguredMonthlyQuota(
+    [InlineData(0, 2, null, 0L, "X-RateLimit-Limit", 15, 1)]
+    [InlineData(100, 2, 9223372036854775807L, long.MaxValue, "X-Quota-Limit")]
+    public async Task ProtectiveRejectionsPreserveQuotaWhileQuotaRejectionsCountOnce(
         int minuteLimit,
         int? quota,
-        string? cachedMonthHits,
-        long expected,
+        long? presetMonthHits,
+        long expectedMonthHits,
         string limitHeader,
         int day = 31,
         int retrySeconds = 1
@@ -59,7 +57,15 @@ public sealed class ApiKeyLifecycleTests
         var now = new DateTime(2025, 12, day, 23, 59, 59, 750, DateTimeKind.Utc);
         var clock = Substitute.For<TimeProvider>();
         clock.GetUtcNow().Returns(new DateTimeOffset(now));
-        await using var services = BuildProvider(tenantId, configure: s => s.AddSingleton(clock));
+        var counterStore = new SeededApiKeyCounterStore(clock);
+        await using var services = BuildProvider(
+            tenantId,
+            configure: s =>
+            {
+                s.AddSingleton(clock);
+                s.AddSingleton<API.Security.IApiKeyCounterStore>(counterStore);
+            }
+        );
         var credential = await CreateRestrictedKeyAsync(services, tenantId);
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<IntegrationsDbContext>();
@@ -67,14 +73,15 @@ public sealed class ApiKeyLifecycleTests
         key.RateLimitPerMinute = minuteLimit;
         key.MonthlyQuota = quota;
         key.ExpiresAt = now.AddDays(1);
-        // Pre-auth reads ignore query filters. A mismatched tenant must still be excluded.
+        // Pre-auth reads ignore query filters. A mismatched tenant and 429s must still be excluded.
         var otherTenant = Guid.NewGuid();
-        foreach (var (owner, at) in new[]
+        foreach (var (owner, at, status) in new[]
         {
-            (tenantId, now),
-            (tenantId, now),
-            (tenantId, now.AddMonths(-1)),
-            (otherTenant, now),
+            (tenantId, now, 200),
+            (tenantId, now, 200),
+            (tenantId, now, 429),
+            (tenantId, now.AddMonths(-1), 200),
+            (otherTenant, now, 200),
         })
         {
             db.ApiKeyUsageLogs.Add(new ApiKeyUsageLog
@@ -83,31 +90,17 @@ public sealed class ApiKeyLifecycleTests
                 ApiKeyId = key.Id,
                 TenantId = owner,
                 RequestedAt = at,
-                StatusCode = 200,
+                StatusCode = status,
                 Method = "GET",
                 Endpoint = "/test",
             });
         }
         await db.SaveChangesAsync();
 
-        var month = $"quota:apikey:{key.Id}:{now.Year}:{now.Month}";
-        var counters = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (cachedMonthHits is not null)
-            counters[month] = cachedMonthHits;
-        var cache = services.GetRequiredService<ICacheService>();
-        cache.GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(call => counters.GetValueOrDefault(call.Arg<string>()));
-        cache.SetAsync(
-                Arg.Any<string>(),
-                Arg.Any<string>(),
-                Arg.Any<TimeSpan?>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(call =>
-            {
-                counters[call.ArgAt<string>(0)] = call.ArgAt<string>(1);
-                return Task.CompletedTask;
-            });
+        var month = Integrations.Domain.Services.ApiKeyQuotaWindow.Resolve(now, key.QuotaResetDay)
+            .CacheKey(key.Id);
+        if (presetMonthHits.HasValue)
+            counterStore.Seed(month, presetMonthHits.Value);
 
         var context = CreateRequest(scope.ServiceProvider, credential);
         var middleware = new ApiKeyUsageMiddleware(_ => throw new InvalidOperationException(), services);
@@ -118,15 +111,7 @@ public sealed class ApiKeyLifecycleTests
         context.Response.Headers.RetryAfter.ToString()
             .Should()
             .Be(retrySeconds.ToString(CultureInfo.InvariantCulture));
-        counters.GetValueOrDefault(month, "0")
-            .Should()
-            .Be(expected.ToString(CultureInfo.InvariantCulture));
-        await cache.Received(quota.HasValue ? 1 : 0).SetAsync(
-            Arg.Is<string>(k => k.StartsWith("quota:apikey:", StringComparison.Ordinal)),
-            Arg.Any<string>(),
-            Arg.Any<TimeSpan?>(),
-            Arg.Any<CancellationToken>()
-        );
+        counterStore.GetOrDefault(month).Should().Be(expectedMonthHits);
     }
 
     [Theory]
@@ -149,7 +134,13 @@ public sealed class ApiKeyLifecycleTests
         {
             BaseAddress = new Uri("https://identity.invalid/"),
         };
-        await using var services = BuildSplitHost(tenantId, creatorId, client);
+        var counterStore = new SeededApiKeyCounterStore(TimeProvider.System, requestNumber - 1);
+        await using var services = BuildSplitHost(
+            tenantId,
+            creatorId,
+            client,
+            counterStore
+        );
         var credential = await CreateRestrictedKeyAsync(services, tenantId);
         await using (var scope = services.CreateAsyncScope())
         {
@@ -160,16 +151,6 @@ public sealed class ApiKeyLifecycleTests
             await db.SaveChangesAsync();
         }
 
-        var cache = services.GetRequiredService<ICacheService>();
-        cache
-            .GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns((string?)null);
-        cache
-            .GetAsync<string>(
-                Arg.Is<string>(key => key.StartsWith("ratelimit:apikey:", StringComparison.Ordinal)),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns((requestNumber - 1).ToString(CultureInfo.InvariantCulture));
         if (allowed)
         {
             await VerifyInitialDispatchAsync(services, credential, transport);
@@ -184,6 +165,86 @@ public sealed class ApiKeyLifecycleTests
         context.Response.StatusCode.Should().Be(StatusCodes.Status429TooManyRequests);
         context.Response.Headers.RetryAfter.ToString().Should().NotBeEmpty();
         transport.PermissionReads.Should().Be(0);
+    }
+
+    private sealed class SeededApiKeyCounterStore(
+        TimeProvider clock,
+        long defaultFixedWindowStart = 0
+    ) : API.Security.IApiKeyCounterStore
+    {
+        private readonly Dictionary<string, long> _values = new(StringComparer.Ordinal);
+        private readonly Lock _gate = new();
+
+        public void Seed(string key, long value)
+        {
+            lock (_gate)
+                _values[key] = value;
+        }
+
+        public long GetOrDefault(string key)
+        {
+            lock (_gate)
+                return _values.GetValueOrDefault(key);
+        }
+
+        public Task<long> IncrementFixedWindowAsync(
+            string key,
+            TimeSpan ttl,
+            CancellationToken ct = default
+        )
+        {
+            _ = clock;
+            lock (_gate)
+            {
+                var current = _values.TryGetValue(key, out var existing)
+                    ? existing
+                    : defaultFixedWindowStart;
+                var next = current == long.MaxValue ? long.MaxValue : current + 1;
+                _values[key] = next;
+                return Task.FromResult(next);
+            }
+        }
+
+        public async Task<long> IncrementMonthlyQuotaAsync(
+            string key,
+            TimeSpan ttl,
+            Func<CancellationToken, Task<long>> baselineFactory,
+            CancellationToken ct = default
+        )
+        {
+            long? existing;
+            lock (_gate)
+                existing = _values.TryGetValue(key, out var val) ? val : null;
+
+            var current = existing ?? Math.Max(0L, await baselineFactory(ct));
+            var next = current == long.MaxValue ? long.MaxValue : current + 1;
+            lock (_gate)
+                _values[key] = next;
+            return next;
+        }
+
+        public Task<long> IncrementMetricCounterAsync(
+            string key,
+            long baseline,
+            TimeSpan? ttl = null,
+            CancellationToken ct = default
+        )
+        {
+            lock (_gate)
+            {
+                var current = _values.TryGetValue(key, out var val) ? val : Math.Max(0L, baseline);
+                var next = current == long.MaxValue ? long.MaxValue : current + 1;
+                _values[key] = next;
+                return Task.FromResult(next);
+            }
+        }
+
+        public Task<long> IncrementMetricCounterAsync(
+            string key,
+            Func<CancellationToken, Task<long>> baselineFactory,
+            TimeSpan? ttl = null,
+            CancellationToken ct = default
+        ) => IncrementMonthlyQuotaAsync(key, ttl ?? TimeSpan.FromDays(30), baselineFactory, ct);
     }
 
     [Theory]
@@ -1026,15 +1087,22 @@ public sealed class ApiKeyLifecycleTests
     private static ServiceProvider BuildSplitHost(
         Guid tenantId,
         Guid creatorId,
-        HttpClient client
+        HttpClient client,
+        API.Security.IApiKeyCounterStore? counterStore = null
     ) =>
         BuildProvider(
             tenantId,
             creatorId,
             registrations =>
+            {
                 registrations.AddTransient<IUserPermissionCache>(_ => new HttpUserPermissionCache(
                     client
-                ))
+                ));
+                if (counterStore is not null)
+                {
+                    registrations.AddSingleton(counterStore);
+                }
+            }
         );
 
     private static async Task<ApiKeyUsageMiddleware> VerifyInitialDispatchAsync(
@@ -1302,6 +1370,9 @@ public sealed class ApiKeyLifecycleTests
         services.AddSingleton(Substitute.For<IActivePersonalTokenCountReader>());
         services.AddSingleton(Substitute.For<ICacheService>());
         services.AddSingleton(Substitute.For<IUserPermissionCache>());
+        services.AddSingleton<API.Security.IApiKeyCounterStore>(sp =>
+            new API.Security.InMemoryApiKeyCounterStore(sp.GetService<TimeProvider>())
+        );
         configure?.Invoke(services);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }

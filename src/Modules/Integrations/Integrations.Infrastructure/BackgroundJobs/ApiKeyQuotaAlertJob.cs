@@ -1,9 +1,11 @@
+using System.Globalization;
 using Core.Application.Abstractions;
 using Core.Application.RowLevelSecurity;
 using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.RowLevelSecurity;
 using Integrations.Domain.Entities;
+using Integrations.Domain.Services;
 using Integrations.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -53,6 +55,7 @@ public class ApiKeyQuotaAlertJob(
                 k.Name,
                 k.TenantId,
                 k.MonthlyQuota,
+                k.QuotaResetDay,
                 k.AlertThresholdPercent,
             })
             .ToListAsync(ct);
@@ -61,12 +64,49 @@ public class ApiKeyQuotaAlertJob(
         {
             try
             {
-                var monthKey = $"quota:apikey:{key.Id}:{now.Year}:{now.Month}";
+                if (key.MonthlyQuota is not > 0)
+                    continue;
 
-                var currentHitsStr = await cache.GetAsync<string>(monthKey, ct);
-                var currentHits = currentHitsStr != null ? long.Parse(currentHitsStr) : 0L;
+                var window = ApiKeyQuotaWindow.Resolve(now, key.QuotaResetDay);
+                var monthKey = window.CacheKey(key.Id);
 
-                var usedPercent = (double)currentHits / key.MonthlyQuota!.Value * 100;
+                var cachedLong = await cache.GetLongAsync(monthKey, ct);
+                long currentHits;
+                if (cachedLong is >= 0)
+                {
+                    currentHits = cachedLong.Value;
+                }
+                else
+                {
+                    var currentHitsStr = await cache.GetAsync<string>(monthKey, ct);
+                    if (
+                        long.TryParse(
+                            currentHitsStr,
+                            NumberStyles.Integer,
+                            CultureInfo.InvariantCulture,
+                            out var parsed
+                        ) && parsed >= 0
+                    )
+                    {
+                        currentHits = parsed;
+                    }
+                    else
+                    {
+                        currentHits = await db.Set<ApiKeyUsageLog>()
+                            .IgnoreQueryFilters()
+                            .AsNoTracking()
+                            .Where(l =>
+                                l.ApiKeyId == key.Id
+                                && l.TenantId == key.TenantId
+                                && l.RequestedAt >= window.CycleStartUtc
+                                && l.RequestedAt < window.CycleEndUtc
+                                && l.StatusCode != 429
+                            )
+                            .CountAsync(ct);
+                    }
+                }
+
+                var usedPercent = (double)currentHits / key.MonthlyQuota.Value * 100;
 
                 if (usedPercent < key.AlertThresholdPercent)
                     continue;

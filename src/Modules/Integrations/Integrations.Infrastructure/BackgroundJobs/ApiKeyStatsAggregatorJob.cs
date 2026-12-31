@@ -1,3 +1,4 @@
+using System.Globalization;
 using Core.Application.Abstractions;
 using Core.Application.RowLevelSecurity;
 using Core.Domain.RowLevelSecurity;
@@ -65,11 +66,9 @@ public class ApiKeyStatsAggregatorJob(
                 var successHitsStr = await cache.GetAsync<string>(successHitsKey, ct);
                 var failureHitsStr = await cache.GetAsync<string>(failureHitsKey, ct);
 
-                var totalHits = totalHitsStr != null ? long.Parse(totalHitsStr) : keyRef.TotalHits;
-                var successHits =
-                    successHitsStr != null ? long.Parse(successHitsStr) : keyRef.TotalSuccessHits;
-                var failureHits =
-                    failureHitsStr != null ? long.Parse(failureHitsStr) : keyRef.TotalFailureHits;
+                var totalHits = ParseCounter(totalHitsStr, keyRef.TotalHits);
+                var successHits = ParseCounter(successHitsStr, keyRef.TotalSuccessHits);
+                var failureHits = ParseCounter(failureHitsStr, keyRef.TotalFailureHits);
 
                 if (totalHits == 0)
                     continue;
@@ -157,4 +156,10 @@ public class ApiKeyStatsAggregatorJob(
             }
         }
     }
+
+    private static long ParseCounter(string? value, long fallback) =>
+        long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+        && parsed >= 0
+            ? parsed
+            : fallback;
 }
