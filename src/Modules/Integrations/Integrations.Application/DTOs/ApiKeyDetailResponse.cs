@@ -29,7 +29,20 @@ public sealed record ApiKeyDetailResponse(
     // Security
     string? IpWhitelist,
     // Scope change history (last 5)
-    IReadOnlyList<ApiKeyScopeChangeEntry> ScopeChanges
+    IReadOnlyList<ApiKeyScopeChangeEntry> ScopeChanges,
+    // Flagship metadata, origins, operational steward & alert prefs (additive v1-compatible)
+    Integrations.Domain.Entities.ApiKeyEnvironment Environment =
+        Integrations.Domain.Entities.ApiKeyEnvironment.Production,
+    string? UseCase = null,
+    string? IconKey = null,
+    string? IconColor = null,
+    string? AllowedOrigins = null,
+    string? OwnerUserId = null,
+    string? OwnerName = null,
+    string? OwnerEmail = null,
+    string? OwnerInitials = null,
+    bool NotifyOnExpiry = true,
+    bool NotifyOnUnusualActivity = false
 );
 
 /// <summary>
