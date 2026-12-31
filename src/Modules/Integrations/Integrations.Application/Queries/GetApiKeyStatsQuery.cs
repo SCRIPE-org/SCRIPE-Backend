@@ -15,7 +15,9 @@ public record GetApiKeyStatsQuery(string KeyId, Guid TenantId)
         IRequireFeature
 {
     /// <inheritdoc />
-    public string RequiredFeatureName => "Integrations.Enabled";
+    public string RequiredFeatureName => "Integrations.ApiKeys.Enabled";
+    public IReadOnlyList<string> RequiredFeatureNames =>
+        ["Integrations.Enabled", "Integrations.ApiKeys.Enabled"];
 }
 
 /// <summary>

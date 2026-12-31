@@ -34,7 +34,9 @@ public record UpdateApiKeyCommand(
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
     public byte[]? RowVersion { get; set; }
-    public string RequiredFeatureName => "Integrations.Enabled";
+    public string RequiredFeatureName => "Integrations.ApiKeys.Enabled";
+    public IReadOnlyList<string> RequiredFeatureNames =>
+        ["Integrations.Enabled", "Integrations.ApiKeys.Enabled"];
 
     /// <summary>
     /// Cache prefixes invalidated after updating an API key.
@@ -42,16 +44,18 @@ public record UpdateApiKeyCommand(
     public string[] CachePrefixesToInvalidate => ["ApiKey:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "integrations" key
-    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from <c>IntegrationsController</c> (the
-    /// same resource key as <see cref="UpdateIntegrationCommand"/> -- both write through the
-    /// Integrations controller with no per-command <c>[Resource]</c> override). All four
-    /// restriction candidates (<see cref="Name"/>, <see cref="Description"/>,
-    /// <see cref="Scopes"/>, <see cref="IpWhitelist"/>) are already fully patch-safe -- the
-    /// handler guards each with <c>!= null</c> (or <c>.HasValue</c> for the numeric fields), so
-    /// omitting a field leaves it untouched rather than clearing it.
+    /// FLS write-path enforcement primary resource key.
     /// </summary>
-    public string RestrictableResource => "integrations";
+    public string RestrictableResource => "apikeys";
+
+    /// <summary>
+    /// Unions both <c>"apikeys"</c> and <c>"integrations"</c> FLS restriction sets to match
+    /// <c>EndpointResourceResolver.ResolveAll</c> on <c>IntegrationsController</c> reads and
+    /// the frontend <c>useApiKeyRestrictedFields</c> union. All four restriction candidates
+    /// (<see cref="Name"/>, <see cref="Description"/>, <see cref="Scopes"/>,
+    /// <see cref="IpWhitelist"/>) remain patch-safe via <c>!= null</c> guards.
+    /// </summary>
+    public IReadOnlyList<string> RestrictableResources => ["apikeys", "integrations"];
 }
 
 /// <summary>

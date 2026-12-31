@@ -68,6 +68,29 @@ public sealed class ApiKeyEntitlementTests
         await AssertNoIssuanceAsync();
     }
 
+    [Fact]
+    public async Task DisabledApiKeysSubFeatureRejectsCreationEvenWhenModuleIsEnabled()
+    {
+        _features.IsEnabledAsync(_tenantId, "Integrations.Enabled", default).Returns(true);
+        _features
+            .IsEnabledAsync(_tenantId, "Integrations.ApiKeys.Enabled", default)
+            .Returns(false);
+
+        var result = await CreateAsync();
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Error.Forbidden");
+        await _features.Received(1).IsEnabledAsync(_tenantId, "Integrations.Enabled", default);
+        await _features
+            .Received(1)
+            .IsEnabledAsync(_tenantId, "Integrations.ApiKeys.Enabled", default);
+        await _features
+            .DidNotReceive()
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _keys.ReceivedCalls().Should().BeEmpty();
+        await AssertNoIssuanceAsync();
+    }
+
     [Theory]
     [InlineData(0, 0)]
     [InlineData(2, 2)]
@@ -388,6 +411,7 @@ public sealed class ApiKeyEntitlementTests
     private void EnableIntegrations(int limit, int used)
     {
         _features.IsEnabledAsync(_tenantId, "Integrations.Enabled", default).Returns(true);
+        _features.IsEnabledAsync(_tenantId, "Integrations.ApiKeys.Enabled", default).Returns(true);
         _features
             .GetLimitAsync(_tenantId, "Integrations.ApiKeys.MaxPerTenant", default)
             .Returns(limit);

@@ -22,6 +22,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Integrations")]
+[API.Filters.Resource("integrations")]
 [Authorize]
 [OperationalUserOnly]
 [EnableRateLimiting("per-user")]

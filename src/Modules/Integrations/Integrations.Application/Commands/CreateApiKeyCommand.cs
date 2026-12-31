@@ -25,7 +25,9 @@ public record CreateApiKeyCommand(
 ) : ICommand<CreateApiKeyResult>, IRequireFeature, IIdempotentCommand, IContainsSecretsInResponse
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
-    public string RequiredFeatureName => "Integrations.Enabled";
+    public string RequiredFeatureName => "Integrations.ApiKeys.Enabled";
+    public IReadOnlyList<string> RequiredFeatureNames =>
+        ["Integrations.Enabled", "Integrations.ApiKeys.Enabled"];
 
     internal const string InvalidExpiryMessage =
         "Expiry days must be positive and yield a valid UTC date.";

@@ -34,7 +34,8 @@ public sealed class ApiKeyReadRepository(IntegrationsDbContext db) : IApiKeyRead
         CancellationToken ct = default
     ) =>
         await db
-            .ApiKeys.Include(k => k.ScopeChangeLogs)
+            .ApiKeys.AsNoTracking()
+            .Include(k => k.ScopeChangeLogs)
             .FirstOrDefaultAsync(k => !k.IsDeleted && k.Id == id, ct);
 
     /// <inheritdoc />
@@ -43,7 +44,8 @@ public sealed class ApiKeyReadRepository(IntegrationsDbContext db) : IApiKeyRead
         CancellationToken ct = default
     ) =>
         await db
-            .ApiKeys.Include(k => k.DailyStats)
+            .ApiKeys.AsNoTracking()
+            .Include(k => k.DailyStats)
             .FirstOrDefaultAsync(k => !k.IsDeleted && k.Id == id, ct);
 
     /// <inheritdoc />
