@@ -38,13 +38,15 @@ public sealed class GetWebhookAuditTimelineQueryHandler
     private readonly ICurrentUser _currentUser;
     private readonly IAuditLogRepository? _auditLogRepository;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetWebhookAuditTimelineQueryHandler(
         IWebhookRepository repo,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IAuditLogRepository? auditLogRepository = null,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _repo = repo;
@@ -52,6 +54,7 @@ public sealed class GetWebhookAuditTimelineQueryHandler
         _currentUser = currentUser;
         _auditLogRepository = auditLogRepository;
         _featureChecker = featureChecker;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<IReadOnlyList<WebhookAuditEventDto>>> Handle(
@@ -122,13 +125,27 @@ public sealed class GetWebhookAuditTimelineQueryHandler
             ct: cancellationToken
         );
 
+        var restrictedFields = await WebhookDashboardMetricsHelper.GetRestrictedFieldsUnionAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            cancellationToken
+        );
+        var hideEmail =
+            WebhookDashboardMetricsHelper.IsRestricted(restrictedFields, "email")
+            || WebhookDashboardMetricsHelper.IsRestricted(restrictedFields, "ownerEmail");
+
         var items = auditPage
             .Items.Select(log =>
             {
                 var safeFields = WebhookDashboardMetricsHelper.ParseSafeChangedFields(
-                    log.ChangedProperties
+                    log.ChangedProperties,
+                    restrictedFields
                 );
-                var actorName = string.IsNullOrWhiteSpace(log.Username) ? "System" : log.Username;
+                var rawActor = string.IsNullOrWhiteSpace(log.Username) ? "System" : log.Username;
+                var actorName =
+                    hideEmail && rawActor.Contains('@', StringComparison.Ordinal)
+                        ? "User"
+                        : rawActor;
                 var details = safeFields.Count > 0 ? string.Join(", ", safeFields) : null;
                 var summary = details is not null ? $"{log.EventType}: {details}" : log.EventType;
 

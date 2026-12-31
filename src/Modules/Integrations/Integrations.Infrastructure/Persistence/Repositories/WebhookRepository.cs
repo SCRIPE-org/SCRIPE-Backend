@@ -694,7 +694,10 @@ public sealed class WebhookRepository : IWebhookRepository
                 "WebhookRepository.GetRecentDeliveries"
             );
 
-        var subsQuery = _db.WebhookSubscriptions.AsNoTracking().IgnoreQueryFilters();
+        var subsQuery = _db
+            .WebhookSubscriptions.AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(s => !s.IsDeleted);
         subsQuery = scopeTenantId.HasValue
             ? subsQuery.Where(s => s.TenantId == scopeTenantId.Value)
             : subsQuery;
@@ -787,7 +790,7 @@ public sealed class WebhookRepository : IWebhookRepository
         // filter or it would silently stop cleaning up every real tenant's old logs and only
         // ever touch global-scope subscriptions' logs. This job's whole purpose is a
         // system-wide sweep across every tenant, so bypassing here is correct, not just safe.
-        // NEVER delete Retrying or DeadLettered — only Delivered and Pending (completed)
+        // NEVER delete Retrying or DeadLettered — only Delivered, Failed, and Pending (completed)
         using var rlsScope = BeginElevation(
             RlsElevationReason.BackgroundJob,
             "WebhookRepository.CleanupOldLogs"

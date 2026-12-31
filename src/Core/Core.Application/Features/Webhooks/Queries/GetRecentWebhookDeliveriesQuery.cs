@@ -39,18 +39,21 @@ public sealed class GetRecentWebhookDeliveriesQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetRecentWebhookDeliveriesQueryHandler(
         IWebhookRepository repo,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _repo = repo;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _featureChecker = featureChecker;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<WebhookRecentDeliveryListResponse>> Handle(
@@ -128,6 +131,23 @@ public sealed class GetRecentWebhookDeliveriesQueryHandler
                 ? null
                 : resolvedTenantId;
 
+        var restrictedFields = await WebhookDashboardMetricsHelper.GetRestrictedFieldsUnionAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            cancellationToken
+        );
+        var hideName = WebhookDashboardMetricsHelper.IsRestricted(restrictedFields, "name");
+        var hideUrl = WebhookDashboardMetricsHelper.IsRestricted(restrictedFields, "url");
+        var hideEvents = WebhookDashboardMetricsHelper.IsRestricted(restrictedFields, "events");
+        var hideTotal = WebhookDashboardMetricsHelper.IsRestricted(
+            restrictedFields,
+            "totalDeliveries"
+        );
+        if (hideTotal)
+        {
+            return Result.Success(new WebhookRecentDeliveryListResponse([], 0));
+        }
+
         var (rows, totalCount) = await _repo.GetRecentDeliveriesAsync(
             scopeTenantId,
             normalizedStatus,
@@ -139,16 +159,18 @@ public sealed class GetRecentWebhookDeliveriesQueryHandler
         var items = rows.Select(row => new WebhookRecentDeliveryDto(
                 Id: _idEncryption.Encrypt(row.Id),
                 SubscriptionId: _idEncryption.Encrypt(row.SubscriptionId),
-                EndpointName: row.EndpointName,
-                EndpointUrlHost: WebhookDashboardMetricsHelper.BuildSafeOrigin(row.RequestUrl),
-                EventType: row.EventType,
+                EndpointName: hideName ? null : row.EndpointName,
+                EndpointUrlHost: hideUrl
+                    ? string.Empty
+                    : WebhookDashboardMetricsHelper.BuildSafeOrigin(row.RequestUrl),
+                EventType: hideEvents ? string.Empty : row.EventType,
                 Status: row.Status.ToString(),
                 HttpStatusCode: row.HttpStatusCode,
                 AttemptNumber: row.AttemptNumber,
                 MaxAttempts: row.MaxAttempts,
                 LatencyMs: Math.Round(row.LatencyMs, 1),
                 IsSuccess: row.IsSuccess,
-                ErrorMessage: row.ErrorMessage,
+                ErrorMessage: hideUrl ? null : row.ErrorMessage,
                 CreatedAt: row.CreatedAt
             ))
             .ToList();

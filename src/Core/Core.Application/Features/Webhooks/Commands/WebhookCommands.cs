@@ -71,12 +71,21 @@ public sealed record UpdateWebhookSubscriptionCommand(
     bool? AlertingEnabled = null,
     int? AlertFailureRatePercent = null,
     int? AlertWindowMinutes = null
-) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand, IHasRestrictableFields
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Integrations.Webhooks.Enabled";
     public string[] CachePrefixesToInvalidate => ["WebhookSubscription:"];
+
+    /// <summary>Primary FLS resource key enforced on webhook subscription updates.</summary>
+    public string RestrictableResource => "webhooks";
+
+    /// <summary>
+    /// Unions <c>"webhooks"</c> and <c>"integrations"</c> FLS restrictions to match
+    /// frontend <c>useWebhookRestrictedFields</c> and backend read-path enforcement.
+    /// </summary>
+    public IReadOnlyList<string> RestrictableResources => ["webhooks", "integrations"];
 }
 
 /// <summary>

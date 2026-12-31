@@ -1,6 +1,7 @@
 using System.Globalization;
 using Core.Application.Abstractions;
 using Core.Application.DTOs;
+using Core.Application.Services;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
@@ -13,6 +14,10 @@ namespace Core.Application.Features.Webhooks.Queries;
 internal static class WebhookDashboardMetricsHelper
 {
     private const int MaxTopEndpoints = 5;
+
+    private static readonly HashSet<string> EmptyRestricted = new(
+        StringComparer.OrdinalIgnoreCase
+    );
 
     private static readonly HashSet<string> RedactedAuditPropertyNames = new(
         StringComparer.OrdinalIgnoreCase
@@ -86,14 +91,55 @@ internal static class WebhookDashboardMetricsHelper
             : single.ToUpperInvariant();
     }
 
-    internal static List<string> ParseSafeChangedFields(string? changedProperties)
+    internal static async Task<IReadOnlySet<string>> GetRestrictedFieldsUnionAsync(
+        IRestrictedFieldsResolver? resolver,
+        ICurrentUser currentUser,
+        CancellationToken ct
+    )
+    {
+        if (resolver is not null)
+        {
+            var webhooks = await resolver.GetRestrictedFieldsAsync("webhooks", ct);
+            var integrations = await resolver.GetRestrictedFieldsAsync("integrations", ct);
+            if (webhooks.Count > 0 || integrations.Count > 0)
+            {
+                var union = new HashSet<string>(webhooks, StringComparer.OrdinalIgnoreCase);
+                union.UnionWith(integrations);
+                return union;
+            }
+        }
+
+        if (
+            !currentUser.IsSystemProtectedUser
+            && currentUser.RestrictedFields is { Count: > 0 }
+        )
+        {
+            var fallback = RestrictedFieldsResolver.Resolve(currentUser, "webhooks");
+            fallback.UnionWith(RestrictedFieldsResolver.Resolve(currentUser, "integrations"));
+            if (fallback.Count > 0)
+                return fallback;
+        }
+
+        return EmptyRestricted;
+    }
+
+    internal static bool IsRestricted(IReadOnlySet<string> restrictedFields, string fieldName) =>
+        restrictedFields.Contains("*") || restrictedFields.Contains(fieldName);
+
+    internal static List<string> ParseSafeChangedFields(
+        string? changedProperties,
+        IReadOnlySet<string>? restrictedFields = null
+    )
     {
         if (string.IsNullOrWhiteSpace(changedProperties))
             return [];
 
         return changedProperties
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(static name => !RedactedAuditPropertyNames.Contains(name))
+            .Where(name =>
+                !RedactedAuditPropertyNames.Contains(name)
+                && (restrictedFields is null || !IsRestricted(restrictedFields, name))
+            )
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
@@ -143,9 +189,19 @@ internal static class WebhookDashboardMetricsHelper
         IReadOnlyList<WebhookSubscription> subs,
         IReadOnlyList<WebhookDashboardLogRow> currentLogs,
         long totalDeliveriesPeriod,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IReadOnlySet<string> restrictedFields
     )
     {
+        var hideName = IsRestricted(restrictedFields, "name");
+        var hideDescription = IsRestricted(restrictedFields, "description");
+        var hideUrl = IsRestricted(restrictedFields, "url");
+        var hideTotal = IsRestricted(restrictedFields, "totalDeliveries");
+        var hideDelivered = IsRestricted(restrictedFields, "successfulDeliveries");
+        var hideFailed = IsRestricted(restrictedFields, "failedDeliveries");
+        var hideRate = IsRestricted(restrictedFields, "successRate");
+        var hideAnyVolume = hideTotal || hideDelivered || hideFailed;
+
         var logsBySub = currentLogs
             .GroupBy(static l => l.SubscriptionId)
             .ToDictionary(static g => g.Key, static g => g.ToList());
@@ -161,7 +217,7 @@ internal static class WebhookDashboardMetricsHelper
             long subTotal = 0;
             long subDelivered = 0;
             long subFailed = 0;
-            if (logsBySub.TryGetValue(sub.Id, out var subRows))
+            if (!hideAnyVolume && logsBySub.TryGetValue(sub.Id, out var subRows))
             {
                 subTotal = subRows.Count;
                 subDelivered = subRows.Count(static r => r.IsSuccess);
@@ -169,9 +225,11 @@ internal static class WebhookDashboardMetricsHelper
             }
 
             var subSuccessRate =
-                subTotal > 0 ? Math.Round((double)subDelivered / subTotal * 100.0, 1) : 0.0;
+                !hideRate && !hideAnyVolume && subTotal > 0
+                    ? Math.Round((double)subDelivered / subTotal * 100.0, 1)
+                    : 0.0;
             var sharePct =
-                totalDeliveriesPeriod > 0
+                !hideAnyVolume && totalDeliveriesPeriod > 0
                     ? Math.Round((double)subTotal / totalDeliveriesPeriod * 100.0, 1)
                     : 0.0;
 
@@ -188,9 +246,9 @@ internal static class WebhookDashboardMetricsHelper
             topCandidates.Add(
                 new WebhookTopEndpointItem(
                     encryptedId,
-                    sub.Name,
-                    BuildSafeOrigin(sub.Url),
-                    sub.Description,
+                    hideName ? null : sub.Name,
+                    hideUrl ? string.Empty : BuildSafeOrigin(sub.Url),
+                    hideDescription ? null : sub.Description,
                     sub.Environment.ToString(),
                     sub.UseCase,
                     sub.IconKey,
@@ -205,9 +263,16 @@ internal static class WebhookDashboardMetricsHelper
             );
         }
 
-        var topEndpoints = topCandidates
-            .OrderByDescending(static e => e.DeliveriesInPeriod)
-            .ThenBy(static e => e.Name ?? e.UrlHost, StringComparer.OrdinalIgnoreCase)
+        var topEndpoints = (
+            hideAnyVolume
+                ? topCandidates.OrderBy(
+                    static e => e.Name ?? e.UrlHost,
+                    StringComparer.OrdinalIgnoreCase
+                )
+                : topCandidates
+                    .OrderByDescending(static e => e.DeliveriesInPeriod)
+                    .ThenBy(static e => e.Name ?? e.UrlHost, StringComparer.OrdinalIgnoreCase)
+        )
             .Take(MaxTopEndpoints)
             .ToList();
 

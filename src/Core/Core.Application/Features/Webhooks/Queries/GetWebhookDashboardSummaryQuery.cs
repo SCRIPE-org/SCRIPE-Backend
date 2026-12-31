@@ -39,18 +39,21 @@ public sealed class GetWebhookDashboardSummaryQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetWebhookDashboardSummaryQueryHandler(
         IWebhookRepository repo,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _repo = repo;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _featureChecker = featureChecker;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<WebhookDashboardSummaryResponse>> Handle(
@@ -199,18 +202,44 @@ public sealed class GetWebhookDashboardSummaryQueryHandler
                 )
                 : null;
 
-        // Build gap-filled daily delivery trend and per-endpoint rankings.
-        var dailyTrend = WebhookDashboardMetricsHelper.BuildDailyTrend(
-            periodStartDate,
-            days,
-            currentLogs
+        // Build gap-filled daily delivery trend and per-endpoint rankings with FLS parity.
+        var restrictedFields = await WebhookDashboardMetricsHelper.GetRestrictedFieldsUnionAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            cancellationToken
         );
+        var hideTotal = WebhookDashboardMetricsHelper.IsRestricted(
+            restrictedFields,
+            "totalDeliveries"
+        );
+        var hideDelivered = WebhookDashboardMetricsHelper.IsRestricted(
+            restrictedFields,
+            "successfulDeliveries"
+        );
+        var hideFailed = WebhookDashboardMetricsHelper.IsRestricted(
+            restrictedFields,
+            "failedDeliveries"
+        );
+        var hideRate = WebhookDashboardMetricsHelper.IsRestricted(
+            restrictedFields,
+            "successRate"
+        );
+        var hideP95 = WebhookDashboardMetricsHelper.IsRestricted(
+            restrictedFields,
+            "p95LatencyMs"
+        );
+        var hideAnyVolume = hideTotal || hideDelivered || hideFailed;
+
+        var dailyTrend = hideAnyVolume
+            ? []
+            : WebhookDashboardMetricsHelper.BuildDailyTrend(periodStartDate, days, currentLogs);
         var (topEndpoints, perEndpointUsage) =
             WebhookDashboardMetricsHelper.BuildEndpointBreakdowns(
                 subs,
                 currentLogs,
                 totalDeliveriesPeriod,
-                _idEncryption
+                _idEncryption,
+                restrictedFields
             );
 
         return Result.Success(
@@ -220,23 +249,28 @@ public sealed class GetWebhookDashboardSummaryQueryHandler
                 ActiveEndpoints: activeEndpoints,
                 DisabledEndpoints: inactiveEndpoints,
                 AutoDisabledEndpoints: autoDisabledEndpoints,
-                TotalDeliveriesPeriod: totalDeliveriesPeriod,
-                PreviousPeriodDeliveries: previousDeliveries,
-                DeltaPct: deltaPct,
-                DeliveredCount: deliveredPeriod,
-                FailedCount: failedPeriod,
-                DeadLetteredCount: deadLetteredTotal,
-                RetryingCount: retryingTotal,
-                SuccessRatePct: successRatePct,
-                AvgLatencyMs: avgLatencyMs,
+                TotalDeliveriesPeriod: hideTotal ? 0 : totalDeliveriesPeriod,
+                PreviousPeriodDeliveries: hideTotal ? 0 : previousDeliveries,
+                DeltaPct: hideTotal ? null : deltaPct,
+                DeliveredCount: hideDelivered || hideTotal ? 0 : deliveredPeriod,
+                FailedCount: hideFailed || hideTotal ? 0 : failedPeriod,
+                DeadLetteredCount: hideFailed || hideTotal ? 0 : deadLetteredTotal,
+                RetryingCount: hideFailed || hideTotal ? 0 : retryingTotal,
+                SuccessRatePct: hideRate || hideAnyVolume ? 0.0 : successRatePct,
+                AvgLatencyMs: hideTotal ? 0.0 : avgLatencyMs,
                 DailyTrend: dailyTrend,
                 TopEndpoints: topEndpoints,
                 PerEndpointUsage: perEndpointUsage,
                 AutoDisabledIds: autoDisabledIds,
-                TotalEventSubscriptions: totalEventSubscriptions,
-                P95LatencyMs: p95LatencyMs,
-                SuccessRateDeltaPp: successRateDeltaPp,
-                FailedDeltaPct: failedDeltaPct,
+                TotalEventSubscriptions: WebhookDashboardMetricsHelper.IsRestricted(
+                    restrictedFields,
+                    "events"
+                )
+                    ? 0
+                    : totalEventSubscriptions,
+                P95LatencyMs: hideP95 || hideTotal ? 0.0 : p95LatencyMs,
+                SuccessRateDeltaPp: hideRate || hideAnyVolume ? null : successRateDeltaPp,
+                FailedDeltaPct: hideFailed || hideTotal ? null : failedDeltaPct,
                 ActiveEndpointsDelta: null
             )
         );
