@@ -54,87 +54,103 @@ public sealed class ConnectionLifecycleCoordinator : IConnectionLifecycleCoordin
             );
         }
 
-        if (snapshot.AuthState == ConnectionAuthState.Revoked)
+        if (snapshot.AuthState != ConnectionAuthState.Authorized)
         {
-            return Denied(snapshot, effectiveHealth, isHealthStale, "Connector.AuthRevoked");
+            var authDenialCode = snapshot.AuthState switch
+            {
+                ConnectionAuthState.Revoked => "Connector.AuthRevoked",
+                ConnectionAuthState.ReauthRequired => "Connector.ReauthRequired",
+                ConnectionAuthState.Pending => "Connector.AuthPending",
+                _ => "Connector.UnsupportedState",
+            };
+            return Denied(snapshot, effectiveHealth, isHealthStale, authDenialCode);
         }
 
-        if (snapshot.AuthState == ConnectionAuthState.ReauthRequired)
+        // 2. Explicit allowlist over known Lifecycle states (fail closed on unrecognized values).
+        switch (snapshot.LifecycleState)
         {
-            return Denied(
-                snapshot,
-                effectiveHealth,
-                isHealthStale,
-                "Connector.ReauthRequired"
-            );
-        }
+            case ConnectionLifecycleState.Configured:
+                return operationKind == ConnectionOperationKind.ReadMetadata
+                    ? Allowed(
+                        snapshot,
+                        effectiveHealth,
+                        isHealthStale,
+                        "Connector.AllowedConfiguredMetadataRead"
+                    )
+                    : Denied(
+                        snapshot,
+                        effectiveHealth,
+                        isHealthStale,
+                        "Connector.LifecycleNotActivated"
+                    );
 
-        if (snapshot.AuthState == ConnectionAuthState.Pending)
-        {
-            return Denied(snapshot, effectiveHealth, isHealthStale, "Connector.AuthPending");
-        }
+            case ConnectionLifecycleState.Paused:
+                return operationKind switch
+                {
+                    ConnectionOperationKind.NewOutboundAction => Denied(
+                        snapshot,
+                        effectiveHealth,
+                        isHealthStale,
+                        "Connector.ConnectionPaused"
+                    ),
+                    ConnectionOperationKind.InFlightReconciliation => Allowed(
+                        snapshot,
+                        effectiveHealth,
+                        isHealthStale,
+                        "Connector.AllowedPausedInFlightReconciliation"
+                    ),
+                    ConnectionOperationKind.ReadMetadata => Allowed(
+                        snapshot,
+                        effectiveHealth,
+                        isHealthStale,
+                        "Connector.AllowedPausedMetadataRead"
+                    ),
+                    _ => Denied(
+                        snapshot,
+                        effectiveHealth,
+                        isHealthStale,
+                        "Connector.UnsupportedOperationKind"
+                    ),
+                };
 
-        // 2. Lifecycle nuance: Paused blocks new outbound actions while permitting in-flight
-        // reconciliation and local metadata reads.
-        if (snapshot.LifecycleState == ConnectionLifecycleState.Configured)
-        {
-            return operationKind == ConnectionOperationKind.ReadMetadata
-                ? Allowed(
-                    snapshot,
-                    effectiveHealth,
-                    isHealthStale,
-                    "Connector.AllowedConfiguredMetadataRead"
+            case ConnectionLifecycleState.Active:
+                if (
+                    operationKind
+                    is not (
+                        ConnectionOperationKind.NewOutboundAction
+                        or ConnectionOperationKind.InFlightReconciliation
+                        or ConnectionOperationKind.ReadMetadata
+                    )
                 )
-                : Denied(
+                {
+                    return Denied(
+                        snapshot,
+                        effectiveHealth,
+                        isHealthStale,
+                        "Connector.UnsupportedOperationKind"
+                    );
+                }
+
+                // 3. Active + Authorized: degraded or stale health stays permitted and surfaces
+                // accurate EffectiveHealthStatus / IsHealthStale telemetry to callers.
+                var allowedCode = effectiveHealth switch
+                {
+                    ConnectionHealthStatus.Degraded => "Connector.AllowedDegradedHealth",
+                    ConnectionHealthStatus.Unavailable => "Connector.AllowedUnavailableHealth",
+                    ConnectionHealthStatus.Unknown when isHealthStale => "Connector.AllowedStaleHealth",
+                    _ => "Connector.Allowed",
+                };
+
+                return Allowed(snapshot, effectiveHealth, isHealthStale, allowedCode);
+
+            default:
+                return Denied(
                     snapshot,
                     effectiveHealth,
                     isHealthStale,
-                    "Connector.LifecycleNotActivated"
+                    "Connector.UnsupportedState"
                 );
         }
-
-        if (snapshot.LifecycleState == ConnectionLifecycleState.Paused)
-        {
-            return operationKind switch
-            {
-                ConnectionOperationKind.NewOutboundAction => Denied(
-                    snapshot,
-                    effectiveHealth,
-                    isHealthStale,
-                    "Connector.ConnectionPaused"
-                ),
-                ConnectionOperationKind.InFlightReconciliation => Allowed(
-                    snapshot,
-                    effectiveHealth,
-                    isHealthStale,
-                    "Connector.AllowedPausedInFlightReconciliation"
-                ),
-                ConnectionOperationKind.ReadMetadata => Allowed(
-                    snapshot,
-                    effectiveHealth,
-                    isHealthStale,
-                    "Connector.AllowedPausedMetadataRead"
-                ),
-                _ => Denied(
-                    snapshot,
-                    effectiveHealth,
-                    isHealthStale,
-                    "Connector.UnsupportedOperationKind"
-                ),
-            };
-        }
-
-        // 3. Active + Authorized: degraded or stale health stays permitted and surfaces accurate
-        // EffectiveHealthStatus / IsHealthStale telemetry to callers and circuit breakers.
-        var allowedCode = effectiveHealth switch
-        {
-            ConnectionHealthStatus.Degraded => "Connector.AllowedDegradedHealth",
-            ConnectionHealthStatus.Unavailable => "Connector.AllowedUnavailableHealth",
-            ConnectionHealthStatus.Unknown when isHealthStale => "Connector.AllowedStaleHealth",
-            _ => "Connector.Allowed",
-        };
-
-        return Allowed(snapshot, effectiveHealth, isHealthStale, allowedCode);
     }
 
     /// <inheritdoc />
