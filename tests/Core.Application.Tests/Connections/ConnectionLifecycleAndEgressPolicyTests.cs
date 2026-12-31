@@ -183,6 +183,28 @@ public sealed class ConnectionLifecycleAndEgressPolicyTests
         Assert.Equal("Connector.CannotActivateWithoutAuthorization", activatePending.Error.Code);
     }
 
+    [Theory]
+    [InlineData((ConnectionLifecycleState)99, ConnectionAuthState.Authorized)]
+    [InlineData(ConnectionLifecycleState.Active, (ConnectionAuthState)99)]
+    [InlineData((ConnectionLifecycleState)99, (ConnectionAuthState)99)]
+    public void EvaluateOperationReadinessUnknownEnumStatesFailClosed(
+        ConnectionLifecycleState unknownLifecycle,
+        ConnectionAuthState unknownAuth
+    )
+    {
+        var sut = CreateLifecycleSut();
+        var snapshot = Snapshot(lifecycle: unknownLifecycle, auth: unknownAuth);
+
+        var decision = sut.EvaluateOperationReadiness(
+            snapshot,
+            ConnectionOperationKind.NewOutboundAction,
+            BaseNow
+        );
+
+        Assert.False(decision.IsAllowed);
+        Assert.Equal("Connector.UnsupportedState", decision.DiagnosticCode);
+    }
+
     [Fact]
     public void CompleteReauthorizationPreservesSameAccountBindingAndRejectsChangedAccount()
     {
@@ -220,6 +242,10 @@ public sealed class ConnectionLifecycleAndEgressPolicyTests
                     "rebind.provider.example" => Task.FromResult<IPAddress[]>([publicIp, IPAddress.Parse("10.0.0.5")]),
                     "internal.relay.corp" => Task.FromResult<IPAddress[]>([IPAddress.Parse("10.20.30.40")]),
                     "evil-meta.relay.corp" => Task.FromResult<IPAddress[]>([IPAddress.Parse("169.254.169.254")]),
+                    "evil-linklocal.relay.corp" => Task.FromResult<IPAddress[]>([IPAddress.Parse("fe80::1")]),
+                    "evil-loopback.relay.corp" => Task.FromResult<IPAddress[]>([IPAddress.Parse("127.0.0.1")]),
+                    "evil-nat64.relay.corp" => Task.FromResult<IPAddress[]>([IPAddress.Parse("64:ff9b::169.254.169.254")]),
+                    "evil-alibaba.relay.corp" => Task.FromResult<IPAddress[]>([IPAddress.Parse("100.100.100.200")]),
                     _ => Task.FromResult<IPAddress[]>([]),
                 }
         );
@@ -232,10 +258,28 @@ public sealed class ConnectionLifecycleAndEgressPolicyTests
 
         var allowlistedOptions = new ConnectorEgressValidationOptions(
             AllowPrivateNetworkOverride: true,
-            AllowedPrivateHosts: new HashSet<string>(["internal.relay.corp", "evil-meta.relay.corp"], StringComparer.OrdinalIgnoreCase)
+            AllowedPrivateHosts: new HashSet<string>(
+                [
+                    "internal.relay.corp",
+                    "evil-meta.relay.corp",
+                    "evil-linklocal.relay.corp",
+                    "evil-loopback.relay.corp",
+                    "evil-nat64.relay.corp",
+                    "evil-alibaba.relay.corp",
+                    "metadata.goog",
+                    "localhost",
+                ],
+                StringComparer.OrdinalIgnoreCase
+            )
         );
         var allowlistedPrivateOk = await sut.ValidateEgressUrlAsync("https://internal.relay.corp/v1/webhooks", allowlistedOptions);
         var metadataNeverAllowed = await sut.ValidateEgressUrlAsync("https://evil-meta.relay.corp/latest/meta-data", allowlistedOptions);
+        var metadataTrailingDotBlocked = await sut.ValidateEgressUrlAsync("https://metadata.goog./computeMetadata/v1", allowlistedOptions);
+        var linkLocalNeverAllowed = await sut.ValidateEgressUrlAsync("https://evil-linklocal.relay.corp/v1", allowlistedOptions);
+        var loopbackNeverAllowed = await sut.ValidateEgressUrlAsync("https://evil-loopback.relay.corp/v1", allowlistedOptions);
+        var nat64NeverAllowed = await sut.ValidateEgressUrlAsync("https://evil-nat64.relay.corp/v1", allowlistedOptions);
+        var alibabaNeverAllowed = await sut.ValidateEgressUrlAsync("https://evil-alibaba.relay.corp/v1", allowlistedOptions);
+        var localhostTrailingDotBlocked = await sut.ValidateEgressUrlAsync("https://localhost./v1", allowlistedOptions);
 
         Assert.True(publicOk.IsAllowed);
         Assert.Equal("https://api.provider.example", publicOk.SafeHostDisplay);
@@ -250,6 +294,18 @@ public sealed class ConnectionLifecycleAndEgressPolicyTests
 
         Assert.False(metadataNeverAllowed.IsAllowed);
         Assert.Equal("Connector.EgressMetadataIpBlocked", metadataNeverAllowed.RejectionCode);
+        Assert.False(metadataTrailingDotBlocked.IsAllowed);
+        Assert.Equal("Connector.EgressMetadataBlocked", metadataTrailingDotBlocked.RejectionCode);
+        Assert.False(linkLocalNeverAllowed.IsAllowed);
+        Assert.Equal("Connector.EgressMetadataIpBlocked", linkLocalNeverAllowed.RejectionCode);
+        Assert.False(loopbackNeverAllowed.IsAllowed);
+        Assert.Equal("Connector.EgressMetadataIpBlocked", loopbackNeverAllowed.RejectionCode);
+        Assert.False(nat64NeverAllowed.IsAllowed);
+        Assert.Equal("Connector.EgressMetadataIpBlocked", nat64NeverAllowed.RejectionCode);
+        Assert.False(alibabaNeverAllowed.IsAllowed);
+        Assert.Equal("Connector.EgressMetadataIpBlocked", alibabaNeverAllowed.RejectionCode);
+        Assert.False(localhostTrailingDotBlocked.IsAllowed);
+        Assert.Equal("Connector.EgressMetadataBlocked", localhostTrailingDotBlocked.RejectionCode);
     }
 
     [Fact]
@@ -262,9 +318,23 @@ public sealed class ConnectionLifecycleAndEgressPolicyTests
             ["externalAccountId"] = "acct_1",
             ["accessToken"] = "tok_secret_value",
             ["notes"] = "sk_live_should_never_leak",
+            ["liveKeyValue"] = "sc_live_secret_value",
+            ["embeddedSecretNote"] = "prefix ghp_embeddedtoken suffix",
+            ["encryptedValue"] = "enc:ciphertextpayload",
             ["unlistedInternalPii"] = "ssn-123-45",
         };
-        var allowed = new HashSet<string>(["tenantId", "externalAccountId", "accessToken", "notes"], StringComparer.OrdinalIgnoreCase);
+        var allowed = new HashSet<string>(
+            [
+                "tenantId",
+                "externalAccountId",
+                "accessToken",
+                "notes",
+                "liveKeyValue",
+                "embeddedSecretNote",
+                "encryptedValue",
+            ],
+            StringComparer.OrdinalIgnoreCase
+        );
 
         var output = sut.MinimizeAndRedactOutboundMetadata(input, allowed);
 
@@ -272,6 +342,9 @@ public sealed class ConnectionLifecycleAndEgressPolicyTests
         Assert.Equal("acct_1", output["externalAccountId"]);
         Assert.Equal("[REDACTED]", output["accessToken"]);
         Assert.Equal("[REDACTED]", output["notes"]);
+        Assert.Equal("[REDACTED]", output["liveKeyValue"]);
+        Assert.Equal("[REDACTED]", output["embeddedSecretNote"]);
+        Assert.Equal("[REDACTED]", output["encryptedValue"]);
         Assert.False(output.ContainsKey("unlistedInternalPii"));
     }
 
@@ -293,11 +366,25 @@ public sealed class ConnectionLifecycleAndEgressPolicyTests
             expectedExternalAccountId: "acct_expected",
             accountIdPropertyName: "accountId"
         );
+        var duplicateKeySmuggle = sut.ValidateUntrustedJsonResponse(
+            "{\"accountId\":\"acct_expected\",\"ACCOUNTID\":\"acct_attacker\"}",
+            expectedExternalAccountId: "acct_expected",
+            accountIdPropertyName: "accountId"
+        );
+        var defaultCandidateDuplicateKeySmuggle = sut.ValidateUntrustedJsonResponse(
+            "{\"accountId\":\"acct_expected\",\"accountid\":\"acct_attacker\"}",
+            expectedExternalAccountId: "acct_expected"
+        );
         var valid = sut.ValidateUntrustedJsonResponse(
             "{\"accountId\":\"acct_expected\",\"status\":\"paid\"}",
             expectedExternalAccountId: "acct_expected",
             accountIdPropertyName: "accountId"
         );
+
+        Assert.False(duplicateKeySmuggle.IsValid);
+        Assert.Equal("Connector.ResponseDuplicateAccountClaim", duplicateKeySmuggle.RejectionCode);
+        Assert.False(defaultCandidateDuplicateKeySmuggle.IsValid);
+        Assert.Equal("Connector.ResponseDuplicateAccountClaim", defaultCandidateDuplicateKeySmuggle.RejectionCode);
 
         Assert.False(oversized.IsValid);
         Assert.Equal("Connector.ResponseTooLarge", oversized.RejectionCode);
