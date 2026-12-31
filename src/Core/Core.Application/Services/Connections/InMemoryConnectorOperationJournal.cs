@@ -22,7 +22,10 @@ public sealed class InMemoryConnectorOperationJournal : IConnectorOperationJourn
         "bearer ",
         "sk_live_",
         "sk_test_",
+        "sc_live_",
+        "sc_test_",
         "whsec_",
+        "enc:",
         "scr_pat_",
     ];
 
@@ -104,6 +107,7 @@ public sealed class InMemoryConnectorOperationJournal : IConnectorOperationJourn
                 sanitizedIntent.IdempotencyKey ?? string.Empty,
                 StringComparison.Ordinal
             )
+            || stored.Safety != sanitizedIntent.Safety
         )
         {
             return Task.FromResult(

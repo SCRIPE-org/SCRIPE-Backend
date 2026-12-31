@@ -15,6 +15,7 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
 {
     private const int DefaultMaxJsonDepth = 32;
     private static readonly IPAddress MetadataIpv4Address = IPAddress.Parse("169.254.169.254");
+    private static readonly IPAddress AlibabaMetadataIpv4Address = IPAddress.Parse("100.100.100.200");
     private static readonly IPAddress MetadataIpv6Address = IPAddress.Parse("fd00:ec2::254");
 
     private static readonly string[] SensitiveKeyFragments =
@@ -32,13 +33,22 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
         "credential",
     ];
 
-    private static readonly string[] SecretValuePrefixes =
+    private static readonly string[] EmbeddedSecretTokenPrefixes =
     [
         "sk_live_",
         "sk_test_",
+        "sc_live_",
+        "sc_test_",
         "rk_live_",
         "scr_pat_",
         "whsec_",
+        "ghp_",
+        "github_pat_",
+    ];
+
+    private static readonly string[] SecretValuePrefixes =
+    [
+        "enc:",
         "bearer ",
     ];
 
@@ -99,8 +109,9 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
             );
         }
 
-        var safeHost = $"{parsed.Scheme}://{parsed.IdnHost}";
-        if (IsAlwaysBlockedMetadataHost(parsed.IdnHost))
+        var normalizedHost = parsed.IdnHost.Trim().TrimEnd('.');
+        var safeHost = $"{parsed.Scheme}://{normalizedHost}";
+        if (IsAlwaysBlockedMetadataHost(normalizedHost))
         {
             LogBlockedEgress(_logger, safeHost, "Connector.EgressMetadataBlocked");
             return new ConnectorEgressTargetResult(
@@ -114,9 +125,12 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
         var hostExplicitlyAllowlisted =
             effectiveOptions.AllowPrivateNetworkOverride
             && effectiveOptions.AllowedPrivateHosts is not null
-            && effectiveOptions.AllowedPrivateHosts.Contains(
-                parsed.IdnHost,
-                StringComparer.OrdinalIgnoreCase
+            && effectiveOptions.AllowedPrivateHosts.Any(allowed =>
+                string.Equals(
+                    allowed.Trim().TrimEnd('.'),
+                    normalizedHost,
+                    StringComparison.OrdinalIgnoreCase
+                )
             );
 
         if (!hostExplicitlyAllowlisted && !WebhookUrlPolicy.TryValidate(url.Trim(), out _))
@@ -131,7 +145,7 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
         }
 
         IPAddress[] addresses;
-        if (IPAddress.TryParse(parsed.IdnHost, out var literalIp))
+        if (IPAddress.TryParse(normalizedHost, out var literalIp))
         {
             addresses = [literalIp];
         }
@@ -139,7 +153,7 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
         {
             try
             {
-                addresses = await _dnsResolver(parsed.IdnHost, ct).ConfigureAwait(false);
+                addresses = await _dnsResolver(normalizedHost, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -272,14 +286,21 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
                 var expected = expectedExternalAccountId.Trim();
                 if (!string.IsNullOrWhiteSpace(accountIdPropertyName))
                 {
-                    if (
-                        !TryGetStringPropertyCaseInsensitive(
-                            doc.RootElement,
-                            accountIdPropertyName.Trim(),
-                            out var actual
-                        )
-                        || string.IsNullOrWhiteSpace(actual)
-                    )
+                    var lookup = ReadAccountClaimProperty(
+                        doc.RootElement,
+                        accountIdPropertyName.Trim(),
+                        out var actual
+                    );
+                    if (lookup == ClaimLookupStatus.DuplicateKey)
+                    {
+                        return new ConnectorResponseValidationResult(
+                            false,
+                            "Connector.ResponseDuplicateAccountClaim",
+                            byteCount
+                        );
+                    }
+
+                    if (lookup != ClaimLookupStatus.FoundString || string.IsNullOrWhiteSpace(actual))
                     {
                         return new ConnectorResponseValidationResult(
                             false,
@@ -308,12 +329,31 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
                     ];
                     foreach (var candidateName in candidateNames)
                     {
+                        var lookup = ReadAccountClaimProperty(
+                            doc.RootElement,
+                            candidateName,
+                            out var actual
+                        );
+                        if (lookup == ClaimLookupStatus.DuplicateKey)
+                        {
+                            return new ConnectorResponseValidationResult(
+                                false,
+                                "Connector.ResponseDuplicateAccountClaim",
+                                byteCount
+                            );
+                        }
+
+                        if (lookup == ClaimLookupStatus.NonString)
+                        {
+                            return new ConnectorResponseValidationResult(
+                                false,
+                                "Connector.ResponseAccountMismatch",
+                                byteCount
+                            );
+                        }
+
                         if (
-                            TryGetStringPropertyCaseInsensitive(
-                                doc.RootElement,
-                                candidateName,
-                                out var actual
-                            )
+                            lookup == ClaimLookupStatus.FoundString
                             && !string.IsNullOrWhiteSpace(actual)
                             && !string.Equals(
                                 actual.Trim(),
@@ -344,40 +384,125 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
         }
     }
 
-    private static bool TryGetStringPropertyCaseInsensitive(
+    private static ClaimLookupStatus ReadAccountClaimProperty(
         JsonElement obj,
         string propertyName,
         out string? value
     )
     {
+        var matches = 0;
+        string? firstString = null;
+        var hasNonString = false;
+
         foreach (var prop in obj.EnumerateObject())
         {
-            if (string.Equals(prop.Name, propertyName, StringComparison.OrdinalIgnoreCase))
-            {
-                if (prop.Value.ValueKind == JsonValueKind.String)
-                {
-                    value = prop.Value.GetString();
-                    return true;
-                }
+            if (!string.Equals(prop.Name, propertyName, StringComparison.OrdinalIgnoreCase))
+                continue;
 
+            matches++;
+            if (matches > 1)
+            {
                 value = null;
-                return false;
+                return ClaimLookupStatus.DuplicateKey;
+            }
+
+            if (prop.Value.ValueKind == JsonValueKind.String)
+            {
+                firstString = prop.Value.GetString();
+            }
+            else
+            {
+                hasNonString = true;
             }
         }
 
-        value = null;
-        return false;
+        if (matches == 0)
+        {
+            value = null;
+            return ClaimLookupStatus.Missing;
+        }
+
+        if (hasNonString)
+        {
+            value = null;
+            return ClaimLookupStatus.NonString;
+        }
+
+        value = firstString;
+        return ClaimLookupStatus.FoundString;
     }
 
-    private static bool IsAlwaysBlockedMetadataHost(string host) =>
-        string.Equals(host, "169.254.169.254", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(host, "metadata.google.internal", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(host, "metadata", StringComparison.OrdinalIgnoreCase);
+    private enum ClaimLookupStatus
+    {
+        Missing = 0,
+        FoundString = 1,
+        DuplicateKey = 2,
+        NonString = 3,
+    }
+
+    private static bool IsAlwaysBlockedMetadataHost(string host)
+    {
+        var normalized = host.Trim().TrimEnd('.');
+        return string.Equals(normalized, "169.254.169.254", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, "100.100.100.200", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, "127.0.0.1", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, "::1", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, "0.0.0.0", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, "localhost", StringComparison.OrdinalIgnoreCase)
+            || normalized.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, "localhost.localdomain", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, "metadata.google.internal", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, "metadata.goog", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, "metadata", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool IsMetadataAddress(IPAddress address)
     {
-        var normalized = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
-        return normalized.Equals(MetadataIpv4Address) || normalized.Equals(MetadataIpv6Address);
+        if (address.IsIPv4MappedToIPv6)
+        {
+            return IsMetadataAddress(address.MapToIPv4());
+        }
+
+        var bytes = address.GetAddressBytes();
+        // Check NAT64 (64:ff9b::/96) embedded IPv4 target recursively.
+        if (
+            address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
+            && bytes.Length == 16
+            && bytes[0] == 0x00
+            && bytes[1] == 0x64
+            && bytes[2] == 0xff
+            && bytes[3] == 0x9b
+            && bytes[4] == 0
+            && bytes[5] == 0
+            && bytes[6] == 0
+            && bytes[7] == 0
+            && bytes[8] == 0
+            && bytes[9] == 0
+            && bytes[10] == 0
+            && bytes[11] == 0
+        )
+        {
+            var embeddedIpv4 = new IPAddress([bytes[12], bytes[13], bytes[14], bytes[15]]);
+            return IsMetadataAddress(embeddedIpv4);
+        }
+
+        if (IPAddress.IsLoopback(address))
+            return true;
+
+        if (address.Equals(MetadataIpv4Address)
+            || address.Equals(AlibabaMetadataIpv4Address)
+            || address.Equals(MetadataIpv6Address))
+        {
+            return true;
+        }
+
+        if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && bytes.Length == 4)
+        {
+            // Unconditionally block 0.0.0.0/8 ("this network") and 169.254.0.0/16 (link-local/IMDS)
+            return bytes[0] == 0 || (bytes[0] == 169 && bytes[1] == 254);
+        }
+
+        return address.IsIPv6LinkLocal || address.Equals(IPAddress.IPv6Any);
     }
 
     private static bool IsSensitiveKey(string key) =>
@@ -392,8 +517,11 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
 
         var trimmed = value.TrimStart();
         return SecretValuePrefixes.Any(prefix =>
-            trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-        );
+                trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            )
+            || EmbeddedSecretTokenPrefixes.Any(prefix =>
+                trimmed.Contains(prefix, StringComparison.OrdinalIgnoreCase)
+            );
     }
 
     [LoggerMessage(

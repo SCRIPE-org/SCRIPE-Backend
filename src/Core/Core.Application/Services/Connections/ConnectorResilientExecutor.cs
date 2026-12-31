@@ -152,6 +152,7 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
         }
 
         var record = intentResult.Value;
+        var effectiveSafety = record.Safety;
         switch (record.Status)
         {
             case ConnectorOperationExecutionStatus.Succeeded:
@@ -177,7 +178,7 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
                 );
             case ConnectorOperationExecutionStatus.PendingIntent
                 when record.AttemptCount > 0
-                    && safety == ConnectorOperationSafety.UnknownEffectSensitiveWrite:
+                    && effectiveSafety == ConnectorOperationSafety.UnknownEffectSensitiveWrite:
                 var escalated = await _journal
                     .UpdateStateAsync(
                         context.TenantId,
@@ -197,7 +198,14 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
                 );
         }
 
-        if (!_circuitBreaker.IsExecutionAllowed(context.TenantId, context.ConnectionId, now))
+        if (
+            !_circuitBreaker.TryBeginExecution(
+                context.TenantId,
+                context.ConnectionId,
+                now,
+                out var isHalfOpenProbe
+            )
+        )
         {
             LogCircuitOpen(_logger, context.TenantId, context.ConnectionId, normalizedOpKey);
             return new ConnectorResilientExecutionResult(
@@ -209,200 +217,262 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
             );
         }
 
-        var gateResult = await _preCallGate.AuthorizeAsync(adapter, context, ct).ConfigureAwait(false);
-        if (!gateResult.IsSuccess || gateResult.Value is null)
+        var probeFinalized = false;
+        try
         {
-            var blocked = await _journal
-                .UpdateStateAsync(
-                    context.TenantId,
-                    normalizedOpKey,
-                    ConnectorOperationExecutionStatus.BlockedByPolicy,
-                    record.AttemptCount,
-                    ConnectionHealthFailureCategory.AuthRejected,
-                    gateResult.Error.Code,
-                    ct
-                )
+            var gateResult = await _preCallGate
+                .AuthorizeAsync(adapter, context, ct)
                 .ConfigureAwait(false);
-
-            return new ConnectorResilientExecutionResult(
-                gateResult.Outcome,
-                blocked,
-                0,
-                DiagnosticCode: gateResult.Error.Code
-            );
-        }
-
-        var policy = options ?? new ConnectorExecutionPolicyOptions();
-        var maxAttempts = Math.Clamp(policy.MaxAttempts, 1, AbsoluteMaxAttempts);
-        var handle = gateResult.Value;
-
-        for (var attempt = 1; attempt <= maxAttempts; attempt++)
-        {
-            ct.ThrowIfCancellationRequested();
-
-            var response = await InvokeRemoteSafelyAsync(
-                    remoteCallAsync,
-                    handle,
-                    attempt,
-                    safety,
-                    ct
-                )
-                .ConfigureAwait(false);
-            var safeCode = InMemoryConnectorOperationJournal.SanitizeDiagnosticCode(
-                response.SanitizedDiagnosticCode
-            );
-
-            if (response.OutcomeKind == ConnectorRemoteCallOutcomeKind.Succeeded)
+            if (!gateResult.IsSuccess || gateResult.Value is null)
             {
-                _circuitBreaker.RecordSuccess(
+                var blocked = await _journal
+                    .UpdateStateAsync(
+                        context.TenantId,
+                        normalizedOpKey,
+                        ConnectorOperationExecutionStatus.BlockedByPolicy,
+                        record.AttemptCount,
+                        ConnectionHealthFailureCategory.AuthRejected,
+                        gateResult.Error.Code,
+                        ct
+                    )
+                    .ConfigureAwait(false);
+
+                return new ConnectorResilientExecutionResult(
+                    gateResult.Outcome,
+                    blocked,
+                    0,
+                    DiagnosticCode: gateResult.Error.Code
+                );
+            }
+
+            var policy = options ?? new ConnectorExecutionPolicyOptions();
+            var maxAttempts = Math.Clamp(policy.MaxAttempts, 1, AbsoluteMaxAttempts);
+            var handle = gateResult.Value;
+
+            for (var attempt = 1; attempt <= maxAttempts; attempt++)
+            {
+                ct.ThrowIfCancellationRequested();
+
+                // Re-authorize before retry attempts so handles/bindings expired or revoked
+                // during backoff or Retry-After sleep are never dispatched stale.
+                if (attempt > 1)
+                {
+                    var retryGateResult = await _preCallGate
+                        .AuthorizeAsync(adapter, context, ct)
+                        .ConfigureAwait(false);
+                    if (!retryGateResult.IsSuccess || retryGateResult.Value is null)
+                    {
+                        var blockedRetry = await _journal
+                            .UpdateStateAsync(
+                                context.TenantId,
+                                normalizedOpKey,
+                                ConnectorOperationExecutionStatus.BlockedByPolicy,
+                                attempt - 1,
+                                ConnectionHealthFailureCategory.AuthRejected,
+                                retryGateResult.Error.Code,
+                                ct
+                            )
+                            .ConfigureAwait(false);
+
+                        return new ConnectorResilientExecutionResult(
+                            retryGateResult.Outcome,
+                            blockedRetry,
+                            attempt - 1,
+                            DiagnosticCode: retryGateResult.Error.Code
+                        );
+                    }
+
+                    handle = retryGateResult.Value;
+                }
+
+                // Record in-flight attempt BEFORE calling the provider so an interruption or
+                // crash on attempt 1 of a sensitive write still guards against blind replay.
+                record = await _journal
+                    .UpdateStateAsync(
+                        context.TenantId,
+                        normalizedOpKey,
+                        ConnectorOperationExecutionStatus.PendingIntent,
+                        attempt,
+                        record.LastFailureCategory,
+                        null,
+                        ct
+                    )
+                    .ConfigureAwait(false);
+
+                var response = await InvokeRemoteSafelyAsync(
+                        remoteCallAsync,
+                        handle,
+                        attempt,
+                        effectiveSafety,
+                        ct
+                    )
+                    .ConfigureAwait(false);
+                var safeCode = InMemoryConnectorOperationJournal.SanitizeDiagnosticCode(
+                    response.SanitizedDiagnosticCode
+                );
+
+                if (response.OutcomeKind == ConnectorRemoteCallOutcomeKind.Succeeded)
+                {
+                    _circuitBreaker.RecordSuccess(
+                        context.TenantId,
+                        context.ConnectionId,
+                        _timeProvider.GetUtcNow()
+                    );
+                    probeFinalized = true;
+                    var succeeded = await _journal
+                        .UpdateStateAsync(
+                            context.TenantId,
+                            normalizedOpKey,
+                            ConnectorOperationExecutionStatus.Succeeded,
+                            attempt,
+                            ConnectionHealthFailureCategory.None,
+                            safeCode ?? "Connector.OperationSucceeded",
+                            ct
+                        )
+                        .ConfigureAwait(false);
+
+                    return new ConnectorResilientExecutionResult(
+                        ConnectorOperationOutcome.Succeeded,
+                        succeeded,
+                        attempt,
+                        DiagnosticCode: succeeded.SanitizedDiagnosticCode
+                    );
+                }
+
+                if (response.OutcomeKind == ConnectorRemoteCallOutcomeKind.PermanentFailure)
+                {
+                    var permanent = await _journal
+                        .UpdateStateAsync(
+                            context.TenantId,
+                            normalizedOpKey,
+                            ConnectorOperationExecutionStatus.FailedPermanent,
+                            attempt,
+                            response.FailureCategory,
+                            safeCode ?? "Connector.PermanentFailure",
+                            ct
+                        )
+                        .ConfigureAwait(false);
+
+                    LogPermanentFailure(
+                        _logger,
+                        context.TenantId,
+                        context.ConnectionId,
+                        normalizedOpKey,
+                        permanent.SanitizedDiagnosticCode ?? "Connector.PermanentFailure"
+                    );
+
+                    return new ConnectorResilientExecutionResult(
+                        MapPermanentOutcome(response),
+                        permanent,
+                        attempt,
+                        DiagnosticCode: permanent.SanitizedDiagnosticCode
+                    );
+                }
+
+                var requiresReconciliation =
+                    effectiveSafety == ConnectorOperationSafety.UnknownEffectSensitiveWrite
+                    || (
+                        effectiveSafety == ConnectorOperationSafety.IdempotentWrite
+                        && response.OutcomeKind
+                            == ConnectorRemoteCallOutcomeKind.UncertainPostSendFailure
+                    );
+
+                var circuitTripped = _circuitBreaker.RecordTransientFailure(
                     context.TenantId,
                     context.ConnectionId,
+                    policy.CircuitFailureThreshold,
+                    policy.CircuitOpenDuration,
                     _timeProvider.GetUtcNow()
                 );
-                var succeeded = await _journal
-                    .UpdateStateAsync(
-                        context.TenantId,
-                        normalizedOpKey,
-                        ConnectorOperationExecutionStatus.Succeeded,
-                        attempt,
-                        ConnectionHealthFailureCategory.None,
-                        safeCode ?? "Connector.OperationSucceeded",
-                        ct
-                    )
-                    .ConfigureAwait(false);
+                probeFinalized = true;
 
-                return new ConnectorResilientExecutionResult(
-                    ConnectorOperationOutcome.Succeeded,
-                    succeeded,
+                if (requiresReconciliation)
+                {
+                    var unknownRecord = await _journal
+                        .UpdateStateAsync(
+                            context.TenantId,
+                            normalizedOpKey,
+                            ConnectorOperationExecutionStatus.UnknownOutcomeRequiresReconciliation,
+                            attempt,
+                            response.FailureCategory,
+                            safeCode ?? "Connector.UnknownOutcomeRequiresReconciliation",
+                            ct
+                        )
+                        .ConfigureAwait(false);
+
+                    LogUnknownOutcome(
+                        _logger,
+                        context.TenantId,
+                        context.ConnectionId,
+                        normalizedOpKey,
+                        attempt
+                    );
+
+                    return new ConnectorResilientExecutionResult(
+                        ConnectorOperationOutcome.UnknownOutcome,
+                        unknownRecord,
+                        attempt,
+                        CircuitBreakerTripped: circuitTripped,
+                        DiagnosticCode: unknownRecord.SanitizedDiagnosticCode
+                    );
+                }
+
+                if (attempt >= maxAttempts || circuitTripped)
+                {
+                    var exhausted = await _journal
+                        .UpdateStateAsync(
+                            context.TenantId,
+                            normalizedOpKey,
+                            ConnectorOperationExecutionStatus.FailedTransientExhausted,
+                            attempt,
+                            response.FailureCategory,
+                            circuitTripped
+                                ? "Connector.CircuitBreakerTripped"
+                                : (safeCode ?? "Connector.TransientRetriesExhausted"),
+                            ct
+                        )
+                        .ConfigureAwait(false);
+
+                    return new ConnectorResilientExecutionResult(
+                        ConnectorOperationOutcome.TransientFailure,
+                        exhausted,
+                        attempt,
+                        CircuitBreakerTripped: circuitTripped,
+                        DiagnosticCode: exhausted.SanitizedDiagnosticCode
+                    );
+                }
+
+                var retryDelay = ComputeRetryDelay(
                     attempt,
-                    DiagnosticCode: succeeded.SanitizedDiagnosticCode
+                    response.RetryAfter,
+                    policy,
+                    _jitterSampler
                 );
-            }
-
-            if (response.OutcomeKind == ConnectorRemoteCallOutcomeKind.PermanentFailure)
-            {
-                var permanent = await _journal
-                    .UpdateStateAsync(
-                        context.TenantId,
-                        normalizedOpKey,
-                        ConnectorOperationExecutionStatus.FailedPermanent,
-                        attempt,
-                        response.FailureCategory,
-                        safeCode ?? "Connector.PermanentFailure",
-                        ct
-                    )
-                    .ConfigureAwait(false);
-
-                LogPermanentFailure(
+                LogRetryScheduled(
                     _logger,
                     context.TenantId,
                     context.ConnectionId,
                     normalizedOpKey,
-                    permanent.SanitizedDiagnosticCode ?? "Connector.PermanentFailure"
-                );
-
-                return new ConnectorResilientExecutionResult(
-                    MapPermanentOutcome(response),
-                    permanent,
                     attempt,
-                    DiagnosticCode: permanent.SanitizedDiagnosticCode
+                    retryDelay.TotalMilliseconds
                 );
+                await _delayProvider.DelayAsync(retryDelay, ct).ConfigureAwait(false);
             }
 
-            var requiresReconciliation =
-                safety == ConnectorOperationSafety.UnknownEffectSensitiveWrite
-                || (
-                    safety == ConnectorOperationSafety.IdempotentWrite
-                    && response.OutcomeKind == ConnectorRemoteCallOutcomeKind.UncertainPostSendFailure
-                );
-
-            var circuitTripped = _circuitBreaker.RecordTransientFailure(
-                context.TenantId,
-                context.ConnectionId,
-                policy.CircuitFailureThreshold,
-                policy.CircuitOpenDuration,
-                _timeProvider.GetUtcNow()
+            return new ConnectorResilientExecutionResult(
+                ConnectorOperationOutcome.TransientFailure,
+                record,
+                maxAttempts,
+                DiagnosticCode: "Connector.TransientRetriesExhausted"
             );
-
-            if (requiresReconciliation)
-            {
-                var unknownRecord = await _journal
-                    .UpdateStateAsync(
-                        context.TenantId,
-                        normalizedOpKey,
-                        ConnectorOperationExecutionStatus.UnknownOutcomeRequiresReconciliation,
-                        attempt,
-                        response.FailureCategory,
-                        safeCode ?? "Connector.UnknownOutcomeRequiresReconciliation",
-                        ct
-                    )
-                    .ConfigureAwait(false);
-
-                LogUnknownOutcome(
-                    _logger,
-                    context.TenantId,
-                    context.ConnectionId,
-                    normalizedOpKey,
-                    attempt
-                );
-
-                return new ConnectorResilientExecutionResult(
-                    ConnectorOperationOutcome.UnknownOutcome,
-                    unknownRecord,
-                    attempt,
-                    CircuitBreakerTripped: circuitTripped,
-                    DiagnosticCode: unknownRecord.SanitizedDiagnosticCode
-                );
-            }
-
-            if (attempt >= maxAttempts || circuitTripped)
-            {
-                var exhausted = await _journal
-                    .UpdateStateAsync(
-                        context.TenantId,
-                        normalizedOpKey,
-                        ConnectorOperationExecutionStatus.FailedTransientExhausted,
-                        attempt,
-                        response.FailureCategory,
-                        circuitTripped
-                            ? "Connector.CircuitBreakerTripped"
-                            : (safeCode ?? "Connector.TransientRetriesExhausted"),
-                        ct
-                    )
-                    .ConfigureAwait(false);
-
-                return new ConnectorResilientExecutionResult(
-                    ConnectorOperationOutcome.TransientFailure,
-                    exhausted,
-                    attempt,
-                    CircuitBreakerTripped: circuitTripped,
-                    DiagnosticCode: exhausted.SanitizedDiagnosticCode
-                );
-            }
-
-            record = await _journal
-                .UpdateStateAsync(
-                    context.TenantId,
-                    normalizedOpKey,
-                    ConnectorOperationExecutionStatus.PendingIntent,
-                    attempt,
-                    response.FailureCategory,
-                    safeCode,
-                    ct
-                )
-                .ConfigureAwait(false);
-
-            var retryDelay = ComputeRetryDelay(attempt, response.RetryAfter, policy, _jitterSampler);
-            LogRetryScheduled(_logger, context.TenantId, context.ConnectionId, normalizedOpKey, attempt, retryDelay.TotalMilliseconds);
-            await _delayProvider.DelayAsync(retryDelay, ct).ConfigureAwait(false);
         }
-
-        return new ConnectorResilientExecutionResult(
-            ConnectorOperationOutcome.TransientFailure,
-            record,
-            maxAttempts,
-            DiagnosticCode: "Connector.TransientRetriesExhausted"
-        );
+        finally
+        {
+            if (isHalfOpenProbe && !probeFinalized)
+            {
+                _circuitBreaker.ReleaseHalfOpenProbe(context.TenantId, context.ConnectionId);
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -651,6 +721,14 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
+        }
+        catch (OperationCanceledException)
+        {
+            return new ConnectorRemoteCallResponse(
+                ConnectorRemoteCallOutcomeKind.UncertainPostSendFailure,
+                FailureCategory: ConnectionHealthFailureCategory.Timeout,
+                SanitizedDiagnosticCode: "Connector.RemoteCallTimeout"
+            );
         }
         catch (TimeoutException)
         {

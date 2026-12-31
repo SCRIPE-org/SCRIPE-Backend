@@ -13,8 +13,18 @@ public sealed class InMemoryConnectorCircuitBreakerRegistry : IConnectorCircuitB
         new();
 
     /// <inheritdoc />
-    public bool IsExecutionAllowed(Guid tenantId, Guid connectionId, DateTimeOffset utcNow)
+    public bool IsExecutionAllowed(Guid tenantId, Guid connectionId, DateTimeOffset utcNow) =>
+        TryBeginExecution(tenantId, connectionId, utcNow, out _);
+
+    /// <inheritdoc />
+    public bool TryBeginExecution(
+        Guid tenantId,
+        Guid connectionId,
+        DateTimeOffset utcNow,
+        out bool isHalfOpenProbe
+    )
     {
+        isHalfOpenProbe = false;
         if (tenantId == Guid.Empty || connectionId == Guid.Empty)
             return false;
 
@@ -32,10 +42,26 @@ public sealed class InMemoryConnectorCircuitBreakerRegistry : IConnectorCircuitB
             if (!state.HalfOpenProbeInFlight)
             {
                 state.HalfOpenProbeInFlight = true;
+                isHalfOpenProbe = true;
                 return true;
             }
 
             return false;
+        }
+    }
+
+    /// <inheritdoc />
+    public void ReleaseHalfOpenProbe(Guid tenantId, Guid connectionId)
+    {
+        if (tenantId == Guid.Empty || connectionId == Guid.Empty)
+            return;
+
+        if (!_states.TryGetValue((tenantId, connectionId), out var state))
+            return;
+
+        lock (state.Gate)
+        {
+            state.HalfOpenProbeInFlight = false;
         }
     }
 

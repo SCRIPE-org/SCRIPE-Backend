@@ -260,6 +260,33 @@ public sealed partial class DeterministicConnectionResolver
             );
         }
 
+        if (
+            !string.Equals(
+                candidate.ProviderKey,
+                providerKey,
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
+        {
+            var entry = await QuarantineAsync(
+                    request.TenantId,
+                    providerKey,
+                    pin.ConnectionId,
+                    pinKey,
+                    ConnectionQuarantineReason.HistoricalAccountMismatch,
+                    "Connector.HistoricalCandidateProviderMismatch",
+                    ct
+                )
+                .ConfigureAwait(false);
+
+            return new ConnectionResolutionResult(
+                ConnectionBindingResolutionStatus.AccountMismatch,
+                OperationPin: pin,
+                QuarantineEntry: entry,
+                DiagnosticCode: "Connector.HistoricalCandidateProviderMismatch"
+            );
+        }
+
         if (!candidate.IsPlatformManaged && candidate.TenantId != request.TenantId)
         {
             var entry = await QuarantineAsync(
