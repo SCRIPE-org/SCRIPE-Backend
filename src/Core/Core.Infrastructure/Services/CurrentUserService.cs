@@ -242,6 +242,18 @@ public class CurrentUserService : ICurrentUser
             StringComparison.Ordinal
         );
 
+    private ApiKeyEffectiveSecurityContext? ApiKeyContext =>
+        IsApiKeyAuthenticated
+        && Id.HasValue
+        && _httpContextAccessor.HttpContext?.Items.TryGetValue(
+            ApiKeyRequestItemKeys.EffectiveSecurityContext,
+            out var obj
+        ) == true
+        && obj is ApiKeyEffectiveSecurityContext ctx
+        && ctx.ApiKeyId == Id.Value
+            ? ctx
+            : null;
+
     public bool IsSuperUser =>
         IsOperationalUser
         && !IsMembershipContext
@@ -394,6 +406,9 @@ public class CurrentUserService : ICurrentUser
             if (!IsOperationalUser || !Id.HasValue)
                 return [];
 
+            if (IsApiKeyAuthenticated)
+                return ApiKeyContext?.Roles ?? [];
+
             if (
                 _httpContextAccessor.HttpContext?.Items.TryGetValue(
                     TenantContextRequestItemKeys.EffectiveRoles,
@@ -427,6 +442,9 @@ public class CurrentUserService : ICurrentUser
 
             if (!IsOperationalUser || !Id.HasValue)
                 return [];
+
+            if (IsApiKeyAuthenticated)
+                return ApiKeyContext?.Permissions ?? (IEnumerable<string>)[];
 
             if (IsPersonalAccessToken)
             {
@@ -484,6 +502,9 @@ public class CurrentUserService : ICurrentUser
         if (!IsOperationalUser || !Id.HasValue)
             return false;
 
+        if (IsApiKeyAuthenticated)
+            return ApiKeyContext?.Permissions.Contains(permission) == true;
+
         if (IsPersonalAccessToken)
         {
             var patHasScope = (_cachedPermissions ??= GetPatScopes()).Contains(permission);
@@ -524,6 +545,8 @@ public class CurrentUserService : ICurrentUser
 
         if (!IsOperationalUser || !Id.HasValue)
             return false;
+        if (IsApiKeyAuthenticated)
+            return ApiKeyContext?.Permissions.Contains(permission) == true;
         if (IsPersonalAccessToken)
         {
             var patHasScope = (_cachedPermissions ??= GetPatScopes()).Contains(permission);
@@ -684,6 +707,10 @@ public class CurrentUserService : ICurrentUser
             if (!IsOperationalUser)
                 return new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 
+            if (IsApiKeyAuthenticated)
+                return ApiKeyContext?.RestrictedFields
+                    ?? new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+
             if (
                 _httpContextAccessor.HttpContext?.Items.TryGetValue(
                     TenantContextRequestItemKeys.ValidatedContextMode,
@@ -758,6 +785,10 @@ public class CurrentUserService : ICurrentUser
             if (!IsOperationalUser)
                 return new Dictionary<string, string>();
 
+            if (IsApiKeyAuthenticated)
+                return ApiKeyContext?.PermissionScopes
+                    ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
             if (
                 _httpContextAccessor.HttpContext?.Items.TryGetValue(
                     TenantContextRequestItemKeys.ValidatedContextMode,
@@ -824,6 +855,10 @@ public class CurrentUserService : ICurrentUser
                 resolved = _cachedPermissionRecordScopes;
             }
             else if (!IsOperationalUser)
+            {
+                return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            }
+            else if (IsApiKeyAuthenticated)
             {
                 return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             }
@@ -900,6 +935,10 @@ public class CurrentUserService : ICurrentUser
                 resolved = _cachedBoundGrants;
             }
             else if (!IsOperationalUser)
+            {
+                return Array.Empty<BoundGrant>();
+            }
+            else if (IsApiKeyAuthenticated)
             {
                 return Array.Empty<BoundGrant>();
             }

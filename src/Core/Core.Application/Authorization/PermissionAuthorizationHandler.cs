@@ -73,11 +73,9 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
 
         // Personal Access Tokens (scr_pat_...) NEVER inherit the SystemProtected god-mode bypass
         // and must hold the specific permission in their intersected `pat_scope` claims.
-        var isPat = string.Equals(
-            context.User.FindFirst("auth_method")?.Value,
-            "pat",
-            StringComparison.Ordinal
-        );
+        var authMethod = context.User.FindFirst("auth_method")?.Value;
+        var isPat = string.Equals(authMethod, "pat", StringComparison.Ordinal);
+        var isApiKey = string.Equals(authMethod, "api_key", StringComparison.OrdinalIgnoreCase);
         if (isPat)
         {
             var hasPatScope = context.User.Claims.Any(c =>
@@ -95,6 +93,45 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
         }
 
         var httpContext = ResolveHttpContext(context.Resource);
+        var claimTenantId = ResolveClaimTenantId(context.User);
+
+        // API keys authenticate strictly against the request-scoped effective security context
+        // populated by ApiKeyUsageMiddleware — never query IUserPermissionCache by apiKey.Id.
+        if (isApiKey)
+        {
+            if (
+                httpContext?.Items.TryGetValue(
+                    ApiKeyRequestItemKeys.EffectiveSecurityContext,
+                    out var apiKeyCtxObj
+                ) != true
+                || apiKeyCtxObj is not ApiKeyEffectiveSecurityContext apiKeyCtx
+                || apiKeyCtx.ApiKeyId != userId
+                || (claimTenantId.HasValue && apiKeyCtx.TenantId != claimTenantId.Value)
+                || !apiKeyCtx.Permissions.Contains(requirement.Permission)
+                || _permissionCatalog?.IsPlatformOnly(requirement.Permission) == true
+            )
+            {
+                return;
+            }
+
+            if (
+                apiKeyCtx.TenantId != Guid.Empty
+                && _featureChecker is not null
+                && _permissionCatalog is not null
+                && !await _permissionCatalog.IsPermissionFeatureEnabledAsync(
+                    requirement.Permission,
+                    _featureChecker,
+                    apiKeyCtx.TenantId
+                )
+            )
+            {
+                return;
+            }
+
+            context.Succeed(requirement);
+            return;
+        }
+
         var isMembershipContext =
             _currentUser?.IsMembershipContext == true
             || (
@@ -147,7 +184,6 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
         // per-tenant ResyncTenantPermissionsCommand run, not something enforced automatically).
         // Re-checking here closes that gap categorically instead of depending on every tenant
         // having already been resynced — and blocks standing TenantMembership callers as well.
-        var claimTenantId = ResolveClaimTenantId(context.User);
         var isPlatformOnly =
             _permissionCatalog?.IsPlatformOnly(requirement.Permission)
             ?? (await _permissionCache.GetPlatformOnlyPermissionCodesAsync())?.Contains(

@@ -6,6 +6,7 @@ using API.Middleware;
 using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -660,16 +661,16 @@ public sealed class ApiKeyLifecycleTests
             var context = CreateRequest(first.ServiceProvider, credential);
             var reached = await Record.ExceptionAsync(() => middleware.InvokeAsync(context));
             ReferenceEquals(reached, stop).Should().BeTrue();
-            permissions
-                .Received(1)
-                .PrimeCache(
-                    Guid.Parse(credential.Id),
-                    Arg.Any<IReadOnlyList<string>>(),
-                    Arg.Is<IReadOnlyList<string>>(p => p.Count == 1 && p[0] == "apikeys.view"),
-                    Arg.Any<IReadOnlyDictionary<string, List<string>>?>(),
-                    Arg.Any<IReadOnlyDictionary<string, string>?>(),
-                    false
-                );
+            permissions.DidNotReceiveWithAnyArgs().PrimeCache(default, default!, default!);
+            context.Items
+                .TryGetValue(ApiKeyRequestItemKeys.EffectiveSecurityContext, out var stored)
+                .Should()
+                .BeTrue();
+            var effective = Assert.IsType<ApiKeyEffectiveSecurityContext>(stored);
+            effective.ApiKeyId.Should().Be(Guid.Parse(credential.Id));
+            effective.TenantId.Should().Be(tenantId);
+            effective.Permissions.Count.Should().Be(1);
+            effective.Permissions.Contains("apikeys.view").Should().BeTrue();
         }
 
         if (deactivateCreator)
@@ -683,6 +684,7 @@ public sealed class ApiKeyLifecycleTests
         await middleware.InvokeAsync(denied);
         denied.Response.StatusCode.Should().Be(expectedStatus);
         denied.User.Identity!.IsAuthenticated.Should().BeFalse();
+        denied.Items.ContainsKey(ApiKeyRequestItemKeys.EffectiveSecurityContext).Should().BeFalse();
         permissions.DidNotReceiveWithAnyArgs().PrimeCache(default, default!, default!);
         await permissions.DidNotReceiveWithAnyArgs().GetPermissionsAsync(default);
         await users.Received(2).GetWithRolesAsync(creator.Id, Arg.Any<CancellationToken>());
@@ -690,7 +692,7 @@ public sealed class ApiKeyLifecycleTests
     }
 
     [Theory]
-    [InlineData(true, StatusCodes.Status401Unauthorized)]
+    [InlineData(true, StatusCodes.Status403Forbidden)]
     [InlineData(false, StatusCodes.Status403Forbidden)]
     public async Task SplitHostRechecksCreatorPermissionsBeforeTheNextRequest(
         bool removeAll,
@@ -772,16 +774,22 @@ public sealed class ApiKeyLifecycleTests
         var creatorId = Guid.NewGuid();
         var localizer = Substitute.For<ILocalizer>();
         localizer["auth.forbidden"].Returns("localized-denial");
-        await using var services = BuildProvider(tenantId, creatorId, s => s.AddSingleton(localizer));
+        var authorityResolver = Substitute.For<ICreatorSecurityAuthorityResolver>();
+        await using var services = BuildProvider(
+            tenantId,
+            creatorId,
+            s =>
+            {
+                s.AddSingleton(localizer);
+                s.AddSingleton(authorityResolver);
+            }
+        );
         var credential = await CreateRestrictedKeyAsync(services, tenantId, "apikeys.view,webhooks.view");
         await using var scope = services.CreateAsyncScope();
         var provider = scope.ServiceProvider;
         var permissions = provider.GetRequiredService<IUserPermissionCache>();
-        permissions
-            .GetPermissionsAsync(creatorId, Arg.Any<CancellationToken>())
-            .Returns(new HashSet<string> { "apikeys.view" });
-        permissions
-            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
+        authorityResolver
+            .ResolveForApiKeyAsync(tenantId, creatorId, Arg.Any<CancellationToken>())
             .Returns(async call =>
             {
                 // Commit from a different request after the original row was read.
@@ -823,7 +831,14 @@ public sealed class ApiKeyLifecycleTests
                         throw new ArgumentOutOfRangeException(nameof(change));
                 }
                 await db.SaveChangesAsync(ct);
-                return new HashSet<string>();
+                return new CreatorAuthorityResult(
+                    CreatorAuthorityStatus.Authorized,
+                    ["KEY_READER"],
+                    ["apikeys.view"],
+                    new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase),
+                    new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+                    []
+                );
             });
 
         var context = CreateRequest(provider, credential);
@@ -833,7 +848,9 @@ public sealed class ApiKeyLifecycleTests
         var middleware = new ApiKeyUsageMiddleware(_ => Task.FromException(stop), services);
         var reached = await Record.ExceptionAsync(() => middleware.InvokeAsync(context));
 
-        await permissions.Received(1).GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>());
+        await authorityResolver
+            .Received(1)
+            .ResolveForApiKeyAsync(tenantId, creatorId, Arg.Any<CancellationToken>());
         if (expectedStatus == StatusCodes.Status200OK)
         {
             ReferenceEquals(reached, stop).Should().BeTrue();
@@ -843,6 +860,7 @@ public sealed class ApiKeyLifecycleTests
 
         reached.Should().BeNull();
         permissions.DidNotReceiveWithAnyArgs().PrimeCache(default, default!, default!);
+        context.Items.ContainsKey(ApiKeyRequestItemKeys.EffectiveSecurityContext).Should().BeFalse();
         context.User.Identity!.IsAuthenticated.Should().BeFalse();
         context.Response.StatusCode.Should().Be(expectedStatus);
         body.Position = 0;
@@ -863,7 +881,16 @@ public sealed class ApiKeyLifecycleTests
         var tenantId = Guid.NewGuid();
         var creatorId = Guid.NewGuid();
         var clock = Substitute.For<TimeProvider>();
-        await using var services = BuildProvider(tenantId, creatorId, s => s.AddSingleton(clock));
+        var authorityResolver = Substitute.For<ICreatorSecurityAuthorityResolver>();
+        await using var services = BuildProvider(
+            tenantId,
+            creatorId,
+            s =>
+            {
+                s.AddSingleton(clock);
+                s.AddSingleton(authorityResolver);
+            }
+        );
         var credential = await CreateRestrictedKeyAsync(services, tenantId);
         await using var scope = services.CreateAsyncScope();
         var provider = scope.ServiceProvider;
@@ -873,15 +900,19 @@ public sealed class ApiKeyLifecycleTests
         var now = deadline.AddSeconds(-1);
         clock.GetUtcNow().Returns(_ => now);
         var permissions = provider.GetRequiredService<IUserPermissionCache>();
-        permissions
-            .GetPermissionsAsync(creatorId, Arg.Any<CancellationToken>())
-            .Returns(new HashSet<string> { "apikeys.view" });
-        permissions
-            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
+        authorityResolver
+            .ResolveForApiKeyAsync(tenantId, creatorId, Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 now = deadline.AddTicks(ticksFromExpiry);
-                return new HashSet<string>();
+                return new CreatorAuthorityResult(
+                    CreatorAuthorityStatus.Authorized,
+                    ["KEY_READER"],
+                    ["apikeys.view"],
+                    new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase),
+                    new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+                    []
+                );
             });
 
         var context = CreateRequest(provider, credential);
@@ -902,6 +933,7 @@ public sealed class ApiKeyLifecycleTests
 
         reached.Should().BeNull();
         permissions.DidNotReceiveWithAnyArgs().PrimeCache(default, default!, default!);
+        context.Items.ContainsKey(ApiKeyRequestItemKeys.EffectiveSecurityContext).Should().BeFalse();
         context.User.Identity!.IsAuthenticated.Should().BeFalse();
         context.Response.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
         body.Position = 0;
@@ -1033,7 +1065,9 @@ public sealed class ApiKeyLifecycleTests
             {
                 registrations.AddSingleton(users);
                 registrations.AddSingleton(tenants);
+                registrations.AddSingleton(Substitute.For<ITenantMembershipRepository>());
                 registrations.AddSingleton<IUserSecurityService, UserSecurityService>();
+                registrations.AddScoped<ICreatorSecurityAuthorityResolver, CreatorSecurityAuthorityResolver>();
             }
         );
         var permissions = services.GetRequiredService<IUserPermissionCache>();
@@ -1070,17 +1104,16 @@ public sealed class ApiKeyLifecycleTests
         context.User.FindFirst(ClaimTypes.NameIdentifier)!.Value.Should().Be(credential.Id);
         context.User.FindFirst("tenantId")!.Value.Should().Be(tenantId.ToString());
         context.User.FindFirst("auth_method")!.Value.Should().Be("api_key");
-        permissions.ReceivedWithAnyArgs(1).PrimeCache(default, default!, default!);
-        permissions
-            .Received(1)
-            .PrimeCache(
-                key.Id,
-                Arg.Any<IReadOnlyList<string>>(),
-                Arg.Is<IReadOnlyList<string>>(p => p.Count == 1 && p[0] == "apikeys.view"),
-                Arg.Any<IReadOnlyDictionary<string, List<string>>?>(),
-                Arg.Any<IReadOnlyDictionary<string, string>?>(),
-                false
-            );
+        permissions.DidNotReceiveWithAnyArgs().PrimeCache(default, default!, default!);
+        context.Items
+            .TryGetValue(ApiKeyRequestItemKeys.EffectiveSecurityContext, out var stored)
+            .Should()
+            .BeTrue();
+        var effective = Assert.IsType<ApiKeyEffectiveSecurityContext>(stored);
+        effective.ApiKeyId.Should().Be(key.Id);
+        effective.TenantId.Should().Be(tenantId);
+        effective.Permissions.Count.Should().Be(1);
+        effective.Permissions.Contains("apikeys.view").Should().BeTrue();
         return key.ExpiresAt.GetValueOrDefault();
     }
 
@@ -1098,6 +1131,9 @@ public sealed class ApiKeyLifecycleTests
                 registrations.AddTransient<IUserPermissionCache>(_ => new HttpUserPermissionCache(
                     client
                 ));
+                registrations.AddTransient<ICreatorSecurityAuthorityResolver>(_ =>
+                    new HttpCreatorSecurityAuthorityResolver(client)
+                );
                 if (counterStore is not null)
                 {
                     registrations.AddSingleton(counterStore);
@@ -1139,23 +1175,25 @@ public sealed class ApiKeyLifecycleTests
         {
             cancellationToken.ThrowIfCancellationRequested();
             const string root = "/api/v1/Permissions/internal";
-            var creator = $"{root}/user/{creatorId}";
             var path = request.RequestUri!.AbsolutePath;
             object payload;
-            if (path == $"{creator}/permissions")
+            if (
+                path.StartsWith($"{root}/tenant/", StringComparison.Ordinal)
+                && path.EndsWith($"/creator/{creatorId:D}/api-key-authority", StringComparison.Ordinal)
+            )
             {
                 PermissionReads++;
-                payload = Permissions;
+                payload = new CreatorAuthorityResult(
+                    CreatorAuthorityStatus.Authorized,
+                    [],
+                    Permissions,
+                    new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase),
+                    new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+                    []
+                );
             }
-            else if (path == $"{creator}/roles" || path == $"{root}/platform-only-codes")
-                payload = Array.Empty<string>();
-            else if (
-                path == $"{creator}/restricted-fields"
-                || path == $"{creator}/permission-scopes"
-            )
-                payload = new Dictionary<string, string>();
             else
-                throw new InvalidOperationException("Unexpected Identity permission request.");
+                throw new InvalidOperationException($"Unexpected Identity permission request: {path}");
 
             return Task.FromResult(
                 new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(payload) }
@@ -1278,6 +1316,7 @@ public sealed class ApiKeyLifecycleTests
         // Other denial paths run after rate limiting and can return the same status.
         cache.ReceivedCalls().Should().BeEmpty();
         permissions.DidNotReceiveWithAnyArgs().PrimeCache(default, default!, default!);
+        context.Items.ContainsKey(ApiKeyRequestItemKeys.EffectiveSecurityContext).Should().BeFalse();
         context.User.Identity!.IsAuthenticated.Should().BeFalse();
         context.Response.StatusCode.Should().Be(expectedStatus);
         body.Position = 0;
@@ -1370,6 +1409,20 @@ public sealed class ApiKeyLifecycleTests
         services.AddSingleton(Substitute.For<IActivePersonalTokenCountReader>());
         services.AddSingleton(Substitute.For<ICacheService>());
         services.AddSingleton(Substitute.For<IUserPermissionCache>());
+        var defaultAuthority = Substitute.For<ICreatorSecurityAuthorityResolver>();
+        defaultAuthority
+            .ResolveForApiKeyAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new CreatorAuthorityResult(
+                    CreatorAuthorityStatus.Authorized,
+                    ["KEY_READER"],
+                    ["apikeys.view"],
+                    new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase),
+                    new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+                    []
+                )
+            );
+        services.AddSingleton(defaultAuthority);
         services.AddSingleton<API.Security.IApiKeyCounterStore>(sp =>
             new API.Security.InMemoryApiKeyCounterStore(sp.GetService<TimeProvider>())
         );

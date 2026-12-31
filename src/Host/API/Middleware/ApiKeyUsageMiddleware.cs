@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Security.Claims;
 using API.Security;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.RowLevelSecurity;
 using Core.Domain.RowLevelSecurity;
 using Identity.Application.Abstractions;
@@ -28,6 +29,9 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
 
     public async Task InvokeAsync(HttpContext context)
     {
+        // Clear any pre-existing request-scoped API key authority to prevent stale/spoofed state.
+        context.Items.Remove(ApiKeyRequestItemKeys.EffectiveSecurityContext);
+
         if (!context.Request.Headers.TryGetValue("X-API-Key", out var values))
         {
             await next(context);
@@ -42,12 +46,11 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         }
 
         // ASP.NET binds InvokeAsync parameters before the header check. Split hosts
-        // without Integrations or the atomic counter store must fail closed.
+        // without Integrations, authority resolution, or the atomic counter store must fail closed.
         var services = context.RequestServices;
         if (
             services.GetService<IntegrationsDbContext>() is not { } db
-            || services.GetService<ICacheService>() is not { } cache
-            || services.GetService<IUserPermissionCache>() is not { } permissionCache
+            || services.GetService<ICreatorSecurityAuthorityResolver>() is not { } authorityResolver
             || services.GetService<IApiKeyCounterStore>() is not { } counterStore
         )
         {
@@ -298,35 +301,59 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             return;
         }
 
-        var (creatorSecurity, failureStatus, failureError, failureMessage) =
-            await ResolveCreatorSecurityAsync(context, apiKey, permissionCache);
-
-        if (creatorSecurity is null)
+        if (!apiKey.CreatedBy.HasValue || apiKey.CreatedBy.Value == Guid.Empty)
         {
             await WriteErrorResponseAsync(
                 context,
-                failureStatus ?? StatusCodes.Status401Unauthorized,
-                failureError ?? "Unauthorized",
-                failureMessage ?? "API key creator principal could not be verified."
+                StatusCodes.Status401Unauthorized,
+                "Unauthorized",
+                "API key is not bound to an active creator principal."
             );
             return;
         }
 
-        IReadOnlySet<string> platformOnlyCodes;
-        using (
-            rlsElevation?.Begin(
-                RlsElevationReason.PreAuthLookup,
-                "ApiKeyUsageMiddleware.ResolvePlatformOnlyPermissions"
-            )
-        )
+        var authority = await authorityResolver.ResolveForApiKeyAsync(
+            apiKey.TenantId,
+            apiKey.CreatedBy.Value,
+            context.RequestAborted
+        );
+
+        if (authority.Status != CreatorAuthorityStatus.Authorized)
         {
-            platformOnlyCodes =
-                await permissionCache.GetPlatformOnlyPermissionCodesAsync(context.RequestAborted)
-                ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var (status, error, message) = authority.Status switch
+            {
+                CreatorAuthorityStatus.CreatorInactive => (
+                    StatusCodes.Status401Unauthorized,
+                    "Unauthorized",
+                    "API key creator principal is inactive or missing."
+                ),
+                CreatorAuthorityStatus.TenantMismatch => (
+                    StatusCodes.Status403Forbidden,
+                    "Forbidden",
+                    "API key creator is not authorized for the target tenant."
+                ),
+                CreatorAuthorityStatus.TenantInactive => (
+                    StatusCodes.Status403Forbidden,
+                    "Forbidden",
+                    "API key tenant is inactive or suspended."
+                ),
+                _ => (
+                    StatusCodes.Status503ServiceUnavailable,
+                    Core.Application.Localization.ErrorCodes.ServiceUnavailable,
+                    "API key creator authority could not be verified."
+                ),
+            };
+            await WriteErrorResponseAsync(context, status, error, message);
+            return;
         }
 
+        var platformOnlyCodes = new HashSet<string>(
+            authority.PlatformOnlyCodes,
+            StringComparer.OrdinalIgnoreCase
+        );
+
         var creatorPermissionSet = new HashSet<string>(
-            creatorSecurity.Permissions,
+            authority.Permissions,
             StringComparer.OrdinalIgnoreCase
         );
 
@@ -352,17 +379,17 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
             effectivePermissions,
             StringComparer.OrdinalIgnoreCase
         );
-        var effectiveScopes = creatorSecurity
+        var effectiveScopes = authority
             .PermissionScopes.Where(kvp => effectivePermissionSet.Contains(kvp.Key))
             .ToDictionary(kvp => kvp.Key, kvp => kvp.Value, StringComparer.OrdinalIgnoreCase);
 
-        var effectiveRestrictedFields = creatorSecurity.RestrictedFields.ToDictionary(
+        var effectiveRestrictedFields = authority.RestrictedFields.ToDictionary(
             kvp => kvp.Key,
             kvp => new List<string>(kvp.Value),
             StringComparer.OrdinalIgnoreCase
         );
 
-        var effectiveRoles = creatorSecurity
+        var effectiveRoles = authority
             .Roles.Where(r =>
                 !string.IsNullOrWhiteSpace(r)
                 && !string.Equals(r, "SUPER_USER", StringComparison.OrdinalIgnoreCase)
@@ -442,15 +469,17 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
         var identity = new ClaimsIdentity(claims, "ApiKeyAuthentication");
         context.User = new ClaimsPrincipal(identity);
 
-        // Prime the permission cache with intersected scopes, creator roles, real FLS, and real scope overrides.
-        permissionCache.PrimeCache(
-            apiKey.Id,
-            effectiveRoles,
-            effectivePermissions,
-            effectiveRestrictedFields,
-            effectiveScopes,
-            isSystemProtectedUser: false
-        );
+        // Store effective authority exclusively on the active request context so split hosts
+        // never query IUserPermissionCache by apiKey.Id and never pollute shared caches.
+        context.Items[ApiKeyRequestItemKeys.EffectiveSecurityContext] =
+            new ApiKeyEffectiveSecurityContext(
+                apiKey.Id,
+                apiKey.TenantId,
+                effectiveRoles,
+                effectivePermissionSet,
+                effectiveRestrictedFields,
+                effectiveScopes
+            );
 
         // Record the request
         var sw = Stopwatch.StartNew();
@@ -682,153 +711,6 @@ public class ApiKeyUsageMiddleware(RequestDelegate next, IServiceProvider servic
                 catch { }
             }
         });
-    }
-
-    private sealed record CreatorSecurityContext(
-        IReadOnlyList<string> Roles,
-        IReadOnlyCollection<string> Permissions,
-        IReadOnlyDictionary<string, List<string>> RestrictedFields,
-        IReadOnlyDictionary<string, string> PermissionScopes
-    );
-
-    private static async Task<(
-        CreatorSecurityContext? Context,
-        int? FailureStatus,
-        string? FailureError,
-        string? FailureMessage
-    )> ResolveCreatorSecurityAsync(
-        HttpContext context,
-        ApiKey apiKey,
-        IUserPermissionCache permissionCache
-    )
-    {
-        if (!apiKey.CreatedBy.HasValue || apiKey.CreatedBy.Value == Guid.Empty)
-        {
-            return (
-                null,
-                StatusCodes.Status401Unauthorized,
-                "Unauthorized",
-                "API key is not bound to an active creator principal."
-            );
-        }
-
-        var creatorId = apiKey.CreatedBy.Value;
-        var scopedProvider = context.RequestServices;
-        var rlsElevation = scopedProvider.GetService<IRlsElevationScope>();
-
-        using var _ = rlsElevation?.Begin(
-            RlsElevationReason.PreAuthLookup,
-            "ApiKeyUsageMiddleware.ResolveCreatorSecurity"
-        );
-
-        var tenantRepo = scopedProvider.GetService<ITenantRepository>();
-        if (
-            tenantRepo is not null
-            && !await tenantRepo.IsActiveTenantAsync(apiKey.TenantId, context.RequestAborted)
-        )
-        {
-            return (
-                null,
-                StatusCodes.Status403Forbidden,
-                "Forbidden",
-                "API key tenant is inactive or suspended."
-            );
-        }
-
-        var creatorRepository = scopedProvider.GetService<IUserRepository>();
-        var securityService = scopedProvider.GetService<IUserSecurityService>();
-        if (creatorRepository is not null && securityService is not null)
-        {
-            var creator = await creatorRepository.GetWithRolesAsync(
-                creatorId,
-                context.RequestAborted
-            );
-            if (creator is null || creator.IsDeleted || !creator.IsActive)
-            {
-                return (
-                    null,
-                    StatusCodes.Status401Unauthorized,
-                    "Unauthorized",
-                    "API key creator principal is inactive or missing."
-                );
-            }
-
-            if (creator.TenantId.HasValue)
-            {
-                if (creator.TenantId.Value != apiKey.TenantId)
-                {
-                    return (
-                        null,
-                        StatusCodes.Status403Forbidden,
-                        "Forbidden",
-                        "API key creator is not authorized for the target tenant."
-                    );
-                }
-
-                if (
-                    creator.Tenant is null
-                    || !creator.Tenant.IsActive
-                    || creator.Tenant.IsDeleted
-                    || creator.Tenant.IsSuspended
-                )
-                {
-                    return (
-                        null,
-                        StatusCodes.Status403Forbidden,
-                        "Forbidden",
-                        "API key tenant is inactive or suspended."
-                    );
-                }
-            }
-
-            var tokenData = securityService.ExtractTokenData(creator);
-            return (
-                new CreatorSecurityContext(
-                    tokenData.Roles,
-                    tokenData.Permissions,
-                    tokenData.RestrictedFields,
-                    tokenData.PermissionScopes
-                ),
-                null,
-                null,
-                null
-            );
-        }
-
-        var cachedPermissions = await permissionCache.GetPermissionsAsync(
-            creatorId,
-            context.RequestAborted
-        );
-        if (cachedPermissions is null || cachedPermissions.Count == 0)
-        {
-            return (
-                null,
-                StatusCodes.Status401Unauthorized,
-                "Unauthorized",
-                "API key creator principal permissions could not be resolved."
-            );
-        }
-
-        var cachedRoles =
-            await permissionCache.GetRolesAsync(creatorId, context.RequestAborted) ?? [];
-        var cachedRestrictedFields =
-            await permissionCache.GetRestrictedFieldsAsync(creatorId, context.RequestAborted)
-            ?? new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        var cachedPermissionScopes =
-            await permissionCache.GetPermissionScopesAsync(creatorId, context.RequestAborted)
-            ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-        return (
-            new CreatorSecurityContext(
-                cachedRoles,
-                cachedPermissions,
-                cachedRestrictedFields,
-                cachedPermissionScopes
-            ),
-            null,
-            null,
-            null
-        );
     }
 
     private static Task RejectInvalidKeyAsync(HttpContext context) =>

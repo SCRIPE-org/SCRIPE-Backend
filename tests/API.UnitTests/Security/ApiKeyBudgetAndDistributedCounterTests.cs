@@ -153,6 +153,7 @@ public sealed class ApiKeyBudgetAndDistributedCounterTests
         ));
         services.AddSingleton(clock);
         services.AddSingleton<IApiKeyCounterStore>(store);
+        services.AddSingleton(Substitute.For<ICreatorSecurityAuthorityResolver>());
         services.AddSingleton(Substitute.For<ICacheService>());
         services.AddSingleton(Substitute.For<IUserPermissionCache>());
         services.AddSingleton<IDistributedLock, InMemoryDistributedLock>();
@@ -276,6 +277,7 @@ public sealed class ApiKeyBudgetAndDistributedCounterTests
             currentUser
         ));
         services.AddSingleton(failingStore);
+        services.AddSingleton(Substitute.For<ICreatorSecurityAuthorityResolver>());
         services.AddSingleton(Substitute.For<ICacheService>());
         services.AddSingleton(Substitute.For<IUserPermissionCache>());
         await using var provider = services.BuildServiceProvider();

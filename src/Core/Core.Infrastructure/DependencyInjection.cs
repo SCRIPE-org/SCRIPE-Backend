@@ -267,6 +267,17 @@ public static class DependencyInjection
                 })
                 .AddHttpMessageHandler<Security.InternalServiceRequestSigner>()
                 .AddStandardResilienceHandler();
+
+            services
+                .AddHttpClient<
+                    ICreatorSecurityAuthorityResolver,
+                    HttpCreatorSecurityAuthorityResolver
+                >(client =>
+                {
+                    client.BaseAddress = new Uri(identityUrl);
+                })
+                .AddHttpMessageHandler<Security.InternalServiceRequestSigner>()
+                .AddStandardResilienceHandler();
         }
 
         // Register default (no-op / fail-closed) email and SMS senders.
