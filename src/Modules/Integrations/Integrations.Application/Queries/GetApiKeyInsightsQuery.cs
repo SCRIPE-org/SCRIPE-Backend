@@ -40,7 +40,13 @@ public sealed class GetApiKeyInsightsQueryHandler
         [
             "Prefix",
             "KeyHash",
+            "key_hash",
             "IpWhitelist",
+            "ip_whitelist",
+            "AllowedOrigins",
+            "allowed_origins",
+            "OwnerEmail",
+            "owner_email",
             "Secret",
             "PreviousSecret",
             "Password",
@@ -367,7 +373,7 @@ public sealed class GetApiKeyInsightsQueryHandler
             .ToList();
     }
 
-    private static IReadOnlyList<string> ParseSafeChangedFields(string? changedProperties)
+    private static List<string> ParseSafeChangedFields(string? changedProperties)
     {
         if (string.IsNullOrWhiteSpace(changedProperties))
             return [];

@@ -86,6 +86,43 @@ public sealed class ApiKeyInsightsController(ISender mediator, ICurrentUser curr
     }
 
     /// <summary>
+    /// Lists active same-tenant members eligible for assignment as an API key's operational owner.
+    /// Requires <c>apikeys.create</c> or <c>apikeys.update</c>; intentionally omits email addresses.
+    /// </summary>
+    [HttpGet("owner-options")]
+    [PermissionRequired("apikeys.view")]
+    [ProducesResponseType(typeof(IReadOnlyList<ApiKeyOwnerOptionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetOwnerOptions(
+        [FromQuery] string? search = null,
+        [FromQuery] int take = 50,
+        CancellationToken ct = default
+    )
+    {
+        if (TryGetTenantId(out var tenantId) is { } error)
+            return error;
+
+        if (
+            !currentUser.HasPermission("apikeys.create")
+            && !currentUser.HasPermission("apikeys.update")
+        )
+        {
+            return this.ErrorResult(
+                Error.Forbidden(
+                    "ApiKey.OwnerOptionsForbidden",
+                    "Creating or updating API keys is required to list owner options."
+                )
+            );
+        }
+
+        var result = await mediator.Send(
+            new GetApiKeyOwnerOptionsQuery(tenantId, search, take),
+            ct
+        );
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
     /// Gets detailed telemetry, recent activity, redacted audit timeline, principal metadata,
     /// and deterministic FLS-aware security posture for a single API key.
     /// </summary>

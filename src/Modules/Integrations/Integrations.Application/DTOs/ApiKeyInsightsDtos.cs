@@ -63,6 +63,12 @@ public sealed record ApiKeyPrincipalSummary(
     string Initials
 );
 
+/// <summary>
+/// Minimal tenant-scoped owner picker option for Create/Edit flows.
+/// Intentionally omits <c>Email</c> to prevent directory email exposure.
+/// </summary>
+public sealed record ApiKeyOwnerOptionDto(string UserId, string DisplayName, string Initials);
+
 /// <summary>Strictly redacted audit or scope-change timeline event for an API key.</summary>
 public sealed record ApiKeyAuditTimelineEntry(
     string EncryptedEventId,
