@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
+using Core.Application.Features.Webhooks;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
-using Core.Infrastructure.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -15,6 +15,8 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private const int RetryBatchSize = 50;
+    public const string DispatchLockKey = "job:webhook-retry:dispatch-lock";
+    private static readonly TimeSpan DispatchLockExpiry = TimeSpan.FromMinutes(5);
 
     public override string JobId => "webhook-retry";
     public override string CronExpression => "* * * * *";
@@ -28,6 +30,18 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
     protected override async Task ExecuteJobAsync(CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
+        var distributedLock = scope.ServiceProvider.GetService<IDistributedLock>();
+        await using var lockHandle =
+            distributedLock is not null
+                ? await distributedLock.TryAcquireAsync(DispatchLockKey, DispatchLockExpiry, ct)
+                : null;
+
+        if (distributedLock is not null && lockHandle is null)
+        {
+            LogLockHeld(Logger, JobId, DispatchLockKey);
+            return;
+        }
+
         var repo = scope.ServiceProvider.GetRequiredService<IWebhookRepository>();
         var engine = scope.ServiceProvider.GetRequiredService<IWebhookDeliveryEngine>();
         var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
@@ -47,6 +61,19 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
         {
             try
             {
+                var claimUtc = DateTime.UtcNow;
+                var claimed = await repo.TryClaimRetryAsync(
+                    log.Id,
+                    claimUtc,
+                    claimUtc + WebhookRetryPolicy.ClaimLeaseDuration,
+                    ct
+                );
+                if (!claimed)
+                {
+                    LogRetryClaimSkipped(Logger, JobId, log.Id);
+                    continue;
+                }
+
                 await ProcessSingleRetryAsync(repo, engine, uow, log, ct);
                 processedCount++;
 
@@ -116,6 +143,8 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
         log.IsSuccess = result.IsSuccess;
         log.RequestHeaders = result.RequestHeaders;
 
+        var safeHost = WebhookRetryPolicy.GetSafeLogHost(sub.Url);
+
         if (result.IsSuccess)
         {
             log.Status = DeliveryStatus.Delivered;
@@ -133,17 +162,24 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
                 ct
             );
         }
-        else if (nextAttempt >= log.MaxAttempts)
+        else if (
+            WebhookRetryPolicy.ShouldDeadLetterImmediately(
+                result.HttpStatusCode,
+                result.ErrorMessage
+            )
+            || nextAttempt >= log.MaxAttempts
+        )
         {
             log.Status = DeliveryStatus.DeadLettered;
             log.NextRetryAt = null;
 
             sub.ConsecutiveFailures++;
             sub.LastDeliveryAt = DateTime.UtcNow;
-            sub.LastDeliveryStatus =
+            sub.LastDeliveryStatus = TruncateStatus(
                 result.HttpStatusCode > 0
                     ? $"HTTP {result.HttpStatusCode}"
-                    : result.ErrorMessage ?? "Unknown error";
+                    : result.ErrorMessage ?? "Unknown error"
+            );
 
             await repo.IncrementStatsAtomicAsync(
                 sub.Id,
@@ -160,18 +196,26 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
                 LogAutoDisabled(Logger, sub.Id, sub.ConsecutiveFailures);
             }
 
-            LogDeadLettered(Logger, sub.Id, sub.Url, log.EventType, nextAttempt);
+            LogDeadLettered(Logger, sub.Id, safeHost, log.EventType, nextAttempt);
         }
         else
         {
             log.Status = DeliveryStatus.Retrying;
-            log.NextRetryAt = DateTime.UtcNow + WebhookService.GetRetryDelay(nextAttempt);
+            log.NextRetryAt =
+                DateTime.UtcNow
+                + WebhookRetryPolicy.ComputeNextRetryDelay(
+                    nextAttempt,
+                    result.HttpStatusCode,
+                    result.RetryAfterHint,
+                    Random.Shared.NextDouble()
+                );
 
             sub.LastDeliveryAt = DateTime.UtcNow;
-            sub.LastDeliveryStatus =
+            sub.LastDeliveryStatus = TruncateStatus(
                 result.HttpStatusCode > 0
                     ? $"HTTP {result.HttpStatusCode} (retrying)"
-                    : $"{result.ErrorMessage ?? "Error"} (retrying)";
+                    : $"{result.ErrorMessage ?? "Error"} (retrying)"
+            );
 
             LogRetryScheduled(Logger, sub.Id, nextAttempt, log.MaxAttempts, log.NextRetryAt);
         }
@@ -181,7 +225,22 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
         await uow.SaveChangesAsync(ct);
     }
 
+    private static string TruncateStatus(string value) =>
+        value.Length <= 200 ? value : value[..200];
+
     #region LoggerMessages
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[{JobId}] Skipping tick because lock {LockKey} is held by another worker"
+    )]
+    private static partial void LogLockHeld(ILogger logger, string jobId, string lockKey);
+
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[{JobId}] Skipping delivery log {LogId}; already claimed by another worker"
+    )]
+    private static partial void LogRetryClaimSkipped(ILogger logger, string jobId, Guid logId);
 
     [LoggerMessage(
         Level = LogLevel.Information,
@@ -220,12 +279,12 @@ public sealed partial class WebhookRetryJob : RecurringJobBase
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Webhook delivery dead-lettered: {SubId} to {Url} ({EventType}) after {Attempts} attempts"
+        Message = "Webhook delivery dead-lettered: {SubId} to {Host} ({EventType}) after {Attempts} attempts"
     )]
     private static partial void LogDeadLettered(
         ILogger logger,
         Guid subId,
-        string url,
+        string host,
         string eventType,
         int attempts
     );

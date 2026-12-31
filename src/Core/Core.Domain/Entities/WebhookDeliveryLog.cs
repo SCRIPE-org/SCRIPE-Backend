@@ -134,8 +134,8 @@ public class WebhookDeliveryLog
     public DateTime CreatedAt { get; set; }
 
     /// <summary>
-    /// Optional retry delay hint parsed from an HTTP 429 <c>Retry-After</c> response header.
-    /// Not persisted to the database schema.
+    /// Transient, non-persisted <c>Retry-After</c> duration parsed from HTTP <c>429</c>
+    /// responses so retry scheduling honors bounded server backoff without adding a DB column.
     /// </summary>
     [NotMapped]
     public TimeSpan? RetryAfterHint { get; set; }

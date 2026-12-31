@@ -67,6 +67,22 @@ public sealed class ReplayDeadLetterCommandHandler
         )
             return Result.Failure(Error.NotFound("Webhook.LogNotFound", "Delivery log not found."));
 
+        if (!sub.IsActive)
+            return Result.Failure(
+                Error.Conflict(
+                    "Webhook.SubscriptionInactive",
+                    "Cannot replay deliveries for an inactive webhook subscription. Activate the endpoint first."
+                )
+            );
+
+        if (!WebhookUrlPolicy.IsStructurallyValid(sub.Url))
+            return Result.Failure(
+                Error.Validation(
+                    "Webhook.InvalidUrl",
+                    "Subscription URL fails security policy and cannot be replayed."
+                )
+            );
+
         if (log.Status != Core.Domain.Enums.DeliveryStatus.DeadLettered)
             return Result.Failure(
                 Error.Conflict(

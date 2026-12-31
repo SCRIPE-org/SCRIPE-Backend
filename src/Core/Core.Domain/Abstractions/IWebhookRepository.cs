@@ -123,11 +123,24 @@ public interface IWebhookRepository
     // ─── Retry Queue ─────────────────────────────────────────────────
 
     /// <summary>
-    /// Get delivery logs that are due for retry (Status = Retrying, NextRetryAt <= now).
+    /// Get delivery logs that are due for retry (Status = Retrying, NextRetryAt &lt;= now).
     /// Returns a capped batch to prevent memory pressure.
     /// </summary>
     Task<List<WebhookDeliveryLog>> GetDueRetriesAsync(
         int batchSize = 50,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Atomically claims a due retry row by advancing <c>NextRetryAt</c> to
+    /// <paramref name="leaseUntilUtc"/> only when it is still <see cref="DeliveryStatus.Retrying"/>
+    /// and due as of <paramref name="utcNow"/>. Returns <see langword="false"/> if another worker
+    /// already claimed or completed the delivery.
+    /// </summary>
+    Task<bool> TryClaimRetryAsync(
+        Guid logId,
+        DateTime utcNow,
+        DateTime leaseUntilUtc,
         CancellationToken ct = default
     );
 
@@ -233,6 +246,9 @@ public record DailyDeliveryStatsRow(
 
 /// <summary>
 /// Aggregate analytics summary for a single subscription.
+/// <paramref name="FailedEvents"/> counts all unsuccessful attempted deliveries
+/// (<c>Retrying + DeadLettered</c>); <paramref name="DeadLetteredCount"/> and
+/// <paramref name="RetryingCount"/> provide its status breakdown.
 /// </summary>
 public record WebhookAnalyticsSummary(
     int TotalEvents,

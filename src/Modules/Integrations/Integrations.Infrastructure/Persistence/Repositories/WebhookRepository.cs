@@ -73,7 +73,10 @@ public sealed class WebhookRepository : IWebhookRepository
             .ToListAsync(ct);
 
         return allActive
-            .Where(s => s.Events.Contains(eventType) || s.Events.Contains("*"))
+            .Where(s =>
+                s.Events.Contains(eventType, StringComparer.OrdinalIgnoreCase)
+                || s.Events.Contains("*")
+            )
             .ToList();
     }
 
@@ -151,8 +154,13 @@ public sealed class WebhookRepository : IWebhookRepository
         CancellationToken ct
     )
     {
+        using var rlsScope = BeginElevation(
+            RlsElevationReason.BackgroundJob,
+            "WebhookRepository.UpdateSubscriptionStatus"
+        );
         await _db
-            .WebhookSubscriptions.Where(s => s.Id == subscription.Id)
+            .WebhookSubscriptions.IgnoreQueryFilters()
+            .Where(s => s.Id == subscription.Id)
             .ExecuteUpdateAsync(
                 setter =>
                     setter
@@ -180,8 +188,13 @@ public sealed class WebhookRepository : IWebhookRepository
         CancellationToken ct
     )
     {
+        using var rlsScope = BeginElevation(
+            RlsElevationReason.BackgroundJob,
+            "WebhookRepository.IncrementStatsAtomic"
+        );
         await _db
-            .WebhookSubscriptions.Where(s => s.Id == subscriptionId)
+            .WebhookSubscriptions.IgnoreQueryFilters()
+            .Where(s => s.Id == subscriptionId)
             .ExecuteUpdateAsync(
                 setter =>
                     setter
@@ -269,12 +282,40 @@ public sealed class WebhookRepository : IWebhookRepository
         );
         return await _db
             .WebhookDeliveryLogs.IgnoreQueryFilters()
+            .AsNoTracking()
             .Where(l =>
                 l.Status == DeliveryStatus.Retrying && l.NextRetryAt != null && l.NextRetryAt <= now
             )
             .OrderBy(l => l.NextRetryAt) // Process oldest first
             .Take(batchSize)
             .ToListAsync(ct);
+    }
+
+    public async Task<bool> TryClaimRetryAsync(
+        Guid logId,
+        DateTime utcNow,
+        DateTime leaseUntilUtc,
+        CancellationToken ct = default
+    )
+    {
+        using var rlsScope = BeginElevation(
+            RlsElevationReason.BackgroundJob,
+            "WebhookRepository.TryClaimRetry"
+        );
+        var affected = await _db
+            .WebhookDeliveryLogs.IgnoreQueryFilters()
+            .Where(l =>
+                l.Id == logId
+                && l.Status == DeliveryStatus.Retrying
+                && l.NextRetryAt != null
+                && l.NextRetryAt <= utcNow
+            )
+            .ExecuteUpdateAsync(
+                setter => setter.SetProperty(l => l.NextRetryAt, leaseUntilUtc),
+                ct
+            );
+
+        return affected == 1;
     }
 
     // ─── Dead Letter Queue ───────────────────────────────────────────
@@ -363,9 +404,11 @@ public sealed class WebhookRepository : IWebhookRepository
 
         var totalEvents = await logs.CountAsync(ct);
         var delivered = await logs.CountAsync(l => l.Status == DeliveryStatus.Delivered, ct);
-        var failed = await logs.CountAsync(l => l.Status == DeliveryStatus.DeadLettered, ct);
         var deadLettered = await logs.CountAsync(l => l.Status == DeliveryStatus.DeadLettered, ct);
         var retrying = await logs.CountAsync(l => l.Status == DeliveryStatus.Retrying, ct);
+        // Count every unsuccessful attempted delivery (Retrying + DeadLettered) rather than
+        // duplicating DeadLetteredCount; DeadLetteredCount and RetryingCount break it down.
+        var failed = retrying + deadLettered;
         var avgLatency = totalEvents > 0 ? await logs.AverageAsync(l => l.LatencyMs, ct) : 0;
 
         // P95 latency — approximate by sorting and taking 95th percentile position
