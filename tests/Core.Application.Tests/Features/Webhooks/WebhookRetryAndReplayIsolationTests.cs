@@ -6,17 +6,22 @@ using Core.Application.Common;
 using Core.Application.Features.Webhooks;
 using Core.Application.Features.Webhooks.Commands;
 using Core.Application.Localization;
+using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
+using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.RowLevelSecurity;
 using Integrations.Infrastructure.Persistence;
 using Integrations.Infrastructure.Persistence.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using TestCommon.Authorization;
 
@@ -613,6 +618,233 @@ public sealed class WebhookRetryAndReplayIsolationTests
     }
 
     [Fact]
+    public async Task TryCompleteRetryAsync_RejectsStaleLeaseOwnerWithoutOverwritingFinalizedRow()
+    {
+        await using var harness = await SqliteIntegrationsHarness.CreateAsync();
+        var sub = CreateSubscription(TenantA);
+        var t0 = DateTime.UtcNow;
+        var log = CreateDeliveryLog(
+            sub,
+            DeliveryStatus.Retrying,
+            nextRetryAt: t0.AddSeconds(-5),
+            attemptNumber: 1,
+            maxAttempts: 4
+        );
+        await harness.SeedAsync(sub, log);
+
+        await using var db1 = harness.CreateDb(tenantId: null);
+        await using var db2 = harness.CreateDb(tenantId: null);
+        var hierarchy = Substitute.For<ITenantHierarchyService>();
+        var repo1 = new WebhookRepository(db1, hierarchy);
+        var repo2 = new WebhookRepository(db2, hierarchy);
+
+        var lease1 = t0.Add(WebhookRetryPolicy.ClaimLeaseDuration);
+        var lease2 = lease1.AddMinutes(2);
+        (await repo1.TryClaimRetryAsync(log.Id, t0, lease1)).Should().BeTrue();
+        (await repo2.TryClaimRetryAsync(log.Id, lease1.AddSeconds(1), lease2)).Should().BeTrue();
+
+        var worker2Outcome = CreateDeliveryLog(
+            sub,
+            DeliveryStatus.Delivered,
+            nextRetryAt: null,
+            attemptNumber: 2,
+            maxAttempts: 4,
+            isSuccess: true,
+            latencyMs: 30
+        );
+        worker2Outcome.Id = log.Id;
+        (await repo2.TryCompleteRetryAsync(worker2Outcome, lease2)).Should().BeTrue();
+
+        var staleWorker1Outcome = CreateDeliveryLog(
+            sub,
+            DeliveryStatus.DeadLettered,
+            nextRetryAt: null,
+            attemptNumber: 2,
+            maxAttempts: 4,
+            isSuccess: false,
+            latencyMs: 999
+        );
+        staleWorker1Outcome.Id = log.Id;
+        (await repo1.TryCompleteRetryAsync(staleWorker1Outcome, lease1)).Should().BeFalse();
+
+        await using var verifyDb = harness.CreateDb(tenantId: null);
+        var persisted = await verifyDb
+            .WebhookDeliveryLogs.IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(l => l.Id == log.Id);
+        persisted.Status.Should().Be(DeliveryStatus.Delivered);
+        persisted.IsSuccess.Should().BeTrue();
+        persisted.NextRetryAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task WebhookRetryJob_CompletesTenantWebhookUnderEnforcedRlsWithoutViolation()
+    {
+        await using var harness = await SqliteIntegrationsHarness.CreateAsync();
+        var sub = CreateSubscription(TenantA);
+        var log = CreateDeliveryLog(
+            sub,
+            DeliveryStatus.Retrying,
+            nextRetryAt: DateTime.UtcNow.AddSeconds(-10),
+            attemptNumber: 1,
+            maxAttempts: 4
+        );
+        await harness.SeedAsync(sub, log);
+
+        var engine = Substitute.For<IWebhookDeliveryEngine>();
+        engine
+            .DeliverAsync(
+                Arg.Any<WebhookSubscription>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<Guid>(),
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new WebhookDeliveryLog
+                {
+                    HttpStatusCode = 400,
+                    IsSuccess = false,
+                    LatencyMs = 20,
+                    ResponseBody = "bad request",
+                }
+            );
+
+        using var provider = harness.BuildJobProvider(
+            engine,
+            distributedLock: null,
+            enableRlsWriteGuardEnforce: true
+        );
+        var job = new WebhookRetryJob(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            Substitute.For<ILogger<WebhookRetryJob>>()
+        );
+
+        await job.ExecuteAsync();
+
+        await using var verifyDb = harness.CreateDb(tenantId: null);
+        var persisted = await verifyDb
+            .WebhookDeliveryLogs.IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(l => l.Id == log.Id);
+        persisted.Status.Should().Be(DeliveryStatus.DeadLettered);
+        persisted.NextRetryAt.Should().BeNull();
+
+        var persistedSub = await verifyDb
+            .WebhookSubscriptions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(s => s.Id == sub.Id);
+        persistedSub.FailedDeliveries.Should().Be(1);
+        persistedSub.ConsecutiveFailures.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task WebhookRetryJob_ItemExceptionDoesNotPoisonRemainingBatchItems()
+    {
+        await using var harness = await SqliteIntegrationsHarness.CreateAsync();
+        var sub = CreateSubscription(TenantA);
+        var now = DateTime.UtcNow;
+        var failingLog = CreateDeliveryLog(
+            sub,
+            DeliveryStatus.Retrying,
+            nextRetryAt: now.AddSeconds(-20),
+            attemptNumber: 1,
+            maxAttempts: 4
+        );
+        var healthyLog = CreateDeliveryLog(
+            sub,
+            DeliveryStatus.Retrying,
+            nextRetryAt: now.AddSeconds(-10),
+            attemptNumber: 1,
+            maxAttempts: 4
+        );
+        await harness.SeedAsync(sub, failingLog, healthyLog);
+
+        var engine = Substitute.For<IWebhookDeliveryEngine>();
+        engine
+            .DeliverAsync(
+                Arg.Any<WebhookSubscription>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                failingLog.EventDeliveryId,
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns<WebhookDeliveryLog>(_ => throw new InvalidOperationException("boom"));
+        engine
+            .DeliverAsync(
+                Arg.Any<WebhookSubscription>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                healthyLog.EventDeliveryId,
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new WebhookDeliveryLog
+                {
+                    HttpStatusCode = 200,
+                    IsSuccess = true,
+                    LatencyMs = 15,
+                    ResponseBody = "ok",
+                }
+            );
+
+        using var provider = harness.BuildJobProvider(
+            engine,
+            distributedLock: null,
+            enableRlsWriteGuardEnforce: true
+        );
+        var job = new WebhookRetryJob(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            Substitute.For<ILogger<WebhookRetryJob>>()
+        );
+
+        await job.ExecuteAsync();
+
+        await using var verifyDb = harness.CreateDb(tenantId: null);
+        var persistedHealthy = await verifyDb
+            .WebhookDeliveryLogs.IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(l => l.Id == healthyLog.Id);
+        persistedHealthy.Status.Should().Be(DeliveryStatus.Delivered);
+    }
+
+    [Fact]
+    public async Task GetAllDeadLettersAsync_CapsResultsInSqlAtOneHundredOldestFirst()
+    {
+        await using var harness = await SqliteIntegrationsHarness.CreateAsync();
+        var sub = CreateSubscription(TenantA);
+        var baseUtc = DateTime.UtcNow.AddHours(-2);
+        var logs = Enumerable
+            .Range(0, 105)
+            .Select(i =>
+                CreateDeliveryLog(
+                    sub,
+                    DeliveryStatus.DeadLettered,
+                    nextRetryAt: null,
+                    attemptNumber: 4,
+                    maxAttempts: 4,
+                    createdAt: baseUtc.AddSeconds(i)
+                )
+            )
+            .ToArray();
+        await harness.SeedAsync(sub, logs);
+
+        await using var db = harness.CreateDb(TenantA);
+        var repo = new WebhookRepository(db, Substitute.For<ITenantHierarchyService>());
+        var fetched = await repo.GetAllDeadLettersAsync(sub.Id, CancellationToken.None);
+
+        fetched.Should().HaveCount(100);
+        fetched[0].CreatedAt.Should().Be(baseUtc);
+        fetched[^1].CreatedAt.Should().Be(baseUtc.AddSeconds(99));
+    }
+
+    [Fact]
     public async Task GetActiveByEventAsync_MatchesEventTypeCaseInsensitively()
     {
         await using var harness = await SqliteIntegrationsHarness.CreateAsync();
@@ -712,14 +944,22 @@ public sealed class WebhookRetryAndReplayIsolationTests
             return harness;
         }
 
-        public TestIntegrationsDbContext CreateDb(Guid? tenantId)
+        public TestIntegrationsDbContext CreateDb(
+            Guid? tenantId,
+            TenantWriteGuardInterceptor? rlsWriteGuard = null
+        )
         {
             var currentUser = Substitute.For<ICurrentUser>();
             currentUser.TenantId.Returns(tenantId);
-            var options = new DbContextOptionsBuilder<TestIntegrationsDbContext>()
-                .UseSqlite(_connection)
-                .Options;
-            return new TestIntegrationsDbContext(options, new DatabaseOptions(), currentUser);
+            var builder = new DbContextOptionsBuilder<TestIntegrationsDbContext>()
+                .UseSqlite(_connection);
+            if (rlsWriteGuard is not null)
+                builder.AddInterceptors(rlsWriteGuard);
+            return new TestIntegrationsDbContext(
+                builder.Options,
+                new DatabaseOptions(),
+                currentUser
+            );
         }
 
         public async Task SeedAsync(WebhookSubscription sub, params WebhookDeliveryLog[] logs)
@@ -732,15 +972,45 @@ public sealed class WebhookRetryAndReplayIsolationTests
 
         public ServiceProvider BuildJobProvider(
             IWebhookDeliveryEngine engine,
-            IDistributedLock? distributedLock
+            IDistributedLock? distributedLock,
+            bool enableRlsWriteGuardEnforce = false
         )
         {
             var services = new ServiceCollection();
-            services.AddScoped<IntegrationsDbContext>(_ => CreateDb(tenantId: null));
+            var elevationScope = new RlsElevationScope();
+            services.AddSingleton<IRlsElevationScope>(elevationScope);
+            if (enableRlsWriteGuardEnforce)
+            {
+                var rlsOptions = Microsoft.Extensions.Options.Options.Create(
+                    new RowLevelSecurityOptions { EnforcementMode = RlsEnforcementMode.Enforce }
+                );
+                services.AddScoped<IntegrationsDbContext>(_ =>
+                {
+                    var unauthenticatedUser = FakeCurrentUser.Anonymous();
+                    var accessor = new RlsSessionContextAccessor(
+                        unauthenticatedUser,
+                        elevationScope
+                    );
+                    var interceptor = new TenantWriteGuardInterceptor(
+                        accessor,
+                        rlsOptions,
+                        NullLogger<TenantWriteGuardInterceptor>.Instance
+                    );
+                    return CreateDb(tenantId: null, interceptor);
+                });
+            }
+            else
+            {
+                services.AddScoped<IntegrationsDbContext>(_ => CreateDb(tenantId: null));
+            }
             services.AddScoped<ITenantHierarchyService>(_ =>
                 Substitute.For<ITenantHierarchyService>()
             );
-            services.AddScoped<IWebhookRepository, WebhookRepository>();
+            services.AddScoped<IWebhookRepository>(sp => new WebhookRepository(
+                sp.GetRequiredService<IntegrationsDbContext>(),
+                sp.GetRequiredService<ITenantHierarchyService>(),
+                sp.GetRequiredService<IRlsElevationScope>()
+            ));
             services.AddScoped<IUnitOfWork>(sp =>
                 new IntegrationsUnitOfWork(sp.GetRequiredService<IntegrationsDbContext>())
             );
