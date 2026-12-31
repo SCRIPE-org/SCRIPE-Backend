@@ -1,4 +1,7 @@
 using API.Extensions;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Application.Localization;
 using global::Identity.Application.Commands.Account;
 using global::Identity.Application.DTOs.Account;
 using global::Identity.Application.Queries.Account;
@@ -94,15 +97,19 @@ public sealed partial class AccountController
         if (
             string.Equals(authMethod, "pat", StringComparison.OrdinalIgnoreCase)
             || string.Equals(authMethod, "api_key", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(
+                authMethod,
+                OidcGrantConstants.DelegatedAuthMethod,
+                StringComparison.OrdinalIgnoreCase
+            )
             || !string.IsNullOrWhiteSpace(user?.FindFirst("oi_au_id")?.Value)
         )
         {
-            forbidden = StatusCode(
-                StatusCodes.Status403Forbidden,
-                new
-                {
-                    error = "Personal Access Tokens, API keys, and delegated OAuth tokens cannot manage app authorizations.",
-                }
+            forbidden = this.ErrorResult(
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Personal Access Tokens, API keys, and delegated OAuth tokens cannot manage app authorizations."
+                )
             );
             return true;
         }

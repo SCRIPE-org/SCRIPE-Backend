@@ -1,23 +1,16 @@
 namespace Core.Application.Authorization;
 
 /// <summary>
-/// Marker service registered by Identity when OpenIddict token validation is configured on the host.
-/// </summary>
-public interface IOidcValidationSchemeMarker;
-
-/// <summary>
-/// Default marker implementation registered alongside OpenIddict validation.
-/// </summary>
-public sealed class OidcValidationSchemeMarker : IOidcValidationSchemeMarker;
-
-/// <summary>
 /// Shared constants for OpenIddict per-user authorization ownership, revocation stamps,
-/// and downstream <c>BearerOrPat</c> validation routing.
+/// and dedicated OIDC validation endpoints.
 /// </summary>
 public static class OidcGrantConstants
 {
     /// <summary>Authentication scheme name matching <c>OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme</c>.</summary>
     public const string ValidationScheme = "OpenIddict.Validation.AspNetCore";
+
+    /// <summary>Defense-in-depth <c>auth_method</c> claim stamped on validated delegated OAuth/OIDC access tokens.</summary>
+    public const string DelegatedAuthMethod = "oidc_delegated";
 
     /// <summary>OpenIddict authorization <c>Properties</c> key storing the bound tenant ID (<c>"D"</c> format or empty string for tenantless platform users).</summary>
     public const string AuthorizationTenantProperty = "tenantId";
@@ -34,33 +27,4 @@ public static class OidcGrantConstants
     /// <summary>Builds the distributed cache key for a withdrawn OpenIddict authorization identifier.</summary>
     public static string RevokedAuthorizationCacheKey(string authorizationId) =>
         $"{RevokedAuthorizationCachePrefix}{authorizationId.Trim()}";
-
-    /// <summary>
-    /// Returns true when a raw bearer token (without the <c>Bearer </c> prefix) should be routed
-    /// to OpenIddict validation rather than symmetric HMAC <c>JwtBearer</c> or PAT authentication.
-    /// OpenIddict issues either 5-segment encrypted JWE tokens (4 dots) or opaque reference tokens (0 dots),
-    /// whereas first-party HMAC JWTs always contain exactly 3 dot-separated segments (2 dots).
-    /// </summary>
-    public static bool IsPotentialOpenIddictBearerToken(string? rawToken)
-    {
-        if (string.IsNullOrWhiteSpace(rawToken))
-            return false;
-
-        var trimmed = rawToken.Trim();
-        if (trimmed.StartsWith("scr_pat_", StringComparison.Ordinal))
-            return false;
-
-        var dots = 0;
-        foreach (var ch in trimmed)
-        {
-            if (ch == '.')
-            {
-                dots++;
-                if (dots > 4)
-                    return true;
-            }
-        }
-
-        return dots != 2;
-    }
 }

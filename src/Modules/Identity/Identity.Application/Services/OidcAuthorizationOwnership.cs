@@ -52,8 +52,11 @@ public static class OidcAuthorizationOwnership
 
         if (expectedTenantId.HasValue && expectedTenantId.Value != Guid.Empty)
         {
-            return Guid.TryParse(storedTenantId, out var parsedTenant)
-                && parsedTenant == expectedTenantId.Value;
+            return string.Equals(
+                storedTenantId,
+                FormatTenantProperty(expectedTenantId),
+                StringComparison.OrdinalIgnoreCase
+            );
         }
 
         return storedTenantId.Length == 0;

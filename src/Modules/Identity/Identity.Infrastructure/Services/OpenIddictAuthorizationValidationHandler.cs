@@ -66,13 +66,16 @@ public sealed class OpenIddictAuthorizationValidationHandler
         var ct = httpContext?.RequestAborted ?? CancellationToken.None;
 
         var hasPrincipalType = principal.HasClaim(c => c.Type == AccountPrincipalTypes.ClaimName);
+        var hasOperationalFlag = principal.HasClaim(c => c.Type == "operational_user");
         var authorizationId = principal.GetAuthorizationId();
 
         if (string.IsNullOrWhiteSpace(authorizationId))
         {
             // User and CustomerAccount delegated tokens must always carry a durable authorization binding.
-            // Pure client_credentials tokens carry no principal_type claim and no authorization id.
-            if (hasPrincipalType)
+            // Reject if either principal_type or operational_user is present without oi_au_id so a
+            // partial/malformed principal can never bypass authorization revocation checks.
+            // Pure client_credentials tokens carry neither claim and no authorization id.
+            if (hasPrincipalType || hasOperationalFlag)
             {
                 context.Reject(
                     error: OpenIddictConstants.Errors.InvalidToken,
@@ -255,10 +258,17 @@ public sealed class OpenIddictAuthorizationValidationHandler
             return;
         }
 
-        // Normalize standard ASP.NET identity claims so CurrentUserService resolves Id/Username
-        // identically for OpenIddict tokens and first-party JWTs without modifying CurrentUserService.
+        // Stamp delegated OAuth/OIDC auth_method as defense-in-depth so delegated tokens
+        // can never masquerade as first-party interactive sessions or bypass auth-method guards.
         if (principal.Identity is ClaimsIdentity identity)
         {
+            foreach (var existingAuthMethod in identity.FindAll("auth_method").ToArray())
+            {
+                identity.RemoveClaim(existingAuthMethod);
+            }
+
+            identity.AddClaim(new Claim("auth_method", OidcGrantConstants.DelegatedAuthMethod));
+
             if (!identity.HasClaim(c => c.Type == ClaimTypes.NameIdentifier))
             {
                 identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, subjectId.ToString("D")));

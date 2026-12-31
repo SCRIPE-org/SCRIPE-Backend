@@ -76,7 +76,6 @@ public static partial class DependencyInjection
             );
 
         services.AddIdentityFallbackAuthorization();
-        services.AddSingleton<IOidcValidationSchemeMarker, OidcValidationSchemeMarker>();
         services.AddTransient<IStartupFilter, Security.OpenIddictRlsStartupFilter>();
 
         services
@@ -90,7 +89,8 @@ public static partial class DependencyInjection
                 options
                     .SetAuthorizationEndpointUris("/connect/authorize")
                     .SetTokenEndpointUris("/connect/token")
-                    .SetIntrospectionEndpointUris("/connect/introspect");
+                    .SetIntrospectionEndpointUris("/connect/introspect")
+                    .SetUserInfoEndpointUris("/connect/userinfo");
 
                 options
                     .AllowAuthorizationCodeFlow()
@@ -150,7 +150,8 @@ public static partial class DependencyInjection
                 var aspNetCoreBuilder = options
                     .UseAspNetCore()
                     .EnableAuthorizationEndpointPassthrough()
-                    .EnableTokenEndpointPassthrough();
+                    .EnableTokenEndpointPassthrough()
+                    .EnableUserInfoEndpointPassthrough();
 
                 if (environment.IsDevelopment())
                 {

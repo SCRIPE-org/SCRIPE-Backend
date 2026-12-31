@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Text.Json;
 using API.Security;
 using Asp.Versioning;
 using AstraFlow.Mediator;
@@ -7,16 +6,16 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
+using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.Options;
 using global::Identity.Application.Queries.GetOidcIdentity;
-using global::Identity.Application.Services;
+using global::Identity.Application.Queries.GetOidcPermanentAuthorization;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
@@ -39,7 +38,6 @@ namespace API.Controllers;
 public sealed partial class OidcServerController : ControllerBase
 {
     private readonly IOpenIddictApplicationManager _applicationManager;
-    private readonly IOpenIddictAuthorizationManager? _authorizationManager;
     private readonly IConfiguration _configuration;
     private readonly IDataProtector _protector;
     private readonly ILogger<OidcServerController> _logger;
@@ -61,12 +59,10 @@ public sealed partial class OidcServerController : ControllerBase
         IOptions<BrandingSettings>? brandingOptions = null,
         ITenantUrlResolver? tenantUrlResolver = null,
         IOptions<CentralFederationOptions>? federationOptions = null,
-        IOptions<TenancySettings>? tenancyOptions = null,
-        IOpenIddictAuthorizationManager? authorizationManager = null
+        IOptions<TenancySettings>? tenancyOptions = null
     )
     {
         _applicationManager = applicationManager;
-        _authorizationManager = authorizationManager;
         _configuration = configuration;
         // Create a dedicated protector for Consent CSRF tickets with a 15-minute expiration intent (handled manually)
         _protector = dataProtectionProvider.CreateProtector("OidcConsent.Ticket");
@@ -87,13 +83,14 @@ public sealed partial class OidcServerController : ControllerBase
     ///
     /// GET flow:
     ///   1. Check OidcSession cookie → if no cookie, Challenge() → /oidc/login
-    ///   2. User authenticated → check consent requirement
-    ///   3. If consent required → redirect to SPA consent page
-    ///   4. If no consent needed → auto-approve → issue auth code
+    ///   2. User authenticated → check consent requirement and permanent authorization coverage
+    ///   3. If consent required or scopes expanded → redirect to SPA consent page
+    ///   4. If covered / approved → persist/reuse permanent authorization and issue auth code
     ///
     /// POST flow (consent approval from SPA):
     ///   1. Check OidcSession cookie (still valid from GET step)
-    ///   2. User authenticated → issue auth code → redirect to client app
+    ///   2. Validate CSRF consent_ticket + check explicit deny
+    ///   3. Persist/upgrade permanent authorization bound to tenantId + principalType → issue auth code
     /// </summary>
     [HttpGet("~/connect/authorize")]
     [HttpPost("~/connect/authorize")]
@@ -203,22 +200,18 @@ public sealed partial class OidcServerController : ControllerBase
             return Forbid(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         }
 
-        // Step 3: Resolve existing permanent authorization & enforce consent (no silent scope growth)
+        // Step 3: Resolve existing permanent authorization status & enforce consent (no silent scope growth)
         var requestedScopes = request.GetScopes();
         var ct = HttpContext.RequestAborted;
-        var authorizationManager =
-            _authorizationManager
-            ?? HttpContext.RequestServices?.GetService<IOpenIddictAuthorizationManager>();
 
-        object? openIddictApp = null;
         string? openIddictAppId = null;
-        object? existingAuthorization = null;
+        var hasExistingAuthorization = false;
         var existingCoversAllScopes = false;
         var hasPromptConsent = request.HasPromptValue("consent");
 
-        if (!string.IsNullOrWhiteSpace(clientId) && authorizationManager is not null)
+        if (!string.IsNullOrWhiteSpace(clientId))
         {
-            openIddictApp = await _applicationManager.FindByClientIdAsync(clientId, ct);
+            var openIddictApp = await _applicationManager.FindByClientIdAsync(clientId, ct);
             if (openIddictApp is not null)
             {
                 openIddictAppId = await _applicationManager.GetIdAsync(openIddictApp, ct);
@@ -226,23 +219,27 @@ public sealed partial class OidcServerController : ControllerBase
 
             if (!string.IsNullOrWhiteSpace(openIddictAppId))
             {
-                (existingAuthorization, existingCoversAllScopes) =
-                    await FindMatchingPermanentAuthorizationAsync(
-                        authorizationManager,
+                var statusResult = await _mediator.Send(
+                    new GetOidcPermanentAuthorizationQuery(
                         userGuid,
                         openIddictAppId,
                         principalFamily,
                         userTenantId,
-                        requestedScopes,
-                        ct
-                    );
+                        requestedScopes
+                    ),
+                    ct
+                );
+                if (statusResult is { IsSuccess: true, Value: not null })
+                {
+                    hasExistingAuthorization = statusResult.Value.HasExistingAuthorization;
+                    existingCoversAllScopes = statusResult.Value.CoversAllRequestedScopes;
+                }
             }
         }
 
         // Force fresh explicit consent whenever scopes exceed an existing permanent authorization,
         // when prompt=consent is requested, or when RequireConsent is set without a covering grant.
-        var scopesExpandedBeyondExisting =
-            existingAuthorization is not null && !existingCoversAllScopes;
+        var scopesExpandedBeyondExisting = hasExistingAuthorization && !existingCoversAllScopes;
         var mustValidateConsentTicket =
             oauthApp.RequireConsent || scopesExpandedBeyondExisting || hasPromptConsent;
         var needsConsentPrompt =
@@ -326,29 +323,27 @@ public sealed partial class OidcServerController : ControllerBase
             }
         }
 
-        // Step 4: Persist/reuse durable per-user permanent authorization bound to tenant + principalType
-        if (authorizationManager is null || string.IsNullOrWhiteSpace(openIddictAppId))
+        // Step 4: Persist/reuse durable per-user permanent authorization via mediator handler
+        if (string.IsNullOrWhiteSpace(openIddictAppId))
         {
             _logger.LogWarning(
-                "Refusing to issue OIDC authorization code without OpenIddict authorization manager or application record for client {ClientId}.",
+                "Refusing to issue OIDC authorization code without OpenIddict application record for client {ClientId}.",
                 clientId
             );
             return Forbid(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         }
 
-        var authorization = await EnsurePermanentAuthorizationAsync(
-            authorizationManager,
-            existingAuthorization,
-            existingCoversAllScopes,
-            userGuid,
-            openIddictAppId,
-            principalFamily,
-            userTenantId,
-            requestedScopes,
+        var authorizationResult = await _mediator.Send(
+            new EnsureOidcPermanentAuthorizationCommand(
+                userGuid,
+                openIddictAppId,
+                principalFamily,
+                userTenantId,
+                requestedScopes
+            ),
             ct
         );
-        var authorizationId = await authorizationManager.GetIdAsync(authorization, ct);
-        if (string.IsNullOrWhiteSpace(authorizationId))
+        if (!authorizationResult.IsSuccess || string.IsNullOrWhiteSpace(authorizationResult.Value))
         {
             return Forbid(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         }
@@ -360,7 +355,7 @@ public sealed partial class OidcServerController : ControllerBase
             return Forbid("OidcSession");
         }
 
-        oidcPrincipal.SetAuthorizationId(authorizationId);
+        oidcPrincipal.SetAuthorizationId(authorizationResult.Value);
 
         if (oauthApp.AccessTokenLifetimeMinutes > 0)
             oidcPrincipal.SetAccessTokenLifetime(
@@ -372,100 +367,5 @@ public sealed partial class OidcServerController : ControllerBase
             );
 
         return SignIn(oidcPrincipal, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
-    }
-
-    private static async Task<(object? Authorization, bool CoversAllScopes)> FindMatchingPermanentAuthorizationAsync(
-        IOpenIddictAuthorizationManager authorizationManager,
-        Guid userId,
-        string openIddictAppId,
-        string principalFamily,
-        Guid? tenantId,
-        IEnumerable<string> requestedScopes,
-        CancellationToken ct
-    )
-    {
-        object? fallbackExisting = null;
-        await foreach (
-            var candidate in authorizationManager.FindAsync(
-                subject: userId.ToString("D"),
-                client: openIddictAppId,
-                status: OpenIddictConstants.Statuses.Valid,
-                type: OpenIddictConstants.AuthorizationTypes.Permanent,
-                scopes: null,
-                cancellationToken: ct
-            )
-        )
-        {
-            var subject = await authorizationManager.GetSubjectAsync(candidate, ct);
-            var properties = await authorizationManager.GetPropertiesAsync(candidate, ct);
-            if (
-                !OidcAuthorizationOwnership.Matches(
-                    subject,
-                    properties,
-                    userId,
-                    principalFamily,
-                    tenantId
-                )
-            )
-            {
-                continue;
-            }
-
-            var scopes = await authorizationManager.GetScopesAsync(candidate, ct);
-            if (OidcAuthorizationOwnership.CoversAllScopes(scopes, requestedScopes))
-            {
-                return (candidate, true);
-            }
-
-            fallbackExisting ??= candidate;
-        }
-
-        return (fallbackExisting, false);
-    }
-
-    private static async Task<object> EnsurePermanentAuthorizationAsync(
-        IOpenIddictAuthorizationManager authorizationManager,
-        object? existingAuthorization,
-        bool existingCoversAllScopes,
-        Guid userId,
-        string openIddictAppId,
-        string principalFamily,
-        Guid? tenantId,
-        IEnumerable<string> requestedScopes,
-        CancellationToken ct
-    )
-    {
-        if (existingAuthorization is not null && existingCoversAllScopes)
-            return existingAuthorization;
-
-        var tenantProperty = OidcAuthorizationOwnership.FormatTenantProperty(tenantId);
-
-        if (existingAuthorization is not null)
-        {
-            var updateDescriptor = new OpenIddictAuthorizationDescriptor();
-            await authorizationManager.PopulateAsync(updateDescriptor, existingAuthorization, ct);
-            updateDescriptor.Scopes.UnionWith(requestedScopes);
-            updateDescriptor.Properties[OidcGrantConstants.AuthorizationTenantProperty] =
-                JsonSerializer.SerializeToElement(tenantProperty);
-            updateDescriptor.Properties[OidcGrantConstants.AuthorizationPrincipalTypeProperty] =
-                JsonSerializer.SerializeToElement(principalFamily);
-            await authorizationManager.UpdateAsync(existingAuthorization, updateDescriptor, ct);
-            return existingAuthorization;
-        }
-
-        var descriptor = new OpenIddictAuthorizationDescriptor
-        {
-            ApplicationId = openIddictAppId,
-            Subject = userId.ToString("D"),
-            Status = OpenIddictConstants.Statuses.Valid,
-            Type = OpenIddictConstants.AuthorizationTypes.Permanent,
-        };
-        descriptor.Scopes.UnionWith(requestedScopes);
-        descriptor.Properties[OidcGrantConstants.AuthorizationTenantProperty] =
-            JsonSerializer.SerializeToElement(tenantProperty);
-        descriptor.Properties[OidcGrantConstants.AuthorizationPrincipalTypeProperty] =
-            JsonSerializer.SerializeToElement(principalFamily);
-
-        return await authorizationManager.CreateAsync(descriptor, ct);
     }
 }
