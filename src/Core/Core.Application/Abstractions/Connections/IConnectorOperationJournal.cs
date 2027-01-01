@@ -8,6 +8,13 @@ namespace Core.Application.Abstractions.Connections;
 /// </summary>
 public interface IConnectorOperationJournal
 {
+    /// <summary>
+    /// Grants exclusive execution or reconciliation for the tenant's operation until disposal.
+    /// Returns null when another caller holds the operation. Implementations must coordinate
+    /// across all executors sharing the journal.
+    /// </summary>
+    IDisposable? TryAcquireOperation(Guid tenantId, string operationKey);
+
     /// <summary>Gets an existing operation record by <paramref name="tenantId"/> and <paramref name="operationKey"/>.</summary>
     Task<ConnectorOperationRecord?> GetAsync(
         Guid tenantId,

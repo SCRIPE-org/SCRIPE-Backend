@@ -23,6 +23,8 @@ public sealed class InMemoryConnectorOperationJournal : IConnectorOperationJourn
         "sk_live_",
         "sk_test_",
         "sc_live_",
+        "sc_stage_",
+        "sc_dev_",
         "sc_test_",
         "whsec_",
         "enc:",
@@ -31,6 +33,25 @@ public sealed class InMemoryConnectorOperationJournal : IConnectorOperationJourn
 
     private readonly ConcurrentDictionary<(Guid TenantId, string OperationKey), ConnectorOperationRecord> _records =
         new();
+
+    private readonly ConcurrentDictionary<(Guid Tenant, string Key), OperationLease> _active = new();
+
+    private sealed class OperationLease(
+        InMemoryConnectorOperationJournal owner,
+        (Guid Tenant, string Key) key
+    ) : IDisposable
+    {
+        // Only remove this instance so repeated disposal cannot unlock a later request.
+        public void Dispose() => owner._active.TryRemove(new(key, this));
+    }
+
+    /// <inheritdoc />
+    public IDisposable? TryAcquireOperation(Guid tenantId, string operationKey)
+    {
+        var key = (tenantId, operationKey.Trim());
+        var lease = new OperationLease(this, key);
+        return _active.TryAdd(key, lease) ? lease : null;
+    }
 
     private readonly TimeProvider _timeProvider;
 

@@ -38,6 +38,8 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
         "sk_live_",
         "sk_test_",
         "sc_live_",
+        "sc_stage_",
+        "sc_dev_",
         "sc_test_",
         "rk_live_",
         "scr_pat_",

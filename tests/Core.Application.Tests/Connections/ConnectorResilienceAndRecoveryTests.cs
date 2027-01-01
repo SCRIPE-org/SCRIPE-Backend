@@ -751,6 +751,118 @@ public sealed class ConnectorResilienceAndRecoveryTests
         Assert.NotNull(sp.GetRequiredService<IConnectorResilientExecutor>());
     }
 
+    [Fact]
+    public async Task ConcurrentExecutorsDispatchOnceAndReleaseTheOperationAfterCompletion()
+    {
+        var clock = new MutableTimeProvider(BaseNow);
+        var journal = new InMemoryConnectorOperationJournal(clock);
+        var first = CreateExecutor(Conn1, TenantA, "acct_1", clock, journal);
+        var second = CreateExecutor(Conn1, TenantA, "acct_1", clock, journal);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+
+        Task<ConnectorResilientExecutionResult> Send(ConnectorResilientExecutor executor) =>
+            executor.ExecuteAsync(
+                new TestAdapter(),
+                Context(TenantA, Conn1, "acct_1", "payments.charge"),
+                Snapshot(TenantA, Conn1, "acct_1"),
+                "same-operation",
+                "same-key",
+                ConnectorOperationSafety.IdempotentWrite,
+                async (_, _, _) =>
+                {
+                    if (Interlocked.Increment(ref calls) == 1)
+                    {
+                        entered.TrySetResult();
+                        await release.Task;
+                    }
+
+                    return new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded);
+                }
+            );
+
+        var pending = Send(first);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var duplicate = await Send(second);
+            Assert.Equal("Connector.OperationInProgress", duplicate.DiagnosticCode);
+            var reconciliation = await second.ReconcileAsync(
+                new TestAdapter(),
+                TenantA,
+                ActorId,
+                "same-operation",
+                "1.0.0",
+                "payments.reconcile",
+                "payments.reconcile",
+                "corr-in-flight",
+                Snapshot(TenantA, Conn1, "acct_1"),
+                (_, _, _) => throw new InvalidOperationException("Unexpected reconciliation")
+            );
+            Assert.Equal(ConnectorReconciliationStatus.StillUnknown, reconciliation.Status);
+            Assert.Equal(0, duplicate.AttemptsUsed);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        Assert.True((await pending).IsSucceeded);
+        Assert.True((await Send(second)).IsSucceeded);
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task InvalidOperationSafetyCannotDispatchOrAcquireAnIntent()
+    {
+        var clock = new MutableTimeProvider(BaseNow);
+        var journal = new InMemoryConnectorOperationJournal(clock);
+        var executor = CreateExecutor(Conn1, TenantA, "acct_1", clock, journal);
+        var result = await executor.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_1", "payments.charge"),
+            Snapshot(TenantA, Conn1, "acct_1"),
+            "bad-safety",
+            null,
+            (ConnectorOperationSafety)999,
+            (_, _, _) => throw new InvalidOperationException("Unexpected dispatch")
+        );
+        Assert.Equal("Connector.InvalidOperationSafety", result.DiagnosticCode);
+        Assert.Null(await journal.GetAsync(TenantA, "bad-safety"));
+    }
+
+    [Theory]
+    [InlineData("sc_stage_sample")]
+    [InlineData("sc_dev_sample")]
+    public async Task NonProductionKeysAreRedactedInDiagnosticsAndOutboundMetadata(string value)
+    {
+        var journal = new InMemoryConnectorOperationJournal();
+        var intent = new ConnectorOperationRecord(
+            TenantA,
+            "stripe",
+            Conn1,
+            "acct_1",
+            "diagnostics",
+            null,
+            ConnectorOperationSafety.SafeRead,
+            ConnectorOperationExecutionStatus.PendingIntent,
+            0,
+            BaseNow,
+            BaseNow,
+            SanitizedDiagnosticCode: $"provider {value}"
+        );
+        var record = await journal.RecordIntentBeforeCallAsync(intent);
+        Assert.Equal("Connector.RedactedDiagnosticCode", record.Value.SanitizedDiagnosticCode);
+
+        var policy = new ConnectorEgressPolicy(NullLogger<ConnectorEgressPolicy>.Instance);
+        var output = policy.MinimizeAndRedactOutboundMetadata(
+            new Dictionary<string, string?> { ["notes"] = $"provider {value}" },
+            new HashSet<string> { "notes" }
+        );
+        Assert.Equal("[REDACTED]", output["notes"]);
+    }
+
     private static ConnectorResilientExecutor CreateExecutor(
         Guid connectionId,
         Guid tenantId,
