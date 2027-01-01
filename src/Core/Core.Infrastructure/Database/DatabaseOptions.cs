@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Core.Infrastructure.RowLevelSecurity;
 
 namespace Core.Infrastructure.Database;
@@ -267,17 +268,27 @@ public class DatabaseOptions
         if (string.IsNullOrEmpty(connectionString))
             return DatabaseProvider.SqlServer;
 
-        var lower = connectionString.ToLowerInvariant();
-
+        // Inspect keys only. Quoted values can contain semicolons and provider-like text.
+        var settings = new DbConnectionStringBuilder { ConnectionString = connectionString };
         if (
-            lower.Contains("data source=")
-            && lower.Contains("user id=")
-            && !lower.Contains("server=")
+            settings.ContainsKey("Host")
+            || (settings.TryGetValue("Port", out var port) && port is "5432")
+        )
+            return DatabaseProvider.PostgreSql;
+
+        // Data Source and User ID are shared by SQL Server and Oracle.
+        if (
+            settings.ContainsKey("Data Source")
+            && settings.ContainsKey("User ID")
+            && !settings.ContainsKey("Server")
+            && !settings.ContainsKey("Initial Catalog")
+            && !settings.ContainsKey("Database")
+            && !settings.ContainsKey("Integrated Security")
+            && !settings.ContainsKey("Trusted_Connection")
+            && !settings.ContainsKey("TrustServerCertificate")
+            && !settings.ContainsKey("MultipleActiveResultSets")
         )
             return DatabaseProvider.Oracle;
-
-        if (lower.Contains("host=") || lower.Contains("port=5432"))
-            return DatabaseProvider.PostgreSql;
 
         return DatabaseProvider.SqlServer;
     }

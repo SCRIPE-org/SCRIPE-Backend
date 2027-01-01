@@ -71,6 +71,7 @@ public interface IRlsPolicyProvisioner
         string? appRolePassword = null,
         string? migratorRolePassword = null,
         bool grantsOnly = false,
+        string? moduleName = null,
         CancellationToken cancellationToken = default
     );
 }

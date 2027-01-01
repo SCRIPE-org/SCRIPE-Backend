@@ -1,4 +1,5 @@
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.RowLevelSecurity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -100,6 +101,18 @@ public partial class DatabaseSeeder
         // Fail closed in Production and any non-allowlisted environment
         SeedingEnvironmentGuard.EnsureDevSeedingAllowed(_environment, _configuration);
 
+        if (
+            args.Contains("--seed-after-update", StringComparer.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(targetModule)
+            && !scopedServices
+                .GetServices<IModuleDevDataSeeder>()
+                .Any(s => s.ModuleName.Equals(targetModule, StringComparison.OrdinalIgnoreCase))
+        )
+        {
+            _logger.LogInformation("No development seeder registered for {Module}.", targetModule);
+            return;
+        }
+
         _logger.LogInformation(
             "Opt-in dev seeding requested (Environment: {Env}, TargetModule: {Target})...",
             _environment.EnvironmentName,
@@ -121,7 +134,11 @@ public partial class DatabaseSeeder
             _configuration.GetValue<bool>("SeedDatabase:SeedDevData", false)
             || _configuration.GetValue<bool>("SeedDatabase:IncludeDevData", false);
 
-        return isDevSeedCli || isDevSeedConfig;
+        return isDevSeedCli
+            || (
+                !args.Contains("--seed-after-update", StringComparer.OrdinalIgnoreCase)
+                && isDevSeedConfig
+            );
     }
 
     private string? ResolveTargetModule(string[] args)
@@ -150,6 +167,11 @@ public partial class DatabaseSeeder
             }
         }
 
+        if (args.Contains("--seed-after-update", StringComparer.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
         var configuredTarget = _configuration.GetValue<string?>("SeedDatabase:TargetModule", null);
         return string.IsNullOrWhiteSpace(configuredTarget) ? null : configuredTarget.Trim();
     }
@@ -157,7 +179,8 @@ public partial class DatabaseSeeder
     private static void ValidateTargetModule(
         IServiceProvider scopedServices,
         string? targetModule,
-        bool isDevSeedRequested
+        bool isDevSeedRequested,
+        bool afterUpdate
     )
     {
         if (string.IsNullOrWhiteSpace(targetModule))
@@ -182,6 +205,18 @@ public partial class DatabaseSeeder
 
         if (!hasModuleSeeder && !hasDevSeeder)
         {
+            // A migrated context need not own any seed data. Keep typos and disabled
+            // modules fatal, and keep standalone seed command validation unchanged.
+            if (
+                afterUpdate
+                && scopedServices
+                    .GetServices<RlsDbContextRegistration>()
+                    .Any(r => r.ModuleName.Equals(targetModule, StringComparison.OrdinalIgnoreCase))
+            )
+            {
+                return;
+            }
+
             throw new InvalidOperationException(
                 $"Unknown target module '{targetModule}' specified for seeding. No matching module seeder is registered."
             );
