@@ -294,6 +294,7 @@ public static class DependencyInjection
         // Stripe (keyed service)
         services.Configure<StripeSettings>(configuration.GetSection(StripeSettings.SectionName));
         services.AddKeyedScoped<IPaymentGateway, StripePaymentGateway>("Stripe");
+        services.AddScoped<ITenantGatewayReadiness, TenantGatewayReadiness>();
 
         // PayPal (keyed service)
         services.Configure<PayPalSettings>(configuration.GetSection(PayPalSettings.SectionName));
