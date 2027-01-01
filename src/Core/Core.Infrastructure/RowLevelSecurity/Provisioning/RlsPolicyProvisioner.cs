@@ -237,7 +237,10 @@ public sealed class RlsPolicyProvisioner : IRlsPolicyProvisioner
         // Keep explicit full role creation on the original administrative target.
         // Automatic grant repair uses only registered modules and their configured databases.
         string[] targets = grantsOnly
-            ? _contextRegistry.ResolveTargets(moduleName).Select(target => target.ModuleName).ToArray()
+            ? _contextRegistry
+                .ResolveTargets(moduleName)
+                .Select(target => target.ModuleName)
+                .ToArray()
             : ["Core"];
         var statements = new List<RlsDdlStatement>();
         var errors = new List<string>();
@@ -249,10 +252,12 @@ public sealed class RlsPolicyProvisioner : IRlsPolicyProvisioner
         var providers = new HashSet<DatabaseProvider>();
         var app = SqlIdentifier.Require(appRoleName);
         var migrator = SqlIdentifier.Require(migratorRoleName);
-        var groups = targets.GroupBy(target => (
-            Provider: dbOptions.GetModuleProvider(target),
-            Connection: dbOptions.GetMigrationConnectionString(target)
-        ));
+        var groups = targets.GroupBy(target =>
+            (
+                Provider: dbOptions.GetModuleProvider(target),
+                Connection: dbOptions.GetMigrationConnectionString(target)
+            )
+        );
         foreach (var group in groups)
         {
             var provider = group.Key.Provider;
@@ -263,7 +268,13 @@ public sealed class RlsPolicyProvisioner : IRlsPolicyProvisioner
                 .ToArray();
             var batch = grantsOnly
                 ? BuildScopedGrants(provider, app, migrator, schemas)
-                : BuildDevRoleSetupSql(provider, app, migrator, appRolePassword, migratorRolePassword);
+                : BuildDevRoleSetupSql(
+                    provider,
+                    app,
+                    migrator,
+                    appRolePassword,
+                    migratorRolePassword
+                );
             statements.AddRange(batch);
             if (dryRun)
             {
@@ -316,13 +327,20 @@ public sealed class RlsPolicyProvisioner : IRlsPolicyProvisioner
         provider switch
         {
             DatabaseProvider.PostgreSql => PostgresRlsDevRoleBuilder.BuildDevRoleSetupSql(
-                app, migrator, null, null, grantsOnly: true, schemas: schemas
+                app,
+                migrator,
+                null,
+                null,
+                grantsOnly: true,
+                schemas: schemas
             ),
             DatabaseProvider.SqlServer => SqlServerRlsBootstrapAndRoleBuilder.BuildScopedGrants(
-                app, schemas
+                app,
+                schemas
             ),
             DatabaseProvider.Oracle => OracleRlsBootstrapAndRoleBuilder.BuildScopedGrants(
-                app, schemas
+                app,
+                schemas
             ),
             _ => throw new NotSupportedException($"Unsupported database provider '{provider}'."),
         };

@@ -104,9 +104,9 @@ public partial class DatabaseSeeder
         if (
             args.Contains("--seed-after-update", StringComparer.OrdinalIgnoreCase)
             && !string.IsNullOrWhiteSpace(targetModule)
-            && !scopedServices.GetServices<IModuleDevDataSeeder>().Any(s =>
-                s.ModuleName.Equals(targetModule, StringComparison.OrdinalIgnoreCase)
-            )
+            && !scopedServices
+                .GetServices<IModuleDevDataSeeder>()
+                .Any(s => s.ModuleName.Equals(targetModule, StringComparison.OrdinalIgnoreCase))
         )
         {
             _logger.LogInformation("No development seeder registered for {Module}.", targetModule);
@@ -135,7 +135,10 @@ public partial class DatabaseSeeder
             || _configuration.GetValue<bool>("SeedDatabase:IncludeDevData", false);
 
         return isDevSeedCli
-            || (!args.Contains("--seed-after-update", StringComparer.OrdinalIgnoreCase) && isDevSeedConfig);
+            || (
+                !args.Contains("--seed-after-update", StringComparer.OrdinalIgnoreCase)
+                && isDevSeedConfig
+            );
     }
 
     private string? ResolveTargetModule(string[] args)
@@ -206,9 +209,9 @@ public partial class DatabaseSeeder
             // modules fatal, and keep standalone seed command validation unchanged.
             if (
                 afterUpdate
-                && scopedServices.GetServices<RlsDbContextRegistration>().Any(r =>
-                    r.ModuleName.Equals(targetModule, StringComparison.OrdinalIgnoreCase)
-                )
+                && scopedServices
+                    .GetServices<RlsDbContextRegistration>()
+                    .Any(r => r.ModuleName.Equals(targetModule, StringComparison.OrdinalIgnoreCase))
             )
             {
                 return;

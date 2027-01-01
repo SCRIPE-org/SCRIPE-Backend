@@ -8,8 +8,14 @@ public sealed class DatabaseOptionsTests
     [Theory]
     [InlineData("Data Source=local;Initial Catalog=scripe;User ID=app", DatabaseProvider.SqlServer)]
     [InlineData("data SOURCE = local ; DATABASE = scripe ;user id=app", DatabaseProvider.SqlServer)]
-    [InlineData("Data Source=local;User Id=app;TrustServerCertificate=True", DatabaseProvider.SqlServer)]
-    [InlineData("Data Source=local;User Id=app;Integrated Security=True", DatabaseProvider.SqlServer)]
+    [InlineData(
+        "Data Source=local;User Id=app;TrustServerCertificate=True",
+        DatabaseProvider.SqlServer
+    )]
+    [InlineData(
+        "Data Source=local;User Id=app;Integrated Security=True",
+        DatabaseProvider.SqlServer
+    )]
     [InlineData("Server=local;Application Name='Host=foo;Port=5432'", DatabaseProvider.SqlServer)]
     [InlineData("Data Source=local:1521/xe;User Id=app", DatabaseProvider.Oracle)]
     [InlineData("Data Source=local;User Id=app;Pooling=True", DatabaseProvider.Oracle)]

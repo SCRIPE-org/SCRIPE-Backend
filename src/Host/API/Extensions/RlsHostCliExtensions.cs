@@ -67,7 +67,10 @@ public static class RlsHostCliExtensions
                 a.Equals("--module", StringComparison.OrdinalIgnoreCase)
                 || a.StartsWith("--module=", StringComparison.OrdinalIgnoreCase)
             );
-            if (moduleCount > 1 || (moduleCount == 1 && (allFlag || string.IsNullOrWhiteSpace(moduleArg))))
+            if (
+                moduleCount > 1
+                || (moduleCount == 1 && (allFlag || string.IsNullOrWhiteSpace(moduleArg)))
+            )
             {
                 throw new InvalidOperationException("Specify one --module name or --all.");
             }

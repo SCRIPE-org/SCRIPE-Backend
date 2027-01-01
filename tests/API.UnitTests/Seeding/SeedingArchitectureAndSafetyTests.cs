@@ -400,7 +400,12 @@ public sealed class SeedingArchitectureAndSafetyTests : IDisposable
             devSeeders: [new RecordingDevSeeder("CRM", 20, executed)]
         );
         var seeder = sp.GetRequiredService<DatabaseSeeder>();
-        await seeder.ExecuteAsync(["--seed", "--seed-after-update", "--seed-module=Core", "--seed-dev"]);
+        await seeder.ExecuteAsync([
+            "--seed",
+            "--seed-after-update",
+            "--seed-module=Core",
+            "--seed-dev",
+        ]);
         var unknown = async () =>
             await seeder.ExecuteAsync(["--seed", "--seed-after-update", "--seed-module=Typo"]);
         await unknown.Should().ThrowAsync<InvalidOperationException>();
@@ -421,7 +426,12 @@ public sealed class SeedingArchitectureAndSafetyTests : IDisposable
         await seeder.ExecuteAsync(["--seed", "--seed-after-update", "--seed-module=CRM"]);
         executed.Should().Equal("CRM:10");
         executed.Clear();
-        await seeder.ExecuteAsync(["--seed", "--seed-after-update", "--seed-module=CRM", "--seed-dev"]);
+        await seeder.ExecuteAsync([
+            "--seed",
+            "--seed-after-update",
+            "--seed-module=CRM",
+            "--seed-dev",
+        ]);
         executed.Should().Equal("CRM:10", "CRM:20");
     }
 
@@ -437,7 +447,12 @@ public sealed class SeedingArchitectureAndSafetyTests : IDisposable
         var seeder = sp.GetRequiredService<DatabaseSeeder>();
         await seeder.ExecuteAsync(["--seed", "--seed-after-update", "--seed-module=CRM"]);
         var forbidden = async () =>
-            await seeder.ExecuteAsync(["--seed", "--seed-after-update", "--seed-module=CRM", "--seed-dev"]);
+            await seeder.ExecuteAsync([
+                "--seed",
+                "--seed-after-update",
+                "--seed-module=CRM",
+                "--seed-dev",
+            ]);
         await forbidden.Should().ThrowAsync<InvalidOperationException>();
         executed.Should().Equal("CRM:10");
     }

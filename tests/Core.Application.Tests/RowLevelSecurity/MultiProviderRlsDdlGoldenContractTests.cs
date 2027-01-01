@@ -1229,7 +1229,10 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
             NullLogger<RlsPolicyProvisioner>.Instance
         );
         var result = await provisioner.SetupDevRoleAsync(
-            "Development", dryRun: true, grantsOnly: true, moduleName: "finance"
+            "Development",
+            dryRun: true,
+            grantsOnly: true,
+            moduleName: "finance"
         );
         Assert.True(result.Ok);
         var sql = string.Join("\n", result.Statements.Select(statement => statement.Sql));
@@ -1240,7 +1243,11 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
         Assert.DoesNotContain("CREATE USER", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("CREATE SCHEMA", sql, StringComparison.OrdinalIgnoreCase);
 
-        var all = await provisioner.SetupDevRoleAsync("Development", dryRun: true, grantsOnly: true);
+        var all = await provisioner.SetupDevRoleAsync(
+            "Development",
+            dryRun: true,
+            grantsOnly: true
+        );
         Assert.True(all.Ok);
         var allSql = string.Join("\n", all.Statements.Select(statement => statement.Sql));
         Assert.Contains("'core'", allSql, StringComparison.Ordinal);

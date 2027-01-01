@@ -216,20 +216,18 @@ internal static class OracleRlsBootstrapAndRoleBuilder
         return password;
     }
 
-    internal static IReadOnlyList<RlsDdlStatement> BuildScopedGrants(
-        string app,
-        string[] schemas
-    )
+    internal static IReadOnlyList<RlsDdlStatement> BuildScopedGrants(string app, string[] schemas)
     {
         var user = app.ToUpperInvariant();
-        return schemas.Select(schema =>
-        {
-            var owner = schema.ToUpperInvariant();
-            return new RlsDdlStatement(
-                Category: "DevRole",
-                TargetObject: schema,
-                Description: $"Grant runtime DML in {schema} to {user}",
-                Sql: $"""
+        return schemas
+            .Select(schema =>
+            {
+                var owner = schema.ToUpperInvariant();
+                return new RlsDdlStatement(
+                    Category: "DevRole",
+                    TargetObject: schema,
+                    Description: $"Grant runtime DML in {schema} to {user}",
+                    Sql: $"""
                     BEGIN
                         EXECUTE IMMEDIATE 'GRANT EXECUTE ON SCRIPE_RLS_PKG TO "{user}"';
                         FOR t IN (SELECT TABLE_NAME FROM ALL_TABLES
@@ -243,7 +241,8 @@ internal static class OracleRlsBootstrapAndRoleBuilder
                         END LOOP;
                     END;
                     """
-            );
-        }).ToArray();
+                );
+            })
+            .ToArray();
     }
 }

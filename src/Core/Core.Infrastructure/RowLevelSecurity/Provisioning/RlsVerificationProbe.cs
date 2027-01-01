@@ -64,10 +64,12 @@ public sealed class RlsVerificationProbe
         bool? canaryPassed = runCanary ? true : null;
         var canaryTables = new List<string>();
         // A good result from the shared database must never mask an unsafe isolated database.
-        var groups = targets.GroupBy(target => (
-            Provider: dbOptions.GetModuleProvider(target.ModuleName),
-            Connection: dbOptions.GetConnectionString(target.ModuleName)
-        ));
+        var groups = targets.GroupBy(target =>
+            (
+                Provider: dbOptions.GetModuleProvider(target.ModuleName),
+                Connection: dbOptions.GetConnectionString(target.ModuleName)
+            )
+        );
         foreach (var group in groups)
         {
             var groupRole = await ProbeRuntimeRolePostureAsync(
@@ -138,7 +140,9 @@ public sealed class RlsVerificationProbe
 
         if (roleReport is null)
         {
-            throw new InvalidOperationException("No database contexts registered for RLS verification.");
+            throw new InvalidOperationException(
+                "No database contexts registered for RLS verification."
+            );
         }
 
         var coveragePercent =

@@ -91,7 +91,12 @@ public partial class DatabaseSeeder : IHostedService
         {
             using var scope = _serviceProvider.CreateScope();
 
-            ValidateTargetModule(scope.ServiceProvider, targetModule, isDevSeedRequested, afterUpdate);
+            ValidateTargetModule(
+                scope.ServiceProvider,
+                targetModule,
+                isDevSeedRequested,
+                afterUpdate
+            );
 
             var shouldRunIdentityCore =
                 string.IsNullOrWhiteSpace(targetModule)
@@ -99,7 +104,11 @@ public partial class DatabaseSeeder : IHostedService
 
             if (shouldRunIdentityCore)
             {
-                await RunIdentityCoreSeedingAsync(scope.ServiceProvider, afterUpdate, cancellationToken);
+                await RunIdentityCoreSeedingAsync(
+                    scope.ServiceProvider,
+                    afterUpdate,
+                    cancellationToken
+                );
             }
             else
             {

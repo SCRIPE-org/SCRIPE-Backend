@@ -39,6 +39,7 @@ if (await app.ExecuteCliRlsModeAsync(args))
 {
     return;
 }
+
 // The update pipeline already migrated its selected contexts. Startup DDL targets every
 // schema and could otherwise mutate unrelated databases during a single-module update.
 if (!args.Contains("--seed-after-update", StringComparer.OrdinalIgnoreCase))
