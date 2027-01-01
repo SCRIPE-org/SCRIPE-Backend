@@ -63,6 +63,15 @@ public static class RlsHostCliExtensions
 
         try
         {
+            var moduleCount = args.Count(a =>
+                a.Equals("--module", StringComparison.OrdinalIgnoreCase)
+                || a.StartsWith("--module=", StringComparison.OrdinalIgnoreCase)
+            );
+            if (moduleCount > 1 || (moduleCount == 1 && (allFlag || string.IsNullOrWhiteSpace(moduleArg))))
+            {
+                throw new InvalidOperationException("Specify one --module name or --all.");
+            }
+
             if (isStatus || isVerify)
             {
                 var probe = app.Services.GetRequiredService<RlsVerificationProbe>();
@@ -188,7 +197,8 @@ public static class RlsHostCliExtensions
                     migratorRoleName: migratorRole,
                     appRolePassword: appPwd,
                     migratorRolePassword: migratorPwd,
-                    grantsOnly: grantsOnly
+                    grantsOnly: grantsOnly,
+                    moduleName: moduleArg
                 );
 
                 if (jsonOutput)

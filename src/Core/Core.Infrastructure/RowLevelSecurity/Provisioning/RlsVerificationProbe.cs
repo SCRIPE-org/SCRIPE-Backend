@@ -57,65 +57,94 @@ public sealed class RlsVerificationProbe
         var commandName = runCanary ? "db rls verify" : "db rls status";
         var errors = new List<string>();
 
-        var roleReport = await ProbeRuntimeRolePostureAsync(
-            dbOptions,
-            primaryModule,
-            primaryProvider,
-            runCanary,
-            errors,
-            cancellationToken
-        );
-
         var moduleReports = new List<RlsModuleCoverageReport>(targets.Count);
         var totalRequiredTables = 0;
         var totalProtectedTables = 0;
-        ResolvedRlsTableSpec? populatedCanaryCandidate = null;
-        string? populatedCanaryModuleName = null;
-        RlsSyntheticCanaryTarget? syntheticCanaryTarget = null;
-
-        foreach (var target in targets)
+        RlsRolePostureReport? roleReport = null;
+        bool? canaryPassed = runCanary ? true : null;
+        var canaryTables = new List<string>();
+        // A good result from the shared database must never mask an unsafe isolated database.
+        var groups = targets.GroupBy(target => (
+            Provider: dbOptions.GetModuleProvider(target.ModuleName),
+            Connection: dbOptions.GetConnectionString(target.ModuleName)
+        ));
+        foreach (var group in groups)
         {
-            var moduleOutcome = await RlsModuleCoverageInspector.InspectTargetAsync(
-                _registry,
-                serviceProvider,
+            var groupRole = await ProbeRuntimeRolePostureAsync(
                 dbOptions,
-                target,
+                group.First().ModuleName,
+                group.Key.Provider,
                 runCanary,
-                needPopulatedCanary: populatedCanaryCandidate is null,
-                needSyntheticCanary: syntheticCanaryTarget is null,
                 errors,
-                _logger,
                 cancellationToken
             );
-
-            moduleReports.Add(moduleOutcome.Report);
-            totalRequiredTables += moduleOutcome.RequiredCount;
-            totalProtectedTables += moduleOutcome.ProtectedCount;
-
-            if (moduleOutcome.PopulatedCanary is not null)
+            if (roleReport is null || !groupRole.IsRestricted)
             {
-                populatedCanaryCandidate = moduleOutcome.PopulatedCanary;
-                populatedCanaryModuleName = target.ModuleName;
+                roleReport = groupRole;
             }
 
-            syntheticCanaryTarget ??= moduleOutcome.SyntheticCanary;
+            ResolvedRlsTableSpec? populatedCanaryCandidate = null;
+            string? populatedCanaryModuleName = null;
+            RlsSyntheticCanaryTarget? syntheticCanaryTarget = null;
+
+            foreach (var target in group)
+            {
+                var moduleOutcome = await RlsModuleCoverageInspector.InspectTargetAsync(
+                    _registry,
+                    serviceProvider,
+                    dbOptions,
+                    target,
+                    runCanary,
+                    needPopulatedCanary: populatedCanaryCandidate is null,
+                    needSyntheticCanary: syntheticCanaryTarget is null,
+                    errors,
+                    _logger,
+                    cancellationToken
+                );
+
+                moduleReports.Add(moduleOutcome.Report);
+                totalRequiredTables += moduleOutcome.RequiredCount;
+                totalProtectedTables += moduleOutcome.ProtectedCount;
+
+                if (moduleOutcome.PopulatedCanary is not null)
+                {
+                    populatedCanaryCandidate = moduleOutcome.PopulatedCanary;
+                    populatedCanaryModuleName = target.ModuleName;
+                }
+
+                syntheticCanaryTarget ??= moduleOutcome.SyntheticCanary;
+            }
+
+            var (groupPassed, canaryTableName) = runCanary
+                ? await ExecuteCanaryAsync(
+                    dbOptions,
+                    populatedCanaryCandidate,
+                    populatedCanaryModuleName,
+                    syntheticCanaryTarget,
+                    errors,
+                    cancellationToken
+                )
+                : (null, null);
+
+            if (groupPassed == false)
+            {
+                canaryPassed = false;
+            }
+            if (canaryTableName is not null)
+            {
+                canaryTables.Add(canaryTableName);
+            }
+        }
+
+        if (roleReport is null)
+        {
+            throw new InvalidOperationException("No database contexts registered for RLS verification.");
         }
 
         var coveragePercent =
             totalRequiredTables == 0
                 ? 100.0
                 : Math.Round((double)totalProtectedTables * 100.0 / totalRequiredTables, 2);
-
-        var (canaryPassed, canaryTableName) = runCanary
-            ? await ExecuteCanaryAsync(
-                dbOptions,
-                populatedCanaryCandidate,
-                populatedCanaryModuleName,
-                syntheticCanaryTarget,
-                errors,
-                cancellationToken
-            )
-            : (null, null);
 
         var ok = runCanary
             ? errors.Count == 0
@@ -133,7 +162,7 @@ public sealed class RlsVerificationProbe
             Role: roleReport,
             CoveragePercent: coveragePercent,
             CanaryIsolationPassed: canaryPassed,
-            CanaryTable: canaryTableName,
+            CanaryTable: canaryTables.Count == 0 ? null : string.Join(", ", canaryTables),
             Modules: moduleReports,
             Errors: errors
         );

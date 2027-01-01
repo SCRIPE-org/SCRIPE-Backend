@@ -1201,6 +1201,53 @@ public sealed partial class MultiProviderRlsDdlGoldenContractTests
         Assert.Contains("WHEN insufficient_privilege THEN", pgCreateSql, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Single", "PostgreSql", "'billing'")]
+    [InlineData("Multi", "PostgreSql", "'billing'")]
+    [InlineData("Multi", "SqlServer", "SCHEMA::[billing]")]
+    [InlineData("Multi", "Oracle", "OWNER = 'BILLING'")]
+    public async Task GrantsOnly_UsesSelectedDatabaseAndSchema(
+        string mode,
+        string provider,
+        string expected
+    )
+    {
+        var database = new DatabaseOptions { Mode = mode, Provider = "PostgreSql" };
+        database.Modules["Finance"] = new ModuleDatabaseOptions
+        {
+            Schema = "billing",
+            Provider = provider,
+            MigrationConnectionString = "isolated",
+        };
+        var provisioner = new RlsPolicyProvisioner(
+            new RlsPolicyRegistry(),
+            new RlsDbContextRegistry([
+                new RlsDbContextRegistration("Core", typeof(object)),
+                new RlsDbContextRegistration("Finance", typeof(object)),
+            ]),
+            Microsoft.Extensions.Options.Options.Create(database),
+            NullLogger<RlsPolicyProvisioner>.Instance
+        );
+        var result = await provisioner.SetupDevRoleAsync(
+            "Development", dryRun: true, grantsOnly: true, moduleName: "finance"
+        );
+        Assert.True(result.Ok);
+        var sql = string.Join("\n", result.Statements.Select(statement => statement.Sql));
+        Assert.Contains(expected, sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("'core'", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("OWNER TO", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("db_owner", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("CREATE USER", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("CREATE SCHEMA", sql, StringComparison.OrdinalIgnoreCase);
+
+        var all = await provisioner.SetupDevRoleAsync("Development", dryRun: true, grantsOnly: true);
+        Assert.True(all.Ok);
+        var allSql = string.Join("\n", all.Statements.Select(statement => statement.Sql));
+        Assert.Contains("'core'", allSql, StringComparison.Ordinal);
+        Assert.Contains(expected, allSql, StringComparison.Ordinal);
+        Assert.Equal(mode == "Single" ? 2 : 2 + result.Statements.Count, all.Statements.Count);
+    }
+
     [Fact]
     public void DevRoleSetup_GrantsOnlyMode_SkipsRoleCreationAcrossAllThreeProviders()
     {

@@ -215,4 +215,35 @@ internal static class OracleRlsBootstrapAndRoleBuilder
 
         return password;
     }
+
+    internal static IReadOnlyList<RlsDdlStatement> BuildScopedGrants(
+        string app,
+        string[] schemas
+    )
+    {
+        var user = app.ToUpperInvariant();
+        return schemas.Select(schema =>
+        {
+            var owner = schema.ToUpperInvariant();
+            return new RlsDdlStatement(
+                Category: "DevRole",
+                TargetObject: schema,
+                Description: $"Grant runtime DML in {schema} to {user}",
+                Sql: $"""
+                    BEGIN
+                        EXECUTE IMMEDIATE 'GRANT EXECUTE ON SCRIPE_RLS_PKG TO "{user}"';
+                        FOR t IN (SELECT TABLE_NAME FROM ALL_TABLES
+                                  WHERE OWNER = '{owner}' AND UPPER(TABLE_NAME) <> '__EFMIGRATIONSHISTORY') LOOP
+                            EXECUTE IMMEDIATE 'GRANT SELECT, INSERT, UPDATE, DELETE ON "{owner}".'
+                                || DBMS_ASSERT.ENQUOTE_NAME(t.TABLE_NAME, FALSE) || ' TO "{user}"';
+                        END LOOP;
+                        FOR s IN (SELECT SEQUENCE_NAME FROM ALL_SEQUENCES WHERE SEQUENCE_OWNER = '{owner}') LOOP
+                            EXECUTE IMMEDIATE 'GRANT SELECT ON "{owner}".'
+                                || DBMS_ASSERT.ENQUOTE_NAME(s.SEQUENCE_NAME, FALSE) || ' TO "{user}"';
+                        END LOOP;
+                    END;
+                    """
+            );
+        }).ToArray();
+    }
 }
