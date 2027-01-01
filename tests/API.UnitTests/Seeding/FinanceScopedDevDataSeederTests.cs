@@ -226,4 +226,24 @@ public sealed class FinanceScopedDevDataSeederTests
         customInv.ScopeLevel.Should().Be(OperationalScopeLevel.Tenant);
         customInv.BranchId.Should().BeNull();
     }
+
+    [Fact]
+    public void ClampToCurrentUtcMonth_PreventsNewYearMidnightRolloverAndPreservesMidMonth()
+    {
+        var newYearMidnight = new DateTime(2027, 1, 1, 0, 0, 44, DateTimeKind.Utc);
+        var expectedMonthStart = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        FinanceDevDataSeeder
+            .ClampToCurrentUtcMonth(newYearMidnight.AddHours(-3), newYearMidnight)
+            .Should()
+            .Be(expectedMonthStart);
+
+        var midMonth = new DateTime(2027, 1, 15, 12, 0, 0, DateTimeKind.Utc);
+        var expectedMidMonth = new DateTime(2027, 1, 15, 9, 0, 0, DateTimeKind.Utc);
+
+        FinanceDevDataSeeder
+            .ClampToCurrentUtcMonth(midMonth.AddHours(-3), midMonth)
+            .Should()
+            .Be(expectedMidMonth);
+    }
 }
