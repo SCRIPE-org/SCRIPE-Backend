@@ -17,7 +17,8 @@ public sealed class WebhookEventRegistry : IWebhookEventRegistry
     /// <inheritdoc />
     public void Register(string key, string category, string descriptionEn)
     {
-        _events.TryAdd(key, new WebhookEventTypeItem(key, category, descriptionEn));
+        var samplePayload = WebhookSamplePayloadCatalog.GetForEvent(key, category);
+        _events.TryAdd(key, new WebhookEventTypeItem(key, category, descriptionEn, samplePayload));
     }
 
     /// <inheritdoc />

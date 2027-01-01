@@ -11,7 +11,7 @@ namespace Core.Infrastructure.Services;
 /// HTTP client proxy for IFeatureChecker used in microservices deployment mode.
 /// Routes calls to the Entitlements microservice.
 /// </summary>
-public class HttpFeatureChecker : IFeatureChecker
+public class HttpFeatureChecker : IFeatureChecker, ITenantCredentialLimitSource
 {
     private readonly HttpClient _httpClient;
 
@@ -59,6 +59,50 @@ public class HttpFeatureChecker : IFeatureChecker
         {
             // Fail closed when Entitlements service is unreachable
             return 0;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<int?> GetCredentialLimitAsync(Guid tenantId, CancellationToken ct)
+    {
+        if (tenantId == Guid.Empty)
+            return null;
+
+        try
+        {
+            using var response = await _httpClient.GetAsync(
+                $"api/v1/Features/internal/tenant/{tenantId:D}/credential-limit",
+                ct
+            );
+            if (!response.IsSuccessStatusCode)
+                return null;
+
+            var payload = await response.Content.ReadFromJsonAsync<TenantCredentialLimitResponse>(
+                cancellationToken: ct
+            );
+            if (payload is null)
+                return null;
+
+            return payload.Status switch
+            {
+                TenantCredentialLimitResponse.UnlimitedStatus when payload.Limit == -1 => -1,
+                TenantCredentialLimitResponse.FiniteStatus when payload.Limit is >= 0 =>
+                    payload.Limit.Value,
+                _ => null,
+            };
+        }
+        catch (Exception ex)
+            when (ex
+                    is HttpRequestException
+                        or System.Text.Json.JsonException
+                        or IOException
+                        or OperationCanceledException
+                        or TimeoutException
+                        or Polly.ExecutionRejectedException
+            )
+        {
+            ct.ThrowIfCancellationRequested();
+            return null;
         }
     }
 

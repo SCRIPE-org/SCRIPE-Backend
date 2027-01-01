@@ -141,8 +141,9 @@ public sealed class ModuleSecurityRefusalTests
     public async Task CreateWebhook_ShouldRefuse_TenantlessNonProtectedUser()
     {
         var repo = Substitute.For<IWebhookRepository>();
-        var uow = Substitute.For<IUnitOfWork>();
+        var uow = Substitute.For<IWebhookUnitOfWork>();
         var featureChecker = Substitute.For<IFeatureChecker>();
+        var secretProtector = Substitute.For<IWebhookSecretProtector>();
         var logger = Substitute.For<ILogger<CreateWebhookSubscriptionCommandHandler>>();
         var caller = FakeCurrentUser.Authenticated().WithId(CallerId);
 
@@ -152,6 +153,7 @@ public sealed class ModuleSecurityRefusalTests
             caller,
             _enc,
             featureChecker,
+            secretProtector,
             logger
         );
         var result = await handler.Handle(
@@ -267,7 +269,7 @@ public sealed class ModuleSecurityRefusalTests
     public async Task BulkToggleWebhooks_ShouldRefuse_TenantlessNonProtectedUser()
     {
         var repo = Substitute.For<IWebhookRepository>();
-        var uow = Substitute.For<IUnitOfWork>();
+        var uow = Substitute.For<IWebhookUnitOfWork>();
         var logger = Substitute.For<ILogger<BulkToggleWebhooksCommandHandler>>();
         var caller = FakeCurrentUser.Authenticated().WithId(CallerId);
         var handler = new BulkToggleWebhooksCommandHandler(repo, uow, caller, logger);

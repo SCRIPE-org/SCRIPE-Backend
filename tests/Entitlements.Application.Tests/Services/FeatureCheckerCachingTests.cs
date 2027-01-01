@@ -1,4 +1,5 @@
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Services;
@@ -15,6 +16,156 @@ namespace Entitlements.Application.Tests.Services;
 /// </summary>
 public sealed class FeatureCheckerCachingTests
 {
+    private const string CredentialLimit = ITenantCredentialLimitSource.FeatureName;
+
+    private static Feature Cap(string fallback = "0") => new()
+    {
+        Id = Guid.NewGuid(),
+        Name = CredentialLimit,
+        ValueType = FeatureValueType.Numeric,
+        DefaultValue = fallback,
+    };
+
+    private static TenantSubscription Plan(Guid tenantId, Feature feature, string value)
+    {
+        var editionId = Guid.NewGuid();
+        return new TenantSubscription
+        {
+            TenantId = tenantId,
+            EditionId = editionId,
+            Status = SubscriptionStatus.Active,
+            StartDate = DateTime.UtcNow.AddDays(-1),
+            Edition = new Edition
+            {
+                Id = editionId,
+                Features =
+                [
+                    new EditionFeature
+                    {
+                        FeatureId = feature.Id,
+                        Feature = feature,
+                        EditionId = editionId,
+                        Value = value,
+                    },
+                ],
+            },
+        };
+    }
+
+    [Theory]
+    [InlineData("4", "7", 7)]
+    [InlineData("4", "-1", -1)]
+    [InlineData("-1", "2147483648", null)]
+    [InlineData("bad", "-1", null)]
+    [InlineData("7", "-2", null)]
+    [InlineData("7", "", null)]
+    [InlineData("-01", "5", null)]
+    public async Task CredentialLimitValidatesEachGrantBeforeMerging(
+        string first,
+        string second,
+        int? expected
+    )
+    {
+        var (checker, cache, features, _, subscriptions) = CreateSut();
+        var tenant = Guid.NewGuid();
+        var cap = Cap();
+        cache.Set(tenant, new() { [CredentialLimit] = "-1" });
+        features.GetByNameAsync(CredentialLimit, default).Returns(cap);
+        subscriptions.GetActiveForTenantAsync(tenant, default)
+            .Returns([Plan(tenant, cap, first), Plan(tenant, cap, second)]);
+
+        Assert.Equal(expected, await checker.GetCredentialLimitAsync(tenant, default));
+        Assert.Equal(-1, await checker.GetLimitAsync(tenant, CredentialLimit));
+    }
+
+    [Theory]
+    [InlineData("-1", -1)]
+    [InlineData("0", 0)]
+    [InlineData("8", 8)]
+    [InlineData("invalid", null)]
+    [InlineData("2147483648", null)]
+    public async Task CredentialLimitHonorsTheSelectedTenantOverride(string raw, int? expected)
+    {
+        var (checker, _, features, overrides, subscriptions) = CreateSut();
+        var tenant = Guid.NewGuid();
+        var cap = Cap();
+        features.GetByNameAsync(CredentialLimit, default).Returns(cap);
+        overrides.GetByTenantAndFeatureAsync(tenant, cap.Id, false, default)
+            .Returns(new TenantFeatureOverride { TenantId = tenant, FeatureId = cap.Id, Value = raw });
+
+        Assert.Equal(expected, await checker.GetCredentialLimitAsync(tenant, default));
+        await subscriptions.DidNotReceive().GetActiveForTenantAsync(tenant, default);
+    }
+
+    [Fact]
+    public async Task MissingOrDisplayOnlyCatalogEntryCannotProveUnlimited()
+    {
+        var (checker, _, features, _, _) = CreateSut();
+        var tenant = Guid.NewGuid();
+        Assert.Null(await checker.GetCredentialLimitAsync(tenant, default));
+        var cap = Cap("-1");
+        features.GetByNameAsync(CredentialLimit, default).Returns(cap);
+        Assert.Null(await checker.GetCredentialLimitAsync(tenant, default));
+        cap.DefaultValue = "0";
+        Assert.Equal(0, await checker.GetCredentialLimitAsync(tenant, default));
+        cap.IsMarketingOnly = true;
+        Assert.Null(await checker.GetCredentialLimitAsync(tenant, default));
+    }
+
+    [Fact]
+    public async Task ForeignExpiredOrInvalidatedCredentialGrantCannotAuthorize()
+    {
+        var (checker, cache, features, _, subscriptions) = CreateSut();
+        var tenant = Guid.NewGuid();
+        var cap = Cap();
+        features.GetByNameAsync(CredentialLimit, default).Returns(cap);
+        var plan = Plan(Guid.NewGuid(), cap, "-1");
+        subscriptions.GetActiveForTenantAsync(tenant, default).Returns([plan]);
+        Assert.Null(await checker.GetCredentialLimitAsync(tenant, default));
+        plan.TenantId = tenant;
+        plan.EndDate = DateTime.UtcNow.AddSeconds(-1);
+        Assert.Null(await checker.GetCredentialLimitAsync(tenant, default));
+        plan.EndDate = null;
+        subscriptions.GetActiveForTenantAsync(tenant, default)
+            .Returns(_ =>
+            {
+                cache.InvalidateTenant(tenant);
+                return Task.FromResult<IReadOnlyList<TenantSubscription>>([plan]);
+            });
+        Assert.Null(await checker.GetCredentialLimitAsync(tenant, default));
+    }
+
+    [Fact]
+    public async Task CredentialReadPreservesCancellationAndRefusesFailedLookup()
+    {
+        var (checker, _, features, _, _) = CreateSut();
+        var tenant = Guid.NewGuid();
+        features.GetByNameAsync(CredentialLimit, default)
+            .Returns(Task.FromException<Feature?>(new InvalidOperationException()));
+        Assert.Null(await checker.GetCredentialLimitAsync(tenant, default));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => checker.GetCredentialLimitAsync(tenant, new CancellationToken(true))
+        );
+    }
+
+    [Fact]
+    public async Task TrialCannotProveAnOpenEndedCredentialGrant()
+    {
+        var (checker, _, features, _, subscriptions) = CreateSut();
+        var tenant = Guid.NewGuid();
+        var cap = Cap();
+        var plan = Plan(tenant, cap, "-1");
+        plan.Status = SubscriptionStatus.Trialing;
+        features.GetByNameAsync(CredentialLimit, default).Returns(cap);
+        subscriptions.GetActiveForTenantAsync(tenant, default).Returns([plan]);
+
+        Assert.Null(await checker.GetCredentialLimitAsync(tenant, default));
+        plan.EndDate = DateTime.UtcNow.AddDays(1);
+        Assert.Equal(-1, await checker.GetCredentialLimitAsync(tenant, default));
+        plan.TrialEndsAt = DateTime.UtcNow.AddMinutes(-1);
+        Assert.Null(await checker.GetCredentialLimitAsync(tenant, default));
+    }
+
     private static (
         FeatureChecker Sut,
         FeatureCache Cache,

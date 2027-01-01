@@ -86,6 +86,16 @@ public class TenantContextMiddleware
             return;
         }
 
+        if (isApiKeyCaller)
+        {
+            await WriteForbiddenAsync(
+                context,
+                "TENANT_CONTEXT_FORBIDDEN",
+                "API keys cannot switch tenant context."
+            );
+            return;
+        }
+
         var hasDrillDown = currentUser.HasPermission(DrillDownPermission);
         var hasSwitch = currentUser.HasPermission(SwitchPermission);
         if (!hasDrillDown && !hasSwitch)

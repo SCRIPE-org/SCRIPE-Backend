@@ -1,3 +1,4 @@
+using Core.Application.Authorization;
 using Core.Infrastructure.Security;
 using Identity.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -88,7 +89,8 @@ public static partial class DependencyInjection
                 options
                     .SetAuthorizationEndpointUris("/connect/authorize")
                     .SetTokenEndpointUris("/connect/token")
-                    .SetIntrospectionEndpointUris("/connect/introspect");
+                    .SetIntrospectionEndpointUris("/connect/introspect")
+                    .SetUserInfoEndpointUris("/connect/userinfo");
 
                 options
                     .AllowAuthorizationCodeFlow()
@@ -148,7 +150,8 @@ public static partial class DependencyInjection
                 var aspNetCoreBuilder = options
                     .UseAspNetCore()
                     .EnableAuthorizationEndpointPassthrough()
-                    .EnableTokenEndpointPassthrough();
+                    .EnableTokenEndpointPassthrough()
+                    .EnableUserInfoEndpointPassthrough();
 
                 if (environment.IsDevelopment())
                 {
@@ -159,6 +162,7 @@ public static partial class DependencyInjection
             {
                 options.UseLocalServer();
                 options.UseAspNetCore();
+                options.AddEventHandler(Services.OpenIddictAuthorizationValidationHandler.Descriptor);
             });
     }
 

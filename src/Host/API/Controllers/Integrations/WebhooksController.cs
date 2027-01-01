@@ -9,6 +9,7 @@ using Core.Application.Features.Webhooks.Commands;
 using Core.Application.Features.Webhooks.Queries;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
@@ -41,12 +42,13 @@ public class WebhooksController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        [FromQuery] bool? isActive = null
+        [FromQuery] bool? isActive = null,
+        [FromQuery] string? environment = null
     )
     {
         pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
-            new GetWebhookSubscriptionsQuery(page, pageSize, search, isActive)
+            new GetWebhookSubscriptionsQuery(page, pageSize, search, isActive, environment)
         );
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -109,16 +111,7 @@ public class WebhooksController : ControllerBase
     [ProducesResponseType(typeof(WebhookSubscriptionResponse), StatusCodes.Status201Created)]
     public async Task<IActionResult> CreateSubscription([FromBody] CreateWebhookRequest request)
     {
-        var result = await _mediator.Send(
-            new CreateWebhookSubscriptionCommand(
-                request.Url,
-                request.Description,
-                request.Events,
-                request.Scope,
-                request.MaxRetries,
-                request.MaxConsecutiveFailures
-            )
-        );
+        var result = await _mediator.Send(WebhookCommandMapper.ToCreateCommand(request));
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetSubscription), new { id = result.Value.Id }, result.Value)
@@ -135,17 +128,7 @@ public class WebhooksController : ControllerBase
         [FromBody] UpdateWebhookRequest request
     )
     {
-        var result = await _mediator.Send(
-            new UpdateWebhookSubscriptionCommand(
-                id,
-                request.Url,
-                request.Description,
-                request.Events,
-                request.Scope,
-                request.MaxRetries,
-                request.MaxConsecutiveFailures
-            )
-        );
+        var result = await _mediator.Send(WebhookCommandMapper.ToUpdateCommand(id, request));
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
@@ -188,14 +171,21 @@ public class WebhooksController : ControllerBase
     }
 
     /// <summary>
-    /// Send a test ping to a webhook subscription.
+    /// Send a test ping (or optional registered sample event) to a webhook subscription.
     /// </summary>
     [HttpPost("{id}/test")]
     [PermissionRequired("webhooks.update")]
     [ProducesResponseType(typeof(WebhookTestResult), StatusCodes.Status200OK)]
-    public async Task<IActionResult> TestSubscription(string id)
+    public async Task<IActionResult> TestSubscription(
+        string id,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] TestWebhookRequest? request = null,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new TestWebhookSubscriptionCommand(id));
+        var result = await _mediator.Send(
+            new TestWebhookSubscriptionCommand(id, request?.EventType),
+            ct
+        );
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -287,3 +277,6 @@ public class WebhooksController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }
+
+/// <summary>Optional payload for <c>POST /api/v1/webhooks/{id}/test</c>.</summary>
+public sealed record TestWebhookRequest(string? EventType = null);

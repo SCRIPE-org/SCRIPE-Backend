@@ -116,6 +116,8 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 ct
             );
 
+            var batch = new ExpiryBatch(dbContext, featureCache);
+            var reconciledIds = new HashSet<Guid>();
             foreach (var sub in trialingSubscriptions)
             {
                 if (
@@ -154,7 +156,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                             overrideRepo,
                             featureRepo,
                             pricingService,
-                            dbContext,
+                            batch,
                             emailSender,
                             contactResolver,
                             urlResolver,
@@ -162,6 +164,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                             ct
                         );
 
+                        reconciledIds.Add(sub.Id);
                         if (wasDowngraded)
                             downgraded++;
                         else
@@ -184,6 +187,11 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             var graceExpired = await subscriptionRepo.GetExpiredGracePeriodsAsync(now, ct);
             foreach (var sub in graceExpired)
             {
+                // The grace query runs before SaveChanges and may return the same row.
+                // Skip only transitions completed in the first pass of this run.
+                if (reconciledIds.Contains(sub.Id))
+                    continue;
+
                 if (
                     internalTenantIds.Contains(sub.TenantId)
                     || sub.Edition?.Scope == EditionScope.Internal
@@ -206,7 +214,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                         overrideRepo,
                         featureRepo,
                         pricingService,
-                        dbContext,
+                        batch,
                         emailSender,
                         contactResolver,
                         urlResolver,
@@ -234,7 +242,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
             // Save all changes
             if (expired > 0 || graceStarted > 0 || downgraded > 0)
             {
-                await dbContext.SaveChangesAsync(ct);
+                await batch.SaveChangesAsync(ct);
             }
 
             _logger.LogInformation(
@@ -248,6 +256,34 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         {
             _logger.LogError(ex, "Subscription reconciliation job failed");
             throw;
+        }
+    }
+
+    // A fallback save can flush expirations staged by earlier rows in this same job.
+    private sealed class ExpiryBatch(
+        Persistence.EntitlementsDbContext dbContext,
+        IFeatureCache featureCache
+    )
+    {
+        private readonly HashSet<Guid> _pendingTenants = [];
+
+        public void Expire(TenantSubscription subscription, DateTime now)
+        {
+            subscription.Status = SubscriptionStatus.Expired;
+            subscription.IsActive = false;
+            subscription.EndDate = now;
+            _pendingTenants.Add(subscription.TenantId);
+        }
+
+        public async Task SaveChangesAsync(CancellationToken ct)
+        {
+            await dbContext.SaveChangesAsync(ct);
+
+            // Readers may have reloaded the old grant before the write became visible.
+            // Advance the tenant version so a late load cannot put that grant back.
+            foreach (var tenantId in _pendingTenants)
+                featureCache.InvalidateTenant(tenantId);
+            _pendingTenants.Clear();
         }
     }
 
@@ -269,7 +305,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         IFeatureOverrideRepository overrideRepo,
         IFeatureRepository? featureRepo,
         ISubscriptionPricingService pricingService,
-        Persistence.EntitlementsDbContext dbContext,
+        ExpiryBatch batch,
         IEmailSender emailSender,
         ITenantUserEmailResolver contactResolver,
         ITenantUrlResolver urlResolver,
@@ -290,15 +326,13 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 // Cancel current subscription
                 // A6: Save original EndDate BEFORE mutation for downgrade tracking
                 var originalEndDate = sub.EndDate;
-                sub.Status = SubscriptionStatus.Expired;
-                sub.IsActive = false; // G2: mark inactive on expiry
-                sub.EndDate = now;
+                batch.Expire(sub, now);
 
                 // Soft-delete overrides — they belong to the old edition
                 await overrideRepo.SoftDeleteByTenantAsync(sub.TenantId, ct);
 
                 // ── IMPORTANT: Flush soft-delete to DB so pricing query sees updated state ──
-                await dbContext.SaveChangesAsync(ct);
+                await batch.SaveChangesAsync(ct);
 
                 var resolvedType = fallbackEdition.IsFree
                     ? SubscriptionType.Free
@@ -347,7 +381,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
                 await subscriptionRepo.AddAsync(fallbackSub, ct);
 
                 // Flush expired sub mutation and inserted fallbackSub before sync & overflow checks
-                await dbContext.SaveChangesAsync(ct);
+                await batch.SaveChangesAsync(ct);
 
                 // Invalidate and re-sync with unified fallback effective features (packs + defaults + overrides)
                 await EffectiveFeatureMapBuilder.PublishTenantFeatureSyncAsync(
@@ -403,9 +437,7 @@ public sealed class SubscriptionReconciliationJob : IAutoRegisteredJob
         }
 
         // No fallback available or ExpiryBehavior == Suspend → expire normally
-        sub.Status = SubscriptionStatus.Expired;
-        sub.IsActive = false; // G2: mark inactive on expiry
-        sub.EndDate = now;
+        batch.Expire(sub, now);
 
         // Soft-delete overrides to prevent stale data leaking into future subscriptions
         await overrideRepo.SoftDeleteByTenantAsync(sub.TenantId, ct);
