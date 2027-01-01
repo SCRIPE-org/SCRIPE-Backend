@@ -2,7 +2,9 @@ using Core.Application.Abstractions;
 using Core.Application.Abstractions.Connections;
 using Core.Application.Services.Connections;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 
 namespace Core.Application.Tests.Connections;
 
@@ -436,8 +438,9 @@ public sealed class ConnectorResilienceAndRecoveryTests
     {
         var timeProvider = new MutableTimeProvider(BaseNow);
         var journal = new InMemoryConnectorOperationJournal(timeProvider);
-        var sut = CreateExecutor(Conn1, TenantA, "acct_1", timeProvider, journal);
-
+        var logger = Substitute.For<ILogger<ConnectorResilientExecutor>>();
+        logger.IsEnabled(Arg.Any<LogLevel>()).Returns(true);
+        var sut = CreateExecutor(Conn1, TenantA, "acct_1", timeProvider, journal, logger: logger);
         ConnectorOperationRecord? preCallObserved = null;
         var result = await sut.ExecuteAsync(
             new TestAdapter(),
@@ -466,6 +469,21 @@ public sealed class ConnectorResilienceAndRecoveryTests
         Assert.Equal("Connector.RedactedDiagnosticCode", result.DiagnosticCode);
         Assert.Equal("Connector.RedactedDiagnosticCode", result.OperationRecord!.SanitizedDiagnosticCode);
         Assert.DoesNotContain("sk_live_", result.OperationRecord.ToString(), StringComparison.Ordinal);
+
+        var logged = Assert.Single(logger.ReceivedCalls().Where(call => call.GetMethodInfo().Name == "Log"));
+        var message = logged.GetArguments()[2]?.ToString();
+        Assert.DoesNotContain("op-intent-check", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("op-intent-check", result.OperationRecord.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("sk_live_", message, StringComparison.Ordinal);
+
+        var invalidDiagnostic = await journal.UpdateStateAsync(
+            TenantA,
+            "op-intent-check",
+            ConnectorOperationExecutionStatus.FailedPermanent,
+            1,
+            diagnosticCode: "provider\r\nuser@example.invalid"
+        );
+        Assert.Equal("Connector.RedactedDiagnosticCode", invalidDiagnostic.SanitizedDiagnosticCode);
 
         var sanitizedJournal = new InMemoryConnectorOperationJournal(timeProvider);
         var recordWithScripeSecret = await sanitizedJournal.RecordIntentBeforeCallAsync(
@@ -870,14 +888,16 @@ public sealed class ConnectorResilienceAndRecoveryTests
         MutableTimeProvider timeProvider,
         IConnectorOperationJournal? journal = null,
         IConnectorCircuitBreakerRegistry? breaker = null,
-        IConnectorDelayProvider? delayProvider = null
+        IConnectorDelayProvider? delayProvider = null,
+        ILogger<ConnectorResilientExecutor>? logger = null
     ) =>
         CreateMultiConnectionExecutor(
             [Binding(connectionId, tenantId, externalAccountId)],
             timeProvider,
             journal,
             breaker,
-            delayProvider
+            delayProvider,
+            logger
         );
 
     private static ConnectorResilientExecutor CreateMultiConnectionExecutor(
@@ -885,7 +905,8 @@ public sealed class ConnectorResilienceAndRecoveryTests
         MutableTimeProvider timeProvider,
         IConnectorOperationJournal? journal = null,
         IConnectorCircuitBreakerRegistry? breaker = null,
-        IConnectorDelayProvider? delayProvider = null
+        IConnectorDelayProvider? delayProvider = null,
+        ILogger<ConnectorResilientExecutor>? logger = null
     )
     {
         var resolver = new StubBindingResolver(bindings);
@@ -904,7 +925,7 @@ public sealed class ConnectorResilienceAndRecoveryTests
             journal ?? new InMemoryConnectorOperationJournal(timeProvider),
             breaker ?? new InMemoryConnectorCircuitBreakerRegistry(),
             delayProvider ?? new RecordingDelayProvider(),
-            NullLogger<ConnectorResilientExecutor>.Instance,
+            logger ?? NullLogger<ConnectorResilientExecutor>.Instance,
             timeProvider,
             jitterSampler: () => 0.0
         );

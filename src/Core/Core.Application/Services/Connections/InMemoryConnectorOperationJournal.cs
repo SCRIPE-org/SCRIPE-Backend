@@ -167,7 +167,7 @@ public sealed class InMemoryConnectorOperationJournal : IConnectorOperationJourn
         var updated = _records.AddOrUpdate(
             (tenantId, normalizedKey),
             _ => throw new InvalidOperationException(
-                $"Operation intent '{normalizedKey}' was not persisted before state transition."
+                "Operation intent was not persisted before state transition."
             ),
             (_, existing) =>
                 existing with
@@ -195,6 +195,9 @@ public sealed class InMemoryConnectorOperationJournal : IConnectorOperationJourn
                 return "Connector.RedactedDiagnosticCode";
         }
 
-        return trimmed.Length <= 128 ? trimmed : trimmed[..128];
+        return trimmed.Length <= 128
+            && trimmed.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-')
+            ? trimmed
+            : "Connector.RedactedDiagnosticCode";
     }
 }
