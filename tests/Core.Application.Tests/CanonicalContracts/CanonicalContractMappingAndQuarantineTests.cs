@@ -486,6 +486,63 @@ public sealed class CanonicalContractMappingAndQuarantineTests
     }
 
     [Fact]
+    public void Quarantine_SameProviderAndValue_CannotResolveAcrossAccounts()
+    {
+        var original = CreateValidEnvelope();
+        var first = original.ExternalIdentifiers[0] with { AccountId = Guid.NewGuid() };
+        var second = first with { AccountId = Guid.NewGuid() };
+        var envelope = original with { ExternalIdentifiers = [first] };
+        var contract = CreateFullContract();
+
+        var valid = _quarantine.Evaluate(
+            envelope,
+            contract,
+            [new(first, TenantA, [EntityOne])],
+            FixedUtcNow
+        );
+        Assert.Equal(EntityOne, valid.ResolvedInternalEntityId);
+        var others = new[] { second, original.ExternalIdentifiers[0], first with { SourceSystem = "other" } };
+        foreach (var unrelated in others)
+        {
+            var result = _quarantine.Evaluate(
+                envelope,
+                contract,
+                [new(unrelated, TenantA, [EntityOne])],
+                FixedUtcNow
+            );
+            Assert.Null(result.ResolvedInternalEntityId);
+            var record = Assert.IsType<CanonicalQuarantineRecord>(result.QuarantineRecord);
+            Assert.Contains("CANONICAL_EXTERNAL_ID_MATCH_UNRELATED", record.IssueCodes);
+            Assert.Equal(first.ToRedactedFingerprint(), Assert.Single(record.IdentifierFingerprints));
+            Assert.NotEqual(first.ToRedactedFingerprint(), unrelated.ToRedactedFingerprint());
+        }
+
+        var invalid = _quarantine.Evaluate(
+            original with { ExternalIdentifiers = [first with { AccountId = Guid.Empty }] },
+            contract,
+            [],
+            FixedUtcNow
+        );
+        Assert.Equal(CanonicalDisposition.Quarantined, invalid.Disposition);
+    }
+
+    [Fact]
+    public void Quarantine_ScopeComponentsWithSeparators_RemainDistinct()
+    {
+        var original = CreateValidEnvelope();
+        var first = new CanonicalExternalIdentifier("vendor:branch", "order", "value");
+        var second = new CanonicalExternalIdentifier("vendor", "branch:order", "value");
+        var result = _quarantine.Evaluate(
+            original with { ExternalIdentifiers = [first] },
+            CreateFullContract(),
+            [new(second, TenantA, [EntityOne])],
+            FixedUtcNow
+        );
+        Assert.Null(result.ResolvedInternalEntityId);
+        Assert.Contains("CANONICAL_EXTERNAL_ID_MATCH_UNRELATED", result.QuarantineRecord!.IssueCodes);
+    }
+
+    [Fact]
     public void Quarantine_CrossTenantMatchAndUnrelatedMatch_AreRejectedWithoutLeakage()
     {
         var envelope = CreateValidEnvelope();
