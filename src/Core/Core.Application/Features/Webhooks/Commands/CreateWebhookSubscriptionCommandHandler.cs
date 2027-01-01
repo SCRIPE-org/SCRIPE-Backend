@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;

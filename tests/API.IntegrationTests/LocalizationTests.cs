@@ -12,6 +12,10 @@ namespace API.IntegrationTests;
 public class LocalizationTests
 {
     [Theory]
+    [InlineData("en", "entities.webhook", "Webhook")]
+    [InlineData("ar", "entities.webhook", "اشتراك الويب هوك")]
+    [InlineData("en", "entities.apiKey", "API key")]
+    [InlineData("ar", "entities.apiKey", "مفتاح واجهة برمجة التطبيقات")]
     [InlineData("en", "auth.invalidCredentials", "Invalid username or password")]
     [InlineData("ar", "auth.invalidCredentials", "اسم المستخدم أو كلمة المرور غير صحيحة")]
     [InlineData(

@@ -161,6 +161,8 @@
     "unblocked": "Unblocked"
   },
   "entities": {
+    "webhook": "Webhook",
+    "apiKey": "API key",
     "role": "Role",
     "tenant": "Tenant",
     "subTenant": "Sub-tenant",

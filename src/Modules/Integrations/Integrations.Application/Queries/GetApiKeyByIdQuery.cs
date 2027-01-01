@@ -1,6 +1,7 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Integrations.Application.DTOs;
 using Integrations.Application.Services;
 using Integrations.Domain.Interfaces;
@@ -28,18 +29,21 @@ public sealed class GetApiKeyByIdQueryHandler
 {
     private readonly IApiKeyReadRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer _localizer;
     private readonly IUserReader? _userReader;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetApiKeyByIdQueryHandler(
         IApiKeyReadRepository repository,
         IIdEncryptionService idEncryption,
+        ILocalizer localizer,
         IUserReader? userReader = null,
         IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
+        _localizer = localizer;
         _userReader = userReader;
         _restrictedFieldsResolver = restrictedFieldsResolver;
     }
@@ -51,13 +55,13 @@ public sealed class GetApiKeyByIdQueryHandler
     {
         var decryptedKeyId = _idEncryption.TryDecrypt(request.KeyId);
         if (decryptedKeyId is null || decryptedKeyId == Guid.Empty)
-            return Result.Failure<ApiKeyDetailResponse>(Error.NotFound("API key not found."));
+            return Result.Failure<ApiKeyDetailResponse>(Error.NotFound(_localizer.NotFound("apiKey")));
         var keyId = decryptedKeyId.Value;
 
         var key = await _repository.GetByIdWithScopeChangesAsync(keyId, ct);
 
         if (key == null || key.TenantId != request.TenantId)
-            return Result.Failure<ApiKeyDetailResponse>(Error.NotFound("API key not found."));
+            return Result.Failure<ApiKeyDetailResponse>(Error.NotFound(_localizer.NotFound("apiKey")));
 
         var scopeChanges = key
             .ScopeChangeLogs.OrderByDescending(s => s.ChangedAt)

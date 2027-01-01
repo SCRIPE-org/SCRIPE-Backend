@@ -3,6 +3,7 @@ using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Application.Commands;
@@ -873,7 +874,9 @@ public sealed class ApiKeyCommandsAndQueriesTests
         _apiKeyReadRepo
             .GetByIdWithScopeChangesAsync(missingId, Arg.Any<CancellationToken>())
             .Returns((ApiKey?)null);
-        var handler = new GetApiKeyByIdQueryHandler(_apiKeyReadRepo, _idEncryption);
+        var localizer = Substitute.For<ILocalizer>();
+        localizer.NotFound("apiKey").Returns("localized unavailable key");
+        var handler = new GetApiKeyByIdQueryHandler(_apiKeyReadRepo, _idEncryption, localizer);
         var query = new GetApiKeyByIdQuery(keyId.ToString(), _issuerTenant);
 
         var foreign = await handler.Handle(query, CancellationToken.None);
@@ -887,6 +890,9 @@ public sealed class ApiKeyCommandsAndQueriesTests
 
         missing.IsFailure.Should().BeTrue();
         missing.Error.Type.Should().Be(ErrorType.NotFound);
+        missing.Error.Message.Should().Be("localized unavailable key");
+        var invalid = await handler.Handle(query with { KeyId = "invalid" }, CancellationToken.None);
+        invalid.Error.Should().Be(missing.Error);
         missing.ValueOrDefault.Should().BeNull();
         foreign.IsFailure.Should().BeTrue();
         foreign.Error.Should().Be(missing.Error);
@@ -925,7 +931,9 @@ public sealed class ApiKeyCommandsAndQueriesTests
             .GetByIdWithScopeChangesAsync(keyId, Arg.Any<CancellationToken>())
             .Returns(expiredKey);
 
-        var handler = new GetApiKeyByIdQueryHandler(_apiKeyReadRepo, _idEncryption);
+        var localizer = Substitute.For<ILocalizer>();
+        localizer.NotFound("apiKey").Returns("localized unavailable key");
+        var handler = new GetApiKeyByIdQueryHandler(_apiKeyReadRepo, _idEncryption, localizer);
         var query = new GetApiKeyByIdQuery(keyId.ToString(), tenantId);
 
         // Act
