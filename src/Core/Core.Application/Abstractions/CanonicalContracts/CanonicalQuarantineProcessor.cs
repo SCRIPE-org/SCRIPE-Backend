@@ -188,8 +188,7 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
             existingMatches,
             reasons,
             issueCodes,
-            affectedFields,
-            idFingerprints
+            affectedFields
         );
 
         if (reasons.Count > 0)
@@ -271,7 +270,23 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
         );
     }
 
-    private static HashSet<string> InspectPayloadIdentifiers(
+    private readonly record struct IdentifierScope(string Provider, string Namespace, Guid? AccountId);
+
+    private readonly record struct IdentifierKey(IdentifierScope Scope, string Value, string Version)
+    {
+        public static IdentifierKey From(CanonicalExternalIdentifier id) =>
+            new(
+                new(
+                    id.SourceSystem.Trim().ToLowerInvariant(),
+                    id.Namespace.Trim().ToLowerInvariant(),
+                    id.AccountId
+                ),
+                id.Value,
+                id.ScopeVersion ?? string.Empty
+            );
+    }
+
+    private static HashSet<IdentifierKey> InspectPayloadIdentifiers(
         IReadOnlyList<CanonicalExternalIdentifier>? identifiers,
         bool requireExternalIdentifier,
         HashSet<CanonicalQuarantineReason> reasons,
@@ -280,8 +295,8 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
         HashSet<string> idFingerprints
     )
     {
-        var declaredExactKeys = new HashSet<string>(StringComparer.Ordinal);
-        var namespaceToValueAndScope = new Dictionary<string, string>(StringComparer.Ordinal);
+        var declaredExactKeys = new HashSet<IdentifierKey>();
+        var declaredScopes = new HashSet<IdentifierScope>();
 
         if (identifiers is null || identifiers.Count == 0)
         {
@@ -302,6 +317,7 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
                 || string.IsNullOrWhiteSpace(identifier.SourceSystem)
                 || string.IsNullOrWhiteSpace(identifier.Namespace)
                 || string.IsNullOrWhiteSpace(identifier.Value)
+                || identifier.AccountId == Guid.Empty
             )
             {
                 reasons.Add(CanonicalQuarantineReason.InvalidPayload);
@@ -312,10 +328,7 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
 
             idFingerprints.Add(identifier.ToRedactedFingerprint());
 
-            var namespaceKey = identifier.ToNamespaceKey();
-            var valueAndScope = string.Concat(identifier.Value, "\0", identifier.ScopeVersion ?? string.Empty);
-            var exactKey = string.Concat(namespaceKey, "\0", valueAndScope);
-
+            var exactKey = IdentifierKey.From(identifier);
             if (!declaredExactKeys.Add(exactKey))
             {
                 reasons.Add(CanonicalQuarantineReason.DuplicateExternalIdentifierInPayload);
@@ -324,18 +337,11 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
                 continue;
             }
 
-            if (
-                namespaceToValueAndScope.TryGetValue(namespaceKey, out var existingValueAndScope)
-                && !string.Equals(existingValueAndScope, valueAndScope, StringComparison.Ordinal)
-            )
+            if (!declaredScopes.Add(exactKey.Scope))
             {
                 reasons.Add(CanonicalQuarantineReason.ConflictingExternalIdentifierInPayload);
                 issueCodes.Add(ExternalIdConflictCode);
                 affectedFields.Add("externalIdentifiers");
-            }
-            else
-            {
-                namespaceToValueAndScope[namespaceKey] = valueAndScope;
             }
         }
 
@@ -344,12 +350,11 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
 
     private static HashSet<Guid> InspectExistingMatches(
         Guid envelopeTenantId,
-        HashSet<string> declaredExactKeys,
+        HashSet<IdentifierKey> declaredExactKeys,
         IReadOnlyList<CanonicalExternalIdentifierMatch> existingMatches,
         HashSet<CanonicalQuarantineReason> reasons,
         HashSet<string> issueCodes,
-        HashSet<string> affectedFields,
-        HashSet<string> idFingerprints
+        HashSet<string> affectedFields
     )
     {
         var distinctEntityIds = new HashSet<Guid>();
@@ -362,6 +367,7 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
                 || string.IsNullOrWhiteSpace(match.Identifier.SourceSystem)
                 || string.IsNullOrWhiteSpace(match.Identifier.Namespace)
                 || string.IsNullOrWhiteSpace(match.Identifier.Value)
+                || match.Identifier.AccountId == Guid.Empty
             )
             {
                 reasons.Add(CanonicalQuarantineReason.InvalidPayload);
@@ -369,8 +375,6 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
                 affectedFields.Add("externalIdentifiers");
                 continue;
             }
-
-            idFingerprints.Add(match.Identifier.ToRedactedFingerprint());
 
             if (match.TenantId != envelopeTenantId || match.TenantId == Guid.Empty)
             {
@@ -380,13 +384,7 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
                 continue;
             }
 
-            var exactKey = string.Concat(
-                match.Identifier.ToNamespaceKey(),
-                "\0",
-                match.Identifier.Value,
-                "\0",
-                match.Identifier.ScopeVersion ?? string.Empty
-            );
+            var exactKey = IdentifierKey.From(match.Identifier);
             if (!declaredExactKeys.Contains(exactKey))
             {
                 reasons.Add(CanonicalQuarantineReason.InvalidPayload);

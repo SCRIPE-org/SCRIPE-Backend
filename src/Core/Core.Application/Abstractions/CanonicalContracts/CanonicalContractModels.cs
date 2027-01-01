@@ -226,16 +226,18 @@ public sealed record CanonicalSourceVersion(
 /// <param name="Value">Raw external identifier token as emitted by the source system.</param>
 /// <param name="IsPrimary">Whether the source designates this identifier as primary in its namespace.</param>
 /// <param name="ScopeVersion">Optional version token describing identifier formatting/scoping rules.</param>
+/// <param name="AccountId">Owner-resolved provider account. Null denotes a provider-wide namespace and never matches an account.</param>
 public sealed record CanonicalExternalIdentifier(
     string SourceSystem,
     string Namespace,
     string Value,
     bool IsPrimary = false,
-    string? ScopeVersion = null
+    string? ScopeVersion = null,
+    Guid? AccountId = null
 )
 {
     /// <summary>
-    /// Returns the normalized namespace scope key (<c>source:namespace</c>) used for duplicate and conflict detection.
+    /// Returns the normalized namespace scope key (<c>source:namespace</c>) for display only. Matching uses separate, account-scoped components.
     /// </summary>
     public string ToNamespaceKey() =>
         string.Concat(
@@ -249,16 +251,25 @@ public sealed record CanonicalExternalIdentifier(
     /// </summary>
     public string ToRedactedFingerprint()
     {
-        var canonicalPayload = string.Concat(
-            ToNamespaceKey(),
-            "\0",
-            Value ?? string.Empty,
-            "\0",
-            ScopeVersion ?? string.Empty
+        var canonicalPayload = JsonSerializer.SerializeToUtf8Bytes(
+            new[]
+            {
+                (SourceSystem ?? string.Empty).Trim().ToLowerInvariant(),
+                (Namespace ?? string.Empty).Trim().ToLowerInvariant(),
+                AccountId?.ToString("D"),
+                Value,
+                ScopeVersion ?? string.Empty,
+            }
         );
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(canonicalPayload));
+        var hash = SHA256.HashData(canonicalPayload);
         var prefix = Convert.ToHexStringLower(hash.AsSpan(0, 6));
-        return string.Concat(ToNamespaceKey(), ":sha256:", prefix);
+        return string.Concat(
+            CanonicalDiagnosticSanitizer.SanitizeFieldKey(SourceSystem?.Trim().ToLowerInvariant()),
+            ":",
+            CanonicalDiagnosticSanitizer.SanitizeFieldKey(Namespace?.Trim().ToLowerInvariant()),
+            ":sha256:",
+            prefix
+        );
     }
 }
 
