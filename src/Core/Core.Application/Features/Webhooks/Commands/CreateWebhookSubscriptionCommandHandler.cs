@@ -24,19 +24,25 @@ public sealed class CreateWebhookSubscriptionCommandHandler
     : IRequestHandler<CreateWebhookSubscriptionCommand, Result<WebhookSubscriptionResponse>>
 {
     private readonly IWebhookRepository _repo;
-    private readonly IUnitOfWork _uow;
+    private readonly IWebhookUnitOfWork _uow;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IFeatureChecker _featureChecker;
+    private readonly IWebhookSecretProtector _secretProtector;
+    private readonly IWebhookEventRegistry? _eventRegistry;
+    private readonly IUserReader? _userReader;
     private readonly ILogger<CreateWebhookSubscriptionCommandHandler> _logger;
 
     public CreateWebhookSubscriptionCommandHandler(
         IWebhookRepository repo,
-        IUnitOfWork uow,
+        IWebhookUnitOfWork uow,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IFeatureChecker featureChecker,
-        ILogger<CreateWebhookSubscriptionCommandHandler> logger
+        IWebhookSecretProtector secretProtector,
+        ILogger<CreateWebhookSubscriptionCommandHandler> logger,
+        IWebhookEventRegistry? eventRegistry = null,
+        IUserReader? userReader = null
     )
     {
         _repo = repo;
@@ -44,7 +50,11 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _featureChecker = featureChecker;
+        _secretProtector =
+            secretProtector ?? throw new ArgumentNullException(nameof(secretProtector));
         _logger = logger;
+        _eventRegistry = eventRegistry;
+        _userReader = userReader;
     }
 
     public async Task<Result<WebhookSubscriptionResponse>> Handle(
@@ -66,7 +76,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                 )
             );
 
-        if (request.Events.Length == 0)
+        if (!request.SubscribeAllEvents && (request.Events is null || request.Events.Length == 0))
             return Result.Failure<WebhookSubscriptionResponse>(
                 Error.Validation(
                     "Webhook.EventsRequired",
@@ -87,14 +97,16 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                 )
             );
 
-        // Parse scope
-        var scope = request.Scope.ToLowerInvariant() switch
+        // Parse scope strictly — never silently downgrade unknown scopes.
+        if (!TryParseScope(request.Scope, out var scope))
         {
-            "platform_only" => Core.Domain.Enums.WebhookScope.PlatformOnly,
-            "all_tenants" => Core.Domain.Enums.WebhookScope.AllTenants,
-            "tenant_with_children" => Core.Domain.Enums.WebhookScope.TenantWithChildren,
-            _ => Core.Domain.Enums.WebhookScope.TenantOnly,
-        };
+            return Result.Failure<WebhookSubscriptionResponse>(
+                Error.Validation(
+                    "Webhook.InvalidScope",
+                    "Invalid webhook scope. Allowed values: tenant_only, tenant_with_children, platform_only, all_tenants."
+                )
+            );
+        }
 
         // Validate scope permissions
         if (
@@ -117,9 +129,128 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             return Result.Failure<WebhookSubscriptionResponse>(
                 Error.Validation(
                     "Webhook.InvalidScope",
-                    "Tenant users can only create tenant-scoped webhooks."
+                "Tenant users can only create tenant-scoped webhooks."
                 )
             );
+
+        var eventValidation = request.SubscribeAllEvents
+            ? WebhookSubscriptionPolicy.ResolveSubscribeAllEvents(
+                resolvedTenantId,
+                scope,
+                _eventRegistry
+            )
+            : ValidateAndNormalizeEvents(
+                request.Events ?? [],
+                resolvedTenantId,
+                scope,
+                _eventRegistry
+            );
+        if (eventValidation.IsFailure)
+        {
+            return Result.Failure<WebhookSubscriptionResponse>(eventValidation.Error);
+        }
+
+        if (
+            !Core.Domain.Enums.WebhookRetryBackoffStrategyExtensions.TryParseStrict(
+                request.RetryBackoffStrategy,
+                out var backoffStrategy
+            )
+        )
+        {
+            return Result.Failure<WebhookSubscriptionResponse>(
+                Error.Validation(
+                    "Webhook.InvalidRetryPolicy",
+                    "RetryBackoffStrategy must be Exponential, Linear, or Fixed."
+                )
+            );
+        }
+
+        var policyValidation = WebhookSubscriptionPolicy.ValidateDeliveryAndAlertingPolicy(
+            request.TimeoutSeconds,
+            request.InitialRetryDelaySeconds,
+            request.MaxRetryDelaySeconds,
+            request.AlertFailureRatePercent,
+            request.AlertWindowMinutes
+        );
+        if (policyValidation.IsFailure)
+        {
+            return Result.Failure<WebhookSubscriptionResponse>(policyValidation.Error);
+        }
+
+        if (
+            !WebhookMetadataAllowlist.TryNormalizeTags(
+                request.Tags,
+                out var normalizedTags,
+                out var tagError
+            )
+        )
+        {
+            return Result.Failure<WebhookSubscriptionResponse>(
+                Error.Validation("Webhook.InvalidTags", tagError ?? "Invalid webhook tags.")
+            );
+        }
+
+        // Strict Environment parsing (immutable after creation; defaults to Production when omitted).
+        var environment = Core.Domain.Enums.WebhookEnvironment.Production;
+        if (request.Environment is not null)
+        {
+            if (
+                !Core.Domain.Enums.WebhookEnvironmentExtensions.TryParseStrict(
+                    request.Environment,
+                    out environment
+                )
+            )
+            {
+                return Result.Failure<WebhookSubscriptionResponse>(
+                    Error.Validation(
+                        "Webhook.InvalidEnvironment",
+                        "Environment must be Production, Staging, or Development."
+                    )
+                );
+            }
+        }
+
+        var metadataValidation = ValidateMetadata(
+            request.Name,
+            request.UseCase,
+            request.IconKey,
+            request.IconColor
+        );
+        if (metadataValidation.IsFailure)
+        {
+            return Result.Failure<WebhookSubscriptionResponse>(metadataValidation.Error);
+        }
+
+        var (normalizedName, normalizedUseCase, normalizedIconKey, normalizedIconColor) =
+            metadataValidation.Value;
+
+        // OwnerUserId is operational steward metadata only (never grants runtime authority).
+        Guid? ownerUserId = null;
+        UserSummary? ownerSummary = null;
+        if (!string.IsNullOrWhiteSpace(request.OwnerUserId))
+        {
+            var ownerValidation = await ValidateOwnerAsync(
+                request.OwnerUserId,
+                resolvedTenantId,
+                _idEncryption,
+                _userReader,
+                cancellationToken
+            );
+            if (ownerValidation.IsFailure)
+                return Result.Failure<WebhookSubscriptionResponse>(ownerValidation.Error);
+
+            ownerUserId = ownerValidation.Value.UserId;
+            ownerSummary = ownerValidation.Value;
+        }
+        else if (
+            resolvedTenantId.HasValue
+            && _currentUser.Id is { } actorId
+            && actorId != Guid.Empty
+            && _currentUser.ClaimTenantId == resolvedTenantId
+        )
+        {
+            ownerUserId = actorId;
+        }
 
         // Quota check (only for tenant-scoped subscriptions)
         if (resolvedTenantId is not null)
@@ -129,6 +260,16 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                 "Integrations.Webhooks.MaxPerTenant",
                 cancellationToken
             );
+            if (maxWebhooks < -1)
+            {
+                return Result.Failure<WebhookSubscriptionResponse>(
+                    Error.Validation(
+                        "Webhook.QuotaUnavailable",
+                        "Unable to verify webhook subscription quota."
+                    )
+                );
+            }
+
             if (maxWebhooks >= 0) // -1 = unlimited
             {
                 var (_, currentCount) = await _repo.GetPagedAsync(
@@ -150,19 +291,38 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             }
         }
 
-        // Auto-generate 64-char hex secret
+        // Auto-generate sc_whsec_ + 64-char hex secret (256-bit entropy); protect at rest before persistence (fail closed).
         var secretBytes = RandomNumberGenerator.GetBytes(32);
-        var secret = Convert.ToHexString(secretBytes).ToLowerInvariant();
+        var plaintextSecret =
+            WebhookSubscriptionPolicy.SigningSecretPrefix
+            + Convert.ToHexStringLower(secretBytes);
+        var storedSecret = _secretProtector.Protect(plaintextSecret, resolvedTenantId);
 
         var subscription = new WebhookSubscription
         {
             Id = Guid.NewGuid(),
             TenantId = resolvedTenantId, // null = System, Guid = Tenant
             Scope = scope,
+            Environment = environment,
+            Name = normalizedName,
+            UseCase = normalizedUseCase,
+            IconKey = normalizedIconKey,
+            IconColor = normalizedIconColor,
+            OwnerUserId = ownerUserId,
             Url = request.Url.Trim(),
             Description = request.Description?.Trim(),
-            Events = request.Events,
-            Secret = secret,
+            Events = eventValidation.Value,
+            SubscribeAllEvents = request.SubscribeAllEvents,
+            Tags = normalizedTags,
+            Secret = storedSecret,
+            TimeoutSeconds = request.TimeoutSeconds,
+            RetryBackoffStrategy = backoffStrategy,
+            InitialRetryDelaySeconds = request.InitialRetryDelaySeconds,
+            MaxRetryDelaySeconds = request.MaxRetryDelaySeconds,
+            DeadLetterEnabled = request.DeadLetterEnabled,
+            AlertingEnabled = request.AlertingEnabled,
+            AlertFailureRatePercent = request.AlertFailureRatePercent,
+            AlertWindowMinutes = request.AlertWindowMinutes,
             MaxRetries = request.MaxRetries,
             MaxConsecutiveFailures = request.MaxConsecutiveFailures,
             IsActive = true,
@@ -172,14 +332,250 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         await _uow.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
-            "Webhook subscription created: {Id} â†’ {Url} ({EventCount} events)",
+            "Webhook subscription created: {Id} -> host {Host} ({EventCount} events)",
             subscription.Id,
-            subscription.Url,
+            GetSafeHost(subscription.Url),
             subscription.Events.Length
         );
 
-        return Result.Success(MapToResponseWithSecret(subscription, _idEncryption));
+        var ownerName = ownerSummary?.Username;
+        var ownerEmail =
+            ownerSummary is not null && !IsOwnerEmailRestricted(_currentUser)
+                ? ownerSummary.Email
+                : null;
+        var ownerInitials = ownerSummary is not null
+            ? WebhookMetadataAllowlist.BuildInitials(ownerSummary.Username)
+            : null;
+
+        return Result.Success(
+            MapToResponseWithSecret(
+                subscription,
+                _idEncryption,
+                plaintextSecret,
+                tenantName: null,
+                ownerName,
+                ownerEmail,
+                ownerInitials
+            )
+        );
     }
+
+    internal static bool TryParseScope(
+        string? rawScope,
+        out Core.Domain.Enums.WebhookScope scope
+    )
+    {
+        switch (rawScope?.Trim().ToLowerInvariant())
+        {
+            case "platform_only":
+                scope = Core.Domain.Enums.WebhookScope.PlatformOnly;
+                return true;
+            case "all_tenants":
+                scope = Core.Domain.Enums.WebhookScope.AllTenants;
+                return true;
+            case "tenant_with_children":
+                scope = Core.Domain.Enums.WebhookScope.TenantWithChildren;
+                return true;
+            case "tenant_only":
+                scope = Core.Domain.Enums.WebhookScope.TenantOnly;
+                return true;
+            default:
+                scope = default;
+                return false;
+        }
+    }
+
+    internal static Result<string[]> ValidateAndNormalizeEvents(
+        string[] events,
+        Guid? resolvedTenantId,
+        Core.Domain.Enums.WebhookScope scope,
+        IWebhookEventRegistry? eventRegistry
+    )
+    {
+        if (events.Length == 0 || events.Length > 50)
+        {
+            return Result.Failure<string[]>(
+                Error.Validation(
+                    "Webhook.InvalidEvent",
+                    "Between 1 and 50 webhook event types must be specified."
+                )
+            );
+        }
+
+        Dictionary<string, string>? canonicalCatalog = null;
+        if (eventRegistry is not null)
+        {
+            var catalog = eventRegistry.GetAll();
+            if (catalog.Count > 0)
+            {
+                canonicalCatalog = new Dictionary<string, string>(
+                    catalog.Count,
+                    StringComparer.OrdinalIgnoreCase
+                );
+                foreach (var item in catalog)
+                {
+                    canonicalCatalog.TryAdd(item.Key, item.Key);
+                }
+            }
+        }
+
+        var normalized = new List<string>(events.Length);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var raw in events)
+        {
+            var trimmed = raw?.Trim();
+            if (string.IsNullOrEmpty(trimmed) || trimmed.Length > 200)
+            {
+                return Result.Failure<string[]>(
+                    Error.Validation(
+                        "Webhook.InvalidEvent",
+                        "Each webhook event type must be non-empty and at most 200 characters."
+                    )
+                );
+            }
+
+            if (string.Equals(trimmed, "*", StringComparison.Ordinal))
+            {
+                var isPlatformScope =
+                    resolvedTenantId is null
+                    && (
+                        scope == Core.Domain.Enums.WebhookScope.PlatformOnly
+                        || scope == Core.Domain.Enums.WebhookScope.AllTenants
+                    );
+                if (!isPlatformScope)
+                {
+                    return Result.Failure<string[]>(
+                        Error.Validation(
+                            "Webhook.WildcardForbidden",
+                            "Wildcard '*' webhook subscriptions are restricted to platform administrators on platform/all-tenants scopes."
+                        )
+                    );
+                }
+            }
+            else if (canonicalCatalog is not null)
+            {
+                if (!canonicalCatalog.TryGetValue(trimmed, out var canonicalKey))
+                {
+                    return Result.Failure<string[]>(
+                        Error.Validation(
+                            "Webhook.InvalidEvent",
+                            $"Unknown webhook event type '{trimmed}'."
+                        )
+                    );
+                }
+
+                // Canonicalize to exact catalog casing so WebhookRepository's case-sensitive Contains matches.
+                trimmed = canonicalKey;
+            }
+
+            if (seen.Add(trimmed))
+            {
+                normalized.Add(trimmed);
+            }
+        }
+
+        return Result.Success(normalized.ToArray());
+    }
+
+    internal static Result<(string? Name, string? UseCase, string? IconKey, string? IconColor)> ValidateMetadata(
+        string? name,
+        string? useCase,
+        string? iconKey,
+        string? iconColor
+    )
+    {
+        var normalizedName = WebhookMetadataAllowlist.NormalizeOptional(name);
+        if (normalizedName is not null && normalizedName.Length > 100)
+        {
+            return Result.Failure<(string?, string?, string?, string?)>(
+                Error.Validation("Webhook.InvalidMetadata", "Webhook name must be at most 100 characters.")
+            );
+        }
+
+        var normalizedUseCase = WebhookMetadataAllowlist.NormalizeOptional(useCase);
+        if (!WebhookMetadataAllowlist.IsValidUseCase(normalizedUseCase))
+        {
+            return Result.Failure<(string?, string?, string?, string?)>(
+                Error.Validation("Webhook.InvalidMetadata", "Invalid webhook use case.")
+            );
+        }
+
+        var normalizedIconKey = WebhookMetadataAllowlist.NormalizeOptional(iconKey);
+        if (!WebhookMetadataAllowlist.IsValidIconKey(normalizedIconKey))
+        {
+            return Result.Failure<(string?, string?, string?, string?)>(
+                Error.Validation("Webhook.InvalidMetadata", "Invalid webhook icon key.")
+            );
+        }
+
+        var normalizedIconColor = WebhookMetadataAllowlist.NormalizeOptional(iconColor);
+        if (!WebhookMetadataAllowlist.IsValidIconColor(normalizedIconColor))
+        {
+            return Result.Failure<(string?, string?, string?, string?)>(
+                Error.Validation("Webhook.InvalidMetadata", "Invalid webhook icon color.")
+            );
+        }
+
+        return Result.Success((normalizedName, normalizedUseCase, normalizedIconKey, normalizedIconColor));
+    }
+
+    internal static async Task<Result<UserSummary>> ValidateOwnerAsync(
+        string encryptedOwnerId,
+        Guid? ownerTenantId,
+        IIdEncryptionService idEncryption,
+        IUserReader? userReader,
+        CancellationToken ct
+    )
+    {
+        if (!ownerTenantId.HasValue || ownerTenantId.Value == Guid.Empty)
+        {
+            return Result.Failure<UserSummary>(
+                Error.Validation(
+                    "Webhook.InvalidOwner",
+                    "Owner assignment requires a tenant-scoped webhook subscription."
+                )
+            );
+        }
+
+        var ownerGuid = idEncryption.TryDecrypt(encryptedOwnerId);
+        if (!ownerGuid.HasValue || ownerGuid.Value == Guid.Empty || userReader is null)
+        {
+            return Result.Failure<UserSummary>(
+                Error.Validation("Webhook.InvalidOwner", "Selected owner is not valid for this tenant.")
+            );
+        }
+
+        var ownerResult = await userReader.GetByIdAsync(ownerTenantId.Value, ownerGuid.Value, ct);
+        if (!ownerResult.IsSuccess || ownerResult.Value.TenantId != ownerTenantId.Value)
+        {
+            return Result.Failure<UserSummary>(
+                Error.Validation("Webhook.InvalidOwner", "Selected owner is not valid for this tenant.")
+            );
+        }
+
+        return ownerResult;
+    }
+
+    internal static bool IsOwnerEmailRestricted(ICurrentUser currentUser) =>
+        currentUser.RestrictedFields is not null
+        && currentUser.RestrictedFields.Any(kvp =>
+            (
+                string.Equals(kvp.Key, "webhooks", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(kvp.Key, "integrations", StringComparison.OrdinalIgnoreCase)
+            )
+            && kvp.Value is not null
+            && kvp.Value.Any(f =>
+                string.Equals(f, "ownerEmail", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(f, "email", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(f, "*", StringComparison.Ordinal)
+            )
+        );
+
+    internal static string GetSafeHost(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host)
+            ? uri.Host
+            : "invalid-host";
 
     internal static string GetScope(WebhookSubscription sub) =>
         sub.Scope switch
@@ -191,30 +587,58 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         };
 
     /// <summary>
-    /// Maps subscription to response with SECRET MASKED.
-    /// Use for GET/detail endpoints where secret should not be visible.
+    /// Maps subscription to response with SECRET REDACTED to a fixed sentinel without reading ciphertext.
+    /// Use for GET/list/update/toggle endpoints where the secret must never be exposed.
     /// </summary>
     internal static WebhookSubscriptionResponse MapToResponse(
         WebhookSubscription sub,
         IIdEncryptionService enc,
-        string? tenantName = null
-    ) => MapToResponseInternal(sub, enc, maskSecret: true, tenantName);
+        string? tenantName = null,
+        string? ownerName = null,
+        string? ownerEmail = null,
+        string? ownerInitials = null
+    ) =>
+        MapToResponseInternal(
+            sub,
+            enc,
+            WebhookSecretMask.RedactedSentinel,
+            tenantName,
+            ownerName,
+            ownerEmail,
+            ownerInitials
+        );
 
     /// <summary>
-    /// Maps subscription to response with FULL SECRET visible.
-    /// Use ONLY for Create and RotateSecret responses.
+    /// Maps subscription to response with ONE-TIME PLAINTEXT SECRET visible.
+    /// Use ONLY for Create and RotateSecret responses immediately from in-memory generation.
     /// </summary>
     internal static WebhookSubscriptionResponse MapToResponseWithSecret(
         WebhookSubscription sub,
         IIdEncryptionService enc,
-        string? tenantName = null
-    ) => MapToResponseInternal(sub, enc, maskSecret: false, tenantName);
+        string plaintextSecret,
+        string? tenantName = null,
+        string? ownerName = null,
+        string? ownerEmail = null,
+        string? ownerInitials = null
+    ) =>
+        MapToResponseInternal(
+            sub,
+            enc,
+            plaintextSecret,
+            tenantName,
+            ownerName,
+            ownerEmail,
+            ownerInitials
+        );
 
     private static WebhookSubscriptionResponse MapToResponseInternal(
         WebhookSubscription sub,
         IIdEncryptionService enc,
-        bool maskSecret,
-        string? tenantName = null
+        string secretForResponse,
+        string? tenantName = null,
+        string? ownerName = null,
+        string? ownerEmail = null,
+        string? ownerInitials = null
     ) =>
         new(
             Id: enc.Encrypt(sub.Id),
@@ -225,9 +649,7 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             Description: sub.Description,
             Events: sub.Events,
             IsActive: sub.IsActive,
-            Secret: maskSecret
-                ? $"****{sub.Secret[Math.Max(0, sub.Secret.Length - 8)..]}" // Last 8 chars only
-                : sub.Secret,
+            Secret: secretForResponse,
             HasPreviousSecret: sub.PreviousSecret is not null
                 && sub.PreviousSecretExpiresAt > DateTime.UtcNow,
             PreviousSecretExpiresAt: sub.PreviousSecretExpiresAt,
@@ -243,7 +665,26 @@ public sealed class CreateWebhookSubscriptionCommandHandler
                 ? Math.Round((double)sub.SuccessfulDeliveries / sub.TotalDeliveries * 100, 1)
                 : 0,
             CreatedAt: sub.CreatedAt,
-            ModifiedAt: sub.ModifiedAt
+            ModifiedAt: sub.ModifiedAt,
+            Name: sub.Name,
+            Environment: sub.Environment.ToString(),
+            UseCase: sub.UseCase,
+            IconKey: sub.IconKey,
+            IconColor: sub.IconColor,
+            OwnerUserId: sub.OwnerUserId.HasValue ? enc.Encrypt(sub.OwnerUserId.Value) : null,
+            OwnerName: ownerName,
+            OwnerEmail: ownerEmail,
+            OwnerInitials: ownerInitials,
+            TimeoutSeconds: sub.TimeoutSeconds,
+            RetryBackoffStrategy: sub.RetryBackoffStrategy.ToString(),
+            InitialRetryDelaySeconds: sub.InitialRetryDelaySeconds,
+            MaxRetryDelaySeconds: sub.MaxRetryDelaySeconds,
+            DeadLetterEnabled: sub.DeadLetterEnabled,
+            SubscribeAllEvents: sub.SubscribeAllEvents,
+            Tags: sub.Tags ?? [],
+            AlertingEnabled: sub.AlertingEnabled,
+            AlertFailureRatePercent: sub.AlertFailureRatePercent,
+            AlertWindowMinutes: sub.AlertWindowMinutes
         );
 
     /// <summary>

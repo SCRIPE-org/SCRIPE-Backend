@@ -21,7 +21,7 @@ public sealed class ReplayDeadLetterCommandHandler
     : IRequestHandler<ReplayDeadLetterCommand, Result>
 {
     private readonly IWebhookRepository _repo;
-    private readonly IUnitOfWork _uow;
+    private readonly IWebhookUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
@@ -29,7 +29,7 @@ public sealed class ReplayDeadLetterCommandHandler
 
     public ReplayDeadLetterCommandHandler(
         IWebhookRepository repo,
-        IUnitOfWork uow,
+        IWebhookUnitOfWork uow,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         ILocalizer localizer,
@@ -66,6 +66,22 @@ public sealed class ReplayDeadLetterCommandHandler
             || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub)
         )
             return Result.Failure(Error.NotFound("Webhook.LogNotFound", "Delivery log not found."));
+
+        if (!sub.IsActive)
+            return Result.Failure(
+                Error.Conflict(
+                    "Webhook.SubscriptionInactive",
+                    "Cannot replay deliveries for an inactive webhook subscription. Activate the endpoint first."
+                )
+            );
+
+        if (!WebhookUrlPolicy.IsStructurallyValid(sub.Url))
+            return Result.Failure(
+                Error.Validation(
+                    "Webhook.InvalidUrl",
+                    "Subscription URL fails security policy and cannot be replayed."
+                )
+            );
 
         if (log.Status != Core.Domain.Enums.DeliveryStatus.DeadLettered)
             return Result.Failure(

@@ -91,6 +91,14 @@ public sealed class RollPersonalAccessTokenCommandHandler
             );
         }
 
+        if (pat.ExpiresAtUtc <= DateTime.UtcNow)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Cannot roll an expired Personal Access Token; create a new token instead."
+            );
+        }
+
         var rawPat =
             $"scr_pat_{Convert.ToHexString(RandomNumberGenerator.GetBytes(20)).ToLowerInvariant()}";
         var prefix = $"{rawPat[..14]}...";

@@ -60,45 +60,59 @@ public sealed class FieldRestrictionEnforcementBehavior<TRequest, TResponse>
     )
     {
         // Only enforce for requests that opt-in via one of the two marker interfaces.
-        string resource;
+        IReadOnlyList<string> resources;
         var isBlanket = false;
 
         if (request is IBlanketRestrictedWrite blanketRequest)
         {
-            resource = blanketRequest.RestrictableResource;
+            resources = [blanketRequest.RestrictableResource];
             isBlanket = true;
         }
         else if (request is IHasRestrictableFields fieldRequest)
         {
-            resource = fieldRequest.RestrictableResource;
+            resources = fieldRequest.RestrictableResources;
         }
         else
         {
             return await next();
         }
 
-        var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
-            resource,
-            cancellationToken
-        );
-
-        // Covers both "resource has no restriction configured" (the overwhelmingly common case)
-        // and "caller is the system-protected user" (already handled inside the resolver).
-        if (restrictedFields.Count == 0)
+        var checkedResources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var resource in resources)
         {
-            return await next();
-        }
+            if (string.IsNullOrWhiteSpace(resource) || !checkedResources.Add(resource))
+            {
+                continue;
+            }
 
-        if (isBlanket)
-        {
-            // Full-replace-with-omission-clears shape: no per-property signal exists at all, so
-            // any restriction configured on the resource means refuse the entire write.
-            return CreateFailureResult(BuildForbiddenError(resource));
-        }
+            var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+                resource,
+                cancellationToken
+            );
 
-        if (FieldRestrictionWriteValidator.HasRestrictedWriteViolation(request, restrictedFields))
-        {
-            return CreateFailureResult(BuildForbiddenError(resource));
+            // Covers both "resource has no restriction configured" (the overwhelmingly common case)
+            // and "caller is the system-protected user" (already handled inside the resolver).
+            if (restrictedFields.Count == 0)
+            {
+                continue;
+            }
+
+            if (isBlanket)
+            {
+                // Full-replace-with-omission-clears shape: no per-property signal exists at all, so
+                // any restriction configured on the resource means refuse the entire write.
+                return CreateFailureResult(BuildForbiddenError(resource));
+            }
+
+            if (
+                FieldRestrictionWriteValidator.HasRestrictedWriteViolation(
+                    request,
+                    restrictedFields
+                )
+            )
+            {
+                return CreateFailureResult(BuildForbiddenError(resource));
+            }
         }
 
         return await next();

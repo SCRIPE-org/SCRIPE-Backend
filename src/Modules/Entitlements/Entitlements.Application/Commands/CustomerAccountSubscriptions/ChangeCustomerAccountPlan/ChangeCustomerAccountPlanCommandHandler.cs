@@ -72,6 +72,17 @@ public sealed class ChangeCustomerAccountPlanCommandHandler
         if (currentSub.TenantId != tenantId)
             return Error.Forbidden(ErrorCodes.Forbidden, _l["errors.forbidden"]);
 
+        // Terminal subscriptions stay permanently closed and preserve cancellation history.
+        // Returning customers must create a separate new subscription.
+        if (currentSub.Status == CustomerAccountSubscriptionStatus.Cancelled)
+            return Error.Conflict(
+                ErrorCodes.OperationConflict,
+                _l["subscription.alreadyCanceled"]
+            );
+
+        if (currentSub.Status == CustomerAccountSubscriptionStatus.Expired)
+            return Error.Conflict(ErrorCodes.OperationConflict, _l["subscription.expired"]);
+
         // ── Validate new plan ──
         var newPlan = await _plans.GetByIdAsync(newPlanId, ct);
         if (newPlan == null || newPlan.TenantId != tenantId)

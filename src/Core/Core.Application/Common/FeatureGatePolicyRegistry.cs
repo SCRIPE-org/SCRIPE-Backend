@@ -45,6 +45,7 @@ public static class FeatureGatePolicyRegistry
         "DisableCustomerAccount2FACommand",
         "Enable2FACommand",
         "EnableCustomerAccount2FACommand",
+        "EnsureOidcPermanentAuthorizationCommand",
         "ExternalLoginCommand",
         "InitiateOidcChallengeCommand",
         "PrepareChangePlanCommand",
@@ -412,10 +413,12 @@ public static class FeatureGatePolicyRegistry
     // Identity account commands with explicit in-handler feature or security policies:
     // - Deactivation is a Sudo-protected self-service security control available on every plan.
     // - Personal-access-token updates enforce the Integrations.ApiKeys entitlement in the handler.
+    // - App authorization withdrawal is a self-service security revocation available on every plan.
     public static readonly HashSet<string> IdentityAccountPolicyCommands = new()
     {
         "DeactivateAccountCommand",
         "UpdatePersonalAccessTokenCommand",
+        "WithdrawAccountAppAuthorizationCommand",
     };
 
     // Consolidated Set of all Excluded Command Names

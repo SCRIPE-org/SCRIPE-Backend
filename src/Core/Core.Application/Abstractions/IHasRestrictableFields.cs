@@ -32,6 +32,13 @@ public interface IHasRestrictableFields
     /// overrides it.
     /// </summary>
     string RestrictableResource { get; }
+
+    /// <summary>
+    /// All field-level-security resource keys enforced on this command's write path.
+    /// Defaults to <see cref="RestrictableResource"/> for single-resource commands.
+    /// Override when an endpoint unions multiple resources (e.g. <c>["apikeys", "integrations"]</c>).
+    /// </summary>
+    IReadOnlyList<string> RestrictableResources => [RestrictableResource];
 }
 
 /// <summary>

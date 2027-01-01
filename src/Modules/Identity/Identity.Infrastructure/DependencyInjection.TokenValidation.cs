@@ -86,27 +86,15 @@ public static partial class DependencyInjection
                     userClaimTenantId = parsedTenantId;
                 }
 
-                var userActive = await dbContext
-                    .Users.IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .Where(a => a.Id == id && a.TenantId == userClaimTenantId && !a.IsDeleted)
-                    .Select(a =>
-                        (bool?)(
-                            a.IsActive
-                            && (
-                                a.TenantId == null
-                                || (
-                                    a.Tenant != null
-                                    && a.Tenant.IsActive
-                                    && !a.Tenant.IsSuspended
-                                    && !a.Tenant.IsDeleted
-                                )
-                            )
-                        )
-                    )
-                    .FirstOrDefaultAsync(ct);
+                var userActive = await IsPrincipalActiveAsync(
+                    dbContext,
+                    id,
+                    isOperationalUser: true,
+                    userClaimTenantId,
+                    ct
+                );
 
-                if (userActive != true)
+                if (!userActive)
                 {
                     context.Fail(
                         "User no longer exists, is inactive, or belongs to an inactive tenant"
@@ -128,22 +116,15 @@ public static partial class DependencyInjection
                 return;
             }
 
-            var customerAccountActive = await dbContext
-                .CustomerAccounts.IgnoreQueryFilters()
-                .AsNoTracking()
-                .Where(u => u.Id == id && u.TenantId == customerTenantId && !u.IsDeleted)
-                .Select(u =>
-                    (bool?)(
-                        u.IsActive
-                        && u.Tenant != null
-                        && u.Tenant.IsActive
-                        && !u.Tenant.IsSuspended
-                        && !u.Tenant.IsDeleted
-                    )
-                )
-                .FirstOrDefaultAsync(ct);
+            var customerAccountActive = await IsPrincipalActiveAsync(
+                dbContext,
+                id,
+                isOperationalUser: false,
+                customerTenantId,
+                ct
+            );
 
-            if (customerAccountActive != true)
+            if (!customerAccountActive)
             {
                 context.Fail(
                     "Customer account no longer exists, is inactive, or belongs to an inactive tenant"
@@ -154,6 +135,65 @@ public static partial class DependencyInjection
         {
             context.Fail("Request cancelled");
         }
+    }
+
+    /// <summary>
+    /// Verifies that the referenced operational user or customer account and its owning tenant
+    /// (when applicable) remain active, non-deleted, and non-suspended.
+    /// Shared by symmetric JWT validation and downstream OpenIddict access-token validation.
+    /// </summary>
+    internal static async Task<bool> IsPrincipalActiveAsync(
+        IdentityDbContext dbContext,
+        Guid id,
+        bool isOperationalUser,
+        Guid? claimTenantId,
+        CancellationToken ct
+    )
+    {
+        if (isOperationalUser)
+        {
+            var userActive = await dbContext
+                .Users.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(a => a.Id == id && a.TenantId == claimTenantId && !a.IsDeleted)
+                .Select(a =>
+                    (bool?)(
+                        a.IsActive
+                        && (
+                            a.TenantId == null
+                            || (
+                                a.Tenant != null
+                                && a.Tenant.IsActive
+                                && !a.Tenant.IsSuspended
+                                && !a.Tenant.IsDeleted
+                            )
+                        )
+                    )
+                )
+                .FirstOrDefaultAsync(ct);
+
+            return userActive == true;
+        }
+
+        if (!claimTenantId.HasValue || claimTenantId.Value == Guid.Empty)
+            return false;
+
+        var customerAccountActive = await dbContext
+            .CustomerAccounts.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(u => u.Id == id && u.TenantId == claimTenantId.Value && !u.IsDeleted)
+            .Select(u =>
+                (bool?)(
+                    u.IsActive
+                    && u.Tenant != null
+                    && u.Tenant.IsActive
+                    && !u.Tenant.IsSuspended
+                    && !u.Tenant.IsDeleted
+                )
+            )
+            .FirstOrDefaultAsync(ct);
+
+        return customerAccountActive == true;
     }
 
     private static async Task ValidatePluginTokenTenantStatusAsync(
