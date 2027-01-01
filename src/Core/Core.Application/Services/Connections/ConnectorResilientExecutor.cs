@@ -149,7 +149,7 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
             context.TenantId,
             context.ProviderKey.Trim(),
             context.ConnectionId,
-            context.ExternalAccountId.Trim(),
+            context.ExternalAccountId,
             normalizedOpKey,
             normalizedIdempKey,
             safety,
@@ -199,7 +199,9 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
                 );
             case ConnectorOperationExecutionStatus.PendingIntent
                 when record.AttemptCount > 0
-                    && effectiveSafety == ConnectorOperationSafety.UnknownEffectSensitiveWrite:
+                    && effectiveSafety
+                        is ConnectorOperationSafety.IdempotentWrite
+                            or ConnectorOperationSafety.UnknownEffectSensitiveWrite:
                 var escalated = await _journal
                     .UpdateStateAsync(
                         context.TenantId,
@@ -224,7 +226,7 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
                 context.TenantId,
                 context.ConnectionId,
                 now,
-                out var isHalfOpenProbe
+                out var probeId
             )
         )
         {
@@ -238,7 +240,6 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
             );
         }
 
-        var probeFinalized = false;
         try
         {
             var gateResult = await _preCallGate
@@ -307,7 +308,7 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
                 }
 
                 // Record in-flight attempt BEFORE calling the provider so an interruption or
-                // crash on attempt 1 of a sensitive write still guards against blind replay.
+                // crash on either write type cannot cause blind replay.
                 record = await _journal
                     .UpdateStateAsync(
                         context.TenantId,
@@ -337,9 +338,9 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
                     _circuitBreaker.RecordSuccess(
                         context.TenantId,
                         context.ConnectionId,
-                        _timeProvider.GetUtcNow()
+                        _timeProvider.GetUtcNow(),
+                        probeId
                     );
-                    probeFinalized = true;
                     var succeeded = await _journal
                         .UpdateStateAsync(
                             context.TenantId,
@@ -402,9 +403,9 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
                     context.ConnectionId,
                     policy.CircuitFailureThreshold,
                     policy.CircuitOpenDuration,
-                    _timeProvider.GetUtcNow()
+                    _timeProvider.GetUtcNow(),
+                    probeId
                 );
-                probeFinalized = true;
 
                 if (requiresReconciliation)
                 {
@@ -486,10 +487,12 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
         }
         finally
         {
-            if (isHalfOpenProbe && !probeFinalized)
-            {
-                _circuitBreaker.ReleaseHalfOpenProbe(context.TenantId, context.ConnectionId);
-            }
+            if (probeId is Guid ownedProbe)
+                _circuitBreaker.ReleaseHalfOpenProbe(
+                    context.TenantId,
+                    context.ConnectionId,
+                    ownedProbe
+                );
         }
     }
 
@@ -542,15 +545,6 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
             );
         }
 
-        if (record.Status == ConnectorOperationExecutionStatus.Succeeded)
-        {
-            return new ConnectorReconciliationResult(
-                ConnectorReconciliationStatus.ConfirmedSucceeded,
-                record,
-                "Connector.ReconcileAlreadySucceeded"
-            );
-        }
-
         if (
             pinnedConnectionSnapshot.TenantId != record.TenantId
             || pinnedConnectionSnapshot.ConnectionId != record.ConnectionId
@@ -562,7 +556,7 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
             || !string.Equals(
                 pinnedConnectionSnapshot.ExternalAccountId,
                 record.ExternalAccountId,
-                StringComparison.OrdinalIgnoreCase
+                StringComparison.Ordinal
             )
         )
         {
@@ -570,6 +564,15 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
                 ConnectorReconciliationStatus.FailedPermanent,
                 record,
                 "Connector.ReconcilePinnedIdentityMismatch"
+            );
+        }
+
+        if (record.Status == ConnectorOperationExecutionStatus.Succeeded)
+        {
+            return new ConnectorReconciliationResult(
+                ConnectorReconciliationStatus.ConfirmedSucceeded,
+                record,
+                "Connector.ReconcileAlreadySucceeded"
             );
         }
 
@@ -606,15 +609,12 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
             .ConfigureAwait(false);
         if (!gateResult.IsSuccess || gateResult.Value is null)
         {
-            var mappedStatus =
-                gateResult.Outcome == ConnectorOperationOutcome.TransientFailure
-                    ? ConnectorReconciliationStatus.StillUnknown
-                    : ConnectorReconciliationStatus.FailedPermanent;
-            return new ConnectorReconciliationResult(
-                mappedStatus,
-                record,
-                gateResult.Error.Code
-            );
+            var mappedStatus = gateResult.Outcome
+                is ConnectorOperationOutcome.TransientFailure
+                    or ConnectorOperationOutcome.UnknownOutcome
+                ? ConnectorReconciliationStatus.StillUnknown
+                : ConnectorReconciliationStatus.FailedPermanent;
+            return new ConnectorReconciliationResult(mappedStatus, record, gateResult.Error.Code);
         }
 
         var reconciledStatus = await reconcileCallAsync(record, gateResult.Value, ct)
@@ -793,7 +793,7 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
             !string.Equals(
                 context.ExternalAccountId,
                 snapshot.ExternalAccountId,
-                StringComparison.OrdinalIgnoreCase
+                StringComparison.Ordinal
             )
         )
         {

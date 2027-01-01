@@ -6,28 +6,34 @@ namespace Core.Application.Abstractions.Connections;
 /// </summary>
 public interface IConnectorCircuitBreakerRegistry
 {
-    /// <summary>Returns <see langword="true"/> when calls may proceed (Closed or Half-Open probe).</summary>
+    /// <summary>Observes availability without reserving a half-open probe. Use TryBeginExecution to acquire.</summary>
     bool IsExecutionAllowed(Guid tenantId, Guid connectionId, DateTimeOffset utcNow);
 
     /// <summary>
     /// Attempts to begin an execution on <paramref name="connectionId"/>, setting
-    /// <paramref name="isHalfOpenProbe"/> when this caller acquired the single half-open probe slot.
+    /// <paramref name="probeId"/> to a unique ownership token only for the half-open probe.
+    /// Pass that token on completion or release. Normal calls receive null.
     /// </summary>
     bool TryBeginExecution(
         Guid tenantId,
         Guid connectionId,
         DateTimeOffset utcNow,
-        out bool isHalfOpenProbe
+        out Guid? probeId
     );
 
     /// <summary>
     /// Releases an unfinalized half-open probe slot (for example when pre-call gate rejection,
     /// permanent error, or cancellation prevented recording success or transient failure).
     /// </summary>
-    void ReleaseHalfOpenProbe(Guid tenantId, Guid connectionId);
+    void ReleaseHalfOpenProbe(Guid tenantId, Guid connectionId, Guid probeId);
 
     /// <summary>Resets failure count and closes the circuit on a successful operation.</summary>
-    void RecordSuccess(Guid tenantId, Guid connectionId, DateTimeOffset utcNow);
+    void RecordSuccess(
+        Guid tenantId,
+        Guid connectionId,
+        DateTimeOffset utcNow,
+        Guid? probeId = null
+    );
 
     /// <summary>
     /// Records a transient outage failure and opens the circuit once
@@ -38,6 +44,7 @@ public interface IConnectorCircuitBreakerRegistry
         Guid connectionId,
         int failureThreshold,
         TimeSpan openDuration,
-        DateTimeOffset utcNow
+        DateTimeOffset utcNow,
+        Guid? probeId = null
     );
 }

@@ -54,7 +54,11 @@ public sealed class ConnectorResilienceAndRecoveryTests
                         : new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded, 200)
                 );
             },
-            new ConnectorExecutionPolicyOptions { MaxAttempts = 3, BaseDelay = TimeSpan.FromMilliseconds(100) }
+            new ConnectorExecutionPolicyOptions
+            {
+                MaxAttempts = 3,
+                BaseDelay = TimeSpan.FromMilliseconds(100),
+            }
         );
 
         Assert.True(result.IsSucceeded);
@@ -503,7 +507,147 @@ public sealed class ConnectorResilienceAndRecoveryTests
             )
         );
         Assert.True(recordWithScripeSecret.IsSuccess);
-        Assert.Equal("Connector.RedactedDiagnosticCode", recordWithScripeSecret.Value.SanitizedDiagnosticCode);
+        Assert.Equal(
+            "Connector.RedactedDiagnosticCode",
+            recordWithScripeSecret.Value.SanitizedDiagnosticCode
+        );
+    }
+
+    [Fact]
+    public void HalfOpenProbeRejectsStaleCompletionsAndReleases()
+    {
+        var breaker = new InMemoryConnectorCircuitBreakerRegistry();
+        var cooldown = TimeSpan.FromSeconds(10);
+        var first = BaseNow + cooldown;
+        var second = first + cooldown;
+
+        Assert.True(breaker.TryBeginExecution(TenantA, Conn1, BaseNow, out var normal));
+        Assert.Null(normal);
+        Assert.True(breaker.RecordTransientFailure(TenantA, Conn1, 1, cooldown, BaseNow));
+        Assert.True(breaker.IsExecutionAllowed(TenantA, Conn1, first));
+        Assert.True(breaker.TryBeginExecution(TenantA, Conn1, first, out var probeA));
+        Assert.NotNull(probeA);
+
+        // A late result from a normal request must not close or release the active probe.
+        breaker.RecordSuccess(TenantA, Conn1, first, normal);
+        Assert.True(breaker.RecordTransientFailure(TenantA, Conn1, 1, cooldown, first, normal));
+        Assert.False(breaker.TryBeginExecution(TenantA, Conn1, second, out _));
+
+        Assert.True(breaker.RecordTransientFailure(TenantA, Conn1, 1, cooldown, first, probeA));
+        Assert.False(breaker.TryBeginExecution(TenantA, Conn1, first, out _));
+        Assert.True(breaker.TryBeginExecution(TenantA, Conn1, second, out var probeB));
+        Assert.NotNull(probeB);
+        Assert.NotEqual(probeA, probeB);
+
+        breaker.ReleaseHalfOpenProbe(TenantA, Conn1, probeA.Value);
+        breaker.RecordSuccess(TenantA, Conn1, second, probeA);
+        Assert.True(breaker.RecordTransientFailure(TenantA, Conn1, 1, cooldown, second, probeA));
+        Assert.False(breaker.TryBeginExecution(TenantA, Conn1, second + cooldown, out _));
+
+        breaker.RecordSuccess(TenantA, Conn1, second + cooldown, probeB);
+        Assert.True(breaker.TryBeginExecution(TenantA, Conn1, second + cooldown, out var closed));
+        Assert.Null(closed);
+    }
+
+    [Fact]
+    public async Task InterruptedIdempotentWriteRequiresReconciliationAndSurvivesBindingOutage()
+    {
+        var clock = new MutableTimeProvider(BaseNow);
+        var journal = new InMemoryConnectorOperationJournal(clock);
+        var sut = CreateExecutor(Conn1, TenantA, "acct_A", clock, journal);
+        var snapshot = Snapshot(TenantA, Conn1, "acct_A");
+        using var source = new CancellationTokenSource();
+        var calls = 0;
+
+        Task<ConnectorResilientExecutionResult> Dispatch(CancellationToken ct) =>
+            sut.ExecuteAsync(
+                new TestAdapter(),
+                Context(TenantA, Conn1, "acct_A", "payments.charge"),
+                snapshot,
+                "interrupted-write",
+                "request-1",
+                ConnectorOperationSafety.IdempotentWrite,
+                (_, _, token) =>
+                {
+                    calls++;
+                    source.Cancel();
+                    token.ThrowIfCancellationRequested();
+                    return Task.FromResult(
+                        new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.Succeeded)
+                    );
+                },
+                ct: ct
+            );
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Dispatch(source.Token));
+        var replay = await Dispatch(CancellationToken.None);
+        Assert.Equal(1, calls);
+        Assert.Equal(ConnectorOperationOutcome.UnknownOutcome, replay.Outcome);
+        Assert.Equal(
+            ConnectorOperationExecutionStatus.UnknownOutcomeRequiresReconciliation,
+            replay.OperationRecord!.Status
+        );
+
+        var reconciliations = 0;
+        Task<ConnectorReconciliationResult> Reconcile(
+            ConnectorResilientExecutor executor,
+            ConnectionStateSnapshot pinned
+        ) =>
+            executor.ReconcileAsync(
+                new TestAdapter(),
+                TenantA,
+                ActorId,
+                "interrupted-write",
+                "1.0.0",
+                "payments.reconcile",
+                "payments.reconcile",
+                "corr-recovery",
+                pinned,
+                (_, _, _) =>
+                {
+                    reconciliations++;
+                    return Task.FromResult(ConnectorReconciliationStatus.ConfirmedSucceeded);
+                }
+            );
+
+        var offline = CreateMultiConnectionExecutor(
+            [Binding(Conn1, TenantA, "acct_A") with { IsVerified = false }],
+            clock,
+            journal
+        );
+        var unavailable = await Reconcile(offline, snapshot);
+        Assert.Equal(ConnectorReconciliationStatus.StillUnknown, unavailable.Status);
+        Assert.Equal("Connector.BindingUnavailable", unavailable.DiagnosticCode);
+        Assert.Equal(
+            ConnectorOperationExecutionStatus.UnknownOutcomeRequiresReconciliation,
+            unavailable.OperationRecord!.Status
+        );
+        Assert.Equal(0, reconciliations);
+
+        var recovered = await Reconcile(sut, snapshot);
+        Assert.Equal(ConnectorReconciliationStatus.ConfirmedSucceeded, recovered.Status);
+        var wrongAccount = await Reconcile(sut, Snapshot(TenantA, Conn1, "acct_a"));
+        Assert.Equal("Connector.ReconcilePinnedIdentityMismatch", wrongAccount.DiagnosticCode);
+        Assert.Equal(1, reconciliations);
+    }
+
+    [Theory]
+    [InlineData("acct_a")]
+    [InlineData("acct_A ")]
+    public async Task ExecutionRejectsNonExactSnapshotAccount(string snapshotAccount)
+    {
+        var clock = new MutableTimeProvider(BaseNow);
+        var sut = CreateExecutor(Conn1, TenantA, "acct_A", clock);
+        var result = await sut.ExecuteAsync(
+            new TestAdapter(),
+            Context(TenantA, Conn1, "acct_A", "payments.read"),
+            Snapshot(TenantA, Conn1, snapshotAccount),
+            "account-mismatch",
+            null,
+            ConnectorOperationSafety.SafeRead,
+            (_, _, _) => throw new InvalidOperationException("Unexpected dispatch")
+        );
+        Assert.Equal("Connector.AccountSnapshotMismatch", result.DiagnosticCode);
     }
 
     [Fact]
@@ -693,7 +837,11 @@ public sealed class ConnectorResilienceAndRecoveryTests
                 attempts++;
                 return Task.FromResult(new ConnectorRemoteCallResponse(ConnectorRemoteCallOutcomeKind.TransientRetryable, 503));
             },
-            new ConnectorExecutionPolicyOptions { MaxAttempts = 3, BaseDelay = TimeSpan.FromSeconds(5) }
+            new ConnectorExecutionPolicyOptions
+            {
+                MaxAttempts = 3,
+                BaseDelay = TimeSpan.FromSeconds(5),
+            }
         );
 
         Assert.Equal(1, attempts);
@@ -1022,15 +1170,21 @@ public sealed class ConnectorResilienceAndRecoveryTests
                 && (explicitConnectionId is null || b.ConnectionId == explicitConnectionId.Value)
                 && (
                     string.IsNullOrWhiteSpace(externalAccountId)
-                    || string.Equals(b.ExternalAccountId, externalAccountId, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(
+                        b.ExternalAccountId,
+                        externalAccountId,
+                        StringComparison.Ordinal
+                    )
                 )
             );
             return Task.FromResult(
                 match is null
                     ? new ConnectionBindingResolution(ConnectionBindingResolutionStatus.NotFound)
-                    : !match.IsActive || !match.AllowsUse
-                        ? new ConnectionBindingResolution(ConnectionBindingResolutionStatus.Revoked)
-                        : new ConnectionBindingResolution(ConnectionBindingResolutionStatus.Resolved, match)
+                : !match.IsActive || !match.AllowsUse
+                    ? new ConnectionBindingResolution(ConnectionBindingResolutionStatus.Revoked)
+                : !match.IsVerified
+                    ? new ConnectionBindingResolution(ConnectionBindingResolutionStatus.Unavailable)
+                : new ConnectionBindingResolution(ConnectionBindingResolutionStatus.Resolved, match)
             );
         }
     }

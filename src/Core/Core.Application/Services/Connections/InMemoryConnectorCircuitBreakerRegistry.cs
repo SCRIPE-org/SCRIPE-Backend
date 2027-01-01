@@ -13,18 +13,30 @@ public sealed class InMemoryConnectorCircuitBreakerRegistry : IConnectorCircuitB
         new();
 
     /// <inheritdoc />
-    public bool IsExecutionAllowed(Guid tenantId, Guid connectionId, DateTimeOffset utcNow) =>
-        TryBeginExecution(tenantId, connectionId, utcNow, out _);
+    public bool IsExecutionAllowed(Guid tenantId, Guid connectionId, DateTimeOffset utcNow)
+    {
+        if (tenantId == Guid.Empty || connectionId == Guid.Empty)
+            return false;
+
+        if (!_states.TryGetValue((tenantId, connectionId), out var state))
+            return true;
+
+        lock (state.Gate)
+        {
+            return state.OpenUntilUtc is null
+                || (utcNow >= state.OpenUntilUtc.Value && !state.ProbeId.HasValue);
+        }
+    }
 
     /// <inheritdoc />
     public bool TryBeginExecution(
         Guid tenantId,
         Guid connectionId,
         DateTimeOffset utcNow,
-        out bool isHalfOpenProbe
+        out Guid? probeId
     )
     {
-        isHalfOpenProbe = false;
+        probeId = null;
         if (tenantId == Guid.Empty || connectionId == Guid.Empty)
             return false;
 
@@ -39,19 +51,17 @@ public sealed class InMemoryConnectorCircuitBreakerRegistry : IConnectorCircuitB
             if (utcNow < state.OpenUntilUtc.Value)
                 return false;
 
-            if (!state.HalfOpenProbeInFlight)
-            {
-                state.HalfOpenProbeInFlight = true;
-                isHalfOpenProbe = true;
-                return true;
-            }
+            if (state.ProbeId.HasValue)
+                return false;
 
-            return false;
+            probeId = Guid.NewGuid();
+            state.ProbeId = probeId;
+            return true;
         }
     }
 
     /// <inheritdoc />
-    public void ReleaseHalfOpenProbe(Guid tenantId, Guid connectionId)
+    public void ReleaseHalfOpenProbe(Guid tenantId, Guid connectionId, Guid probeId)
     {
         if (tenantId == Guid.Empty || connectionId == Guid.Empty)
             return;
@@ -61,12 +71,18 @@ public sealed class InMemoryConnectorCircuitBreakerRegistry : IConnectorCircuitB
 
         lock (state.Gate)
         {
-            state.HalfOpenProbeInFlight = false;
+            if (state.ProbeId == probeId)
+                state.ProbeId = null;
         }
     }
 
     /// <inheritdoc />
-    public void RecordSuccess(Guid tenantId, Guid connectionId, DateTimeOffset utcNow)
+    public void RecordSuccess(
+        Guid tenantId,
+        Guid connectionId,
+        DateTimeOffset utcNow,
+        Guid? probeId = null
+    )
     {
         if (tenantId == Guid.Empty || connectionId == Guid.Empty)
             return;
@@ -76,9 +92,12 @@ public sealed class InMemoryConnectorCircuitBreakerRegistry : IConnectorCircuitB
 
         lock (state.Gate)
         {
+            if (!state.CanComplete(probeId))
+                return;
+
             state.ConsecutiveFailures = 0;
             state.OpenUntilUtc = null;
-            state.HalfOpenProbeInFlight = false;
+            state.ProbeId = null;
         }
     }
 
@@ -88,7 +107,8 @@ public sealed class InMemoryConnectorCircuitBreakerRegistry : IConnectorCircuitB
         Guid connectionId,
         int failureThreshold,
         TimeSpan openDuration,
-        DateTimeOffset utcNow
+        DateTimeOffset utcNow,
+        Guid? probeId = null
     )
     {
         if (tenantId == Guid.Empty || connectionId == Guid.Empty)
@@ -100,9 +120,12 @@ public sealed class InMemoryConnectorCircuitBreakerRegistry : IConnectorCircuitB
         var state = _states.GetOrAdd((tenantId, connectionId), static _ => new BreakerState());
         lock (state.Gate)
         {
-            if (state.HalfOpenProbeInFlight)
+            if (!state.CanComplete(probeId))
+                return true;
+
+            if (probeId.HasValue)
             {
-                state.HalfOpenProbeInFlight = false;
+                state.ProbeId = null;
                 state.ConsecutiveFailures = normalizedThreshold;
                 state.OpenUntilUtc = utcNow + normalizedDuration;
                 return true;
@@ -124,6 +147,11 @@ public sealed class InMemoryConnectorCircuitBreakerRegistry : IConnectorCircuitB
         public object Gate { get; } = new();
         public int ConsecutiveFailures { get; set; }
         public DateTimeOffset? OpenUntilUtc { get; set; }
-        public bool HalfOpenProbeInFlight { get; set; }
+        public Guid? ProbeId { get; set; }
+
+        // Once open, only the current probe can finalize the circuit. Earlier normal
+        // requests and stale probes must not close, release or extend its cooldown.
+        public bool CanComplete(Guid? probeId) =>
+            OpenUntilUtc.HasValue ? probeId.HasValue && ProbeId == probeId : !probeId.HasValue;
     }
 }
