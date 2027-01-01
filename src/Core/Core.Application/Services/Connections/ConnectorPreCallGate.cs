@@ -28,8 +28,10 @@ public interface IConnectorPreCallGate
 /// </summary>
 public sealed class ConnectorRefreshCoordinator
 {
-    private readonly ConcurrentDictionary<(Guid TenantId, Guid ConnectionId), SemaphoreSlim> _locks =
-        new();
+    private readonly ConcurrentDictionary<
+        (Guid TenantId, Guid ConnectionId),
+        SemaphoreSlim
+    > _locks = new();
 
     internal SemaphoreSlim GetLock(Guid tenantId, Guid connectionId) =>
         _locks.GetOrAdd((tenantId, connectionId), static _ => new SemaphoreSlim(1, 1));
@@ -133,85 +135,29 @@ public sealed partial class ConnectorPreCallGate : IConnectorPreCallGate
         }
 
         var handle = acquiredValidation.Handle!;
-        var nowUtc = new DateTimeOffset(DateTime.SpecifyKind(_clock.UtcNow, DateTimeKind.Utc));
+        var nowUtc = UtcNow();
         if (!handle.IsExpiredAt(nowUtc))
         {
             return ConnectorOperationResult.Success(handle);
         }
 
-        // Gate 4: Single-flight concurrent refresh keyed by (TenantId, ConnectionId),
-        // rechecking capability, contract version, and live binding/grant AFTER refresh.
-        var connectionLock = _refreshCoordinator.GetLock(context.TenantId, context.ConnectionId);
-        await connectionLock.WaitAsync(ct);
-        try
-        {
-            // Re-check vault after waiting in case a concurrent caller already completed the refresh.
-            var reacquire = await _credentialVault.AcquireUseOnlyHandleAsync(context, ct);
-            var reacquireValidation = ValidateHandleAgainstContext(reacquire, context);
-            if (reacquireValidation.Failure is not null)
-            {
-                return reacquireValidation.Failure;
-            }
-
-            var currentHandle = reacquireValidation.Handle!;
-            var refreshedNow = new DateTimeOffset(
-                DateTime.SpecifyKind(_clock.UtcNow, DateTimeKind.Utc)
+        // Operational use alone never authorizes a delegated refresh.
+        var grant = bindingResult.Binding!.RefreshGrant;
+        var result =
+            grant is null || !grant.Authorizes(context, nowUtc)
+                ? RefreshDenied()
+                : await RefreshAsync(adapter, context, grant, ct);
+        if (!result.IsSuccess)
+            LogGateRejected(
+                _logger,
+                context.TenantId,
+                context.ConnectionId,
+                context.ProviderKey,
+                context.RequiredCapability,
+                context.CorrelationId,
+                result.Outcome
             );
-            if (!currentHandle.IsExpiredAt(refreshedNow))
-            {
-                var postCacheGrantFailure = await RevalidateGrantAndVersionAsync(
-                    adapter,
-                    context,
-                    currentHandle,
-                    refreshedNow,
-                    ct
-                );
-                return postCacheGrantFailure
-                    ?? ConnectorOperationResult.Success(currentHandle);
-            }
-
-            var refreshResult = await _credentialVault.RefreshUseOnlyHandleAsync(
-                context,
-                currentHandle,
-                ct
-            );
-            var refreshValidation = ValidateHandleAgainstContext(refreshResult, context);
-            if (refreshValidation.Failure is not null)
-            {
-                return refreshValidation.Failure;
-            }
-
-            var refreshedHandle = refreshValidation.Handle!;
-            var postRefreshTime = new DateTimeOffset(
-                DateTime.SpecifyKind(_clock.UtcNow, DateTimeKind.Utc)
-            );
-            var postRefreshFailure = await RevalidateGrantAndVersionAsync(
-                adapter,
-                context,
-                refreshedHandle,
-                postRefreshTime,
-                ct
-            );
-            if (postRefreshFailure is not null)
-            {
-                LogGateRejected(
-                    _logger,
-                    context.TenantId,
-                    context.ConnectionId,
-                    context.ProviderKey,
-                    context.RequiredCapability,
-                    context.CorrelationId,
-                    postRefreshFailure.Outcome
-                );
-                return postRefreshFailure;
-            }
-
-            return ConnectorOperationResult.Success(refreshedHandle);
-        }
-        finally
-        {
-            connectionLock.Release();
-        }
+        return result;
     }
 
     private static ConnectorOperationResult<IConnectorCredentialVaultHandle>? ValidateCapabilityAndVersion(
@@ -237,7 +183,9 @@ public sealed partial class ConnectorPreCallGate : IConnectorPreCallGate
             );
         }
 
-        if (!ConnectorContractVersion.IsCompatible(adapter.ContractVersion, context.ContractVersion))
+        if (
+            !ConnectorContractVersion.IsCompatible(adapter.ContractVersion, context.ContractVersion)
+        )
         {
             return ConnectorOperationResult.Failure<IConnectorCredentialVaultHandle>(
                 ConnectorOperationOutcome.UnsupportedCapability,
@@ -355,7 +303,8 @@ public sealed partial class ConnectorPreCallGate : IConnectorPreCallGate
 
         var binding = resolution.Binding;
         if (
-            binding is null
+            resolution.Status != ConnectionBindingResolutionStatus.Resolved
+            || binding is null
             || binding.TenantId != context.TenantId
             || binding.ConnectionId != context.ConnectionId
             || !string.Equals(
@@ -478,7 +427,8 @@ public sealed partial class ConnectorPreCallGate : IConnectorPreCallGate
 
         var handle = result.Handle;
         if (
-            handle is null
+            result.Status != ConnectorCredentialAcquireStatus.Acquired
+            || handle is null
             || !handle.IsUseOnly
             || handle.TenantId != context.TenantId
             || handle.ConnectionId != context.ConnectionId
@@ -487,7 +437,10 @@ public sealed partial class ConnectorPreCallGate : IConnectorPreCallGate
                 context.ProviderKey,
                 StringComparison.OrdinalIgnoreCase
             )
-            || !ConnectorContractVersion.IsCompatible(handle.ContractVersion, context.ContractVersion)
+            || !ConnectorContractVersion.IsCompatible(
+                handle.ContractVersion,
+                context.ContractVersion
+            )
             || !handle.AllowedCapabilities.Contains(context.RequiredCapability)
             || !handle.AllowedPurposes.Contains(context.Purpose)
         )
@@ -533,36 +486,6 @@ public sealed partial class ConnectorPreCallGate : IConnectorPreCallGate
         }
 
         return (handle, null);
-    }
-
-    private async Task<ConnectorOperationResult<IConnectorCredentialVaultHandle>?> RevalidateGrantAndVersionAsync(
-        IConnectorAdapter adapter,
-        ConnectorOperationContext context,
-        IConnectorCredentialVaultHandle refreshedHandle,
-        DateTimeOffset utcNow,
-        CancellationToken ct
-    )
-    {
-        var capabilityFailure = ValidateCapabilityAndVersion(adapter, context);
-        if (capabilityFailure is not null)
-            return capabilityFailure;
-
-        var bindingCheck = await AuthorizeBindingAsync(context, ct);
-        if (bindingCheck.Failure is not null)
-            return bindingCheck.Failure;
-
-        if (refreshedHandle.IsExpiredAt(utcNow))
-        {
-            return ConnectorOperationResult.Failure<IConnectorCredentialVaultHandle>(
-                ConnectorOperationOutcome.StaleCredential,
-                Error.Unauthorized(
-                    "Connector.StaleCredential",
-                    "Refreshed connector credential is still expired."
-                )
-            );
-        }
-
-        return null;
     }
 
     [LoggerMessage(
