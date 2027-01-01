@@ -353,7 +353,8 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
             }
 
             if (
-                descriptor.MaxLength is < 0
+                !Enum.IsDefined(descriptor.Kind)
+                || descriptor.MaxLength is < 0
                 || descriptor.MaxDecimalScale is < 0
                 || (
                     descriptor.MinDecimal.HasValue

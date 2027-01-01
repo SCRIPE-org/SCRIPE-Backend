@@ -104,7 +104,15 @@ public sealed class CanonicalContractMappingAndQuarantineTests
                 "rev-42"
             ),
             ExternalIdentifiers: externalIds
-                ?? [new CanonicalExternalIdentifier("stripe", "order_id", ExternalIdCanary, IsPrimary: true)],
+                ??
+                [
+                    new CanonicalExternalIdentifier(
+                        "stripe",
+                        "order_id",
+                        ExternalIdCanary,
+                        IsPrimary: true
+                    ),
+                ],
             Fields: fields,
             CorrelationId: "corr-993",
             CapturedAtUtc: capturedAtUtc ?? FixedUtcNow
@@ -140,6 +148,33 @@ public sealed class CanonicalContractMappingAndQuarantineTests
             Assert.Equal(patch, parsed.Patch);
             Assert.Equal(raw, parsed.ToString());
         }
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"value":null}""")]
+    public void UnsupportedKind_InvalidatesEvenAnAbsentOrNullField(string json)
+    {
+        var contract = CreateFullContract() with
+        {
+            Fields =
+            [
+                new CanonicalFieldSemanticDescriptor(
+                    "value",
+                    default,
+                    IsRequired: false,
+                    IsNullable: true
+                ),
+            ],
+        };
+        var output = _validator.ValidateDetailed(
+            CreateValidEnvelope(overrideFields: ParseFields(json)),
+            contract,
+            FixedUtcNow
+        );
+        Assert.Contains(output.Issues, issue =>
+            issue.Code == CanonicalContractErrorCodes.ContractInvalid
+        );
     }
 
     [Fact]
@@ -364,10 +399,7 @@ public sealed class CanonicalContractMappingAndQuarantineTests
         // Issues sort by the canonical key, independent of the spelling supplied in the payload.
         Assert.Equal(["currency", "title"], output.Issues.Select(i => i.FieldKey).ToArray());
         Assert.Equal(
-            [
-                CanonicalContractErrorCodes.FieldMissing,
-                CanonicalContractErrorCodes.FieldAmbiguous,
-            ],
+            [CanonicalContractErrorCodes.FieldMissing, CanonicalContractErrorCodes.FieldAmbiguous],
             output.Issues.Select(i => i.Code).ToArray()
         );
     }
@@ -438,10 +470,7 @@ public sealed class CanonicalContractMappingAndQuarantineTests
         var decision = _quarantine.Evaluate(
             envelope,
             CreateFullContract(),
-            [
-                new(id1, TenantA, [EntityOne]),
-                new(id2, TenantA, [EntityTwo]),
-            ],
+            [new(id1, TenantA, [EntityOne]), new(id2, TenantA, [EntityTwo])],
             FixedUtcNow
         );
 
@@ -503,7 +532,15 @@ public sealed class CanonicalContractMappingAndQuarantineTests
             FixedUtcNow
         );
         Assert.Equal(EntityOne, valid.ResolvedInternalEntityId);
-        var others = new[] { second, original.ExternalIdentifiers[0], first with { SourceSystem = "other" } };
+        var others = new[]
+        {
+            second,
+            original.ExternalIdentifiers[0],
+            first with
+            {
+                SourceSystem = "other",
+            },
+        };
         foreach (var unrelated in others)
         {
             var result = _quarantine.Evaluate(
@@ -520,7 +557,10 @@ public sealed class CanonicalContractMappingAndQuarantineTests
         }
 
         var invalid = _quarantine.Evaluate(
-            original with { ExternalIdentifiers = [first with { AccountId = Guid.Empty }] },
+            original with
+            {
+                ExternalIdentifiers = [first with { AccountId = Guid.Empty }],
+            },
             contract,
             [],
             FixedUtcNow
@@ -535,7 +575,10 @@ public sealed class CanonicalContractMappingAndQuarantineTests
         var first = new CanonicalExternalIdentifier("vendor:branch", "order", "value");
         var second = new CanonicalExternalIdentifier("vendor", "branch:order", "value");
         var result = _quarantine.Evaluate(
-            original with { ExternalIdentifiers = [first] },
+            original with
+            {
+                ExternalIdentifiers = [first],
+            },
             CreateFullContract(),
             [new(second, TenantA, [EntityOne])],
             FixedUtcNow
@@ -583,10 +626,7 @@ public sealed class CanonicalContractMappingAndQuarantineTests
         var decision = _quarantine.Evaluate(
             envelope,
             CreateFullContract(),
-            [
-                new(id1, TenantA, [EntityOne, EntityTwo]),
-                new(id2, TenantA, [EntityTwo]),
-            ],
+            [new(id1, TenantA, [EntityOne, EntityTwo]), new(id2, TenantA, [EntityTwo])],
             FixedUtcNow
         );
 
@@ -667,7 +707,10 @@ public sealed class CanonicalContractMappingAndQuarantineTests
             ["TITLE"] = JsonSerializer.SerializeToElement(42),
         };
         var first = CreateValidEnvelope(overrideFields: fields);
-        var reversed = first with { Fields = fields.Reverse().ToDictionary(p => p.Key, p => p.Value) };
+        var reversed = first with
+        {
+            Fields = fields.Reverse().ToDictionary(p => p.Key, p => p.Value),
+        };
         var contract = CreateFullContract();
         var a = _validator.ValidateDetailed(first, contract, FixedUtcNow);
         var b = _validator.ValidateDetailed(reversed, contract, FixedUtcNow);
