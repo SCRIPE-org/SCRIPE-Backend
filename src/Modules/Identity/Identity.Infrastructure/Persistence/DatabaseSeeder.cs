@@ -83,6 +83,7 @@ public partial class DatabaseSeeder : IHostedService
             return;
         }
 
+        var afterUpdate = args.Contains("--seed-after-update", StringComparer.OrdinalIgnoreCase);
         var isDevSeedRequested = IsDevSeedRequested(args);
         var targetModule = ResolveTargetModule(args);
 
@@ -90,7 +91,7 @@ public partial class DatabaseSeeder : IHostedService
         {
             using var scope = _serviceProvider.CreateScope();
 
-            ValidateTargetModule(scope.ServiceProvider, targetModule, isDevSeedRequested);
+            ValidateTargetModule(scope.ServiceProvider, targetModule, isDevSeedRequested, afterUpdate);
 
             var shouldRunIdentityCore =
                 string.IsNullOrWhiteSpace(targetModule)
@@ -98,7 +99,7 @@ public partial class DatabaseSeeder : IHostedService
 
             if (shouldRunIdentityCore)
             {
-                await RunIdentityCoreSeedingAsync(scope.ServiceProvider, cancellationToken);
+                await RunIdentityCoreSeedingAsync(scope.ServiceProvider, afterUpdate, cancellationToken);
             }
             else
             {
@@ -130,10 +131,11 @@ public partial class DatabaseSeeder : IHostedService
 
     private async Task RunIdentityCoreSeedingAsync(
         IServiceProvider scopedServices,
+        bool afterUpdate,
         CancellationToken cancellationToken
     )
     {
-        var coreContext = scopedServices.GetService<CoreDbContext>();
+        var coreContext = afterUpdate ? null : scopedServices.GetService<CoreDbContext>();
         if (coreContext is not null && coreContext.Database.IsRelational())
         {
             await MigratorDbContextFactory.EnsureSchemaAndMigrateAsync(
@@ -161,11 +163,11 @@ public partial class DatabaseSeeder : IHostedService
 
             try
             {
-                // Ensure dedicated schema exists before applying migrations
-                await migrationTarget.EnsureSchemaCreatedAsync(cancellationToken);
-
-                // Apply pending migrations — failures MUST propagate so broken schemas never silently continue
-                await migrationTarget.Database.MigrateAsync(cancellationToken);
+                if (!afterUpdate)
+                {
+                    await migrationTarget.EnsureSchemaCreatedAsync(cancellationToken);
+                    await migrationTarget.Database.MigrateAsync(cancellationToken);
+                }
 
                 // ── 1. Guardian triggers (idempotent — CREATE OR REPLACE) ──────────
                 await GuardianTriggerSeeder.EnsureAsync(

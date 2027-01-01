@@ -3,6 +3,8 @@ using AstraFlow.Assertions;
 using Core.Application.Abstractions.Seeding;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.Persistence;
+using Core.Infrastructure.RowLevelSecurity;
 using Identity.Application.Abstractions;
 using Identity.Infrastructure.Persistence;
 using Marketplace.Infrastructure.Persistence;
@@ -122,6 +124,7 @@ public sealed class SeedingArchitectureAndSafetyTests : IDisposable
             .Build();
 
         var hostEnv = CreateHostEnvironment(environmentName);
+        services.AddSingleton(new RlsDbContextRegistration("Core", typeof(CoreDbContext)));
         services.AddSingleton<IConfiguration>(config);
         services.AddSingleton(hostEnv);
         services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
@@ -385,6 +388,58 @@ public sealed class SeedingArchitectureAndSafetyTests : IDisposable
         await seeder.ExecuteAsync(["--seed", "--seed-module=CRM", "--seed-dev"]);
         executedProd.Should().Equal("CRM:100");
         executedDev.Should().Equal("CRM:85");
+    }
+
+    [Fact]
+    public async Task UpdateSeed_RegisteredContextWithoutSeeders_DoesNotExpandScope()
+    {
+        var executed = new List<string>();
+        await using var sp = BuildSeederServiceProvider(
+            "Development",
+            moduleSeeders: [new RecordingModuleSeeder("CRM", 10, executed)],
+            devSeeders: [new RecordingDevSeeder("CRM", 20, executed)]
+        );
+        var seeder = sp.GetRequiredService<DatabaseSeeder>();
+        await seeder.ExecuteAsync(["--seed", "--seed-after-update", "--seed-module=Core", "--seed-dev"]);
+        var unknown = async () =>
+            await seeder.ExecuteAsync(["--seed", "--seed-after-update", "--seed-module=Typo"]);
+        await unknown.Should().ThrowAsync<InvalidOperationException>();
+        executed.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task UpdateSeed_UatRequiresExplicitDevSelection()
+    {
+        var executed = new List<string>();
+        await using var sp = BuildSeederServiceProvider(
+            "UAT",
+            configValues: new Dictionary<string, string?> { ["SeedDatabase:SeedDevData"] = "true" },
+            moduleSeeders: [new RecordingModuleSeeder("CRM", 10, executed)],
+            devSeeders: [new RecordingDevSeeder("CRM", 20, executed)]
+        );
+        var seeder = sp.GetRequiredService<DatabaseSeeder>();
+        await seeder.ExecuteAsync(["--seed", "--seed-after-update", "--seed-module=CRM"]);
+        executed.Should().Equal("CRM:10");
+        executed.Clear();
+        await seeder.ExecuteAsync(["--seed", "--seed-after-update", "--seed-module=CRM", "--seed-dev"]);
+        executed.Should().Equal("CRM:10", "CRM:20");
+    }
+
+    [Fact]
+    public async Task UpdateSeed_ProductionRunsOnlySelectedSystemSeeder()
+    {
+        var executed = new List<string>();
+        await using var sp = BuildSeederServiceProvider(
+            "Production",
+            moduleSeeders: [new RecordingModuleSeeder("CRM", 10, executed)],
+            devSeeders: [new RecordingDevSeeder("CRM", 20, executed)]
+        );
+        var seeder = sp.GetRequiredService<DatabaseSeeder>();
+        await seeder.ExecuteAsync(["--seed", "--seed-after-update", "--seed-module=CRM"]);
+        var forbidden = async () =>
+            await seeder.ExecuteAsync(["--seed", "--seed-after-update", "--seed-module=CRM", "--seed-dev"]);
+        await forbidden.Should().ThrowAsync<InvalidOperationException>();
+        executed.Should().Equal("CRM:10");
     }
 
     [Fact]
