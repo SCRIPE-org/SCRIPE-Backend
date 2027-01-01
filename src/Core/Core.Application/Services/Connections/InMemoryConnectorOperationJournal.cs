@@ -31,10 +31,13 @@ public sealed class InMemoryConnectorOperationJournal : IConnectorOperationJourn
         "scr_pat_",
     ];
 
-    private readonly ConcurrentDictionary<(Guid TenantId, string OperationKey), ConnectorOperationRecord> _records =
-        new();
+    private readonly ConcurrentDictionary<
+        (Guid TenantId, string OperationKey),
+        ConnectorOperationRecord
+    > _records = new();
 
-    private readonly ConcurrentDictionary<(Guid Tenant, string Key), OperationLease> _active = new();
+    private readonly ConcurrentDictionary<(Guid Tenant, string Key), OperationLease> _active =
+        new();
 
     private sealed class OperationLease(
         InMemoryConnectorOperationJournal owner,
@@ -116,7 +119,7 @@ public sealed class InMemoryConnectorOperationJournal : IConnectorOperationJourn
             || !string.Equals(
                 stored.ExternalAccountId,
                 sanitizedIntent.ExternalAccountId,
-                StringComparison.OrdinalIgnoreCase
+                StringComparison.Ordinal
             )
             || !string.Equals(
                 stored.ProviderKey,

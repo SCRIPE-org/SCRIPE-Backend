@@ -24,9 +24,7 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
         "token",
         "password",
         "authorization",
-        "api_key",
         "apikey",
-        "private_key",
         "privatekey",
         "signature",
         "cookie",
@@ -48,11 +46,7 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
         "github_pat_",
     ];
 
-    private static readonly string[] SecretValuePrefixes =
-    [
-        "enc:",
-        "bearer ",
-    ];
+    private static readonly string[] SecretValuePrefixes = ["enc:", "bearer "];
 
     private readonly ILogger<ConnectorEgressPolicy> _logger;
     private readonly Func<string, CancellationToken, Task<IPAddress[]>> _dnsResolver;
@@ -285,7 +279,6 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
 
             if (!string.IsNullOrWhiteSpace(expectedExternalAccountId))
             {
-                var expected = expectedExternalAccountId.Trim();
                 if (!string.IsNullOrWhiteSpace(accountIdPropertyName))
                 {
                     var lookup = ReadAccountClaimProperty(
@@ -311,7 +304,7 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
                         );
                     }
 
-                    if (!string.Equals(actual.Trim(), expected, StringComparison.OrdinalIgnoreCase))
+                    if (!string.Equals(actual, expectedExternalAccountId, StringComparison.Ordinal))
                     {
                         return new ConnectorResponseValidationResult(
                             false,
@@ -329,6 +322,7 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
                         "merchantId",
                         "account",
                     ];
+                    var foundAccount = false;
                     foreach (var candidateName in candidateNames)
                     {
                         var lookup = ReadAccountClaimProperty(
@@ -354,13 +348,15 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
                             );
                         }
 
+                        if (string.IsNullOrWhiteSpace(actual))
+                            continue;
+
+                        foundAccount = true;
                         if (
-                            lookup == ClaimLookupStatus.FoundString
-                            && !string.IsNullOrWhiteSpace(actual)
-                            && !string.Equals(
-                                actual.Trim(),
-                                expected,
-                                StringComparison.OrdinalIgnoreCase
+                            !string.Equals(
+                                actual,
+                                expectedExternalAccountId,
+                                StringComparison.Ordinal
                             )
                         )
                         {
@@ -370,6 +366,15 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
                                 byteCount
                             );
                         }
+                    }
+
+                    if (!foundAccount)
+                    {
+                        return new ConnectorResponseValidationResult(
+                            false,
+                            "Connector.ResponseAccountClaimMissing",
+                            byteCount
+                        );
                     }
                 }
             }
@@ -507,10 +512,13 @@ public sealed partial class ConnectorEgressPolicy : IConnectorEgressPolicy
         return address.IsIPv6LinkLocal || address.Equals(IPAddress.IPv6Any);
     }
 
-    private static bool IsSensitiveKey(string key) =>
-        SensitiveKeyFragments.Any(fragment =>
-            key.Contains(fragment, StringComparison.OrdinalIgnoreCase)
+    private static bool IsSensitiveKey(string key)
+    {
+        var normalized = new string(key.Where(char.IsLetterOrDigit).ToArray());
+        return SensitiveKeyFragments.Any(fragment =>
+            normalized.Contains(fragment, StringComparison.OrdinalIgnoreCase)
         );
+    }
 
     private static bool IsSecretShapedValue(string? value)
     {

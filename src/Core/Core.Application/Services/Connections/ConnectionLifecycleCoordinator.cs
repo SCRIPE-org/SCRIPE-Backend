@@ -276,12 +276,11 @@ public sealed class ConnectionLifecycleCoordinator : IConnectionLifecycleCoordin
             );
         }
 
-        var normalizedAccount = authenticatedExternalAccountId.Trim();
         if (
             !string.Equals(
                 current.ExternalAccountId,
-                normalizedAccount,
-                StringComparison.OrdinalIgnoreCase
+                authenticatedExternalAccountId,
+                StringComparison.Ordinal
             )
         )
         {
