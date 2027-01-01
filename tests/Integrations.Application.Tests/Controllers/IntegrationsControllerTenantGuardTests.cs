@@ -69,6 +69,27 @@ public sealed class IntegrationsControllerTenantGuardTests
     }
 
     [Fact]
+    public async Task UnavailableTenantQuotaReturnsServiceUnavailableWithoutKeyMaterial()
+    {
+        _currentUser.TenantId.Returns(Guid.NewGuid());
+        _mediator
+            .Send(Arg.Any<CreateApiKeyCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Failure<CreateApiKeyResult>(
+                    Error.ServiceUnavailable("ApiKey.QuotaUnavailable", "Quota unavailable.")
+                )
+            );
+
+        var request = new CreateApiKeyRequest("Test", "apikeys.view", 30);
+        var result = await _controller.CreateApiKey(request);
+
+        var response = result.Should().BeAssignableToAndWhich<ObjectResult>().Which;
+        response.StatusCode.Should().Be(StatusCodes.Status503ServiceUnavailable);
+        var body = response.Value.Should().BeAssignableToAndWhich<ErrorResponse>().Which;
+        body.ErrorCode.Should().Be("ApiKey.QuotaUnavailable");
+    }
+
+    [Fact]
     public async Task CreateApiKey_WithTenantContext_PassesResolvedTenantId_ToTheMediator()
     {
         // Sanity check that the guard only rejects the no-tenant case -- a real tenant still

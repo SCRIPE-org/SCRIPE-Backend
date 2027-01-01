@@ -164,7 +164,7 @@ public sealed class WebhookSecurityAndFeatureTests
         repo.GetHealthSummaryAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new WebhookHealthSummary(0, 0, 0, 100d, 0, 0, 0, 0, 0, 0d));
 
-        var uow = Substitute.For<IUnitOfWork>();
+        var uow = Substitute.For<IWebhookUnitOfWork>();
         var logger = Substitute.For<ILogger<BulkToggleWebhooksCommandHandler>>();
         var drilledInUser = FakeCurrentUser
             .SystemProtectedUser()

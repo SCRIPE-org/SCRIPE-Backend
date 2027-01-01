@@ -2,6 +2,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Integrations.Application.DTOs;
+using Integrations.Application.Services;
 using Integrations.Domain.Interfaces;
 
 namespace Integrations.Application.Queries;
@@ -14,7 +15,9 @@ public record GetApiKeyByIdQuery(string KeyId, Guid TenantId)
         IRequireFeature
 {
     /// <inheritdoc />
-    public string RequiredFeatureName => "Integrations.Enabled";
+    public string RequiredFeatureName => "Integrations.ApiKeys.Enabled";
+    public IReadOnlyList<string> RequiredFeatureNames =>
+        ["Integrations.Enabled", "Integrations.ApiKeys.Enabled"];
 }
 
 /// <summary>
@@ -25,14 +28,20 @@ public sealed class GetApiKeyByIdQueryHandler
 {
     private readonly IApiKeyReadRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IUserReader? _userReader;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetApiKeyByIdQueryHandler(
         IApiKeyReadRepository repository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IUserReader? userReader = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
+        _userReader = userReader;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<ApiKeyDetailResponse>> Handle(
@@ -61,6 +70,19 @@ public sealed class GetApiKeyByIdQueryHandler
             ))
             .ToList();
 
+        var restrictedFields = await ApiKeyReadSecurityHelper.GetRestrictedFieldsUnionAsync(
+            _restrictedFieldsResolver,
+            ct
+        );
+        var owner = await ApiKeyReadSecurityHelper.ResolvePrincipalAsync(
+            request.TenantId,
+            key.OwnerUserId,
+            _userReader,
+            _idEncryption,
+            restrictedFields,
+            ct
+        );
+
         return Result<ApiKeyDetailResponse>.Success(
             new ApiKeyDetailResponse(
                 _idEncryption.Encrypt(key.Id),
@@ -83,7 +105,18 @@ public sealed class GetApiKeyByIdQueryHandler
                 key.LastUsedAt,
                 key.LastUsedFromIp,
                 key.IpWhitelist,
-                scopeChanges
+                scopeChanges,
+                Environment: key.Environment,
+                UseCase: key.UseCase,
+                IconKey: key.IconKey,
+                IconColor: key.IconColor,
+                AllowedOrigins: key.AllowedOrigins,
+                OwnerUserId: owner?.UserId,
+                OwnerName: owner?.DisplayName,
+                OwnerEmail: owner?.Email,
+                OwnerInitials: owner?.Initials,
+                NotifyOnExpiry: key.NotifyOnExpiry,
+                NotifyOnUnusualActivity: key.NotifyOnUnusualActivity
             )
         );
     }

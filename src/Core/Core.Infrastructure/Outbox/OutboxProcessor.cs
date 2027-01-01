@@ -28,11 +28,14 @@ public class OutboxProcessorJob : IAutoRegisteredJob
     private readonly OutboxContextRegistry _registry;
     private readonly IDistributedLock _distributedLock;
     private readonly ILogger<OutboxProcessorJob> _logger;
+    private readonly IOutboxEventTypeAllowlist _eventTypeAllowlist;
+    private readonly OutboxRetryScheduleTracker? _retryTracker;
+    private readonly IDateTimeProvider _clock;
     private const int BatchSize = 50;
     private const int MaxRetries = 5;
     private const int MaxSafeExceptionTypeLength = 128;
     private static readonly TimeSpan DispatchLockLease = TimeSpan.FromMinutes(10);
-    private const string DispatchLockKey = "job:outbox-processor:dispatch-lock";
+    private const string DispatchLockKeyPrefix = "job:outbox-processor:dispatch-lock:";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -46,35 +49,23 @@ public class OutboxProcessorJob : IAutoRegisteredJob
         IServiceScopeFactory scopeFactory,
         OutboxContextRegistry registry,
         IDistributedLock distributedLock,
-        ILogger<OutboxProcessorJob> logger
+        ILogger<OutboxProcessorJob> logger,
+        IOutboxEventTypeAllowlist? eventTypeAllowlist = null,
+        OutboxRetryScheduleTracker? retryTracker = null,
+        IDateTimeProvider? clock = null
     )
     {
         _scopeFactory = scopeFactory;
         _registry = registry;
         _distributedLock = distributedLock;
         _logger = logger;
+        _eventTypeAllowlist = eventTypeAllowlist ?? new OutboxEventTypeAllowlist();
+        _retryTracker = retryTracker;
+        _clock = clock ?? new DateTimeProvider();
     }
 
     public async Task ExecuteAsync(CancellationToken cancellationToken = default)
     {
-        // The Native scheduler takes a job-level lock, but Hangfire and Quartz can invoke
-        // IAutoRegisteredJob directly. Keep the outbox's dispatch lease at the processor boundary
-        // so every configured scheduler shares the same exclusion key. The lock has no renewal or
-        // fencing token, so a run that outlives its lease is not protected from a stale-owner overlap.
-        await using var dispatchLock = await _distributedLock.TryAcquireAsync(
-            DispatchLockKey,
-            DispatchLockLease,
-            cancellationToken
-        );
-        if (dispatchLock is null)
-        {
-            _logger.LogInformation(
-                "[{JobId}] Another worker owns the outbox dispatch lock; skipping this run.",
-                JobId
-            );
-            return;
-        }
-
         foreach (var contextType in _registry.ContextTypes)
         {
             try
@@ -99,6 +90,25 @@ public class OutboxProcessorJob : IAutoRegisteredJob
 
     private async Task ProcessContextAsync(Type contextType, CancellationToken cancellationToken)
     {
+        // Per-context lease isolates independent module outboxes while serializing concurrent
+        // runs on the same context before opening a scope or querying the database.
+        var contextLockKey = $"{DispatchLockKeyPrefix}{contextType.Name}";
+        await using var dispatchLock = await _distributedLock.TryAcquireAsync(
+            contextLockKey,
+            DispatchLockLease,
+            cancellationToken
+        );
+        if (dispatchLock is null)
+        {
+            _logger.LogInformation(
+                "[{JobId}] Another worker owns outbox dispatch lock {LockKey}; skipping {ContextType}.",
+                JobId,
+                contextLockKey,
+                contextType.Name
+            );
+            return;
+        }
+
         using var _ = RlsElevationScope.BeginAmbient(
             RlsElevationReason.BackgroundJob,
             $"OutboxProcessorJob:{contextType.Name}"
@@ -122,19 +132,32 @@ public class OutboxProcessorJob : IAutoRegisteredJob
             contextType.Name
         );
 
+        var processedCount = 0;
+        var failedCount = 0;
+        var deferredCount = 0;
+
         foreach (var message in messages)
         {
+            var utcNow = _clock.UtcNow;
+            if (_retryTracker is not null && !_retryTracker.IsDue(message.Id, utcNow))
+            {
+                deferredCount++;
+                continue;
+            }
+
             try
             {
-                var eventType = Type.GetType(message.Type);
-                if (eventType is null)
+                if (!_eventTypeAllowlist.TryResolveAllowedType(message.Type, out var eventType))
                 {
                     _logger.LogError(
-                        "Cannot resolve the event type for outbox message {MessageId}. Marking as dead-letter.",
+                        "Cannot resolve or allow event type for outbox message {MessageId}. Marking as dead-letter.",
                         message.Id
                     );
-                    message.Error = "UnresolvableEventType";
+                    message.Error = "DisallowedOrUnknownEventType";
                     message.RetryCount = MaxRetries; // Dead-letter
+                    _retryTracker?.Clear(message.Id);
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                    failedCount++;
                     continue;
                 }
 
@@ -147,6 +170,9 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                     );
                     message.Error = "NullOutboxPayload";
                     message.RetryCount = MaxRetries;
+                    _retryTracker?.Clear(message.Id);
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                    failedCount++;
                     continue;
                 }
 
@@ -159,7 +185,7 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                 {
                     // A failed consumer may leave tracked changes in its DbContext. Give each
                     // delivery a fresh scope so those changes cannot be flushed by a later event
-                    // or by the source outbox context's final SaveChanges call.
+                    // or by the source outbox context's SaveChanges call.
                     using var consumerScope = _scopeFactory.CreateScope();
                     using var consumerElevation = consumerScope
                         .ServiceProvider.GetService<IRlsElevationScope>()
@@ -179,13 +205,16 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                     await task;
                 }
 
-                message.ProcessedOn = DateTime.UtcNow;
+                message.ProcessedOn = _clock.UtcNow;
                 message.Error = null;
+                _retryTracker?.Clear(message.Id);
+                await dbContext.SaveChangesAsync(cancellationToken);
+                processedCount++;
 
                 _logger.LogDebug(
                     "Processed outbox message {MessageId} ({EventType})",
                     message.Id,
-                    message.Type
+                    eventType.Name
                 );
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -200,6 +229,7 @@ public class OutboxProcessorJob : IAutoRegisteredJob
 
                 if (message.RetryCount >= MaxRetries)
                 {
+                    _retryTracker?.Clear(message.Id);
                     _logger.LogError(
                         "Outbox message {MessageId} failed with {ExceptionType}; exceeded max retries ({MaxRetries}). Dead-lettered.",
                         message.Id,
@@ -209,6 +239,7 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                 }
                 else
                 {
+                    _retryTracker?.RecordFailure(message.Id, message.RetryCount, _clock.UtcNow);
                     _logger.LogWarning(
                         "Outbox message {MessageId} failed with {ExceptionType} (attempt {Attempt}/{MaxRetries}). Will retry.",
                         message.Id,
@@ -217,25 +248,29 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                         MaxRetries
                     );
                 }
+
+                await dbContext.SaveChangesAsync(cancellationToken);
+                failedCount++;
             }
         }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
-
-        var processed = messages.Count(m => m.ProcessedOn != null);
-        var failed = messages.Count(m => m.ProcessedOn == null);
         _logger.LogInformation(
-            "[{JobId}] Outbox batch complete ({Context}): {Processed} published, {Failed} failed/retrying",
+            "[{JobId}] Outbox batch complete ({Context}): {Processed} published, {Failed} failed/retrying, {Deferred} deferred by backoff",
             JobId,
             contextType.Name,
-            processed,
-            failed
+            processedCount,
+            failedCount,
+            deferredCount
         );
     }
 
     private static string GetSafeExceptionType(Exception exception)
     {
-        var exceptionType = exception.GetType().Name;
+        var unwrapped =
+            exception is System.Reflection.TargetInvocationException tie && tie.InnerException is not null
+                ? tie.InnerException
+                : exception;
+        var exceptionType = unwrapped.GetType().Name;
         return exceptionType.Length <= MaxSafeExceptionTypeLength
             ? exceptionType
             : exceptionType[..MaxSafeExceptionTypeLength];

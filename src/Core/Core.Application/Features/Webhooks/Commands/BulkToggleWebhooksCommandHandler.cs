@@ -21,13 +21,13 @@ public sealed class BulkToggleWebhooksCommandHandler
     : IRequestHandler<BulkToggleWebhooksCommand, Result>
 {
     private readonly IWebhookRepository _repo;
-    private readonly IUnitOfWork _uow;
+    private readonly IWebhookUnitOfWork _uow;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<BulkToggleWebhooksCommandHandler> _logger;
 
     public BulkToggleWebhooksCommandHandler(
         IWebhookRepository repo,
-        IUnitOfWork uow,
+        IWebhookUnitOfWork uow,
         ICurrentUser currentUser,
         ILogger<BulkToggleWebhooksCommandHandler> logger
     )

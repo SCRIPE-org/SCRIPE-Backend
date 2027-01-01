@@ -11,5 +11,16 @@ public sealed record ApiKeyResponse(
     DateTime? ExpiresAt,
     DateTime? RevokedAt,
     bool IsActive,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    string? Description = null,
+    DateTime? LastUsedAt = null,
+    Integrations.Domain.Entities.ApiKeyEnvironment Environment =
+        Integrations.Domain.Entities.ApiKeyEnvironment.Production,
+    string? UseCase = null,
+    string? IconKey = null,
+    string? IconColor = null,
+    string? OwnerUserId = null,
+    string? OwnerName = null,
+    string? OwnerEmail = null,
+    string? OwnerInitials = null
 );

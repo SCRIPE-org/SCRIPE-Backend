@@ -15,7 +15,9 @@ namespace Identity.Application.Tests.Account;
 public sealed class AccountPlanCapabilityTests
 {
     private readonly SovereignAccountTestContext _ctx = new();
-    private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker, ITenantCredentialLimitSource>();
+    private readonly IActiveApiKeyCountReader _keys = Substitute.For<IActiveApiKeyCountReader>();
+    private readonly IActivePersonalTokenCountReader _tokens = Substitute.For<IActivePersonalTokenCountReader>();
     private readonly IQuotaCounterService _quotaCounter = Substitute.For<IQuotaCounterService>();
 
     [Fact]
@@ -172,10 +174,15 @@ public sealed class AccountPlanCapabilityTests
             .GetLimitAsync(tenantId, "Academy.MaxTrainingGroups", Arg.Any<CancellationToken>())
             .Returns(20);
 
+        ((ITenantCredentialLimitSource)_featureChecker)
+            .GetCredentialLimitAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(5);
+        _keys.CountActiveAsync(tenantId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(1);
+        _tokens.CountActiveAsync(tenantId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(2);
         var enabledPlan = await handler.Handle(new GetAccountPlanQuery(), CancellationToken.None);
         Assert.True(enabledPlan.IsSuccess);
         Assert.Contains(enabledPlan.Value.Quotas, q =>
-            q.QuotaCode == "Integrations.ApiKeys.MaxPerTenant" && q.Limit == 5
+            q.QuotaCode == "Integrations.ApiKeys.MaxPerTenant" && q.Limit == 5 && q.CurrentUsage == 3
         );
         Assert.Contains(enabledPlan.Value.Quotas, q =>
             q.QuotaCode == "Venue.MaxFacilities" && q.Limit == 3
@@ -405,6 +412,7 @@ public sealed class AccountPlanCapabilityTests
             _ctx.Mapper,
             _ctx.Localizer,
             featureChecker: _featureChecker,
-            quotaCounterService: _quotaCounter
+            quotaCounterService: _quotaCounter,
+            credentialUsage: new TenantCredentialUsage(_ctx.CurrentUser, _keys, _tokens)
         );
 }
