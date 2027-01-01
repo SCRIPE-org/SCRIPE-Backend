@@ -323,6 +323,18 @@ public static class ApplicationServiceExtensions
         // ── Webhook UnitOfWork Fallback (fail-closed until Integrations overrides) ──
         services.TryAddScoped<IWebhookUnitOfWork, FailClosedWebhookUnitOfWork>();
 
+        // ── Connection Lifecycle, Egress & Resilient Recovery (CN-C02) ───────
+        services.TryAddSingleton<IOperationConnectionPinStore, InMemoryOperationConnectionPinStore>();
+        services.TryAddSingleton<IConnectionQuarantineStore, InMemoryConnectionQuarantineStore>();
+        services.TryAddScoped<IConnectionBindingCatalog, FailClosedConnectionBindingCatalog>();
+        services.TryAddScoped<IDeterministicConnectionResolver, DeterministicConnectionResolver>();
+        services.TryAddSingleton<IConnectionLifecycleCoordinator, ConnectionLifecycleCoordinator>();
+        services.TryAddSingleton<IConnectorEgressPolicy, ConnectorEgressPolicy>();
+        services.TryAddSingleton<IConnectorOperationJournal, InMemoryConnectorOperationJournal>();
+        services.TryAddSingleton<IConnectorCircuitBreakerRegistry, InMemoryConnectorCircuitBreakerRegistry>();
+        services.TryAddSingleton<IConnectorDelayProvider, SystemConnectorDelayProvider>();
+        services.TryAddScoped<IConnectorResilientExecutor, ConnectorResilientExecutor>();
+
         // ── Memory Cache & Static Nav / Permission Catalogs ────────────────────
         services.AddMemoryCache();
         services.AddSingleton<
