@@ -156,6 +156,43 @@ public sealed class WebhookSecurityAndFeatureTests
     }
 
     [Fact]
+    public async Task PlatformCannotAccessTenantDetailsOrMutateMixedBulkResults()
+    {
+        var platform = FakeCurrentUser.SystemProtectedUser().WithId(CallerId);
+        var owned = new WebhookSubscription { Id = Guid.NewGuid(), TenantId = null, IsActive = true };
+        var foreign = new WebhookSubscription { Id = Guid.NewGuid(), TenantId = TenantA, IsActive = true };
+        var repo = Substitute.For<IWebhookRepository>();
+        repo.GetByIdAsync(foreign.Id, Arg.Any<CancellationToken>()).Returns(foreign);
+        repo.GetAllByTenantAsync(null, Arg.Any<CancellationToken>()).Returns(new List<WebhookSubscription> { owned, foreign });
+        var ids = Substitute.For<IIdEncryptionService>();
+        ids.TryDecrypt("foreign").Returns(foreign.Id);
+        var localizer = Substitute.For<ILocalizer>();
+        localizer[Arg.Any<string>()].Returns(ci => ci.ArgAt<string>(0));
+        var detail = new GetWebhookSubscriptionByIdQueryHandler(repo, ids, platform, localizer);
+        var result = await detail.Handle(new GetWebhookSubscriptionByIdQuery("foreign"), default);
+        Assert.True(result.IsFailure);
+        Assert.Contains("NotFound", result.Error.Code, StringComparison.Ordinal);
+
+        var uow = Substitute.For<IWebhookUnitOfWork>();
+        var handler = new BulkToggleWebhooksCommandHandler(
+            repo, uow, platform, Substitute.For<ILogger<BulkToggleWebhooksCommandHandler>>()
+        );
+        var bulk = await handler.Handle(new BulkToggleWebhooksCommand(false), default);
+        Assert.True(bulk.IsFailure);
+        Assert.True(owned.IsActive);
+        Assert.True(foreign.IsActive);
+        await repo.DidNotReceive().UpdateAsync(Arg.Any<WebhookSubscription>(), Arg.Any<CancellationToken>());
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+
+        repo.GetAllByTenantAsync(null, Arg.Any<CancellationToken>()).Returns(new List<WebhookSubscription> { owned });
+        var allowed = await handler.Handle(new BulkToggleWebhooksCommand(false), default);
+        Assert.True(allowed.IsSuccess);
+        Assert.False(owned.IsActive);
+        Assert.True(foreign.IsActive);
+        await repo.Received(1).UpdateAsync(owned, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task BulkToggleAndHealth_WhenDrilledInProtectedUser_ScopeToContextTenantInsteadOfNull()
     {
         var repo = Substitute.For<IWebhookRepository>();

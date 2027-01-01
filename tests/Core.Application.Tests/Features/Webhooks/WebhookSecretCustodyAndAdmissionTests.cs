@@ -542,6 +542,23 @@ public sealed class WebhookSecretCustodyAndAdmissionTests
             registry
         );
 
+        // Management authority follows the selected owner even for protected users.
+        var outsideContext = await platformUpdateHandler.Handle(
+            new UpdateWebhookSubscriptionCommand(
+                "enc_sub",
+                Url: null,
+                Description: null,
+                Events: ["user.created"],
+                Scope: "tenant_only",
+                MaxRetries: null,
+                MaxConsecutiveFailures: null
+            ),
+            CancellationToken.None
+        );
+        outsideContext.IsFailure.Should().BeTrue();
+        outsideContext.Error.Code.Should().Be("Webhook.NotFound");
+        platformCaller.WithPermissions(FakeCurrentUser.DrillDownPermission).WithTenantContext(TenantA);
+
         var escalateScope = await platformUpdateHandler.Handle(
             new UpdateWebhookSubscriptionCommand(
                 "enc_sub",
@@ -594,6 +611,7 @@ public sealed class WebhookSecretCustodyAndAdmissionTests
         tenantSub.Scope.Should().Be(WebhookScope.TenantWithChildren);
         tenantSub.Events.Should().ContainSingle().Which.Should().Be("user.created");
 
+        platformCaller.WithTenantContext(null);
         // Platform protected user on platform_only CAN subscribe to '*'.
         var platformCreate = new CreateWebhookSubscriptionCommandHandler(
             repo,

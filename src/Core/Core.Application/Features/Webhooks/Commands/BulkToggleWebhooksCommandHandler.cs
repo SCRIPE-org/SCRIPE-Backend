@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -54,13 +54,9 @@ public sealed class BulkToggleWebhooksCommandHandler
                 )
             );
 
-        // Scope: Un-drilled System Protected User toggles all, drilled/tenant user toggles only their tenant
-        Guid? scopeTenantId =
-            _currentUser.IsSystemProtectedUser && !resolvedTenantId.HasValue
-                ? null
-                : resolvedTenantId;
-
-        var subscriptions = await _repo.GetAllByTenantAsync(scopeTenantId, cancellationToken);
+        var subscriptions = await _repo.GetAllByTenantAsync(resolvedTenantId, cancellationToken);
+        if (subscriptions.Any(sub => !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub)))
+            return Result.Failure(Error.Forbidden("Webhook.Unauthorized", "Invalid webhook management context."));
 
         foreach (var sub in subscriptions)
         {
@@ -79,7 +75,7 @@ public sealed class BulkToggleWebhooksCommandHandler
             "Bulk toggled {Count} webhooks to {Status} (scope: {Scope})",
             subscriptions.Count,
             request.IsActive ? "Active" : "Inactive",
-            scopeTenantId?.ToString() ?? "system"
+            resolvedTenantId?.ToString() ?? "platform"
         );
 
         return Result.Success();

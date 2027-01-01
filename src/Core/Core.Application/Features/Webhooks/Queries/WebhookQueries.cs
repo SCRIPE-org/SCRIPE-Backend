@@ -84,7 +84,7 @@ public sealed record GetWebhookDeadLettersQuery(
 }
 
 /// <summary>
-/// Get system-wide webhook health summary.
+/// Get webhook health for the selected platform or tenant context.
 /// </summary>
 public sealed record GetWebhookHealthSummaryQuery()
     : IQuery<Result<WebhookHealthSummaryResponse>>,
