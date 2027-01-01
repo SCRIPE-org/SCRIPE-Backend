@@ -91,6 +91,16 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
             );
         }
 
+        if (!Enum.IsDefined(safety))
+        {
+            return new ConnectorResilientExecutionResult(
+                ConnectorOperationOutcome.UnauthorizedBinding,
+                null,
+                0,
+                DiagnosticCode: "Connector.InvalidOperationSafety"
+            );
+        }
+
         var identityMismatchCode = ValidateContextMatchesSnapshot(context, connectionSnapshot);
         if (identityMismatchCode is not null)
         {
@@ -122,6 +132,17 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
         var normalizedIdempKey = string.IsNullOrWhiteSpace(idempotencyKey)
             ? null
             : idempotencyKey.Trim();
+
+        using var lease = _journal.TryAcquireOperation(context.TenantId, normalizedOpKey);
+        if (lease is null)
+        {
+            return new ConnectorResilientExecutionResult(
+                ConnectorOperationOutcome.UnknownOutcome,
+                null,
+                0,
+                DiagnosticCode: "Connector.OperationInProgress"
+            );
+        }
 
         // Persist pinned intent BEFORE calling the provider or acquiring credentials.
         var intent = new ConnectorOperationRecord(
@@ -504,6 +525,16 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
         }
 
         var normalizedOpKey = operationKey.Trim();
+        using var lease = _journal.TryAcquireOperation(tenantId, normalizedOpKey);
+        if (lease is null)
+        {
+            return new ConnectorReconciliationResult(
+                ConnectorReconciliationStatus.StillUnknown,
+                null,
+                "Connector.OperationInProgress"
+            );
+        }
+
         var record = await _journal.GetAsync(tenantId, normalizedOpKey, ct).ConfigureAwait(false);
         if (record is null)
         {
