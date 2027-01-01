@@ -198,9 +198,9 @@ public sealed partial class DeterministicConnectionResolver
         if (
             !string.IsNullOrWhiteSpace(request.ExplicitExternalAccountId)
             && !string.Equals(
-                request.ExplicitExternalAccountId.Trim(),
+                request.ExplicitExternalAccountId,
                 pin.ExternalAccountId,
-                StringComparison.OrdinalIgnoreCase
+                StringComparison.Ordinal
             )
         )
         {
@@ -312,7 +312,7 @@ public sealed partial class DeterministicConnectionResolver
             !string.Equals(
                 candidate.ExternalAccountId,
                 pin.ExternalAccountId,
-                StringComparison.OrdinalIgnoreCase
+                StringComparison.Ordinal
             )
         )
         {
@@ -690,8 +690,8 @@ public sealed partial class DeterministicConnectionResolver
                 !string.IsNullOrWhiteSpace(request.ExplicitExternalAccountId)
                 && !string.Equals(
                     selected.ExternalAccountId,
-                    request.ExplicitExternalAccountId.Trim(),
-                    StringComparison.OrdinalIgnoreCase
+                    request.ExplicitExternalAccountId,
+                    StringComparison.Ordinal
                 )
             )
             {
@@ -715,10 +715,10 @@ public sealed partial class DeterministicConnectionResolver
         }
         else if (!string.IsNullOrWhiteSpace(request.ExplicitExternalAccountId))
         {
-            var requestedAccount = request.ExplicitExternalAccountId.Trim();
+            var requestedAccount = request.ExplicitExternalAccountId;
             var matches = searchPool
                 .Where(c =>
-                    string.Equals(c.ExternalAccountId, requestedAccount, StringComparison.OrdinalIgnoreCase)
+                    string.Equals(c.ExternalAccountId, requestedAccount, StringComparison.Ordinal)
                 )
                 .ToList();
 
@@ -729,7 +729,7 @@ public sealed partial class DeterministicConnectionResolver
                         string.Equals(
                             c.ExternalAccountId,
                             requestedAccount,
-                            StringComparison.OrdinalIgnoreCase
+                            StringComparison.Ordinal
                         )
                     )
                     .ToList();
@@ -817,16 +817,19 @@ public sealed partial class DeterministicConnectionResolver
         CancellationToken ct
     )
     {
-        var anyActiveUsable = tenantCandidates.Any(c => c.IsActive && c.AllowsUse);
-        var anyVerified = tenantCandidates.Any(c => c.IsActive && c.AllowsUse && c.IsVerified);
-        var anyPurposeAllowed = tenantCandidates.Any(c => IsPurposeAllowed(c, purpose));
-
+        var matching = tenantCandidates.Where(c => IsPurposeAllowed(c, purpose)).ToList();
         var (status, code) =
-            anyVerified && !anyPurposeAllowed
+            matching.Count == 0
                 ? (ConnectionBindingResolutionStatus.PurposeDenied, "Connector.TenantPurposeDenied")
-                : anyActiveUsable && !anyVerified
-                    ? (ConnectionBindingResolutionStatus.Unavailable, "Connector.TenantBindingUnverified")
-                    : (ConnectionBindingResolutionStatus.Revoked, "Connector.TenantBindingsRevokedOrInactive");
+            : matching.Any(c => c.IsActive && c.AllowsUse)
+                ? (
+                    ConnectionBindingResolutionStatus.Unavailable,
+                    "Connector.TenantBindingUnverified"
+                )
+            : (
+                ConnectionBindingResolutionStatus.Revoked,
+                "Connector.TenantBindingsRevokedOrInactive"
+            );
 
         ConnectionQuarantineEntry? entry = null;
         if (request.AllowPlatformManagedFallback)
@@ -875,7 +878,7 @@ public sealed partial class DeterministicConnectionResolver
                 || !string.Equals(
                     pin.ExternalAccountId,
                     candidate.ExternalAccountId,
-                    StringComparison.OrdinalIgnoreCase
+                    StringComparison.Ordinal
                 )
             )
             {

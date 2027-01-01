@@ -10,6 +10,69 @@ public sealed class DeterministicConnectionResolutionTests
     private static readonly Guid TenantB = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid ActorId = Guid.Parse("33333333-3333-3333-3333-333333333333");
 
+    [Theory]
+    [InlineData("acct_a")]
+    [InlineData(" acct_A ")]
+    public async Task AccountSelection_PreservesOpaqueIdentity(string requested)
+    {
+        var id = Guid.NewGuid();
+        var sut = CreateSut(
+            new InMemoryTestCatalog(
+                tenantBindings:
+                [
+                    Candidate(id, TenantA, "stripe", "acct_A", purposes: ["payments.charge"]),
+                ]
+            )
+        );
+        var request = new ConnectionResolutionRequest(
+            TenantA,
+            "stripe",
+            "payments.charge",
+            ActorId,
+            ExplicitExternalAccountId: requested
+        );
+
+        var byAccount = await sut.ResolveAsync(request);
+        var byId = await sut.ResolveAsync(request with { ExplicitConnectionId = id });
+
+        Assert.Equal(ConnectionBindingResolutionStatus.NotFound, byAccount.Status);
+        Assert.Equal(ConnectionBindingResolutionStatus.AccountMismatch, byId.Status);
+    }
+
+    [Fact]
+    public async Task UnverifiedPaymentBinding_IsNotMaskedByVerifiedWebhookBinding()
+    {
+        var sut = CreateSut(
+            new InMemoryTestCatalog(
+                tenantBindings:
+                [
+                    Candidate(
+                        Guid.NewGuid(),
+                        TenantA,
+                        "stripe",
+                        "acct_A",
+                        isVerified: false,
+                        purposes: ["payments.charge"]
+                    ),
+                    Candidate(
+                        Guid.NewGuid(),
+                        TenantA,
+                        "stripe",
+                        "acct_B",
+                        purposes: ["webhooks.deliver"]
+                    ),
+                ]
+            )
+        );
+
+        var result = await sut.ResolveAsync(
+            new ConnectionResolutionRequest(TenantA, "stripe", "payments.charge", ActorId)
+        );
+
+        Assert.Equal(ConnectionBindingResolutionStatus.Unavailable, result.Status);
+        Assert.Equal("Connector.TenantBindingUnverified", result.DiagnosticCode);
+    }
+
     [Fact]
     public async Task ResolveAsyncExplicitSelectionTakesPrecedenceOverDefaultAndPlatformBindings()
     {
@@ -350,7 +413,11 @@ public sealed class DeterministicConnectionResolutionTests
         Assert.True(initial.IsResolved);
 
         // 1. Account ID drifted on pinned connection + default moved -> must quarantine, never reroute
-        mutableBindings[0] = mutableBindings[0] with { ExternalAccountId = "acct_relinked_other", IsDefault = false };
+        mutableBindings[0] = mutableBindings[0] with
+        {
+            ExternalAccountId = "acct_relinked_other",
+            IsDefault = false,
+        };
         mutableBindings[1] = mutableBindings[1] with { IsDefault = true };
 
         var drifted = await sut.ResolveAsync(
