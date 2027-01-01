@@ -27,8 +27,8 @@ public sealed record GetWebhookOwnerOptionsQuery(
 /// Handler for <see cref="GetWebhookOwnerOptionsQuery"/>.
 /// </summary>
 public sealed class GetWebhookOwnerOptionsQueryHandler(
-    IUserReader userReader,
     IIdEncryptionService idEncryption,
+    IUserReader? userReader = null,
     IFeatureChecker? featureChecker = null
 ) : IRequestHandler<GetWebhookOwnerOptionsQuery, Result<IReadOnlyList<WebhookOwnerOptionDto>>>
 {
@@ -65,6 +65,9 @@ public sealed class GetWebhookOwnerOptionsQueryHandler(
                 );
             }
         }
+
+        if (userReader is null)
+            return Result.Success<IReadOnlyList<WebhookOwnerOptionDto>>([]);
 
         var take = Math.Clamp(request.Take, MinTake, MaxTake);
         var users = await userReader.GetUsersWithPermissionAsync(

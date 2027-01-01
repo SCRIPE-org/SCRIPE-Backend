@@ -872,7 +872,7 @@ public sealed class WebhookFlagshipMetadataAndDashboardTests
         var query = new GetWebhookOwnerOptionsQuery(TenantA, Search: null, Take: 200);
         query.RequiredFeatureNames.Should().BeEquivalentTo(["Integrations.Enabled", "Integrations.Webhooks.Enabled"]);
 
-        var handler = new GetWebhookOwnerOptionsQueryHandler(userReader, idEnc, features);
+        var handler = new GetWebhookOwnerOptionsQueryHandler(idEnc, userReader, features);
         var result = await handler.Handle(query, CancellationToken.None);
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(100);
@@ -899,6 +899,18 @@ public sealed class WebhookFlagshipMetadataAndDashboardTests
             .Returns(Result.Success<IReadOnlyList<WebhookOwnerOptionDto>>([]));
         var okOwners = await new WebhookDashboardController(mediator, creator).GetOwnerOptions();
         okOwners.Should().BeOfType<OkObjectResult>();
+    }
+
+    [Fact]
+    public async Task OwnerOptions_ReturnsEmptyListWhenUserReaderOmitted()
+    {
+        var handler = new GetWebhookOwnerOptionsQueryHandler(CreateStubIdEncryption());
+        var result = await handler.Handle(
+            new GetWebhookOwnerOptionsQuery(TenantA),
+            CancellationToken.None
+        );
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().BeEmpty();
     }
 
     [Fact]
