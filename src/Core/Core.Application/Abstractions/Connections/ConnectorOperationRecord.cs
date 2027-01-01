@@ -22,5 +22,5 @@ public sealed record ConnectorOperationRecord(
 {
     /// <inheritdoc />
     public override string ToString() =>
-        $"ConnectorOperationRecord(TenantId={TenantId}, Provider={ProviderKey}, ConnectionId={ConnectionId}, OperationKey={OperationKey}, Status={Status}, Attempts={AttemptCount})";
+        $"ConnectorOperationRecord(TenantId={TenantId}, Provider={ProviderKey}, ConnectionId={ConnectionId}, Status={Status}, Attempts={AttemptCount})";
 }

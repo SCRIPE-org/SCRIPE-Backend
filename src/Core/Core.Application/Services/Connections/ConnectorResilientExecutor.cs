@@ -228,7 +228,7 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
             )
         )
         {
-            LogCircuitOpen(_logger, context.TenantId, context.ConnectionId, normalizedOpKey);
+            LogCircuitOpen(_logger, context.TenantId, context.ConnectionId);
             return new ConnectorResilientExecutionResult(
                 ConnectorOperationOutcome.TransientFailure,
                 record,
@@ -378,7 +378,6 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
                         _logger,
                         context.TenantId,
                         context.ConnectionId,
-                        normalizedOpKey,
                         permanent.SanitizedDiagnosticCode ?? "Connector.PermanentFailure"
                     );
 
@@ -425,7 +424,6 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
                         _logger,
                         context.TenantId,
                         context.ConnectionId,
-                        normalizedOpKey,
                         attempt
                     );
 
@@ -473,7 +471,6 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
                     _logger,
                     context.TenantId,
                     context.ConnectionId,
-                    normalizedOpKey,
                     attempt,
                     retryDelay.TotalMilliseconds
                 );
@@ -818,51 +815,47 @@ public sealed partial class ConnectorResilientExecutor : IConnectorResilientExec
     [LoggerMessage(
         EventId = 6104,
         Level = LogLevel.Warning,
-        Message = "Connector circuit breaker open for tenant {TenantId}, connection {ConnectionId}, operation {OperationKey}."
+        Message = "Connector circuit breaker open for tenant {TenantId}, connection {ConnectionId}."
     )]
     private static partial void LogCircuitOpen(
         ILogger logger,
         Guid tenantId,
-        Guid connectionId,
-        string operationKey
+        Guid connectionId
     );
 
     [LoggerMessage(
         EventId = 6105,
         Level = LogLevel.Warning,
-        Message = "Connector permanent failure for tenant {TenantId}, connection {ConnectionId}, operation {OperationKey}: {DiagnosticCode}."
+        Message = "Connector permanent failure for tenant {TenantId}, connection {ConnectionId}: {DiagnosticCode}."
     )]
     private static partial void LogPermanentFailure(
         ILogger logger,
         Guid tenantId,
         Guid connectionId,
-        string operationKey,
         string diagnosticCode
     );
 
     [LoggerMessage(
         EventId = 6106,
         Level = LogLevel.Warning,
-        Message = "Connector uncertain outcome requires reconciliation for tenant {TenantId}, connection {ConnectionId}, operation {OperationKey} after attempt {Attempt}."
+        Message = "Connector uncertain outcome requires reconciliation for tenant {TenantId}, connection {ConnectionId} after attempt {Attempt}."
     )]
     private static partial void LogUnknownOutcome(
         ILogger logger,
         Guid tenantId,
         Guid connectionId,
-        string operationKey,
         int attempt
     );
 
     [LoggerMessage(
         EventId = 6107,
         Level = LogLevel.Debug,
-        Message = "Scheduled connector retry for tenant {TenantId}, connection {ConnectionId}, operation {OperationKey} after attempt {Attempt} in {DelayMs} ms."
+        Message = "Scheduled connector retry for tenant {TenantId}, connection {ConnectionId} after attempt {Attempt} in {DelayMs} ms."
     )]
     private static partial void LogRetryScheduled(
         ILogger logger,
         Guid tenantId,
         Guid connectionId,
-        string operationKey,
         int attempt,
         double delayMs
     );
