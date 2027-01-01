@@ -262,14 +262,7 @@ public sealed record CanonicalExternalIdentifier(
             }
         );
         var hash = SHA256.HashData(canonicalPayload);
-        var prefix = Convert.ToHexStringLower(hash.AsSpan(0, 6));
-        return string.Concat(
-            CanonicalDiagnosticSanitizer.SanitizeFieldKey(SourceSystem?.Trim().ToLowerInvariant()),
-            ":",
-            CanonicalDiagnosticSanitizer.SanitizeFieldKey(Namespace?.Trim().ToLowerInvariant()),
-            ":sha256:",
-            prefix
-        );
+        return "sha256:" + Convert.ToHexStringLower(hash.AsSpan(0, 16));
     }
 }
 
@@ -353,6 +346,12 @@ public sealed record CanonicalContractEnvelope(
 /// </summary>
 public static class CanonicalDiagnosticSanitizer
 {
+    // Arbitrary inbound strings may themselves be private identifiers, even when short.
+    internal static string OpaqueToken(string? raw) =>
+        "sha256:" + Convert.ToHexStringLower(
+            SHA256.HashData(Encoding.UTF8.GetBytes(raw ?? string.Empty)).AsSpan(0, 16)
+        );
+
     public const string RedactedToken = "[REDACTED]";
     public const int MaxDiagnosticKeyLength = 64;
     public const int MaxDiagnosticSummaryLength = 512;

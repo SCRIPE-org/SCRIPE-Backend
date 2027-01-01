@@ -200,12 +200,18 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
             var sortedFields = affectedFields.OrderBy(f => f, StringComparer.Ordinal).ToArray();
             var sortedFingerprints = idFingerprints.OrderBy(f => f, StringComparer.Ordinal).ToArray();
             var safeContractKey = CanonicalDiagnosticSanitizer.SanitizeFieldKey(contract.ContractKey);
-            var safeSourceSystem = CanonicalDiagnosticSanitizer.SanitizeFieldKey(
-                envelope.Source?.SourceSystem
+            var safeSourceSystem = CanonicalDiagnosticSanitizer.OpaqueToken(envelope.Source?.SourceSystem);
+            var safeSource = new CanonicalSourceVersion(
+                safeSourceSystem,
+                CanonicalDiagnosticSanitizer.OpaqueToken(envelope.Source?.SchemaName),
+                envelope.Source?.ContractVersion ?? new CanonicalContractVersion(-1, -1, -1),
+                envelope.Source?.SourceRecordVersion is string revision
+                    ? CanonicalDiagnosticSanitizer.OpaqueToken(revision)
+                    : null
             );
             var safeCorrelationId = string.IsNullOrWhiteSpace(envelope.CorrelationId)
                 ? null
-                : CanonicalDiagnosticSanitizer.SanitizeSummaryText(envelope.CorrelationId, maxLength: 64);
+                : CanonicalDiagnosticSanitizer.OpaqueToken(envelope.CorrelationId);
 
             var quarantineId = ComputeDeterministicQuarantineId(
                 envelope.TenantId,
@@ -233,12 +239,7 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
                 QuarantineId: quarantineId,
                 TenantId: envelope.TenantId,
                 ContractKey: safeContractKey,
-                Source: envelope.Source
-                    ?? new CanonicalSourceVersion(
-                        string.Empty,
-                        string.Empty,
-                        new CanonicalContractVersion(-1, -1, -1)
-                    ),
+                Source: safeSource,
                 CorrelationId: safeCorrelationId,
                 Reason: primaryReason,
                 SecondaryReasons: secondaryReasons,
@@ -358,12 +359,14 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
     )
     {
         var distinctEntityIds = new HashSet<Guid>();
+        var eligibleMatches = new Dictionary<IdentifierKey, HashSet<Guid>>();
 
         foreach (var match in existingMatches)
         {
             if (
                 match is null
                 || match.Identifier is null
+                || match.MatchedInternalEntityIds is null
                 || string.IsNullOrWhiteSpace(match.Identifier.SourceSystem)
                 || string.IsNullOrWhiteSpace(match.Identifier.Namespace)
                 || string.IsNullOrWhiteSpace(match.Identifier.Value)
@@ -393,56 +396,36 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
                 continue;
             }
 
-            var uniqueIdsForIdentifier = new HashSet<Guid>();
-            if (match.MatchedInternalEntityIds is not null)
+            foreach (var entityId in match.MatchedInternalEntityIds)
             {
-                foreach (var entityId in match.MatchedInternalEntityIds)
+                if (entityId == Guid.Empty)
                 {
-                    if (entityId == Guid.Empty)
-                    {
-                        reasons.Add(CanonicalQuarantineReason.InvalidPayload);
-                        issueCodes.Add(CanonicalContractErrorCodes.ExternalIdentifierInvalid);
-                        affectedFields.Add("externalIdentifiers");
-                        continue;
-                    }
-
-                    uniqueIdsForIdentifier.Add(entityId);
+                    reasons.Add(CanonicalQuarantineReason.InvalidPayload);
+                    issueCodes.Add(CanonicalContractErrorCodes.ExternalIdentifierInvalid);
+                    affectedFields.Add("externalIdentifiers");
+                    continue;
                 }
-            }
 
-            if (uniqueIdsForIdentifier.Count > 1)
-            {
-                reasons.Add(CanonicalQuarantineReason.AmbiguousExternalIdentifierMatch);
-                issueCodes.Add(ExternalIdAmbiguousMatchCode);
-                affectedFields.Add("externalIdentifiers");
-            }
+                if (!eligibleMatches.TryGetValue(exactKey, out var ids))
+                    eligibleMatches[exactKey] = ids = [];
 
-            foreach (var entityId in uniqueIdsForIdentifier)
-            {
+                ids.Add(entityId);
                 distinctEntityIds.Add(entityId);
             }
         }
 
-        if (distinctEntityIds.Count > 1 && !reasons.Contains(CanonicalQuarantineReason.AmbiguousExternalIdentifierMatch))
+        if (eligibleMatches.Values.Any(ids => ids.Count > 1))
+        {
+            reasons.Add(CanonicalQuarantineReason.AmbiguousExternalIdentifierMatch);
+            issueCodes.Add(ExternalIdAmbiguousMatchCode);
+            affectedFields.Add("externalIdentifiers");
+        }
+
+        if (distinctEntityIds.Count > 1 && eligibleMatches.Count > 1)
         {
             reasons.Add(CanonicalQuarantineReason.CrossEntityExternalIdentifierConflict);
             issueCodes.Add(ExternalIdCrossEntityConflictCode);
             affectedFields.Add("externalIdentifiers");
-        }
-        else if (distinctEntityIds.Count > 1)
-        {
-            // Keep both explicit reasons visible if one ambiguous match also conflicts with another identifier.
-            var hasMoreThanOneIdentifierMatch = existingMatches.Count(m =>
-                m is not null
-                && m.TenantId == envelopeTenantId
-                && m.MatchedInternalEntityIds is { Count: > 0 }
-            ) > 1;
-            if (hasMoreThanOneIdentifierMatch)
-            {
-                reasons.Add(CanonicalQuarantineReason.CrossEntityExternalIdentifierConflict);
-                issueCodes.Add(ExternalIdCrossEntityConflictCode);
-                affectedFields.Add("externalIdentifiers");
-            }
         }
 
         return distinctEntityIds;
