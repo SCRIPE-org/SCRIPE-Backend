@@ -18,7 +18,7 @@ using NSubstitute;
 
 namespace Entitlements.Application.Tests;
 
-public sealed class TenantGatewayReadinessTests : IAsyncLifetime
+public sealed class TenantGatewayReadinessTests : IAsyncLifetime, IAsyncDisposable
 {
     private readonly SqliteConnection _connection = new("Data Source=:memory:");
     private readonly ICurrentUser _actor = Substitute.For<ICurrentUser>();
@@ -242,7 +242,9 @@ public sealed class TenantGatewayReadinessTests : IAsyncLifetime
         );
     }
 
-    public async Task DisposeAsync()
+    Task IAsyncLifetime.DisposeAsync() => DisposeAsync().AsTask();
+
+    public async ValueTask DisposeAsync()
     {
         await _db.DisposeAsync();
         await _connection.DisposeAsync();

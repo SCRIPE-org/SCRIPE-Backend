@@ -105,7 +105,10 @@ public static class DependencyInjection
 
         // ── Tier 2: Customer Account Subscription System ──
         services.AddScoped<ITenantPlanRepository, TenantPlanRepository>();
-        services.AddScoped<ICustomerAccountSubscriptionRepository, CustomerAccountSubscriptionRepository>();
+        services.AddScoped<
+            ICustomerAccountSubscriptionRepository,
+            CustomerAccountSubscriptionRepository
+        >();
         services.AddScoped<ITenantFeatureDefinitionRepository, TenantFeatureDefinitionRepository>();
         services.AddScoped<ITenantPlanPromotionRepository, TenantPlanPromotionRepository>();
 
@@ -291,10 +294,11 @@ public static class DependencyInjection
             configuration.GetSection(PaymentGatewaySettings.SectionName)
         );
 
+        services.AddScoped<ITenantGatewayReadiness, TenantGatewayReadiness>();
+
         // Stripe (keyed service)
         services.Configure<StripeSettings>(configuration.GetSection(StripeSettings.SectionName));
         services.AddKeyedScoped<IPaymentGateway, StripePaymentGateway>("Stripe");
-        services.AddScoped<ITenantGatewayReadiness, TenantGatewayReadiness>();
 
         // PayPal (keyed service)
         services.Configure<PayPalSettings>(configuration.GetSection(PayPalSettings.SectionName));
