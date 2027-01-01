@@ -31,4 +31,12 @@
 # Same synthetic relay nonce as above, only the adjacent test route ID changed.
 e3bd5da86228846a452f2e00c3033e311ca5b417:tests/API.UnitTests/Security/SessionRelayParityAndScopedOidcCookieTests.cs:generic-api-key:361
 
+# Synthetic webhook unit-test fixture keys & hex secrets in Stream 2 commits (72ac605cf, f69ef26b9, 3903ec906, 918725448, b16245cc2)
+72ac605cffbed9bdfdf78f586732f29db0b00a68:tests/Core.Application.Tests/Features/Webhooks/WebhookDeliveryPolicyRuntimeTests.cs:generic-api-key:39
+f69ef26b9bf7a83a1f23f15221c140332bc3c318:tests/Core.Application.Tests/Services/WebhookDeliveryEngineSecurityTests.cs:generic-api-key:71
+3903ec90646f97da77d4419a7828ffe70e02d1d6:tests/Core.Application.Tests/Features/Webhooks/WebhookRetryAndReplayIsolationTests.cs:generic-api-key:643
+918725448bec1eca105f5c76eed8b819c33ab62c:tests/Core.Application.Tests/Features/Webhooks/WebhookSecretCustodyAndAdmissionTests.cs:generic-api-key:86
+b16245cc26e445477e46907acc02e5cbc76348dc:tests/Core.Application.Tests/Features/Webhooks/WebhookFlagshipMetadataAndDashboardTests.cs:generic-api-key:482
+b16245cc26e445477e46907acc02e5cbc76348dc:tests/Core.Application.Tests/Features/Webhooks/WebhookFlagshipMetadataAndDashboardTests.cs:generic-api-key:560
+
 

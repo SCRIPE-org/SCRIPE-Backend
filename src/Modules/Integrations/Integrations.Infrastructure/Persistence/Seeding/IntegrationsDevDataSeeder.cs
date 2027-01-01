@@ -299,6 +299,16 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
             );
         if (existingWebhook == null)
         {
+            var rawDevWebhookSecret = Convert.ToHexStringLower(
+                System.Security.Cryptography.SHA256.HashData("ahly-dev-webhook-seed-v1"u8)
+            );
+            var secretProtector =
+                scope.ServiceProvider.GetService<Core.Application.Abstractions.IWebhookSecretProtector>();
+            var persistedDevSecret =
+                secretProtector is not null
+                    ? secretProtector.Protect(rawDevWebhookSecret, DevSeedConstants.AhlyTenantId)
+                    : rawDevWebhookSecret;
+
             existingWebhook = new Core.Domain.Entities.WebhookSubscription
             {
                 Id = Guid.NewGuid(),
@@ -307,7 +317,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 Url = "https://api.ahlyclub.com/webhooks/scripe",
                 Description = "Ahly internal club ERP webhook dispatch endpoint",
                 Events = ["facility.booking.created", "finance.invoice.paid"],
-                Secret = "whsec_ahly_dev_secret_key_8f12a34b5c6d7e8f9a0b1c2d3e4f5a6b",
+                Secret = persistedDevSecret,
                 MaxRetries = 3,
                 MaxConsecutiveFailures = 10,
                 TotalDeliveries = 142L,

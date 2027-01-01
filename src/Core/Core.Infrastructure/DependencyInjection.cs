@@ -141,6 +141,14 @@ public static class DependencyInjection
         services.Configure<IdEncryptionOptions>(
             configuration.GetSection(IdEncryptionOptions.SectionName)
         );
+        services.TryAddSingleton<IWebhookSecretProtector, Security.AesGcmWebhookSecretProtector>();
+        services.Configure<Services.WebhookRuntimeOptions>(
+            configuration.GetSection(Services.WebhookRuntimeOptions.SectionName)
+        );
+        services.TryAddSingleton<
+            IWebhookHostEnvironmentResolver,
+            Services.WebhookHostEnvironmentResolver
+        >();
         services.AddSingleton<IIdEncryptionService, IdEncryptionService>();
 
         // Preserve full multi-module DatabaseOptions (including Mode & Modules map) before registering CoreDbContext
@@ -661,6 +669,9 @@ public static class DependencyInjection
         // OutboxTableInitializer runs canonically once during PostBuildInitialization.InitializeDatabaseSchemasAsync().
         services.AddSingleton<OutboxContextRegistry>();
         services.AddSingleton<OutboxTableInitializer>();
+        services.TryAddSingleton<IOutboxEventTypeAllowlist, OutboxEventTypeAllowlist>();
+        services.TryAddSingleton<OutboxRetryScheduleTracker>(_ => new OutboxRetryScheduleTracker());
+        services.TryAddSingleton<IInboxIdempotencyGuard, InboxIdempotencyGuard>();
         services.AddScoped<OutboxProcessorJob>();
         services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<OutboxProcessorJob>());
         services.AddScoped<OutboxCleanupJob>();
