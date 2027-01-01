@@ -133,6 +133,12 @@ public static class ServiceExtensions
         // Register EncryptedGuidModelBinder for MVC model binding resolution
         services.AddScoped<EncryptedGuidModelBinder>();
 
+        // Register real ASP.NET Core v1 endpoint discovery for API key self-service docs
+        services.AddSingleton<
+            API.Services.IApiKeyEndpointDiscoveryService,
+            API.Services.ApiKeyEndpointDiscoveryService
+        >();
+
         return services;
     }
 }

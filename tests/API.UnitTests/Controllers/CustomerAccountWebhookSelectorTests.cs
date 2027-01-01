@@ -194,10 +194,12 @@ public sealed class CustomerAccountWebhookSelectorTests
                 default
             )
             .Returns(_ => new WebhookDeliveryLog { IsSuccess = true, HttpStatusCode = 200 });
+        var env = Substitute.For<IHostEnvironment>();
+        env.EnvironmentName.Returns(Microsoft.Extensions.Hosting.Environments.Production);
         var service = new WebhookService(
             services.GetRequiredService<IServiceScopeFactory>(),
             engine,
-            Substitute.For<IHostEnvironment>(),
+            env,
             NullLogger<WebhookService>.Instance
         );
 

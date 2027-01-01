@@ -30,6 +30,14 @@ public interface IApiKeyReadRepository
         CancellationToken ct = default
     );
 
+    /// <summary>Counts non-429 API key usage log entries within the given UTC quota window.</summary>
+    Task<long> CountNonBlockedUsageInRangeAsync(
+        Guid apiKeyId,
+        DateTime startUtc,
+        DateTime endUtcExclusive,
+        CancellationToken ct = default
+    ) => CountUsageInRangeAsync(apiKeyId, startUtc, endUtcExclusive, ct);
+
     /// <summary>Counts rate-limited (HTTP 429) usage log entries directly in the database.</summary>
     Task<long> CountBlockedUsageAsync(Guid apiKeyId, CancellationToken ct = default);
 

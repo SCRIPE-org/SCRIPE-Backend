@@ -16,7 +16,23 @@ public sealed record CreateWebhookSubscriptionCommand(
     string[] Events,
     string Scope = "tenant_only",
     int MaxRetries = 3,
-    int MaxConsecutiveFailures = 10
+    int MaxConsecutiveFailures = 10,
+    string? Name = null,
+    string? Environment = null,
+    string? UseCase = null,
+    string? IconKey = null,
+    string? IconColor = null,
+    string? OwnerUserId = null,
+    int TimeoutSeconds = 30,
+    string RetryBackoffStrategy = "Exponential",
+    int InitialRetryDelaySeconds = 10,
+    int MaxRetryDelaySeconds = 1800,
+    bool DeadLetterEnabled = true,
+    bool SubscribeAllEvents = false,
+    string[]? Tags = null,
+    bool AlertingEnabled = false,
+    int AlertFailureRatePercent = 5,
+    int AlertWindowMinutes = 15
 )
     : ICommand<WebhookSubscriptionResponse>,
         IRequireFeature,
@@ -39,13 +55,37 @@ public sealed record UpdateWebhookSubscriptionCommand(
     string[]? Events,
     string? Scope,
     int? MaxRetries,
-    int? MaxConsecutiveFailures
-) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
+    int? MaxConsecutiveFailures,
+    string? Name = null,
+    string? UseCase = null,
+    string? IconKey = null,
+    string? IconColor = null,
+    string? OwnerUserId = null,
+    int? TimeoutSeconds = null,
+    string? RetryBackoffStrategy = null,
+    int? InitialRetryDelaySeconds = null,
+    int? MaxRetryDelaySeconds = null,
+    bool? DeadLetterEnabled = null,
+    bool? SubscribeAllEvents = null,
+    string[]? Tags = null,
+    bool? AlertingEnabled = null,
+    int? AlertFailureRatePercent = null,
+    int? AlertWindowMinutes = null
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand, IHasRestrictableFields
 {
     public byte[]? RowVersion { get; set; }
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Integrations.Webhooks.Enabled";
     public string[] CachePrefixesToInvalidate => ["WebhookSubscription:"];
+
+    /// <summary>Primary FLS resource key enforced on webhook subscription updates.</summary>
+    public string RestrictableResource => "webhooks";
+
+    /// <summary>
+    /// Unions <c>"webhooks"</c> and <c>"integrations"</c> FLS restrictions to match
+    /// frontend <c>useWebhookRestrictedFields</c> and backend read-path enforcement.
+    /// </summary>
+    public IReadOnlyList<string> RestrictableResources => ["webhooks", "integrations"];
 }
 
 /// <summary>
@@ -94,9 +134,9 @@ public sealed record RotateWebhookSecretCommand(string Id)
 }
 
 /// <summary>
-/// Send a synchronous test ping to a specific subscription.
+/// Send a synchronous test ping (or optional registered sample event) to a specific subscription.
 /// </summary>
-public sealed record TestWebhookSubscriptionCommand(string Id)
+public sealed record TestWebhookSubscriptionCommand(string Id, string? EventType = null)
     : ICommand<Core.Application.Abstractions.WebhookTestResult>,
         IRequireFeature,
         IIdempotentCommand

@@ -80,6 +80,13 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 TotalFailureHits = 18L,
                 LastUsedAt = (DateTime?)DateTime.UtcNow.AddMinutes(-15),
                 LastUsedFromIp = "197.38.45.12",
+                Environment = ApiKeyEnvironment.Production,
+                UseCase = "mobile_app",
+                IconKey = "smartphone",
+                IconColor = "sky",
+                OwnerUserId = (Guid?)DevSeedConstants.AhlySuperUserId,
+                NotifyOnExpiry = true,
+                NotifyOnUnusualActivity = true,
             },
             new
             {
@@ -101,6 +108,13 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 TotalFailureHits = 5L,
                 LastUsedAt = (DateTime?)DateTime.UtcNow.AddMinutes(-5),
                 LastUsedFromIp = "185.12.98.24",
+                Environment = ApiKeyEnvironment.Production,
+                UseCase = "system_integration",
+                IconKey = "server",
+                IconColor = "lime",
+                OwnerUserId = (Guid?)null,
+                NotifyOnExpiry = true,
+                NotifyOnUnusualActivity = false,
             },
             new
             {
@@ -122,6 +136,13 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 TotalFailureHits = 20L,
                 LastUsedAt = (DateTime?)DateTime.UtcNow.AddDays(-31),
                 LastUsedFromIp = "41.233.102.5",
+                Environment = ApiKeyEnvironment.Development,
+                UseCase = "testing",
+                IconKey = "flask-conical",
+                IconColor = "amber",
+                OwnerUserId = (Guid?)null,
+                NotifyOnExpiry = true,
+                NotifyOnUnusualActivity = false,
             },
             new
             {
@@ -143,6 +164,13 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 TotalFailureHits = 5L,
                 LastUsedAt = (DateTime?)DateTime.UtcNow.AddMinutes(-10),
                 LastUsedFromIp = "197.45.22.18",
+                Environment = ApiKeyEnvironment.Production,
+                UseCase = "connector",
+                IconKey = "plug",
+                IconColor = "violet",
+                OwnerUserId = (Guid?)null,
+                NotifyOnExpiry = true,
+                NotifyOnUnusualActivity = true,
             },
         };
 
@@ -174,6 +202,13 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                     TotalFailureHits = ak.TotalFailureHits,
                     LastUsedAt = ak.LastUsedAt,
                     LastUsedFromIp = ak.LastUsedFromIp,
+                    Environment = ak.Environment,
+                    UseCase = ak.UseCase,
+                    IconKey = ak.IconKey,
+                    IconColor = ak.IconColor,
+                    OwnerUserId = ak.OwnerUserId,
+                    NotifyOnExpiry = ak.NotifyOnExpiry,
+                    NotifyOnUnusualActivity = ak.NotifyOnUnusualActivity,
                     CreatedAt = DateTime.UtcNow.AddDays(-20),
                 };
                 await context.ApiKeys.AddAsync(apiKey, ct);
@@ -264,6 +299,16 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
             );
         if (existingWebhook == null)
         {
+            var rawDevWebhookSecret = Convert.ToHexStringLower(
+                System.Security.Cryptography.SHA256.HashData("ahly-dev-webhook-seed-v1"u8)
+            );
+            var secretProtector =
+                scope.ServiceProvider.GetService<Core.Application.Abstractions.IWebhookSecretProtector>();
+            var persistedDevSecret =
+                secretProtector is not null
+                    ? secretProtector.Protect(rawDevWebhookSecret, DevSeedConstants.AhlyTenantId)
+                    : rawDevWebhookSecret;
+
             existingWebhook = new Core.Domain.Entities.WebhookSubscription
             {
                 Id = Guid.NewGuid(),
@@ -272,7 +317,7 @@ public class IntegrationsDevDataSeeder : IModuleDevDataSeeder
                 Url = "https://api.ahlyclub.com/webhooks/scripe",
                 Description = "Ahly internal club ERP webhook dispatch endpoint",
                 Events = ["facility.booking.created", "finance.invoice.paid"],
-                Secret = "whsec_ahly_dev_secret_key_8f12a34b5c6d7e8f9a0b1c2d3e4f5a6b",
+                Secret = persistedDevSecret,
                 MaxRetries = 3,
                 MaxConsecutiveFailures = 10,
                 TotalDeliveries = 142L,

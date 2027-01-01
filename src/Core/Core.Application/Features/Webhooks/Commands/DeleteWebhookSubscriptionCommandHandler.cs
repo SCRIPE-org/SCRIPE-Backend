@@ -21,14 +21,14 @@ public sealed class DeleteWebhookSubscriptionCommandHandler
     : IRequestHandler<DeleteWebhookSubscriptionCommand, Result>
 {
     private readonly IWebhookRepository _repo;
-    private readonly IUnitOfWork _uow;
+    private readonly IWebhookUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
     public DeleteWebhookSubscriptionCommandHandler(
         IWebhookRepository repo,
-        IUnitOfWork uow,
+        IWebhookUnitOfWork uow,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         ILocalizer localizer

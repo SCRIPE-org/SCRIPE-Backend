@@ -34,7 +34,8 @@ public sealed class ApiKeyReadRepository(IntegrationsDbContext db) : IApiKeyRead
         CancellationToken ct = default
     ) =>
         await db
-            .ApiKeys.Include(k => k.ScopeChangeLogs)
+            .ApiKeys.AsNoTracking()
+            .Include(k => k.ScopeChangeLogs)
             .FirstOrDefaultAsync(k => !k.IsDeleted && k.Id == id, ct);
 
     /// <inheritdoc />
@@ -43,7 +44,8 @@ public sealed class ApiKeyReadRepository(IntegrationsDbContext db) : IApiKeyRead
         CancellationToken ct = default
     ) =>
         await db
-            .ApiKeys.Include(k => k.DailyStats)
+            .ApiKeys.AsNoTracking()
+            .Include(k => k.DailyStats)
             .FirstOrDefaultAsync(k => !k.IsDeleted && k.Id == id, ct);
 
     /// <inheritdoc />
@@ -54,15 +56,35 @@ public sealed class ApiKeyReadRepository(IntegrationsDbContext db) : IApiKeyRead
         CancellationToken ct = default
     ) =>
         await db
-            .ApiKeys.Where(k => !k.IsDeleted && k.Id == apiKeyId)
+            .ApiKeys.AsNoTracking()
+            .Where(k => !k.IsDeleted && k.Id == apiKeyId)
             .SelectMany(k => k.UsageLogs)
             .Where(l => l.RequestedAt >= startUtc && l.RequestedAt < endUtcExclusive)
             .CountAsync(ct);
 
     /// <inheritdoc />
+    public async Task<long> CountNonBlockedUsageInRangeAsync(
+        Guid apiKeyId,
+        DateTime startUtc,
+        DateTime endUtcExclusive,
+        CancellationToken ct = default
+    ) =>
+        await db
+            .ApiKeys.AsNoTracking()
+            .Where(k => !k.IsDeleted && k.Id == apiKeyId)
+            .SelectMany(k => k.UsageLogs)
+            .Where(l =>
+                l.RequestedAt >= startUtc
+                && l.RequestedAt < endUtcExclusive
+                && l.StatusCode != 429
+            )
+            .CountAsync(ct);
+
+    /// <inheritdoc />
     public async Task<long> CountBlockedUsageAsync(Guid apiKeyId, CancellationToken ct = default) =>
         await db
-            .ApiKeys.Where(k => !k.IsDeleted && k.Id == apiKeyId)
+            .ApiKeys.AsNoTracking()
+            .Where(k => !k.IsDeleted && k.Id == apiKeyId)
             .SelectMany(k => k.UsageLogs)
             .Where(l => l.StatusCode == 429)
             .CountAsync(ct);

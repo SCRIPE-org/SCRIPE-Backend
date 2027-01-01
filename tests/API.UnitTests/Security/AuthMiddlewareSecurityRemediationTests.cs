@@ -361,7 +361,7 @@ public sealed class AuthMiddlewareSecurityRemediationTests
     {
         Guid? createdBy = useEmptyGuid ? Guid.Empty : null;
         var rawKey = "sc_live_unbound_key_test_1234567890";
-        var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
+        var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: Guid.NewGuid(),
             createdBy: createdBy,
             rawKey: rawKey,
@@ -380,8 +380,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 services
             );
 
-            var httpCtx = CreateApiKeyHttpContext(rawKey);
-            await middleware.InvokeAsync(httpCtx, db, cache, permCache);
+            var httpCtx = CreateApiKeyHttpContext(rawKey, services);
+            await middleware.InvokeAsync(httpCtx);
 
             httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
             (httpCtx.User.Identity?.IsAuthenticated ?? false).Should().BeFalse();
@@ -423,7 +423,11 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             .GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>())
             .Returns(crossTenantCreator);
 
-        var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.IsActiveTenantAsync(keyTenantId, Arg.Any<CancellationToken>()).Returns(true);
+        var permRepo = Substitute.For<IPermissionRepository>();
+        permRepo.GetPlatformOnlyCodesAsync(Arg.Any<CancellationToken>()).Returns([]);
+        var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: keyTenantId,
             createdBy: creatorId,
             rawKey: rawKey,
@@ -431,7 +435,11 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             configureServices: sc =>
             {
                 sc.AddSingleton(userRepo);
+                sc.AddSingleton(tenantRepo);
+                sc.AddSingleton(Substitute.For<ITenantMembershipContextResolver>());
+                sc.AddSingleton(permRepo);
                 sc.AddSingleton<IUserSecurityService>(new UserSecurityService());
+                sc.AddScoped<ICreatorSecurityAuthorityResolver, CreatorSecurityAuthorityResolver>();
             }
         );
 
@@ -447,8 +455,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 services
             );
 
-            var httpCtx = CreateApiKeyHttpContext(rawKey);
-            await middleware.InvokeAsync(httpCtx, db, cache, permCache);
+            var httpCtx = CreateApiKeyHttpContext(rawKey, services);
+            await middleware.InvokeAsync(httpCtx);
 
             httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
             nextCalled.Should().BeFalse();
@@ -468,8 +476,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 .GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>())
                 .Returns(inactiveCreator);
 
-            var inactiveCtx = CreateApiKeyHttpContext(rawKey);
-            await middleware.InvokeAsync(inactiveCtx, db, cache, permCache);
+            var inactiveCtx = CreateApiKeyHttpContext(rawKey, services);
+            await middleware.InvokeAsync(inactiveCtx);
 
             inactiveCtx.Response.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
             nextCalled.Should().BeFalse();
@@ -488,28 +496,26 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         var creatorId = Guid.NewGuid();
         var rawKey = "sc_live_wildcard_or_platform_scope";
 
-        var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
+        var authority = Substitute.For<ICreatorSecurityAuthorityResolver>();
+        authority
+            .ResolveForApiKeyAsync(tenantId, creatorId, Arg.Any<CancellationToken>())
+            .Returns(
+                new CreatorAuthorityResult(
+                    CreatorAuthorityStatus.Authorized,
+                    ["CRM_SALES_REP"],
+                    ["crm.leads.view"],
+                    new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase),
+                    new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
+                    ["system.manage_settings"]
+                )
+            );
+        var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: tenantId,
             createdBy: creatorId,
             rawKey: rawKey,
-            scopes: maliciousScopes
+            scopes: maliciousScopes,
+            configureServices: sc => sc.AddSingleton(authority)
         );
-
-        permCache
-            .GetPermissionsAsync(creatorId, Arg.Any<CancellationToken>())
-            .Returns(
-                new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-                {
-                    "*",
-                    "system.manage_settings",
-                    "crm.leads.view",
-                }
-            );
-        permCache
-            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
-            .Returns(
-                new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "system.manage_settings" }
-            );
 
         await using (db)
         {
@@ -523,8 +529,8 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 services
             );
 
-            var httpCtx = CreateApiKeyHttpContext(rawKey);
-            await middleware.InvokeAsync(httpCtx, db, cache, permCache);
+            var httpCtx = CreateApiKeyHttpContext(rawKey, services);
+            await middleware.InvokeAsync(httpCtx);
 
             httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
             nextCalled.Should().BeFalse();
@@ -563,7 +569,13 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         var userRepo = Substitute.For<IUserRepository>();
         userRepo.GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>()).Returns(creator);
 
-        var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true);
+        var permRepo = Substitute.For<IPermissionRepository>();
+        permRepo
+            .GetPlatformOnlyCodesAsync(Arg.Any<CancellationToken>())
+            .Returns(["system.manage_settings"]);
+        var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: tenantId,
             createdBy: creatorId,
             rawKey: rawKey,
@@ -572,15 +584,13 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             configureServices: sc =>
             {
                 sc.AddSingleton(userRepo);
+                sc.AddSingleton(tenantRepo);
+                sc.AddSingleton(Substitute.For<ITenantMembershipContextResolver>());
+                sc.AddSingleton(permRepo);
                 sc.AddSingleton<IUserSecurityService>(new UserSecurityService());
+                sc.AddScoped<ICreatorSecurityAuthorityResolver, CreatorSecurityAuthorityResolver>();
             }
         );
-
-        permCache
-            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
-            .Returns(
-                new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "system.manage_settings" }
-            );
 
         await using (db)
         {
@@ -595,32 +605,24 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 services
             );
 
-            var httpCtx = CreateApiKeyHttpContext(rawKey);
-            await middleware.InvokeAsync(httpCtx, db, cache, permCache);
+            var httpCtx = CreateApiKeyHttpContext(rawKey, services);
+            await middleware.InvokeAsync(httpCtx);
 
             nextCalled.Should().BeTrue();
             httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
-            permCache
-                .Received(1)
-                .PrimeCache(
-                    Arg.Any<Guid>(),
-                    Arg.Is<IReadOnlyList<string>>(r => r.Contains("CRM_SALES_REP")),
-                    Arg.Is<IReadOnlyList<string>>(p => p.Count == 1 && p[0] == "crm.leads.view"),
-                    Arg.Is<IReadOnlyDictionary<string, List<string>>?>(rf =>
-                        rf != null
-                        && rf.ContainsKey("crm.leads")
-                        && rf["crm.leads"].Contains("estimatedValue")
-                        && rf["crm.leads"].Contains("privateNotes")
-                        && rf.ContainsKey("contacts")
-                        && rf["contacts"].Contains("nationalId")
-                    ),
-                    Arg.Is<IReadOnlyDictionary<string, string>?>(ps =>
-                        ps != null
-                        && ps.ContainsKey("crm.leads.view")
-                        && ps["crm.leads.view"] == "own"
-                    ),
-                    false
-                );
+            permCache.DidNotReceiveWithAnyArgs().PrimeCache(default, default!, default!);
+            httpCtx.Items.TryGetValue(ApiKeyRequestItemKeys.EffectiveSecurityContext, out var stored)
+                .Should()
+                .BeTrue();
+            var effective = Assert.IsType<ApiKeyEffectiveSecurityContext>(stored);
+            effective.Roles.Contains("CRM_SALES_REP").Should().BeTrue();
+            effective.Permissions.Should().BeEquivalentTo(["crm.leads.view"]);
+            effective.RestrictedFields.ContainsKey("crm.leads").Should().BeTrue();
+            effective.RestrictedFields["crm.leads"].Contains("estimatedValue").Should().BeTrue();
+            effective.RestrictedFields["crm.leads"].Contains("privateNotes").Should().BeTrue();
+            effective.RestrictedFields.ContainsKey("contacts").Should().BeTrue();
+            effective.RestrictedFields["contacts"].Contains("nationalId").Should().BeTrue();
+            effective.PermissionScopes["crm.leads.view"].Should().Be("own");
         }
     }
 
@@ -693,7 +695,11 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         var userRepo = Substitute.For<IUserRepository>();
         userRepo.GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>()).Returns(creator);
 
-        var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true);
+        var permRepo = Substitute.For<IPermissionRepository>();
+        permRepo.GetPlatformOnlyCodesAsync(Arg.Any<CancellationToken>()).Returns([]);
+        var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: tenantId,
             createdBy: creatorId,
             rawKey: rawKey,
@@ -701,12 +707,13 @@ public sealed class AuthMiddlewareSecurityRemediationTests
             configureServices: sc =>
             {
                 sc.AddSingleton(userRepo);
+                sc.AddSingleton(tenantRepo);
+                sc.AddSingleton(Substitute.For<ITenantMembershipContextResolver>());
+                sc.AddSingleton(permRepo);
                 sc.AddSingleton<IUserSecurityService>(new UserSecurityService());
+                sc.AddScoped<ICreatorSecurityAuthorityResolver, CreatorSecurityAuthorityResolver>();
             }
         );
-        permCache
-            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
-            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
         await using (db)
         {
@@ -719,26 +726,21 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 services
             );
 
-            var httpCtx = CreateApiKeyHttpContext(rawKey);
-            await middleware.InvokeAsync(httpCtx, db, cache, permCache);
+            var httpCtx = CreateApiKeyHttpContext(rawKey, services);
+            await middleware.InvokeAsync(httpCtx);
 
             httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
-            permCache
-                .Received(1)
-                .PrimeCache(
-                    Arg.Any<Guid>(),
-                    Arg.Is<IReadOnlyList<string>>(r =>
-                        r.Contains("CRM_SALES_REP")
-                        && !r.Any(role =>
-                            role.Equals("SUPER_USER", StringComparison.OrdinalIgnoreCase)
-                            || role.Equals("SYSTEM_SUPER_USER", StringComparison.OrdinalIgnoreCase)
-                        )
-                    ),
-                    Arg.Is<IReadOnlyList<string>>(p => p.Count == 1 && p[0] == "branches.view"),
-                    Arg.Any<IReadOnlyDictionary<string, List<string>>?>(),
-                    Arg.Any<IReadOnlyDictionary<string, string>?>(),
-                    false
-                );
+            permCache.DidNotReceiveWithAnyArgs().PrimeCache(default, default!, default!);
+            httpCtx.Items.TryGetValue(ApiKeyRequestItemKeys.EffectiveSecurityContext, out var stored)
+                .Should()
+                .BeTrue();
+            var effective = Assert.IsType<ApiKeyEffectiveSecurityContext>(stored);
+            effective.Roles.Contains("CRM_SALES_REP").Should().BeTrue();
+            effective.Roles.Any(role =>
+                role.Equals("SUPER_USER", StringComparison.OrdinalIgnoreCase)
+                || role.Equals("SYSTEM_SUPER_USER", StringComparison.OrdinalIgnoreCase)
+            ).Should().BeFalse();
+            effective.Permissions.Should().BeEquivalentTo(["branches.view"]);
 
             // Belt-and-braces: even if super-user roles were cached directly, CurrentUserService refuses IsSuperUser/IsSystemProtectedUser for API-key auth.
             var apiKeyId = Guid.NewGuid();
@@ -795,38 +797,73 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         var rawKey = "sc_live_rls_preauth_scope_test";
 
         var elevation = Substitute.For<IRlsElevationScope>();
-        var disp = Substitute.For<IDisposable>();
-        elevation.Begin(Arg.Any<RlsElevationReason>(), Arg.Any<string>()).Returns(disp);
+        var keyLookup = Substitute.For<IDisposable>();
+        var authorityLookup = Substitute.For<IDisposable>();
+        var dispatchLookup = Substitute.For<IDisposable>();
+        elevation
+            .Begin(RlsElevationReason.PreAuthLookup, "ApiKeyUsageMiddleware.VerifyDispatchGrant")
+            .Returns(dispatchLookup);
+        elevation
+            .Begin(RlsElevationReason.PreAuthLookup, "ApiKeyUsageMiddleware.ResolveApiKeyByHash")
+            .Returns(keyLookup);
+        elevation
+            .Begin(
+                RlsElevationReason.PreAuthLookup,
+                "CreatorSecurityAuthorityResolver.ResolveForApiKey"
+            )
+            .Returns(authorityLookup);
+        elevation
+            .Begin(RlsElevationReason.BackgroundJob, Arg.Any<string>())
+            .Returns(_ => Substitute.For<IDisposable>());
 
-        var (db, services, cache, permCache) = await CreateApiKeyTestContextAsync(
+        var creator = BuildCreatorUserGraph(
+            creatorId,
+            tenantId,
+            isActive: true,
+            isDeleted: false,
+            isProtectedSuperUser: false,
+            permCode: "crm.leads.view",
+            scopeOverride: null,
+            restrictedFieldsJson: null
+        );
+        var userRepo = Substitute.For<IUserRepository>();
+        userRepo.GetWithRolesAsync(creatorId, Arg.Any<CancellationToken>()).Returns(creator);
+        var tenantRepo = Substitute.For<ITenantRepository>();
+        tenantRepo.IsActiveTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns(true);
+        var permRepo = Substitute.For<IPermissionRepository>();
+        permRepo.GetPlatformOnlyCodesAsync(Arg.Any<CancellationToken>()).Returns([]);
+
+        var (db, services, permCache) = await CreateApiKeyTestContextAsync(
             tenantId: tenantId,
             createdBy: creatorId,
             rawKey: rawKey,
             scopes: "crm.leads.view",
-            configureServices: sc => sc.AddSingleton(elevation)
+            configureServices: sc =>
+            {
+                sc.AddSingleton(elevation);
+                sc.AddSingleton(userRepo);
+                sc.AddSingleton(tenantRepo);
+                sc.AddSingleton(Substitute.For<ITenantMembershipContextResolver>());
+                sc.AddSingleton(permRepo);
+                sc.AddSingleton<IUserSecurityService>(new UserSecurityService());
+                sc.AddScoped<ICreatorSecurityAuthorityResolver, CreatorSecurityAuthorityResolver>();
+            }
         );
-
-        permCache
-            .GetPermissionsAsync(creatorId, Arg.Any<CancellationToken>())
-            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "crm.leads.view" });
-        permCache
-            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
-            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
         await using (db)
         {
             var middleware = new ApiKeyUsageMiddleware(
                 ctx =>
                 {
+                    dispatchLookup.Received(1).Dispose();
                     ctx.Response.StatusCode = StatusCodes.Status200OK;
                     return Task.CompletedTask;
                 },
                 services
             );
 
-            var httpCtx = CreateApiKeyHttpContext(rawKey);
-            httpCtx.RequestServices = services;
-            await middleware.InvokeAsync(httpCtx, db, cache, permCache);
+            var httpCtx = CreateApiKeyHttpContext(rawKey, services);
+            await middleware.InvokeAsync(httpCtx);
 
             httpCtx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
             elevation
@@ -839,15 +876,13 @@ public sealed class AuthMiddlewareSecurityRemediationTests
                 .Received(1)
                 .Begin(
                     RlsElevationReason.PreAuthLookup,
-                    "ApiKeyUsageMiddleware.ResolveCreatorSecurity"
+                    "CreatorSecurityAuthorityResolver.ResolveForApiKey"
                 );
             elevation
                 .Received(1)
-                .Begin(
-                    RlsElevationReason.PreAuthLookup,
-                    "ApiKeyUsageMiddleware.ResolvePlatformOnlyPermissions"
-                );
-            disp.Received(3).Dispose();
+                .Begin(RlsElevationReason.PreAuthLookup, "ApiKeyUsageMiddleware.VerifyDispatchGrant");
+            keyLookup.Received(1).Dispose();
+            authorityLookup.Received(1).Dispose();
         }
     }
 
@@ -1164,7 +1199,6 @@ public sealed class AuthMiddlewareSecurityRemediationTests
     private static async Task<(
         SqlServerIntegrationsDbContext Db,
         ServiceProvider Services,
-        ICacheService Cache,
         IUserPermissionCache PermCache
     )> CreateApiKeyTestContextAsync(
         Guid tenantId,
@@ -1203,19 +1237,24 @@ public sealed class AuthMiddlewareSecurityRemediationTests
         await db.SaveChangesAsync();
 
         var serviceCollection = new ServiceCollection();
+        serviceCollection.AddSingleton<IApiKeyCounterStore>(new InMemoryApiKeyCounterStore());
+        serviceCollection.AddSingleton(Substitute.For<ICreatorSecurityAuthorityResolver>());
         configureServices?.Invoke(serviceCollection);
 
-        return (
-            db,
-            serviceCollection.BuildServiceProvider(),
-            Substitute.For<ICacheService>(),
-            Substitute.For<IUserPermissionCache>()
-        );
+        var permCache = Substitute.For<IUserPermissionCache>();
+        serviceCollection.AddSingleton<IntegrationsDbContext>(db);
+        serviceCollection.AddSingleton(Substitute.For<ICacheService>());
+        serviceCollection.AddSingleton(permCache);
+        return (db, serviceCollection.BuildServiceProvider(), permCache);
     }
 
-    private static DefaultHttpContext CreateApiKeyHttpContext(string rawKey)
+    private static DefaultHttpContext CreateApiKeyHttpContext(
+        string rawKey,
+        IServiceProvider services
+    )
     {
-        var httpCtx = new DefaultHttpContext();
+        var httpCtx = new DefaultHttpContext { RequestServices = services };
+
         httpCtx.Request.Method = HttpMethods.Get;
         httpCtx.Request.Path = "/api/v1/crm/leads";
         httpCtx.Request.Headers["X-API-Key"] = rawKey;

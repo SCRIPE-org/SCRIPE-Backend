@@ -20,4 +20,12 @@ public interface IRequireFeature
     /// E.g. "Chat.Enabled", "HR.Enabled", "ERP.Enabled"
     /// </summary>
     string RequiredFeatureName { get; }
+
+    /// <summary>
+    /// All feature flags that must be enabled for the current tenant.
+    /// Defaults to <see cref="RequiredFeatureName"/> for single-feature commands.
+    /// Override when an operation requires both module and sub-feature gates
+    /// (e.g. <c>["Integrations.Enabled", "Integrations.ApiKeys.Enabled"]</c>).
+    /// </summary>
+    IReadOnlyList<string> RequiredFeatureNames => [RequiredFeatureName];
 }

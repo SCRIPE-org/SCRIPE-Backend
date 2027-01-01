@@ -25,7 +25,7 @@ namespace API.Controllers;
 [BelongsToModule("Identity")]
 [API.Filters.Resource("customer-accounts")]
 [EnableRateLimiting("per-user")]
-public sealed class CustomerAccountsController : ControllerBase
+public sealed partial class CustomerAccountsController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
