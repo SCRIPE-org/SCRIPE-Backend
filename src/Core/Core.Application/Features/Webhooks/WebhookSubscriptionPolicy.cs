@@ -11,6 +11,9 @@ namespace Core.Application.Features.Webhooks;
 /// </summary>
 public static class WebhookSubscriptionPolicy
 {
+    /// <summary>Wire prefix applied to newly issued and rotated webhook HMAC signing secrets.</summary>
+    public const string SigningSecretPrefix = "sc_whsec_";
+
     public const int MinTimeoutSeconds = 1;
     public const int MaxTimeoutSeconds = 60;
     public const int MinInitialRetryDelaySeconds = 1;

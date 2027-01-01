@@ -291,9 +291,11 @@ public sealed class CreateWebhookSubscriptionCommandHandler
             }
         }
 
-        // Auto-generate 64-char hex secret (32 raw bytes); protect at rest before persistence (fail closed).
+        // Auto-generate sc_whsec_ + 64-char hex secret (256-bit entropy); protect at rest before persistence (fail closed).
         var secretBytes = RandomNumberGenerator.GetBytes(32);
-        var plaintextSecret = Convert.ToHexStringLower(secretBytes);
+        var plaintextSecret =
+            WebhookSubscriptionPolicy.SigningSecretPrefix
+            + Convert.ToHexStringLower(secretBytes);
         var storedSecret = _secretProtector.Protect(plaintextSecret, resolvedTenantId);
 
         var subscription = new WebhookSubscription

@@ -649,6 +649,7 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
             "rk_live_",
             "sc_live_",
             "sc_test_",
+            "sc_whsec_",
             "scr_pat_",
             "whsec_",
             "enc:",

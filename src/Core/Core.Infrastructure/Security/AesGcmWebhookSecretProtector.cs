@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Core.Application.Abstractions;
+using Core.Application.Features.Webhooks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
@@ -23,6 +24,7 @@ public sealed class AesGcmWebhookSecretProtector : IWebhookSecretProtector
     internal const string EncryptedPrefix = "enc:";
     private const byte VersionRawHex32 = 0x01;
     private const byte VersionUtf8 = 0x02;
+    private const byte VersionPrefixedHex32 = 0x03;
     private const int NonceSizeBytes = 12;
     private const int TagSizeBytes = 16;
     private const int RawSecretByteLength = 32;
@@ -82,6 +84,11 @@ public sealed class AesGcmWebhookSecretProtector : IWebhookSecretProtector
         {
             version = VersionRawHex32;
             plainBytes = Convert.FromHexString(plaintextSecret);
+        }
+        else if (IsPrefixedSixtyFourCharHex(plaintextSecret, out var hexSuffix))
+        {
+            version = VersionPrefixedHex32;
+            plainBytes = Convert.FromHexString(hexSuffix);
         }
         else
         {
@@ -185,9 +192,16 @@ public sealed class AesGcmWebhookSecretProtector : IWebhookSecretProtector
         var version = envelope[0];
         var cipherLen = envelope.Length - headerSize;
         if (
-            (version == VersionRawHex32 && cipherLen != RawSecretByteLength)
+            (
+                (version == VersionRawHex32 || version == VersionPrefixedHex32)
+                && cipherLen != RawSecretByteLength
+            )
             || (version == VersionUtf8 && cipherLen > MaxUtf8SecretBytes)
-            || (version != VersionRawHex32 && version != VersionUtf8)
+            || (
+                version != VersionRawHex32
+                && version != VersionPrefixedHex32
+                && version != VersionUtf8
+            )
         )
         {
             return false;
@@ -209,10 +223,15 @@ public sealed class AesGcmWebhookSecretProtector : IWebhookSecretProtector
                     using var aes = new AesGcm(key, TagSizeBytes);
                     aes.Decrypt(nonceSpan, cipherSpan, tagSpan, plainBytes, aad);
 
-                    plaintextSecret =
-                        version == VersionRawHex32
-                            ? Convert.ToHexStringLower(plainBytes)
-                            : Encoding.UTF8.GetString(plainBytes);
+                    plaintextSecret = version switch
+                    {
+                        VersionRawHex32 => Convert.ToHexStringLower(plainBytes),
+                        VersionPrefixedHex32 => string.Concat(
+                            WebhookSubscriptionPolicy.SigningSecretPrefix,
+                            Convert.ToHexStringLower(plainBytes)
+                        ),
+                        _ => Encoding.UTF8.GetString(plainBytes),
+                    };
                     return true;
                 }
                 catch (CryptographicException)
@@ -469,5 +488,25 @@ public sealed class AesGcmWebhookSecretProtector : IWebhookSecretProtector
         }
 
         return true;
+    }
+
+    private static bool IsPrefixedSixtyFourCharHex(string value, out string hexSuffix)
+    {
+        const string prefix = WebhookSubscriptionPolicy.SigningSecretPrefix;
+        if (
+            value.Length == prefix.Length + LegacyHexLength
+            && value.StartsWith(prefix, StringComparison.Ordinal)
+        )
+        {
+            var suffix = value[prefix.Length..];
+            if (IsSixtyFourCharHex(suffix))
+            {
+                hexSuffix = suffix;
+                return true;
+            }
+        }
+
+        hexSuffix = string.Empty;
+        return false;
     }
 }

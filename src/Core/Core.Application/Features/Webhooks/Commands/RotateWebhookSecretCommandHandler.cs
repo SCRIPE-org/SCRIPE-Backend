@@ -72,9 +72,11 @@ public sealed class RotateWebhookSecretCommandHandler
         sub.PreviousSecret = sub.Secret;
         sub.PreviousSecretExpiresAt = DateTime.UtcNow.AddHours(24);
 
-        // Generate new 64-char hex secret (32 raw bytes); protect at rest before persistence (fail closed).
+        // Generate new sc_whsec_ + 64-char hex secret (256-bit entropy); protect at rest before persistence (fail closed).
         var newSecretBytes = RandomNumberGenerator.GetBytes(32);
-        var newPlaintextSecret = Convert.ToHexStringLower(newSecretBytes);
+        var newPlaintextSecret =
+            WebhookSubscriptionPolicy.SigningSecretPrefix
+            + Convert.ToHexStringLower(newSecretBytes);
         sub.Secret = _secretProtector.Protect(newPlaintextSecret, sub.TenantId);
 
         await _repo.UpdateAsync(sub, cancellationToken);

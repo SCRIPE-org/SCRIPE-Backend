@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.DTOs;
+using Core.Application.Features.Webhooks;
 using Core.Application.Features.Webhooks.Commands;
 using Core.Application.Features.Webhooks.Queries;
 using Core.Application.Localization;
@@ -288,7 +289,8 @@ public sealed class WebhookSecretCustodyAndAdmissionTests
         persisted.Should().NotBeNull();
         persisted!.Secret.Should().StartWith("enc:");
         persisted.Secret.Length.Should().Be(88);
-        created.Value!.Secret.Length.Should().Be(64);
+        created.Value!.Secret.Should().StartWith(WebhookSubscriptionPolicy.SigningSecretPrefix);
+        created.Value.Secret.Length.Should().Be(73);
         created.Value.Secret.Should().NotBe(persisted.Secret);
         protector.Unprotect(persisted.Secret, TenantA).Should().Be(created.Value.Secret);
         createLogger.Entries.Should().AllSatisfy(msg => msg.Should().NotContain("do-not-log"));
@@ -328,7 +330,8 @@ public sealed class WebhookSecretCustodyAndAdmissionTests
         persisted.PreviousSecretExpiresAt.Should().NotBeNull();
         persisted.Secret.Should().StartWith("enc:");
         persisted.Secret.Length.Should().Be(88);
-        rotated.Value!.Secret.Length.Should().Be(64);
+        rotated.Value!.Secret.Should().StartWith(WebhookSubscriptionPolicy.SigningSecretPrefix);
+        rotated.Value.Secret.Length.Should().Be(73);
         rotated.Value.Secret.Should().NotBe(created.Value.Secret);
         protector.Unprotect(persisted.Secret, TenantA).Should().Be(rotated.Value.Secret);
     }
