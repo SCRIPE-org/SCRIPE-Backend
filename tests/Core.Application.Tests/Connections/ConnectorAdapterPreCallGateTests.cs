@@ -7,7 +7,7 @@ using NSubstitute;
 
 namespace Core.Application.Tests.Connections;
 
-public sealed class ConnectorAdapterPreCallGateTests
+public sealed partial class ConnectorAdapterPreCallGateTests
 {
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid TenantB = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
@@ -45,7 +45,15 @@ public sealed class ConnectorAdapterPreCallGateTests
 
         await bindingResolver
             .DidNotReceiveWithAnyArgs()
-            .ResolveUseBindingAsync(default, default!, default, default!, default!, default, default);
+            .ResolveUseBindingAsync(
+                default,
+                default!,
+                default,
+                default!,
+                default!,
+                default,
+                default
+            );
         await vault.DidNotReceiveWithAnyArgs().AcquireUseOnlyHandleAsync(default!, default);
     }
 
@@ -188,7 +196,10 @@ public sealed class ConnectorAdapterPreCallGateTests
                     activeBinding
                         ? new ConnectionBindingResolution(
                             ConnectionBindingResolutionStatus.Resolved,
-                            CreateBinding()
+                            CreateBinding() with
+                            {
+                                RefreshGrant = RefreshAuthority,
+                            }
                         )
                         : new ConnectionBindingResolution(ConnectionBindingResolutionStatus.Revoked)
                 )
@@ -198,7 +209,10 @@ public sealed class ConnectorAdapterPreCallGateTests
         var currentHandle = CreateHandle(expiresAtUtc: FixedUtcNow.AddMinutes(-5));
         var vault = Substitute.For<IConnectorCredentialVault>();
         vault
-            .AcquireUseOnlyHandleAsync(Arg.Any<ConnectorOperationContext>(), Arg.Any<CancellationToken>())
+            .AcquireUseOnlyHandleAsync(
+                Arg.Any<ConnectorOperationContext>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ =>
                 Task.FromResult(
                     new ConnectorCredentialAcquireResult(
@@ -257,33 +271,8 @@ public sealed class ConnectorAdapterPreCallGateTests
                 );
             });
 
-        // Binding is still active on pre-check; flip activeBinding true only for the initial call,
-        // then revoke during RefreshUseOnlyHandleAsync.
-        var calls = 0;
-        bindingResolver
-            .ResolveUseBindingAsync(
-                Arg.Any<Guid>(),
-                Arg.Any<string>(),
-                Arg.Any<Guid?>(),
-                Arg.Any<string>(),
-                Arg.Any<string>(),
-                Arg.Any<Guid>(),
-                Arg.Any<CancellationToken>()
-            )
-            .Returns(_ =>
-            {
-                calls++;
-                return Task.FromResult(
-                    calls == 1
-                        ? new ConnectionBindingResolution(
-                            ConnectionBindingResolutionStatus.Resolved,
-                            CreateBinding()
-                        )
-                        : new ConnectionBindingResolution(ConnectionBindingResolutionStatus.Revoked)
-                );
-            });
-
         var revokedMidRefresh = await gate.AuthorizeAsync(adapter, context);
+        refreshCount.Should().Be(1);
         revokedMidRefresh.IsSuccess.Should().BeFalse();
         revokedMidRefresh.Outcome.Should().Be(ConnectorOperationOutcome.UnauthorizedBinding);
     }
@@ -354,9 +343,8 @@ public sealed class ConnectorAdapterPreCallGateTests
         unavailableResult.Outcome.Should().Be(ConnectorOperationOutcome.UnknownOutcome);
         unavailableResult.Error.Code.Should().Be("Connector.BindingUnavailable");
 
-        var vaultUnavailable = await new FailClosedConnectorCredentialVault().AcquireUseOnlyHandleAsync(
-            context
-        );
+        var vaultUnavailable =
+            await new FailClosedConnectorCredentialVault().AcquireUseOnlyHandleAsync(context);
         vaultUnavailable.Status.Should().Be(ConnectorCredentialAcquireStatus.Unavailable);
     }
 
