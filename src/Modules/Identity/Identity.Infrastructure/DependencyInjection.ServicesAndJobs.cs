@@ -79,6 +79,7 @@ public static partial class DependencyInjection
         // Cross-module entitlement & resolution services
         services.AddScoped<IPermissionReader, PermissionReader>();
         services.AddScoped<ITenantPermissionManager, TenantPermissionManager>();
+        services.AddScoped<IActivePersonalTokenCountReader, ActivePersonalTokenCountReader>();
         services.AddScoped<ITenantResourceCountProvider, TenantResourceCountProvider>();
         services.AddScoped<ITenantUserEmailResolver, TenantUserEmailResolver>();
         services.AddScoped<ITenantInfoResolver, TenantInfoResolver>();
@@ -89,6 +90,7 @@ public static partial class DependencyInjection
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();
 
         services.AddScoped<IUserSecurityService, UserSecurityService>();
+        services.AddScoped<ICreatorSecurityAuthorityResolver, CreatorSecurityAuthorityResolver>();
         services.AddSingleton<IUserPermissionCache, UserPermissionCache>();
         services.AddSingleton<IAccountRevocationCache, AccountRevocationCache>();
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();
@@ -102,6 +104,9 @@ public static partial class DependencyInjection
 
     internal static void AddIdentityWebhooks(this IServiceCollection services)
     {
+        services.Configure<Core.Infrastructure.Services.WebhookDispatchOptions>(opts =>
+            opts.DeferCommandDeliveryToBackground = true
+        );
         services.AddScoped<IWebhookDeliveryEngine, WebhookDeliveryEngine>();
         services.AddScoped<IWebhookService, WebhookService>();
         services

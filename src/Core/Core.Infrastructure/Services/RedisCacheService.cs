@@ -144,7 +144,14 @@ public sealed class RedisCacheService : ICacheService
         var value = await _connectionMultiplexer.GetDatabase().StringGetAsync(QualifyKey(key));
         if (!value.HasValue)
             return null;
-        return long.Parse(value.ToString(), System.Globalization.CultureInfo.InvariantCulture);
+        return long.TryParse(
+            value.ToString(),
+            System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var parsed
+        ) && parsed >= 0
+            ? parsed
+            : null;
     }
 
     public async Task RemoveAsync(string key, CancellationToken ct = default)

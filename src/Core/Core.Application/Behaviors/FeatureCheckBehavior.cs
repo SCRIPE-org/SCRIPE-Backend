@@ -69,12 +69,21 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
             return await next();
         }
 
+        var requiredFeatures = featureRequest
+            .RequiredFeatureNames.Where(static f => !string.IsNullOrWhiteSpace(f))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (requiredFeatures.Length == 0 && !string.IsNullOrWhiteSpace(featureRequest.RequiredFeatureName))
+        {
+            requiredFeatures = [featureRequest.RequiredFeatureName];
+        }
+
         // Authenticated Platform Users (no home tenant and not operating under standing membership)
         // may run platform-level identity-provider commands even while X-Tenant-Context points to a
         // target tenant (PBAC is still enforced at the controller). For Integrations.Enabled and
         // Marketplace.Enabled, only tenant-less platform catalog/singleton operations (TenantId == null)
         // bypass edition gating; tenant-scoped writes/reads under X-Tenant-Context still enforce
-        // edition flags.
+        // edition flags. Multi-feature requests bypass ONLY when every required feature qualifies.
         var isPlatformUserContext =
             !_currentUser.ClaimTenantId.HasValue
             && !_currentUser.IsMembershipContext
@@ -82,16 +91,17 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
             && _currentUser.IsOperationalUser;
         if (
             isPlatformUserContext
-            && (
-                IsPlatformLevelFeature(featureRequest.RequiredFeatureName)
+            && requiredFeatures.Length > 0
+            && requiredFeatures.All(featureName =>
+                IsPlatformLevelFeature(featureName)
                 || (
                     !_currentUser.TenantId.HasValue
                     && (
-                        featureRequest.RequiredFeatureName.StartsWith(
+                        featureName.StartsWith(
                             "Integrations.Enabled",
                             StringComparison.OrdinalIgnoreCase
                         )
-                        || featureRequest.RequiredFeatureName.StartsWith(
+                        || featureName.StartsWith(
                             "Marketplace.Enabled",
                             StringComparison.OrdinalIgnoreCase
                         )
@@ -111,38 +121,19 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
         }
 
         var tenantId = _currentUser.TenantId.Value;
-        var featureName = featureRequest.RequiredFeatureName;
 
-        var isEnabled = await _featureChecker.IsEnabledAsync(
-            tenantId,
-            featureName,
-            cancellationToken
-        );
-
-        if (!isEnabled)
+        foreach (var featureName in requiredFeatures)
         {
-            var error = Error.Forbidden(_localizer["feature.notAvailable"]);
+            var isEnabled = await _featureChecker.IsEnabledAsync(
+                tenantId,
+                featureName,
+                cancellationToken
+            );
 
-            // Create failure result — same pattern as ValidationBehavior
-            if (typeof(TResponse) == typeof(Result))
+            if (!isEnabled)
             {
-                return (TResponse)(object)Result.Failure(error);
+                return CreateFailureResult(Error.Forbidden(_localizer["feature.notAvailable"]));
             }
-
-            var resultType = typeof(TResponse);
-            if (
-                resultType.IsGenericType
-                && resultType.GetGenericTypeDefinition() == typeof(Result<>)
-            )
-            {
-                var valueType = resultType.GetGenericArguments()[0];
-                var failureMethod = typeof(Result)
-                    .GetMethod(nameof(Result.Failure), 1, [typeof(Error)])!
-                    .MakeGenericMethod(valueType);
-                return (TResponse)failureMethod.Invoke(null, [error])!;
-            }
-
-            return (TResponse)(object)Result.Failure(error);
         }
 
         return await next();

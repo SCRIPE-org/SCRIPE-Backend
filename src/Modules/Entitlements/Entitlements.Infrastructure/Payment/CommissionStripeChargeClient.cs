@@ -101,7 +101,7 @@ public sealed class CommissionStripeChargeClient(ILogger<CommissionStripeChargeC
             },
             OffSession = true,
             Confirm = true,
-            PaymentMethodTypes = ["card"],
+            AllowedPaymentMethodTypes = ["card"],
         };
 
         try

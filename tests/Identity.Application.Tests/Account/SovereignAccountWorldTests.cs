@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Enums;
 using Identity.Application.Abstractions;
@@ -324,6 +325,12 @@ public sealed class SovereignAccountWorldTests
             )
             .Returns(ci => ci.Arg<PersonalAccessToken>());
 
+        var features = Substitute.For<IFeatureChecker, ITenantCredentialLimitSource>();
+        features.IsEnabledAsync(tenantId, Arg.Any<string>(), default).Returns(true);
+        ((ITenantCredentialLimitSource)features).GetCredentialLimitAsync(tenantId, default).Returns(-1);
+        var locks = Substitute.For<IDistributedLock>();
+        var lease = Substitute.For<IAsyncDisposable>();
+        locks.AcquireAsync(default!, default, default, default).ReturnsForAnyArgs(lease);
         var handler = new CreateAccountIntegrationItemCommandHandler(
             _ctx.CurrentUser,
             _ctx.SovereignRepo,
@@ -334,7 +341,9 @@ public sealed class SovereignAccountWorldTests
             _ctx.NotificationService,
             _ctx.UserRepo,
             _ctx.PermissionRepo,
-            _ctx.TenantPermissionRepo
+            _ctx.TenantPermissionRepo,
+            featureChecker: features,
+            usage: new TenantCredentialUsage(_ctx.CurrentUser, locks: locks)
         );
 
         var cmd = new CreateAccountIntegrationItemCommand(

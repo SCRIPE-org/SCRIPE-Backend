@@ -22,6 +22,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Integrations")]
+[API.Filters.Resource("integrations")]
 [Authorize]
 [OperationalUserOnly]
 [EnableRateLimiting("per-user")]
@@ -200,6 +201,7 @@ public class IntegrationsController : ControllerBase
     [PermissionRequired("apikeys.create")]
     [ProducesResponseType(typeof(CreateApiKeyResult), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> CreateApiKey(
         [FromBody] CreateApiKeyRequest request,
         CancellationToken ct = default
@@ -210,6 +212,25 @@ public class IntegrationsController : ControllerBase
             return error;
         }
 
+        var environment = Integrations.Domain.Entities.ApiKeyEnvironment.Production;
+        if (request.Environment is not null)
+        {
+            if (
+                !Integrations.Domain.Entities.ApiKeyEnvironmentExtensions.TryParseStrict(
+                    request.Environment,
+                    out environment
+                )
+            )
+            {
+                return this.ErrorResult(
+                    Error.Validation(
+                        "ApiKey.InvalidEnvironment",
+                        "Environment must be Production, Staging, or Development."
+                    )
+                );
+            }
+        }
+
         var command = new CreateApiKeyCommand(
             tenantId,
             request.Name,
@@ -218,7 +239,15 @@ public class IntegrationsController : ControllerBase
             request.Description,
             request.RateLimitPerMinute,
             request.MonthlyQuota,
-            request.IpWhitelist
+            request.IpWhitelist,
+            environment,
+            request.UseCase,
+            request.IconKey,
+            request.IconColor,
+            request.AllowedOrigins,
+            request.OwnerUserId,
+            request.NotifyOnExpiry ?? true,
+            request.NotifyOnUnusualActivity ?? false
         );
         var result = await _mediator.Send(command, ct);
 
@@ -232,6 +261,7 @@ public class IntegrationsController : ControllerBase
     [PermissionRequired("apikeys.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RevokeApiKey(string id, CancellationToken ct = default)
     {
@@ -253,6 +283,7 @@ public class IntegrationsController : ControllerBase
     [PermissionRequired("apikeys.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DeleteApiKeyPermanently(
         string id,
         CancellationToken ct = default
@@ -296,6 +327,7 @@ public class IntegrationsController : ControllerBase
     [PermissionRequired("apikeys.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> UpdateApiKey(
         string id,
@@ -324,7 +356,16 @@ public class IntegrationsController : ControllerBase
             request.AlertThresholdPercent,
             request.IpWhitelist,
             userId,
-            userName
+            userName,
+            request.UseCase,
+            request.IconKey,
+            request.IconColor,
+            request.AllowedOrigins,
+            request.OwnerUserId,
+            request.NotifyOnExpiry,
+            request.NotifyOnUnusualActivity,
+            request.ExpiresAt,
+            request.ClearExpiration
         );
 
         var result = await _mediator.Send(command, ct);
@@ -339,6 +380,7 @@ public class IntegrationsController : ControllerBase
     [PermissionRequired("apikeys.update")]
     [ProducesResponseType(typeof(CreateApiKeyResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> RotateApiKey(string id, CancellationToken ct = default)
     {
@@ -470,11 +512,20 @@ public sealed record CreateApiKeyRequest(
     string? Description = null,
     int? RateLimitPerMinute = null,
     int? MonthlyQuota = null,
-    string? IpWhitelist = null
+    string? IpWhitelist = null,
+    string? Environment = null,
+    string? UseCase = null,
+    string? IconKey = null,
+    string? IconColor = null,
+    string? AllowedOrigins = null,
+    string? OwnerUserId = null,
+    bool? NotifyOnExpiry = null,
+    bool? NotifyOnUnusualActivity = null
 );
 
 /// <summary>
 /// Represents the UpdateApiKeyRequest type.
+/// <para><c>Environment</c> is intentionally omitted and immutable after creation.</para>
 /// </summary>
 public sealed record UpdateApiKeyRequest(
     string? Name,
@@ -485,5 +536,14 @@ public sealed record UpdateApiKeyRequest(
     int? MonthlyQuota,
     int? QuotaResetDay,
     int? AlertThresholdPercent,
-    string? IpWhitelist
+    string? IpWhitelist,
+    string? UseCase = null,
+    string? IconKey = null,
+    string? IconColor = null,
+    string? AllowedOrigins = null,
+    string? OwnerUserId = null,
+    bool? NotifyOnExpiry = null,
+    bool? NotifyOnUnusualActivity = null,
+    DateTime? ExpiresAt = null,
+    bool ClearExpiration = false
 );

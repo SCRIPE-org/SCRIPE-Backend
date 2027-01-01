@@ -33,6 +33,8 @@ public static class SecretValidationExtensions
         "BlobStorage:AwsAccessKey",
         "BlobStorage:AwsSecretKey",
         "CustomFields:EncryptionKey",
+        "Webhooks:SecretEncryptionKey",
+        "Webhooks:PreviousSecretEncryptionKeys",
         "Email:Resend:ApiKey",
         "Email:Pass",
         "Email:Smtp:Pass",
@@ -354,6 +356,7 @@ public static class SecretValidationExtensions
             ValidateDistributedLockConfiguration(config, errors);
             ValidateSmsConfiguration(config, errors);
             ValidateEventBusCredentials(config, errors);
+            ValidateWebhookSecretEncryptionConfiguration(config, builder.Environment, errors);
         }
 
         CentralFederationSecretValidator.Validate(
@@ -510,6 +513,22 @@ public static class SecretValidationExtensions
                 "EventBus:RabbitMqPassword is missing or uses the forbidden default 'guest' while EventBus:Provider is 'RabbitMQ'. "
                     + "Set 'EventBus__RabbitMqPassword' (or 'EventBus__RabbitMqConnectionString')."
             );
+        }
+    }
+
+    private static void ValidateWebhookSecretEncryptionConfiguration(
+        IConfiguration config,
+        IHostEnvironment environment,
+        List<string> errors
+    )
+    {
+        try
+        {
+            new AesGcmWebhookSecretProtector(config, environment).ValidateConfiguration();
+        }
+        catch (InvalidOperationException ex)
+        {
+            errors.Add(ex.Message);
         }
     }
 

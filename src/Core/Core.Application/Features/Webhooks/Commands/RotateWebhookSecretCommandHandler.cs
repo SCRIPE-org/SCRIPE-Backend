@@ -21,18 +21,20 @@ public sealed class RotateWebhookSecretCommandHandler
     : IRequestHandler<RotateWebhookSecretCommand, Result<WebhookSubscriptionResponse>>
 {
     private readonly IWebhookRepository _repo;
-    private readonly IUnitOfWork _uow;
+    private readonly IWebhookUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IWebhookSecretProtector _secretProtector;
     private readonly ILogger<RotateWebhookSecretCommandHandler> _logger;
 
     public RotateWebhookSecretCommandHandler(
         IWebhookRepository repo,
-        IUnitOfWork uow,
+        IWebhookUnitOfWork uow,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         ILocalizer localizer,
+        IWebhookSecretProtector secretProtector,
         ILogger<RotateWebhookSecretCommandHandler> logger
     )
     {
@@ -41,6 +43,8 @@ public sealed class RotateWebhookSecretCommandHandler
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _l = localizer;
+        _secretProtector =
+            secretProtector ?? throw new ArgumentNullException(nameof(secretProtector));
         _logger = logger;
     }
 
@@ -68,9 +72,12 @@ public sealed class RotateWebhookSecretCommandHandler
         sub.PreviousSecret = sub.Secret;
         sub.PreviousSecretExpiresAt = DateTime.UtcNow.AddHours(24);
 
-        // Generate new 64-char hex secret
+        // Generate new sc_whsec_ + 64-char hex secret (256-bit entropy); protect at rest before persistence (fail closed).
         var newSecretBytes = RandomNumberGenerator.GetBytes(32);
-        sub.Secret = Convert.ToHexString(newSecretBytes).ToLowerInvariant();
+        var newPlaintextSecret =
+            WebhookSubscriptionPolicy.SigningSecretPrefix
+            + Convert.ToHexStringLower(newSecretBytes);
+        sub.Secret = _secretProtector.Protect(newPlaintextSecret, sub.TenantId);
 
         await _repo.UpdateAsync(sub, cancellationToken);
         await _uow.SaveChangesAsync(cancellationToken);
@@ -81,9 +88,13 @@ public sealed class RotateWebhookSecretCommandHandler
             sub.PreviousSecretExpiresAt
         );
 
-        // Return with FULL secret visible (user needs the new secret)
+        // Return with ONE-TIME plaintext secret visible from in-memory generation.
         return Result.Success(
-            CreateWebhookSubscriptionCommandHandler.MapToResponseWithSecret(sub, _idEncryption)
+            CreateWebhookSubscriptionCommandHandler.MapToResponseWithSecret(
+                sub,
+                _idEncryption,
+                newPlaintextSecret
+            )
         );
     }
 }

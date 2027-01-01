@@ -28,6 +28,17 @@ public interface IWebhookService
     /// <param name="subscriptionId">Subscription to test.</param>
     /// <param name="ct">Cancellation token.</param>
     Task<WebhookTestResult> TestAsync(Guid subscriptionId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Send a synchronous signed test delivery for an optional registered event type and payload.
+    /// Defaults to the standard <c>webhook.test</c> ping when <paramref name="eventType"/> is null.
+    /// </summary>
+    Task<WebhookTestResult> TestAsync(
+        Guid subscriptionId,
+        string? eventType,
+        string? payloadJson,
+        CancellationToken ct = default
+    ) => TestAsync(subscriptionId, ct);
 }
 
 /// <summary>

@@ -958,6 +958,32 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
             StringComparison.Ordinal
         );
         Assert.NotEqual("old_hash", existingPat.TokenHash);
+
+        // 4. Expired PAT cannot be rolled without re-issuance / quota admission.
+        var expiredPat = new PersonalAccessToken
+        {
+            Id = Guid.NewGuid(),
+            UserId = ownerId,
+            TenantId = tenantId,
+            Name = "Expired PAT",
+            TokenPrefix = "scr_pat_expir...",
+            TokenHash = "expired_hash",
+            ScopesJson = "[\"crm.leads.view\"]",
+            ExpiresAtUtc = DateTime.UtcNow.AddMinutes(-1),
+        };
+        _sovereignRepo
+            .GetPersonalAccessTokenByIdAsync(expiredPat.Id, Arg.Any<CancellationToken>())
+            .Returns(expiredPat);
+        _ctx.UnitOfWork.ClearReceivedCalls();
+
+        var expiredRoll = await rollHandler.Handle(
+            new RollPersonalAccessTokenCommand(_ctx.IdEncryption.Encrypt(expiredPat.Id)),
+            CancellationToken.None
+        );
+        Assert.True(expiredRoll.IsFailure);
+        Assert.Equal(ErrorType.Validation, expiredRoll.Error.Type);
+        Assert.Equal("expired_hash", expiredPat.TokenHash);
+        await _ctx.UnitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     /// <summary>

@@ -31,6 +31,7 @@ public sealed partial class GetAccountPlanQueryHandler
     private readonly IIdEncryptionService? _idEncryption;
     private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
     private readonly IQuotaCounterService? _quotaCounterService;
+    private readonly TenantCredentialUsage? _credentialUsage;
     private readonly IBranchOperationsReader? _branchReader;
     private readonly IOperationalScopeAccessResolver? _scopeAccessResolver;
 
@@ -49,7 +50,8 @@ public sealed partial class GetAccountPlanQueryHandler
         ISubscriptionStatusProvider? subscriptionStatusProvider = null,
         IQuotaCounterService? quotaCounterService = null,
         IBranchOperationsReader? branchReader = null,
-        IOperationalScopeAccessResolver? scopeAccessResolver = null
+        IOperationalScopeAccessResolver? scopeAccessResolver = null,
+        TenantCredentialUsage? credentialUsage = null
     )
     {
         _currentUser = currentUser;
@@ -62,6 +64,7 @@ public sealed partial class GetAccountPlanQueryHandler
         _idEncryption = idEncryption;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _quotaCounterService = quotaCounterService;
+        _credentialUsage = credentialUsage;
         _branchReader = branchReader;
         _scopeAccessResolver = scopeAccessResolver;
     }

@@ -74,7 +74,7 @@ public class StripeCheckoutService : IStripeCheckoutService
 
         var options = new SessionCreateOptions
         {
-            PaymentMethodTypes = new List<string> { "card" },
+            AllowedPaymentMethodTypes = new List<string> { "card" },
             Mode = isLifetime ? "payment" : "subscription",
             ClientReferenceId = pendingSessionId,
             CustomerEmail = contactEmail,
