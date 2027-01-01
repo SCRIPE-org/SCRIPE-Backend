@@ -29,7 +29,44 @@ public sealed record ConnectionBindingDescriptor(
     bool AllowsAdministration,
     IReadOnlySet<string> AllowedPurposes,
     DateTimeOffset ObservedAtUtc
-);
+)
+{
+    /// <summary>Refresh is denied unless the owning resolver supplies a current, explicit grant.</summary>
+    public ConnectorRefreshGrant? RefreshGrant { get; init; }
+}
+
+/// <summary>
+/// Owner-issued refresh authority for one operation. Revision identifies the authorization,
+/// not an access token. Owners must change it on revocation, replacement or scope change.
+/// </summary>
+public sealed record ConnectorRefreshGrant(
+    Guid Revision,
+    Guid TenantId,
+    Guid ConnectionId,
+    string ProviderKey,
+    string ExternalAccountId,
+    Guid ActorPrincipalId,
+    string Purpose,
+    string Capability,
+    string ContractVersion,
+    DateTimeOffset ExpiresAtUtc
+)
+{
+    internal bool Authorizes(ConnectorOperationContext context, DateTimeOffset now) =>
+        Revision != Guid.Empty
+        && TenantId == context.TenantId
+        && ConnectionId == context.ConnectionId
+        && ProviderKey == context.ProviderKey
+        && ExternalAccountId == context.ExternalAccountId
+        && ActorPrincipalId == context.ActorPrincipalId
+        && Purpose == context.Purpose
+        && Capability == context.RequiredCapability
+        && ContractVersion == context.ContractVersion
+        && ExpiresAtUtc > now;
+
+    /// <inheritdoc />
+    public override string ToString() => "ConnectorRefreshGrant(redacted)";
+}
 
 /// <summary>
 /// Outcome of resolving a deterministic connection binding for an operation.
