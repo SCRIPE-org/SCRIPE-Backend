@@ -134,9 +134,9 @@ public sealed record RotateWebhookSecretCommand(string Id)
 }
 
 /// <summary>
-/// Send a synchronous test ping to a specific subscription.
+/// Send a synchronous test ping (or optional registered sample event) to a specific subscription.
 /// </summary>
-public sealed record TestWebhookSubscriptionCommand(string Id)
+public sealed record TestWebhookSubscriptionCommand(string Id, string? EventType = null)
     : ICommand<Core.Application.Abstractions.WebhookTestResult>,
         IRequireFeature,
         IIdempotentCommand

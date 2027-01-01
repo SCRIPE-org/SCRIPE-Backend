@@ -1,11 +1,13 @@
 using API.Extensions;
 using API.Filters;
+using API.Services;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Services;
 using Core.Infrastructure.Architecture;
 using Integrations.Application.DTOs;
 using Integrations.Application.Queries;
@@ -141,5 +143,68 @@ public sealed class ApiKeyInsightsController(ISender mediator, ICurrentUser curr
 
         var result = await mediator.Send(new GetApiKeyInsightsQuery(id, tenantId, days), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Lists real ASP.NET Core v1 endpoints unlocked by the specified API key's granted scopes.
+    /// Excludes human-only endpoints and suppresses scopes/endpoints when FLS restricts <c>scopes</c>.
+    /// </summary>
+    [HttpGet("{id}/endpoints")]
+    [PermissionRequired("apikeys.view")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [ProducesResponseType(typeof(ApiKeyUnlockedEndpointsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetUnlockedEndpoints(
+        string id,
+        [FromServices] IApiKeyEndpointDiscoveryService endpointDiscovery,
+        [FromServices] IRestrictedFieldsResolver? restrictedFieldsResolver = null,
+        [FromServices] IConfiguration? configuration = null,
+        CancellationToken ct = default
+    )
+    {
+        if (TryGetTenantId(out var tenantId) is { } error)
+            return error;
+
+        var keyResult = await mediator.Send(new GetApiKeyByIdQuery(id, tenantId), ct);
+        if (!keyResult.IsSuccess)
+            return this.ErrorResult(keyResult.Error);
+
+        var canonicalBaseUrl = ApiKeyPublicBaseUrlHelper.Resolve(configuration, Request);
+        var restrictedFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (restrictedFieldsResolver is not null)
+        {
+            restrictedFields.UnionWith(
+                await restrictedFieldsResolver.GetRestrictedFieldsAsync("apikeys", ct)
+            );
+            restrictedFields.UnionWith(
+                await restrictedFieldsResolver.GetRestrictedFieldsAsync("integrations", ct)
+            );
+        }
+
+        if (
+            !currentUser.IsSystemProtectedUser
+            && currentUser.RestrictedFields is { Count: > 0 }
+        )
+        {
+            restrictedFields.UnionWith(RestrictedFieldsResolver.Resolve(currentUser, "apikeys"));
+            restrictedFields.UnionWith(
+                RestrictedFieldsResolver.Resolve(currentUser, "integrations")
+            );
+        }
+
+        if (restrictedFields.Contains("scopes") || restrictedFields.Contains("*"))
+        {
+            return Ok(endpointDiscovery.BuildRestrictedResponse(canonicalBaseUrl));
+        }
+
+        var grantedScopes = keyResult
+            .Value.Scopes.Split(
+                ',',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+            )
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        return Ok(endpointDiscovery.DiscoverUnlockedEndpoints(grantedScopes, canonicalBaseUrl));
     }
 }

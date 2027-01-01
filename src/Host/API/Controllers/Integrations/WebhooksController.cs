@@ -9,6 +9,7 @@ using Core.Application.Features.Webhooks.Commands;
 using Core.Application.Features.Webhooks.Queries;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
@@ -170,14 +171,21 @@ public class WebhooksController : ControllerBase
     }
 
     /// <summary>
-    /// Send a test ping to a webhook subscription.
+    /// Send a test ping (or optional registered sample event) to a webhook subscription.
     /// </summary>
     [HttpPost("{id}/test")]
     [PermissionRequired("webhooks.update")]
     [ProducesResponseType(typeof(WebhookTestResult), StatusCodes.Status200OK)]
-    public async Task<IActionResult> TestSubscription(string id)
+    public async Task<IActionResult> TestSubscription(
+        string id,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] TestWebhookRequest? request = null,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new TestWebhookSubscriptionCommand(id));
+        var result = await _mediator.Send(
+            new TestWebhookSubscriptionCommand(id, request?.EventType),
+            ct
+        );
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -269,3 +277,6 @@ public class WebhooksController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }
+
+/// <summary>Optional payload for <c>POST /api/v1/webhooks/{id}/test</c>.</summary>
+public sealed record TestWebhookRequest(string? EventType = null);

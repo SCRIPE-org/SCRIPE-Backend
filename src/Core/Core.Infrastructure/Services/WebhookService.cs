@@ -394,7 +394,16 @@ public sealed class WebhookService : IWebhookService
     }
 
     /// <inheritdoc />
-    public async Task<WebhookTestResult> TestAsync(Guid subscriptionId, CancellationToken ct)
+    public Task<WebhookTestResult> TestAsync(Guid subscriptionId, CancellationToken ct) =>
+        TestAsync(subscriptionId, eventType: null, payloadJson: null, ct);
+
+    /// <inheritdoc />
+    public async Task<WebhookTestResult> TestAsync(
+        Guid subscriptionId,
+        string? eventType,
+        string? payloadJson,
+        CancellationToken ct
+    )
     {
         using var scope = _scopeFactory.CreateScope();
         var repo = scope.ServiceProvider.GetRequiredService<IWebhookRepository>();
@@ -432,21 +441,26 @@ public sealed class WebhookService : IWebhookService
             );
         }
 
-        var testPayload = JsonSerializer.Serialize(
-            new
-            {
-                @event = "webhook.test",
-                timestamp = DateTimeOffset.UtcNow,
-                message = "This is a test ping.",
-                subscriptionId = subscriptionId.ToString(),
-            },
-            JsonOptions
-        );
+        var effectiveEventType = string.IsNullOrWhiteSpace(eventType)
+            ? "webhook.test"
+            : eventType.Trim();
+        var testPayload = string.IsNullOrWhiteSpace(payloadJson)
+            ? JsonSerializer.Serialize(
+                new
+                {
+                    @event = "webhook.test",
+                    timestamp = DateTimeOffset.UtcNow,
+                    message = "This is a test ping.",
+                    subscriptionId = subscriptionId.ToString(),
+                },
+                JsonOptions
+            )
+            : payloadJson;
 
         var eventDeliveryId = Guid.NewGuid();
         var log = await _engine.DeliverAsync(
             sub,
-            "webhook.test",
+            effectiveEventType,
             testPayload,
             eventDeliveryId,
             1,
