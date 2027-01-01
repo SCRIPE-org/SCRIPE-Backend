@@ -170,7 +170,13 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
 
         if (descriptorsByKey is not null)
         {
-            var envelopeLookup = BuildEnvelopeFieldIndex(envelope.Fields, descriptorsByKey, contract, issues);
+            var envelopeLookup = BuildEnvelopeFieldIndex(
+                envelope.Fields,
+                descriptorsByKey,
+                contract,
+                issues,
+                out var ambiguousKeys
+            );
 
             foreach (var descriptor in descriptorsByKey.Values.OrderBy(d => d.FieldKey, StringComparer.Ordinal))
             {
@@ -189,6 +195,9 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
                     );
                     continue;
                 }
+
+                if (ambiguousKeys.Contains(descriptor.FieldKey))
+                    continue;
 
                 if (!envelopeLookup.TryGetValue(descriptor.FieldKey, out var element))
                 {
@@ -406,7 +415,7 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
                 )
             )
             {
-                var safeSource = CanonicalDiagnosticSanitizer.SanitizeFieldKey(sourceSystem);
+                var safeSource = CanonicalDiagnosticSanitizer.OpaqueToken(sourceSystem);
                 issues.Add(
                     new CanonicalFieldIssue(
                         "source.sourceSystem",
@@ -459,18 +468,21 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
         IReadOnlyDictionary<string, JsonElement>? rawFields,
         Dictionary<string, CanonicalFieldSemanticDescriptor> descriptorsByKey,
         CanonicalEntityContract contract,
-        List<CanonicalFieldIssue> issues
+        List<CanonicalFieldIssue> issues,
+        out HashSet<string> ambiguousKeys
     )
     {
         var index = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
-        var ambiguousKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        ambiguousKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         if (rawFields is null)
             return index;
 
-        foreach (var pair in rawFields)
+        foreach (var pair in rawFields.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
-            var safeKey = CanonicalDiagnosticSanitizer.SanitizeFieldKey(pair.Key);
+            var safeKey = descriptorsByKey.TryGetValue(pair.Key, out var declared)
+                ? CanonicalDiagnosticSanitizer.SanitizeFieldKey(declared.FieldKey)
+                : CanonicalDiagnosticSanitizer.OpaqueToken(pair.Key);
             if (!index.TryAdd(pair.Key, pair.Value))
             {
                 if (ambiguousKeys.Add(pair.Key))
@@ -487,7 +499,7 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
                 continue;
             }
 
-            if (descriptorsByKey.ContainsKey(pair.Key))
+            if (declared is not null)
                 continue;
 
             if (CanonicalDiagnosticSanitizer.IsForbiddenSecretField(pair.Key))
@@ -517,6 +529,36 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
         return index;
     }
 
+    private static bool ContainsSecretProperty(JsonElement root)
+    {
+        var pending = new Stack<JsonElement>();
+        pending.Push(root);
+        while (pending.TryPop(out var current))
+        {
+            if (current.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in current.EnumerateObject())
+                {
+                    if (CanonicalDiagnosticSanitizer.IsForbiddenSecretField(property.Name))
+                        return true;
+
+                    if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+                        pending.Push(property.Value);
+                }
+            }
+            else if (current.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in current.EnumerateArray())
+                {
+                    if (item.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+                        pending.Push(item);
+                }
+            }
+        }
+
+        return false;
+    }
+
     private static bool TryValidateFieldValue(
         CanonicalFieldSemanticDescriptor descriptor,
         string safeKey,
@@ -526,6 +568,22 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
     )
     {
         value = null;
+
+        if (
+            element.ValueKind == JsonValueKind.String
+            && descriptor.MaxLength is int maxLength
+            && element.GetString()!.Length > maxLength
+        )
+        {
+            issues.Add(
+                new CanonicalFieldIssue(
+                    safeKey,
+                    CanonicalContractErrorCodes.FieldMaxLengthExceeded,
+                    $"Field '{safeKey}' exceeds maximum length {maxLength}."
+                )
+            );
+            return false;
+        }
 
         switch (descriptor.Kind)
         {
@@ -579,19 +637,25 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
                 return TryValidateEnum(descriptor, safeKey, element, issues, out value);
 
             case CanonicalFieldKind.StructuredObject:
-                if (element.ValueKind != JsonValueKind.Object)
+            case CanonicalFieldKind.StructuredArray:
+                var expected = descriptor.Kind == CanonicalFieldKind.StructuredObject
+                    ? JsonValueKind.Object
+                    : JsonValueKind.Array;
+                if (element.ValueKind != expected)
                 {
                     issues.Add(TypeMismatch(safeKey, descriptor.Kind, element.ValueKind));
                     return false;
                 }
 
-                value = element.Clone();
-                return true;
-
-            case CanonicalFieldKind.StructuredArray:
-                if (element.ValueKind != JsonValueKind.Array)
+                if (ContainsSecretProperty(element))
                 {
-                    issues.Add(TypeMismatch(safeKey, descriptor.Kind, element.ValueKind));
+                    issues.Add(
+                        new CanonicalFieldIssue(
+                            safeKey,
+                            CanonicalContractErrorCodes.FieldForbiddenSecret,
+                            $"Field '{safeKey}' contains forbidden secret material."
+                        )
+                    );
                     return false;
                 }
 
@@ -652,18 +716,6 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
                     safeKey,
                     CanonicalContractErrorCodes.ExternalIdentifierInvalid,
                     $"External identifier field '{safeKey}' cannot be empty or whitespace."
-                )
-            );
-            return false;
-        }
-
-        if (descriptor.MaxLength.HasValue && text.Length > descriptor.MaxLength.Value)
-        {
-            issues.Add(
-                new CanonicalFieldIssue(
-                    safeKey,
-                    CanonicalContractErrorCodes.FieldMaxLengthExceeded,
-                    $"Field '{safeKey}' exceeds maximum length {descriptor.MaxLength.Value}."
                 )
             );
             return false;
@@ -738,6 +790,16 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
         return true;
     }
 
+    // JSON already guarantees a valid decimal lexeme. Ignore only trailing fractional
+    // zeros and the sign of zero, so decimal.TryParse cannot silently round input.
+    private static string NormalizeFixedPoint(string number)
+    {
+        var normalized = number.Contains('.', StringComparison.Ordinal)
+            ? number.TrimEnd('0').TrimEnd('.')
+            : number;
+        return normalized == "-0" ? "0" : normalized;
+    }
+
     private static bool TryValidateDecimalNumber(
         CanonicalFieldSemanticDescriptor descriptor,
         string safeKey,
@@ -772,6 +834,11 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
                 NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
                 CultureInfo.InvariantCulture,
                 out var decimalValue
+            )
+            || !string.Equals(
+                NormalizeFixedPoint(raw),
+                NormalizeFixedPoint(decimalValue.ToString(CultureInfo.InvariantCulture)),
+                StringComparison.Ordinal
             )
         )
         {
@@ -1071,18 +1138,6 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
             return false;
         }
 
-        if (descriptor.MaxLength.HasValue && raw.Length > descriptor.MaxLength.Value)
-        {
-            issues.Add(
-                new CanonicalFieldIssue(
-                    safeKey,
-                    CanonicalContractErrorCodes.FieldMaxLengthExceeded,
-                    $"Field '{safeKey}' exceeds maximum length {descriptor.MaxLength.Value}."
-                )
-            );
-            return false;
-        }
-
         if (!ContactSearchNormalizer.TryNormalizeEmail(raw, out var normalized))
         {
             issues.Add(
@@ -1128,18 +1183,6 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
                     safeKey,
                     CanonicalContractErrorCodes.FieldLossyCoercion,
                     $"Phone field '{safeKey}' rejected scientific notation corruption."
-                )
-            );
-            return false;
-        }
-
-        if (descriptor.MaxLength.HasValue && raw.Length > descriptor.MaxLength.Value)
-        {
-            issues.Add(
-                new CanonicalFieldIssue(
-                    safeKey,
-                    CanonicalContractErrorCodes.FieldMaxLengthExceeded,
-                    $"Field '{safeKey}' exceeds maximum length {descriptor.MaxLength.Value}."
                 )
             );
             return false;

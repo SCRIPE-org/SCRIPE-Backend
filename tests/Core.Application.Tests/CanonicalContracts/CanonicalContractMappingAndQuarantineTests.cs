@@ -361,10 +361,12 @@ public sealed class CanonicalContractMappingAndQuarantineTests
 
         Assert.False(output.IsValid);
         Assert.Null(output.Record);
+        // Issues sort by the canonical key, independent of the spelling supplied in the payload.
+        Assert.Equal(["currency", "title"], output.Issues.Select(i => i.FieldKey).ToArray());
         Assert.Equal(
             [
-                CanonicalContractErrorCodes.FieldAmbiguous,
                 CanonicalContractErrorCodes.FieldMissing,
+                CanonicalContractErrorCodes.FieldAmbiguous,
             ],
             output.Issues.Select(i => i.Code).ToArray()
         );
@@ -421,7 +423,7 @@ public sealed class CanonicalContractMappingAndQuarantineTests
         Assert.False(q.AllowsAutomaticMerge);
         Assert.Equal(DateTimeKind.Utc, q.QuarantinedAtUtc.Kind);
         Assert.Single(q.IdentifierFingerprints);
-        Assert.StartsWith("stripe:order_id:sha256:", q.IdentifierFingerprints[0], StringComparison.Ordinal);
+        Assert.StartsWith("sha256:", q.IdentifierFingerprints[0], StringComparison.Ordinal);
         Assert.DoesNotContain(ExternalIdCanary, q.RedactedDiagnosticSummary, StringComparison.Ordinal);
         Assert.DoesNotContain(ExternalIdCanary, q.IdentifierFingerprints[0], StringComparison.Ordinal);
     }
@@ -625,6 +627,140 @@ public sealed class CanonicalContractMappingAndQuarantineTests
         Assert.DoesNotContain(SecretCanary, q1.RedactedDiagnosticSummary, StringComparison.Ordinal);
         Assert.DoesNotContain("\u202E", q1.RedactedDiagnosticSummary, StringComparison.Ordinal);
         Assert.All(q1.AffectedFieldKeys, k => Assert.DoesNotContain(SecretCanary, k, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void UntrustedKeyAndSourceMetadataNeverAppearInQuarantine()
+    {
+        var original = CreateValidEnvelope();
+        var envelope = original with
+        {
+            CorrelationId = "customer@example.com",
+            Source = original.Source with
+            {
+                SourceRecordVersion = ExternalIdCanary,
+                SourceSystem = SecretCanary,
+                SchemaName = "schema\u202E" + SecretCanary,
+            },
+            Fields = new Dictionary<string, JsonElement>(original.Fields)
+            {
+                [SecretCanary] = JsonSerializer.SerializeToElement(42),
+            },
+        };
+
+        var contract = CreateFullContract();
+        var output = _validator.ValidateDetailed(envelope, contract, FixedUtcNow);
+        Assert.DoesNotContain(SecretCanary, JsonSerializer.Serialize(output.Issues), StringComparison.Ordinal);
+        var decision = _quarantine.Evaluate(envelope, contract, [], FixedUtcNow);
+        var record = Assert.IsType<CanonicalQuarantineRecord>(decision.QuarantineRecord);
+        var serialized = JsonSerializer.Serialize(record);
+        Assert.DoesNotContain(SecretCanary, serialized, StringComparison.Ordinal);
+        Assert.DoesNotContain(ExternalIdCanary, serialized, StringComparison.Ordinal);
+        Assert.DoesNotContain("customer@example.com", serialized, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AmbiguousKeysCannotSelectTheFirstTypedValue()
+    {
+        var fields = new Dictionary<string, JsonElement>(CreateValidEnvelope().Fields, StringComparer.Ordinal)
+        {
+            ["TITLE"] = JsonSerializer.SerializeToElement(42),
+        };
+        var first = CreateValidEnvelope(overrideFields: fields);
+        var reversed = first with { Fields = fields.Reverse().ToDictionary(p => p.Key, p => p.Value) };
+        var contract = CreateFullContract();
+        var a = _validator.ValidateDetailed(first, contract, FixedUtcNow);
+        var b = _validator.ValidateDetailed(reversed, contract, FixedUtcNow);
+        Assert.Equal(CanonicalContractErrorCodes.FieldAmbiguous, Assert.Single(a.Issues).Code);
+        Assert.Equal(a.Issues.ToArray(), b.Issues.ToArray());
+    }
+
+    [Theory]
+    [InlineData("metadata", "{\"data\":[{\"apiKey\":\"sensitive\"}]}")]
+    [InlineData("tags", "[{\"data\":{\"apiKey\":\"sensitive\"}}]")]
+    public void NestedSecretFieldsAreRejectedWithoutDisclosure(string key, string raw)
+    {
+        var fields = new Dictionary<string, JsonElement>(CreateValidEnvelope().Fields)
+        {
+            [key] = JsonSerializer.Deserialize<JsonElement>(raw),
+        };
+        var result = _validator.ValidateDetailed(
+            CreateValidEnvelope(overrideFields: fields),
+            CreateFullContract(),
+            FixedUtcNow
+        );
+        var issue = Assert.Single(result.Issues);
+        Assert.Equal(CanonicalContractErrorCodes.FieldForbiddenSecret, issue.Code);
+        Assert.Equal(key, issue.FieldKey);
+        Assert.DoesNotContain("apiKey", issue.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("sensitive", issue.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("1.00000000000000000000000000001", false)]
+    [InlineData("1.00000000000000000000000000000", true)]
+    [InlineData("1.0", true)]
+    [InlineData("-0.0", true)]
+    public void DecimalMappingRejectsRoundingEvenWithoutScaleLimit(string raw, bool expected)
+    {
+        var fields = new Dictionary<string, JsonElement>(CreateValidEnvelope().Fields)
+        {
+            ["amount"] = JsonSerializer.Deserialize<JsonElement>(raw),
+        };
+        var contract = CreateFullContract();
+        contract = contract with
+        {
+            Fields = contract.Fields.Select(f => f with { MaxDecimalScale = null }).ToArray(),
+        };
+        var result = _validator.ValidateDetailed(CreateValidEnvelope(overrideFields: fields), contract, FixedUtcNow);
+        Assert.Equal(expected, result.IsValid);
+        if (!expected)
+            Assert.Equal(CanonicalContractErrorCodes.FieldLossyCoercion, Assert.Single(result.Issues).Code);
+    }
+
+    [Theory]
+    [InlineData("status")]
+    [InlineData("referenceId")]
+    public void StringLengthGuardAlsoAppliesToCodedFields(string key)
+    {
+        var contract = CreateFullContract();
+        contract = contract with
+        {
+            Fields = contract.Fields.Select(f => f.FieldKey == key ? f with { MaxLength = 3 } : f).ToArray(),
+        };
+        var output = _validator.ValidateDetailed(CreateValidEnvelope(), contract, FixedUtcNow);
+        Assert.Equal(CanonicalContractErrorCodes.FieldMaxLengthExceeded, Assert.Single(output.Issues).Code);
+    }
+
+    [Fact]
+    public void QuarantineExcludesUnrelatedRowsAndCombinesRepeatedMatches()
+    {
+        var envelope = CreateValidEnvelope();
+        var id = envelope.ExternalIdentifiers[0];
+        var decision = _quarantine.Evaluate(
+            envelope,
+            CreateFullContract(),
+            [
+                new(id, TenantA, [EntityOne]),
+                new(id, TenantA, [EntityTwo]),
+                new(id with { Value = "other" }, TenantA, [EntityOne]),
+            ],
+            FixedUtcNow
+        );
+        var q = Assert.IsType<CanonicalQuarantineRecord>(decision.QuarantineRecord);
+        Assert.Contains("CANONICAL_EXTERNAL_ID_AMBIGUOUS_MATCH", q.IssueCodes);
+        Assert.DoesNotContain("CANONICAL_EXTERNAL_ID_CROSS_ENTITY_CONFLICT", q.IssueCodes);
+    }
+
+    [Fact]
+    public void NullMatchListCannotBecomeANewEntityCandidate()
+    {
+        var envelope = CreateValidEnvelope();
+        var id = envelope.ExternalIdentifiers[0];
+        var decision = _quarantine.Evaluate(envelope, CreateFullContract(), [new(id, TenantA, null!)], FixedUtcNow);
+        Assert.Equal(CanonicalDisposition.Quarantined, decision.Disposition);
+        Assert.False(decision.IsNewRecordCandidate);
+        Assert.True(_quarantine.Evaluate(envelope, CreateFullContract(), [new(id, TenantA, [])], FixedUtcNow).IsNewRecordCandidate);
     }
 
     [Fact]
