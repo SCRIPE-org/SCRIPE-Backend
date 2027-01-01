@@ -15,6 +15,16 @@ public partial class FinanceDevDataSeeder
     private const string ConsolidatedReceiptKey = "seed-rec-ahly-consol-001";
     private const string ConsolidatedRefundKey = "seed-ref-ahly-consol-001";
 
+    /// <summary>
+    /// Clamps a seeded UTC timestamp to the start of <paramref name="utcNow"/>'s UTC month so
+    /// 1st-of-month early-morning runs never roll seeded records into the prior month or year.
+    /// </summary>
+    public static DateTime ClampToCurrentUtcMonth(DateTime candidateUtc, DateTime utcNow)
+    {
+        var monthStartUtc = new DateTime(utcNow.Year, utcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        return candidateUtc < monthStartUtc ? monthStartUtc : candidateUtc;
+    }
+
     private static async Task SeedScopedEnterpriseSettlementAsync(
         FinanceDbContext context,
         ILogger logger,
@@ -31,6 +41,7 @@ public partial class FinanceDevDataSeeder
                 i => i.TenantId == tenantId && i.InvoiceNumber == ConsolidatedInvoiceNumber,
                 ct
             );
+        var invoiceAtUtc = ClampToCurrentUtcMonth(utcNow.AddHours(-3), utcNow);
         if (invoice is null)
         {
             invoice = new CustomerInvoice
@@ -46,11 +57,11 @@ public partial class FinanceDevDataSeeder
                 TotalAmount = 5000m,
                 PaidAmount = 2900m,
                 ScopeLevel = OperationalScopeLevel.Consolidated,
-                IssuedAtUtc = utcNow.AddHours(-3),
+                IssuedAtUtc = invoiceAtUtc,
                 DueAtUtc = utcNow.AddDays(14),
                 Source = "ManualEnterpriseOrder",
                 SourceReference = "ENT-AHLY-CONSOL-2026-001",
-                CreatedAt = utcNow.AddHours(-3),
+                CreatedAt = invoiceAtUtc,
             };
             await context.CustomerInvoices.AddAsync(invoice, ct);
             changed = true;
@@ -102,6 +113,7 @@ public partial class FinanceDevDataSeeder
                     ),
                 ct
             );
+        var paymentAtUtc = ClampToCurrentUtcMonth(utcNow.AddHours(-2), utcNow);
         if (payment is null)
         {
             payment = new RecordedPayment
@@ -119,12 +131,12 @@ public partial class FinanceDevDataSeeder
                 BranchId = DevSeedConstants.AhlyMainBranchId,
                 SiteId = DevSeedConstants.AhlyMainSiteId,
                 DepartmentId = DevSeedConstants.AhlyFinanceDeptId,
-                RecordedAtUtc = utcNow.AddHours(-2),
+                RecordedAtUtc = paymentAtUtc,
                 RecordedByActorId = DevSeedConstants.AhlySuperUserId,
                 IdempotencyKey = ConsolidatedPaymentKey,
                 ExternalReference = "WIRE_CIB_ENT_2026001",
                 Reason = "Cross-branch corporate settlement transfer",
-                CreatedAt = utcNow.AddHours(-2),
+                CreatedAt = paymentAtUtc,
             };
             await context.RecordedPayments.AddAsync(payment, ct);
             changed = true;
@@ -136,6 +148,7 @@ public partial class FinanceDevDataSeeder
                 a => a.TenantId == tenantId && a.IdempotencyKey == ConsolidatedAllocKey,
                 ct
             );
+        var allocationAtUtc = ClampToCurrentUtcMonth(utcNow.AddHours(-1), utcNow);
         if (allocation is null)
         {
             allocation = new PaymentAllocation
@@ -145,14 +158,15 @@ public partial class FinanceDevDataSeeder
                 PaymentId = payment.Id,
                 InvoiceId = invoice.Id,
                 Amount = 3500m,
-                AllocatedAtUtc = utcNow.AddHours(-1),
+                AllocatedAtUtc = allocationAtUtc,
                 IdempotencyKey = ConsolidatedAllocKey,
-                CreatedAt = utcNow.AddHours(-1),
+                CreatedAt = allocationAtUtc,
             };
             await context.PaymentAllocations.AddAsync(allocation, ct);
             changed = true;
         }
 
+        var receiptAtUtc = ClampToCurrentUtcMonth(utcNow.AddMinutes(-45), utcNow);
         if (
             !await context
                 .PaymentReceipts.IgnoreQueryFilters()
@@ -170,10 +184,10 @@ public partial class FinanceDevDataSeeder
                     RecordedPaymentId = payment.Id,
                     ReceiptNumber = "REC-AHLY-2026-CONSOL-001",
                     IdempotencyKey = ConsolidatedReceiptKey,
-                    IssuedAtUtc = utcNow.AddMinutes(-45),
+                    IssuedAtUtc = receiptAtUtc,
                     IssuedByActorId = DevSeedConstants.AhlySuperUserId,
                     AcknowledgementNotes = "Enterprise consolidated bank transfer acknowledged.",
-                    CreatedAt = utcNow.AddMinutes(-45),
+                    CreatedAt = receiptAtUtc,
                 },
                 ct
             );
@@ -186,6 +200,7 @@ public partial class FinanceDevDataSeeder
                 r => r.TenantId == tenantId && r.IdempotencyKey == ConsolidatedRefundKey,
                 ct
             );
+        var refundAtUtc = ClampToCurrentUtcMonth(utcNow.AddMinutes(-30), utcNow);
         if (refund is null)
         {
             refund = new PaymentRefund
@@ -198,10 +213,10 @@ public partial class FinanceDevDataSeeder
                 Amount = 600m,
                 IdempotencyKey = ConsolidatedRefundKey,
                 Reason = "Partial corporate retainer schedule adjustment across branches.",
-                RefundedAtUtc = utcNow.AddMinutes(-30),
+                RefundedAtUtc = refundAtUtc,
                 RefundedByActorId = DevSeedConstants.AhlySuperUserId,
                 ExternalReference = "REF-AHLY-CONSOL-001",
-                CreatedAt = utcNow.AddMinutes(-30),
+                CreatedAt = refundAtUtc,
             };
             await context.PaymentRefunds.AddAsync(refund, ct);
             changed = true;

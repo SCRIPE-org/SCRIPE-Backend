@@ -225,8 +225,53 @@ public class FeaturesController : ControllerBase
         CancellationToken ct
     )
     {
+        // A previously cached grant can outlive a downgrade on a separate host.
+        if (featureName == ITenantCredentialLimitSource.FeatureName)
+        {
+            if (_featureChecker is not ILocalTenantCredentialLimitSource owner)
+                return StatusCode(StatusCodes.Status503ServiceUnavailable);
+
+            var current = await owner.GetCredentialLimitAsync(tenantId, ct);
+            return current is int value
+                ? Ok(value)
+                : StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
         var limit = await _featureChecker.GetLimitAsync(tenantId, featureName, ct);
         return Ok(limit);
+    }
+
+    /// <summary>
+    /// Internal provenance-preserving credential-limit endpoint for split-host callers.
+    /// Distinguishes explicit <c>-1</c> unlimited grants from finite limits and fail-closed outages.
+    /// </summary>
+    [HttpGet("internal/tenant/{tenantId:guid}/credential-limit")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    [ProducesResponseType(typeof(TenantCredentialLimitResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(TenantCredentialLimitResponse),
+        StatusCodes.Status503ServiceUnavailable
+    )]
+    public async Task<IActionResult> GetCredentialLimit(Guid tenantId, CancellationToken ct)
+    {
+        if (
+            tenantId == Guid.Empty
+            || _featureChecker is not ILocalTenantCredentialLimitSource owner
+        )
+        {
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                TenantCredentialLimitResponse.FromResolved(null)
+            );
+        }
+
+        var current = await owner.GetCredentialLimitAsync(tenantId, ct);
+        var payload = TenantCredentialLimitResponse.FromResolved(current);
+        return payload.Status == TenantCredentialLimitResponse.UnavailableStatus
+            ? StatusCode(StatusCodes.Status503ServiceUnavailable, payload)
+            : Ok(payload);
     }
 
     [HttpGet("internal/tier")]

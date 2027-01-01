@@ -31,7 +31,9 @@ public record GetApiKeyChartDataQuery(
 ) : IQuery<Result<IReadOnlyList<ApiKeyChartDataPoint>>>, IRequireFeature
 {
     /// <inheritdoc />
-    public string RequiredFeatureName => "Integrations.Enabled";
+    public string RequiredFeatureName => "Integrations.ApiKeys.Enabled";
+    public IReadOnlyList<string> RequiredFeatureNames =>
+        ["Integrations.Enabled", "Integrations.ApiKeys.Enabled"];
 }
 
 /// <summary>
@@ -109,6 +111,39 @@ public sealed class GetApiKeyChartDataQueryHandler
         }
         else
         {
+            // ApiKeyDailyStats lacks endpoint and status-code breakdowns. When either filter is
+            // supplied, aggregate filtered usage logs by UTC day instead of silently ignoring it.
+            if (
+                !string.IsNullOrWhiteSpace(request.EndpointFilter)
+                || !string.IsNullOrWhiteSpace(request.StatusCodeGroup)
+            )
+            {
+                var logs = await _readRepo.GetUsageLogsInRangeAsync(
+                    keyId,
+                    request.StartDate,
+                    request.EndDate,
+                    ct
+                );
+                var filtered = FilterLogs(logs, request.EndpointFilter, request.StatusCodeGroup);
+
+                var filteredPoints = filtered
+                    .GroupBy(l =>
+                        DateOnly.FromDateTime(l.RequestedAt)
+                            .ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
+                    )
+                    .OrderBy(g => g.Key)
+                    .Select(g => new ApiKeyChartDataPoint(
+                        g.Key,
+                        g.LongCount(),
+                        g.LongCount(l => l.StatusCode >= 200 && l.StatusCode < 300),
+                        g.LongCount(l => l.StatusCode >= 400),
+                        g.Any() ? g.Average(l => l.ResponseTimeMs) : 0
+                    ))
+                    .ToList();
+
+                return Result.Success<IReadOnlyList<ApiKeyChartDataPoint>>(filteredPoints);
+            }
+
             // Read from ApiKeyDailyStats
             var startDate = DateOnly.FromDateTime(request.StartDate);
             var endDate = DateOnly.FromDateTime(request.EndDate);

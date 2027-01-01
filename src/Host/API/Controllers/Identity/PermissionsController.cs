@@ -151,6 +151,38 @@ public sealed class PermissionsController : ControllerBase
         return Ok(ids);
     }
 
+    /// <summary>
+    /// Internal tenant-bound API key creator authority endpoint for split-host callers.
+    /// Verifies active creator, active tenant, and creator-to-tenant binding atomically;
+    /// fails closed with <c>503</c> when Identity authority cannot be established locally.
+    /// </summary>
+    [HttpGet("internal/tenant/{tenantId:guid}/creator/{creatorId:guid}/api-key-authority")]
+    [AllowAnonymous]
+    [InternalServiceOnly]
+    [ApiExplorerSettings(IgnoreApi = true)]
+    [ProducesResponseType(typeof(CreatorAuthorityResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(CreatorAuthorityResult), StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GetApiKeyCreatorAuthority(
+        Guid tenantId,
+        Guid creatorId,
+        CancellationToken ct
+    )
+    {
+        var resolver = HttpContext?.RequestServices.GetService<ICreatorSecurityAuthorityResolver>();
+        if (resolver is not ILocalCreatorSecurityAuthorityResolver localResolver)
+        {
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                CreatorAuthorityResult.Unavailable()
+            );
+        }
+
+        var authority = await localResolver.ResolveForApiKeyAsync(tenantId, creatorId, ct);
+        return authority.Status == CreatorAuthorityStatus.Unavailable
+            ? StatusCode(StatusCodes.Status503ServiceUnavailable, authority)
+            : Ok(authority);
+    }
+
     /// <summary>Internal service endpoint retrieving cached permissions for an operational user.</summary>
     [HttpGet("internal/user/{userId}/permissions")]
     [AllowAnonymous]

@@ -68,7 +68,7 @@ public sealed class WebhookDeliveryEngineSecurityTests
         {
             Id = Guid.NewGuid(),
             Url = "https://8.8.8.8/webhook",
-            Secret = "test-webhook-secret",
+            Secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         };
 
         var result = await engine.DeliverAsync(

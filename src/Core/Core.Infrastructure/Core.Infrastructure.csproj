@@ -54,7 +54,6 @@
     <PackageReference Include="Scriban" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
-    <PackageReference Include="System.IdentityModel.Tokens.Jwt" VersionOverride="8.26.0" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
 
     <!-- OpenTelemetry & EF Core Mapping: AstraFlow -->

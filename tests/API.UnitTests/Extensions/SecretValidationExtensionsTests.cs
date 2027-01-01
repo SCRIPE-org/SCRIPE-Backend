@@ -740,4 +740,39 @@ public sealed class SecretValidationExtensionsTests
         optionsDefaults.RabbitMqUsername.Should().BeNull();
         optionsDefaults.RabbitMqPassword.Should().BeNull();
     }
+
+    [Theory]
+    [InlineData("Production", "your-32-character-secret-key-here")]
+    [InlineData("Production", "mid-string-change-this-secret-key-32-chars")]
+    [InlineData("UAT", "short")]
+    public void ValidateProductionSecrets_RejectsPlaceholderOrShortWebhookEncryptionKeys(
+        string environmentName,
+        string badWebhookKey
+    )
+    {
+        var builder = WebApplication.CreateBuilder(
+            new WebApplicationOptions { EnvironmentName = environmentName, Args = [] }
+        );
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["Jwt:Secret"] = "unit-test-jwt-signing-secret-with-32-chars",
+                ["IdEncryption:Key"] = "unit-test-id-encryption-secret-with-32-chars",
+                ["Database:ConnectionString"] = "Host=localhost;Database=test",
+                ["Csrf:Secret"] = "unit-test-csrf-secret-with-at-least-32-chars",
+                ["SignupSecurity:HmacKey"] = "unit-test-signup-secret-with-at-least-32-chars",
+                ["Security:InternalApiKey"] = "unit-test-internal-api-key-with-at-least-32-chars",
+                ["Verification:VerifierKey"] = "unit-test-dedicated-otp-verifier-key-32-characters",
+                ["Email:Mode"] = "Dev",
+                ["Saml:SpBaseUrl"] = "https://api.scripe.org",
+                ["Saml:IdpEntityId"] = "https://api.scripe.org/api/v1/auth/saml/metadata",
+                ["Webhooks:SecretEncryptionKey"] = badWebhookKey,
+            }
+        );
+
+        var act = () => builder.ValidateProductionSecrets();
+
+        act.Should().Throw<InvalidOperationException>();
+    }
 }

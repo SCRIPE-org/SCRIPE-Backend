@@ -141,24 +141,42 @@ public sealed partial class GetAccountPlanQueryHandler
             );
         if (apiKeysEnabled)
         {
-            var (maxApiKeys, apiKeysCounter) = await ResolveAsync(
-                "Integrations.ApiKeys.MaxPerTenant",
-                QuotaResourceTypes.ApiKey
-            );
-            var pats = (await _sovereignRepository.GetPersonalAccessTokensAsync(userId, ct)) ?? [];
-            var nowUtc = DateTime.UtcNow;
-            var activePatCount = pats.Count(p =>
-                !p.IsDeleted && p.RevokedAtUtc is null && p.ExpiresAtUtc > nowUtc
-            );
-            quotas.Add(
-                CreateQuotaDto(
-                    "Integrations.ApiKeys.MaxPerTenant",
-                    "API Keys & Personal Access Tokens",
-                    Math.Max(activePatCount, apiKeysCounter),
-                    maxApiKeys,
-                    "Keys"
-                )
-            );
+            AccountCredentialQuota? quota = null;
+            if (isPlatformSovereign)
+            {
+                var pats = (await _sovereignRepository.GetPersonalAccessTokensAsync(userId, ct)) ?? [];
+                var nowUtc = DateTime.UtcNow;
+                var active = pats.Count(p =>
+                    !p.IsDeleted && p.RevokedAtUtc is null && p.ExpiresAtUtc > nowUtc
+                );
+                quota = new AccountCredentialQuota(active, -1, null);
+            }
+            else if (tenantId is Guid tid)
+            {
+                quota = await AccountCredentialQuota.ReadAsync(
+                    _currentUser,
+                    tid,
+                    _featureChecker,
+                    _credentialUsage,
+                    _quotaCounterService,
+                    DateTime.UtcNow,
+                    ct,
+                    batchedQuotas
+                );
+            }
+
+            if (quota is not null)
+            {
+                quotas.Add(
+                    CreateQuotaDto(
+                        ITenantCredentialLimitSource.FeatureName,
+                        "API Keys & Personal Access Tokens",
+                        quota.Active,
+                        quota.Limit,
+                        "Keys"
+                    )
+                );
+            }
         }
 
         if (await IsModuleFeatureEnabledAsync(tenantId, isPlatformSovereign, "Venue.Enabled", ct))
