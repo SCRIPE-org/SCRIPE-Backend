@@ -164,7 +164,7 @@ public sealed class DataProtectionKeyMaterial
         }
     }
 
-    private static bool IsKnownPlaceholderOrDevKey(string key)
+    internal static bool IsKnownPlaceholderOrDevKey(string key)
     {
         if (InternalApiKeyProvider.IsKnownDevelopmentOrPlaceholderKey(key))
             return true;

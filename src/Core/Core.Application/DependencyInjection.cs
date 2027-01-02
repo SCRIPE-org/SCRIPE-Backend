@@ -7,14 +7,18 @@ using AstraFlow.Mediator;
 using AstraFlow.Security;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Commercial;
+using Core.Application.Abstractions.Connections;
 using Core.Application.Abstractions.Personnel;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Diagnostics;
+using Core.Application.Features.Webhooks;
 using Core.Application.Idempotency;
 using Core.Application.Mapping.Resolvers;
 using Core.Application.Security;
 using Core.Application.Services;
+using Core.Application.Services.Connections;
+using Core.Domain.Abstractions;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -299,14 +303,37 @@ public static class ApplicationServiceExtensions
         // type registry, the caller's permissions and the existence registry, so
         // a module holding a reference to another module's record can enforce that
         // record's own read rules without depending on the owning module.
+        services.AddScoped<TenantCredentialUsage>();
         services.AddScoped<IEntityReadAuthorizer, EntityReadAuthorizer>();
 
-        // ── Domain Event Publisher ─────────────────────────────────────────────
+        // ── Domain Event Publisher & Safe Outbox Type Allowlist ────────────────
         services.AddScoped<Events.IDomainEventPublisher, Events.ScripeDomainEventPublisher>();
+        services.TryAddSingleton<Events.IOutboxEventTypeAllowlist, Events.OutboxEventTypeAllowlist>();
 
         // ── Composable Personnel & Commercial Capability Contracts ─────────────
         services.TryAddScoped<IPersonnelDirectoryReader, CompositePersonnelDirectoryReader>();
         services.TryAddScoped<ICommercialCapabilityResolver, CommercialCapabilityResolver>();
+
+        // ── Typed Connector Adapter Pre-Call Gate Contracts (CN-C01) ─────────
+        services.TryAddSingleton<ConnectorRefreshCoordinator>();
+        services.TryAddScoped<IConnectionBindingResolver, FailClosedConnectionBindingResolver>();
+        services.TryAddScoped<IConnectorCredentialVault, FailClosedConnectorCredentialVault>();
+        services.TryAddScoped<IConnectorPreCallGate, ConnectorPreCallGate>();
+
+        // ── Webhook UnitOfWork Fallback (fail-closed until Integrations overrides) ──
+        services.TryAddScoped<IWebhookUnitOfWork, FailClosedWebhookUnitOfWork>();
+
+        // ── Connection Lifecycle, Egress & Resilient Recovery (CN-C02) ───────
+        services.TryAddSingleton<IOperationConnectionPinStore, InMemoryOperationConnectionPinStore>();
+        services.TryAddSingleton<IConnectionQuarantineStore, InMemoryConnectionQuarantineStore>();
+        services.TryAddScoped<IConnectionBindingCatalog, FailClosedConnectionBindingCatalog>();
+        services.TryAddScoped<IDeterministicConnectionResolver, DeterministicConnectionResolver>();
+        services.TryAddSingleton<IConnectionLifecycleCoordinator, ConnectionLifecycleCoordinator>();
+        services.TryAddSingleton<IConnectorEgressPolicy, ConnectorEgressPolicy>();
+        services.TryAddSingleton<IConnectorOperationJournal, InMemoryConnectorOperationJournal>();
+        services.TryAddSingleton<IConnectorCircuitBreakerRegistry, InMemoryConnectorCircuitBreakerRegistry>();
+        services.TryAddSingleton<IConnectorDelayProvider, SystemConnectorDelayProvider>();
+        services.TryAddScoped<IConnectorResilientExecutor, ConnectorResilientExecutor>();
 
         // ── Memory Cache & Static Nav / Permission Catalogs ────────────────────
         services.AddMemoryCache();

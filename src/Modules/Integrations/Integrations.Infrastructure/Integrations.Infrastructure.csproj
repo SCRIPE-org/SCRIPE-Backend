@@ -12,6 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Integrations.Application.Tests" />
     <ProjectReference Include="..\Integrations.Application\Integrations.Application.csproj" />
     <ProjectReference Include="..\..\..\Core\Core.Infrastructure\Core.Infrastructure.csproj" />
   </ItemGroup>

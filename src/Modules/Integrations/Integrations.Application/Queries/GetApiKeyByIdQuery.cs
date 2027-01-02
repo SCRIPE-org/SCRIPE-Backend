@@ -1,7 +1,9 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Integrations.Application.DTOs;
+using Integrations.Application.Services;
 using Integrations.Domain.Interfaces;
 
 namespace Integrations.Application.Queries;
@@ -14,7 +16,9 @@ public record GetApiKeyByIdQuery(string KeyId, Guid TenantId)
         IRequireFeature
 {
     /// <inheritdoc />
-    public string RequiredFeatureName => "Integrations.Enabled";
+    public string RequiredFeatureName => "Integrations.ApiKeys.Enabled";
+    public IReadOnlyList<string> RequiredFeatureNames =>
+        ["Integrations.Enabled", "Integrations.ApiKeys.Enabled"];
 }
 
 /// <summary>
@@ -25,14 +29,23 @@ public sealed class GetApiKeyByIdQueryHandler
 {
     private readonly IApiKeyReadRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ILocalizer _localizer;
+    private readonly IUserReader? _userReader;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetApiKeyByIdQueryHandler(
         IApiKeyReadRepository repository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        ILocalizer localizer,
+        IUserReader? userReader = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
+        _localizer = localizer;
+        _userReader = userReader;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<ApiKeyDetailResponse>> Handle(
@@ -42,13 +55,13 @@ public sealed class GetApiKeyByIdQueryHandler
     {
         var decryptedKeyId = _idEncryption.TryDecrypt(request.KeyId);
         if (decryptedKeyId is null || decryptedKeyId == Guid.Empty)
-            return Result.Failure<ApiKeyDetailResponse>(Error.NotFound("API key not found."));
+            return Result.Failure<ApiKeyDetailResponse>(Error.NotFound(_localizer.NotFound("apiKey")));
         var keyId = decryptedKeyId.Value;
 
         var key = await _repository.GetByIdWithScopeChangesAsync(keyId, ct);
 
         if (key == null || key.TenantId != request.TenantId)
-            return Result.Failure<ApiKeyDetailResponse>(Error.NotFound("API key not found."));
+            return Result.Failure<ApiKeyDetailResponse>(Error.NotFound(_localizer.NotFound("apiKey")));
 
         var scopeChanges = key
             .ScopeChangeLogs.OrderByDescending(s => s.ChangedAt)
@@ -60,6 +73,19 @@ public sealed class GetApiKeyByIdQueryHandler
                 s.ChangedByUserName
             ))
             .ToList();
+
+        var restrictedFields = await ApiKeyReadSecurityHelper.GetRestrictedFieldsUnionAsync(
+            _restrictedFieldsResolver,
+            ct
+        );
+        var owner = await ApiKeyReadSecurityHelper.ResolvePrincipalAsync(
+            request.TenantId,
+            key.OwnerUserId,
+            _userReader,
+            _idEncryption,
+            restrictedFields,
+            ct
+        );
 
         return Result<ApiKeyDetailResponse>.Success(
             new ApiKeyDetailResponse(
@@ -83,7 +109,18 @@ public sealed class GetApiKeyByIdQueryHandler
                 key.LastUsedAt,
                 key.LastUsedFromIp,
                 key.IpWhitelist,
-                scopeChanges
+                scopeChanges,
+                Environment: key.Environment,
+                UseCase: key.UseCase,
+                IconKey: key.IconKey,
+                IconColor: key.IconColor,
+                AllowedOrigins: key.AllowedOrigins,
+                OwnerUserId: owner?.UserId,
+                OwnerName: owner?.DisplayName,
+                OwnerEmail: owner?.Email,
+                OwnerInitials: owner?.Initials,
+                NotifyOnExpiry: key.NotifyOnExpiry,
+                NotifyOnUnusualActivity: key.NotifyOnUnusualActivity
             )
         );
     }

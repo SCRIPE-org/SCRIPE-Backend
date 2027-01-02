@@ -44,7 +44,10 @@ public sealed class GetWebhookDeadLettersQueryHandler
         var subId = _idEncryption.TryDecrypt(request.SubscriptionId);
         if (subId is null)
             return Result.Failure<WebhookDeliveryLogListResponse>(
-                Error.Validation("Webhook.InvalidId", "Invalid webhook ID.")
+                Error.Validation(
+                    "Webhook.InvalidId",
+                    _l["entity.invalidId", new { entity = _l.Entity("webhook") }]
+                )
             );
 
         // Tenant isolation: verify the subscription belongs to the caller

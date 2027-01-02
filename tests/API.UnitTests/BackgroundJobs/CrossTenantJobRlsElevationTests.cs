@@ -87,20 +87,26 @@ public sealed class CrossTenantJobRlsElevationTests
         await db.SaveChangesAsync();
 
         var cache = Substitute.For<ICacheService>();
+        var counterStore = Substitute.For<IApiKeyCounterStore>();
         var observedReasons = new List<RlsElevationReason>();
         var lookedUpKeys = new List<string>();
-        cache
-            .GetAsync<string>(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        counterStore
+            .GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
                 observedReasons.Add(RlsElevationScope.AmbientReason);
                 lookedUpKeys.Add(ci.Arg<string>());
                 return ci.Arg<string>().StartsWith("quota:apikey:", StringComparison.Ordinal)
-                    ? "95"
-                    : null;
+                    ? 95L
+                    : (long?)null;
             });
 
-        var job = new ApiKeyQuotaAlertJob(db, cache, NullLogger<ApiKeyQuotaAlertJob>.Instance);
+        var job = new ApiKeyQuotaAlertJob(
+            db,
+            cache,
+            counterStore,
+            NullLogger<ApiKeyQuotaAlertJob>.Instance
+        );
         RlsElevationScope.AmbientReason.Should().Be(RlsElevationReason.None);
         await job.ExecuteAsync(CancellationToken.None);
 
@@ -130,10 +136,10 @@ public sealed class CrossTenantJobRlsElevationTests
         db.ApiKeys.AddRange(activeA, activeB, deleted, revoked);
         await db.SaveChangesAsync();
 
-        var cache = Substitute.For<ICacheService>();
+        var counterStore = Substitute.For<IApiKeyCounterStore>();
         var observedReasons = new List<RlsElevationReason>();
         var removedKeys = new List<string>();
-        cache
+        counterStore
             .RemoveAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
             {
@@ -142,7 +148,11 @@ public sealed class CrossTenantJobRlsElevationTests
                 return Task.CompletedTask;
             });
 
-        var job = new ApiKeyQuotaResetJob(db, cache, NullLogger<ApiKeyQuotaResetJob>.Instance);
+        var job = new ApiKeyQuotaResetJob(
+            db,
+            counterStore,
+            NullLogger<ApiKeyQuotaResetJob>.Instance
+        );
         await job.ExecuteAsync(CancellationToken.None);
 
         observedReasons.Count.Should().Be(2);

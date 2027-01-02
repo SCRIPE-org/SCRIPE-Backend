@@ -33,8 +33,8 @@ public interface IWebhookRepository
     );
 
     /// <summary>
-    /// Get a paginated list of subscriptions with optional search, status filter, and tenant scope.
-    /// Pass scopeTenantId=null for Super User (see all), or a specific Guid for tenant visibility.
+    /// Get a paginated list of subscriptions with optional search, status, environment filter, and tenant scope.
+    /// A null owner selects only platform-owned subscriptions for authorized platform callers.
     /// </summary>
     Task<(IReadOnlyList<WebhookSubscription> Items, int Total)> GetPagedAsync(
         int page,
@@ -42,7 +42,8 @@ public interface IWebhookRepository
         string? search = null,
         bool? isActive = null,
         Guid? scopeTenantId = null,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        WebhookEnvironment? environment = null
     );
 
     /// <summary>
@@ -70,7 +71,7 @@ public interface IWebhookRepository
     Task DeleteAsync(WebhookSubscription subscription, CancellationToken ct = default);
 
     /// <summary>
-    /// Get all subscriptions for a specific tenant (or all if scopeTenantId is null).
+    /// Get subscriptions for the selected owner. Null means platform-owned only.
     /// Used for bulk toggle operations.
     /// </summary>
     Task<List<WebhookSubscription>> GetAllByTenantAsync(
@@ -123,11 +124,36 @@ public interface IWebhookRepository
     // ─── Retry Queue ─────────────────────────────────────────────────
 
     /// <summary>
-    /// Get delivery logs that are due for retry (Status = Retrying, NextRetryAt <= now).
+    /// Get delivery logs that are due for retry (Status = Retrying, NextRetryAt &lt;= now).
     /// Returns a capped batch to prevent memory pressure.
     /// </summary>
     Task<List<WebhookDeliveryLog>> GetDueRetriesAsync(
         int batchSize = 50,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Atomically claims a due retry row by advancing <c>NextRetryAt</c> to
+    /// <paramref name="leaseUntilUtc"/> only when it is still <see cref="DeliveryStatus.Retrying"/>
+    /// and due as of <paramref name="utcNow"/>. Returns <see langword="false"/> if another worker
+    /// already claimed or completed the delivery.
+    /// </summary>
+    Task<bool> TryClaimRetryAsync(
+        Guid logId,
+        DateTime utcNow,
+        DateTime leaseUntilUtc,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Atomically persists the outcome of a claimed retry attempt under background-job RLS
+    /// elevation only when the row is still <see cref="DeliveryStatus.Retrying"/> and fenced to
+    /// <paramref name="expectedLeaseUntilUtc"/>. Returns <see langword="false"/> if the lease was
+    /// reclaimed or finalized by another worker.
+    /// </summary>
+    Task<bool> TryCompleteRetryAsync(
+        WebhookDeliveryLog log,
+        DateTime expectedLeaseUntilUtc,
         CancellationToken ct = default
     );
 
@@ -144,7 +170,7 @@ public interface IWebhookRepository
     );
 
     /// <summary>
-    /// Get all dead-lettered delivery logs for a subscription (for replay-all).
+    /// Get up to the oldest 100 dead-lettered delivery logs for a subscription (for bounded replay-all).
     /// </summary>
     Task<List<WebhookDeliveryLog>> GetAllDeadLettersAsync(
         Guid subscriptionId,
@@ -173,11 +199,34 @@ public interface IWebhookRepository
     );
 
     /// <summary>
-    /// Get system-wide health summary across all subscriptions.
-    /// Optionally scoped to a tenant.
+    /// Get health for the selected owner. Null means platform-owned only.
     /// </summary>
     Task<WebhookHealthSummary> GetHealthSummaryAsync(
         Guid? scopeTenantId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Projects lightweight delivery telemetry rows strictly excluding payload, headers,
+    /// response body, and request URL for dashboard aggregation.
+    /// </summary>
+    Task<IReadOnlyList<WebhookDashboardLogRow>> GetDashboardLogMetricsAsync(
+        Guid? scopeTenantId,
+        DateTime fromUtc,
+        DateTime toUtc,
+        IReadOnlyCollection<Guid> subscriptionIds,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Returns cross-endpoint recent delivery rows scoped to the caller's tenant boundary,
+    /// strictly excluding payloads, headers, and response bodies.
+    /// </summary>
+    Task<(IReadOnlyList<WebhookRecentDeliveryRow> Items, int TotalCount)> GetRecentDeliveriesAsync(
+        Guid? scopeTenantId,
+        string statusFilter,
+        int limit,
+        WebhookEnvironment? environment = null,
         CancellationToken ct = default
     );
 
@@ -233,6 +282,9 @@ public record DailyDeliveryStatsRow(
 
 /// <summary>
 /// Aggregate analytics summary for a single subscription.
+/// <paramref name="FailedEvents"/> counts all unsuccessful attempted deliveries
+/// (<c>Retrying + DeadLettered</c>); <paramref name="DeadLetteredCount"/> and
+/// <paramref name="RetryingCount"/> provide its status breakdown.
 /// </summary>
 public record WebhookAnalyticsSummary(
     int TotalEvents,
@@ -242,6 +294,18 @@ public record WebhookAnalyticsSummary(
     int RetryingCount,
     double AvgLatencyMs,
     double P95LatencyMs
+);
+
+/// <summary>
+/// Lightweight non-sensitive delivery metric projection for dashboard summaries.
+/// Excludes payload JSON, request headers, response body, and URL query data.
+/// </summary>
+public record WebhookDashboardLogRow(
+    Guid SubscriptionId,
+    DateTime CreatedAt,
+    bool IsSuccess,
+    DeliveryStatus Status,
+    double LatencyMs
 );
 
 /// <summary>

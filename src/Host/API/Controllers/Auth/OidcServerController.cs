@@ -1,12 +1,14 @@
 using System.Security.Claims;
-using API.Security;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
+using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.Options;
 using global::Identity.Application.Queries.GetOidcIdentity;
+using global::Identity.Application.Queries.GetOidcPermanentAuthorization;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -80,13 +82,14 @@ public sealed partial class OidcServerController : ControllerBase
     ///
     /// GET flow:
     ///   1. Check OidcSession cookie → if no cookie, Challenge() → /oidc/login
-    ///   2. User authenticated → check consent requirement
-    ///   3. If consent required → redirect to SPA consent page
-    ///   4. If no consent needed → auto-approve → issue auth code
+    ///   2. User authenticated → check consent requirement and permanent authorization coverage
+    ///   3. If consent required or scopes expanded → redirect to SPA consent page
+    ///   4. If covered / approved → persist/reuse permanent authorization and issue auth code
     ///
     /// POST flow (consent approval from SPA):
     ///   1. Check OidcSession cookie (still valid from GET step)
-    ///   2. User authenticated → issue auth code → redirect to client app
+    ///   2. Validate CSRF consent_ticket + check explicit deny
+    ///   3. Persist/upgrade permanent authorization bound to tenantId + principalType → issue auth code
     /// </summary>
     [HttpGet("~/connect/authorize")]
     [HttpPost("~/connect/authorize")]
@@ -110,25 +113,7 @@ public sealed partial class OidcServerController : ControllerBase
 
         if (!sessionValid)
         {
-            if (result is { Succeeded: true })
-            {
-                await HttpContext.SignOutAsync("OidcSession");
-            }
-
-            var returnUrl =
-                Request.PathBase
-                + Request.Path
-                + QueryString.Create(
-                    Request.HasFormContentType
-                        ? Request.Form.Select(x =>
-                            KeyValuePair.Create<string, string?>(x.Key, x.Value.ToString())
-                        )
-                        : Request.Query.Select(x =>
-                            KeyValuePair.Create<string, string?>(x.Key, x.Value.ToString())
-                        )
-                );
-
-            return Redirect($"/oidc/login?returnUrl={Uri.EscapeDataString(returnUrl)}");
+            return await RedirectToLoginForAuthorizeAsync(result);
         }
 
         // Step 2: User IS authenticated — look up the OAuth app
@@ -137,17 +122,33 @@ public sealed partial class OidcServerController : ControllerBase
         var userId = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value
             ?? principal.FindFirst("sub")?.Value
             ?? "";
+        if (
+            !Guid.TryParse(userId, out var userGuid)
+            || userGuid == Guid.Empty
+            || !AccountPrincipalTypes.TryReadSessionPrincipal(principal, out var isOperationalUser)
+        )
+        {
+            return Forbid("OidcSession");
+        }
+
+        var principalFamily = isOperationalUser
+            ? AccountPrincipalTypes.User
+            : AccountPrincipalTypes.CustomerAccount;
+        var userTenantId = Guid.TryParse(
+            principal.FindFirst("tenantId")?.Value,
+            out var parsedTenantId
+        )
+            ? parsedTenantId
+            : (Guid?)null;
+
+        if (!isOperationalUser && (!userTenantId.HasValue || userTenantId.Value == Guid.Empty))
+        {
+            return Forbid("OidcSession");
+        }
 
         global::Identity.Domain.Entities.OAuthApplication? oauthApp = null;
         if (!string.IsNullOrWhiteSpace(clientId))
         {
-            var userTenantId = Guid.TryParse(
-                principal.FindFirst("tenantId")?.Value,
-                out var parsedTenantId
-            )
-                ? parsedTenantId
-                : (Guid?)null;
-
             var appResult = await _mediator.Send(
                 new global::Identity.Application.Queries.OAuthApplication.GetOAuthApplicationByClientIdQuery(
                     clientId,
@@ -180,91 +181,107 @@ public sealed partial class OidcServerController : ControllerBase
             return Forbid(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         }
 
-        // Step 3: Consent Check and CSRF Protection
-        bool requireConsent = oauthApp.RequireConsent;
+        // Step 3: Resolve existing permanent authorization status & enforce consent (no silent scope growth)
+        var requestedScopes = request.GetScopes();
+        var ct = HttpContext.RequestAborted;
+
+        string? openIddictAppId = null;
+        var hasExistingAuthorization = false;
+        var existingCoversAllScopes = false;
+        var hasPromptConsent = request.HasPromptValue("consent");
+
+        if (!string.IsNullOrWhiteSpace(clientId))
+        {
+            var openIddictApp = await _applicationManager.FindByClientIdAsync(clientId, ct);
+            if (openIddictApp is not null)
+            {
+                openIddictAppId = await _applicationManager.GetIdAsync(openIddictApp, ct);
+            }
+
+            if (!string.IsNullOrWhiteSpace(openIddictAppId))
+            {
+                var statusResult = await _mediator.Send(
+                    new GetOidcPermanentAuthorizationQuery(
+                        userGuid,
+                        openIddictAppId,
+                        principalFamily,
+                        userTenantId,
+                        requestedScopes
+                    ),
+                    ct
+                );
+                if (statusResult is { IsSuccess: true, Value: not null })
+                {
+                    hasExistingAuthorization = statusResult.Value.HasExistingAuthorization;
+                    existingCoversAllScopes = statusResult.Value.CoversAllRequestedScopes;
+                }
+            }
+        }
+
+        // Force fresh explicit consent whenever scopes exceed an existing permanent authorization,
+        // when prompt=consent is requested, or when RequireConsent is set without a covering grant.
+        var scopesExpandedBeyondExisting = hasExistingAuthorization && !existingCoversAllScopes;
+        var mustValidateConsentTicket =
+            oauthApp.RequireConsent || scopesExpandedBeyondExisting || hasPromptConsent;
+        var needsConsentPrompt =
+            hasPromptConsent
+            || scopesExpandedBeyondExisting
+            || (oauthApp.RequireConsent && !existingCoversAllScopes);
 
         if (HttpMethods.IsGet(Request.Method))
         {
-            if (requireConsent)
+            if (needsConsentPrompt)
             {
-                // CSRF PROTECTION: Generate a secure consent_ticket
-                var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                var ticketData = $"{userId}|{clientId}|{request.Scope}|{timestamp}";
-                var consentTicket = _protector.Protect(ticketData);
-
-                var decoupleInteractive =
-                    _federationOptions?.Value is
-                    { Enabled: true, DecoupleIdpInteractiveFrontendUrl: true };
-                var frontendUrl =
-                    !decoupleInteractive
-                    && oauthApp.TenantId.HasValue
-                    && _tenantUrlResolver is not null
-                        ? (
-                            await _tenantUrlResolver.GetFrontendBaseUrlAsync(
-                                oauthApp.TenantId.Value,
-                                HttpContext.RequestAborted
-                            )
-                        ).TrimEnd('/')
-                        : OidcInteractiveUrlResolver.ResolveInteractiveFrontendBaseUrl(
-                            _configuration,
-                            _tenantUrlResolver,
-                            _federationOptions,
-                            _tenancyOptions
-                        );
-                var oidcQueryString = BuildOidcQueryString(request);
-                var displayName = oauthApp.DisplayName ?? clientId;
-
-                var consentUrl =
-                    $"{frontendUrl}/authorize?{oidcQueryString}&display_name={Uri.EscapeDataString(displayName ?? "")}&consent_ticket={Uri.EscapeDataString(consentTicket)}";
-
-                return Redirect(consentUrl);
+                return await RedirectToConsentAsync(request, oauthApp, userId, clientId, ct);
             }
         }
         else if (HttpMethods.IsPost(Request.Method))
         {
-            if (!Request.HasFormContentType)
+            var deniedOrInvalid = ValidateAuthorizePostConsent(
+                request,
+                userId,
+                clientId,
+                mustValidateConsentTicket
+            );
+            if (deniedOrInvalid is not null)
             {
-                return Forbid("OidcSession");
-            }
-
-            if (
-                requireConsent
-                && !ValidateConsentTicket(
-                    Request.Form["consent_ticket"].ToString(),
-                    userId,
-                    clientId,
-                    request.Scope
-                )
-            )
-            {
-                return Forbid("OidcSession");
-            }
-
-            // Explicit Deny: let OpenIddict redirect ONLY to the pre-registered redirect_uri
-            // with error=access_denied (blocks client-side open redirect and javascript: XSS).
-            if (IsConsentDenied(Request.Form))
-            {
-                return Forbid(
-                    properties: new AuthenticationProperties(
-                        new Dictionary<string, string?>
-                        {
-                            [OpenIddictServerAspNetCoreConstants.Properties.Error] =
-                                OpenIddictConstants.Errors.AccessDenied,
-                            [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] =
-                                "The user denied access to this application.",
-                        }
-                    ),
-                    authenticationSchemes: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme
-                );
+                return deniedOrInvalid;
             }
         }
 
-        // Step 4: Build OIDC principal + issue auth code
+        // Step 4: Persist/reuse durable per-user permanent authorization via mediator handler
+        if (string.IsNullOrWhiteSpace(openIddictAppId))
+        {
+            _logger.LogWarning(
+                "Refusing to issue OIDC authorization code without OpenIddict application record for client {ClientId}.",
+                clientId
+            );
+            return Forbid(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+        }
+
+        var authorizationResult = await _mediator.Send(
+            new EnsureOidcPermanentAuthorizationCommand(
+                userGuid,
+                openIddictAppId,
+                principalFamily,
+                userTenantId,
+                requestedScopes
+            ),
+            ct
+        );
+        if (!authorizationResult.IsSuccess || string.IsNullOrWhiteSpace(authorizationResult.Value))
+        {
+            return Forbid(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+        }
+
+        // Step 5: Build OIDC principal bound to the durable authorization + issue auth code
         var oidcPrincipal = await BuildOidcPrincipalAsync(principal, request);
         if (oidcPrincipal is null)
         {
             return Forbid("OidcSession");
         }
+
+        oidcPrincipal.SetAuthorizationId(authorizationResult.Value);
 
         if (oauthApp.AccessTokenLifetimeMinutes > 0)
             oidcPrincipal.SetAccessTokenLifetime(
