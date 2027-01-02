@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Core.Application.Common;
 using Core.Application.DataExchange;
 using Core.Application.Search;
@@ -24,6 +25,7 @@ public static class CanonicalContractErrorCodes
     public const string FieldUnknown = "CANONICAL_FIELD_UNKNOWN";
     public const string FieldAmbiguous = "CANONICAL_FIELD_AMBIGUOUS";
     public const string FieldForbiddenSecret = "CANONICAL_FIELD_FORBIDDEN_SECRET";
+    public const string FieldUnitMismatch = "CANONICAL_FIELD_UNIT_MISMATCH";
     public const string FieldTypeMismatch = "CANONICAL_FIELD_TYPE_MISMATCH";
     public const string FieldLossyCoercion = "CANONICAL_FIELD_LOSSY_COERCION";
     public const string FieldOutOfRange = "CANONICAL_FIELD_OUT_OF_RANGE";
@@ -53,7 +55,12 @@ public sealed record CanonicalValidatedValue(
     string FieldKey,
     CanonicalFieldKind Kind,
     object? Value
-);
+)
+{
+    /// <summary>Exact declared numeric unit, if present. Values are never converted.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Unit { get; init; }
+}
 
 /// <summary>
 /// Immutable validated canonical payload emitted strictly when all contract, version, UTC,
@@ -249,8 +256,32 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
                         descriptor.FieldKey,
                         descriptor.Kind,
                         null
-                    );
+                    ) { Unit = descriptor.Unit };
                     continue;
+                }
+
+                if (descriptor.Unit is string expectedUnit)
+                {
+                    // Exactly two distinct members prevent duplicate keys from selecting a winner.
+                    if (
+                        element.ValueKind != JsonValueKind.Object
+                        || !element.TryGetProperty("unit", out var unit)
+                        || unit.ValueKind != JsonValueKind.String
+                        || !unit.ValueEquals(expectedUnit)
+                        || !element.TryGetProperty("value", out var magnitude)
+                        || element.EnumerateObject().Skip(2).Any()
+                    )
+                    {
+                        issues.Add(
+                            new CanonicalFieldIssue(
+                                safeKey,
+                                CanonicalContractErrorCodes.FieldUnitMismatch,
+                                $"Field '{safeKey}' requires a value with its exact declared unit."
+                            )
+                        );
+                        continue;
+                    }
+                    element = magnitude;
                 }
 
                 if (TryValidateFieldValue(descriptor, safeKey, element, issues, out var typedValue))
@@ -259,7 +290,7 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
                         descriptor.FieldKey,
                         descriptor.Kind,
                         typedValue
-                    );
+                    ) { Unit = descriptor.Unit };
                 }
             }
         }
@@ -354,6 +385,15 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
 
             if (
                 !Enum.IsDefined(descriptor.Kind)
+                || (
+                    descriptor.Unit is string unit
+                    && (
+                        descriptor.Kind is not (CanonicalFieldKind.WholeNumber or CanonicalFieldKind.DecimalNumber)
+                        || string.IsNullOrWhiteSpace(unit)
+                        || unit != unit.Trim()
+                        || unit.Any(char.IsControl)
+                    )
+                )
                 || descriptor.MaxLength is < 0
                 || descriptor.MaxDecimalScale is < 0
                 || (
