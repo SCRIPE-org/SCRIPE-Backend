@@ -1,5 +1,8 @@
 using System.Globalization;
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
+using Core.Application.Features.Webhooks.Queries;
+using Core.Domain.Abstractions;
 using Core.Infrastructure.Localization;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -12,6 +15,53 @@ namespace API.IntegrationTests;
 public class LocalizationTests
 {
     [Theory]
+    [InlineData("en", "Invalid Webhook ID")]
+    [InlineData("ar", "معرّف اشتراك الويب هوك غير صالح")]
+    public async Task SharedLocalizer_ShouldResolveInvalidWebhookId(
+        string cultureName,
+        string expectedTranslation
+    )
+    {
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var environment = Substitute.For<IWebHostEnvironmentAccessor>();
+        environment.ContentRootPath.Returns(AppContext.BaseDirectory);
+        var factory = new JsonStringLocalizerFactory(
+            cache,
+            Options.Create(new JsonLocalizationOptions { ResourcesPath = "Resources", EnableHotReload = false }),
+            NullLoggerFactory.Instance,
+            NullLogger<JsonStringLocalizerFactory>.Instance,
+            environment
+        );
+        var handler = new GetWebhookSubscriptionByIdQueryHandler(
+            Substitute.For<IWebhookRepository>(),
+            Substitute.For<IIdEncryptionService>(),
+            Substitute.For<ICurrentUser>(),
+            new ScripeLocalizer(factory.CreateSharedLocalizer())
+        );
+        var original = CultureInfo.CurrentCulture;
+        var originalUi = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = new CultureInfo(cultureName);
+            var result = await handler.Handle(
+                new GetWebhookSubscriptionByIdQuery("invalid-fixture"),
+                CancellationToken.None
+            );
+            result.Error.Code.Should().Be("Webhook.InvalidId");
+            result.Error.Message.Should().Be(expectedTranslation);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+            CultureInfo.CurrentUICulture = originalUi;
+        }
+    }
+
+    [Theory]
+    [InlineData("en", "entities.webhook", "Webhook")]
+    [InlineData("ar", "entities.webhook", "اشتراك الويب هوك")]
+    [InlineData("en", "entities.apiKey", "API key")]
+    [InlineData("ar", "entities.apiKey", "مفتاح واجهة برمجة التطبيقات")]
     [InlineData("en", "auth.invalidCredentials", "Invalid username or password")]
     [InlineData("ar", "auth.invalidCredentials", "اسم المستخدم أو كلمة المرور غير صحيحة")]
     [InlineData(

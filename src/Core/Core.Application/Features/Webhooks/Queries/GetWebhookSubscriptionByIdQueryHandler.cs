@@ -47,7 +47,10 @@ public sealed class GetWebhookSubscriptionByIdQueryHandler
         var id = _idEncryption.TryDecrypt(request.Id);
         if (id is null)
             return Result.Failure<WebhookSubscriptionResponse>(
-                Error.Validation("Webhook.InvalidId", "Invalid webhook ID.")
+                Error.Validation(
+                    "Webhook.InvalidId",
+                    _l["entity.invalidId", new { entity = _l.Entity("webhook") }]
+                )
             );
 
         var sub = await _repo.GetByIdAsync(id.Value, cancellationToken);

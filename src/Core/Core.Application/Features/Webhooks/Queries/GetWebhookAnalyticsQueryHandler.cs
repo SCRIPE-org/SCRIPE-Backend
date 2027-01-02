@@ -44,7 +44,10 @@ public sealed class GetWebhookAnalyticsQueryHandler
         var subId = _idEncryption.TryDecrypt(request.SubscriptionId);
         if (subId is null)
             return Result.Failure<WebhookAnalyticsResponse>(
-                Error.Validation("Webhook.InvalidId", "Invalid webhook ID.")
+                Error.Validation(
+                    "Webhook.InvalidId",
+                    _l["entity.invalidId", new { entity = _l.Entity("webhook") }]
+                )
             );
 
         var sub = await _repo.GetByIdAsync(subId.Value, cancellationToken);

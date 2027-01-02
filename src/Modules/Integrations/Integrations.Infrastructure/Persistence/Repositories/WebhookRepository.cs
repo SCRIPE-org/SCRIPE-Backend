@@ -1,5 +1,6 @@
 // FILE-EXCEPTION: file length
 using Core.Application.Abstractions;
+using Core.Application.Features.Webhooks;
 using Core.Application.RowLevelSecurity;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
@@ -111,10 +112,10 @@ public sealed class WebhookRepository : IWebhookRepository
         WebhookEnvironment? environment = null
     )
     {
-        var query = _db.WebhookSubscriptions.AsNoTracking().Where(s => !s.IsDeleted);
+        if (!WebhookManagementScope.Matches(_currentUser, scopeTenantId))
+            return ([], 0);
 
-        if (scopeTenantId.HasValue)
-            query = query.Where(s => s.TenantId == scopeTenantId.Value);
+        var query = OwnedSubscriptions(scopeTenantId);
 
         if (environment.HasValue)
             query = query.Where(s => s.Environment == environment.Value);
@@ -157,36 +158,26 @@ public sealed class WebhookRepository : IWebhookRepository
         return Task.CompletedTask;
     }
 
-    private bool IsAuthorizedPlatformGlobal() =>
-        _currentUser is { IsSystemProtectedUser: true }
-        && !_currentUser.ClaimTenantId.HasValue
-        && !_currentUser.EffectiveTenantId.HasValue;
+    // The management context selects the owner, independently of the events a hook receives.
+    private IQueryable<WebhookSubscription> OwnedSubscriptions(Guid? tenantId) =>
+        _db.WebhookSubscriptions.AsNoTracking().Where(s => !s.IsDeleted && s.TenantId == tenantId);
+
+    private IQueryable<WebhookDeliveryLog> OwnedLogs(Guid? tenantId)
+    {
+        var ownedIds = OwnedSubscriptions(tenantId).Select(s => s.Id);
+        return _db.WebhookDeliveryLogs.AsNoTracking()
+            .Where(l => l.TenantId == tenantId && ownedIds.Contains(l.SubscriptionId));
+    }
 
     public async Task<List<WebhookSubscription>> GetAllByTenantAsync(
         Guid? scopeTenantId,
         CancellationToken ct
     )
     {
-        if (!scopeTenantId.HasValue)
-        {
-            if (!IsAuthorizedPlatformGlobal())
-                return [];
+        if (!WebhookManagementScope.Matches(_currentUser, scopeTenantId))
+            return [];
 
-            using var globalRlsScope = BeginElevation(
-                RlsElevationReason.PlatformCrossTenant,
-                "WebhookRepository.GetAllByTenant"
-            );
-            return await _db
-                .WebhookSubscriptions.IgnoreQueryFilters()
-                .AsNoTracking()
-                .Where(s => !s.IsDeleted)
-                .ToListAsync(ct);
-        }
-
-        return await _db
-            .WebhookSubscriptions.AsNoTracking()
-            .Where(s => !s.IsDeleted && s.TenantId == scopeTenantId.Value)
-            .ToListAsync(ct);
+        return await OwnedSubscriptions(scopeTenantId).ToListAsync(ct);
     }
 
     /// <summary>
@@ -523,27 +514,10 @@ public sealed class WebhookRepository : IWebhookRepository
         CancellationToken ct
     )
     {
-        var isAuthorizedPlatformGlobal =
-            !scopeTenantId.HasValue
-            && (
-                _currentUser is null
-                || (
-                    _currentUser.IsSystemProtectedUser
-                    && !_currentUser.ClaimTenantId.HasValue
-                    && !_currentUser.EffectiveTenantId.HasValue
-                )
-            );
-        using var rlsScope = isAuthorizedPlatformGlobal
-            ? BeginElevation(
-                RlsElevationReason.PlatformCrossTenant,
-                "WebhookRepository.GetHealthSummary"
-            )
-            : null;
-        var subsQuery = _db.WebhookSubscriptions.AsNoTracking().Where(s => !s.IsDeleted);
+        if (!WebhookManagementScope.Matches(_currentUser, scopeTenantId))
+            return new WebhookHealthSummary(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
-        if (scopeTenantId.HasValue)
-            subsQuery = subsQuery.Where(s => s.TenantId == scopeTenantId.Value);
-
+        var subsQuery = OwnedSubscriptions(scopeTenantId);
         var activeEndpoints = await subsQuery.CountAsync(s => s.IsActive, ct);
         var disabledEndpoints = await subsQuery.CountAsync(s => !s.IsActive, ct);
         var autoDisabled = await subsQuery.CountAsync(
@@ -557,39 +531,12 @@ public sealed class WebhookRepository : IWebhookRepository
         var totalAll = totalSuccess + totalFailed;
         var successRate = totalAll > 0 ? (double)totalSuccess / totalAll * 100 : 0;
 
-        // Last 24h stats from delivery logs.
-        // IgnoreQueryFilters(): this method already does its OWN correct tenant scoping right
-        // below — Contains(tenantSubIds) when scoped, intentionally system-wide (every
-        // tenant's logs) when scopeTenantId is null for a system user's platform health view.
-        // The ambient WebhookDeliveryLog filter (keyed off the CALLER's CurrentTenantId) would
-        // otherwise silently narrow the system-wide branch to global-scope subscriptions only
-        // — the same class of bug already fixed once for WebhookRetryJob (see
-        // GetDueRetriesAsync above) — so it must be bypassed here in both branches.
+        var allLogsQuery = OwnedLogs(scopeTenantId);
         var last24h = DateTime.UtcNow.AddHours(-24);
-        var logsQuery = _db
-            .WebhookDeliveryLogs.AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(l => l.CreatedAt >= last24h);
-
-        // Scope logs to tenant's subscriptions
-        if (scopeTenantId.HasValue)
-        {
-            var tenantSubIds = await subsQuery.Select(s => s.Id).ToListAsync(ct);
-            logsQuery = logsQuery.Where(l => tenantSubIds.Contains(l.SubscriptionId));
-        }
-
+        var logsQuery = allLogsQuery.Where(l => l.CreatedAt >= last24h);
         var last24hTotal = await logsQuery.CountAsync(ct);
         var last24hDelivered = await logsQuery.CountAsync(l => l.IsSuccess, ct);
         var last24hFailed = last24hTotal - last24hDelivered;
-
-        // Dead-lettered and retrying counts (system-wide, not just last 24h) — same
-        // IgnoreQueryFilters() reasoning as logsQuery above.
-        var allLogsQuery = _db.WebhookDeliveryLogs.AsNoTracking().IgnoreQueryFilters();
-        if (scopeTenantId.HasValue)
-        {
-            var tenantSubIds = await subsQuery.Select(s => s.Id).ToListAsync(ct);
-            allLogsQuery = allLogsQuery.Where(l => tenantSubIds.Contains(l.SubscriptionId));
-        }
 
         var totalDeadLettered = await allLogsQuery.CountAsync(
             l => l.Status == DeliveryStatus.DeadLettered,
@@ -624,42 +571,12 @@ public sealed class WebhookRepository : IWebhookRepository
         CancellationToken ct = default
     )
     {
-        if (subscriptionIds.Count == 0)
+        if (subscriptionIds.Count == 0 || !WebhookManagementScope.Matches(_currentUser, scopeTenantId))
             return [];
 
-        if (!scopeTenantId.HasValue)
-        {
-            if (!IsAuthorizedPlatformGlobal())
-                return [];
-
-            using var globalRlsScope = BeginElevation(
-                RlsElevationReason.PlatformCrossTenant,
-                "WebhookRepository.GetDashboardLogMetrics"
-            );
-            return await _db
-                .WebhookDeliveryLogs.AsNoTracking()
-                .IgnoreQueryFilters()
-                .Where(l =>
-                    subscriptionIds.Contains(l.SubscriptionId)
-                    && l.CreatedAt >= fromUtc
-                    && l.CreatedAt <= toUtc
-                )
-                .Select(l => new WebhookDashboardLogRow(
-                    l.SubscriptionId,
-                    l.CreatedAt,
-                    l.IsSuccess,
-                    l.Status,
-                    l.LatencyMs
-                ))
-                .ToListAsync(ct);
-        }
-
-        return await _db
-            .WebhookDeliveryLogs.AsNoTracking()
-            .IgnoreQueryFilters()
+        return await OwnedLogs(scopeTenantId)
             .Where(l =>
                 subscriptionIds.Contains(l.SubscriptionId)
-                && l.TenantId == scopeTenantId.Value
                 && l.CreatedAt >= fromUtc
                 && l.CreatedAt <= toUtc
             )
@@ -684,95 +601,49 @@ public sealed class WebhookRepository : IWebhookRepository
         CancellationToken ct = default
     )
     {
-        if (!scopeTenantId.HasValue && !IsAuthorizedPlatformGlobal())
+        if (!WebhookManagementScope.Matches(_currentUser, scopeTenantId))
             return ([], 0);
 
-        using var globalRlsScope = scopeTenantId.HasValue
-            ? null
-            : BeginElevation(
-                RlsElevationReason.PlatformCrossTenant,
-                "WebhookRepository.GetRecentDeliveries"
-            );
-
-        var subsQuery = _db
-            .WebhookSubscriptions.AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(s => !s.IsDeleted);
-        subsQuery = scopeTenantId.HasValue
-            ? subsQuery.Where(s => s.TenantId == scopeTenantId.Value)
-            : subsQuery;
+        var subsQuery = OwnedSubscriptions(scopeTenantId);
         if (environment.HasValue)
-        {
             subsQuery = subsQuery.Where(s => s.Environment == environment.Value);
-        }
 
-        var subMetadata = await subsQuery
-            .Select(s => new { s.Id, s.Name })
-            .ToListAsync(ct);
-        if (subMetadata.Count == 0)
-            return ([], 0);
-
-        var subIds = subMetadata.Select(static s => s.Id).ToList();
-        var subNames = subMetadata.ToDictionary(static s => s.Id, static s => s.Name);
-
-        var logsQuery = _db
-            .WebhookDeliveryLogs.AsNoTracking()
-            .IgnoreQueryFilters()
-            .Where(l => subIds.Contains(l.SubscriptionId));
-        if (scopeTenantId.HasValue)
-        {
-            logsQuery = logsQuery.Where(l => l.TenantId == scopeTenantId.Value);
-        }
+        var logsQuery = _db.WebhookDeliveryLogs.AsNoTracking()
+            .Where(l => l.TenantId == scopeTenantId)
+            .Join(subsQuery, l => l.SubscriptionId, s => s.Id, (l, s) => new { Log = l, s.Name });
 
         logsQuery = statusFilter switch
         {
-            "failed" => logsQuery.Where(l =>
-                l.Status == DeliveryStatus.Retrying
-                || l.Status == DeliveryStatus.DeadLettered
-                || l.Status == DeliveryStatus.Failed
+            "failed" => logsQuery.Where(row =>
+                row.Log.Status == DeliveryStatus.Retrying
+                || row.Log.Status == DeliveryStatus.DeadLettered
+                || row.Log.Status == DeliveryStatus.Failed
             ),
-            "retrying" => logsQuery.Where(l => l.Status == DeliveryStatus.Retrying),
+            "retrying" => logsQuery.Where(row => row.Log.Status == DeliveryStatus.Retrying),
             _ => logsQuery,
         };
 
         var totalCount = await logsQuery.CountAsync(ct);
-        var rawRows = await logsQuery
-            .OrderByDescending(l => l.CreatedAt)
+        var items = await logsQuery
+            .OrderByDescending(row => row.Log.CreatedAt)
+            .ThenByDescending(row => row.Log.Id)
             .Take(Math.Clamp(limit, 1, 100))
-            .Select(l => new
-            {
-                l.Id,
-                l.SubscriptionId,
-                l.RequestUrl,
-                l.EventType,
-                l.Status,
-                l.HttpStatusCode,
-                l.AttemptNumber,
-                l.MaxAttempts,
-                l.LatencyMs,
-                l.IsSuccess,
-                l.ErrorMessage,
-                l.CreatedAt,
-            })
-            .ToListAsync(ct);
-
-        var items = rawRows
-            .Select(l => new WebhookRecentDeliveryRow(
-                l.Id,
-                l.SubscriptionId,
-                subNames.GetValueOrDefault(l.SubscriptionId),
-                l.RequestUrl,
-                l.EventType,
-                l.Status,
-                l.HttpStatusCode,
-                l.AttemptNumber,
-                l.MaxAttempts,
-                l.LatencyMs,
-                l.IsSuccess,
-                l.ErrorMessage,
-                l.CreatedAt
+            .Select(row => new WebhookRecentDeliveryRow(
+                row.Log.Id,
+                row.Log.SubscriptionId,
+                row.Name,
+                row.Log.RequestUrl,
+                row.Log.EventType,
+                row.Log.Status,
+                row.Log.HttpStatusCode,
+                row.Log.AttemptNumber,
+                row.Log.MaxAttempts,
+                row.Log.LatencyMs,
+                row.Log.IsSuccess,
+                row.Log.ErrorMessage,
+                row.Log.CreatedAt
             ))
-            .ToList();
+            .ToListAsync(ct);
 
         return (items, totalCount);
     }

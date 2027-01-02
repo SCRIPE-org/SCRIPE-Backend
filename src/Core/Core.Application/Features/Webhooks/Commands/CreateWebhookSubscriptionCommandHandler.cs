@@ -688,21 +688,11 @@ public sealed class CreateWebhookSubscriptionCommandHandler
         );
 
     /// <summary>
-    /// Verifies the current user has access to the given subscription.
-    /// System protected user can access all; tenant users only their own.
+    /// Resolves the selected management owner independently of event fan-out.
     /// </summary>
     internal static Guid? ResolveEffectiveTenantId(ICurrentUser currentUser) =>
-        currentUser.ContextTenantId ?? currentUser.EffectiveTenantId ?? currentUser.TenantId;
+        WebhookManagementScope.Resolve(currentUser);
 
-    internal static bool HasTenantAccess(ICurrentUser currentUser, WebhookSubscription sub)
-    {
-        Guid? effectiveTenantId = ResolveEffectiveTenantId(currentUser);
-        if (currentUser.IsSystemProtectedUser)
-        {
-            return !effectiveTenantId.HasValue || sub.TenantId == effectiveTenantId.Value;
-        }
-
-        // Reject tenantless non-protected users even when sub.TenantId is null (prevents null == null IDOR).
-        return effectiveTenantId.HasValue && sub.TenantId == effectiveTenantId.Value;
-    }
+    internal static bool HasTenantAccess(ICurrentUser currentUser, WebhookSubscription sub) =>
+        !sub.IsDeleted && WebhookManagementScope.Matches(currentUser, sub.TenantId);
 }

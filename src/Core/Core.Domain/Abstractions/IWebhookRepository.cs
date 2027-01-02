@@ -34,7 +34,7 @@ public interface IWebhookRepository
 
     /// <summary>
     /// Get a paginated list of subscriptions with optional search, status, environment filter, and tenant scope.
-    /// Pass scopeTenantId=null for Super User (see all), or a specific Guid for tenant visibility.
+    /// A null owner selects only platform-owned subscriptions for authorized platform callers.
     /// </summary>
     Task<(IReadOnlyList<WebhookSubscription> Items, int Total)> GetPagedAsync(
         int page,
@@ -71,7 +71,7 @@ public interface IWebhookRepository
     Task DeleteAsync(WebhookSubscription subscription, CancellationToken ct = default);
 
     /// <summary>
-    /// Get all subscriptions for a specific tenant (or all if scopeTenantId is null).
+    /// Get subscriptions for the selected owner. Null means platform-owned only.
     /// Used for bulk toggle operations.
     /// </summary>
     Task<List<WebhookSubscription>> GetAllByTenantAsync(
@@ -199,8 +199,7 @@ public interface IWebhookRepository
     );
 
     /// <summary>
-    /// Get system-wide health summary across all subscriptions.
-    /// Optionally scoped to a tenant.
+    /// Get health for the selected owner. Null means platform-owned only.
     /// </summary>
     Task<WebhookHealthSummary> GetHealthSummaryAsync(
         Guid? scopeTenantId = null,

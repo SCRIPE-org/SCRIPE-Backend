@@ -193,7 +193,7 @@ public class WebhooksController : ControllerBase
     // ─── Analytics ────────────────────────────────────────────────
 
     /// <summary>
-    /// Get system-wide webhook health summary.
+    /// Get webhook health for the selected platform or tenant context.
     /// </summary>
     [HttpGet("health")]
     [PermissionRequired("webhooks.view")]

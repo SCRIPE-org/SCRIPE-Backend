@@ -783,12 +783,12 @@ public sealed class WebhookFlagshipMetadataAndDashboardTests
         );
 
         await using var db = harness.CreateDb(TenantA);
-        var repo = new WebhookRepository(db, Substitute.For<ITenantHierarchyService>());
+        var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
+        var repo = new WebhookRepository(db, Substitute.For<ITenantHierarchyService>(), currentUser: caller);
         var idEnc = CreateStubIdEncryption();
         var features = Substitute.For<IFeatureChecker>();
         features.IsEnabledAsync(TenantA, "Integrations.Enabled", Arg.Any<CancellationToken>()).Returns(true);
         features.IsEnabledAsync(TenantA, "Integrations.Webhooks.Enabled", Arg.Any<CancellationToken>()).Returns(true);
-        var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
 
         var query = new GetWebhookDashboardSummaryQuery(Days: 7, Environment: "Production");
         query.RequiredFeatureNames.Should().BeEquivalentTo(["Integrations.Enabled", "Integrations.Webhooks.Enabled"]);
@@ -914,96 +914,88 @@ public sealed class WebhookFlagshipMetadataAndDashboardTests
     }
 
     [Fact]
-    public async Task WebhookRepository_GlobalQueries_FailClosedWithoutGlobalSystemUser_AndUseNoTracking()
+    public async Task ManagementQueriesMatchOnlyTheSelectedOwnerAndExcludeDeletedEndpoints()
     {
         await using var harness = await SqliteIntegrationsHarness.CreateAsync();
-        var subA = new WebhookSubscription
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantA,
-            Scope = WebhookScope.TenantOnly,
-            Environment = WebhookEnvironment.Production,
-            Url = "https://tenanta.example.com/hook",
-            Events = ["invoice.paid"],
-            Secret = "enc:SECRET_A",
-            IsActive = true,
-        };
-        var subB = new WebhookSubscription
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantB,
-            Scope = WebhookScope.TenantOnly,
-            Environment = WebhookEnvironment.Production,
-            Url = "https://tenantb.example.com/hook",
-            Events = ["invoice.paid"],
-            Secret = "enc:SECRET_B",
-            IsActive = true,
-        };
         var now = DateTime.UtcNow;
-        await harness.SeedAsync(
-            [subA, subB],
-            [
-                new WebhookDeliveryLog
-                {
-                    Id = Guid.NewGuid(),
-                    SubscriptionId = subA.Id,
-                    TenantId = TenantA,
-                    EventDeliveryId = Guid.NewGuid(),
-                    EventType = "invoice.paid",
-                    PayloadJson = "{}",
-                    RequestUrl = subA.Url,
-                    HttpStatusCode = 200,
-                    IsSuccess = true,
-                    Status = DeliveryStatus.Delivered,
-                    LatencyMs = 15,
-                    CreatedAt = now.AddMinutes(-5),
-                },
-                new WebhookDeliveryLog
-                {
-                    Id = Guid.NewGuid(),
-                    SubscriptionId = subB.Id,
-                    TenantId = TenantB,
-                    EventDeliveryId = Guid.NewGuid(),
-                    EventType = "invoice.paid",
-                    PayloadJson = "{}",
-                    RequestUrl = subB.Url,
-                    HttpStatusCode = 200,
-                    IsSuccess = true,
-                    Status = DeliveryStatus.Delivered,
-                    LatencyMs = 20,
-                    CreatedAt = now.AddMinutes(-2),
-                },
-            ]
-        );
 
-        var subIds = new[] { subA.Id, subB.Id };
-        await using var db = harness.CreateDb(tenantId: null);
+        static WebhookSubscription Subscription(Guid? owner, bool deleted = false) =>
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = owner,
+                Scope = owner.HasValue ? WebhookScope.TenantOnly : WebhookScope.PlatformOnly,
+                Environment = WebhookEnvironment.Production,
+                Url = $"https://example.invalid/{Guid.NewGuid():N}",
+                Events = ["invoice.paid"],
+                Secret = "test-only",
+                IsActive = true,
+                IsDeleted = deleted,
+            };
 
-        // Null currentUser must fail closed on global (scopeTenantId == null) queries.
-        var nullCallerRepo = new WebhookRepository(db, Substitute.For<ITenantHierarchyService>(), currentUser: null);
-        (await nullCallerRepo.GetAllByTenantAsync(null, CancellationToken.None)).Should().BeEmpty();
-        (await nullCallerRepo.GetDashboardLogMetricsAsync(null, now.AddHours(-1), now, subIds)).Should().BeEmpty();
+        var platform = Subscription(null);
+        var subA = Subscription(TenantA);
+        var subB = Subscription(TenantB);
+        WebhookSubscription[] subs = [platform, subA, subB, Subscription(null, true), Subscription(TenantA, true)];
+        var logs = subs.Select(sub => new WebhookDeliveryLog
+        {
+            Id = Guid.NewGuid(),
+            SubscriptionId = sub.Id,
+            TenantId = sub.TenantId,
+            EventDeliveryId = Guid.NewGuid(),
+            EventType = "invoice.paid",
+            PayloadJson = "{}",
+            RequestUrl = sub.Url,
+            HttpStatusCode = 503,
+            Status = DeliveryStatus.DeadLettered,
+            CreatedAt = now.AddMinutes(-5),
+        }).ToArray();
+        await harness.SeedAsync(subs, logs);
 
-        // Non-platform tenant caller must fail closed on global (scopeTenantId == null) queries.
-        var tenantCallerRepo = new WebhookRepository(
-            db,
-            Substitute.For<ITenantHierarchyService>(),
-            currentUser: FakeCurrentUser.Authenticated().ForTenant(TenantA)
-        );
-        (await tenantCallerRepo.GetAllByTenantAsync(null, CancellationToken.None)).Should().BeEmpty();
-        (await tenantCallerRepo.GetDashboardLogMetricsAsync(null, now.AddHours(-1), now, subIds)).Should().BeEmpty();
+        var ids = subs.Select(sub => sub.Id).ToArray();
+        foreach (var owned in new[] { platform, subA, subB })
+        {
+            var tenant = owned.TenantId;
+            await using var db = harness.CreateDb(tenant);
+            var user = FakeCurrentUser.SystemProtectedUser()
+                .WithPermissions(FakeCurrentUser.DrillDownPermission)
+                .WithTenantContext(tenant);
+            var repo = new WebhookRepository(db, Substitute.For<ITenantHierarchyService>(), currentUser: user);
 
-        // Un-drilled SystemProtectedUser succeeds globally and leaves ChangeTracker empty (AsNoTracking).
-        var globalRepo = new WebhookRepository(
-            db,
-            Substitute.For<ITenantHierarchyService>(),
-            currentUser: FakeCurrentUser.SystemProtectedUser()
-        );
-        var globalSubs = await globalRepo.GetAllByTenantAsync(null, CancellationToken.None);
-        var globalLogs = await globalRepo.GetDashboardLogMetricsAsync(null, now.AddHours(-1), now, subIds);
-        globalSubs.Should().HaveCount(2);
-        globalLogs.Should().HaveCount(2);
-        db.ChangeTracker.Entries().Should().BeEmpty();
+            var (page, total) = await repo.GetPagedAsync(1, 20, null, null, tenant, default);
+            Assert.Equal(1, total);
+            Assert.Equal(owned.Id, Assert.Single(page).Id);
+            Assert.Equal(owned.Id, Assert.Single(await repo.GetAllByTenantAsync(tenant, default)).Id);
+            var metrics = await repo.GetDashboardLogMetricsAsync(tenant, now.AddHours(-1), now, ids);
+            Assert.Equal(owned.Id, Assert.Single(metrics).SubscriptionId);
+            var (recent, count) = await repo.GetRecentDeliveriesAsync(tenant, "failed", 20);
+            Assert.Equal(1, count);
+            Assert.Equal(owned.Id, Assert.Single(recent).SubscriptionId);
+            var health = await repo.GetHealthSummaryAsync(tenant, default);
+            Assert.Equal(1, health.ActiveEndpoints);
+            Assert.Equal(1, health.Last24hTotal);
+            Assert.Equal(1, health.TotalDeadLettered);
+            Assert.Empty(db.ChangeTracker.Entries());
+
+            var other = tenant.HasValue ? platform : subA;
+            Assert.Empty(await repo.GetAllByTenantAsync(other.TenantId, default));
+            Assert.Empty((await repo.GetRecentDeliveriesAsync(other.TenantId, "all", 20)).Items);
+            Assert.Null(await repo.GetByIdAsync(other.Id, default));
+            Assert.Equal(0, (await repo.GetAnalyticsSummaryAsync(other.Id, default)).TotalEvents);
+            Assert.Equal(1, (await repo.GetAnalyticsSummaryAsync(owned.Id, default)).TotalEvents);
+        }
+
+        await using var platformDb = harness.CreateDb(tenantId: null);
+        ICurrentUser?[] callers = [null, FakeCurrentUser.Authenticated(), FakeCurrentUser.Authenticated().ForTenant(TenantA)];
+        foreach (var caller in callers)
+        {
+            var denied = new WebhookRepository(platformDb, Substitute.For<ITenantHierarchyService>(), currentUser: caller);
+            Assert.Empty(await denied.GetAllByTenantAsync(null, default));
+            Assert.Empty(await denied.GetDashboardLogMetricsAsync(null, now.AddHours(-1), now, ids));
+            Assert.Empty((await denied.GetRecentDeliveriesAsync(null, "all", 20)).Items);
+            Assert.Empty((await denied.GetPagedAsync(1, 20, null, null, null, default)).Items);
+            Assert.Equal(0, (await denied.GetHealthSummaryAsync(null, default)).Last24hTotal);
+        }
     }
 
     private static IIdEncryptionService CreateStubIdEncryption()

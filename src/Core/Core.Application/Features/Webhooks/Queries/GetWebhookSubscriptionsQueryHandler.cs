@@ -71,18 +71,14 @@ public sealed class GetWebhookSubscriptionsQueryHandler
             environmentFilter = parsedEnv;
         }
 
-        // Scope visibility: Un-drilled System Protected Users see all; drilled/tenant callers see only their tenant's webhooks
-        Guid? scopeTenantId =
-            _currentUser.IsSystemProtectedUser && !resolvedTenantId.HasValue
-                ? null
-                : resolvedTenantId;
+        // Null selects platform-owned webhooks only. A tenant context selects that owner.
 
         var (items, total) = await _repo.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
             request.IsActive,
-            scopeTenantId,
+            resolvedTenantId,
             cancellationToken,
             environmentFilter
         );
