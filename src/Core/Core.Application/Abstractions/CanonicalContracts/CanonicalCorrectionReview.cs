@@ -6,6 +6,8 @@ namespace Core.Application.Abstractions.CanonicalContracts;
 /// <summary>
 /// A source-owned, immutable snapshot of one review proposal. The revision must change
 /// when the source row, proposal, target binding, contract or review state changes.
+/// A unit change requires both a new contract version and a new case revision, even
+/// if an earlier input would still produce the same quarantine reason.
 /// Neither this object nor the raw payloads are request DTOs or audit records.
 /// </summary>
 public sealed record CanonicalCorrectionCase(
@@ -121,6 +123,7 @@ public sealed class CanonicalCorrectionReview(
             || now.Kind != DateTimeKind.Utc
             || now < original.QuarantinedAtUtc
             || envelope.Fields is null
+            || envelope.CapturedAtUtc is { Kind: not DateTimeKind.Utc }
             || envelope.Source is null
             || string.IsNullOrWhiteSpace(envelope.Source.SourceRecordVersion)
             || review.CurrentSource != envelope.Source
@@ -138,7 +141,8 @@ public sealed class CanonicalCorrectionReview(
             envelope,
             contract,
             review.OriginalMatches,
-            original.QuarantinedAtUtc
+            original.QuarantinedAtUtc,
+            out var validationIssues
         ).QuarantineRecord;
         if (
             replay is null
@@ -170,7 +174,15 @@ public sealed class CanonicalCorrectionReview(
         )
             return Stale();
 
-        var fields = new Dictionary<string, JsonElement>(envelope.Fields, StringComparer.Ordinal);
+        // Match payload spelling the same way as the validator. Do not pick a winner
+        // when the source supplied more than one case variant. Grants remain ordinal.
+        var fields = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (keyName, element) in envelope.Fields)
+        {
+            if (!fields.TryAdd(keyName, element))
+                return Denied();
+        }
+
         foreach (var (name, value) in review.ProposedChanges)
         {
             var descriptor = contract.Fields.FirstOrDefault(f => f.FieldKey == name);
@@ -181,7 +193,20 @@ public sealed class CanonicalCorrectionReview(
                     or CanonicalFieldKind.StructuredObject
                 || descriptor.Sensitivity == CanonicalSensitivityLevel.SecretCredential
                 || !review.EditableFields.Contains(name, StringComparer.Ordinal)
-                || !replay.AffectedFieldKeys.Contains(name, StringComparer.Ordinal)
+                || !validationIssues.Any(issue =>
+                    issue.FieldKey == name
+                    && issue.Code is not (
+                        CanonicalContractErrorCodes.FieldAmbiguous
+                        or CanonicalContractErrorCodes.FieldUnknown
+                        or CanonicalContractErrorCodes.FieldForbiddenSecret
+                        or CanonicalContractErrorCodes.ContractInvalid
+                        or CanonicalContractErrorCodes.ContractMismatch
+                        or CanonicalContractErrorCodes.SourceUnsupported
+                        or CanonicalContractErrorCodes.SourceVersionInvalid
+                        or CanonicalContractErrorCodes.SourceVersionIncompatible
+                        or CanonicalContractErrorCodes.TenantRequired
+                    )
+                )
                 || value.ValueKind == JsonValueKind.Undefined
             )
                 return Denied();

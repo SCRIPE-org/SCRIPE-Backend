@@ -196,4 +196,95 @@ public sealed class CanonicalCorrectionReviewTests
         changes.Add("accountId", JsonSerializer.SerializeToElement(PrivateValue));
         Assert.Equal("Canonical.ReviewDenied", (await review.ReviewAsync(CaseId, Revision)).Error.Code);
     }
+
+    private static CanonicalCorrectionCase WithOriginalFields(
+        CanonicalCorrectionCase snapshot,
+        Dictionary<string, JsonElement> fields,
+        CanonicalEntityContract? contract = null
+    )
+    {
+        var original = snapshot.OriginalEnvelope with { Fields = fields };
+        contract ??= snapshot.CurrentContract;
+        var decision = new CanonicalQuarantineProcessor().Evaluate(
+            original,
+            contract,
+            snapshot.OriginalMatches,
+            snapshot.Original.QuarantinedAtUtc
+        );
+        return snapshot with
+        {
+            CurrentContract = contract,
+            OriginalEnvelope = original,
+            Original = Assert.IsType<CanonicalQuarantineRecord>(decision.QuarantineRecord),
+        };
+    }
+
+    [Fact]
+    public async Task AmbiguousIdentifierDiagnosticDoesNotAuthorizeEditingAValidNamesake()
+    {
+        var snapshot = CreateCase(ambiguous: true);
+        const string name = "externalIdentifiers";
+        var contract = snapshot.CurrentContract with
+        {
+            Fields = [new(name, CanonicalFieldKind.WholeNumber, true, false)],
+        };
+        var review = WithOriginalFields(
+            snapshot,
+            new Dictionary<string, JsonElement> { [name] = JsonSerializer.SerializeToElement(5) },
+            contract
+        ) with
+        {
+            EditableFields = new HashSet<string> { name },
+            ProposedChanges = new Dictionary<string, JsonElement> { [name] = JsonSerializer.SerializeToElement(9) },
+        };
+        Assert.Contains(name, review.Original.AffectedFieldKeys);
+        var result = await Review(review).ReviewAsync(CaseId, Revision);
+        Assert.Equal("Canonical.ReviewDenied", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task CanonicalCorrectionReplacesOneDifferentlyCasedPayloadKeyButRequiresExactAuthority()
+    {
+        var snapshot = WithOriginalFields(
+            CreateCase(),
+            new Dictionary<string, JsonElement> { ["Quantity"] = JsonSerializer.SerializeToElement(0) }
+        );
+        var result = await Review(snapshot).ReviewAsync(CaseId, Revision);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, result.Value.CorrectedFieldCount);
+        Assert.Equal("Quantity", Assert.Single(snapshot.OriginalEnvelope.Fields).Key);
+        Assert.Equal(0, snapshot.OriginalEnvelope.Fields["Quantity"].GetInt32());
+
+        var wrongGrant = snapshot with
+        {
+            EditableFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Quantity" },
+        };
+        var wrongName = snapshot with
+        {
+            ProposedChanges = new Dictionary<string, JsonElement> { ["Quantity"] = JsonSerializer.SerializeToElement(2) },
+        };
+        Assert.Equal("Canonical.ReviewDenied", (await Review(wrongGrant).ReviewAsync(CaseId, Revision)).Error.Code);
+        Assert.Equal("Canonical.ReviewDenied", (await Review(wrongName).ReviewAsync(CaseId, Revision)).Error.Code);
+    }
+
+    [Fact]
+    public async Task RejectsCaseCollisionsWithoutChoosingAWinningValue()
+    {
+        var snapshot = WithOriginalFields(
+            CreateCase(),
+            new Dictionary<string, JsonElement>
+            {
+                ["Quantity"] = JsonSerializer.SerializeToElement(0),
+                ["quantity"] = JsonSerializer.SerializeToElement(3),
+            }
+        );
+        Assert.Equal("Canonical.ReviewDenied", (await Review(snapshot).ReviewAsync(CaseId, Revision)).Error.Code);
+    }
+
+    [Fact]
+    public async Task CanSupplyAMissingRequiredFieldWithAnExactGrant()
+    {
+        var snapshot = WithOriginalFields(CreateCase(), new Dictionary<string, JsonElement>());
+        Assert.True((await Review(snapshot).ReviewAsync(CaseId, Revision)).IsSuccess);
+    }
 }
