@@ -864,7 +864,7 @@ public sealed class FinancePostgreSqlAcceptanceTests
                     .SingleAsync(message => message.Id == validMessageId);
                 Assert.Null(poison.ProcessedOn);
                 Assert.Equal(5, poison.RetryCount);
-                Assert.Equal("UnresolvableEventType", poison.Error);
+                Assert.Equal("DisallowedOrUnknownEventType", poison.Error);
                 Assert.NotNull(delivered.ProcessedOn);
                 Assert.Equal(0, delivered.RetryCount);
             }
