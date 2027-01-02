@@ -30,5 +30,8 @@ public sealed record StaffMemberListResponse(
     string? DirectManagerName = null,
     string? PrimaryDepartmentCode = null,
     string? PrimaryDepartmentNameEn = null,
-    string? PrimaryDepartmentNameAr = null
+    string? PrimaryDepartmentNameAr = null,
+    DateTime? ProbationStartDate = null,
+    DateTime? ProbationEndDate = null,
+    string? ProbationOutcome = null
 );

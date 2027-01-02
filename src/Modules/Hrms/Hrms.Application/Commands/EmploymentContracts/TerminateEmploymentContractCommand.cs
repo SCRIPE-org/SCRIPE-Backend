@@ -49,6 +49,7 @@ public sealed class TerminateEmploymentContractCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IStaffMemberRepository? _staffRepository;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly ICompensationRecordRepository? _compensationRepository;
 
     public TerminateEmploymentContractCommandHandler(
         IEmploymentContractRepository contractRepository,
@@ -57,7 +58,8 @@ public sealed class TerminateEmploymentContractCommandHandler
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IStaffMemberRepository? staffRepository = null,
-        IOperationalScopeAccessResolver? scopeResolver = null
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        ICompensationRecordRepository? compensationRepository = null
     )
     {
         _contractRepository = contractRepository;
@@ -67,6 +69,7 @@ public sealed class TerminateEmploymentContractCommandHandler
         _currentUser = currentUser;
         _staffRepository = staffRepository;
         _scopeResolver = scopeResolver;
+        _compensationRepository = compensationRepository;
     }
 
     public async Task<Result> Handle(
@@ -110,10 +113,47 @@ public sealed class TerminateEmploymentContractCommandHandler
         }
 
         var req = command.Request;
+        if (contract.StartDate != default && req.TerminationDate.Date < contract.StartDate.Date)
+        {
+            return Result.Failure(
+                Error.Validation(
+                    "InvalidTerminationDate",
+                    $"Contract termination date ({req.TerminationDate:yyyy-MM-dd}) cannot be earlier than contract start date ({contract.StartDate:yyyy-MM-dd})."
+                )
+            );
+        }
+
         contract.Status = EmploymentContractStatus.Terminated;
         contract.IsActive = false;
         contract.EndDate = req.TerminationDate.Date;
         _contractRepository.Update(contract);
+
+        // Close any active compensation records synced from this terminated contract
+        if (_compensationRepository is not null)
+        {
+            var termDateOnly = DateOnly.FromDateTime(req.TerminationDate.Date);
+            var staffComps = await _compensationRepository.GetByStaffMemberIdAsync(
+                contract.StaffMemberId,
+                ct
+            );
+            foreach (var comp in staffComps)
+            {
+                if (
+                    !comp.IsDeleted
+                    && comp.SourceContractId == contract.Id
+                    && comp.IsActive
+                    && (!comp.EffectiveTo.HasValue || comp.EffectiveTo.Value > termDateOnly)
+                )
+                {
+                    comp.EffectiveTo = termDateOnly;
+                    if (termDateOnly <= DateOnly.FromDateTime(DateTime.UtcNow))
+                    {
+                        comp.IsActive = false;
+                    }
+                    _compensationRepository.Update(comp);
+                }
+            }
+        }
 
         // Record in lifecycle change history
         var lifecycleChange = new EmploymentLifecycleChange

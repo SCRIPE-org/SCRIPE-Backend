@@ -1183,6 +1183,11 @@ public sealed class RecruitmentTests
                     ("shift-templates", 14),
                     ("attendance", 15),
                     ("leaves", 16),
+                    ("hrms-projects", 17),
+                    ("hrms-daily-wages", 18),
+                    ("hrms-project-costs", 19),
+                    ("hrms-employee-operations", 20),
+                    ("hrms-statutory-compliance", 21),
                 },
                 opts => opts.WithStrictOrdering()
             );

@@ -1,4 +1,5 @@
 using Core.Domain.Specifications;
+using Core.Domain.Utilities;
 using Core.Infrastructure.Persistence;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
@@ -185,8 +186,16 @@ public partial class StaffMemberRepository : Repository<StaffMember, Guid>, ISta
                 ? query.OrderByDescending(e => e.Phone).ThenBy(e => e.Id)
                 : query.OrderBy(e => e.Phone).ThenBy(e => e.Id),
             "status" => descending
-                ? query.OrderByDescending(e => e.Status).ThenBy(e => e.Id)
-                : query.OrderBy(e => e.Status).ThenBy(e => e.Id),
+                ? query
+                    .OrderByDescending(e => e.IsActive)
+                    .ThenBy(e => e.EndDate)
+                    .ThenBy(e => e.HireDate)
+                    .ThenBy(e => e.Id)
+                : query
+                    .OrderBy(e => e.IsActive)
+                    .ThenByDescending(e => e.EndDate)
+                    .ThenBy(e => e.HireDate)
+                    .ThenBy(e => e.Id),
             "jobtitle" => descending
                 ? query.OrderByDescending(e => e.JobTitle).ThenBy(e => e.Id)
                 : query.OrderBy(e => e.JobTitle).ThenBy(e => e.Id),
@@ -365,9 +374,11 @@ public partial class StaffMemberRepository : Repository<StaffMember, Guid>, ISta
                 ),
                 "probation" => query.Where(s =>
                     s.IsActive
+                    && (!s.EndDate.HasValue || s.EndDate.Value.Date > now)
                     && s.ProbationEndDate.HasValue
                     && s.ProbationEndDate.Value.Date >= now
                     && s.ProbationOutcome != "Passed"
+                    && s.ProbationOutcome != "Failed"
                 ),
                 "pendingstart" => query.Where(s =>
                     s.IsActive
@@ -429,8 +440,16 @@ public partial class StaffMemberRepository : Repository<StaffMember, Guid>, ISta
                 ? query.OrderByDescending(e => e.Phone).ThenBy(e => e.Id)
                 : query.OrderBy(e => e.Phone).ThenBy(e => e.Id),
             "status" => descending
-                ? query.OrderByDescending(e => e.Status).ThenBy(e => e.Id)
-                : query.OrderBy(e => e.Status).ThenBy(e => e.Id),
+                ? query
+                    .OrderByDescending(e => e.IsActive)
+                    .ThenBy(e => e.EndDate)
+                    .ThenBy(e => e.HireDate)
+                    .ThenBy(e => e.Id)
+                : query
+                    .OrderBy(e => e.IsActive)
+                    .ThenByDescending(e => e.EndDate)
+                    .ThenBy(e => e.HireDate)
+                    .ThenBy(e => e.Id),
             "jobtitle" => descending
                 ? query.OrderByDescending(e => e.JobTitle).ThenBy(e => e.Id)
                 : query.OrderBy(e => e.JobTitle).ThenBy(e => e.Id),
@@ -597,4 +616,178 @@ public partial class StaffMemberRepository : Repository<StaffMember, Guid>, ISta
 
         return query.AnyAsync(ct);
     }
+
+    public Task<bool> ExistsByEmailAsync(
+        Guid tenantId,
+        string email,
+        Guid? excludeStaffMemberId = null,
+        CancellationToken ct = default
+    )
+    {
+        var normalized = email.Trim().ToLowerInvariant();
+        var query = Context
+            .Set<StaffMember>()
+            .AsNoTracking()
+            .Where(s =>
+                s.TenantId == tenantId
+                && !s.IsDeleted
+                && s.Email != null
+                && s.Email.ToLower() == normalized
+            );
+
+        if (excludeStaffMemberId.HasValue)
+        {
+            query = query.Where(s => s.Id != excludeStaffMemberId.Value);
+        }
+
+        return query.AnyAsync(ct);
+    }
+
+    public Task<bool> ExistsByPhoneAsync(
+        Guid tenantId,
+        string phone,
+        Guid? excludeStaffMemberId = null,
+        CancellationToken ct = default
+    )
+    {
+        var candidates = EgyptPhoneAndNationalIdValidator.GetEquivalentPhoneCandidates(phone);
+        if (candidates.Count == 0)
+        {
+            return Task.FromResult(false);
+        }
+
+        var query = Context
+            .Set<StaffMember>()
+            .AsNoTracking()
+            .Where(s =>
+                s.TenantId == tenantId
+                && !s.IsDeleted
+                && s.Phone != null
+                && candidates.Contains(s.Phone)
+            );
+
+        if (excludeStaffMemberId.HasValue)
+        {
+            query = query.Where(s => s.Id != excludeStaffMemberId.Value);
+        }
+
+        return query.AnyAsync(ct);
+    }
+
+    public Task<string?> FindDeletionBlockerReasonAsync(
+        Guid staffMemberId,
+        CancellationToken ct = default
+    ) => FindDeletionBlockerReasonAsync(staffMemberId, staffMemberRefId: null, ct);
+
+    public async Task<string?> FindDeletionBlockerReasonAsync(
+        Guid staffMemberId,
+        string? staffMemberRefId,
+        CancellationToken ct = default
+    )
+    {
+        var reasons = new List<string>();
+
+        if (
+            await Context
+                .Set<EmploymentContract>()
+                .AsNoTracking()
+                .AnyAsync(c => !c.IsDeleted && c.StaffMemberId == staffMemberId, ct)
+        )
+        {
+            reasons.Add("employment contracts");
+        }
+
+        if (
+            await Context
+                .Set<PayrollEmployeeResult>()
+                .AsNoTracking()
+                .AnyAsync(p => !p.IsDeleted && p.StaffMemberId == staffMemberId, ct)
+        )
+        {
+            reasons.Add("payroll results");
+        }
+
+        if (
+            await Context
+                .Set<AttendanceRecord>()
+                .AsNoTracking()
+                .AnyAsync(a => !a.IsDeleted && a.StaffMemberId == staffMemberId, ct)
+        )
+        {
+            reasons.Add("attendance records");
+        }
+
+        if (
+            await Context
+                .Set<LeaveRequest>()
+                .AsNoTracking()
+                .AnyAsync(l => !l.IsDeleted && l.StaffMemberId == staffMemberId, ct)
+            || await Context
+                .Set<LeaveBalance>()
+                .AsNoTracking()
+                .AnyAsync(b => !b.IsDeleted && b.StaffMemberId == staffMemberId, ct)
+        )
+        {
+            reasons.Add("leave records");
+        }
+
+        if (
+            await Context
+                .Set<CompensationRecord>()
+                .AsNoTracking()
+                .AnyAsync(c => !c.IsDeleted && c.StaffMemberId == staffMemberId, ct)
+        )
+        {
+            reasons.Add("compensation records");
+        }
+
+        var rawStaffId = staffMemberId.ToString();
+        if (
+            await Context
+                .Set<EmploymentRecord>()
+                .AsNoTracking()
+                .AnyAsync(
+                    r =>
+                        !r.IsDeleted
+                        && (
+                            r.StaffMemberId == rawStaffId
+                            || (staffMemberRefId != null && r.StaffMemberId == staffMemberRefId)
+                        ),
+                    ct
+                )
+        )
+        {
+            reasons.Add("employment records");
+        }
+
+        if (
+            await Context
+                .Set<StaffDocument>()
+                .AsNoTracking()
+                .AnyAsync(d => !d.IsDeleted && d.StaffMemberId == staffMemberId, ct)
+        )
+        {
+            reasons.Add("staff documents");
+        }
+
+        if (reasons.Count == 0)
+        {
+            return null;
+        }
+
+        return $"Cannot delete employee because linked {string.Join(", ", reasons)} exist. Terminate or deactivate the employee instead to preserve history.";
+    }
+
+    public Task<StaffMember?> GetByIdentityUserIdAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        CancellationToken ct = default
+    ) =>
+        Context
+            .Set<StaffMember>()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                s => s.TenantId == tenantId && s.IdentityUserId == identityUserId && !s.IsDeleted,
+                ct
+            );
 }

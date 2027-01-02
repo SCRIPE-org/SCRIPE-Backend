@@ -1,8 +1,10 @@
 using AstraFlow.Assertions;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Utilities;
+using Core.Infrastructure.Database;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Application.Commands.PersonalRecords;
@@ -11,6 +13,9 @@ using Hrms.Application.Common;
 using Hrms.Application.DTOs;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using Hrms.Infrastructure.Persistence;
+using Hrms.Infrastructure.Persistence.Repositories;
+using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using Xunit;
 
@@ -287,5 +292,284 @@ public sealed class EgyptPhoneAndNationalIdValidatorTests
             .Validate(new CreateCandidateCommand("Sara", Phone: "+201512345678"))
             .IsValid.Should()
             .BeTrue();
+    }
+
+    [Fact]
+    public void GetEquivalentPhoneCandidates_EgyptianAndInternational_ReturnsExpectedVariants()
+    {
+        var egCandidates = EgyptPhoneAndNationalIdValidator.GetEquivalentPhoneCandidates(
+            "01112345678"
+        );
+        egCandidates.Should().Contain("+201112345678");
+        egCandidates.Should().Contain("01112345678");
+        egCandidates.Should().Contain("00201112345678");
+        egCandidates.Should().Contain("+2001112345678");
+        egCandidates.Should().Contain("201112345678");
+
+        var intlCandidates = EgyptPhoneAndNationalIdValidator.GetEquivalentPhoneCandidates(
+            "+971501112201"
+        );
+        intlCandidates.Should().BeEquivalentTo(new[] { "+971501112201" });
+
+        EgyptPhoneAndNationalIdValidator.GetEquivalentPhoneCandidates("   ").Should().BeEmpty();
+        EgyptPhoneAndNationalIdValidator.GetEquivalentPhoneCandidates(null).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("+201112345678", "01112345678")]
+    [InlineData("+201112345678", "00201112345678")]
+    [InlineData("+201112345678", "+2001112345678")]
+    [InlineData("+201112345678", "+201112345678")]
+    [InlineData("01112345678", "+201112345678")]
+    public async Task StaffMemberRepository_ExistsByPhoneAsync_DetectsDuplicatesAcrossFormats(
+        string storedPhone,
+        string queriedPhone
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        var otherTenantId = Guid.NewGuid();
+        var tenantUser = Substitute.For<ICurrentUser>();
+        tenantUser.TenantId.Returns(tenantId);
+
+        var options = new DbContextOptionsBuilder<PostgreSqlHrmsDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+        using var context = new PostgreSqlHrmsDbContext(
+            options,
+            new DatabaseOptions { Provider = "PostgreSql" },
+            tenantUser
+        );
+
+        var existing = new StaffMember
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EmployeeCode = "EMP-000101",
+            FirstName = "Omar",
+            LastName = "Ali",
+            Phone = storedPhone,
+            IsActive = true,
+            IsDeleted = false,
+        };
+        var deletedSamePhone = new StaffMember
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            EmployeeCode = "EMP-000102",
+            FirstName = "Deleted",
+            LastName = "User",
+            Phone = storedPhone,
+            IsActive = false,
+            IsDeleted = true,
+        };
+        await context.StaffMembers.AddRangeAsync(existing, deletedSamePhone);
+        await context.SaveChangesAsync();
+
+        var repo = new StaffMemberRepository(context);
+
+        (await repo.ExistsByPhoneAsync(tenantId, queriedPhone)).Should().BeTrue();
+        (await repo.ExistsByPhoneAsync(tenantId, queriedPhone, existing.Id)).Should().BeFalse();
+        (await repo.ExistsByPhoneAsync(otherTenantId, queriedPhone)).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("01112345678")]
+    [InlineData("+2001112345678")]
+    public async Task CreateStaffMemberCommandHandler_NormalizesEgyptianPhoneToCanonicalE164(
+        string inputPhone
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        var repo = Substitute.For<IStaffMemberRepository>();
+        var enc = Substitute.For<IIdEncryptionService>();
+        enc.Encrypt(Arg.Any<Guid>()).Returns("enc-new");
+        repo.GetNextEmployeeCodeAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns("EMP-000010");
+        repo.ExistsByPhoneAsync(tenantId, "+201112345678", null, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        StaffMember? captured = null;
+        await repo.AddAsync(
+            Arg.Do<StaffMember>(s => captured = s),
+            Arg.Any<CancellationToken>()
+        );
+
+        var user = Substitute.For<ICurrentUser>();
+        user.TenantId.Returns(tenantId);
+        var fc = Substitute.For<IFeatureChecker>();
+        fc.GetLimitAsync(tenantId, "Hrms.Staff.MaxPerTenant", Arg.Any<CancellationToken>())
+            .Returns(-1);
+        var scope = Substitute.For<IOperationalScopeAccessResolver>();
+        scope
+            .HasTenantWideScopeAsync(
+                tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
+        var handler = new CreateStaffMemberCommandHandler(
+            repo,
+            enc,
+            Substitute.For<IHrmsUnitOfWork>(),
+            Substitute.For<IUserReader>(),
+            Substitute.For<ICustomerAccountReader>(),
+            Substitute.For<IBranchReader>(),
+            Substitute.For<IDepartmentReader>(),
+            Substitute.For<IJobDefinitionRepository>(),
+            Substitute.For<IJobGradeRepository>(),
+            Substitute.For<ILocalizer>(),
+            user,
+            fc,
+            scopeResolver: scope
+        );
+
+        var res = await handler.Handle(
+            new CreateStaffMemberCommand(
+                null,
+                "Mona",
+                "Hassan",
+                Email: null,
+                Phone: inputPhone,
+                IsActive: true
+            ),
+            CancellationToken.None
+        );
+
+        res.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.Phone.Should().Be("+201112345678");
+    }
+
+    [Fact]
+    public async Task CreateStaffMemberCommandHandler_RejectsDuplicateEgyptianPhoneInLocalFormat()
+    {
+        var tenantId = Guid.NewGuid();
+        var repo = Substitute.For<IStaffMemberRepository>();
+        repo.GetNextEmployeeCodeAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns("EMP-000011");
+        repo.ExistsByPhoneAsync(tenantId, "+201112345678", null, Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var user = Substitute.For<ICurrentUser>();
+        user.TenantId.Returns(tenantId);
+        var fc = Substitute.For<IFeatureChecker>();
+        fc.GetLimitAsync(tenantId, "Hrms.Staff.MaxPerTenant", Arg.Any<CancellationToken>())
+            .Returns(-1);
+        var scope = Substitute.For<IOperationalScopeAccessResolver>();
+        scope
+            .HasTenantWideScopeAsync(
+                tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
+        var handler = new CreateStaffMemberCommandHandler(
+            repo,
+            Substitute.For<IIdEncryptionService>(),
+            Substitute.For<IHrmsUnitOfWork>(),
+            Substitute.For<IUserReader>(),
+            Substitute.For<ICustomerAccountReader>(),
+            Substitute.For<IBranchReader>(),
+            Substitute.For<IDepartmentReader>(),
+            Substitute.For<IJobDefinitionRepository>(),
+            Substitute.For<IJobGradeRepository>(),
+            Substitute.For<ILocalizer>(),
+            user,
+            fc,
+            scopeResolver: scope
+        );
+
+        var res = await handler.Handle(
+            new CreateStaffMemberCommand(
+                null,
+                "Mona",
+                "Hassan",
+                Email: null,
+                Phone: "01112345678",
+                IsActive: true
+            ),
+            CancellationToken.None
+        );
+
+        res.IsFailure.Should().BeTrue();
+        res.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
+    }
+
+    [Theory]
+    [InlineData("01112345678")]
+    [InlineData("+2001112345678")]
+    public async Task UpdateStaffMemberCommandHandler_NormalizesEgyptianPhoneToCanonicalE164(
+        string inputPhone
+    )
+    {
+        var tenantId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        var existing = new StaffMember
+        {
+            Id = staffId,
+            TenantId = tenantId,
+            EmployeeCode = "EMP-000012",
+            FirstName = "Nader",
+            LastName = "Sami",
+            Phone = "+201000000001",
+            IsActive = true,
+        };
+
+        var repo = Substitute.For<IStaffMemberRepository>();
+        repo.GetByIdAsync(staffId, Arg.Any<CancellationToken>()).Returns(existing);
+        repo.ExistsByPhoneAsync(
+                tenantId,
+                "+201112345678",
+                staffId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
+
+        var enc = Substitute.For<IIdEncryptionService>();
+        enc.TryDecrypt("enc-staff").Returns(staffId);
+
+        var user = Substitute.For<ICurrentUser>();
+        user.TenantId.Returns(tenantId);
+        var scope = Substitute.For<IOperationalScopeAccessResolver>();
+        scope
+            .HasTenantWideScopeAsync(
+                tenantId,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+
+        var handler = new UpdateStaffMemberCommandHandler(
+            repo,
+            enc,
+            Substitute.For<IHrmsUnitOfWork>(),
+            Substitute.For<IUserReader>(),
+            Substitute.For<ICustomerAccountReader>(),
+            Substitute.For<IBranchReader>(),
+            Substitute.For<IDepartmentReader>(),
+            Substitute.For<IJobDefinitionRepository>(),
+            Substitute.For<IJobGradeRepository>(),
+            Substitute.For<ILocalizer>(),
+            user,
+            scopeResolver: scope
+        );
+
+        var res = await handler.Handle(
+            new UpdateStaffMemberCommand(
+                "enc-staff",
+                null,
+                "Nader",
+                "Sami",
+                Email: null,
+                Phone: inputPhone,
+                IsActive: true
+            ),
+            CancellationToken.None
+        );
+
+        res.IsSuccess.Should().BeTrue();
+        existing.Phone.Should().Be("+201112345678");
     }
 }

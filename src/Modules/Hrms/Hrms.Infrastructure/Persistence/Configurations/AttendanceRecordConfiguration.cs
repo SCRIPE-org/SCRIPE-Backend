@@ -30,7 +30,22 @@ public class AttendanceRecordConfiguration : IEntityTypeConfiguration<Attendance
 
         builder.Property(e => e.OvertimeApprovalNotes).HasMaxLength(500);
 
+        builder.Property(e => e.OvertimeMultiplier).HasPrecision(5, 2);
+
         builder.Property(e => e.ConfirmedAbsenceReason).HasMaxLength(500);
+
+        builder.Property(e => e.CheckInLatitude).HasPrecision(9, 6);
+        builder.Property(e => e.CheckInLongitude).HasPrecision(9, 6);
+        builder.Property(e => e.CheckInAccuracyMeters).HasPrecision(10, 2);
+        builder.Property(e => e.CheckInDistanceMeters).HasPrecision(12, 2);
+        builder.Property(e => e.CheckOutLatitude).HasPrecision(9, 6);
+        builder.Property(e => e.CheckOutLongitude).HasPrecision(9, 6);
+        builder.Property(e => e.CheckOutAccuracyMeters).HasPrecision(10, 2);
+        builder.Property(e => e.CheckOutDistanceMeters).HasPrecision(12, 2);
+        builder.Property(e => e.GeofenceOverrideReason).HasMaxLength(500);
+        builder.Property(e => e.DeviceInfo).HasMaxLength(250);
+        builder.HasIndex(e => new { e.TenantId, e.ProjectId });
+        builder.HasIndex(e => new { e.TenantId, e.ConstructionSiteId });
 
         builder
             .HasOne(e => e.StaffMember)
@@ -54,6 +69,18 @@ public class AttendanceRecordConfiguration : IEntityTypeConfiguration<Attendance
             .HasOne(e => e.LeaveRequest)
             .WithMany()
             .HasForeignKey(e => e.LeaveRequestId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder
+            .HasOne(e => e.Project)
+            .WithMany()
+            .HasForeignKey(e => e.ProjectId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder
+            .HasOne(e => e.ConstructionSite)
+            .WithMany()
+            .HasForeignKey(e => e.ConstructionSiteId)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

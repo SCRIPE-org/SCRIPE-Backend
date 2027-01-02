@@ -101,6 +101,17 @@ public static class DependencyInjection
         services.AddScoped<IPayrollPeriodRepository, PayrollPeriodRepository>();
         services.AddScoped<IPayrollRunRepository, PayrollRunRepository>();
         services.AddScoped<ICandidateRepository, CandidateRepository>();
+        services.AddScoped<IHrmsProjectRepository, HrmsProjectRepository>();
+        services.AddScoped<IConstructionSiteRepository, ConstructionSiteRepository>();
+        services.AddScoped<IProjectStaffAssignmentRepository, ProjectStaffAssignmentRepository>();
+        services.AddScoped<IDailyWageAttendanceEntryRepository, DailyWageAttendanceEntryRepository>();
+        services.AddScoped<IProjectLabourCostRepository, ProjectLabourCostRepository>();
+        services.AddScoped<IEmployeeAdvanceRepository, EmployeeAdvanceRepository>();
+        services.AddScoped<IEmployeePenaltyRepository, EmployeePenaltyRepository>();
+        services.AddScoped<IEmployeeCustodyRepository, EmployeeCustodyRepository>();
+        services.AddScoped<IPayrollBankPaymentRepository, PayrollBankPaymentRepository>();
+        services.AddScoped<IEndOfServiceSettlementRepository, EndOfServiceSettlementRepository>();
+        services.AddScoped<StatutoryAndBankExportService>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<HrmsSoftDeleteCleanupJob>();
@@ -122,8 +133,9 @@ public static class DependencyInjection
         services.AddSingleton<IModuleMenuProvider, HrmsMenuProvider>();
         services.AddSingleton<IModuleFeatureProvider, HrmsFeatureProvider>();
 
-        // Register Data Exchange provider & batch preview service (hrms.attendance)
+        // Register Data Exchange providers & batch preview service (hrms.attendance, hrms.staff-members)
         services.AddScoped<IEntityDataExchangeProvider, HrmsAttendanceDataExchangeProvider>();
+        services.AddScoped<IEntityDataExchangeProvider, HrmsStaffMemberDataExchangeProvider>();
         services.AddScoped<IHrmsAttendanceBatchPreviewService, HrmsAttendanceBatchPreviewService>();
 
         return services;

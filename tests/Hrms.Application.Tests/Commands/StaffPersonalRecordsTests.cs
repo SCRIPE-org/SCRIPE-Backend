@@ -1004,4 +1004,149 @@ public class StaffPersonalRecordsTests
         existingRecord.NationalId.Should().Be(originalNid);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task UpsertPersonalRecord_WhenSensitiveFieldOmittedFromJson_EvenWithSensitivePermission_ShouldPreserveStoredValue()
+    {
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Omar",
+            LastName = "Sami",
+        };
+        const string originalNid = "29105150101234";
+        const string originalIban = "EG120000000012345678901234";
+        var existingRecord = new StaffPersonalRecord
+        {
+            Id = Guid.NewGuid(),
+            StaffMemberId = _staffId,
+            TenantId = _tenantId,
+            Nationality = "Egyptian",
+            NationalId = originalNid,
+            Iban = originalIban,
+            Notes = "Before",
+        };
+
+        _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
+        _personalRecordRepository
+            .GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(existingRecord);
+        _currentUser.HasPermission("personal-records.view-sensitive").Returns(true);
+
+        var json = """{"nationality":"Egyptian","dependentsCount":1,"notes":"After omit"}""";
+        var req = System.Text.Json.JsonSerializer.Deserialize<UpsertStaffPersonalRecordRequest>(
+            json,
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+        )!;
+
+        req.ProvidedFields.Should().NotContain(nameof(UpsertStaffPersonalRecordRequest.NationalId));
+        req.ProvidedFields.Should().NotContain(nameof(UpsertStaffPersonalRecordRequest.Iban));
+
+        var handler = new UpsertStaffPersonalRecordCommandHandler(
+            _staffRepository,
+            _personalRecordRepository,
+            _idEncryption,
+            _unitOfWork,
+            _ids,
+            _currentUser,
+            _scopeResolver
+        );
+
+        var result = await handler.Handle(
+            new UpsertStaffPersonalRecordCommand(_staffEncryptedId, req),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        existingRecord.NationalId.Should().Be(originalNid);
+        existingRecord.Iban.Should().Be(originalIban);
+        existingRecord.Notes.Should().Be("After omit");
+    }
+
+    [Fact]
+    public async Task UpsertPersonalRecord_WhenExplicitClearFieldsSent_ShouldRequireSensitivePermission()
+    {
+        var staff = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            FirstName = "Nadia",
+            LastName = "Adel",
+        };
+        const string originalNid = "29205150101234";
+        var existingRecord = new StaffPersonalRecord
+        {
+            Id = Guid.NewGuid(),
+            StaffMemberId = _staffId,
+            TenantId = _tenantId,
+            Nationality = "Egyptian",
+            NationalId = originalNid,
+        };
+
+        _staffRepository.GetByIdAsync(_staffId, Arg.Any<CancellationToken>()).Returns(staff);
+        _personalRecordRepository
+            .GetByStaffMemberIdAsync(_staffId, Arg.Any<CancellationToken>())
+            .Returns(existingRecord);
+
+        var handler = new UpsertStaffPersonalRecordCommandHandler(
+            _staffRepository,
+            _personalRecordRepository,
+            _idEncryption,
+            _unitOfWork,
+            _ids,
+            _currentUser,
+            _scopeResolver
+        );
+
+        var json = """{"nationality":"Egyptian","clearFields":["nationalId"]}""";
+        var options = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+
+        // 1. Without view-sensitive permission -> 403 Forbidden
+        _currentUser.HasPermission("personal-records.view-sensitive").Returns(false);
+        var forbiddenReq = System.Text.Json.JsonSerializer.Deserialize<UpsertStaffPersonalRecordRequest>(json, options)!;
+        var forbiddenResult = await handler.Handle(
+            new UpsertStaffPersonalRecordCommand(_staffEncryptedId, forbiddenReq),
+            CancellationToken.None
+        );
+        forbiddenResult.IsSuccess.Should().BeFalse();
+        forbiddenResult.Error.Code.Should().Be("SensitiveFieldClearForbidden");
+        existingRecord.NationalId.Should().Be(originalNid);
+
+        // 2. With view-sensitive permission -> clears cleanly
+        _currentUser.HasPermission("personal-records.view-sensitive").Returns(true);
+        var allowedReq = System.Text.Json.JsonSerializer.Deserialize<UpsertStaffPersonalRecordRequest>(json, options)!;
+        var allowedResult = await handler.Handle(
+            new UpsertStaffPersonalRecordCommand(_staffEncryptedId, allowedReq),
+            CancellationToken.None
+        );
+        allowedResult.IsSuccess.Should().BeTrue();
+        existingRecord.NationalId.Should().BeNull();
+    }
+
+    [Fact]
+    public void StaffMemberMaps_ToListResponse_ShouldIncludeProbationFields()
+    {
+        var start = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        var end = new DateTime(2027, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        var entity = new StaffMember
+        {
+            Id = _staffId,
+            TenantId = _tenantId,
+            EmployeeCode = "EMP-PROB-01",
+            FirstName = "Karim",
+            LastName = "Hassan",
+            HireDate = start,
+            IsActive = true,
+            ProbationStartDate = start,
+            ProbationEndDate = end,
+            ProbationOutcome = "Extended",
+        };
+
+        var listDto = Hrms.Application.Mapping.StaffMemberMaps.ToListResponse(entity, _ids);
+
+        listDto.ProbationStartDate.Should().Be(start);
+        listDto.ProbationEndDate.Should().Be(end);
+        listDto.ProbationOutcome.Should().Be("Extended");
+    }
 }

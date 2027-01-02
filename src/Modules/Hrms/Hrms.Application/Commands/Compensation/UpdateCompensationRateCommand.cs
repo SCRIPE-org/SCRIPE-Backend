@@ -124,7 +124,7 @@ public sealed class UpdateCompensationRateCommandHandler
         }
 
         var record = await _compensationRepository.GetByIdAsync(recordId.Value, ct);
-        if (record is null)
+        if (record is null || record.IsDeleted)
         {
             return Error.NotFound("CompensationNotFound", "Compensation record not found.");
         }

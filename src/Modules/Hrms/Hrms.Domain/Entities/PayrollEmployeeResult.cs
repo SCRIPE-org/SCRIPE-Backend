@@ -56,6 +56,25 @@ public class PayrollEmployeeResult : AuditableEntity<Guid>, ITenantAwareEntity
     [AuditRedacted]
     public decimal EmployerStatutoryContributions { get; set; }
 
+    // Scalar statutory snapshot fields for ETA / NOSI compliance reporting & reconciliation
+    [AuditRedacted]
+    public decimal InsurableWage { get; set; }
+
+    [AuditRedacted]
+    public decimal AnnualTaxableIncome { get; set; }
+
+    [AuditRedacted]
+    public decimal EmployeeSocialInsuranceAmount { get; set; }
+
+    [AuditRedacted]
+    public decimal EmployerSocialInsuranceAmount { get; set; }
+
+    [AuditRedacted]
+    public decimal IncomeTaxWithholdingAmount { get; set; }
+
+    [AuditRedacted]
+    public decimal MartyrsFundAmount { get; set; }
+
     /// <summary>Final net payable amount.</summary>
     [AuditRedacted]
     public decimal NetPayable { get; set; }

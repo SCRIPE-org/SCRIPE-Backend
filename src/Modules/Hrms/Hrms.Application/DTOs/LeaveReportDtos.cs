@@ -42,7 +42,8 @@ public record UpcomingApprovedLeaveDto(
     DateOnly StartDate,
     DateOnly EndDate,
     decimal TotalDays,
-    string? Reason
+    string? Reason,
+    string? LeaveTypeNameAr = null
 );
 
 public record CarryoverResultItemDto(

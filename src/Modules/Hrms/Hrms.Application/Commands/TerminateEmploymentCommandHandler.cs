@@ -72,6 +72,22 @@ public sealed class TerminateEmploymentCommandHandler
             return accessError;
         }
 
+        if (!entity.IsActive && entity.EndDate.HasValue && !string.IsNullOrWhiteSpace(entity.TerminationReason))
+        {
+            return Error.Conflict(
+                "AlreadyTerminated",
+                "This employee has already been terminated."
+            );
+        }
+
+        if (request.EndDate.Date < entity.HireDate.Date)
+        {
+            return Error.Validation(
+                "InvalidTerminationDate",
+                $"Termination date ({request.EndDate:yyyy-MM-dd}) cannot be earlier than hire date ({entity.HireDate:yyyy-MM-dd})."
+            );
+        }
+
         var prevEndDate = entity.EndDate;
         var prevIsActive = entity.IsActive;
 

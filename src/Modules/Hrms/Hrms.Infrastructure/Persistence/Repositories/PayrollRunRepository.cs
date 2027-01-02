@@ -35,7 +35,7 @@ public class PayrollRunRepository : Repository<PayrollRun, Guid>, IPayrollRunRep
                 .ThenInclude(e => e.StaffMember)
             .Include(r => r.EmployeeResults)
                 .ThenInclude(e => e.LineItems)
-            .Where(r => r.PayrollPeriodId == periodId && r.Status == PayrollRunStatus.Draft)
+            .Where(r => r.PayrollPeriodId == periodId && r.Status != PayrollRunStatus.Finalized)
             .OrderByDescending(r => r.CreatedAt)
             .FirstOrDefaultAsync(ct);
     }

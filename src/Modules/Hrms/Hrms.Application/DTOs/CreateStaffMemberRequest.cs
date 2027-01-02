@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hrms.Domain.Enums;
 
 namespace Hrms.Application.DTOs;
 
@@ -49,4 +50,17 @@ public sealed class CreateStaffMemberRequest
     public DateTime? ProbationStartDate { get; set; }
 
     public DateTime? ProbationEndDate { get; set; }
+
+    public WorkerCategory? WorkerCategory { get; set; }
+
+    [MaxLength(120)]
+    public string? TradeSpecialty { get; set; }
+
+    [MaxLength(150)]
+    public string? SubcontractorName { get; set; }
+
+    [MaxLength(80)]
+    public string? SubcontractReference { get; set; }
+
+    public bool? IsSubjectToSocialInsurance { get; set; }
 }

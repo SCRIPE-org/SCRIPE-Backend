@@ -474,4 +474,72 @@ public class HrmsOverviewTests
         deptItem.NameAr.Should().Be("المالية");
         deptItem.Count.Should().Be(10);
     }
+
+    [Fact]
+    public async Task GetHrmsOverview_ForwardsPendingLeaveTypeLocalizationAndPreservesUserDefinedNullArabic()
+    {
+        var asOfDate = new DateOnly(2026, 6, 1);
+        var rawData = new HrmsOverviewRawData(
+            new WorkforceOverviewCounts(10, 10, 0, 0, 0, new(), new()),
+            new List<ExpiringContractSummary>(),
+            0,
+            0,
+            new List<PendingLeaveSummary>
+            {
+                new(
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    "Mona Ali",
+                    "Annual Leave",
+                    new DateOnly(2026, 6, 10),
+                    new DateOnly(2026, 6, 12),
+                    3m,
+                    "إجازة اعتيادية سنوية",
+                    "ANNUAL"
+                ),
+                new(
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    "Karim Omar",
+                    "Founder Sabbatical",
+                    new DateOnly(2026, 6, 15),
+                    new DateOnly(2026, 6, 15),
+                    1m,
+                    null,
+                    "CUSTOM_SABBATICAL"
+                ),
+            },
+            0,
+            new AttendanceOverviewCounts(asOfDate, 10, 10, 0, 0, 0, 0),
+            new CompensationOverviewCounts(10, 0, 0, 0, 100000m, "EGP"),
+            PendingLeaveRequestsTotalCount: 2
+        );
+
+        _overviewRepo
+            .GetOverviewDataAsync(asOfDate, null, Arg.Any<CancellationToken>())
+            .Returns(rawData);
+
+        var handler = new GetHrmsOverviewQueryHandler(
+            _overviewRepo,
+            _idEncryption,
+            _currentUser,
+            scopeResolver: _scopeResolver
+        );
+        var result = await handler.Handle(
+            new GetHrmsOverviewQuery(asOfDate),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        var pending = result.Value!.Attention.PendingLeaveRequests;
+        pending.Should().HaveCount(2);
+
+        pending[0].LeaveTypeName.Should().Be("Annual Leave");
+        pending[0].LeaveTypeNameAr.Should().Be("إجازة اعتيادية سنوية");
+        pending[0].LeaveTypeCode.Should().Be("ANNUAL");
+
+        pending[1].LeaveTypeName.Should().Be("Founder Sabbatical");
+        pending[1].LeaveTypeNameAr.Should().BeNull();
+        pending[1].LeaveTypeCode.Should().Be("CUSTOM_SABBATICAL");
+    }
 }

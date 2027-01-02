@@ -83,8 +83,16 @@ public sealed class ChangeEmployeeJobCommandHandler
             entity.TenantId
         );
 
-        // Validate Job Definition
-        Guid? newJobDefGuid = null;
+        if (!entity.IsActive)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Cannot change job for an inactive or terminated staff member."
+            );
+        }
+
+        // Validate Job Definition (preserve existing when omitted)
+        Guid? newJobDefGuid = entity.JobDefinitionId;
         string resolvedTitle = request.NewJobTitle ?? entity.JobTitle ?? string.Empty;
         if (!string.IsNullOrWhiteSpace(request.NewJobDefinitionId))
         {
@@ -114,8 +122,9 @@ public sealed class ChangeEmployeeJobCommandHandler
             }
         }
 
-        // Validate Job Grade
-        Guid? newJobGradeGuid = null;
+        // Validate Job Grade (preserve existing when omitted)
+        Guid? newJobGradeGuid = entity.JobGradeId;
+        string? newGradeLabel = null;
         if (!string.IsNullOrWhiteSpace(request.NewJobGradeId))
         {
             var decGrade = _idEncryption.TryDecrypt(request.NewJobGradeId);
@@ -138,11 +147,29 @@ public sealed class ChangeEmployeeJobCommandHandler
             }
 
             newJobGradeGuid = decGrade.Value;
+            newGradeLabel = !string.IsNullOrWhiteSpace(jobGrade.Label)
+                ? jobGrade.Label
+                : jobGrade.Code;
         }
 
         var prevJobDef = entity.JobDefinitionId;
         var prevJobGrade = entity.JobGradeId;
         var prevTitle = entity.JobTitle;
+        string? prevGradeLabel = null;
+        if (prevJobGrade.HasValue)
+        {
+            var prevGradeEntity = await _jobGradeRepository.GetByIdAsync(prevJobGrade.Value, ct);
+            if (prevGradeEntity is not null)
+            {
+                prevGradeLabel = !string.IsNullOrWhiteSpace(prevGradeEntity.Label)
+                    ? prevGradeEntity.Label
+                    : prevGradeEntity.Code;
+            }
+        }
+        if (newGradeLabel is null && newJobGradeGuid == prevJobGrade)
+        {
+            newGradeLabel = prevGradeLabel;
+        }
 
         // Apply changes
         entity.JobDefinitionId = newJobDefGuid;
@@ -164,8 +191,8 @@ public sealed class ChangeEmployeeJobCommandHandler
             PreviousJobGradeId = prevJobGrade,
             NewJobGradeId = newJobGradeGuid,
             PreviousSummary =
-                $"Title: {prevTitle ?? "None"}, Grade: {prevJobGrade?.ToString() ?? "None"}",
-            NewSummary = $"Title: {resolvedTitle}, Grade: {newJobGradeGuid?.ToString() ?? "None"}",
+                $"Title: {prevTitle ?? "None"}, Grade: {prevGradeLabel ?? "None"}",
+            NewSummary = $"Title: {resolvedTitle}, Grade: {newGradeLabel ?? "None"}",
         };
 
         await _lifecycleRepository.AddAsync(change, ct);

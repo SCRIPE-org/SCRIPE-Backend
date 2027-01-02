@@ -34,6 +34,115 @@ public sealed class AccountFeatureGateCompletenessTests
         );
     }
 
+    [Theory]
+    [InlineData("hrms-projects.view")]
+    [InlineData("hrms-projects.manage-all-sites")]
+    [InlineData("daily-wages.view")]
+    [InlineData("daily-wages.muster")]
+    [InlineData("project-cost-allocations.view")]
+    [InlineData("project-cost-allocations.approve")]
+    [InlineData("employee-advances.view")]
+    [InlineData("employee-advances.approve")]
+    [InlineData("employee-penalties.view")]
+    [InlineData("employee-penalties.approve")]
+    [InlineData("employee-custody.view")]
+    [InlineData("employee-custody.manage")]
+    [InlineData("statutory-compliance.view")]
+    [InlineData("statutory-compliance.export")]
+    [InlineData("payroll-bank-files.view")]
+    [InlineData("payroll-bank-files.export")]
+    [InlineData("end-of-service.view")]
+    [InlineData("end-of-service.approve")]
+    public void HrmsContractingPermissions_ResolveToHrmsEnabled_WithAndWithoutModuleKey(string code)
+    {
+        var withModuleKey = AccountFeatureGateEvaluator.ResolveScopeGate(code, moduleKey: "Hrms");
+        Assert.Equal(AccountFeatureGateEvaluator.ScopeGateKind.FeatureFlags, withModuleKey.Kind);
+        Assert.Equal(["Hrms.Enabled"], withModuleKey.RequiredAnyFeatures);
+
+        var withoutModuleKey = AccountFeatureGateEvaluator.ResolveScopeGate(code, moduleKey: null);
+        Assert.Equal(AccountFeatureGateEvaluator.ScopeGateKind.FeatureFlags, withoutModuleKey.Kind);
+        Assert.Equal(["Hrms.Enabled"], withoutModuleKey.RequiredAnyFeatures);
+    }
+
+    [Theory]
+    [InlineData("daily-wages-extra.view")]
+    [InlineData("employee-advances-extra.approve")]
+    [InlineData("employee-custody-extra.manage")]
+    [InlineData("employee-penalties-extra.approve")]
+    [InlineData("end-of-service-unknown.view")]
+    [InlineData("payroll-bank-files-v2.export")]
+    [InlineData("project-cost-allocations-extra.view")]
+    [InlineData("statutory-compliance-other.view")]
+    [InlineData("unknown-hrms.view")]
+    public void UnknownSiblingPrefixesWithoutModuleKey_FailClosedAsUnmapped(string code)
+    {
+        var result = AccountFeatureGateEvaluator.ResolveScopeGate(code, moduleKey: null);
+        Assert.Equal(AccountFeatureGateEvaluator.ScopeGateKind.Unmapped, result.Kind);
+    }
+
+    [Fact]
+    public async Task FilterCapabilitiesByFeaturesAsync_WhenHrmsDisabled_StripsContractingScopesWithAndWithoutModuleKey()
+    {
+        string[] hrmsCodes =
+        [
+            "hrms-projects.view",
+            "daily-wages.approve",
+            "project-cost-allocations.calculate",
+            "employee-advances.create",
+            "employee-penalties.view",
+            "employee-custody.manage",
+            "statutory-compliance.export",
+            "payroll-bank-files.export",
+            "end-of-service.approve",
+        ];
+
+        var effectivePermissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "users.view",
+        };
+        var scopeCatalog = new List<AccountPatScopeOptionDto>
+        {
+            new("users.view", "users.view", "Identity", null, false),
+        };
+
+        for (var i = 0; i < hrmsCodes.Length; i++)
+        {
+            var code = hrmsCodes[i];
+            effectivePermissions.Add(code);
+            // Alternate explicit moduleKey vs null/empty to prove both paths enforce Hrms.Enabled.
+            var moduleKey = i % 2 == 0 ? "Hrms" : "";
+            scopeCatalog.Add(new AccountPatScopeOptionDto(code, code, moduleKey, null, false));
+        }
+
+        var tenantId = Guid.NewGuid();
+        var checker = Substitute.For<IFeatureChecker>();
+        checker
+            .IsEnabledAsync(tenantId, "Hrms.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        var capability = new AccountScopePolicyHelper.CallerCapabilityContext(
+            IsPlatformUser: false,
+            EffectivePermissions: effectivePermissions,
+            PlatformOnlyCodes: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            ScopeCatalog: scopeCatalog
+        );
+
+        var filtered = await AccountFeatureGateEvaluator.FilterCapabilitiesByFeaturesAsync(
+            capability,
+            tenantId,
+            checker,
+            CancellationToken.None
+        );
+
+        filtered.EffectivePermissions.Should().Contain("users.view");
+        filtered.ScopeCatalog.Should().Contain(s => s.Code == "users.view");
+        foreach (var code in hrmsCodes)
+        {
+            filtered.EffectivePermissions.Should().NotContain(code);
+            filtered.ScopeCatalog.Should().NotContain(s => s.Code == code);
+        }
+    }
+
     private static IReadOnlyList<IModulePermissionProvider> LoadAllPermissionProviders()
     {
         var apiAssembly = typeof(API.Extensions.MiddlewarePipeline).Assembly;

@@ -100,6 +100,7 @@ public sealed class CreateEmploymentContractCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IMediaFileOwnershipReader? _mediaOwnershipReader;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly ICompensationRecordRepository? _compensationRepository;
 
     public CreateEmploymentContractCommandHandler(
         IEmploymentContractRepository contractRepository,
@@ -110,7 +111,8 @@ public sealed class CreateEmploymentContractCommandHandler
         SecureIdMapper ids,
         ICurrentUser currentUser,
         IOperationalScopeAccessResolver? scopeResolver = null,
-        IMediaFileOwnershipReader? mediaOwnershipReader = null
+        IMediaFileOwnershipReader? mediaOwnershipReader = null,
+        ICompensationRecordRepository? compensationRepository = null
     )
     {
         _contractRepository = contractRepository;
@@ -122,6 +124,7 @@ public sealed class CreateEmploymentContractCommandHandler
         _currentUser = currentUser;
         _mediaOwnershipReader = mediaOwnershipReader;
         _scopeResolver = scopeResolver;
+        _compensationRepository = compensationRepository;
     }
 
     public async Task<Result<EmploymentContractResponse>> Handle(
@@ -268,6 +271,12 @@ public sealed class CreateEmploymentContractCommandHandler
         };
 
         await _contractRepository.AddAsync(contract, ct);
+        await ContractCompensationSyncHelper.SyncFromActiveContractAsync(
+            _compensationRepository,
+            contract,
+            $"Synced from employment contract {contract.ContractNumber}",
+            ct
+        );
 
         // Record provenance in lifecycle change timeline
         var lifecycleChange = new EmploymentLifecycleChange

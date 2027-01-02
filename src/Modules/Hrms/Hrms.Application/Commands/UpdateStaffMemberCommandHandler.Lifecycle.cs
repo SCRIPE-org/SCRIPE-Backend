@@ -12,24 +12,38 @@ public sealed partial class UpdateStaffMemberCommandHandler
         CancellationToken ct
     )
     {
-        var fullName = string.IsNullOrWhiteSpace(request.FullName)
-            ? (
-                !string.IsNullOrWhiteSpace(request.FirstName)
-                || !string.IsNullOrWhiteSpace(request.LastName)
+        var hasFullName = !string.IsNullOrWhiteSpace(request.FullName);
+        var hasFirstName = !string.IsNullOrWhiteSpace(request.FirstName);
+        var hasLastName = !string.IsNullOrWhiteSpace(request.LastName);
+
+        var fullName = hasFullName
+            ? request.FullName!.Trim()
+            : (
+                hasFirstName || hasLastName
                     ? $"{request.FirstName} {request.LastName}".Trim()
                     : entity.FullName
-            )
-            : request.FullName.Trim();
+            );
 
-        var firstName = !string.IsNullOrWhiteSpace(request.FirstName)
-            ? request.FirstName.Trim()
-            : (fullName ?? entity.FirstName);
+        string firstName;
+        string lastName;
+        if (hasFirstName || hasLastName)
+        {
+            firstName = hasFirstName ? request.FirstName!.Trim() : entity.FirstName;
+            lastName = hasLastName ? request.LastName!.Trim() : entity.LastName;
+        }
+        else if (hasFullName)
+        {
+            firstName = request.FullName!.Trim();
+            lastName = string.Empty;
+        }
+        else
+        {
+            // Partial update omitting all name fields: preserve existing split untouched
+            firstName = entity.FirstName;
+            lastName = entity.LastName;
+        }
         if (firstName.Length > 200)
             firstName = firstName.Substring(0, 200);
-
-        var lastName = !string.IsNullOrWhiteSpace(request.LastName)
-            ? request.LastName.Trim()
-            : (string.IsNullOrWhiteSpace(request.FullName) ? entity.LastName : string.Empty);
         if (lastName.Length > 200)
             lastName = lastName.Substring(0, 200);
 
@@ -103,7 +117,7 @@ public sealed partial class UpdateStaffMemberCommandHandler
 
         if (request.HireDate.HasValue)
         {
-            entity.HireDate = request.HireDate.Value;
+            entity.HireDate = DateTime.SpecifyKind(request.HireDate.Value.Date, DateTimeKind.Utc);
         }
     }
 

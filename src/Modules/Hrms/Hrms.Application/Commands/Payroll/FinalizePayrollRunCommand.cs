@@ -29,13 +29,19 @@ public sealed class FinalizePayrollRunCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly IDailyWageAttendanceEntryRepository? _dailyWageRepository;
+    private readonly IEmployeeAdvanceRepository? _advanceRepository;
+    private readonly IEmployeePenaltyRepository? _penaltyRepository;
 
     public FinalizePayrollRunCommandHandler(
         IPayrollRunRepository runRepository,
         IHrmsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IOperationalScopeAccessResolver? scopeResolver = null
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        IDailyWageAttendanceEntryRepository? dailyWageRepository = null,
+        IEmployeeAdvanceRepository? advanceRepository = null,
+        IEmployeePenaltyRepository? penaltyRepository = null
     )
     {
         _runRepository = runRepository;
@@ -43,6 +49,9 @@ public sealed class FinalizePayrollRunCommandHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _scopeResolver = scopeResolver;
+        _dailyWageRepository = dailyWageRepository;
+        _advanceRepository = advanceRepository;
+        _penaltyRepository = penaltyRepository;
     }
 
     public async Task<Result<PayrollRunDetailResponse>> Handle(
@@ -125,14 +134,81 @@ public sealed class FinalizePayrollRunCommandHandler
         }
 
         await _runRepository.UpdateRunAsync(run, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
 
         bool canViewSensitive =
-            _currentUser.HasPermission("payroll.view-sensitive")
+            _currentUser.IsSuperUser
+            || _currentUser.HasPermission("payroll.view-sensitive")
             || _currentUser.HasPermission("compensation.view");
 
         var employees = await _runRepository.GetEmployeeResultsByRunIdAsync(run.Id, ct);
         var period = run.PayrollPeriod;
+        var empIds = employees.Select(e => e.StaffMemberId).Distinct().ToList();
+
+        if (_dailyWageRepository is not null && period is not null)
+        {
+            var dueDaily = await _dailyWageRepository.GetApprovedForPayrollPeriodAsync(
+                empIds,
+                period.StartDate,
+                period.EndDate,
+                ct
+            );
+            foreach (var entry in dueDaily)
+            {
+                entry.Status = DailyWageEntryStatus.PaidInPayroll;
+                entry.PayrollRunId = run.Id;
+                await _dailyWageRepository.UpdateAsync(entry, ct);
+            }
+        }
+
+        if (period is not null && (_advanceRepository is not null || _penaltyRepository is not null))
+        {
+            if (_advanceRepository is not null)
+            {
+                var repayments = await _advanceRepository.GetDueRepaymentsForPeriodAsync(
+                    empIds,
+                    period.Year,
+                    period.Month,
+                    ct
+                );
+                foreach (var rep in repayments)
+                {
+                    rep.Status = AdvanceRepaymentStatus.DeductedInPayroll;
+                    rep.PaidAmount = rep.ScheduledAmount;
+                    rep.PayrollRunId = run.Id;
+                    rep.PaidAtUtc = DateTimeOffset.UtcNow;
+                    rep.Reference = run.RunNumber;
+                    rep.Advance.RepaidAmount += rep.ScheduledAmount;
+                    rep.Advance.RemainingBalance = Math.Max(
+                        0m,
+                        rep.Advance.PrincipalAmount - rep.Advance.RepaidAmount
+                    );
+                    rep.Advance.Status = rep.Advance.RemainingBalance <= 0m
+                        ? EmployeeAdvanceStatus.Settled
+                        : EmployeeAdvanceStatus.Repaying;
+                    await _advanceRepository.UpdateRepaymentAsync(rep, ct);
+                    await _advanceRepository.UpdateAsync(rep.Advance, ct);
+                }
+            }
+
+            if (_penaltyRepository is not null)
+            {
+                var penalties = await _penaltyRepository.GetApprovedForPayrollPeriodAsync(
+                    empIds,
+                    period.Year,
+                    period.Month,
+                    ct
+                );
+                foreach (var pen in penalties)
+                {
+                    pen.Status = EmployeePenaltyStatus.AppliedInPayroll;
+                    pen.PayrollRunId = run.Id;
+                    await _penaltyRepository.UpdateAsync(pen, ct);
+                }
+            }
+        }
+
+        // Single atomic commit covering run finalization and all linked daily-wage/advance/penalty updates
+        await _unitOfWork.SaveChangesAsync(ct);
 
         var employeeSummaries = employees
             .Select(e => new PayrollEmployeeSummaryDto(

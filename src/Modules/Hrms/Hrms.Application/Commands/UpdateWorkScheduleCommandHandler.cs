@@ -74,7 +74,8 @@ public sealed class UpdateWorkScheduleCommandHandler
         schedule.GraceEarlyDepartureMinutes = request.GraceEarlyDepartureMinutes;
 
         decimal weeklyHours = 0;
-        schedule.Days.Clear();
+        var existingByDay = schedule.Days.ToDictionary(d => d.DayOfWeek);
+        var incomingDays = new HashSet<DayOfWeek>();
 
         foreach (var dayDto in request.Days)
         {
@@ -141,19 +142,37 @@ public sealed class UpdateWorkScheduleCommandHandler
                 weeklyHours += dayHours;
             }
 
-            schedule.Days.Add(
-                new WorkScheduleDay
-                {
-                    TenantId = tenantId,
-                    WorkScheduleId = schedule.Id,
-                    DayOfWeek = (DayOfWeek)dayDto.DayOfWeek,
-                    IsWorkingDay = dayDto.IsWorkingDay,
-                    StartTime = start,
-                    EndTime = end,
-                    BreakMinutes = dayDto.IsWorkingDay ? dayDto.BreakMinutes : 0,
-                    ExpectedHours = dayHours,
-                }
-            );
+            var dow = (DayOfWeek)dayDto.DayOfWeek;
+            incomingDays.Add(dow);
+            if (existingByDay.TryGetValue(dow, out var existingDay))
+            {
+                existingDay.IsWorkingDay = dayDto.IsWorkingDay;
+                existingDay.StartTime = start;
+                existingDay.EndTime = end;
+                existingDay.BreakMinutes = dayDto.IsWorkingDay ? dayDto.BreakMinutes : 0;
+                existingDay.ExpectedHours = dayHours;
+            }
+            else
+            {
+                schedule.Days.Add(
+                    new WorkScheduleDay
+                    {
+                        TenantId = tenantId,
+                        WorkScheduleId = schedule.Id,
+                        DayOfWeek = dow,
+                        IsWorkingDay = dayDto.IsWorkingDay,
+                        StartTime = start,
+                        EndTime = end,
+                        BreakMinutes = dayDto.IsWorkingDay ? dayDto.BreakMinutes : 0,
+                        ExpectedHours = dayHours,
+                    }
+                );
+            }
+        }
+
+        foreach (var staleDay in schedule.Days.Where(d => !incomingDays.Contains(d.DayOfWeek)).ToList())
+        {
+            schedule.Days.Remove(staleDay);
         }
 
         schedule.WeeklyHours = weeklyHours;

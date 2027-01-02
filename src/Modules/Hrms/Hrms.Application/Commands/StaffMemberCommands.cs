@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Idempotency;
+using Hrms.Domain.Enums;
 
 namespace Hrms.Application.Commands;
 
@@ -26,7 +27,12 @@ public sealed record CreateStaffMemberCommand(
     bool IsActive = true,
     DateTime? ProbationStartDate = null,
     DateTime? ProbationEndDate = null,
-    string? FullName = null
+    string? FullName = null,
+    WorkerCategory? WorkerCategory = null,
+    string? TradeSpecialty = null,
+    string? SubcontractorName = null,
+    string? SubcontractReference = null,
+    bool? IsSubjectToSocialInsurance = null
 ) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

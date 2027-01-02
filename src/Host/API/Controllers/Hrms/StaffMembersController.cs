@@ -105,7 +105,14 @@ public class StaffMembersController : ControllerBase
             request.JobGradeId,
             request.DirectManagerId,
             request.IsActive,
-            FullName: request.FullName
+            ProbationStartDate: request.ProbationStartDate,
+            ProbationEndDate: request.ProbationEndDate,
+            FullName: request.FullName,
+            WorkerCategory: request.WorkerCategory,
+            TradeSpecialty: request.TradeSpecialty,
+            SubcontractorName: request.SubcontractorName,
+            SubcontractReference: request.SubcontractReference,
+            IsSubjectToSocialInsurance: request.IsSubjectToSocialInsurance
         );
         var result = await _mediator.Send(command, ct);
 

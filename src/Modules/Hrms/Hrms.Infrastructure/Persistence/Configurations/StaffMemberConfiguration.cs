@@ -71,6 +71,11 @@ public class StaffMemberConfiguration : IEntityTypeConfiguration<StaffMember>
 
         builder.Property(e => e.ProbationNotes).HasMaxLength(1000);
 
+        builder.Property(e => e.TradeSpecialty).HasMaxLength(120);
+        builder.Property(e => e.SubcontractorName).HasMaxLength(150);
+        builder.Property(e => e.SubcontractReference).HasMaxLength(80);
+        builder.Property(e => e.IsSubjectToSocialInsurance).HasDefaultValue(true);
+
         builder.Ignore(e => e.Status);
         builder.Ignore(e => e.DisplayName);
     }

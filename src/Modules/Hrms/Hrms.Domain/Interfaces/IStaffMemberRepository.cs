@@ -187,6 +187,15 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
         );
 
     /// <summary>
+    /// Finds a non-deleted staff member in the given tenant linked to <paramref name="identityUserId"/>.
+    /// </summary>
+    Task<StaffMember?> GetByIdentityUserIdAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        CancellationToken ct = default
+    ) => Task.FromResult<StaffMember?>(null);
+
+    /// <summary>
     /// Returns true if another non-deleted staff member in the same tenant already references <paramref name="identityUserId"/>.
     /// </summary>
     Task<bool> ExistsByIdentityUserIdAsync(
@@ -195,4 +204,44 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
         Guid? excludeStaffMemberId = null,
         CancellationToken ct = default
     ) => Task.FromResult(false);
+
+    /// <summary>
+    /// Returns true if another non-deleted staff member in the same tenant already uses <paramref name="email"/> (case-insensitive).
+    /// </summary>
+    Task<bool> ExistsByEmailAsync(
+        Guid tenantId,
+        string email,
+        Guid? excludeStaffMemberId = null,
+        CancellationToken ct = default
+    ) => Task.FromResult(false);
+
+    /// <summary>
+    /// Returns true if another non-deleted staff member in the same tenant already uses normalized <paramref name="phone"/>.
+    /// </summary>
+    Task<bool> ExistsByPhoneAsync(
+        Guid tenantId,
+        string phone,
+        Guid? excludeStaffMemberId = null,
+        CancellationToken ct = default
+    ) => Task.FromResult(false);
+
+    /// <summary>
+    /// Returns a descriptive blocker reason if the staff member has operational history
+    /// (contracts, payroll, attendance, leaves, compensation, employment records, or documents)
+    /// preventing deletion.
+    /// </summary>
+    Task<string?> FindDeletionBlockerReasonAsync(
+        Guid staffMemberId,
+        CancellationToken ct = default
+    ) => Task.FromResult<string?>(null);
+
+    /// <summary>
+    /// Overload that also checks string-keyed references (such as EmploymentRecord.StaffMemberId)
+    /// using the caller's encrypted staff identifier.
+    /// </summary>
+    Task<string?> FindDeletionBlockerReasonAsync(
+        Guid staffMemberId,
+        string? staffMemberRefId,
+        CancellationToken ct = default
+    ) => FindDeletionBlockerReasonAsync(staffMemberId, ct);
 }

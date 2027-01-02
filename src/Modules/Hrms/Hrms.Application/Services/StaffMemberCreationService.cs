@@ -451,6 +451,33 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
 
         var hireDate = (input.HireDate ?? DateTime.UtcNow.Date).Date;
 
+        var normalizedEmail = string.IsNullOrWhiteSpace(input.Email)
+            ? null
+            : input.Email.Trim();
+        var normalizedPhone = EgyptPhoneAndNationalIdValidator.NormalizePhoneOrTrim(input.Phone);
+
+        if (
+            normalizedEmail is not null
+            && await _repository.ExistsByEmailAsync(tenantId, normalizedEmail, null, ct)
+        )
+        {
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                "An employee with this email address already exists."
+            );
+        }
+
+        if (
+            normalizedPhone is not null
+            && await _repository.ExistsByPhoneAsync(tenantId, normalizedPhone, null, ct)
+        )
+        {
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                "An employee with this phone number already exists."
+            );
+        }
+
         var entity = new StaffMember
         {
             TenantId = tenantId,
@@ -459,8 +486,8 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
             FullName = fullName,
             FirstName = firstName,
             LastName = lastName,
-            Email = input.Email?.Trim(),
-            Phone = EgyptPhoneAndNationalIdValidator.NormalizePhoneOrTrim(input.Phone),
+            Email = normalizedEmail,
+            Phone = normalizedPhone,
             JobTitle = jobTitle?.Trim(),
             HireDate = hireDate,
             HomeBranchId = homeBranchGuid,
@@ -476,6 +503,17 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
                 input.ProbationStartDate.HasValue || input.ProbationEndDate.HasValue
                     ? "Pending"
                     : null,
+            WorkerCategory = input.WorkerCategory ?? Hrms.Domain.Enums.WorkerCategory.Regular,
+            TradeSpecialty = string.IsNullOrWhiteSpace(input.TradeSpecialty)
+                ? null
+                : input.TradeSpecialty.Trim(),
+            SubcontractorName = string.IsNullOrWhiteSpace(input.SubcontractorName)
+                ? null
+                : input.SubcontractorName.Trim(),
+            SubcontractReference = string.IsNullOrWhiteSpace(input.SubcontractReference)
+                ? null
+                : input.SubcontractReference.Trim(),
+            IsSubjectToSocialInsurance = input.IsSubjectToSocialInsurance ?? true,
         };
 
         await _repository.AddAsync(entity, ct);

@@ -414,7 +414,7 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
 
         // 4. Overtime Calculation from approved attendance punches
         decimal approvedOvertimeEarnings = 0;
-        int totalOvertimeMins = attendanceRecords
+        var approvedOvertimeRecords = attendanceRecords
             .Where(a =>
                 a.StaffMemberId == staff.Id
                 && a.Date >= periodStart
@@ -422,17 +422,26 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
                 && a.IsOvertimeApproved
                 && a.ApprovedOvertimeMinutes > 0
             )
-            .Sum(a => a.ApprovedOvertimeMinutes);
+            .ToList();
 
-        if (totalOvertimeMins > 0)
+        if (approvedOvertimeRecords.Count > 0)
         {
-            if (activeComp.WageBasis == WageBasis.Hourly)
+            var categorizedRecords = approvedOvertimeRecords
+                .Where(a => a.OvertimeCategory != EgyptianOvertimeCategory.None)
+                .GroupBy(a => a.OvertimeCategory)
+                .ToList();
+
+            foreach (var group in categorizedRecords)
             {
-                decimal overtimeHours = totalOvertimeMins / 60m;
-                approvedOvertimeEarnings = Math.Round(
-                    overtimeHours * activeComp.BaseRate * 1.5m,
-                    2
+                int mins = group.Sum(x => x.ApprovedOvertimeMinutes);
+                decimal pay = EgyptianOvertimeCalculator.CalculatePay(
+                    activeComp.WageBasis,
+                    activeComp.BaseRate,
+                    mins,
+                    group.Key
                 );
+                decimal mult = EgyptianOvertimeCalculator.ResolveMultiplier(group.Key);
+                approvedOvertimeEarnings += pay;
                 lineItems.Add(
                     new PayrollLineItem
                     {
@@ -440,34 +449,65 @@ public class GrossEarningsCalculator : IGrossEarningsCalculator
                         TenantId = staff.TenantId,
                         PayrollEmployeeResultId = resultId,
                         LineType = PayrollLineType.Overtime,
-                        Description = "Approved Overtime (1.5x)",
-                        Amount = approvedOvertimeEarnings,
+                        Description = $"Approved Overtime — {EgyptianOvertimeCalculator.GetDisplayLabel(group.Key)}",
+                        Amount = pay,
                         CalculationDetails =
-                            $"{totalOvertimeMins} approved overtime mins @ 1.5x hourly rate ({activeComp.BaseRate:F2} EGP)",
+                            $"{mins} mins ({mins / 60m:0.##}h) × {mult:0.00}x Egyptian Labor Law rate ({activeComp.WageBasis} base {activeComp.BaseRate:F2} EGP)",
                         IsPendingReview = false,
                     }
                 );
             }
-            else
+
+            int legacyOvertimeMins = approvedOvertimeRecords
+                .Where(a => a.OvertimeCategory == EgyptianOvertimeCategory.None)
+                .Sum(a => a.ApprovedOvertimeMinutes);
+
+            if (legacyOvertimeMins > 0)
             {
-                lineItems.Add(
-                    new PayrollLineItem
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = staff.TenantId,
-                        PayrollEmployeeResultId = resultId,
-                        LineType = PayrollLineType.Overtime,
-                        Description = "Approved Overtime",
-                        Amount = 0,
-                        CalculationDetails =
-                            $"{totalOvertimeMins} approved overtime mins recorded — pending employer rate/rule policy review",
-                        IsPendingReview = true,
-                    }
-                );
-                requiresReview = true;
-                reviewReason = string.IsNullOrEmpty(reviewReason)
-                    ? $"{totalOvertimeMins} approved overtime mins require policy rate review"
-                    : $"{reviewReason}; {totalOvertimeMins} overtime mins require policy review";
+                if (activeComp.WageBasis == WageBasis.Hourly)
+                {
+                    decimal overtimeHours = legacyOvertimeMins / 60m;
+                    decimal legacyPay = Math.Round(
+                        overtimeHours * activeComp.BaseRate * 1.5m,
+                        2
+                    );
+                    approvedOvertimeEarnings += legacyPay;
+                    lineItems.Add(
+                        new PayrollLineItem
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = staff.TenantId,
+                            PayrollEmployeeResultId = resultId,
+                            LineType = PayrollLineType.Overtime,
+                            Description = "Approved Overtime (1.5x)",
+                            Amount = legacyPay,
+                            CalculationDetails =
+                                $"{legacyOvertimeMins} approved overtime mins @ 1.5x hourly rate ({activeComp.BaseRate:F2} EGP)",
+                            IsPendingReview = false,
+                        }
+                    );
+                }
+                else
+                {
+                    lineItems.Add(
+                        new PayrollLineItem
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = staff.TenantId,
+                            PayrollEmployeeResultId = resultId,
+                            LineType = PayrollLineType.Overtime,
+                            Description = "Approved Overtime",
+                            Amount = 0,
+                            CalculationDetails =
+                                $"{legacyOvertimeMins} approved overtime mins recorded — pending employer rate/rule policy review",
+                            IsPendingReview = true,
+                        }
+                    );
+                    requiresReview = true;
+                    reviewReason = string.IsNullOrEmpty(reviewReason)
+                        ? $"{legacyOvertimeMins} approved overtime mins require policy rate review"
+                        : $"{reviewReason}; {legacyOvertimeMins} overtime mins require policy review";
+                }
             }
         }
 

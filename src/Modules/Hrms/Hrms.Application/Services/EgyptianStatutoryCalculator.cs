@@ -102,43 +102,55 @@ public class EgyptianStatutoryCalculator : IEgyptianStatutoryCalculator
             if (rawInsurableWage <= 0)
             {
                 reviewReasons.Add("Missing base wage rate for insurable wage determination.");
-                insurableWage = minCap;
+                insurableWage = 0m;
+                employeeSocialInsurance = 0m;
+                employerSocialInsurance = 0m;
+                statutoryLines.Add(
+                    new PayrollLineItem
+                    {
+                        LineType = PayrollLineType.EmployeeSocialInsurance,
+                        Description = "Social Insurance (Pending Base Salary)",
+                        Amount = 0m,
+                        CalculationDetails =
+                            "Not charged: missing active compensation or contract base salary.",
+                        IsPendingReview = true,
+                    }
+                );
             }
             else
             {
                 insurableWage = Math.Clamp(rawInsurableWage, minCap, maxCap);
+                employeeSocialInsurance = Math.Round(
+                    insurableWage * EmployeeSocialInsuranceRate,
+                    2,
+                    MidpointRounding.AwayFromZero
+                );
+                employerSocialInsurance = Math.Round(
+                    insurableWage * EmployerSocialInsuranceRate,
+                    2,
+                    MidpointRounding.AwayFromZero
+                );
+
+                statutoryLines.Add(
+                    new PayrollLineItem
+                    {
+                        LineType = PayrollLineType.EmployeeSocialInsurance,
+                        Description = $"Employee Social Insurance (11% of {insurableWage:N2} EGP)",
+                        Amount = employeeSocialInsurance,
+                        CalculationDetails = $"NOSI Law 148/2019 (Cap: {minCap:N0}-{maxCap:N0} EGP)",
+                    }
+                );
+
+                statutoryLines.Add(
+                    new PayrollLineItem
+                    {
+                        LineType = PayrollLineType.EmployerSocialInsurance,
+                        Description = $"Employer Social Insurance (18.75% of {insurableWage:N2} EGP)",
+                        Amount = employerSocialInsurance,
+                        CalculationDetails = "Employer-only liability; not deducted from employee pay",
+                    }
+                );
             }
-
-            employeeSocialInsurance = Math.Round(
-                insurableWage * EmployeeSocialInsuranceRate,
-                2,
-                MidpointRounding.AwayFromZero
-            );
-            employerSocialInsurance = Math.Round(
-                insurableWage * EmployerSocialInsuranceRate,
-                2,
-                MidpointRounding.AwayFromZero
-            );
-
-            statutoryLines.Add(
-                new PayrollLineItem
-                {
-                    LineType = PayrollLineType.EmployeeSocialInsurance,
-                    Description = $"Employee Social Insurance (11% of {insurableWage:N2} EGP)",
-                    Amount = employeeSocialInsurance,
-                    CalculationDetails = $"NOSI Law 148/2019 (Cap: {minCap:N0}-{maxCap:N0} EGP)",
-                }
-            );
-
-            statutoryLines.Add(
-                new PayrollLineItem
-                {
-                    LineType = PayrollLineType.EmployerSocialInsurance,
-                    Description = $"Employer Social Insurance (18.75% of {insurableWage:N2} EGP)",
-                    Amount = employerSocialInsurance,
-                    CalculationDetails = "Employer-only liability; not deducted from employee pay",
-                }
-            );
         }
         else
         {

@@ -113,7 +113,20 @@ internal static class RlsPlatformServicesManifest
             "StaffScheduleAssignment",
             "StaffShiftAssignment",
             "WorkSchedule",
-            "WorkScheduleDay"
+            "WorkScheduleDay",
+            "HrmsProject",
+            "ConstructionSite",
+            "ProjectStaffAssignment",
+            "DailyWageAttendanceEntry",
+            "ProjectLabourCostBatch",
+            "ProjectLabourCostLine",
+            "EmployeeAdvance",
+            "EmployeeAdvanceRepayment",
+            "EmployeePenalty",
+            "EmployeeCustody",
+            "PayrollBankPaymentBatch",
+            "PayrollBankPaymentItem",
+            "EndOfServiceSettlement"
         );
 
         // INTEGRATIONS (7 domain entities + 3 shared = 10)

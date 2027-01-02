@@ -129,6 +129,20 @@ public partial class HrmsOverviewRepository
             }
         }
 
+        // ── 3a. True total count of pending leave requests (avoid .Take(10) cap) ──
+        var pendingLeaveTotalCount = 0;
+        var pendingLeaveCountRows = await ExecuteStaffScopedQueryAsync(scopedStaffIds, batch =>
+        {
+            var countQuery = _context
+                .LeaveRequests.AsNoTracking()
+                .Where(l => !l.IsDeleted && l.Status == LeaveRequestStatus.Pending);
+            if (batch is not null)
+                countQuery = countQuery.Where(l => batch.Contains(l.StaffMemberId));
+
+            return countQuery.Select(l => l.Id).ToListAsync(ct);
+        });
+        pendingLeaveTotalCount = pendingLeaveCountRows.Count;
+
         // ── 3b. Pending LeaveRequests + LeaveTypes (top 10 earliest left-joined projection) ──
         var pendingLeaveRows = await ExecuteStaffScopedQueryAsync(scopedStaffIds, batch =>
         {
@@ -151,6 +165,7 @@ public partial class HrmsOverviewRepository
                     l.EndDate,
                     l.TotalDays,
                     HasType = t != null,
+                    LeaveTypeCode = t != null ? t.Code : null,
                     LeaveTypeEn = t != null ? t.NameEn : null,
                     LeaveTypeAr = t != null ? t.NameAr : null,
                 }
@@ -175,7 +190,9 @@ public partial class HrmsOverviewRepository
                     ),
                 l.StartDate,
                 l.EndDate,
-                l.TotalDays
+                l.TotalDays,
+                l.HasType ? l.LeaveTypeAr : null,
+                l.HasType ? l.LeaveTypeCode : null
             ))
             .ToList();
 
@@ -244,7 +261,8 @@ public partial class HrmsOverviewRepository
             pendingLeaveSummaries,
             unassignedCompensationCount,
             attendanceCounts,
-            compOverview
+            compOverview,
+            pendingLeaveTotalCount
         );
     }
 }

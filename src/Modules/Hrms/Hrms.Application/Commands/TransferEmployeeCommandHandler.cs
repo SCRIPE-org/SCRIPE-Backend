@@ -69,6 +69,14 @@ public sealed class TransferEmployeeCommandHandler
             );
         }
 
+        if (!entity.IsActive)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Cannot transfer an inactive or terminated staff member."
+            );
+        }
+
         var tenantResult = HrmsBranchScopeHelper.RequireTenantContext(_currentUser);
         if (tenantResult.IsFailure)
         {

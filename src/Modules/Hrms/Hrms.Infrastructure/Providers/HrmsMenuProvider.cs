@@ -196,6 +196,51 @@ public sealed class HrmsMenuProvider : IModuleMenuProvider
                         SortOrder: 16,
                         Resource: "leave-requests"
                     ),
+                    new(
+                        Slug: "hrms-projects",
+                        NameEn: "Projects & Sites",
+                        NameAr: "المشاريع والمواقع",
+                        Route: "/hrms/projects",
+                        Icon: "HardHat",
+                        SortOrder: 17,
+                        Resource: "hrms-projects"
+                    ),
+                    new(
+                        Slug: "hrms-daily-wages",
+                        NameEn: "Daily-Wage Labour",
+                        NameAr: "العمالة اليومية",
+                        Route: "/hrms/daily-wages",
+                        Icon: "Hammer",
+                        SortOrder: 18,
+                        Resource: "daily-wages"
+                    ),
+                    new(
+                        Slug: "hrms-project-costs",
+                        NameEn: "Project Cost Allocation",
+                        NameAr: "توزيع تكاليف المشاريع",
+                        Route: "/hrms/project-costs",
+                        Icon: "PieChart",
+                        SortOrder: 19,
+                        Resource: "project-cost-allocations"
+                    ),
+                    new(
+                        Slug: "hrms-employee-operations",
+                        NameEn: "Advances, Penalties & Custody",
+                        NameAr: "السلف والجزاءات والعهد",
+                        Route: "/hrms/employee-operations",
+                        Icon: "Wallet",
+                        SortOrder: 20,
+                        Resource: "employee-advances"
+                    ),
+                    new(
+                        Slug: "hrms-statutory-compliance",
+                        NameEn: "Tax & Social Insurance",
+                        NameAr: "الضرائب والتأمينات",
+                        Route: "/hrms/statutory-compliance",
+                        Icon: "FileSpreadsheet",
+                        SortOrder: 21,
+                        Resource: "statutory-compliance"
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

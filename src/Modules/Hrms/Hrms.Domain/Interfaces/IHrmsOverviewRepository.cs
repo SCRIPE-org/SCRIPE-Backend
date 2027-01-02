@@ -32,7 +32,9 @@ public record PendingLeaveSummary(
     string LeaveTypeName,
     DateOnly StartDate,
     DateOnly EndDate,
-    decimal TotalDays
+    decimal TotalDays,
+    string? LeaveTypeNameAr = null,
+    string? LeaveTypeCode = null
 );
 
 public record AttendanceOverviewCounts(
@@ -65,7 +67,8 @@ public record HrmsOverviewRawData(
     List<PendingLeaveSummary> PendingLeaves,
     int UnassignedCompensationCount,
     AttendanceOverviewCounts Attendance,
-    CompensationOverviewCounts Compensation
+    CompensationOverviewCounts Compensation,
+    int? PendingLeaveRequestsTotalCount = null
 );
 
 public record WorkforceCensusRow(

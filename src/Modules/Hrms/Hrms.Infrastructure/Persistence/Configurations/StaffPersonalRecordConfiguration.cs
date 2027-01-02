@@ -40,6 +40,9 @@ public class StaffPersonalRecordConfiguration : IEntityTypeConfiguration<StaffPe
 
         builder.Property(e => e.SwiftCode).HasMaxLength(30);
 
+        builder.Property(e => e.BankAccountHolderName).HasMaxLength(200);
+        builder.Property(e => e.BankBranchCode).HasMaxLength(30);
+
         builder.Property(e => e.MedicalRestrictions).HasMaxLength(500);
 
         builder.Property(e => e.Notes).HasMaxLength(1000);

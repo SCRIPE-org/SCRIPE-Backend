@@ -13,6 +13,22 @@
   },
   "entities": {
     "staffMember": "Staff Member",
-    "organizationUnit": "Organization Unit"
+    "organizationUnit": "Organization Unit",
+    "certification": "Certification",
+    "employmentRecord": "Employment Record",
+    "qualification": "Qualification",
+    "staffAssignment": "Staff Assignment",
+    "staffAvailability": "Staff Availability",
+    "staffCompetency": "Staff Competency",
+    "branch": "Branch",
+    "department": "Department",
+    "jobPosition": "Job Position",
+    "jobGrade": "Job Grade",
+    "candidate": "Candidate",
+    "contract": "Employment Contract",
+    "leaveRequest": "Leave Request",
+    "payrollRun": "Payroll Run",
+    "project": "Project",
+    "site": "Construction Site"
   }
 }

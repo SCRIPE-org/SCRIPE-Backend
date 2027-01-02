@@ -148,7 +148,12 @@ public sealed class CreateStaffMemberCommandHandler
                 IsActive: request.IsActive,
                 ProbationStartDate: request.ProbationStartDate,
                 ProbationEndDate: request.ProbationEndDate,
-                FullName: request.FullName
+                FullName: request.FullName,
+                WorkerCategory: request.WorkerCategory,
+                TradeSpecialty: request.TradeSpecialty,
+                SubcontractorName: request.SubcontractorName,
+                SubcontractReference: request.SubcontractReference,
+                IsSubjectToSocialInsurance: request.IsSubjectToSocialInsurance
             ),
             ct
         );
