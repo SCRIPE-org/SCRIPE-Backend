@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Core.Application.DataExchange;
 
 namespace Core.Application.Abstractions.CanonicalContracts;
@@ -296,7 +297,15 @@ public sealed record CanonicalFieldSemanticDescriptor(
     string? DefaultRegionCode = null,
     bool RejectLossyCoercion = true,
     string? Description = null
-);
+)
+{
+    /// <summary>
+    /// Optional exact unit for a numeric field. When declared, each non-null input must
+    /// be an object with just "value" and "unit". Unitless fields retain scalar input.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Unit { get; init; }
+}
 
 /// <summary>
 /// Immutable versioned contract defining the accepted field semantics, source allowlist,
