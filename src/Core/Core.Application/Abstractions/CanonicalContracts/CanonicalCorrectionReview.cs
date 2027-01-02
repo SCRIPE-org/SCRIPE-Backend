@@ -137,12 +137,13 @@ public sealed class CanonicalCorrectionReview(
 
         // Reject a substituted origin, version, identifier or decision. Replay uses the
         // original observation, not the steward's newer, disambiguated lookup.
+        var invalidFields = new HashSet<string>(StringComparer.Ordinal);
         var replay = _processor.Evaluate(
             envelope,
             contract,
             review.OriginalMatches,
             original.QuarantinedAtUtc,
-            out var validationIssues
+            invalidFields
         ).QuarantineRecord;
         if (
             replay is null
@@ -193,20 +194,7 @@ public sealed class CanonicalCorrectionReview(
                     or CanonicalFieldKind.StructuredObject
                 || descriptor.Sensitivity == CanonicalSensitivityLevel.SecretCredential
                 || !review.EditableFields.Contains(name, StringComparer.Ordinal)
-                || !validationIssues.Any(issue =>
-                    issue.FieldKey == name
-                    && issue.Code is not (
-                        CanonicalContractErrorCodes.FieldAmbiguous
-                        or CanonicalContractErrorCodes.FieldUnknown
-                        or CanonicalContractErrorCodes.FieldForbiddenSecret
-                        or CanonicalContractErrorCodes.ContractInvalid
-                        or CanonicalContractErrorCodes.ContractMismatch
-                        or CanonicalContractErrorCodes.SourceUnsupported
-                        or CanonicalContractErrorCodes.SourceVersionInvalid
-                        or CanonicalContractErrorCodes.SourceVersionIncompatible
-                        or CanonicalContractErrorCodes.TenantRequired
-                    )
-                )
+                || !invalidFields.Contains(name)
                 || value.ValueKind == JsonValueKind.Undefined
             )
                 return Denied();

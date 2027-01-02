@@ -148,7 +148,7 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
         IReadOnlyList<CanonicalExternalIdentifierMatch> existingMatches,
         DateTime utcNow,
         bool requireExternalIdentifier = true
-    ) => Evaluate(envelope, contract, existingMatches, utcNow, out _, requireExternalIdentifier);
+    ) => Evaluate(envelope, contract, existingMatches, utcNow, null, requireExternalIdentifier);
 
     // Keep the validator's issues separate from synthetic identifier/tenant diagnostics.
     // A corrective review must never authorize a field from the combined display keys.
@@ -157,7 +157,7 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
         CanonicalEntityContract contract,
         IReadOnlyList<CanonicalExternalIdentifierMatch> existingMatches,
         DateTime utcNow,
-        out IReadOnlyList<CanonicalFieldIssue> validationIssues,
+        HashSet<string>? invalidFields,
         bool requireExternalIdentifier = true
     )
     {
@@ -173,8 +173,9 @@ public sealed class CanonicalQuarantineProcessor : ICanonicalQuarantineProcessor
         var affectedFields = new HashSet<string>(StringComparer.Ordinal);
         var idFingerprints = new HashSet<string>(StringComparer.Ordinal);
 
-        var validation = _validator.ValidateDetailed(envelope, contract, utcNow);
-        validationIssues = validation.Issues;
+        var validation = invalidFields is not null && _validator is CanonicalMappingValidator
+            ? CanonicalMappingValidator.ValidateDetailed(envelope, contract, utcNow, invalidFields)
+            : _validator.ValidateDetailed(envelope, contract, utcNow);
         if (!validation.IsValid)
         {
             foreach (var issue in validation.Issues)
