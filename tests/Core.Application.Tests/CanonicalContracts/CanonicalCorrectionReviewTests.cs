@@ -287,4 +287,69 @@ public sealed class CanonicalCorrectionReviewTests
         var snapshot = WithOriginalFields(CreateCase(), new Dictionary<string, JsonElement>());
         Assert.True((await Review(snapshot).ReviewAsync(CaseId, Revision)).IsSuccess);
     }
+
+    [Fact]
+    public async Task LongFieldRequiresExactGrantAndNeverLeaksIntoDiagnostics()
+    {
+        var original = CreateCase();
+        var name = new string('q', 80);
+        var descriptor = original.CurrentContract.Fields.Single() with { FieldKey = name };
+        var contract = original.CurrentContract with { Fields = [descriptor] };
+        var snapshot = WithOriginalFields(original, new Dictionary<string, JsonElement>(), contract) with
+        {
+            ProposedChanges = new Dictionary<string, JsonElement> { [name] = JsonSerializer.SerializeToElement(2) },
+            EditableFields = new HashSet<string> { name },
+        };
+
+        var report = new CanonicalMappingValidator().ValidateDetailed(snapshot.OriginalEnvelope, contract, Now);
+        var diagnostic = Assert.Single(report.Issues).FieldKey;
+        Assert.StartsWith("<key:sha256:", diagnostic);
+        Assert.DoesNotContain(name, JsonSerializer.Serialize(report));
+        Assert.DoesNotContain(name, JsonSerializer.Serialize(snapshot.Original));
+        Assert.True((await Review(snapshot).ReviewAsync(CaseId, Revision)).IsSuccess);
+        var wrong = snapshot with { EditableFields = new HashSet<string> { diagnostic } };
+        Assert.Equal("Canonical.ReviewDenied", (await Review(wrong).ReviewAsync(CaseId, Revision)).Error.Code);
+    }
+
+    [Fact]
+    public async Task ASharedDiagnosticLabelCannotAuthorizeAValidField()
+    {
+        var original = CreateCase();
+        var descriptor = original.CurrentContract.Fields.Single();
+        var contract = original.CurrentContract with
+        {
+            Fields = [descriptor, descriptor with { FieldKey = " quantity " }],
+        };
+        var fields = new Dictionary<string, JsonElement> { ["quantity"] = JsonSerializer.SerializeToElement(1) };
+        var snapshot = WithOriginalFields(original, fields, contract);
+        Assert.Equal("Canonical.ReviewDenied", (await Review(snapshot).ReviewAsync(CaseId, Revision)).Error.Code);
+    }
+
+    [Fact]
+    public async Task CorrectionRespectsDeclaredUnitAndRevision()
+    {
+        var original = CreateCase();
+        var kg = original.CurrentContract with
+        {
+            Fields = [original.CurrentContract.Fields.Single() with { Unit = "kg" }],
+        };
+        static Dictionary<string, JsonElement> Input(string unit) =>
+            new() { ["quantity"] = JsonSerializer.SerializeToElement(new { value = 2, unit }) };
+        var snapshot = WithOriginalFields(original, Input("g"), kg) with { ProposedChanges = Input("kg") };
+        Assert.True((await Review(snapshot).ReviewAsync(CaseId, Revision)).IsSuccess);
+        var wrong = snapshot with { ProposedChanges = Input("lb") };
+        Assert.Equal("Canonical.CorrectionInvalid", (await Review(wrong).ReviewAsync(CaseId, Revision)).Error.Code);
+        var changed = snapshot with
+        {
+            CurrentContract = kg with
+            {
+                ContractVersion = new CanonicalContractVersion(2, 0, 0),
+                Fields = [kg.Fields.Single() with { Unit = "lb" }],
+            },
+            ProposedChanges = Input("lb"),
+            Revision = Guid.NewGuid(),
+        };
+        Assert.Equal("Canonical.ReviewStale", (await Review(changed).ReviewAsync(CaseId, Revision)).Error.Code);
+        Assert.Equal("Canonical.ReviewStale", (await Review(changed).ReviewAsync(CaseId, changed.Revision)).Error.Code);
+    }
 }

@@ -159,6 +159,15 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
         CanonicalContractEnvelope envelope,
         CanonicalEntityContract contract,
         DateTime utcNow
+    ) => ValidateDetailed(envelope, contract, utcNow, null);
+
+    // Exact identities stay inside the review call. Diagnostic keys may be redacted
+    // or shared between descriptors and must never be interpreted as edit grants.
+    internal static CanonicalMappingValidationOutput ValidateDetailed(
+        CanonicalContractEnvelope envelope,
+        CanonicalEntityContract contract,
+        DateTime utcNow,
+        HashSet<string>? invalidFields
     )
     {
         ArgumentNullException.ThrowIfNull(envelope);
@@ -210,6 +219,7 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
                 {
                     if (descriptor.IsRequired)
                     {
+                        invalidFields?.Add(descriptor.FieldKey);
                         issues.Add(
                             new CanonicalFieldIssue(
                                 safeKey,
@@ -226,6 +236,7 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
                 {
                     if (descriptor.IsRequired)
                     {
+                        invalidFields?.Add(descriptor.FieldKey);
                         issues.Add(
                             new CanonicalFieldIssue(
                                 safeKey,
@@ -242,6 +253,7 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
                 {
                     if (!descriptor.IsNullable)
                     {
+                        invalidFields?.Add(descriptor.FieldKey);
                         issues.Add(
                             new CanonicalFieldIssue(
                                 safeKey,
@@ -272,6 +284,7 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
                         || element.EnumerateObject().Skip(2).Any()
                     )
                     {
+                        invalidFields?.Add(descriptor.FieldKey);
                         issues.Add(
                             new CanonicalFieldIssue(
                                 safeKey,
@@ -284,6 +297,7 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
                     element = magnitude;
                 }
 
+                var before = issues.Count;
                 if (TryValidateFieldValue(descriptor, safeKey, element, issues, out var typedValue))
                 {
                     validatedValues[descriptor.FieldKey] = new CanonicalValidatedValue(
@@ -291,6 +305,12 @@ public sealed class CanonicalMappingValidator : ICanonicalMappingValidator
                         descriptor.Kind,
                         typedValue
                     ) { Unit = descriptor.Unit };
+                }
+                else if (issues.Count > before && issues[^1].Code is not (
+                    CanonicalContractErrorCodes.FieldForbiddenSecret or CanonicalContractErrorCodes.ContractInvalid
+                ))
+                {
+                    invalidFields?.Add(descriptor.FieldKey);
                 }
             }
         }
