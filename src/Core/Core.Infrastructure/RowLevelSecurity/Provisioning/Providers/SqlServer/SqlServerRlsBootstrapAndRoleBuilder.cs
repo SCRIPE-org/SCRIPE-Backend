@@ -76,4 +76,25 @@ internal static class SqlServerRlsBootstrapAndRoleBuilder
             ),
         ];
     }
+
+    internal static IReadOnlyList<RlsDdlStatement> BuildScopedGrants(string app, string[] schemas)
+    {
+        var user = RlsDdlIdentifierHelper.QuoteSqlServer(app);
+        return schemas
+            .Select(schema =>
+            {
+                var name = RlsDdlIdentifierHelper.QuoteSqlServer(schema);
+                return new RlsDdlStatement(
+                    Category: "DevRole",
+                    TargetObject: schema,
+                    Description: $"Grant runtime DML in {schema} to {app}",
+                    Sql: $"""
+                    GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::{name} TO {user};
+                    IF OBJECT_ID(N'{name}.[__EFMigrationsHistory]', N'U') IS NOT NULL
+                        DENY SELECT, INSERT, UPDATE, DELETE ON {name}.[__EFMigrationsHistory] TO {user};
+                    """
+                );
+            })
+            .ToArray();
+    }
 }

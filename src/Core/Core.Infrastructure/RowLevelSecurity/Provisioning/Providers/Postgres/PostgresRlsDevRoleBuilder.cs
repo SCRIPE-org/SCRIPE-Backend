@@ -11,7 +11,8 @@ internal static class PostgresRlsDevRoleBuilder
         string migratorRoleName,
         string? appRolePassword,
         string? migratorRolePassword,
-        bool grantsOnly = false
+        bool grantsOnly = false,
+        string[]? schemas = null
     )
     {
         var effectiveAppPwd = RlsDdlIdentifierHelper.EscapeSqlLiteral(
@@ -27,7 +28,7 @@ internal static class PostgresRlsDevRoleBuilder
 
         var schemaArraySql = string.Join(
             ", ",
-            RlsDdlIdentifierHelper.DefaultModuleSchemas.Select(s =>
+            (schemas ?? RlsDdlIdentifierHelper.DefaultModuleSchemas).Select(s =>
                 $"'{RlsDdlIdentifierHelper.EscapeSqlLiteral(s)}'"
             )
         );
@@ -142,6 +143,75 @@ internal static class PostgresRlsDevRoleBuilder
                 $scripe_dev_roles$;
                 """;
 
+        var createSchemasSql = grantsOnly
+            ? string.Empty
+            : $"""
+                IF v_can_set_migrator_defaults THEN
+                    EXECUTE pg_catalog.format('CREATE SCHEMA IF NOT EXISTS %I AUTHORIZATION %I', v_schema, '{safeMigratorLit}');
+                ELSE
+                    EXECUTE pg_catalog.format('CREATE SCHEMA IF NOT EXISTS %I', v_schema);
+                END IF;
+
+                IF v_caller_is_super THEN
+                    EXECUTE pg_catalog.format('ALTER SCHEMA %I OWNER TO %I', v_schema, '{safeMigratorLit}');
+                    FOR v_obj IN
+                        SELECT c.relname, c.relkind
+                        FROM pg_catalog.pg_class c
+                        INNER JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                        WHERE n.nspname = v_schema
+                          AND c.relkind IN ('r', 'p', 'S')
+                          -- Skip sequences bound to a table column (SERIAL 'a' / IDENTITY 'i');
+                          -- PostgreSQL raises 0A000 on ALTER SEQUENCE OWNER TO and transfers them with their table.
+                          AND NOT (
+                              c.relkind = 'S'
+                              AND EXISTS (
+                                  SELECT 1
+                                  FROM pg_catalog.pg_depend d
+                                  WHERE d.classid = 'pg_catalog.pg_class'::regclass
+                                    AND d.refclassid = 'pg_catalog.pg_class'::regclass
+                                    AND d.objid = c.oid
+                                    AND d.deptype IN ('a', 'i')
+                              )
+                          )
+                        ORDER BY CASE WHEN c.relkind = 'S' THEN 1 ELSE 0 END, c.relname
+                    LOOP
+                        IF v_obj.relkind = 'S' THEN
+                            EXECUTE pg_catalog.format('ALTER SEQUENCE %I.%I OWNER TO %I', v_schema, v_obj.relname, '{safeMigratorLit}');
+                        ELSE
+                            EXECUTE pg_catalog.format('ALTER TABLE %I.%I OWNER TO %I', v_schema, v_obj.relname, '{safeMigratorLit}');
+                        END IF;
+                    END LOOP;
+                END IF;
+                """;
+        var databasePrivilegesSql = schemas is not null
+            ? string.Empty
+            : $"""
+                    EXECUTE pg_catalog.format('GRANT CONNECT, CREATE ON DATABASE %I TO %I', v_db, '{safeMigratorLit}');
+                    EXECUTE pg_catalog.format('GRANT CONNECT ON DATABASE %I TO %I', v_db, '{safeAppLit}');
+                    EXECUTE pg_catalog.format('GRANT ALL ON SCHEMA public TO %I', '{safeMigratorLit}');
+                    -- Do NOT grant USAGE on public to runtime role; revoke CREATE on public explicitly.
+                    EXECUTE pg_catalog.format('REVOKE CREATE ON SCHEMA public FROM %I', '{safeAppLit}');
+                """;
+        var sharedPrivilegesSql = schemas is not null
+            ? string.Empty
+            : $"""
+                    EXECUTE pg_catalog.format('GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA "core" TO %I', '{safeAppLit}');
+                    IF v_can_set_migrator_defaults THEN
+                        EXECUTE pg_catalog.format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA "core" GRANT EXECUTE ON FUNCTIONS TO %I', '{safeMigratorLit}', '{safeAppLit}');
+                    END IF;
+                    EXECUTE pg_catalog.format('ALTER DEFAULT PRIVILEGES IN SCHEMA "core" GRANT EXECUTE ON FUNCTIONS TO %I', '{safeAppLit}');
+
+                    IF pg_catalog.to_regclass('public."__EFMigrationsHistory"') IS NOT NULL THEN
+                        IF v_caller_is_super THEN
+                            EXECUTE pg_catalog.format('ALTER TABLE public."__EFMigrationsHistory" OWNER TO %I', '{safeMigratorLit}');
+                        END IF;
+                        REVOKE ALL ON TABLE public."__EFMigrationsHistory" FROM PUBLIC;
+                        EXECUTE pg_catalog.format('REVOKE ALL ON TABLE public."__EFMigrationsHistory" FROM %I', '{safeAppLit}');
+                        EXECUTE pg_catalog.format('GRANT ALL ON TABLE public."__EFMigrationsHistory" TO %I', '{safeMigratorLit}');
+                        ALTER TABLE public."__EFMigrationsHistory" ENABLE ROW LEVEL SECURITY;
+                    END IF;
+                """;
+
         var grantsSql = $"""
             DO $scripe_dev_grants$
             DECLARE
@@ -158,54 +228,16 @@ internal static class PostgresRlsDevRoleBuilder
 
                 v_can_set_migrator_defaults := v_caller_is_super OR pg_catalog.pg_has_role(current_user, '{safeMigratorLit}', 'MEMBER');
 
-                EXECUTE pg_catalog.format('GRANT CONNECT, CREATE ON DATABASE %I TO %I', v_db, '{safeMigratorLit}');
-                EXECUTE pg_catalog.format('GRANT CONNECT ON DATABASE %I TO %I', v_db, '{safeAppLit}');
-                EXECUTE pg_catalog.format('GRANT ALL ON SCHEMA public TO %I', '{safeMigratorLit}');
-                -- Do NOT grant USAGE on public to runtime role; revoke CREATE on public explicitly.
-                EXECUTE pg_catalog.format('REVOKE CREATE ON SCHEMA public FROM %I', '{safeAppLit}');
-
+                {databasePrivilegesSql}
                 FOREACH v_schema IN ARRAY v_schemas
                 LOOP
-                    IF v_can_set_migrator_defaults THEN
-                        EXECUTE pg_catalog.format('CREATE SCHEMA IF NOT EXISTS %I AUTHORIZATION %I', v_schema, '{safeMigratorLit}');
-                    ELSE
-                        EXECUTE pg_catalog.format('CREATE SCHEMA IF NOT EXISTS %I', v_schema);
-                    END IF;
-
-                    IF v_caller_is_super THEN
-                        EXECUTE pg_catalog.format('ALTER SCHEMA %I OWNER TO %I', v_schema, '{safeMigratorLit}');
-                        FOR v_obj IN
-                            SELECT c.relname, c.relkind
-                            FROM pg_catalog.pg_class c
-                            INNER JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-                            WHERE n.nspname = v_schema
-                              AND c.relkind IN ('r', 'p', 'S')
-                              -- Skip sequences bound to a table column (SERIAL 'a' / IDENTITY 'i');
-                              -- PostgreSQL raises 0A000 on ALTER SEQUENCE OWNER TO and transfers them with their table.
-                              AND NOT (
-                                  c.relkind = 'S'
-                                  AND EXISTS (
-                                      SELECT 1
-                                      FROM pg_catalog.pg_depend d
-                                      WHERE d.classid = 'pg_catalog.pg_class'::regclass
-                                        AND d.refclassid = 'pg_catalog.pg_class'::regclass
-                                        AND d.objid = c.oid
-                                        AND d.deptype IN ('a', 'i')
-                                  )
-                              )
-                            ORDER BY CASE WHEN c.relkind = 'S' THEN 1 ELSE 0 END, c.relname
-                        LOOP
-                            IF v_obj.relkind = 'S' THEN
-                                EXECUTE pg_catalog.format('ALTER SEQUENCE %I.%I OWNER TO %I', v_schema, v_obj.relname, '{safeMigratorLit}');
-                            ELSE
-                                EXECUTE pg_catalog.format('ALTER TABLE %I.%I OWNER TO %I', v_schema, v_obj.relname, '{safeMigratorLit}');
-                            END IF;
-                        END LOOP;
-                    END IF;
-
+                    {createSchemasSql}
                     EXECUTE pg_catalog.format('GRANT USAGE ON SCHEMA %I TO %I', v_schema, '{safeAppLit}');
                     EXECUTE pg_catalog.format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA %I TO %I', v_schema, '{safeAppLit}');
                     EXECUTE pg_catalog.format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA %I TO %I', v_schema, '{safeAppLit}');
+                    IF pg_catalog.to_regclass(pg_catalog.format('%I.%I', v_schema, '__EFMigrationsHistory')) IS NOT NULL THEN
+                        EXECUTE pg_catalog.format('REVOKE ALL ON TABLE %I."__EFMigrationsHistory" FROM %I', v_schema, '{safeAppLit}');
+                    END IF;
 
                     IF v_can_set_migrator_defaults THEN
                         EXECUTE pg_catalog.format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I', '{safeMigratorLit}', v_schema, '{safeAppLit}');
@@ -219,21 +251,7 @@ internal static class PostgresRlsDevRoleBuilder
                     EXECUTE pg_catalog.format('GRANT ALL ON ALL SEQUENCES IN SCHEMA %I TO %I', v_schema, '{safeMigratorLit}');
                 END LOOP;
 
-                EXECUTE pg_catalog.format('GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA "core" TO %I', '{safeAppLit}');
-                IF v_can_set_migrator_defaults THEN
-                    EXECUTE pg_catalog.format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA "core" GRANT EXECUTE ON FUNCTIONS TO %I', '{safeMigratorLit}', '{safeAppLit}');
-                END IF;
-                EXECUTE pg_catalog.format('ALTER DEFAULT PRIVILEGES IN SCHEMA "core" GRANT EXECUTE ON FUNCTIONS TO %I', '{safeAppLit}');
-
-                IF pg_catalog.to_regclass('public."__EFMigrationsHistory"') IS NOT NULL THEN
-                    IF v_caller_is_super THEN
-                        EXECUTE pg_catalog.format('ALTER TABLE public."__EFMigrationsHistory" OWNER TO %I', '{safeMigratorLit}');
-                    END IF;
-                    REVOKE ALL ON TABLE public."__EFMigrationsHistory" FROM PUBLIC;
-                    EXECUTE pg_catalog.format('REVOKE ALL ON TABLE public."__EFMigrationsHistory" FROM %I', '{safeAppLit}');
-                    EXECUTE pg_catalog.format('GRANT ALL ON TABLE public."__EFMigrationsHistory" TO %I', '{safeMigratorLit}');
-                    ALTER TABLE public."__EFMigrationsHistory" ENABLE ROW LEVEL SECURITY;
-                END IF;
+                {sharedPrivilegesSql}
             END
             $scripe_dev_grants$;
             """;
@@ -249,7 +267,9 @@ internal static class PostgresRlsDevRoleBuilder
             new RlsDdlStatement(
                 Category: "DevRole",
                 TargetObject: $"{appRoleName} schema/table grants",
-                Description: $"Create all 23 SCRIPE+Hangfire schemas, transfer ownership to '{migratorRoleName}', grant least-privilege DML/sequences/default privileges to '{appRoleName}', and lock down __EFMigrationsHistory",
+                Description: grantsOnly
+                    ? $"Apply grants to existing schemas for '{appRoleName}' and '{migratorRoleName}'"
+                    : $"Create all 23 SCRIPE+Hangfire schemas, transfer ownership to '{migratorRoleName}', grant least-privilege DML/sequences/default privileges to '{appRoleName}', and lock down __EFMigrationsHistory",
                 Sql: grantsSql
             ),
         ];

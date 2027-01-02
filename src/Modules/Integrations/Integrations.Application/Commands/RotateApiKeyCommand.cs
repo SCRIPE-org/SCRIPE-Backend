@@ -20,7 +20,9 @@ public record RotateApiKeyCommand(string KeyId, Guid TenantId)
         IContainsSecretsInResponse
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
-    public string RequiredFeatureName => "Integrations.Enabled";
+    public string RequiredFeatureName => "Integrations.ApiKeys.Enabled";
+    public IReadOnlyList<string> RequiredFeatureNames =>
+        ["Integrations.Enabled", "Integrations.ApiKeys.Enabled"];
 }
 
 /// <summary>
@@ -62,6 +64,11 @@ public sealed class RotateApiKeyCommandHandler
                 Error.Validation("Cannot rotate a revoked API key.")
             );
 
+        if (key.IsExpired)
+            return Result.Failure<CreateApiKeyResult>(
+                Error.Validation("Cannot rotate an expired API key.")
+            );
+
         // Generate new secret
         var randomBytes = new byte[32];
         using (var rng = RandomNumberGenerator.Create())
@@ -74,7 +81,7 @@ public sealed class RotateApiKeyCommandHandler
             .Replace("=", "")
             .Substring(0, 32);
 
-        var plainTextKey = $"sc_live_{secretPart}";
+        var plainTextKey = $"{key.Environment.GetWirePrefix()}{secretPart}";
         var newPrefix = secretPart.Substring(0, 8);
 
         using var sha256 = SHA256.Create();

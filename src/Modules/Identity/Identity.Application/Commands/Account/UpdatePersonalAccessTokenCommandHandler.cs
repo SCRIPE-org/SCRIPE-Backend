@@ -28,6 +28,8 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
     private readonly IPermissionRepository? _permissionRepository;
     private readonly ITenantPermissionRepository? _tenantPermissionRepository;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly TenantCredentialUsage? _usage;
+    private readonly IQuotaCounterService? _counters;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdatePersonalAccessTokenCommandHandler"/>.
@@ -42,7 +44,9 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
         IUserRepository? userRepository = null,
         IPermissionRepository? permissionRepository = null,
         ITenantPermissionRepository? tenantPermissionRepository = null,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        TenantCredentialUsage? usage = null,
+        IQuotaCounterService? counters = null
     )
     {
         _currentUser = currentUser;
@@ -55,6 +59,8 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
         _permissionRepository = permissionRepository;
         _tenantPermissionRepository = tenantPermissionRepository;
         _featureChecker = featureChecker;
+        _usage = usage;
+        _counters = counters;
     }
 
     /// <summary>
@@ -166,6 +172,27 @@ public sealed class UpdatePersonalAccessTokenCommandHandler
         )
         {
             return scopeError!;
+        }
+
+        // Extending an expired PAT adds one active credential. Editing an active one does not.
+        await using var admission = new TenantCredentialAdmission(_unitOfWork);
+        if (
+            p.ExpiresInDays.HasValue
+            && tenantId is Guid owner
+            && owner != Guid.Empty
+        )
+        {
+            var denial = await admission.CheckAdditionalAsync(
+                owner,
+                _featureChecker,
+                _usage,
+                _counters,
+                ErrorCodes.QuotaExceeded,
+                pat.ExpiresAtUtc,
+                ct
+            );
+            if (denial is not null)
+                return denial;
         }
 
         pat.Name = p.Name.Trim();

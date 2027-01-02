@@ -30,6 +30,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
     private readonly IConfiguration? _configuration;
     private readonly IFeatureChecker? _featureChecker;
     private readonly IQuotaCounterService? _quotaCounterService;
+    private readonly TenantCredentialUsage? _credentialUsage;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAccountIntegrationsQueryHandler"/>.
@@ -45,7 +46,8 @@ public sealed partial class GetAccountIntegrationsQueryHandler
         IAuditLogRepository? auditLogRepository = null,
         IConfiguration? configuration = null,
         IFeatureChecker? featureChecker = null,
-        IQuotaCounterService? quotaCounterService = null
+        IQuotaCounterService? quotaCounterService = null,
+        TenantCredentialUsage? credentialUsage = null
     )
     {
         _currentUser = currentUser;
@@ -59,6 +61,7 @@ public sealed partial class GetAccountIntegrationsQueryHandler
         _configuration = configuration;
         _featureChecker = featureChecker;
         _quotaCounterService = quotaCounterService;
+        _credentialUsage = credentialUsage;
     }
 
     /// <summary>
@@ -166,14 +169,16 @@ public sealed partial class GetAccountIntegrationsQueryHandler
             );
 
         var nowUtc = DateTime.UtcNow;
-        var activePatCount = pats.Count(p =>
+        var recentActiveCount = pats.Count(p =>
             !p.IsDeleted && p.RevokedAtUtc is null && p.ExpiresAtUtc > nowUtc
         );
         var patQuota = await ResolvePatQuotaAsync(
             isPlatformUser,
             integrationsFeatureEnabled,
             tenantId,
-            activePatCount,
+            userId,
+            nowUtc,
+            recentActiveCount,
             ct
         );
 
@@ -197,10 +202,12 @@ public sealed partial class GetAccountIntegrationsQueryHandler
         );
     }
 
-    private async Task<AccountPatQuotaDto> ResolvePatQuotaAsync(
+    private async Task<AccountPatQuotaDto?> ResolvePatQuotaAsync(
         bool isPlatformUser,
         bool integrationsFeatureEnabled,
         Guid? tenantId,
+        Guid userId,
+        DateTime nowUtc,
         int activePatCount,
         CancellationToken ct
     )
@@ -216,57 +223,50 @@ public sealed partial class GetAccountIntegrationsQueryHandler
             );
         }
 
-        if (!integrationsFeatureEnabled)
-        {
-            return new AccountPatQuotaDto(
-                activePatCount,
-                0,
-                IsUnlimited: false,
-                Remaining: 0,
-                IsEnabled: false
-            );
-        }
+        if (
+            tenantId is not Guid tid
+            || tid == Guid.Empty
+            || _currentUser.TenantId != tid
+            || AccountPrincipalContextResolver.IsScopedSession(_currentUser)
+        )
+            return null;
 
-        if (tenantId is not Guid tid || tid == Guid.Empty || _featureChecker is null)
-        {
-            return new AccountPatQuotaDto(
-                activePatCount,
-                -1,
-                IsUnlimited: true,
-                Remaining: null,
-                IsEnabled: true
-            );
-        }
-
-        var maxLimit = await _featureChecker.GetLimitAsync(
-            tid,
-            "Integrations.ApiKeys.MaxPerTenant",
-            ct
-        );
-        var effectiveActiveCount = activePatCount;
-        if (_quotaCounterService is not null)
-        {
-            var snap = await _quotaCounterService.GetQuotaStatusAsync(
+        var quota = integrationsFeatureEnabled
+            ? await AccountCredentialQuota.ReadAsync(
+                _currentUser,
                 tid,
-                QuotaResourceTypes.ApiKey,
+                _featureChecker,
+                _credentialUsage,
+                _quotaCounterService,
+                nowUtc,
+                ct
+            )
+            : null;
+        if (integrationsFeatureEnabled && quota is null)
+            return null;
+
+        int personal;
+        try
+        {
+            personal = await _sovereignRepository.CountActivePersonalAccessTokensAsync(
+                userId,
+                tid,
+                nowUtc,
                 ct
             );
-            if (snap is not null && snap.IsEnforced)
-            {
-                effectiveActiveCount = Math.Max(activePatCount, snap.Used + snap.Reserved);
-                if (maxLimit < 0 && snap.MaxLimit >= 0)
-                    maxLimit = snap.MaxLimit;
-            }
+        }
+        catch (Exception ex) when (AccountCredentialQuota.IsReadFailure(ex))
+        {
+            ct.ThrowIfCancellationRequested();
+            return null;
         }
 
-        var isUnlimited = maxLimit < 0;
-        int? remaining = isUnlimited ? null : Math.Max(0, maxLimit - effectiveActiveCount);
-        return new AccountPatQuotaDto(
-            effectiveActiveCount,
-            maxLimit,
-            isUnlimited,
-            remaining,
-            IsEnabled: true
-        );
+        ct.ThrowIfCancellationRequested();
+        if (personal < 0 || personal > quota?.Active)
+            return null;
+
+        return quota is null
+            ? new AccountPatQuotaDto(personal, 0, IsUnlimited: false, Remaining: 0, IsEnabled: false)
+            : new AccountPatQuotaDto(personal, quota.Limit, quota.Limit == -1, quota.Remaining, true);
     }
 }

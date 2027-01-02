@@ -204,6 +204,7 @@ public sealed class RlsPolicyProvisioner : IRlsPolicyProvisioner
         string? appRolePassword = null,
         string? migratorRolePassword = null,
         bool grantsOnly = false,
+        string? moduleName = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -228,67 +229,121 @@ public sealed class RlsPolicyProvisioner : IRlsPolicyProvisioner
         }
 
         var dbOptions = _databaseOptions.Value;
-        var provider = dbOptions.GetProvider();
-        var statements = BuildDevRoleSetupSql(
-            provider,
-            appRoleName,
-            migratorRoleName,
-            appRolePassword,
-            migratorRolePassword,
-            grantsOnly
-        );
-
-        if (dryRun)
+        if (!grantsOnly && !string.IsNullOrWhiteSpace(moduleName))
         {
-            return new RlsDevRoleSetupResult(
-                Ok: true,
-                Environment: environmentName,
-                Provider: provider.ToString(),
-                DryRun: true,
-                RuntimeRoleName: appRoleName,
-                MigratorRoleName: migratorRoleName,
-                Statements: statements,
-                Errors: []
-            );
+            throw new InvalidOperationException("Module-scoped setup requires --grants-only.");
         }
 
+        // Keep explicit full role creation on the original administrative target.
+        // Automatic grant repair uses only registered modules and their configured databases.
+        string[] targets = grantsOnly
+            ? _contextRegistry
+                .ResolveTargets(moduleName)
+                .Select(target => target.ModuleName)
+                .ToArray()
+            : ["Core"];
+        var statements = new List<RlsDdlStatement>();
         var errors = new List<string>();
-        try
+        if (targets.Length == 0)
         {
-            var migrationConnStr = dbOptions.GetMigrationConnectionString("Core");
-            if (string.IsNullOrWhiteSpace(migrationConnStr))
-            {
-                throw new InvalidOperationException(
-                    "Database:MigrationConnectionString (or ConnectionString) must be configured to provision development roles."
+            errors.Add("No database contexts are registered for role setup.");
+        }
+
+        var providers = new HashSet<DatabaseProvider>();
+        var app = SqlIdentifier.Require(appRoleName);
+        var migrator = SqlIdentifier.Require(migratorRoleName);
+        var groups = targets.GroupBy(target =>
+            (
+                Provider: dbOptions.GetModuleProvider(target),
+                Connection: dbOptions.GetMigrationConnectionString(target)
+            )
+        );
+        foreach (var group in groups)
+        {
+            var provider = group.Key.Provider;
+            providers.Add(provider);
+            string[] schemas = group
+                .Select(target => SqlIdentifier.Require(dbOptions.GetSchema(target)))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            var batch = grantsOnly
+                ? BuildScopedGrants(provider, app, migrator, schemas)
+                : BuildDevRoleSetupSql(
+                    provider,
+                    app,
+                    migrator,
+                    appRolePassword,
+                    migratorRolePassword
                 );
+            statements.AddRange(batch);
+            if (dryRun)
+            {
+                continue;
             }
 
-            await using var conn = CreatePrivilegedConnection(provider, migrationConnStr);
-            await conn.OpenAsync(cancellationToken);
-            await RlsDdlIdentifierHelper.ExecuteStatementsAsync(
-                conn,
-                statements,
-                Math.Max(dbOptions.CommandTimeout, 60),
-                cancellationToken
-            );
-        }
-        catch (Exception ex)
-        {
-            errors.Add(ex.Message);
-            _logger.LogError(ex, "RLS dev role setup failed on {Provider}.", provider);
+            try
+            {
+                if (string.IsNullOrWhiteSpace(group.Key.Connection))
+                {
+                    errors.Add($"Missing migration connection for {group.First()}.");
+                    break;
+                }
+
+                await using var conn = CreatePrivilegedConnection(provider, group.Key.Connection);
+                await conn.OpenAsync(cancellationToken);
+                await RlsDdlIdentifierHelper.ExecuteStatementsAsync(
+                    conn,
+                    batch,
+                    Math.Max(dbOptions.CommandTimeout, 60),
+                    cancellationToken
+                );
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                errors.Add($"{group.First()}: {ex.Message}");
+                _logger.LogError(ex, "RLS dev role setup failed on {Provider}.", provider);
+                break;
+            }
         }
 
         return new RlsDevRoleSetupResult(
             Ok: errors.Count == 0,
             Environment: environmentName,
-            Provider: provider.ToString(),
-            DryRun: false,
-            RuntimeRoleName: appRoleName,
-            MigratorRoleName: migratorRoleName,
+            Provider: string.Join(", ", providers),
+            DryRun: dryRun,
+            RuntimeRoleName: app,
+            MigratorRoleName: migrator,
             Statements: statements,
             Errors: errors
         );
     }
+
+    private static IReadOnlyList<RlsDdlStatement> BuildScopedGrants(
+        DatabaseProvider provider,
+        string app,
+        string migrator,
+        string[] schemas
+    ) =>
+        provider switch
+        {
+            DatabaseProvider.PostgreSql => PostgresRlsDevRoleBuilder.BuildDevRoleSetupSql(
+                app,
+                migrator,
+                null,
+                null,
+                grantsOnly: true,
+                schemas: schemas
+            ),
+            DatabaseProvider.SqlServer => SqlServerRlsBootstrapAndRoleBuilder.BuildScopedGrants(
+                app,
+                schemas
+            ),
+            DatabaseProvider.Oracle => OracleRlsBootstrapAndRoleBuilder.BuildScopedGrants(
+                app,
+                schemas
+            ),
+            _ => throw new NotSupportedException($"Unsupported database provider '{provider}'."),
+        };
 
     internal static DbConnection CreatePrivilegedConnection(
         DatabaseProvider provider,

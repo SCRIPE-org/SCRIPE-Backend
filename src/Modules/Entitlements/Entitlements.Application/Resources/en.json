@@ -33,6 +33,7 @@
     "cannotSuspendExpired": "Cannot suspend a canceled or expired subscription.",
     "onlyCanResumeSuspended": "Only suspended or downgraded subscriptions can be resumed.",
     "expiredWhileSuspended": "Cannot resume — subscription expired while suspended. Please renew or change plan.",
+    "expired": "Subscription has expired.",
     "noActiveToResync": "Tenant has no active subscription to resync from.",
     "noAllowedTypes": "This edition has no allowed subscription types configured.",
     "internalTenantProtected": "Internal company tenant subscriptions cannot be modified or canceled via commercial billing workflows."

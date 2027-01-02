@@ -1,3 +1,4 @@
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
@@ -15,6 +16,7 @@ using Integrations.Infrastructure.Persistence.Repositories;
 using Integrations.Infrastructure.Providers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Integrations.Infrastructure;
 
@@ -50,14 +52,27 @@ public static class DependencyInjection
         // Register Integrations context for durable idempotency receipts
         services.AddModuleReceiptContext<IntegrationsDbContext>("Integrations");
 
-        // Register UnitOfWork for Integrations context
-        services.AddScoped<IIntegrationsUnitOfWork, IntegrationsUnitOfWork>();
+        // Register UnitOfWork for Integrations context and bind IWebhookUnitOfWork unconditionally
+        // so ambient IUnitOfWork registrations from other modules (e.g., Identity) never hijack webhooks.
+        services.AddScoped<IntegrationsUnitOfWork>();
+        services.AddScoped<IIntegrationsUnitOfWork>(sp =>
+            sp.GetRequiredService<IntegrationsUnitOfWork>()
+        );
+        services.RemoveAll<IWebhookUnitOfWork>();
+        services.AddScoped<IWebhookUnitOfWork>(sp =>
+            sp.GetRequiredService<IntegrationsUnitOfWork>()
+        );
 
         // Register repositories
+        services.AddScoped<IActiveApiKeyCountReader, ActiveApiKeyCountReader>();
         services.AddScoped<IIntegrationRepository, IntegrationRepository>();
         services.AddScoped<
             Core.Domain.Abstractions.IWebhookRepository,
             Integrations.Infrastructure.Persistence.Repositories.WebhookRepository
+        >();
+        services.TryAddSingleton<
+            Core.Application.Abstractions.IWebhookSecretProtector,
+            Core.Infrastructure.Security.AesGcmWebhookSecretProtector
         >();
         services.AddScoped<IRepository<ApiKey, Guid>>(sp => new Repository<ApiKey, Guid>(
             sp.GetRequiredService<IntegrationsDbContext>()
@@ -78,6 +93,7 @@ public static class DependencyInjection
             Guid
         >(sp.GetRequiredService<IntegrationsDbContext>()));
         services.AddScoped<IApiKeyReadRepository, ApiKeyReadRepository>();
+        services.AddScoped<IApiKeyInsightsRepository, ApiKeyInsightsRepository>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<IntegrationsSoftDeleteCleanupJob>();

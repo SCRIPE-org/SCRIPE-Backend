@@ -13,7 +13,8 @@ public sealed record GetWebhookSubscriptionsQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null,
-    bool? IsActive = null
+    bool? IsActive = null,
+    string? Environment = null
 ) : IQuery<Result<WebhookSubscriptionListResponse>>, IRequireFeature
 {
     /// <inheritdoc />
@@ -83,7 +84,7 @@ public sealed record GetWebhookDeadLettersQuery(
 }
 
 /// <summary>
-/// Get system-wide webhook health summary.
+/// Get webhook health for the selected platform or tenant context.
 /// </summary>
 public sealed record GetWebhookHealthSummaryQuery()
     : IQuery<Result<WebhookHealthSummaryResponse>>,

@@ -4,6 +4,7 @@ using Core.Domain.RowLevelSecurity;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.RowLevelSecurity;
 using Integrations.Domain.Entities;
+using Integrations.Domain.Services;
 using Integrations.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -17,9 +18,10 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 [JobOwnership("Integrations")]
 public class ApiKeyQuotaResetJob(
     IntegrationsDbContext db,
-    ICacheService cache,
+    IApiKeyCounterStore counterStore,
     ILogger<ApiKeyQuotaResetJob> logger,
-    IRlsElevationScope? rlsElevation = null
+    IRlsElevationScope? rlsElevation = null,
+    TimeProvider? clock = null
 ) : IAutoRegisteredJob
 {
     public string JobId => "integrations-quota-reset";
@@ -37,7 +39,8 @@ public class ApiKeyQuotaResetJob(
                 "ApiKeyQuotaResetJob cross-tenant API key quota reset",
                 logger
             );
-        var today = DateTime.UtcNow.Day;
+        var now = (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+        var today = now.Day;
 
         // IgnoreQueryFilters: this job runs with no HttpContext. Once IntegrationsDbContext
         // applies the tenant global filter, this would otherwise only match TenantId == null
@@ -48,21 +51,25 @@ public class ApiKeyQuotaResetJob(
                 !k.IsDeleted
                 && k.RevokedAt == null
                 && k.MonthlyQuota != null
-                && k.QuotaResetDay == today
+                && (
+                    k.QuotaResetDay == today
+                    || (today == 1 && k.QuotaResetDay < 1)
+                    || (today == 28 && k.QuotaResetDay > 28)
+                )
             )
             .AsNoTracking()
-            .Select(k => k.Id)
+            .Select(k => new { k.Id, k.QuotaResetDay })
             .ToListAsync(ct);
 
-        var now = DateTime.UtcNow;
-        foreach (var keyId in keysToReset)
+        foreach (var key in keysToReset)
         {
-            var monthKey = $"quota:apikey:{keyId}:{now.Year}:{now.Month}";
-            await cache.RemoveAsync(monthKey, ct);
+            // Clear only the superseded cycle key. The active cycle uses a distinct CycleStartUtc bucket.
+            var window = ApiKeyQuotaWindow.Resolve(now, key.QuotaResetDay);
+            await counterStore.RemoveAsync(window.PreviousCycleCacheKey(key.Id), ct);
         }
 
         logger.LogInformation(
-            "ApiKey quota reset: reset counters for {Count} keys",
+            "ApiKey quota reset: evicted previous-cycle counters for {Count} keys",
             keysToReset.Count
         );
     }

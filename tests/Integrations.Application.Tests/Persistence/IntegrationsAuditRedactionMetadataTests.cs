@@ -11,6 +11,7 @@ public sealed class IntegrationsAuditRedactionMetadataTests
         AssertRedacted(nameof(ApiKey.Prefix));
         AssertRedacted(nameof(ApiKey.KeyHash));
         AssertRedacted(nameof(ApiKey.IpWhitelist));
+        AssertRedacted(nameof(ApiKey.AllowedOrigins));
     }
 
     private static void AssertRedacted(string propertyName)
