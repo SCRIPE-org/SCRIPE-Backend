@@ -49,6 +49,78 @@ public sealed class CanonicalContractMappingAndQuarantineTests
             VersionCompatibility: compatibility
         );
 
+    [Theory]
+    [InlineData("""{"mass":{"value":1.25,"unit":"kg"}}""", true)]
+    [InlineData("""{"mass":{"unit":"kg","value":1.25}}""", true)]
+    [InlineData("""{"mass":null}""", true)]
+    [InlineData("{}", true)]
+    [InlineData("""{"mass":1.25}""", false)]
+    [InlineData("""{"mass":{"value":1250,"unit":"g"}}""", false)]
+    [InlineData("""{"mass":{"value":1.25,"unit":"KG"}}""", false)]
+    [InlineData("""{"mass":{"value":1.25,"unit":"kg "}}""", false)]
+    [InlineData("""{"mass":{"value":1.25,"unit":"g","unit":"kg"}}""", false)]
+    [InlineData("""{"mass":{"value":1.25,"value":2,"unit":"kg"}}""", false)]
+    [InlineData("""{"mass":{"value":1.25,"unit":"kg","extra":1}}""", false)]
+    [InlineData("""{"mass":{"value":1.255,"unit":"kg"}}""", false)]
+    public void UnitContract_RequiresExactUnitsWithoutConversion(string json, bool valid)
+    {
+        var contract = CreateFullContract() with
+        {
+            Fields = [new("mass", CanonicalFieldKind.DecimalNumber, MaxDecimalScale: 2) { Unit = "kg" }],
+        };
+        var envelope = CreateValidEnvelope(overrideFields: ParseFields(json));
+        var result = _validator.ValidateDetailed(envelope, contract, FixedUtcNow);
+
+        Assert.Equal(valid, result.IsValid);
+        if (valid && envelope.Fields.TryGetValue("mass", out var input) && input.ValueKind != JsonValueKind.Null)
+        {
+            var mass = result.Record!.Values["mass"];
+            Assert.Equal(1.25m, mass.Value);
+            Assert.Equal("kg", mass.Unit);
+        }
+        if (!valid)
+        {
+            Assert.Null(result.Record);
+            var decision = _quarantine.Evaluate(envelope, contract, [], FixedUtcNow);
+            Assert.Equal(CanonicalDisposition.Quarantined, decision.Disposition);
+        }
+    }
+
+    [Theory]
+    [InlineData(CanonicalFieldKind.Text, "kg")]
+    [InlineData(CanonicalFieldKind.DecimalNumber, "")]
+    [InlineData(CanonicalFieldKind.WholeNumber, " m")]
+    public void UnitContract_RejectsInvalidDeclarationsEvenIfAbsent(CanonicalFieldKind kind, string unit)
+    {
+        var contract = CreateFullContract() with { Fields = [new("mass", kind) { Unit = unit }] };
+        var result = _validator.ValidateDetailed(
+            CreateValidEnvelope(overrideFields: ParseFields("{}")), contract, FixedUtcNow
+        );
+        Assert.Contains(result.Issues, issue => issue.Code == CanonicalContractErrorCodes.ContractInvalid);
+    }
+
+    [Fact]
+    public void WholeNumberUnit_MatchesExactlyAndDoesNotDiscloseUntrustedUnits()
+    {
+        var contract = CreateFullContract() with
+        {
+            Fields = [new("duration", CanonicalFieldKind.WholeNumber) { Unit = "ms" }],
+        };
+        var envelope = CreateValidEnvelope(
+            overrideFields: ParseFields("""{"duration":{"value":100,"unit":"ms"}}""")
+        );
+        var result = _validator.ValidateDetailed(envelope, contract, FixedUtcNow);
+        Assert.Equal(100L, result.Record!.Values["duration"].Value);
+        var invalid = envelope with
+        {
+            Fields = ParseFields($$$"""{"duration":{"value":100,"unit":"{{{ExternalIdCanary}}}"}}"""),
+        };
+        var rejected = _validator.ValidateDetailed(invalid, contract, FixedUtcNow);
+        var issue = Assert.Single(rejected.Issues);
+        Assert.Equal(CanonicalContractErrorCodes.FieldUnitMismatch, issue.Code);
+        Assert.DoesNotContain(ExternalIdCanary, issue.Message);
+    }
+
     private static Dictionary<string, JsonElement> ParseFields(string json)
     {
         using var doc = JsonDocument.Parse(json);
